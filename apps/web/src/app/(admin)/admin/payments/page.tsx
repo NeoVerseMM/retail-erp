@@ -31,7 +31,6 @@ import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { ManagerApprovalModal } from "@/features/cash/manager-approval-modal";
 import { previewOldestFirstAllocations } from "@/features/purchases/credit-helpers";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
@@ -62,7 +61,6 @@ export default function PaymentsPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
   const { locale, t, formatBilingualName, localizeStatus } = useI18n();
-  const pm = t.modules.payments;
   const { pushToast } = useToast();
 
   const canReadReceipts = hasPermission("receipts.read");
@@ -115,7 +113,7 @@ export default function PaymentsPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, pm.loadBranchesError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadBranches")));
       }
       return data.data;
     },
@@ -129,7 +127,7 @@ export default function PaymentsPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc", includeArchived: false } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, pm.loadCustomersError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadCustomers")));
       }
       return data.data;
     },
@@ -182,7 +180,7 @@ export default function PaymentsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, pm.loadCustomerOpenInvoicesError));
+        throw new Error(extractApiErrorMessage(error, t("payments.loadCustomerOpenInvoicesError")));
       }
       return data.data;
     },
@@ -204,7 +202,7 @@ export default function PaymentsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, pm.loadOpenInvoicesError));
+        throw new Error(extractApiErrorMessage(error, t("payments.loadOpenInvoicesError")));
       }
       return data.data;
     },
@@ -225,7 +223,7 @@ export default function PaymentsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, pm.loadPaymentsError));
+        throw new Error(extractApiErrorMessage(error, t("payments.loadPaymentsError")));
       }
       return data;
     },
@@ -246,7 +244,7 @@ export default function PaymentsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, pm.loadReceiptsError));
+        throw new Error(extractApiErrorMessage(error, t("payments.loadReceiptsError")));
       }
       return data;
     },
@@ -273,7 +271,7 @@ export default function PaymentsPage() {
         body,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, pm.recordPaymentApiError));
+        throw new Error(extractApiErrorMessage(error, t("payments.recordPaymentApiError")));
       }
       return data;
     },
@@ -285,9 +283,9 @@ export default function PaymentsPage() {
       setAutoAllocate(false);
       setAllocByInvoice({});
       setFeedbackError(null);
-      const message = formatMessage(pm.recordedPaymentToast, {
+      const message = t("payments.recordedPaymentToast", {
         paymentNumber: created.paymentNumber,
-        receiptNumber: created.receiptNumber ?? pm.receiptIssuedFallback,
+        receiptNumber: created.receiptNumber ?? t("payments.receiptIssuedFallback"),
       });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
@@ -307,21 +305,21 @@ export default function PaymentsPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : pm.recordPaymentError);
+      setFeedbackError(err instanceof Error ? err.message : t("errors.recordPayment"));
     },
   });
 
   const allocateMutation = useMutation({
     mutationFn: async () => {
       if (!allocateTarget) {
-        throw new Error(pm.noPaymentSelectedError);
+        throw new Error(t("payments.noPaymentSelectedError"));
       }
       const allocations = Object.entries(extraAllocByInvoice)
         .map(([invoiceId, amount]) => ({ invoiceId, amount: amount.trim() }))
         .filter((entry) => isPositiveAmount(entry.amount));
 
       if (allocations.length === 0) {
-        throw new Error(pm.allocateAmountRequiredError);
+        throw new Error(t("payments.allocateAmountRequiredError"));
       }
 
       const body = { allocations };
@@ -335,7 +333,7 @@ export default function PaymentsPage() {
         body,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, pm.allocateApiError));
+        throw new Error(extractApiErrorMessage(error, t("payments.allocateApiError")));
       }
       return data;
     },
@@ -344,7 +342,7 @@ export default function PaymentsPage() {
       setAllocateTarget(null);
       setExtraAllocByInvoice({});
       setFeedbackError(null);
-      const message = formatMessage(pm.allocatedToast, {
+      const message = t("payments.allocatedToast", {
         paymentNumber: updated.paymentNumber,
         amount: formatMoneyDisplay(updated.unallocatedAmount, currencyScale, currency),
       });
@@ -358,14 +356,14 @@ export default function PaymentsPage() {
       void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
     },
     onError: (err) => {
-      setFeedbackError(err instanceof Error ? err.message : pm.allocationFailedError);
+      setFeedbackError(err instanceof Error ? err.message : t("payments.allocationFailedError"));
     },
   });
 
   const reverseMutation = useMutation({
     mutationFn: async (approvalToken?: string) => {
       if (!reverseTarget) {
-        throw new Error(pm.noPaymentSelectedError);
+        throw new Error(t("payments.noPaymentSelectedError"));
       }
       const body = { reason: reverseReason.trim() };
       const { data, error } = await apiClient.POST("/api/v1/payments/{id}/reverse", {
@@ -383,7 +381,7 @@ export default function PaymentsPage() {
         body,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, pm.reverseApiError));
+        throw new Error(extractApiErrorMessage(error, t("payments.reverseApiError")));
       }
       return data;
     },
@@ -393,7 +391,7 @@ export default function PaymentsPage() {
       setReverseReason("");
       setReverseApprovalOpen(false);
       setFeedbackError(null);
-      const message = formatMessage(pm.reversedToast, {
+      const message = t("payments.reversedToast", {
         paymentNumber: reversed.paymentNumber,
       });
       setFeedbackSuccess(message);
@@ -410,7 +408,7 @@ export default function PaymentsPage() {
       void queryClient.invalidateQueries({ queryKey: ["daily-closing-preview"] });
     },
     onError: (err) => {
-      setFeedbackError(err instanceof Error ? err.message : pm.reversalFailedError);
+      setFeedbackError(err instanceof Error ? err.message : t("payments.reversalFailedError"));
     },
   });
 
@@ -421,7 +419,7 @@ export default function PaymentsPage() {
     }
     if (!canReversePayment) {
       if (reverseReason.trim().length < 3) {
-        setFeedbackError(pm.reversalReasonMinError);
+        setFeedbackError(t("payments.reversalReasonMinError"));
         return;
       }
       setReverseApprovalOpen(true);
@@ -435,7 +433,7 @@ export default function PaymentsPage() {
     setFeedbackError(null);
     setFeedbackSuccess(null);
     if (!effectiveBranchId || !effectiveCustomerId || !payAmount.trim()) {
-      setFeedbackError(pm.requiredFieldsError);
+      setFeedbackError(t("payments.requiredFieldsError"));
       return;
     }
     createPaymentMutation.mutate();
@@ -500,10 +498,10 @@ export default function PaymentsPage() {
     <div className="space-y-2.5">
       <PageHeader
         compact
-        title={t.pages.payments.title}
-        subtitle={t.pages.payments.subtitle}
+        title={t("pages.payments.title")}
+        subtitle={t("pages.payments.subtitle")}
         actions={
-          <div role="tablist" aria-label={pm.tabsAria} className="erp-tablist">
+          <div role="tablist" aria-label={t("payments.tabsAria")} className="erp-tablist">
             <button
               type="button"
               role="tab"
@@ -512,7 +510,7 @@ export default function PaymentsPage() {
               className="erp-tab"
             >
               <CreditCard className="size-3.5" aria-hidden="true" />
-              <span>{pm.tabPayments}</span>
+              <span>{t("payments.tendersTitle")}</span>
             </button>
             <button
               type="button"
@@ -522,7 +520,7 @@ export default function PaymentsPage() {
               className="erp-tab"
             >
               <Receipt className="size-3.5" aria-hidden="true" />
-              <span>{pm.tabReceipts}</span>
+              <span>{t("payments.tabReceipts")}</span>
             </button>
           </div>
         }
@@ -530,51 +528,51 @@ export default function PaymentsPage() {
 
       {feedbackError ? (
         <Alert variant="destructive">
-          <AlertTitle>{pm.errorAlertTitle}</AlertTitle>
+          <AlertTitle>{t("payments.errorAlertTitle")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
         </Alert>
       ) : null}
 
       {feedbackSuccess ? (
         <Alert>
-          <AlertTitle>{pm.successAlertTitle}</AlertTitle>
+          <AlertTitle>{t("common.success")}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 
       <MetricStrip
-        ariaLabel={pm.summaryAria}
+        ariaLabel={t("payments.summaryAria")}
         items={[
           {
             id: "pay-collected-total",
-            label: pm.kpiPostedCollections,
+            label: t("payments.kpiPostedCollections"),
             value: formatMoneyDisplay(totalCollected, currencyScale, currency),
-            detail: formatMessage(pm.kpiPostedCollectionsDetail, { count: postedPayments.length }),
+            detail: t("payments.kpiPostedCollectionsDetail", { count: postedPayments.length }),
             tone: "success",
             icon: <Banknote className="size-4" />,
           },
           {
             id: "pay-unallocated-total",
-            label: pm.kpiUnallocatedCredit,
+            label: t("payments.kpiUnallocatedCredit"),
             value: formatMoneyDisplay(totalUnallocated, currencyScale, currency),
-            detail: pm.kpiUnallocatedDetail,
+            detail: t("payments.kpiUnallocatedDetail"),
             tone: compareDecimal(totalUnallocated, "0") > 0 ? "warning" : "neutral",
             icon: <Wallet className="size-4" />,
           },
           {
             id: "pay-entries-count",
-            label: pm.kpiPaymentEntries,
+            label: t("payments.kpiPaymentEntries"),
             value: paymentsQuery.data?.meta.totalItems ?? payments.length,
-            detail: pm.kpiPaymentEntriesDetail,
+            detail: t("payments.kpiPaymentEntriesDetail"),
             icon: <CheckCircle2 className="size-4" />,
             active: activeTab === "payments",
             onClick: () => setActiveTab("payments"),
           },
           {
             id: "pay-receipts-count",
-            label: pm.kpiIssuedReceipts,
+            label: t("payments.issuedReceiptsTitle"),
             value: receiptsQuery.data?.meta.totalItems ?? receipts.length,
-            detail: pm.kpiIssuedReceiptsDetail,
+            detail: t("payments.kpiIssuedReceiptsDetail"),
             tone: "accent",
             icon: <Receipt className="size-4" />,
             active: activeTab === "receipts",
@@ -588,14 +586,14 @@ export default function PaymentsPage() {
           {canWritePayment ? (
             <Card variant="form" className="xl:sticky xl:top-12 xl:col-span-5">
               <CardHeader className="border-b border-[var(--border-subtle)] py-2">
-                <CardTitle className="text-sm">{pm.collectionDeskTitle}</CardTitle>
-                <CardDescription>{pm.collectionDeskDesc}</CardDescription>
+                <CardTitle className="text-sm">{t("payments.collectionDeskTitle")}</CardTitle>
+                <CardDescription>{t("payments.collectionDeskDesc")}</CardDescription>
               </CardHeader>
               <CardContent className="pt-2.5">
                 <form onSubmit={handleRecordPaymentSubmit} className="space-y-3">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="min-w-0 space-y-1.5 sm:col-span-2">
-                      <Label htmlFor="pay-customer">{pm.paymentCustomerLabel}</Label>
+                      <Label htmlFor="pay-customer">{t("payments.paymentCustomerLabel")}</Label>
                       <Select
                         id="pay-customer"
                         value={effectiveCustomerId}
@@ -613,17 +611,17 @@ export default function PaymentsPage() {
                       {selectedCustomer && !selectedCustomer.isWalkIn ? (
                         <p className="text-xs text-[var(--text-muted)]">
                           {loyaltyAccountQuery.data?.programActive
-                            ? formatMessage(pm.loyaltyBalanceHint, {
+                            ? t("payments.loyaltyBalanceHint", {
                                 points: loyaltyAccountQuery.data.currentBalance,
                               })
-                            : pm.standardSettlementHint}
+                            : t("payments.standardSettlementHint")}
                         </p>
                       ) : null}
                     </div>
 
                     {showBranchSelector ? (
                       <div className="min-w-0 space-y-1.5">
-                        <Label htmlFor="pay-branch">{t.table.branch}</Label>
+                        <Label htmlFor="pay-branch">{t("table.branch")}</Label>
                         <Select
                           id="pay-branch"
                           value={effectiveBranchId}
@@ -639,7 +637,7 @@ export default function PaymentsPage() {
                     ) : null}
 
                     <div className="min-w-0 space-y-1.5">
-                      <Label htmlFor="pay-method">{pm.paymentMethodLabel}</Label>
+                      <Label htmlFor="pay-method">{t("payments.paymentMethodLabel")}</Label>
                       <Select
                         id="pay-method"
                         value={payMethod}
@@ -658,12 +656,12 @@ export default function PaymentsPage() {
 
                     <div className="space-y-1.5">
                       <Label htmlFor="pay-amount">
-                        {formatMessage(pm.paymentAmountLabel, { currency })}
+                        {t("common.paymentAmountLabel", { currency })}
                       </Label>
                       <Input
                         id="pay-amount"
                         inputMode="decimal"
-                        placeholder={pm.paymentAmountPlaceholder}
+                        placeholder={t("common.amountExamplePlaceholder")}
                         value={payAmount}
                         onChange={(event) => setPayAmount(event.target.value)}
                         className="font-mono tabular-nums"
@@ -672,20 +670,20 @@ export default function PaymentsPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="pay-ref">{pm.referenceNoLabel}</Label>
+                      <Label htmlFor="pay-ref">{t("common.referenceNoOptional")}</Label>
                       <Input
                         id="pay-ref"
-                        placeholder={pm.referenceNoPlaceholder}
+                        placeholder={t("payments.referenceNoPlaceholder")}
                         value={payReference}
                         onChange={(event) => setPayReference(event.target.value)}
                       />
                     </div>
 
                     <div className="space-y-1.5 sm:col-span-2">
-                      <Label htmlFor="pay-notes">{pm.paymentNotesLabel}</Label>
+                      <Label htmlFor="pay-notes">{t("payments.paymentNotesLabel")}</Label>
                       <Input
                         id="pay-notes"
-                        placeholder={pm.paymentNotesPlaceholder}
+                        placeholder={t("payments.paymentNotesPlaceholder")}
                         value={payNotes}
                         onChange={(event) => setPayNotes(event.target.value)}
                       />
@@ -696,11 +694,11 @@ export default function PaymentsPage() {
                     <div className="erp-surface-subtle space-y-2 rounded-[var(--radius-md)] p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-xs font-semibold text-[var(--text-secondary)]">
-                          {formatMessage(pm.openInvoicesHeading, { count: openInvoices.length })}
+                          {t("payments.openInvoicesHeading", { count: openInvoices.length })}
                         </p>
                         {remainingUnallocatedDraft !== null ? (
                           <span className="font-mono text-[11px] text-[var(--accent-interactive)] tabular-nums">
-                            {formatMessage(pm.unallocatedInline, {
+                            {t("payments.unallocatedInline", {
                               amount: formatMoneyDisplay(
                                 remainingUnallocatedDraft,
                                 currencyScale,
@@ -715,7 +713,7 @@ export default function PaymentsPage() {
                           checked={autoAllocate}
                           onChange={(event) => setAutoAllocate(event.target.checked)}
                         />
-                        <span>{pm.autoAllocateLabel}</span>
+                        <span>{t("common.autoAllocateLabel")}</span>
                       </label>
                       <div className="max-h-56 space-y-2 overflow-y-auto pe-0.5">
                         {openInvoices.map((inv) => (
@@ -742,12 +740,12 @@ export default function PaymentsPage() {
                                     }}
                                     className="text-[11px] font-semibold text-[var(--accent-interactive)] hover:underline"
                                   >
-                                    {pm.fillOpenButton}
+                                    {t("payments.fillOpenButton")}
                                   </button>
                                 ) : null}
                               </div>
                               <p className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
-                                {formatMessage(pm.openAmountInline, {
+                                {t("payments.openAmountInline", {
                                   amount: formatMoneyDisplay(
                                     inv.outstandingAmount,
                                     currencyScale,
@@ -755,7 +753,7 @@ export default function PaymentsPage() {
                                   ),
                                 })}
                                 {inv.dueAt
-                                  ? formatMessage(pm.dueInline, {
+                                  ? t("payments.dueInline", {
                                       date: formatDisplayDate(inv.dueAt, locale),
                                     })
                                   : ""}
@@ -765,7 +763,7 @@ export default function PaymentsPage() {
                               <div className="text-end font-mono text-xs font-semibold tabular-nums sm:col-span-5">
                                 {autoAllocatePreviewByInvoice[inv.id] ? (
                                   <span className="text-[var(--status-success-fg)]">
-                                    {formatMessage(pm.autoPrefix, {
+                                    {t("payments.autoPrefix", {
                                       amount: formatMoneyDisplay(
                                         autoAllocatePreviewByInvoice[inv.id]!,
                                         currencyScale,
@@ -779,7 +777,7 @@ export default function PaymentsPage() {
                               </div>
                             ) : (
                               <Input
-                                aria-label={formatMessage(pm.allocateToAria, {
+                                aria-label={t("payments.allocateToAria", {
                                   invoice: inv.invoiceNumber ?? inv.id,
                                 })}
                                 inputMode="decimal"
@@ -805,7 +803,9 @@ export default function PaymentsPage() {
                     className="w-full"
                     disabled={createPaymentMutation.isPending}
                   >
-                    {createPaymentMutation.isPending ? pm.recordingPayment : pm.recordPaymentButton}
+                    {createPaymentMutation.isPending
+                      ? t("actions.recording")
+                      : t("payments.recordPaymentButton")}
                   </Button>
                 </form>
               </CardContent>
@@ -818,9 +818,9 @@ export default function PaymentsPage() {
                 id="payments-table-heading"
                 className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
               >
-                {pm.ledgerHeading}
+                {t("payments.ledgerHeading")}
               </h2>
-              <p className="text-xs text-[var(--text-secondary)]">{pm.ledgerDesc}</p>
+              <p className="text-xs text-[var(--text-secondary)]">{t("payments.ledgerDesc")}</p>
             </div>
 
             <FilterToolbar
@@ -828,19 +828,19 @@ export default function PaymentsPage() {
               searchValue={searchTerm}
               onSearchChange={setSearchTerm}
               searchInputId="payments-search"
-              searchLabel={pm.searchPaymentsAria}
-              searchPlaceholder={pm.searchPaymentsPlaceholder}
-              summaryText={formatMessage(pm.paymentsSummary, { count: payments.length })}
+              searchLabel={t("payments.searchPaymentsAria")}
+              searchPlaceholder={t("payments.searchPaymentsPlaceholder")}
+              summaryText={t("common.paymentsCount", { count: payments.length })}
             />
 
             <CardContent className="p-0">
               {paymentsQuery.isLoading ? (
                 <div className="p-4">
-                  <TableSkeleton rows={5} columns={7} label={t.actions.loading} />
+                  <TableSkeleton rows={5} columns={7} label={t("actions.loading")} />
                 </div>
               ) : payments.length === 0 ? (
                 <div className="p-4">
-                  <EmptyState title={t.emptyStates.noRecords} />
+                  <EmptyState title={t("emptyStates.noRecords")} />
                 </div>
               ) : (
                 <ResponsiveTableWrapper
@@ -852,14 +852,14 @@ export default function PaymentsPage() {
                   <table className="responsive-table">
                     <thead>
                       <tr>
-                        <th>{pm.colPaymentNumber}</th>
-                        <th className="min-w-[130px]">{t.table.customer}</th>
-                        <th>{t.table.method}</th>
-                        <th className="text-end">{t.table.amount}</th>
-                        <th className="text-end">{pm.colUnallocated}</th>
-                        <th>{t.table.status}</th>
+                        <th>{t("table.paymentNumber")}</th>
+                        <th className="min-w-[130px]">{t("table.customer")}</th>
+                        <th>{t("table.method")}</th>
+                        <th className="text-end">{t("table.amount")}</th>
+                        <th className="text-end">{t("payments.colUnallocated")}</th>
+                        <th>{t("table.status")}</th>
                         <th className="w-8 text-end">
-                          <span className="sr-only">{t.actions.viewDetails}</span>
+                          <span className="sr-only">{t("actions.viewDetails")}</span>
                         </th>
                       </tr>
                     </thead>
@@ -883,31 +883,34 @@ export default function PaymentsPage() {
                             }}
                           >
                             <td
-                              data-label={pm.colPaymentNumber}
+                              data-label={t("table.paymentNumber")}
                               data-stack-primary
                               className="font-mono text-xs font-semibold whitespace-nowrap"
                             >
                               {p.paymentNumber}
                             </td>
                             <td
-                              data-label={t.table.customer}
+                              data-label={t("table.customer")}
                               className="min-w-[130px] max-w-[220px] text-xs"
                             >
                               <span className="erp-cell-clamp" title={p.customerName}>
                                 {p.customerName}
                               </span>
                             </td>
-                            <td data-label={t.table.method} className="text-xs whitespace-nowrap">
+                            <td
+                              data-label={t("table.method")}
+                              className="text-xs whitespace-nowrap"
+                            >
                               {localizeStatus(p.paymentMethod)}
                             </td>
                             <td
-                              data-label={t.table.amount}
+                              data-label={t("table.amount")}
                               className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
                             >
                               {formatMoneyDisplay(p.amount, currencyScale, currency)}
                             </td>
                             <td
-                              data-label={pm.colUnallocated}
+                              data-label={t("payments.colUnallocated")}
                               className={`text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
                                 hasUnallocated
                                   ? "text-[var(--status-warning-fg)]"
@@ -916,12 +919,12 @@ export default function PaymentsPage() {
                             >
                               {formatMoneyDisplay(p.unallocatedAmount, currencyScale, currency)}
                             </td>
-                            <td data-label={t.table.status}>
+                            <td data-label={t("table.status")}>
                               <StatusBadge status={p.status} label={localizeStatus(p.status)} />
                             </td>
                             <RowChevronCell
-                              label={`${t.actions.viewDetails}: ${p.paymentNumber}`}
-                              dataLabel={t.actions.viewDetails}
+                              label={`${t("actions.viewDetails")}: ${p.paymentNumber}`}
+                              dataLabel={t("actions.viewDetails")}
                               onOpen={() => setSelectedPaymentId(p.id)}
                             />
                           </tr>
@@ -941,9 +944,11 @@ export default function PaymentsPage() {
               id="receipts-table-heading"
               className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
             >
-              {pm.issuedReceiptsHeading}
+              {t("payments.issuedReceiptsTitle")}
             </h2>
-            <p className="text-xs text-[var(--text-secondary)]">{pm.issuedReceiptsDesc}</p>
+            <p className="text-xs text-[var(--text-secondary)]">
+              {t("payments.issuedReceiptsDesc")}
+            </p>
           </div>
 
           <FilterToolbar
@@ -951,19 +956,19 @@ export default function PaymentsPage() {
             searchValue={searchTerm}
             onSearchChange={setSearchTerm}
             searchInputId="receipts-search"
-            searchLabel={pm.searchReceiptsAria}
-            searchPlaceholder={pm.searchReceiptsPlaceholder}
-            summaryText={formatMessage(pm.receiptsSummary, { count: receipts.length })}
+            searchLabel={t("payments.searchReceiptsAria")}
+            searchPlaceholder={t("payments.searchReceiptsPlaceholder")}
+            summaryText={t("common.receiptsCount", { count: receipts.length })}
           />
 
           <CardContent className="p-0">
             {receiptsQuery.isLoading ? (
               <div className="p-4">
-                <TableSkeleton rows={5} columns={7} label={t.actions.loading} />
+                <TableSkeleton rows={5} columns={7} label={t("actions.loading")} />
               </div>
             ) : receipts.length === 0 ? (
               <div className="p-4">
-                <EmptyState title={t.emptyStates.noRecords} />
+                <EmptyState title={t("emptyStates.noRecords")} />
               </div>
             ) : (
               <ResponsiveTableWrapper
@@ -975,14 +980,14 @@ export default function PaymentsPage() {
                 <table className="responsive-table">
                   <thead>
                     <tr>
-                      <th>{pm.colReceiptNumber}</th>
-                      <th>{pm.colPaymentNumber}</th>
-                      <th className="min-w-[130px]">{t.table.customer}</th>
-                      <th>{t.table.method}</th>
-                      <th className="text-end">{t.table.amount}</th>
-                      <th>{pm.colIssuedAt}</th>
+                      <th>{t("payments.colReceiptNumber")}</th>
+                      <th>{t("table.paymentNumber")}</th>
+                      <th className="min-w-[130px]">{t("table.customer")}</th>
+                      <th>{t("table.method")}</th>
+                      <th className="text-end">{t("table.amount")}</th>
+                      <th>{t("table.issuedAt")}</th>
                       <th className="w-8 text-end">
-                        <span className="sr-only">{t.actions.viewDetails}</span>
+                        <span className="sr-only">{t("actions.viewDetails")}</span>
                       </th>
                     </tr>
                   </thead>
@@ -998,44 +1003,44 @@ export default function PaymentsPage() {
                         }}
                       >
                         <td
-                          data-label={pm.colReceiptNumber}
+                          data-label={t("payments.colReceiptNumber")}
                           data-stack-primary
                           className="font-mono text-xs font-semibold whitespace-nowrap"
                         >
                           {rcp.receiptNumber}
                         </td>
                         <td
-                          data-label={pm.colPaymentNumber}
+                          data-label={t("table.paymentNumber")}
                           className="font-mono text-xs whitespace-nowrap"
                         >
                           {rcp.paymentNumber}
                         </td>
                         <td
-                          data-label={t.table.customer}
+                          data-label={t("table.customer")}
                           className="min-w-[130px] max-w-[220px] text-xs"
                         >
                           <span className="erp-cell-clamp" title={rcp.customerName}>
                             {rcp.customerName}
                           </span>
                         </td>
-                        <td data-label={t.table.method} className="text-xs whitespace-nowrap">
+                        <td data-label={t("table.method")} className="text-xs whitespace-nowrap">
                           {localizeStatus(rcp.paymentMethod)}
                         </td>
                         <td
-                          data-label={t.table.amount}
+                          data-label={t("table.amount")}
                           className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
                         >
                           {formatMoneyDisplay(rcp.amount, currencyScale, currency)}
                         </td>
                         <td
-                          data-label={pm.colIssuedAt}
+                          data-label={t("table.issuedAt")}
                           className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
                         >
                           {formatDisplayDateTime(rcp.issuedAt, locale)}
                         </td>
                         <RowChevronCell
-                          label={`${t.actions.viewDetails}: ${rcp.receiptNumber}`}
-                          dataLabel={t.actions.viewDetails}
+                          label={`${t("actions.viewDetails")}: ${rcp.receiptNumber}`}
+                          dataLabel={t("actions.viewDetails")}
                           onOpen={() => setSelectedReceiptId(rcp.id)}
                         />
                       </tr>
@@ -1066,7 +1071,7 @@ export default function PaymentsPage() {
           <SlideOverDrawer
             open={Boolean(selectedPayment)}
             onClose={() => setSelectedPaymentId(null)}
-            title={selectedPayment?.paymentNumber ?? t.common.recordDetails}
+            title={selectedPayment?.paymentNumber ?? t("common.recordDetails")}
             description={selectedPayment?.customerName}
             testId="payment-detail-drawer"
           >
@@ -1084,17 +1089,17 @@ export default function PaymentsPage() {
 
                 <DetailSummaryGrid>
                   <DetailField
-                    label={pm.colPaymentNumber}
+                    label={t("table.paymentNumber")}
                     value={selectedPayment.paymentNumber}
                     mono
                   />
-                  <DetailField label={t.table.customer} value={selectedPayment.customerName} />
+                  <DetailField label={t("table.customer")} value={selectedPayment.customerName} />
                   <DetailField
-                    label={t.table.method}
+                    label={t("table.method")}
                     value={localizeStatus(selectedPayment.paymentMethod)}
                   />
                   <DetailField
-                    label={pm.colUnallocated}
+                    label={t("payments.colUnallocated")}
                     value={formatMoneyDisplay(
                       selectedPayment.unallocatedAmount,
                       currencyScale,
@@ -1103,23 +1108,23 @@ export default function PaymentsPage() {
                     mono
                   />
                   <DetailField
-                    label={t.table.date}
+                    label={t("table.date")}
                     value={formatDisplayDateTime(selectedPayment.paidAt, locale)}
                     mono
                   />
                   <DetailField
-                    label={t.table.reference}
+                    label={t("table.reference")}
                     value={selectedPayment.referenceNo ?? "—"}
                     mono
                   />
                   {selectedPayment.notes ? (
-                    <DetailField label={t.table.notes} value={selectedPayment.notes} fullWidth />
+                    <DetailField label={t("table.notes")} value={selectedPayment.notes} fullWidth />
                   ) : null}
                 </DetailSummaryGrid>
 
                 {selectedPayment.receiptId ||
                 (selectedPayment.status === "POSTED" && (canReversePayment || canWritePayment)) ? (
-                  <DetailActionSection title={t.common.availableActions}>
+                  <DetailActionSection title={t("table.actions")}>
                     {selectedPayment.receiptId ? (
                       <Button
                         type="button"
@@ -1127,7 +1132,7 @@ export default function PaymentsPage() {
                         variant="outline"
                         onClick={() => setPrintReceiptId(selectedPayment.receiptId ?? null)}
                       >
-                        {pm.receiptActionButton}
+                        {t("common.receipt")}
                       </Button>
                     ) : null}
                     {selectedPayment.status === "POSTED" &&
@@ -1142,7 +1147,7 @@ export default function PaymentsPage() {
                           setExtraAllocByInvoice({});
                         }}
                       >
-                        {pm.allocateActionButton}
+                        {t("payments.allocateActionButton")}
                       </Button>
                     ) : null}
                     {selectedPayment.status === "POSTED" &&
@@ -1156,7 +1161,7 @@ export default function PaymentsPage() {
                           setReverseReason("");
                         }}
                       >
-                        {pm.reverseActionButton}
+                        {t("payments.reverseActionButton")}
                       </Button>
                     ) : null}
                   </DetailActionSection>
@@ -1176,14 +1181,14 @@ export default function PaymentsPage() {
           <SlideOverDrawer
             open={Boolean(selectedReceipt)}
             onClose={() => setSelectedReceiptId(null)}
-            title={selectedReceipt?.receiptNumber ?? t.common.recordDetails}
+            title={selectedReceipt?.receiptNumber ?? t("common.recordDetails")}
             description={selectedReceipt?.customerName}
             testId="receipt-detail-drawer"
           >
             {selectedReceipt ? (
               <div className="space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <StatusBadge status="ACTIVE" label={pm.tabReceipts} />
+                  <StatusBadge status="ACTIVE" label={t("payments.tabReceipts")} />
                   <span className="font-mono text-base font-bold text-[var(--text-primary)] tabular-nums">
                     {formatMoneyDisplay(selectedReceipt.amount, currencyScale, currency)}
                   </span>
@@ -1191,36 +1196,36 @@ export default function PaymentsPage() {
 
                 <DetailSummaryGrid>
                   <DetailField
-                    label={pm.colReceiptNumber}
+                    label={t("payments.colReceiptNumber")}
                     value={selectedReceipt.receiptNumber}
                     mono
                   />
                   <DetailField
-                    label={pm.colPaymentNumber}
+                    label={t("table.paymentNumber")}
                     value={selectedReceipt.paymentNumber}
                     mono
                   />
-                  <DetailField label={t.table.customer} value={selectedReceipt.customerName} />
+                  <DetailField label={t("table.customer")} value={selectedReceipt.customerName} />
                   <DetailField
-                    label={t.table.method}
+                    label={t("table.method")}
                     value={localizeStatus(selectedReceipt.paymentMethod)}
                   />
                   <DetailField
-                    label={pm.colIssuedAt}
+                    label={t("table.issuedAt")}
                     value={formatDisplayDateTime(selectedReceipt.issuedAt, locale)}
                     mono
                     fullWidth
                   />
                 </DetailSummaryGrid>
 
-                <DetailActionSection title={t.common.availableActions}>
+                <DetailActionSection title={t("table.actions")}>
                   <Button
                     type="button"
                     size="sm"
                     variant="default"
                     onClick={() => setPrintReceiptId(selectedReceipt.id)}
                   >
-                    {pm.printViewButton}
+                    {t("payments.printViewButton")}
                   </Button>
                 </DetailActionSection>
               </div>
@@ -1233,12 +1238,12 @@ export default function PaymentsPage() {
       <ModalDialog
         open={Boolean(allocateTarget)}
         onClose={() => setAllocateTarget(null)}
-        title={formatMessage(pm.allocateModalTitle, {
+        title={t("payments.allocateModalTitle", {
           paymentNumber: allocateTarget?.paymentNumber ?? "",
         })}
         description={
           allocateTarget
-            ? formatMessage(pm.allocateModalDesc, {
+            ? t("payments.allocateModalDesc", {
                 amount: formatMoneyDisplay(
                   allocateTarget.unallocatedAmount,
                   currencyScale,
@@ -1250,19 +1255,19 @@ export default function PaymentsPage() {
       >
         {allocateInvoicesQuery.isLoading ? (
           <div className="space-y-3">
-            <TableSkeleton rows={3} columns={2} label={t.actions.loading} />
+            <TableSkeleton rows={3} columns={2} label={t("actions.loading")} />
             <div className="flex justify-end">
               <Button type="button" variant="outline" onClick={() => setAllocateTarget(null)}>
-                {t.common.close}
+                {t("common.close")}
               </Button>
             </div>
           </div>
         ) : allocateInvoices.length === 0 ? (
           <div className="space-y-3">
-            <EmptyState title={pm.noOpenInvoicesForCustomer} />
+            <EmptyState title={t("payments.noOpenInvoicesForCustomer")} />
             <div className="flex justify-end">
               <Button type="button" variant="outline" onClick={() => setAllocateTarget(null)}>
-                {t.common.close}
+                {t("common.close")}
               </Button>
             </div>
           </div>
@@ -1276,7 +1281,7 @@ export default function PaymentsPage() {
           >
             {feedbackError ? (
               <Alert variant="destructive">
-                <AlertTitle>{pm.allocationFailedTitle}</AlertTitle>
+                <AlertTitle>{t("payments.allocationFailedTitle")}</AlertTitle>
                 <AlertDescription>{feedbackError}</AlertDescription>
               </Alert>
             ) : null}
@@ -1290,12 +1295,12 @@ export default function PaymentsPage() {
                     <span className="font-mono font-semibold text-[var(--text-primary)]">
                       {inv.invoiceNumber ?? inv.id}
                     </span>{" "}
-                    {formatMessage(pm.openInlineParen, {
+                    {t("payments.openInlineParen", {
                       amount: formatMoneyDisplay(inv.outstandingAmount, currencyScale, currency),
                     })}
                   </div>
                   <Input
-                    aria-label={formatMessage(pm.applyAmountAria, {
+                    aria-label={t("payments.applyAmountAria", {
                       invoice: inv.invoiceNumber ?? inv.id,
                     })}
                     inputMode="decimal"
@@ -1314,10 +1319,12 @@ export default function PaymentsPage() {
             </div>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setAllocateTarget(null)}>
-                {t.common.cancel}
+                {t("common.cancel")}
               </Button>
               <Button type="submit" disabled={allocateMutation.isPending}>
-                {allocateMutation.isPending ? pm.allocating : pm.applyAllocationButton}
+                {allocateMutation.isPending
+                  ? t("payments.allocating")
+                  : t("payments.applyAllocationButton")}
               </Button>
             </div>
           </form>
@@ -1328,23 +1335,27 @@ export default function PaymentsPage() {
       <ModalDialog
         open={Boolean(reverseTarget)}
         onClose={() => setReverseTarget(null)}
-        title={formatMessage(pm.reverseModalTitle, {
+        title={t("payments.reverseModalTitle", {
           paymentNumber: reverseTarget?.paymentNumber ?? "",
         })}
-        description={canReversePayment ? pm.reverseModalDescAdmin : pm.reverseModalDescApproval}
+        description={
+          canReversePayment
+            ? t("payments.reverseModalDescAdmin")
+            : t("payments.reverseModalDescApproval")
+        }
       >
         <form className="space-y-4" onSubmit={handleReverseSubmit}>
           {feedbackError ? (
             <Alert variant="destructive">
-              <AlertTitle>{pm.reversalFailedTitle}</AlertTitle>
+              <AlertTitle>{t("payments.reversalFailedTitle")}</AlertTitle>
               <AlertDescription>{feedbackError}</AlertDescription>
             </Alert>
           ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="reverse-payment-reason">{pm.reversalReasonLabel}</Label>
+            <Label htmlFor="reverse-payment-reason">{t("payments.reversalReasonLabel")}</Label>
             <Input
               id="reverse-payment-reason"
-              placeholder={pm.reversalReasonPlaceholder}
+              placeholder={t("payments.reversalReasonPlaceholder")}
               value={reverseReason}
               onChange={(event) => setReverseReason(event.target.value)}
               required
@@ -1353,14 +1364,14 @@ export default function PaymentsPage() {
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setReverseTarget(null)}>
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button type="submit" variant="destructive" disabled={reverseMutation.isPending}>
               {reverseMutation.isPending
-                ? pm.reversing
+                ? t("payments.reversing")
                 : canReversePayment
-                  ? pm.confirmReverseButton
-                  : pm.authorizeReverseButton}
+                  ? t("payments.confirmReverseButton")
+                  : t("payments.authorizeReverseButton")}
             </Button>
           </div>
         </form>
@@ -1373,7 +1384,7 @@ export default function PaymentsPage() {
           action="PAYMENT_REVERSAL"
           branchId={reverseTarget.branchId}
           binding={{ paymentId: reverseTarget.id }}
-          description={formatMessage(pm.reverseApprovalDesc, {
+          description={t("payments.reverseApprovalDesc", {
             paymentNumber: reverseTarget.paymentNumber,
           })}
           defaultReason={reverseReason}

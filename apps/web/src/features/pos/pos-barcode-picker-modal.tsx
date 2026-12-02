@@ -6,7 +6,6 @@ import { formatMoneyDisplay } from "@/components/responsive-table";
 import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { resolveDefaultSaleUnit } from "@/features/pos/pos-helpers";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { formatQuantityDisplay } from "@/lib/money";
 
@@ -41,8 +40,8 @@ export function PosBarcodePickerModal({
     <ModalDialog
       open={open}
       onClose={onClose}
-      title={formatMessage(t.modules.pos.barcodeMatchesTitle, { code: queryCode })}
-      description={t.modules.pos.barcodeMatchesDesc}
+      title={t("pos.barcodeMatchesTitle", { code: queryCode })}
+      description={t("pos.barcodeMatchesDesc")}
       maxWidthClassName="max-w-lg"
       testId="pos-barcode-picker-modal"
     >
@@ -84,7 +83,7 @@ export function PosBarcodePickerModal({
                   ) : null}
                   {isOutOfStock ? (
                     <span className="rounded-[var(--radius-pill)] bg-[var(--status-danger-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--status-danger-fg)]">
-                      {t.modules.pos.selectOptionOutOfStockTag}
+                      {t("common.outOfStockLower")}
                     </span>
                   ) : null}
                 </div>
@@ -113,7 +112,7 @@ export function PosBarcodePickerModal({
                         : "text-[var(--text-secondary)]"
                     }`}
                   >
-                    {formatMessage(t.modules.pos.barcodeStockLabel, {
+                    {t("pos.barcodeStockLabel", {
                       qty: formatQuantityDisplay(item.branchQuantityOnHand, quantityScale),
                       unit: item.baseUnitCode,
                     })}
@@ -126,7 +125,7 @@ export function PosBarcodePickerModal({
       </div>
       <div className="flex justify-end pt-3">
         <Button type="button" variant="outline" size="sm" onClick={onClose}>
-          {t.common.close}
+          {t("common.close")}
         </Button>
       </div>
     </ModalDialog>

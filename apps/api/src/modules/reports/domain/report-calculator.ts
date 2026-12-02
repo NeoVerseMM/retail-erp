@@ -6,6 +6,7 @@ import {
   roundMoney,
   roundQuantity,
   subtractMoney,
+  sumMoney,
   toDecimal,
 } from "@retail-erp/shared-utils";
 import { Decimal } from "decimal.js";
@@ -17,6 +18,7 @@ import {
 } from "../../../common/domain/business-date.js";
 import { ValidationDomainError } from "../../../common/domain/domain-error.js";
 import type {
+  CashFlowQueryData,
   DashboardQueryData,
   ExpensesReportQueryData,
   InventoryValuationRow,
@@ -25,7 +27,10 @@ import type {
   OpenArInvoiceRow,
   OpenSupplierDueRow,
   OwnerDashboardQueryData,
+  ProfitLossMonthlyRow,
+  PurchasesSummaryQueryData,
   SalesSummaryQueryData,
+  StockMovementsQueryData,
 } from "./report.repository.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -989,5 +994,482 @@ export function computeOwnerDashboard(input: {
       closedAt: s.closedAt?.toISOString() ?? null,
     })),
     alerts,
+  };
+}
+
+function computeSafePercent(numerator: string, denominator: string): string {
+  const denom = toDecimal(denominator);
+  if (denom.lte(0)) {
+    return "0.00";
+  }
+  return roundMoney(toDecimal(numerator).times(100).div(denom), 2);
+}
+
+export function computeProfitLossReport(input: {
+  readonly salesData: SalesSummaryQueryData;
+  readonly expensesData: ExpensesReportQueryData;
+  readonly monthlyRows: readonly ProfitLossMonthlyRow[];
+  readonly fromDate: string;
+  readonly toDate: string;
+}) {
+  const { salesData, expensesData, monthlyRows, fromDate, toDate } = input;
+  const preTaxSales = subtractMoney(
+    salesData.liveInvoices.subtotal,
+    salesData.liveInvoices.discountTotal,
+    2,
+  );
+  const preTaxReturns = subtractMoney(
+    salesData.returnsSummary.totalRefundAmount,
+    salesData.returnsSummary.taxRefundAmount,
+    2,
+  );
+  const netRevenueExTax = subtractMoney(preTaxSales, preTaxReturns, 2);
+  const netTaxTotal = subtractMoney(
+    salesData.liveInvoices.taxTotal,
+    salesData.returnsSummary.taxRefundAmount,
+    2,
+  );
+  const netSalesTotal = subtractMoney(
+    salesData.liveInvoices.grandTotal,
+    salesData.returnsSummary.totalRefundAmount,
+    2,
+  );
+  const netCogs = roundMoney(
+    Decimal.max(
+      new Decimal("0"),
+      toDecimal(salesData.grossCogs).minus(toDecimal(salesData.returnedCogs)),
+    ),
+    2,
+  );
+  const grossProfit = subtractMoney(netRevenueExTax, netCogs, 2);
+  const operatingExpensesTotal = roundMoney(expensesData.totalAmount, 2);
+  const netOperatingProfit = subtractMoney(grossProfit, operatingExpensesTotal, 2);
+
+  const monthMap = new Map<
+    string,
+    {
+      revenueExTax: string;
+      returnsExTax: string;
+      grossCogs: string;
+      returnedCogs: string;
+      operatingExpenses: string;
+    }
+  >();
+
+  for (const row of monthlyRows) {
+    const prev = monthMap.get(row.month) ?? {
+      revenueExTax: "0.00",
+      returnsExTax: "0.00",
+      grossCogs: "0.00",
+      returnedCogs: "0.00",
+      operatingExpenses: "0.00",
+    };
+    monthMap.set(row.month, {
+      revenueExTax: addMoney(prev.revenueExTax, row.revenueExTax, 2),
+      returnsExTax: addMoney(prev.returnsExTax, row.returnsExTax, 2),
+      grossCogs: addMoney(prev.grossCogs, row.grossCogs, 2),
+      returnedCogs: addMoney(prev.returnedCogs, row.returnedCogs, 2),
+      operatingExpenses: prev.operatingExpenses,
+    });
+  }
+
+  for (const expRow of expensesData.byMonth) {
+    const prev = monthMap.get(expRow.month) ?? {
+      revenueExTax: "0.00",
+      returnsExTax: "0.00",
+      grossCogs: "0.00",
+      returnedCogs: "0.00",
+      operatingExpenses: "0.00",
+    };
+    monthMap.set(expRow.month, {
+      ...prev,
+      operatingExpenses: addMoney(prev.operatingExpenses, expRow.totalAmount, 2),
+    });
+  }
+
+  const monthlySeries = [...monthMap.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, vals]) => {
+      const mNetRevenueExTax = subtractMoney(vals.revenueExTax, vals.returnsExTax, 2);
+      const mNetCogs = roundMoney(
+        Decimal.max(
+          new Decimal("0"),
+          toDecimal(vals.grossCogs).minus(toDecimal(vals.returnedCogs)),
+        ),
+        2,
+      );
+      const mGrossProfit = subtractMoney(mNetRevenueExTax, mNetCogs, 2);
+      const mOperatingExpenses = roundMoney(vals.operatingExpenses, 2);
+      const mNetOperatingProfit = subtractMoney(mGrossProfit, mOperatingExpenses, 2);
+      return {
+        month,
+        netRevenueExTax: mNetRevenueExTax,
+        netCogs: mNetCogs,
+        grossProfit: mGrossProfit,
+        operatingExpenses: mOperatingExpenses,
+        netOperatingProfit: mNetOperatingProfit,
+        netMarginPercent: computeSafePercent(mNetOperatingProfit, mNetRevenueExTax),
+      };
+    });
+
+  const expensesReport = computeExpensesReport(expensesData, fromDate, toDate);
+
+  return {
+    currency: salesData.currency,
+    currencyScale: salesData.currencyScale,
+    fromDate,
+    toDate,
+    summary: {
+      grossSalesTotal: roundMoney(salesData.liveInvoices.grandTotal, 2),
+      discountTotal: roundMoney(salesData.liveInvoices.discountTotal, 2),
+      returnsTotal: roundMoney(salesData.returnsSummary.totalRefundAmount, 2),
+      netTaxTotal,
+      netSalesTotal,
+      netRevenueExTax,
+      netCogs,
+      grossProfit,
+      grossMarginPercent: computeSafePercent(grossProfit, netRevenueExTax),
+      operatingExpensesTotal,
+      netOperatingProfit,
+      netMarginPercent: computeSafePercent(netOperatingProfit, netRevenueExTax),
+      expenseRatioPercent: computeSafePercent(operatingExpensesTotal, netRevenueExTax),
+    },
+    monthlySeries,
+    expenseByCategory: expensesReport.byCategory,
+  };
+}
+
+export function computePurchasesSummaryReport(input: {
+  readonly data: PurchasesSummaryQueryData;
+  readonly supplierDues: ReturnType<typeof computeSupplierDuesReport>;
+  readonly fromDate: string;
+  readonly toDate: string;
+}) {
+  const { data, supplierDues, fromDate, toDate } = input;
+  const grossPurchasesTotal = roundMoney(data.grossPurchasesTotal, 2);
+  const receivedValueTotal = roundMoney(data.receivedValueTotal, 2);
+  const purchaseReturnsTotal = roundMoney(data.purchaseReturnsTotal, 2);
+  const netPurchasesTotal = subtractMoney(grossPurchasesTotal, purchaseReturnsTotal, 2);
+  const supplierPaymentsTotal = roundMoney(data.supplierPaymentsTotal, 2);
+  const currentOutstandingAp = roundMoney(data.currentOutstandingAp, 2);
+
+  const bySupplier = data.bySupplierRows
+    .map((row) => {
+      const gross = roundMoney(row.grossPurchasesTotal, 2);
+      const returns = roundMoney(row.returnsTotal, 2);
+      return {
+        supplierId: row.supplierId,
+        supplierCode: row.supplierCode,
+        supplierName: row.supplierName,
+        purchaseCount: row.purchaseCount,
+        grnCount: row.grnCount,
+        grossPurchasesTotal: gross,
+        returnsTotal: returns,
+        netPurchasesTotal: subtractMoney(gross, returns, 2),
+        paidInPeriodTotal: roundMoney(row.paidInPeriodTotal, 2),
+        currentOutstandingAp: roundMoney(row.currentOutstandingAp, 2),
+      };
+    })
+    .sort((a, b) => {
+      const netCmp = toDecimal(b.netPurchasesTotal).comparedTo(toDecimal(a.netPurchasesTotal));
+      if (netCmp !== 0) {
+        return netCmp;
+      }
+      const apCmp = toDecimal(b.currentOutstandingAp).comparedTo(toDecimal(a.currentOutstandingAp));
+      if (apCmp !== 0) {
+        return apCmp;
+      }
+      return a.supplierName.localeCompare(b.supplierName);
+    });
+
+  const topProducts = data.topProductRows
+    .map((row) => ({
+      productId: row.productId,
+      sku: row.sku,
+      productName: row.productName,
+      baseUnitCode: row.baseUnitCode,
+      quantityReceived: formatBaseQuantity(row.quantityReceived),
+      totalSpend: roundMoney(row.totalSpend, 2),
+    }))
+    .sort((a, b) => {
+      const spendCmp = toDecimal(b.totalSpend).comparedTo(toDecimal(a.totalSpend));
+      if (spendCmp !== 0) {
+        return spendCmp;
+      }
+      return toDecimal(b.quantityReceived).comparedTo(toDecimal(a.quantityReceived));
+    })
+    .slice(0, 15);
+
+  const paymentsByMethod = data.paymentsByMethod
+    .map((row) => ({
+      paymentMethod: row.paymentMethod,
+      count: row.count,
+      totalAmount: roundMoney(row.totalAmount, 2),
+    }))
+    .sort((a, b) => toDecimal(b.totalAmount).comparedTo(toDecimal(a.totalAmount)));
+
+  return {
+    currency: data.currency,
+    currencyScale: data.currencyScale,
+    fromDate,
+    toDate,
+    summary: {
+      purchaseCount: data.purchaseCount,
+      receivedGrnCount: data.receivedGrnCount,
+      purchaseReturnCount: data.purchaseReturnCount,
+      grossPurchasesTotal,
+      receivedValueTotal,
+      purchaseReturnsTotal,
+      netPurchasesTotal,
+      supplierPaymentsTotal,
+      currentOutstandingAp,
+    },
+    bySupplier,
+    topProducts,
+    paymentsByMethod,
+    upcomingDues: {
+      summary: supplierDues.summary,
+      items: supplierDues.items.slice(0, 20),
+    },
+  };
+}
+
+export function computeCashFlowReport(input: {
+  readonly data: CashFlowQueryData;
+  readonly fromDate: string;
+  readonly toDate: string;
+}) {
+  const { data, fromDate, toDate } = input;
+  const customerCollectionsTotal = sumMoney(
+    data.inflowsByMethod.map((row) => row.totalAmount),
+    2,
+  );
+  const otherCashInTotal = roundMoney(data.otherCashInTotal, 2);
+  const totalInflows = addMoney(customerCollectionsTotal, otherCashInTotal, 2);
+
+  const expensesOutflow = sumMoney(
+    data.expensesOutflowByMethod.map((row) => row.totalAmount),
+    2,
+  );
+  const supplierPaymentsOutflow = sumMoney(
+    data.supplierPaymentsOutflowByMethod.map((row) => row.totalAmount),
+    2,
+  );
+  const cashRefundsOutflow = sumMoney(
+    data.cashRefundsOutflowByMethod.map((row) => row.totalAmount),
+    2,
+  );
+  const totalOutflows = addMoney(
+    addMoney(expensesOutflow, supplierPaymentsOutflow, 2),
+    cashRefundsOutflow,
+    2,
+  );
+  const netCashFlow = subtractMoney(totalInflows, totalOutflows, 2);
+  const cashDropsTotal = roundMoney(data.cashDropsTotal, 2);
+
+  const inflowsByMethod = data.inflowsByMethod
+    .map((row) => ({
+      paymentMethod: row.paymentMethod,
+      count: row.count,
+      totalAmount: roundMoney(row.totalAmount, 2),
+    }))
+    .sort((a, b) => toDecimal(b.totalAmount).comparedTo(toDecimal(a.totalAmount)));
+
+  const outflowsByCategory = [
+    ...data.expensesOutflowByMethod.map((row) => ({
+      category: "EXPENSES" as const,
+      paymentMethod: row.paymentMethod,
+      count: row.count,
+      totalAmount: roundMoney(row.totalAmount, 2),
+    })),
+    ...data.supplierPaymentsOutflowByMethod.map((row) => ({
+      category: "SUPPLIER_PAYMENTS" as const,
+      paymentMethod: row.paymentMethod,
+      count: row.count,
+      totalAmount: roundMoney(row.totalAmount, 2),
+    })),
+    ...data.cashRefundsOutflowByMethod.map((row) => ({
+      category: "CASH_REFUNDS" as const,
+      paymentMethod: row.paymentMethod,
+      count: row.count,
+      totalAmount: roundMoney(row.totalAmount, 2),
+    })),
+  ].sort((a, b) => {
+    const amtCmp = toDecimal(b.totalAmount).comparedTo(toDecimal(a.totalAmount));
+    if (amtCmp !== 0) {
+      return amtCmp;
+    }
+    const catCmp = a.category.localeCompare(b.category);
+    if (catCmp !== 0) {
+      return catCmp;
+    }
+    return a.paymentMethod.localeCompare(b.paymentMethod);
+  });
+
+  const drawerMovementsByType = data.drawerMovementsByType.map((row) => ({
+    movementType: row.movementType,
+    direction: row.direction,
+    count: row.count,
+    totalAmount: roundMoney(row.totalAmount, 2),
+  }));
+
+  return {
+    currency: data.currency,
+    currencyScale: data.currencyScale,
+    fromDate,
+    toDate,
+    summary: {
+      customerCollectionsTotal,
+      otherCashInTotal,
+      totalInflows,
+      expensesOutflow,
+      supplierPaymentsOutflow,
+      cashRefundsOutflow,
+      totalOutflows,
+      netCashFlow,
+      cashDropsTotal,
+      openSessionCount: data.openSessionCount,
+      closedSessionCount: data.closedSessionCount,
+      totalCashVariance: roundMoney(data.totalCashVariance, 2),
+    },
+    inflowsByMethod,
+    outflowsByCategory,
+    drawerMovementsByType,
+    sessions: data.sessions.map((s) => ({
+      sessionId: s.sessionId,
+      sessionNumber: s.sessionNumber,
+      businessDate: s.businessDate,
+      branchName: s.branchName,
+      drawerCode: s.drawerCode,
+      drawerName: s.drawerName,
+      cashierName: s.cashierName,
+      status: s.status,
+      openingFloat: roundMoney(s.openingFloat, 2),
+      expectedClosingCash:
+        s.expectedClosingCash !== null ? roundMoney(s.expectedClosingCash, 2) : null,
+      actualClosingCash: s.actualClosingCash !== null ? roundMoney(s.actualClosingCash, 2) : null,
+      cashVariance: s.cashVariance !== null ? roundMoney(s.cashVariance, 2) : null,
+      openedAt: s.openedAt.toISOString(),
+      closedAt: s.closedAt?.toISOString() ?? null,
+    })),
+    dailyClosings: data.dailyClosings.map((c) => ({
+      id: c.id,
+      branchId: c.branchId,
+      branchName: c.branchName,
+      closingNumber: c.closingNumber,
+      businessDate: c.businessDate,
+      status: c.status,
+      totalSales: roundMoney(c.totalSales, 2),
+      expensesTotal: roundMoney(c.expensesTotal, 2),
+      supplierPaymentsTotal: roundMoney(c.supplierPaymentsTotal, 2),
+      expectedClosingCash: roundMoney(c.expectedClosingCash, 2),
+      actualClosingCash: roundMoney(c.actualClosingCash, 2),
+      cashVariance: roundMoney(c.cashVariance, 2),
+      sessionCount: c.sessionCount,
+    })),
+  };
+}
+
+export function computeStockMovementsReport(input: {
+  readonly data: StockMovementsQueryData;
+  readonly fromDate: string;
+  readonly toDate: string;
+}) {
+  const { data, fromDate, toDate } = input;
+  let totalMovements = 0;
+  let totalUnitsInDec = new Decimal("0");
+  let totalUnitsOutDec = new Decimal("0");
+  let netUnitsDeltaDec = new Decimal("0");
+
+  const byMovementType = data.byMovementType.map((row) => {
+    totalMovements += row.movementCount;
+    totalUnitsInDec = totalUnitsInDec.plus(toDecimal(row.quantityIn));
+    totalUnitsOutDec = totalUnitsOutDec.plus(toDecimal(row.quantityOut));
+    netUnitsDeltaDec = netUnitsDeltaDec.plus(toDecimal(row.netQuantityDelta));
+    return {
+      movementType: row.movementType,
+      movementCount: row.movementCount,
+      quantityIn: formatBaseQuantity(row.quantityIn),
+      quantityOut: formatBaseQuantity(row.quantityOut),
+      netQuantityDelta: formatBaseQuantity(row.netQuantityDelta),
+      inCostValue: roundMoney(row.inCostValue, 2),
+      outCostValue: roundMoney(row.outCostValue, 2),
+    };
+  });
+
+  const totalInCostValue = sumMoney(
+    byMovementType.map((r) => r.inCostValue),
+    2,
+  );
+  const totalOutCostValue = sumMoney(
+    byMovementType.map((r) => r.outCostValue),
+    2,
+  );
+
+  const topMovedProducts = data.topMovedProducts
+    .map((row) => ({
+      productId: row.productId,
+      sku: row.sku,
+      productName: row.productName,
+      baseUnitCode: row.baseUnitCode,
+      quantityIn: formatBaseQuantity(row.quantityIn),
+      quantityOut: formatBaseQuantity(row.quantityOut),
+      netQuantityDelta: formatBaseQuantity(row.netQuantityDelta),
+      currentOnHand: formatBaseQuantity(row.currentOnHand),
+    }))
+    .sort((a, b) => {
+      const outCmp = toDecimal(b.quantityOut).comparedTo(toDecimal(a.quantityOut));
+      if (outCmp !== 0) {
+        return outCmp;
+      }
+      const totalB = toDecimal(b.quantityIn).plus(toDecimal(b.quantityOut));
+      const totalA = toDecimal(a.quantityIn).plus(toDecimal(a.quantityOut));
+      const totalCmp = totalB.comparedTo(totalA);
+      if (totalCmp !== 0) {
+        return totalCmp;
+      }
+      return a.productName.localeCompare(b.productName);
+    })
+    .slice(0, 20);
+
+  const deadStockItems = data.deadStockItems
+    .map((item) => ({
+      productId: item.productId,
+      sku: item.sku,
+      productName: item.productName,
+      categoryName: item.categoryName,
+      baseUnitCode: item.baseUnitCode,
+      quantityOnHand: formatBaseQuantity(item.quantityOnHand),
+      averageCost: roundMoney(item.averageCost, 4),
+      wacValue: roundMoney(item.wacValue, 2),
+      lastSoldAt: item.lastSoldAt?.toISOString() ?? null,
+    }))
+    .sort((a, b) => {
+      const valCmp = toDecimal(b.wacValue).comparedTo(toDecimal(a.wacValue));
+      if (valCmp !== 0) {
+        return valCmp;
+      }
+      return a.productName.localeCompare(b.productName);
+    })
+    .slice(0, 25);
+
+  return {
+    currency: data.currency,
+    currencyScale: data.currencyScale,
+    fromDate,
+    toDate,
+    summary: {
+      totalMovements,
+      totalUnitsIn: formatBaseQuantity(totalUnitsInDec),
+      totalUnitsOut: formatBaseQuantity(totalUnitsOutDec),
+      netUnitsDelta: formatBaseQuantity(netUnitsDeltaDec),
+      totalInCostValue,
+      totalOutCostValue,
+      deadStockSkuCount: data.deadStockSkuCount,
+      deadStockWacValue: roundMoney(data.deadStockWacValue, 2),
+    },
+    byMovementType,
+    topMovedProducts,
+    deadStockItems,
   };
 }

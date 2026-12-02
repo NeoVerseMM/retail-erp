@@ -13,7 +13,6 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { validatePosPinInput } from "@/features/cash/cash-helpers";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { hasMultipleBranches } from "@/lib/branch-helpers";
@@ -98,8 +97,6 @@ function StaffAccessForm({
 }: StaffAccessFormProps) {
   const queryClient = useQueryClient();
   const { t } = useI18n();
-  const sp = t.staffPermissions;
-  const u = t.modules.users;
   const formHeadingId = useId();
 
   const [assignments, setAssignments] = useState<EditableAssignmentRow[]>(() =>
@@ -138,7 +135,7 @@ function StaffAccessForm({
     mutationFn: async () => {
       const validAssignments = assignments.filter((row) => row.roleId.trim().length > 0);
       if (validAssignments.length === 0) {
-        throw new Error(u.atLeastOneRoleError);
+        throw new Error(t("users.atLeastOneRoleError"));
       }
 
       const { data, error } = await apiClient.PATCH("/api/v1/users/{membershipId}", {
@@ -152,7 +149,7 @@ function StaffAccessForm({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, u.unableUpdateAccessError));
+        throw new Error(extractApiErrorMessage(error, t("users.unableUpdateAccessError")));
       }
       return data;
     },
@@ -162,7 +159,7 @@ function StaffAccessForm({
       onSaved(updated);
     },
     onError: (err) => {
-      setSubmitError(err instanceof Error ? err.message : u.unableUpdateAccessError);
+      setSubmitError(err instanceof Error ? err.message : t("users.unableUpdateAccessError"));
     },
   });
 
@@ -215,7 +212,7 @@ function StaffAccessForm({
     return role;
   }, [assignments, roleById]);
 
-  const title = `${isReadOnly ? sp.staffAccessViewTitle : sp.staffAccessEditTitle} — ${member.fullName}`;
+  const title = `${isReadOnly ? t("staffPermissions.staffAccessViewTitle") : t("staffPermissions.staffAccessEditTitle")} — ${member.fullName}`;
 
   return (
     <form id={formId} aria-labelledby={formHeadingId} onSubmit={handleSubmit} className="space-y-4">
@@ -231,33 +228,33 @@ function StaffAccessForm({
       {isSelf ? (
         <Alert>
           <Lock className="size-4" aria-hidden="true" />
-          <AlertTitle>{sp.protectedLabel}</AlertTitle>
-          <AlertDescription>{sp.selfPrivilegeLockedAlert}</AlertDescription>
+          <AlertTitle>{t("staffPermissions.protectedLabel")}</AlertTitle>
+          <AlertDescription>{t("staffPermissions.selfPrivilegeLockedAlert")}</AlertDescription>
         </Alert>
       ) : isTargetOwnerBlocked ? (
         <Alert>
           <Lock className="size-4" aria-hidden="true" />
-          <AlertTitle>{sp.protectedLabel}</AlertTitle>
-          <AlertDescription>{sp.ownerProtectedAlert}</AlertDescription>
+          <AlertTitle>{t("staffPermissions.protectedLabel")}</AlertTitle>
+          <AlertDescription>{t("staffPermissions.ownerProtectedAlert")}</AlertDescription>
         </Alert>
       ) : !canWriteUsers ? (
         <Alert>
           <ShieldCheck className="size-4" aria-hidden="true" />
-          <AlertTitle>{sp.viewAccess}</AlertTitle>
-          <AlertDescription>{sp.readOnlyAccessAlert}</AlertDescription>
+          <AlertTitle>{t("staffPermissions.viewAccess")}</AlertTitle>
+          <AlertDescription>{t("staffPermissions.readOnlyAccessAlert")}</AlertDescription>
         </Alert>
       ) : null}
 
       {submitError ? (
         <Alert variant="destructive" role="alert">
-          <AlertTitle>{u.unableUpdateAccessTitle}</AlertTitle>
+          <AlertTitle>{t("users.unableUpdateAccessTitle")}</AlertTitle>
           <AlertDescription>{submitError}</AlertDescription>
         </Alert>
       ) : null}
 
       <fieldset className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
         <legend className="text-xs font-semibold text-[var(--text-muted)]">
-          {sp.roleAssignmentsLegend}
+          {t("staffPermissions.roleAssignmentsLegend")}
         </legend>
 
         <div className="space-y-2.5">
@@ -271,7 +268,7 @@ function StaffAccessForm({
               >
                 <div className={showBranchScope ? "grid gap-3 sm:grid-cols-2" : "grid gap-3"}>
                   <div className="min-w-0 space-y-1">
-                    <Label htmlFor={roleSelectId}>{sp.roleAssignmentRoleLabel}</Label>
+                    <Label htmlFor={roleSelectId}>{t("table.role")}</Label>
                     <Select
                       id={roleSelectId}
                       name={`roleAssignments[${index}].roleId`}
@@ -281,7 +278,8 @@ function StaffAccessForm({
                     >
                       {roles.map((role) => (
                         <option key={role.id} value={role.id}>
-                          {role.name} ({sp.maxDiscountPrefix} {role.maxDiscountPercent}%)
+                          {role.name} ({t("staffPermissions.maxDiscountPrefix")}{" "}
+                          {role.maxDiscountPercent}%)
                         </option>
                       ))}
                     </Select>
@@ -289,7 +287,9 @@ function StaffAccessForm({
 
                   {showBranchScope ? (
                     <div className="min-w-0 space-y-1">
-                      <Label htmlFor={branchSelectId}>{sp.roleAssignmentBranchLabel}</Label>
+                      <Label htmlFor={branchSelectId}>
+                        {t("staffPermissions.roleAssignmentBranchLabel")}
+                      </Label>
                       <Select
                         id={branchSelectId}
                         name={`roleAssignments[${index}].branchId`}
@@ -299,7 +299,7 @@ function StaffAccessForm({
                           handleRowChange(row.key, { branchId: event.target.value })
                         }
                       >
-                        <option value="">{sp.allTenantBranchesOption}</option>
+                        <option value="">{t("staffPermissions.allTenantBranchesOption")}</option>
                         {branches.map((branch) => (
                           <option key={branch.id} value={branch.id}>
                             {branch.code} — {branch.name}
@@ -320,7 +320,7 @@ function StaffAccessForm({
                       className="gap-1.5 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
                     >
                       <Trash2 className="size-3.5" aria-hidden="true" />
-                      <span>{sp.removeAssignment}</span>
+                      <span>{t("actions.remove")}</span>
                     </Button>
                   </div>
                 ) : null}
@@ -338,7 +338,7 @@ function StaffAccessForm({
             className="gap-1.5"
           >
             <Plus className="size-3.5" aria-hidden="true" />
-            <span>{sp.addAssignment}</span>
+            <span>{t("staffPermissions.addAssignment")}</span>
           </Button>
         ) : null}
       </fieldset>
@@ -360,10 +360,10 @@ function StaffAccessForm({
                 htmlFor="staff-access-is-owner"
                 className="inline-flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-[var(--text-primary)]"
               >
-                {sp.ownerPrivilegeCheckbox}
+                {t("staffPermissions.ownerPrivilegeCheckbox")}
               </label>
               <p id="staff-access-owner-hint" className="text-xs text-[var(--text-muted)]">
-                {sp.ownerPrivilegeHint}
+                {t("staffPermissions.ownerPrivilegeHint")}
               </p>
             </div>
           </div>
@@ -376,24 +376,26 @@ function StaffAccessForm({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-xs font-semibold text-[var(--text-secondary)]">
-            {sp.effectiveAccessTitle}
+            {t("staffPermissions.effectiveAccessTitle")}
           </h4>
           <span className="text-xs font-semibold text-[var(--text-primary)] tabular-nums">
-            {effectiveAccess.permissionCodes.length} {sp.permissionCountSuffix} ·{" "}
-            {sp.maxDiscountPrefix} {effectiveAccess.maxDiscountPercent}%
+            {effectiveAccess.permissionCodes.length} {t("staffPermissions.permissionCountSuffix")} ·{" "}
+            {t("staffPermissions.maxDiscountPrefix")} {effectiveAccess.maxDiscountPercent}%
           </span>
         </div>
 
         <p className="text-xs text-[var(--text-secondary)]">
           {effectiveAccess.isTenantWide
-            ? sp.effectiveScopeAllBranches
-            : `${sp.effectiveScopeRestrictedPrefix} ${effectiveAccess.branchIds
+            ? t("filters.allBranches")
+            : `${t("staffPermissions.effectiveScopeRestrictedPrefix")} ${effectiveAccess.branchIds
                 .map((id) => branchLabelById.get(id) ?? id)
                 .join(", ")}`}
         </p>
 
         {groupedEffectiveDomains.length === 0 ? (
-          <p className="text-xs text-[var(--text-muted)]">{sp.noMatchingPermissions}</p>
+          <p className="text-xs text-[var(--text-muted)]">
+            {t("staffPermissions.noMatchingPermissions")}
+          </p>
         ) : (
           <div className="space-y-2.5">
             {groupedEffectiveDomains.map((group) => (
@@ -403,7 +405,7 @@ function StaffAccessForm({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
-                    {sp.domainGroups[group.key]}
+                    {t(`staffPermissions.domainGroups.${group.key}`)}
                   </span>
                   <span className="text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
                     {group.codes.length}
@@ -432,7 +434,8 @@ function StaffAccessForm({
               variant="outline"
               onClick={() => onCustomizeRole(customizablePrimaryRole)}
             >
-              {sp.customizeRolePrefix} &ldquo;{customizablePrimaryRole.name}&rdquo;
+              {t("staffPermissions.customizeRolePrefix")} &ldquo;{customizablePrimaryRole.name}
+              &rdquo;
             </Button>
           </div>
         ) : null}
@@ -457,8 +460,6 @@ export function StaffAccessDrawer({
   onSaved,
 }: StaffAccessDrawerProps) {
   const { t, localizeStatus } = useI18n();
-  const sp = t.staffPermissions;
-  const u = t.modules.users;
   const formId = useId();
   const [isSaving, setIsSaving] = useState(false);
 
@@ -468,21 +469,21 @@ export function StaffAccessDrawer({
     member && canWriteUsers && !isSelf && !member.isOwner && onToggleStatus,
   );
   const title = member
-    ? `${isReadOnly ? sp.staffAccessViewTitle : sp.staffAccessEditTitle} — ${member.fullName}`
-    : sp.staffAccessEditTitle;
+    ? `${isReadOnly ? t("staffPermissions.staffAccessViewTitle") : t("staffPermissions.staffAccessEditTitle")} — ${member.fullName}`
+    : t("staffPermissions.staffAccessEditTitle");
 
   return (
     <SlideOverDrawer
       open={open}
       onClose={onClose}
       title={title}
-      description={sp.staffAccessDesc}
+      description={t("staffPermissions.staffAccessDesc")}
       size="md"
       testId="staff-access-drawer"
       footer={
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
-            {isReadOnly ? t.common.close : t.common.cancel}
+            {isReadOnly ? t("common.close") : t("common.cancel")}
           </Button>
           {!isReadOnly ? (
             <Button
@@ -492,7 +493,9 @@ export function StaffAccessDrawer({
               data-testid="staff-access-submit"
               disabled={isSaving}
             >
-              {isSaving ? sp.savingAccess : sp.saveAccessButton}
+              {isSaving
+                ? t("staffPermissions.savingAccess")
+                : t("staffPermissions.saveAccessButton")}
             </Button>
           ) : null}
         </div>
@@ -501,29 +504,29 @@ export function StaffAccessDrawer({
       {open && member ? (
         <div className="space-y-4">
           {canToggleStatus && onToggleStatus ? (
-            <DetailActionSection title={t.common.availableActions}>
+            <DetailActionSection title={t("table.actions")}>
               <StatusBadge status={member.status} label={localizeStatus(member.status)} />
               {member.status === "ACTIVE" ? (
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
-                  aria-label={formatMessage(u.suspendMemberAria, { name: member.fullName })}
+                  aria-label={t("users.suspendMemberAria", { name: member.fullName })}
                   disabled={statusMutationPending}
                   onClick={() => onToggleStatus(member, "SUSPENDED")}
                 >
-                  {u.suspendButton}
+                  {t("users.suspendButton")}
                 </Button>
               ) : (
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
-                  aria-label={formatMessage(u.activateMemberAria, { name: member.fullName })}
+                  aria-label={t("users.activateMemberAria", { name: member.fullName })}
                   disabled={statusMutationPending}
                   onClick={() => onToggleStatus(member, "ACTIVE")}
                 >
-                  {u.activateButton}
+                  {t("actions.activate")}
                 </Button>
               )}
             </DetailActionSection>
@@ -559,7 +562,6 @@ function StaffPosPinAdminSection({
   readonly isSelf: boolean;
 }) {
   const { t, locale } = useI18n();
-  const u = t.modules.users;
   const { pushToast } = useToast();
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
@@ -572,25 +574,25 @@ function StaffPosPinAdminSection({
         body: { pin },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, u.setPinError));
+        throw new Error(extractApiErrorMessage(error, t("users.setPinError")));
       }
       return data;
     },
     onSuccess: (res) => {
       setPinInput("");
       setPinError(null);
-      const msg = formatMessage(u.pinUpdatedNotice, {
+      const msg = t("users.pinUpdatedNotice", {
         dateTime: formatDisplayDateTime(res.pinSetAt, locale),
       });
       setPinNotice(msg);
       pushToast({
-        title: formatMessage(u.pinUpdatedToast, { name: member.fullName }),
+        title: t("users.pinUpdatedToast", { name: member.fullName }),
         variant: "success",
       });
     },
     onError: (err) => {
       setPinNotice(null);
-      setPinError(err instanceof Error ? err.message : u.updatePinError);
+      setPinError(err instanceof Error ? err.message : t("errors.unableUpdatePosPin"));
     },
   });
 
@@ -600,21 +602,21 @@ function StaffPosPinAdminSection({
         params: { path: { membershipId: member.membershipId } },
       });
       if (error) {
-        throw new Error(extractApiErrorMessage(error, u.disablePinError));
+        throw new Error(extractApiErrorMessage(error, t("users.disablePinError")));
       }
     },
     onSuccess: () => {
       setPinInput("");
       setPinError(null);
-      setPinNotice(u.pinDisabledNotice);
+      setPinNotice(t("users.pinDisabledNotice"));
       pushToast({
-        title: formatMessage(u.pinDisabledToast, { name: member.fullName }),
+        title: t("users.pinDisabledToast", { name: member.fullName }),
         variant: "info",
       });
     },
     onError: (err) => {
       setPinNotice(null);
-      setPinError(err instanceof Error ? err.message : u.disablePinError);
+      setPinError(err instanceof Error ? err.message : t("users.disablePinError"));
     },
   });
 
@@ -626,24 +628,24 @@ function StaffPosPinAdminSection({
       <div className="flex items-center gap-2">
         <KeyRound className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
         <h4 className="text-xs font-semibold text-[var(--text-secondary)]">
-          {u.posPinManagementTitle}
+          {t("users.posPinManagementTitle")}
         </h4>
       </div>
 
       {isSelf ? (
-        <p className="text-xs text-[var(--text-muted)]">{u.posPinSelfHint}</p>
+        <p className="text-xs text-[var(--text-muted)]">{t("users.posPinSelfHint")}</p>
       ) : (
         <>
           {pinError ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>{u.pinErrorTitle}</AlertTitle>
+              <AlertTitle>{t("users.pinErrorTitle")}</AlertTitle>
               <AlertDescription>{pinError}</AlertDescription>
             </Alert>
           ) : null}
 
           {pinNotice ? (
             <Alert role="status">
-              <AlertTitle>{u.pinUpdatedTitle}</AlertTitle>
+              <AlertTitle>{t("users.pinUpdatedTitle")}</AlertTitle>
               <AlertDescription>{pinNotice}</AlertDescription>
             </Alert>
           ) : null}
@@ -651,7 +653,7 @@ function StaffPosPinAdminSection({
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-[160px] flex-1 space-y-1">
               <Label htmlFor={`staff-pin-${member.membershipId}`} className="text-xs">
-                {u.newPinLabel}
+                {t("users.newPinLabel")}
               </Label>
               <Input
                 id={`staff-pin-${member.membershipId}`}
@@ -660,7 +662,7 @@ function StaffPosPinAdminSection({
                 autoComplete="off"
                 minLength={4}
                 maxLength={8}
-                placeholder={u.newPinPlaceholder}
+                placeholder={t("users.newPinPlaceholder")}
                 value={pinInput}
                 onChange={(event) => {
                   setPinError(null);
@@ -677,13 +679,13 @@ function StaffPosPinAdminSection({
               disabled={setPinMutation.isPending || disablePinMutation.isPending}
               onClick={() => {
                 if (!validatePosPinInput(pinInput)) {
-                  setPinError(u.invalidPinError);
+                  setPinError(t("users.invalidPinError"));
                   return;
                 }
                 setPinMutation.mutate(pinInput);
               }}
             >
-              {setPinMutation.isPending ? u.savingButton : u.setResetPinButton}
+              {setPinMutation.isPending ? t("actions.saving") : t("users.setResetPinButton")}
             </Button>
 
             <Button
@@ -695,7 +697,9 @@ function StaffPosPinAdminSection({
               onClick={() => disablePinMutation.mutate()}
               className="text-[var(--status-danger-fg)]"
             >
-              {disablePinMutation.isPending ? u.disablingPinButton : u.disablePinButton}
+              {disablePinMutation.isPending
+                ? t("users.disablingPinButton")
+                : t("users.disablePinButton")}
             </Button>
           </div>
         </>

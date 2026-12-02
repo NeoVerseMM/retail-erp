@@ -13,7 +13,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDateTime } from "@/lib/date-format";
@@ -51,8 +50,6 @@ export function CashSessionOpenDialog({
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
   const { t, locale } = useI18n();
-  const c = t.cash;
-  const om = t.modules.cash.openDialog;
 
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? 0;
@@ -100,7 +97,7 @@ export function CashSessionOpenDialog({
         params: { query: { branchId, includeInactive: false } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, om.loadDrawersError));
+        throw new Error(extractApiErrorMessage(error, t("cash.openDialog.loadDrawersError")));
       }
       return data;
     },
@@ -181,7 +178,11 @@ export function CashSessionOpenDialog({
       ? null
       : (resolvedDrawerData?.openingFloatSuggestion ?? null);
 
-  const parsedOpening = parseSimpleCashInput(openingFloatInput, currencyScale, c.openingFloatLabel);
+  const parsedOpening = parseSimpleCashInput(
+    openingFloatInput,
+    currencyScale,
+    t("table.openingFloat"),
+  );
   const isFloatOverridden = needsFloatOverrideReason(
     openingFloatInput,
     floatSuggestion,
@@ -194,16 +195,16 @@ export function CashSessionOpenDialog({
   const openMutation = useMutation({
     mutationFn: async (approvalTokenOverride?: string) => {
       if (!branchId) {
-        throw new Error(om.branchRequiredError);
+        throw new Error(t("cash.openDialog.branchRequiredError"));
       }
       if (!effectiveDrawerId) {
-        throw new Error(om.selectDrawerError);
+        throw new Error(t("cash.openDialog.selectDrawerError"));
       }
       if (!parsedOpening.valid || parsedOpening.normalized === null) {
-        throw new Error(parsedOpening.error ?? om.validFloatError);
+        throw new Error(parsedOpening.error ?? t("cash.openDialog.validFloatError"));
       }
       if (isFloatOverridden && floatOverrideReason.trim().length < 3) {
-        throw new Error(c.floatOverrideReasonHint);
+        throw new Error(t("cash.floatOverrideReasonHint"));
       }
 
       const tokenToSend = approvalTokenOverride ?? overrideApprovalToken;
@@ -236,7 +237,7 @@ export function CashSessionOpenDialog({
         if (isApiErrorCode(error, "MANAGER_APPROVAL_REQUIRED")) {
           setApprovalModalOpen(true);
         }
-        throw new Error(extractApiErrorMessage(error, om.unableOpenError));
+        throw new Error(extractApiErrorMessage(error, t("cash.openDialog.unableOpenError")));
       }
       return data;
     },
@@ -246,7 +247,7 @@ export function CashSessionOpenDialog({
       onOpened(created);
     },
     onError: (err) => {
-      setSubmitError(err instanceof Error ? err.message : om.unableOpenError);
+      setSubmitError(err instanceof Error ? err.message : t("cash.openDialog.unableOpenError"));
     },
   });
 
@@ -254,7 +255,7 @@ export function CashSessionOpenDialog({
   const quickCreateDrawerMutation = useMutation({
     mutationFn: async () => {
       if (!branchId) {
-        throw new Error(om.branchRequiredError);
+        throw new Error(t("cash.openDialog.branchRequiredError"));
       }
       const { data, error } = await apiClient.POST("/api/v1/cash/drawers", {
         body: {
@@ -265,7 +266,9 @@ export function CashSessionOpenDialog({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, om.createDefaultDrawerError));
+        throw new Error(
+          extractApiErrorMessage(error, t("cash.openDialog.createDefaultDrawerError")),
+        );
       }
       return data;
     },
@@ -275,7 +278,9 @@ export function CashSessionOpenDialog({
       void queryClient.invalidateQueries({ queryKey: ["cash-drawers"] });
     },
     onError: (err) => {
-      setSubmitError(err instanceof Error ? err.message : om.createDefaultDrawerError);
+      setSubmitError(
+        err instanceof Error ? err.message : t("cash.openDialog.createDefaultDrawerError"),
+      );
     },
   });
 
@@ -292,16 +297,16 @@ export function CashSessionOpenDialog({
         onClose={handleCloseDialog}
         closeOnBackdropClick={!openMutation.isPending}
         maxWidthClassName="max-w-xl"
-        title={c.openSessionButton}
-        description={c.openingFloatHelper}
+        title={t("cash.openSessionButton")}
+        description={t("cash.openingFloatHelper")}
         testId="cash-session-open-dialog"
       >
         {drawersQuery.isLoading ? (
           <div className="space-y-3">
-            <TableSkeleton rows={4} columns={2} label={t.actions.loading} />
+            <TableSkeleton rows={4} columns={2} label={t("actions.loading")} />
             <div className="flex justify-end">
               <Button type="button" variant="outline" size="sm" onClick={handleCloseDialog}>
-                {t.common.close}
+                {t("common.close")}
               </Button>
             </div>
           </div>
@@ -309,7 +314,7 @@ export function CashSessionOpenDialog({
           <form onSubmit={handleSubmit} className="space-y-4">
             {drawersQuery.isError ? (
               <Alert variant="destructive" role="alert">
-                <AlertTitle>{om.unableLoadDrawersTitle}</AlertTitle>
+                <AlertTitle>{t("cash.openDialog.unableLoadDrawersTitle")}</AlertTitle>
                 <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                   <span>{drawersQuery.error.message}</span>
                   <Button
@@ -318,16 +323,16 @@ export function CashSessionOpenDialog({
                     variant="outline"
                     onClick={() => void drawersQuery.refetch()}
                   >
-                    {om.retryButton}
+                    {t("actions.retry")}
                   </Button>
                 </AlertDescription>
               </Alert>
             ) : !fixedDrawerId && drawers.length === 0 ? (
               <Alert data-testid="no-cash-drawers-alert">
                 <AlertTriangle className="size-4" aria-hidden="true" />
-                <AlertTitle>{om.noActiveDrawerTitle}</AlertTitle>
+                <AlertTitle>{t("cash.openDialog.noActiveDrawerTitle")}</AlertTitle>
                 <AlertDescription className="space-y-2">
-                  <p>{om.noActiveDrawerDesc}</p>
+                  <p>{t("cash.openDialog.noActiveDrawerDesc")}</p>
                   <div className="flex flex-wrap items-center gap-2">
                     {canManageCashSettings ? (
                       <Button
@@ -337,8 +342,8 @@ export function CashSessionOpenDialog({
                         onClick={() => quickCreateDrawerMutation.mutate()}
                       >
                         {quickCreateDrawerMutation.isPending
-                          ? om.creatingDrawerButton
-                          : om.createDefaultDrawerButton}
+                          ? t("cash.openDialog.creatingDrawerButton")
+                          : t("cash.openDialog.createDefaultDrawerButton")}
                       </Button>
                     ) : null}
                     <Link
@@ -346,7 +351,7 @@ export function CashSessionOpenDialog({
                       onClick={handleCloseDialog}
                       className="inline-flex h-8 items-center rounded-[var(--radius-control-web)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]"
                     >
-                      {om.openDrawerSetupLink}
+                      {t("cash.openDialog.openDrawerSetupLink")}
                     </Link>
                   </div>
                 </AlertDescription>
@@ -355,7 +360,7 @@ export function CashSessionOpenDialog({
 
             {submitError ? (
               <Alert variant="destructive" role="alert">
-                <AlertTitle>{om.cannotOpenTitle}</AlertTitle>
+                <AlertTitle>{t("cash.openDialog.cannotOpenTitle")}</AlertTitle>
                 <AlertDescription>{submitError}</AlertDescription>
               </Alert>
             ) : null}
@@ -363,18 +368,18 @@ export function CashSessionOpenDialog({
             {activePendingHandover ? (
               <Alert data-testid="open-session-handover-alert">
                 <Banknote className="size-4" aria-hidden="true" />
-                <AlertTitle>{c.pendingHandoverTitle}</AlertTitle>
+                <AlertTitle>{t("cash.pendingHandoverTitle")}</AlertTitle>
                 <AlertDescription className="space-y-1">
                   <p>
-                    {c.pendingHandoverDesc} ({activePendingHandover.sessionNumber})
+                    {t("cash.pendingHandoverDesc")} ({activePendingHandover.sessionNumber})
                   </p>
                   {"cashierName" in activePendingHandover && activePendingHandover.cashierName ? (
                     <p className="text-[11px]">
-                      {formatMessage(om.outgoingCashierPrefix, {
+                      {t("cash.openDialog.outgoingCashierPrefix", {
                         name: activePendingHandover.cashierName,
                       })}
                       {activePendingHandover.handoverAcknowledgedByOutgoingAt
-                        ? formatMessage(om.handedOverAt, {
+                        ? t("cash.openDialog.handedOverAt", {
                             time: formatDisplayDateTime(
                               activePendingHandover.handoverAcknowledgedByOutgoingAt,
                               locale,
@@ -390,13 +395,13 @@ export function CashSessionOpenDialog({
             {occupiedSessionOnSelectedDrawer ? (
               <Alert variant="destructive" role="alert" data-testid="open-session-occupied-alert">
                 <AlertTriangle className="size-4" aria-hidden="true" />
-                <AlertTitle>{c.drawerOpenByOtherTitle}</AlertTitle>
+                <AlertTitle>{t("cash.drawerOpenByOtherTitle")}</AlertTitle>
                 <AlertDescription className="space-y-1">
                   <p>
                     <span className="font-mono font-semibold">
                       {occupiedSessionOnSelectedDrawer.cashDrawerCode}
                     </span>{" "}
-                    {formatMessage(om.drawerOccupiedBeforeName, {
+                    {t("cash.openDialog.drawerOccupiedBeforeName", {
                       drawerName: occupiedSessionOnSelectedDrawer.cashDrawerName,
                     })}{" "}
                     <span className="font-semibold">
@@ -406,21 +411,21 @@ export function CashSessionOpenDialog({
                     <span className="font-mono">
                       {occupiedSessionOnSelectedDrawer.sessionNumber}
                     </span>
-                    {formatMessage(om.drawerOccupiedOpenedAt, {
+                    {t("cash.openDialog.drawerOccupiedOpenedAt", {
                       openedAt: formatDisplayDateTime(
                         occupiedSessionOnSelectedDrawer.openedAt,
                         locale,
                       ),
                     })}
                   </p>
-                  <p className="text-[11px]">{c.drawerOpenByOtherDesc}</p>
+                  <p className="text-[11px]">{t("cash.drawerOpenByOtherDesc")}</p>
                 </AlertDescription>
               </Alert>
             ) : null}
 
             {!fixedDrawerId && drawers.length > 1 ? (
               <div className="space-y-1.5">
-                <Label htmlFor="open-session-drawer">{om.cashDrawerLabel}</Label>
+                <Label htmlFor="open-session-drawer">{t("cash.openDialog.cashDrawerLabel")}</Label>
                 <Select
                   id="open-session-drawer"
                   value={effectiveDrawerId}
@@ -436,7 +441,7 @@ export function CashSessionOpenDialog({
                       <option key={d.id} value={d.id}>
                         {d.code} — {d.name}
                         {openInfo
-                          ? formatMessage(om.drawerOpenTag, {
+                          ? t("cash.openDialog.drawerOpenTag", {
                               cashierName: openInfo.cashierName,
                               sessionNumber: openInfo.sessionNumber,
                             })
@@ -448,7 +453,9 @@ export function CashSessionOpenDialog({
               </div>
             ) : !fixedDrawerId && drawers.length === 1 && drawers[0] ? (
               <div className="erp-surface-subtle flex items-center justify-between rounded-[var(--radius-md)] px-3 py-2 text-xs">
-                <span className="text-[var(--text-secondary)]">{om.cashDrawerLabel}</span>
+                <span className="text-[var(--text-secondary)]">
+                  {t("cash.openDialog.cashDrawerLabel")}
+                </span>
                 <span className="font-medium text-[var(--text-primary)]">
                   <span className="font-mono">{drawers[0].code}</span> — {drawers[0].name}
                 </span>
@@ -464,7 +471,7 @@ export function CashSessionOpenDialog({
               >
                 <div>
                   <p className="font-semibold text-[var(--text-primary)]">
-                    {c.floatSuggestionTitle}:{" "}
+                    {t("cash.floatSuggestionTitle")}:{" "}
                     <span className="font-mono tabular-nums">
                       {formatMoneyDisplay(
                         floatSuggestion.suggestedOpeningFloat,
@@ -475,8 +482,8 @@ export function CashSessionOpenDialog({
                   </p>
                   <p className="text-[11px] text-[var(--text-muted)]">
                     {floatSuggestion.source === "PREVIOUS_DESIGNATED_FLOAT"
-                      ? `${c.carryForwardSourceLabel}${floatSuggestion.previousSessionNumber ? ` (${floatSuggestion.previousSessionNumber})` : ""}`
-                      : c.drawerDefaultSourceLabel}
+                      ? `${t("cash.carryForwardSourceLabel")}${floatSuggestion.previousSessionNumber ? ` (${floatSuggestion.previousSessionNumber})` : ""}`
+                      : t("cash.drawerDefaultSourceLabel")}
                   </p>
                 </div>
                 <Button
@@ -490,14 +497,14 @@ export function CashSessionOpenDialog({
                     setOverrideApprovalToken(null);
                   }}
                 >
-                  {c.useSuggestedFloatButton}
+                  {t("cash.useSuggestedFloatButton")}
                 </Button>
               </div>
             ) : null}
 
             <div className="space-y-1.5">
               <Label htmlFor="open-float-amount">
-                {c.openingFloatLabel} ({currency}) *
+                {t("table.openingFloat")} ({currency}) *
               </Label>
               <Input
                 id="open-float-amount"
@@ -508,20 +515,28 @@ export function CashSessionOpenDialog({
                   setOpeningFloatInput(event.target.value);
                   setOverrideApprovalToken(null);
                 }}
-                placeholder={currencyScale === 0 ? om.floatPlaceholderInt : om.floatPlaceholderDec}
+                placeholder={
+                  currencyScale === 0
+                    ? t("cash.openDialog.floatPlaceholderInt")
+                    : t("cash.openDialog.floatPlaceholderDec")
+                }
                 className="h-11 font-mono text-base font-semibold tabular-nums"
                 required
               />
               {openingFloatInput.trim() && !parsedOpening.valid && parsedOpening.error ? (
                 <p className="text-[11px] text-[var(--status-danger-fg)]">{parsedOpening.error}</p>
               ) : (
-                <p className="text-[11px] text-[var(--text-muted)]">{c.openingFloatHelper}</p>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  {t("cash.openingFloatHelper")}
+                </p>
               )}
             </div>
 
             {isFloatOverridden ? (
               <div className="space-y-1.5">
-                <Label htmlFor="open-float-override-reason">{c.floatOverrideReasonLabel} *</Label>
+                <Label htmlFor="open-float-override-reason">
+                  {t("cash.floatOverrideReasonLabel")} *
+                </Label>
                 <Input
                   id="open-float-override-reason"
                   data-testid="open-float-override-reason-input"
@@ -530,11 +545,13 @@ export function CashSessionOpenDialog({
                   minLength={3}
                   maxLength={500}
                   onChange={(event) => setFloatOverrideReason(event.target.value)}
-                  placeholder={c.floatOverrideReasonHint}
+                  placeholder={t("cash.floatOverrideReasonHint")}
                 />
                 <p className="text-[11px] text-[var(--status-warning-fg)]">
-                  {c.floatOverrideReasonHint}
-                  {!canSelfOverrideFloat && overrideApprovalToken ? om.managerPinAttachedNote : ""}
+                  {t("cash.floatOverrideReasonHint")}
+                  {!canSelfOverrideFloat && overrideApprovalToken
+                    ? t("cash.openDialog.managerPinAttachedNote")
+                    : ""}
                 </p>
               </div>
             ) : null}
@@ -542,7 +559,8 @@ export function CashSessionOpenDialog({
             {activePendingHandover ? (
               <div className="space-y-1.5">
                 <Label htmlFor="open-handover-note">
-                  {c.handoverNoteLabel} {requireHandoverNote ? "*" : om.optionalIfExactMatch}
+                  {t("cash.handoverNoteLabel")}{" "}
+                  {requireHandoverNote ? "*" : t("cash.openDialog.optionalIfExactMatch")}
                 </Label>
                 <Input
                   id="open-handover-note"
@@ -551,20 +569,20 @@ export function CashSessionOpenDialog({
                   minLength={requireHandoverNote ? 3 : undefined}
                   maxLength={500}
                   onChange={(event) => setHandoverNote(event.target.value)}
-                  placeholder={c.handoverNoteHint}
+                  placeholder={t("cash.handoverNoteHint")}
                 />
-                <p className="text-[11px] text-[var(--text-muted)]">{c.handoverNoteHint}</p>
+                <p className="text-[11px] text-[var(--text-muted)]">{t("cash.handoverNoteHint")}</p>
               </div>
             ) : null}
 
             <div className="space-y-1.5">
-              <Label htmlFor="open-session-note">{c.openingNoteLabel}</Label>
+              <Label htmlFor="open-session-note">{t("cash.openingNoteLabel")}</Label>
               <Input
                 id="open-session-note"
                 value={openingNote}
                 maxLength={500}
                 onChange={(event) => setOpeningNote(event.target.value)}
-                placeholder={c.openingNotePlaceholder}
+                placeholder={t("cash.openingNotePlaceholder")}
               />
             </div>
 
@@ -575,7 +593,7 @@ export function CashSessionOpenDialog({
                 disabled={openMutation.isPending}
                 onClick={handleCloseDialog}
               >
-                {t.common.cancel}
+                {t("common.cancel")}
               </Button>
               <Button
                 type="submit"
@@ -587,7 +605,9 @@ export function CashSessionOpenDialog({
                   Boolean(occupiedSessionOnSelectedDrawer)
                 }
               >
-                {openMutation.isPending ? om.openingButton : c.openSessionButton}
+                {openMutation.isPending
+                  ? t("cash.openDialog.openingButton")
+                  : t("cash.openSessionButton")}
               </Button>
             </div>
           </form>
@@ -606,7 +626,7 @@ export function CashSessionOpenDialog({
             suggestedOpeningFloat: floatSuggestion.suggestedOpeningFloat,
             openingFloat: parsedOpening.normalized,
           }}
-          description={formatMessage(om.authorizeOverrideDesc, {
+          description={t("cash.openDialog.authorizeOverrideDesc", {
             fromAmount: formatMoneyDisplay(
               floatSuggestion.suggestedOpeningFloat,
               currencyScale,

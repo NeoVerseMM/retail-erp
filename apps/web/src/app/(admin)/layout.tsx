@@ -24,7 +24,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   if (isLoading || !session || session.actorType !== "STAFF" || !session.tenant) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] text-sm text-[var(--text-secondary)]">
-        {t.common.verifyingSession}
+        {t("common.verifyingSession")}
       </div>
     );
   }

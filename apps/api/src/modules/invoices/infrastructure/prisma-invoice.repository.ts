@@ -144,7 +144,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     }
 
     const platform = this.unitOfWork.getPlatformClient();
-    const userIds = [...new Set([row.createdById, row.voidedById].filter((v): v is string => Boolean(v)))];
+    const userIds = [
+      ...new Set([row.createdById, row.voidedById].filter((v): v is string => Boolean(v))),
+    ];
     const users =
       userIds.length > 0
         ? await platform.user.findMany({

@@ -54,8 +54,6 @@ function RoleEditorForm({
 }: RoleEditorFormProps) {
   const queryClient = useQueryClient();
   const { t } = useI18n();
-  const sp = t.staffPermissions;
-  const u = t.modules.users;
   const formTitleId = useId();
   const nameRef = useRef<HTMLInputElement>(null);
   const discountRef = useRef<HTMLInputElement>(null);
@@ -101,7 +99,7 @@ function RoleEditorForm({
           },
         });
         if (error || !data) {
-          throw new Error(extractApiErrorMessage(error, u.unableCreateRoleError));
+          throw new Error(extractApiErrorMessage(error, t("users.unableCreateRoleError")));
         }
         return { saved: data, action: "created" };
       }
@@ -116,7 +114,7 @@ function RoleEditorForm({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, u.unableUpdateRoleError));
+        throw new Error(extractApiErrorMessage(error, t("users.unableUpdateRoleError")));
       }
       return { saved: data, action: "updated" };
     },
@@ -127,7 +125,7 @@ function RoleEditorForm({
       onSaved(saved, action);
     },
     onError: (err) => {
-      setSubmitError(err instanceof Error ? err.message : u.saveRoleFailedError);
+      setSubmitError(err instanceof Error ? err.message : t("users.saveRoleFailedError"));
     },
   });
 
@@ -160,13 +158,13 @@ function RoleEditorForm({
 
   const validationMessages = useMemo(
     () => ({
-      nameTooShort: u.roleNameTooShort,
-      nameTooLong: u.roleNameTooLong,
-      descriptionTooLong: u.roleDescTooLong,
-      invalidDiscountFormat: u.invalidDiscountFormat,
-      discountOutOfRange: u.discountOutOfRange,
+      nameTooShort: t("users.roleNameTooShort"),
+      nameTooLong: t("users.roleNameTooLong"),
+      descriptionTooLong: t("users.roleDescTooLong"),
+      invalidDiscountFormat: t("users.invalidDiscountFormat"),
+      discountOutOfRange: t("users.discountOutOfRange"),
     }),
-    [u],
+    [t],
   );
 
   function handleBlurField(field: keyof RoleEditorFieldErrors): void {
@@ -220,10 +218,10 @@ function RoleEditorForm({
 
   const formAccessibleTitle =
     mode === "create"
-      ? sp.roleDrawerCreateTitle
+      ? t("actions.createCustomRole")
       : isReadOnly
-        ? `${sp.roleDrawerViewTitle}${role ? ` — ${role.name}` : ""}`
-        : `${sp.roleDrawerEditTitle}${role ? ` — ${role.name}` : ""}`;
+        ? `${t("staffPermissions.roleDrawerViewTitle")}${role ? ` — ${role.name}` : ""}`
+        : `${t("staffPermissions.roleDrawerEditTitle")}${role ? ` — ${role.name}` : ""}`;
 
   return (
     <form
@@ -240,22 +238,22 @@ function RoleEditorForm({
       {isOwnerRole ? (
         <Alert data-testid="role-editor-owner-notice">
           <Lock className="size-4" aria-hidden="true" />
-          <AlertTitle>{sp.protectedLabel}</AlertTitle>
-          <AlertDescription>{sp.ownerRoleProtectedAlert}</AlertDescription>
+          <AlertTitle>{t("staffPermissions.protectedLabel")}</AlertTitle>
+          <AlertDescription>{t("staffPermissions.ownerRoleProtectedAlert")}</AlertDescription>
         </Alert>
       ) : null}
 
       {isSystemRole && !isOwnerRole && mode === "edit" ? (
         <Alert>
           <ShieldCheck className="size-4" aria-hidden="true" />
-          <AlertTitle>{sp.systemRoleBadge}</AlertTitle>
-          <AlertDescription>{sp.systemRoleNameLockedHint}</AlertDescription>
+          <AlertTitle>{t("staffPermissions.systemRoleBadge")}</AlertTitle>
+          <AlertDescription>{t("staffPermissions.systemRoleNameLockedHint")}</AlertDescription>
         </Alert>
       ) : null}
 
       {submitError ? (
         <Alert variant="destructive" role="alert">
-          <AlertTitle>{u.unableSaveRoleTitle}</AlertTitle>
+          <AlertTitle>{t("users.unableSaveRoleTitle")}</AlertTitle>
           <AlertDescription>{submitError}</AlertDescription>
         </Alert>
       ) : null}
@@ -263,7 +261,7 @@ function RoleEditorForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="role-editor-name">
-            {sp.roleNameLabel}{" "}
+            {t("staffPermissions.roleNameLabel")}{" "}
             {!isSystemRole && !isReadOnly ? <span aria-hidden="true">*</span> : null}
           </Label>
           <Input
@@ -274,7 +272,7 @@ function RoleEditorForm({
             minLength={2}
             maxLength={80}
             disabled={isReadOnly || isSystemRole}
-            placeholder={sp.roleNamePlaceholder}
+            placeholder={t("staffPermissions.roleNamePlaceholder")}
             value={name}
             aria-invalid={fieldErrors.name ? true : undefined}
             aria-describedby={fieldErrors.name ? "role-editor-name-error" : undefined}
@@ -295,7 +293,8 @@ function RoleEditorForm({
 
         <div className="space-y-1.5">
           <Label htmlFor="role-editor-max-discount">
-            {sp.maxDiscountLabel} {!isReadOnly ? <span aria-hidden="true">*</span> : null}
+            {t("staffPermissions.maxDiscountLabel")}{" "}
+            {!isReadOnly ? <span aria-hidden="true">*</span> : null}
           </Label>
           <Input
             ref={discountRef}
@@ -327,20 +326,20 @@ function RoleEditorForm({
             </p>
           ) : (
             <p id="role-editor-discount-hint" className="text-xs text-[var(--text-muted)]">
-              {sp.maxDiscountHint}
+              {t("staffPermissions.maxDiscountHint")}
             </p>
           )}
         </div>
 
         <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor="role-editor-description">{sp.roleDescriptionLabel}</Label>
+          <Label htmlFor="role-editor-description">{t("common.descriptionOptional")}</Label>
           <Input
             ref={descriptionRef}
             id="role-editor-description"
             name="description"
             maxLength={255}
             disabled={isReadOnly}
-            placeholder={sp.roleDescriptionPlaceholder}
+            placeholder={t("staffPermissions.roleDescriptionPlaceholder")}
             value={description}
             aria-invalid={fieldErrors.description ? true : undefined}
             aria-describedby={fieldErrors.description ? "role-editor-description-error" : undefined}
@@ -367,7 +366,8 @@ function RoleEditorForm({
         <div className="space-y-2.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-semibold text-[var(--text-primary)] tabular-nums">
-              {selectedSet.size} / {permissions.length} {sp.permissionsSelectedSummary}
+              {selectedSet.size} / {permissions.length}{" "}
+              {t("staffPermissions.permissionsSelectedSummary")}
             </p>
             {!isReadOnly ? (
               <div className="flex items-center gap-2">
@@ -377,7 +377,7 @@ function RoleEditorForm({
                   variant="outline"
                   onClick={() => setSelectedCodes(permissions.map((p) => p.code))}
                 >
-                  {sp.selectAllPermissions}
+                  {t("staffPermissions.selectAllPermissions")}
                 </Button>
                 <Button
                   type="button"
@@ -385,7 +385,7 @@ function RoleEditorForm({
                   variant="ghost"
                   onClick={() => setSelectedCodes([])}
                 >
-                  {sp.clearAllPermissions}
+                  {t("staffPermissions.clearAllPermissions")}
                 </Button>
               </div>
             ) : null}
@@ -393,25 +393,25 @@ function RoleEditorForm({
 
           <div>
             <Label htmlFor="role-editor-perm-search" className="sr-only">
-              {sp.permissionSearchLabel}
+              {t("staffPermissions.permissionSearchLabel")}
             </Label>
             <SearchInput
               id="role-editor-perm-search"
               name="permissionSearch"
-              placeholder={sp.permissionSearchPlaceholder}
+              placeholder={t("staffPermissions.permissionSearchPlaceholder")}
               value={permSearch}
               onChange={(event) => setPermSearch(event.target.value)}
               onClear={() => setPermSearch("")}
-              clearLabel={u.clearPermSearchLabel}
+              clearLabel={t("users.clearPermSearchLabel")}
             />
           </div>
         </div>
 
         {permissionsLoading ? (
-          <p className="py-4 text-sm text-[var(--text-muted)]">{t.actions.loading}</p>
+          <p className="py-4 text-sm text-[var(--text-muted)]">{t("actions.loading")}</p>
         ) : groupedDomains.length === 0 ? (
           <p className="erp-surface-subtle rounded-[var(--radius-md)] p-4 text-center text-sm text-[var(--text-muted)]">
-            {sp.noMatchingPermissions}
+            {t("staffPermissions.noMatchingPermissions")}
           </p>
         ) : (
           <div className="space-y-3">
@@ -420,7 +420,7 @@ function RoleEditorForm({
               const selectedInGroup = groupCodes.filter((code) => selectedSet.has(code)).length;
               const allSelected = selectedInGroup === groupCodes.length && groupCodes.length > 0;
               const someSelected = selectedInGroup > 0 && selectedInGroup < groupCodes.length;
-              const groupLabel = sp.domainGroups[group.key];
+              const groupLabel = t(`staffPermissions.domainGroups.${group.key}`);
               const groupToggleId = `perm-group-${group.key}`;
 
               return (
@@ -450,7 +450,7 @@ function RoleEditorForm({
                         htmlFor={groupToggleId}
                         className="inline-flex min-h-[44px] cursor-pointer items-center text-xs font-medium text-[var(--text-secondary)]"
                       >
-                        {sp.groupSelectAllPrefix} {groupLabel}
+                        {t("staffPermissions.groupSelectAllPrefix")} {groupLabel}
                       </label>
                     </div>
                     <span className="text-xs font-medium text-[var(--text-muted)] tabular-nums">
@@ -511,7 +511,6 @@ export function RoleEditorDrawer({
   onSaved,
 }: RoleEditorDrawerProps) {
   const { t } = useI18n();
-  const sp = t.staffPermissions;
   const formId = useId();
   const [isSaving, setIsSaving] = useState(false);
 
@@ -523,17 +522,17 @@ export function RoleEditorDrawer({
 
   const drawerTitle =
     mode === "create"
-      ? sp.roleDrawerCreateTitle
+      ? t("actions.createCustomRole")
       : isReadOnly
-        ? `${sp.roleDrawerViewTitle}${role ? ` — ${role.name}` : ""}`
-        : `${sp.roleDrawerEditTitle}${role ? ` — ${role.name}` : ""}`;
+        ? `${t("staffPermissions.roleDrawerViewTitle")}${role ? ` — ${role.name}` : ""}`
+        : `${t("staffPermissions.roleDrawerEditTitle")}${role ? ` — ${role.name}` : ""}`;
 
   const drawerDescription =
     mode === "create"
-      ? sp.roleDrawerCreateDesc
+      ? t("staffPermissions.roleDrawerCreateDesc")
       : isReadOnly
-        ? sp.roleDrawerViewDesc
-        : sp.roleDrawerEditDesc;
+        ? t("staffPermissions.roleDrawerViewDesc")
+        : t("staffPermissions.roleDrawerEditDesc");
 
   return (
     <SlideOverDrawer
@@ -551,18 +550,18 @@ export function RoleEditorDrawer({
                 type="button"
                 size="sm"
                 variant="destructive"
-                aria-label={`${sp.deleteRole} ${role.name}`}
+                aria-label={`${t("actions.delete")} ${role.name}`}
                 onClick={() => onRequestDelete(role)}
                 className="gap-1"
               >
                 <Trash2 className="size-3.5" aria-hidden="true" />
-                <span>{sp.deleteRole}</span>
+                <span>{t("actions.delete")}</span>
               </Button>
             ) : null}
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" size="sm" onClick={onClose}>
-              {isReadOnly ? t.common.close : t.common.cancel}
+              {isReadOnly ? t("common.close") : t("common.cancel")}
             </Button>
             {!isReadOnly ? (
               <Button
@@ -573,10 +572,10 @@ export function RoleEditorDrawer({
                 disabled={isSaving || permissionsLoading}
               >
                 {isSaving
-                  ? sp.savingRole
+                  ? t("staffPermissions.savingRole")
                   : mode === "create"
-                    ? sp.createRoleSubmitButton
-                    : sp.saveRoleButton}
+                    ? t("actions.createCustomRole")
+                    : t("staffPermissions.saveRoleButton")}
               </Button>
             ) : null}
           </div>

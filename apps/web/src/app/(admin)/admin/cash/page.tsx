@@ -51,7 +51,6 @@ import {
   sumNonCashPaymentsTotal,
 } from "@/features/cash/cash-helpers";
 import { SessionDetailDrawer } from "@/features/cash/session-detail-drawer";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
@@ -68,7 +67,7 @@ export default function CashManagementPage() {
   const { t } = useI18n();
   return (
     <Suspense
-      fallback={<TableSkeleton rows={6} columns={4} label={t.modules.cash.loadingCashManagement} />}
+      fallback={<TableSkeleton rows={6} columns={4} label={t("cash.loadingCashManagement")} />}
     >
       <CashManagementPageContent />
     </Suspense>
@@ -81,8 +80,6 @@ function CashManagementPageContent() {
   const { session, hasPermission } = useAuth();
   const { t, locale, localizeStatus } = useI18n();
   const { pushToast } = useToast();
-  const c = t.cash;
-  const cm = t.modules.cash;
 
   const canOperate = hasPermission("cash.session.operate");
   const canViewAll = hasPermission("cash.session.view_all");
@@ -141,7 +138,7 @@ function CashManagementPageContent() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cm.loadBranchesError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadBranches")));
       }
       return data.data;
     },
@@ -168,7 +165,7 @@ function CashManagementPageContent() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cm.loadCurrentSessionError));
+        throw new Error(extractApiErrorMessage(error, t("cash.loadCurrentSessionError")));
       }
       return data;
     },
@@ -189,7 +186,7 @@ function CashManagementPageContent() {
         params: { path: { id: currentSession!.id } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cm.loadSessionSummaryError));
+        throw new Error(extractApiErrorMessage(error, t("cash.loadSessionSummaryError")));
       }
       return data;
     },
@@ -213,7 +210,7 @@ function CashManagementPageContent() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cm.loadSessionsError));
+        throw new Error(extractApiErrorMessage(error, t("cash.loadSessionsError")));
       }
       return data;
     },
@@ -251,14 +248,14 @@ function CashManagementPageContent() {
     <div className="space-y-2.5">
       <PageHeader
         compact
-        eyebrow={t.domains.sales}
-        title={t.pages.cash.title}
-        subtitle={t.pages.cash.subtitle}
+        eyebrow={t("domains.sales")}
+        title={t("pages.cash.title")}
+        subtitle={t("pages.cash.subtitle")}
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
             {branches.length > 1 && activeTab === "my-session" ? (
               <Select
-                aria-label={t.pos.branchSelector}
+                aria-label={t("table.branch")}
                 value={effectiveBranchId}
                 onChange={(event) => setSelectedBranchId(event.target.value)}
                 className="h-7 min-h-7 w-40 text-xs"
@@ -277,7 +274,7 @@ function CashManagementPageContent() {
                 className="inline-flex min-h-7 items-center gap-1.5 rounded-[var(--radius-button)] border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-muted)]"
               >
                 <ShoppingCart className="size-3.5" aria-hidden="true" />
-                <span>{c.openPosButton}</span>
+                <span>{t("actions.openPosCounter")}</span>
               </Link>
             ) : null}
           </div>
@@ -285,7 +282,7 @@ function CashManagementPageContent() {
       />
 
       {/* Module Tabs */}
-      <div role="tablist" aria-label={t.pages.cash.title} className="erp-tablist">
+      <div role="tablist" aria-label={t("pages.cash.title")} className="erp-tablist">
         {canOperate ? (
           <button
             type="button"
@@ -296,7 +293,7 @@ function CashManagementPageContent() {
             className="erp-tab inline-flex items-center gap-1.5"
           >
             <Wallet className="size-3.5" aria-hidden="true" />
-            <span>{c.tabMySession}</span>
+            <span>{t("cash.tabMySession")}</span>
           </button>
         ) : null}
 
@@ -310,7 +307,7 @@ function CashManagementPageContent() {
             className="erp-tab inline-flex items-center gap-1.5"
           >
             <ClipboardCheck className="size-3.5" aria-hidden="true" />
-            <span>{c.tabSessionsReview}</span>
+            <span>{t("cash.tabSessionsReview")}</span>
           </button>
         ) : null}
 
@@ -324,7 +321,7 @@ function CashManagementPageContent() {
             className="erp-tab inline-flex items-center gap-1.5"
           >
             <CalendarCheck2 className="size-3.5" aria-hidden="true" />
-            <span>{c.tabDailyClosing}</span>
+            <span>{t("cash.tabDailyClosing")}</span>
           </button>
         ) : null}
 
@@ -338,7 +335,7 @@ function CashManagementPageContent() {
             className="erp-tab inline-flex items-center gap-1.5"
           >
             <Settings2 className="size-3.5" aria-hidden="true" />
-            <span>{c.tabCounterSetup}</span>
+            <span>{t("cash.tabCounterSetup")}</span>
           </button>
         ) : null}
       </div>
@@ -346,10 +343,10 @@ function CashManagementPageContent() {
       {/* Tab 1: My Session */}
       {activeTab === "my-session" ? (
         currentQuery.isLoading ? (
-          <TableSkeleton rows={4} columns={4} label={t.actions.loading} />
+          <TableSkeleton rows={4} columns={4} label={t("actions.loading")} />
         ) : currentQuery.isError ? (
           <Alert variant="destructive" role="alert">
-            <AlertTitle>{cm.errorLoadingCurrentTitle}</AlertTitle>
+            <AlertTitle>{t("cash.errorLoadingCurrentTitle")}</AlertTitle>
             <AlertDescription>{currentQuery.error.message}</AlertDescription>
           </Alert>
         ) : !currentSession ? (
@@ -357,7 +354,7 @@ function CashManagementPageContent() {
             {drawerOccupancy.otherOpenSessions.length > 0 ? (
               <Alert variant="destructive" role="alert" data-testid="my-session-other-open-alert">
                 <AlertTriangle className="size-4" aria-hidden="true" />
-                <AlertTitle>{c.drawerOpenByOtherTitle}</AlertTitle>
+                <AlertTitle>{t("cash.drawerOpenByOtherTitle")}</AlertTitle>
                 <AlertDescription className="space-y-1.5">
                   <ul className="space-y-1 text-xs">
                     {drawerOccupancy.otherOpenSessions.map((openItem) => (
@@ -365,13 +362,13 @@ function CashManagementPageContent() {
                         <span className="font-mono font-semibold">{openItem.cashDrawerCode}</span> —{" "}
                         {openItem.cashDrawerName}:{" "}
                         <span className="font-mono font-semibold">{openItem.sessionNumber}</span> ·{" "}
-                        {cm.openedByLabel}{" "}
+                        {t("cash.openedByLabel")}{" "}
                         <span className="font-semibold">{openItem.cashierName}</span> (
                         {formatDisplayDateTime(openItem.openedAt, locale)})
                       </li>
                     ))}
                   </ul>
-                  <p className="text-xs">{c.drawerOpenByOtherDesc}</p>
+                  <p className="text-xs">{t("cash.drawerOpenByOtherDesc")}</p>
                 </AlertDescription>
               </Alert>
             ) : null}
@@ -379,7 +376,7 @@ function CashManagementPageContent() {
             {pendingHandover ? (
               <Alert data-testid="my-session-pending-handover-alert">
                 <ArrowLeftRight className="size-4" aria-hidden="true" />
-                <AlertTitle>{c.pendingHandoverTitle}</AlertTitle>
+                <AlertTitle>{t("cash.pendingHandoverTitle")}</AlertTitle>
                 <AlertDescription>
                   {pendingHandover.cashDrawerName}: {pendingHandover.sessionNumber} (
                   {pendingHandover.cashierName}) —{" "}
@@ -392,18 +389,20 @@ function CashManagementPageContent() {
               <CardContent className="py-8">
                 {drawerOccupancy.state === "OCCUPIED_NO_FREE_DRAWER" ? (
                   <EmptyState
-                    title={c.drawerOpenByOtherTitle}
-                    description={c.drawerOpenByOtherDesc}
-                    actionLabel={canViewAll || canReview ? c.manageOpenSessionsButton : undefined}
+                    title={t("cash.drawerOpenByOtherTitle")}
+                    description={t("cash.drawerOpenByOtherDesc")}
+                    actionLabel={
+                      canViewAll || canReview ? t("cash.manageOpenSessionsButton") : undefined
+                    }
                     onAction={
                       canViewAll || canReview ? () => setTabOverride("sessions") : undefined
                     }
                   />
                 ) : (
                   <EmptyState
-                    title={c.noOpenSessionTitle}
-                    description={c.noOpenSessionDesc}
-                    actionLabel={c.openSessionButton}
+                    title={t("cash.noOpenSessionTitle")}
+                    description={t("cash.noOpenSessionDesc")}
+                    actionLabel={t("cash.openSessionButton")}
                     onAction={() => setOpenDialogOpen(true)}
                   />
                 )}
@@ -426,7 +425,7 @@ function CashManagementPageContent() {
                     />
                   </div>
                   <p className="text-xs text-[var(--text-secondary)]">
-                    {formatMessage(cm.activeSessionOpenedMeta, {
+                    {t("cash.activeSessionOpenedMeta", {
                       drawerCode: currentSession.cashDrawerCode,
                       drawerName: currentSession.cashDrawerName,
                       openedAt: formatDisplayDateTime(currentSession.openedAt, locale),
@@ -445,7 +444,7 @@ function CashManagementPageContent() {
                     className="erp-touch-primary gap-1.5"
                   >
                     <Plus className="size-3.5" aria-hidden="true" />
-                    <span>{c.cashMovementButton}</span>
+                    <span>{t("cash.cashMovementButton")}</span>
                   </Button>
                   <Button
                     type="button"
@@ -455,48 +454,48 @@ function CashManagementPageContent() {
                     className="erp-touch-primary gap-1.5"
                   >
                     <Clock className="size-3.5" aria-hidden="true" />
-                    <span>{c.closeHandoverButton}</span>
+                    <span>{t("cash.closeHandoverButton")}</span>
                   </Button>
                 </div>
               </CardContent>
             </Card>
 
             <MetricStrip
-              ariaLabel={cm.activeSessionSummaryAria}
+              ariaLabel={t("cash.activeSessionSummaryAria")}
               items={[
                 {
                   id: "cash-opening-float",
-                  label: c.openingFloatLabel,
+                  label: t("table.openingFloat"),
                   value: formatMoneyDisplay(currentSession.openingFloat, currencyScale, currency),
-                  detail: cm.openingFloatDetail,
+                  detail: t("cash.openingFloatDetail"),
                   icon: <Banknote className="size-4" />,
                 },
                 {
                   id: "cash-expected-drawer",
-                  label: c.expectedCashLabel,
+                  label: t("cash.expectedCashLabel"),
                   value: formatMoneyDisplay(
                     summary?.expectedCash ?? currentSession.openingFloat,
                     currencyScale,
                     currency,
                   ),
-                  detail: cm.expectedCashDetail,
+                  detail: t("cash.expectedCashDetail"),
                   tone: "accent",
                   icon: <Wallet className="size-4" />,
                 },
                 {
                   id: "cash-net-movements",
-                  label: c.cashInOutLabel,
+                  label: t("cash.cashInOutLabel"),
                   value: netMovementsStr,
-                  detail: formatMessage(cm.drawerEntriesCount, {
+                  detail: t("cash.drawerEntriesCount", {
                     count: summary?.movements.length ?? 0,
                   }),
                   icon: <ArrowLeftRight className="size-4" />,
                 },
                 {
                   id: "cash-noncash-total",
-                  label: c.nonCashTotalLabel,
+                  label: t("cash.nonCashTotalLabel"),
                   value: formatMoneyDisplay(nonCashTotalStr, currencyScale, currency),
-                  detail: cm.nonCashTotalDetail,
+                  detail: t("cash.nonCashTotalDetail"),
                   tone: "success",
                   icon: <CreditCard className="size-4" />,
                 },
@@ -506,22 +505,24 @@ function CashManagementPageContent() {
             <div className="grid gap-4 lg:grid-cols-12">
               <Card variant="worklist" className="lg:col-span-7">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-semibold">{c.movementsTitle}</CardTitle>
-                  <CardDescription>{cm.movementsDesc}</CardDescription>
+                  <CardTitle className="text-sm font-semibold">
+                    {t("cash.movementsTitle")}
+                  </CardTitle>
+                  <CardDescription>{t("cash.movementsDesc")}</CardDescription>
                 </CardHeader>
                 <CardContent className="p-0">
                   {currentSummaryQuery.isLoading ? (
                     <div className="p-4">
-                      <TableSkeleton rows={4} columns={4} label={t.actions.loading} />
+                      <TableSkeleton rows={4} columns={4} label={t("actions.loading")} />
                     </div>
                   ) : (summary?.movements ?? []).length === 0 ? (
                     <div className="p-4">
-                      <EmptyState title={t.emptyStates.noRecords} />
+                      <EmptyState title={t("emptyStates.noRecords")} />
                     </div>
                   ) : (
                     <>
                       <h3 id="my-session-movements-heading" className="sr-only">
-                        {c.movementsTitle}
+                        {t("cash.movementsTitle")}
                       </h3>
                       <ResponsiveTableWrapper
                         headingId="my-session-movements-heading"
@@ -531,11 +532,11 @@ function CashManagementPageContent() {
                         <table className="responsive-table">
                           <thead>
                             <tr>
-                              <th>{cm.colTime}</th>
-                              <th>{cm.colType}</th>
-                              <th>{cm.colReasonSource}</th>
-                              <th className="text-end">{t.table.amount}</th>
-                              <th className="w-8" aria-label={t.actions.viewDetails} />
+                              <th>{t("cash.colTime")}</th>
+                              <th>{t("table.type")}</th>
+                              <th>{t("cash.colReasonSource")}</th>
+                              <th className="text-end">{t("table.amount")}</th>
+                              <th className="w-8" aria-label={t("actions.viewDetails")} />
                             </tr>
                           </thead>
                           <tbody>
@@ -577,9 +578,9 @@ function CashManagementPageContent() {
                                   {formatMoneyDisplay(mov.amount, currencyScale, currency)}
                                 </td>
                                 <RowChevronCell
-                                  label={`${t.actions.viewDetails}: ${localizeStatus(mov.movementType)}`}
+                                  label={`${t("actions.viewDetails")}: ${localizeStatus(mov.movementType)}`}
                                   onOpen={() => setSelectedCashMovementId(mov.id)}
-                                  dataLabel={t.actions.viewDetails}
+                                  dataLabel={t("actions.viewDetails")}
                                 />
                               </tr>
                             ))}
@@ -593,12 +594,14 @@ function CashManagementPageContent() {
 
               <Card className="lg:col-span-5">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-semibold">{c.nonCashBreakdownTitle}</CardTitle>
-                  <CardDescription>{c.nonCashNote}</CardDescription>
+                  <CardTitle className="text-sm font-semibold">
+                    {t("cash.nonCashBreakdownTitle")}
+                  </CardTitle>
+                  <CardDescription>{t("cash.nonCashNote")}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2.5 text-xs">
                   {(summary?.paymentsByMethod ?? []).length === 0 ? (
-                    <p className="text-[var(--text-muted)]">{cm.noPaymentsPosted}</p>
+                    <p className="text-[var(--text-muted)]">{t("cash.noPaymentsPosted")}</p>
                   ) : (
                     (summary?.paymentsByMethod ?? []).map((pm) => (
                       <div
@@ -610,7 +613,7 @@ function CashManagementPageContent() {
                             {localizeStatus(pm.paymentMethod)}
                           </p>
                           <p className="text-[11px] text-[var(--text-muted)]">
-                            {formatMessage(cm.receiptsCount, { count: pm.count })}
+                            {t("common.receiptsCount", { count: pm.count })}
                           </p>
                         </div>
                         <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
@@ -633,7 +636,7 @@ function CashManagementPageContent() {
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
-                  { value: "", label: cm.allStatusesChip },
+                  { value: "", label: t("filters.allStatuses") },
                   { value: "OPEN", label: localizeStatus("OPEN") },
                   { value: "CLOSED", label: localizeStatus("CLOSED") },
                   { value: "REVIEWED", label: localizeStatus("REVIEWED") },
@@ -658,7 +661,7 @@ function CashManagementPageContent() {
 
           <FilterToolbar
             embedded
-            summaryText={formatMessage(cm.sessionsCount, {
+            summaryText={t("common.sessionsCount", {
               count: sessionsMeta?.totalItems ?? sessions.length,
             })}
             filters={
@@ -666,7 +669,7 @@ function CashManagementPageContent() {
                 {branches.length > 1 ? (
                   <>
                     <Label htmlFor="filter-sess-branch" className="sr-only">
-                      {cm.branchFilterLabel}
+                      {t("table.branch")}
                     </Label>
                     <Select
                       id="filter-sess-branch"
@@ -677,7 +680,7 @@ function CashManagementPageContent() {
                         setPage(1);
                       }}
                     >
-                      <option value="">{t.common.allBranches}</option>
+                      <option value="">{t("common.allBranches")}</option>
                       {branches.map((b) => (
                         <option key={b.id} value={b.id}>
                           {b.code} — {b.name}
@@ -689,7 +692,7 @@ function CashManagementPageContent() {
 
                 <Input
                   type="date"
-                  aria-label={cm.fromDateLabel}
+                  aria-label={t("filters.fromDate")}
                   className="w-36"
                   value={fromDate}
                   onChange={(event) => {
@@ -699,7 +702,7 @@ function CashManagementPageContent() {
                 />
                 <Input
                   type="date"
-                  aria-label={cm.toDateLabel}
+                  aria-label={t("filters.toDate")}
                   className="w-36"
                   value={toDate}
                   onChange={(event) => {
@@ -713,22 +716,22 @@ function CashManagementPageContent() {
 
           <CardContent className="p-0">
             <h2 id="cash-sessions-list-heading" className="sr-only">
-              {c.tabSessionsReview}
+              {t("cash.tabSessionsReview")}
             </h2>
             {sessionsListQuery.isLoading ? (
               <div className="p-4">
-                <TableSkeleton rows={6} columns={7} label={t.actions.loading} />
+                <TableSkeleton rows={6} columns={7} label={t("actions.loading")} />
               </div>
             ) : sessionsListQuery.isError ? (
               <div className="p-4">
                 <Alert variant="destructive" role="alert">
-                  <AlertTitle>{cm.errorLoadingSessionsTitle}</AlertTitle>
+                  <AlertTitle>{t("cash.errorLoadingSessionsTitle")}</AlertTitle>
                   <AlertDescription>{sessionsListQuery.error.message}</AlertDescription>
                 </Alert>
               </div>
             ) : sessions.length === 0 ? (
               <div className="p-4">
-                <EmptyState title={t.emptyStates.noRecords} />
+                <EmptyState title={t("emptyStates.noRecords")} />
               </div>
             ) : (
               <>
@@ -741,16 +744,16 @@ function CashManagementPageContent() {
                   <table className="responsive-table">
                     <thead>
                       <tr>
-                        <th>{cm.colSessionNumber}</th>
-                        <th>{cm.colCashier}</th>
-                        <th>{cm.colDrawer}</th>
-                        <th>{t.table.date}</th>
-                        <th>{t.table.status}</th>
-                        <th className="text-end">{c.openingFloatLabel}</th>
-                        <th className="text-end">{c.expectedCashLabel}</th>
-                        <th className="text-end">{c.actualCashLabel}</th>
-                        <th className="text-end">{c.varianceLabel}</th>
-                        <th className="w-8" aria-label={t.actions.viewDetails} />
+                        <th>{t("table.sessionNumber")}</th>
+                        <th>{t("table.cashier")}</th>
+                        <th>{t("table.drawer")}</th>
+                        <th>{t("table.date")}</th>
+                        <th>{t("table.status")}</th>
+                        <th className="text-end">{t("table.openingFloat")}</th>
+                        <th className="text-end">{t("cash.expectedCashLabel")}</th>
+                        <th className="text-end">{t("cash.actualCashLabel")}</th>
+                        <th className="text-end">{t("cash.varianceLabel")}</th>
+                        <th className="w-8" aria-label={t("actions.viewDetails")} />
                       </tr>
                     </thead>
                     <tbody>
@@ -812,9 +815,9 @@ function CashManagementPageContent() {
                             </td>
                             <RowChevronCell
                               testId={`inspect-session-${row.id}`}
-                              label={`${t.actions.viewDetails}: ${row.sessionNumber}`}
+                              label={`${t("actions.viewDetails")}: ${row.sessionNumber}`}
                               onOpen={() => setInspectSessionId(row.id)}
-                              dataLabel={t.actions.viewDetails}
+                              dataLabel={t("actions.viewDetails")}
                             />
                           </tr>
                         );
@@ -826,7 +829,7 @@ function CashManagementPageContent() {
                 {sessionsMeta && sessionsMeta.totalPages > 1 ? (
                   <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
                     <span>
-                      {formatMessage(cm.paginationPageOf, {
+                      {t("pagination.pageOfTotal", {
                         page: sessionsMeta.page,
                         totalPages: sessionsMeta.totalPages,
                       })}
@@ -839,7 +842,7 @@ function CashManagementPageContent() {
                         disabled={!sessionsMeta.hasPreviousPage}
                         onClick={() => setPage((p) => Math.max(1, p - 1))}
                       >
-                        {cm.previousButton}
+                        {t("pagination.previous")}
                       </Button>
                       <Button
                         type="button"
@@ -848,7 +851,7 @@ function CashManagementPageContent() {
                         disabled={!sessionsMeta.hasNextPage}
                         onClick={() => setPage((p) => p + 1)}
                       >
-                        {cm.nextButton}
+                        {t("pagination.next")}
                       </Button>
                     </div>
                   </div>
@@ -877,7 +880,7 @@ function CashManagementPageContent() {
         onOpened={(opened) => {
           setOpenDialogOpen(false);
           pushToast({
-            title: formatMessage(cm.toastOpenedSession, {
+            title: t("cash.toastOpenedSession", {
               sessionNumber: opened.sessionNumber,
               amount: formatMoneyDisplay(opened.openingFloat, currencyScale, currency),
             }),
@@ -894,7 +897,7 @@ function CashManagementPageContent() {
         onClosed={(closed) => {
           setCloseDialogOpen(false);
           pushToast({
-            title: formatMessage(cm.toastClosedSession, {
+            title: t("cash.toastClosedSession", {
               sessionNumber: closed.sessionNumber,
             }),
             variant: "success",
@@ -911,7 +914,7 @@ function CashManagementPageContent() {
         onRecorded={(updated) => {
           setMovementDialogOpen(false);
           pushToast({
-            title: formatMessage(cm.toastUpdatedDrawerBalance, {
+            title: t("cash.toastUpdatedDrawerBalance", {
               amount: formatMoneyDisplay(updated.expectedCash, currencyScale, currency),
             }),
             variant: "success",
@@ -935,7 +938,7 @@ function CashManagementPageContent() {
         title={
           inspectedCashMovement
             ? localizeStatus(inspectedCashMovement.movementType)
-            : t.common.recordDetails
+            : t("common.recordDetails")
         }
         description={
           inspectedCashMovement
@@ -952,7 +955,7 @@ function CashManagementPageContent() {
               size="sm"
               onClick={() => setSelectedCashMovementId(null)}
             >
-              {t.common.close}
+              {t("common.close")}
             </Button>
           </div>
         }
@@ -960,7 +963,7 @@ function CashManagementPageContent() {
         {inspectedCashMovement ? (
           <DetailSummaryGrid>
             <DetailField
-              label={cm.colType}
+              label={t("table.type")}
               value={
                 <StatusBadge
                   status={inspectedCashMovement.movementType}
@@ -969,11 +972,11 @@ function CashManagementPageContent() {
               }
             />
             <DetailField
-              label={cm.colTime}
+              label={t("cash.colTime")}
               value={formatDisplayDateTime(inspectedCashMovement.occurredAt, locale)}
             />
             <DetailField
-              label={t.table.amount}
+              label={t("table.amount")}
               mono
               value={`${inspectedCashMovement.direction === "IN" ? "+" : "-"}${formatMoneyDisplay(
                 inspectedCashMovement.amount,
@@ -981,10 +984,14 @@ function CashManagementPageContent() {
                 currency,
               )}`}
             />
-            <DetailField label={t.table.reference} value={inspectedCashMovement.sourceType} mono />
+            <DetailField
+              label={t("table.reference")}
+              value={inspectedCashMovement.sourceType}
+              mono
+            />
             {inspectedCashMovement.reason ? (
               <DetailField
-                label={cm.colReasonSource}
+                label={t("cash.colReasonSource")}
                 value={inspectedCashMovement.reason}
                 fullWidth
               />

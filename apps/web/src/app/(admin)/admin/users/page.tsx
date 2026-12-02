@@ -31,7 +31,6 @@ import {
   isProtectedOwnerRole,
   type RoleItemDto,
 } from "@/features/users/permission-helpers";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { BRANCH_QUERY_KEYS, ROLE_QUERY_KEYS } from "@/lib/query-keys";
@@ -47,8 +46,6 @@ function UsersPageContent() {
   const { session, hasPermission } = useAuth();
   const { t, localizeStatus } = useI18n();
   const { pushToast } = useToast();
-  const sp = t.staffPermissions;
-  const u = t.modules.users;
 
   const canReadUsers = hasPermission("users.read");
   const canWriteUsers = hasPermission("users.write");
@@ -133,7 +130,7 @@ function UsersPageContent() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, u.loadMembersError));
+        throw new Error(extractApiErrorMessage(error, t("users.loadMembersError")));
       }
       return data;
     },
@@ -145,7 +142,7 @@ function UsersPageContent() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/users/invitations");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, u.loadInvitationsError));
+        throw new Error(extractApiErrorMessage(error, t("users.loadInvitationsError")));
       }
       return data;
     },
@@ -157,7 +154,7 @@ function UsersPageContent() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/roles");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, u.loadRolesError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadRoles")));
       }
       return data;
     },
@@ -169,7 +166,7 @@ function UsersPageContent() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/permissions");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, u.loadPermissionsError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadPermissions")));
       }
       return data;
     },
@@ -183,7 +180,7 @@ function UsersPageContent() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, u.loadBranchesError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadBranches")));
       }
       return data.data;
     },
@@ -212,7 +209,7 @@ function UsersPageContent() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, u.createStaffError));
+        throw new Error(extractApiErrorMessage(error, t("users.createStaffError")));
       }
       return data;
     },
@@ -223,7 +220,7 @@ function UsersPageContent() {
       setPassword("");
       setAddDrawerOpen(false);
       setFeedbackError(null);
-      const message = formatMessage(u.addedStaffToast, {
+      const message = t("users.addedStaffToast", {
         email: created.email,
         status: localizeStatus(created.status),
       });
@@ -233,7 +230,7 @@ function UsersPageContent() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : u.createStaffError);
+      setFeedbackError(err instanceof Error ? err.message : t("users.createStaffError"));
     },
   });
 
@@ -252,7 +249,7 @@ function UsersPageContent() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, u.sendInviteError));
+        throw new Error(extractApiErrorMessage(error, t("users.sendInviteError")));
       }
       return data;
     },
@@ -260,14 +257,14 @@ function UsersPageContent() {
       setInviteEmail("");
       setInviteDrawerOpen(false);
       setFeedbackError(null);
-      const message = formatMessage(u.inviteSentToast, { email: created.email });
+      const message = t("users.inviteSentToast", { email: created.email });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["user-invitations"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : u.sendInviteError);
+      setFeedbackError(err instanceof Error ? err.message : t("users.sendInviteError"));
     },
   });
 
@@ -281,13 +278,13 @@ function UsersPageContent() {
         body: { status: input.nextStatus },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, u.updateStatusError));
+        throw new Error(extractApiErrorMessage(error, t("users.updateStatusError")));
       }
       return data;
     },
     onSuccess: (updated) => {
       setFeedbackError(null);
-      const message = formatMessage(u.statusUpdatedToast, {
+      const message = t("users.statusUpdatedToast", {
         email: updated.email,
         status: localizeStatus(updated.status),
       });
@@ -297,7 +294,7 @@ function UsersPageContent() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : u.updateStatusError);
+      setFeedbackError(err instanceof Error ? err.message : t("users.updateStatusError"));
     },
   });
 
@@ -306,11 +303,11 @@ function UsersPageContent() {
     setFeedbackError(null);
     setFeedbackSuccess(null);
     if (!email.trim() || !fullName.trim() || !password) {
-      setFeedbackError(u.createStaffRequired);
+      setFeedbackError(t("users.createStaffRequired"));
       return;
     }
     if (!effectiveRoleId) {
-      setFeedbackError(u.createStaffRoleRequired);
+      setFeedbackError(t("users.createStaffRoleRequired"));
       return;
     }
     createUserMutation.mutate();
@@ -321,7 +318,7 @@ function UsersPageContent() {
     setFeedbackError(null);
     setFeedbackSuccess(null);
     if (!inviteEmail.trim() || !effectiveInviteRoleId) {
-      setFeedbackError(u.inviteRequired);
+      setFeedbackError(t("users.inviteRequired"));
       return;
     }
     inviteMutation.mutate();
@@ -407,9 +404,9 @@ function UsersPageContent() {
       <PageHeader
         compact
         headerBreakpoint="xl"
-        eyebrow={t.domains.admin}
-        title={t.pages.users.title}
-        subtitle={t.pages.users.subtitle}
+        eyebrow={t("domains.admin")}
+        title={t("pages.users.title")}
+        subtitle={t("pages.users.subtitle")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {canWriteUsers ? (
@@ -423,7 +420,7 @@ function UsersPageContent() {
                   className="gap-1.5"
                 >
                   <MailPlus className="size-4" aria-hidden="true" />
-                  <span>{u.sendInvitationButton}</span>
+                  <span>{t("users.sendInvitationButton")}</span>
                 </Button>
                 <Button
                   type="button"
@@ -434,7 +431,7 @@ function UsersPageContent() {
                   className="gap-1.5"
                 >
                   <UserPlus className="size-4" aria-hidden="true" />
-                  <span>{t.actions.addStaff}</span>
+                  <span>{t("actions.addStaff")}</span>
                 </Button>
               </>
             ) : null}
@@ -448,7 +445,7 @@ function UsersPageContent() {
                 className="gap-1.5"
               >
                 <Plus className="size-4" aria-hidden="true" />
-                <span>{sp.createRoleButton}</span>
+                <span>{t("staffPermissions.createRoleButton")}</span>
               </Button>
             ) : null}
           </div>
@@ -456,13 +453,13 @@ function UsersPageContent() {
       />
 
       <MetricStrip
-        ariaLabel={u.metricStripAria}
+        ariaLabel={t("users.metricStripAria")}
         items={[
           {
             id: "roster",
-            label: u.metricRosterLabel,
+            label: t("users.metricRosterLabel"),
             value: canReadUsers ? (usersQuery.data?.meta.totalItems ?? members.length) : "—",
-            detail: canReadUsers ? u.metricRosterDetail : u.restrictedDetail,
+            detail: canReadUsers ? t("users.metricRosterDetail") : t("users.restrictedDetail"),
             icon: <Users className="size-4" />,
             active: activeTab === "staff" && statusFilter === "",
             onClick: canReadUsers
@@ -474,12 +471,12 @@ function UsersPageContent() {
           },
           {
             id: "active-access",
-            label: u.metricActiveLabel,
+            label: t("users.metricActiveLabel"),
             value: canReadUsers ? activeMembersCount : "—",
             detail:
               suspendedMembersCount > 0
-                ? formatMessage(u.suspendedCountDetail, { count: suspendedMembersCount })
-                : u.noSuspendedDetail,
+                ? t("users.suspendedCountDetail", { count: suspendedMembersCount })
+                : t("users.noSuspendedDetail"),
             tone: "success",
             icon: <CheckCircle2 className="size-4" />,
             active: activeTab === "staff" && statusFilter === "ACTIVE",
@@ -492,9 +489,12 @@ function UsersPageContent() {
           },
           {
             id: "pending-invites",
-            label: u.metricInvitesLabel,
+            label: t("users.metricInvitesLabel"),
             value: canReadUsers ? pendingInvites.length : "—",
-            detail: pendingInvites.length > 0 ? u.awaitingAcceptanceDetail : u.queueClearDetail,
+            detail:
+              pendingInvites.length > 0
+                ? t("users.awaitingAcceptanceDetail")
+                : t("users.queueClearDetail"),
             tone: pendingInvites.length > 0 ? "warning" : "neutral",
             icon: <MailPlus className="size-4" />,
             active: activeTab === "staff" && statusFilter === "INVITED",
@@ -507,14 +507,14 @@ function UsersPageContent() {
           },
           {
             id: "rbac-roles",
-            label: u.metricRolesLabel,
+            label: t("users.metricRolesLabel"),
             value: canReadRoles ? roles.length : "—",
             detail: canReadRoles
-              ? formatMessage(u.rolesBreakdownDetail, {
+              ? t("users.rolesBreakdownDetail", {
                   custom: customRolesCount,
                   system: roles.length - customRolesCount,
                 })
-              : u.restrictedDetail,
+              : t("users.restrictedDetail"),
             tone: "accent",
             icon: <ShieldCheck className="size-4" />,
             active: activeTab === "roles",
@@ -525,14 +525,14 @@ function UsersPageContent() {
 
       {feedbackError ? (
         <Alert variant="destructive">
-          <AlertTitle>{u.operationFailedTitle}</AlertTitle>
+          <AlertTitle>{t("errors.operationFailed")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
         </Alert>
       ) : null}
 
       {feedbackSuccess ? (
         <Alert>
-          <AlertTitle>{u.successTitle}</AlertTitle>
+          <AlertTitle>{t("common.success")}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
@@ -540,7 +540,11 @@ function UsersPageContent() {
       <Card variant="worklist">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
           {canReadUsers && canReadRoles ? (
-            <div role="tablist" aria-label={sp.tablistLabel} className="erp-tablist">
+            <div
+              role="tablist"
+              aria-label={t("staffPermissions.tablistLabel")}
+              className="erp-tablist"
+            >
               <button
                 ref={staffTabRef}
                 id="tab-staff-members"
@@ -555,7 +559,8 @@ function UsersPageContent() {
               >
                 <Users className="size-4" aria-hidden="true" />
                 <span>
-                  {sp.tabStaffMembers} ({usersQuery.data?.meta.totalItems ?? members.length})
+                  {t("staffPermissions.tabStaffMembers")} (
+                  {usersQuery.data?.meta.totalItems ?? members.length})
                 </span>
               </button>
               <button
@@ -572,7 +577,7 @@ function UsersPageContent() {
               >
                 <ShieldCheck className="size-4" aria-hidden="true" />
                 <span>
-                  {sp.tabRolesPermissions} ({roles.length})
+                  {t("staffPermissions.tabRolesPermissions")} ({roles.length})
                 </span>
               </button>
             </div>
@@ -581,12 +586,12 @@ function UsersPageContent() {
               {canReadUsers ? (
                 <>
                   <Users className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
-                  <span>{sp.tabStaffMembers}</span>
+                  <span>{t("staffPermissions.tabStaffMembers")}</span>
                 </>
               ) : (
                 <>
                   <ShieldCheck className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
-                  <span>{sp.tabRolesPermissions}</span>
+                  <span>{t("staffPermissions.tabRolesPermissions")}</span>
                 </>
               )}
             </div>
@@ -597,14 +602,15 @@ function UsersPageContent() {
               id="staff-table-heading"
               className="hidden text-xs font-medium text-[var(--text-muted)] md:block"
             >
-              {u.staffDirectoryHeading}
+              {t("users.staffDirectoryHeading")}
             </h2>
           ) : (
             <h2
               id="roles-table-heading"
               className="hidden text-xs font-medium text-[var(--text-muted)] md:block"
             >
-              {sp.rolesDirectoryTitle} · {sp.rolesDirectoryDesc}
+              {t("staffPermissions.rolesDirectoryTitle")} ·{" "}
+              {t("staffPermissions.rolesDirectoryDesc")}
             </h2>
           )}
         </div>
@@ -620,7 +626,7 @@ function UsersPageContent() {
               {pendingInvites.length > 0 ? (
                 <div className="border-b border-[var(--border-subtle)] bg-[var(--status-warning-bg)]/45 px-4 py-2 text-xs text-[var(--text-secondary)]">
                   <span className="font-semibold text-[var(--status-warning-fg)]">
-                    {formatMessage(u.pendingInvitesBanner, { count: pendingInvites.length })}
+                    {t("users.pendingInvitesBanner", { count: pendingInvites.length })}
                   </span>{" "}
                   {pendingInvites.map((inv) => `${inv.email} (${inv.status})`).join(" · ")}
                 </div>
@@ -631,16 +637,16 @@ function UsersPageContent() {
                 searchValue={searchTerm}
                 onSearchChange={setSearchTerm}
                 searchInputId="staff-search"
-                searchLabel={u.searchStaffLabel}
-                searchPlaceholder={u.searchStaffPlaceholder}
-                summaryText={formatMessage(u.staffSummaryCount, {
+                searchLabel={t("users.searchStaffLabel")}
+                searchPlaceholder={t("users.searchStaffPlaceholder")}
+                summaryText={t("users.staffSummaryCount", {
                   count: usersQuery.data?.meta.totalItems ?? members.length,
                 })}
                 filters={
                   <div className="flex flex-wrap items-center gap-2">
                     {(
                       [
-                        { value: "", label: u.filterAll },
+                        { value: "", label: t("filters.all") },
                         { value: "ACTIVE", label: localizeStatus("ACTIVE") },
                         { value: "INVITED", label: localizeStatus("INVITED") },
                         { value: "SUSPENDED", label: localizeStatus("SUSPENDED") },
@@ -658,18 +664,18 @@ function UsersPageContent() {
                     ))}
                     <div className="flex min-w-0 items-center">
                       <Label htmlFor="staff-status-filter" className="sr-only">
-                        {t.table.status}
+                        {t("table.status")}
                       </Label>
                       <Select
                         id="staff-status-filter"
-                        aria-label={t.table.status}
+                        aria-label={t("table.status")}
                         className="w-36"
                         value={statusFilter}
                         onChange={(event) =>
                           setStatusFilter(event.target.value as UserStatusFilter)
                         }
                       >
-                        <option value="">{u.allStatusesOption}</option>
+                        <option value="">{t("filters.allStatuses")}</option>
                         <option value="ACTIVE">{localizeStatus("ACTIVE")}</option>
                         <option value="INVITED">{localizeStatus("INVITED")}</option>
                         <option value="SUSPENDED">{localizeStatus("SUSPENDED")}</option>
@@ -684,15 +690,15 @@ function UsersPageContent() {
                   <TableSkeleton
                     rows={5}
                     columns={canReadRoles ? 6 : 5}
-                    label={t.actions.loading}
+                    label={t("actions.loading")}
                   />
                 </div>
               ) : members.length === 0 ? (
                 <div className="p-6">
                   <EmptyState
-                    title={t.emptyStates.noRecords}
-                    description={t.emptyStates.tryDifferentFilter}
-                    actionLabel={canWriteUsers ? t.actions.addStaff : undefined}
+                    title={t("emptyStates.noRecords")}
+                    description={t("emptyStates.tryDifferentFilter")}
+                    actionLabel={canWriteUsers ? t("actions.addStaff") : undefined}
                     onAction={canWriteUsers ? () => setAddDrawerOpen(true) : undefined}
                   />
                 </div>
@@ -706,15 +712,17 @@ function UsersPageContent() {
                   <table className="responsive-table">
                     <thead>
                       <tr>
-                        <th scope="col">{t.table.email}</th>
+                        <th scope="col">{t("table.email")}</th>
                         <th scope="col" className="min-w-[140px]">
-                          {t.table.name}
+                          {t("table.name")}
                         </th>
-                        <th scope="col">{t.table.role}</th>
-                        {canReadRoles ? <th scope="col">{sp.accessSummaryHeader}</th> : null}
-                        <th scope="col">{t.table.status}</th>
+                        <th scope="col">{t("table.role")}</th>
+                        {canReadRoles ? (
+                          <th scope="col">{t("staffPermissions.accessSummaryHeader")}</th>
+                        ) : null}
+                        <th scope="col">{t("table.status")}</th>
                         {canWriteUsers || canReadRoles ? (
-                          <th scope="col" className="w-8" aria-label={t.actions.viewDetails} />
+                          <th scope="col" className="w-8" aria-label={t("actions.viewDetails")} />
                         ) : null}
                       </tr>
                     </thead>
@@ -745,11 +753,11 @@ function UsersPageContent() {
                                 : undefined
                             }
                           >
-                            <td data-label={t.table.email} className="font-mono text-xs">
+                            <td data-label={t("table.email")} className="font-mono text-xs">
                               {member.email}
                             </td>
                             <td
-                              data-label={t.table.name}
+                              data-label={t("table.name")}
                               data-stack-primary
                               className="min-w-[140px] font-medium"
                             >
@@ -757,12 +765,12 @@ function UsersPageContent() {
                                 <span>{member.fullName}</span>
                                 {member.isOwner ? (
                                   <span className="rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
-                                    {u.ownerTag}
+                                    {t("users.ownerTag")}
                                   </span>
                                 ) : null}
                               </div>
                             </td>
-                            <td data-label={t.table.role} className="text-xs">
+                            <td data-label={t("table.role")} className="text-xs">
                               <div className="flex flex-wrap gap-1">
                                 {member.roleAssignments.map((r, idx) => (
                                   <span
@@ -776,15 +784,15 @@ function UsersPageContent() {
                             </td>
                             {canReadRoles ? (
                               <td
-                                data-label={sp.accessSummaryHeader}
+                                data-label={t("staffPermissions.accessSummaryHeader")}
                                 className="text-xs text-[var(--text-secondary)] tabular-nums"
                               >
                                 {accessSummary
-                                  ? `${accessSummary.permissionCodes.length} ${sp.permissionCountSuffix} · ${sp.maxDiscountPrefix} ${accessSummary.maxDiscountPercent}%`
+                                  ? `${accessSummary.permissionCodes.length} ${t("staffPermissions.permissionCountSuffix")} · ${t("staffPermissions.maxDiscountPrefix")} ${accessSummary.maxDiscountPercent}%`
                                   : "—"}
                               </td>
                             ) : null}
-                            <td data-label={t.table.status}>
+                            <td data-label={t("table.status")}>
                               <StatusBadge
                                 status={member.status}
                                 label={localizeStatus(member.status)}
@@ -794,11 +802,11 @@ function UsersPageContent() {
                               <RowChevronCell
                                 label={
                                   canEditMemberAccess
-                                    ? `${sp.editAccess} for ${member.fullName}`
-                                    : `${sp.viewAccess} for ${member.fullName}`
+                                    ? `${t("staffPermissions.editAccess")} for ${member.fullName}`
+                                    : `${t("staffPermissions.viewAccess")} for ${member.fullName}`
                                 }
                                 onOpen={() => setAccessTargetId(member.membershipId)}
-                                dataLabel={t.actions.viewDetails}
+                                dataLabel={t("actions.viewDetails")}
                               />
                             ) : null}
                           </tr>
@@ -823,15 +831,15 @@ function UsersPageContent() {
                 searchValue={roleSearch}
                 onSearchChange={setRoleSearch}
                 searchInputId="roles-search"
-                searchLabel={sp.roleSearchLabel}
-                searchPlaceholder={sp.roleSearchPlaceholder}
-                summaryText={formatMessage(u.rolesSummaryCount, { count: filteredRoles.length })}
+                searchLabel={t("staffPermissions.roleSearchLabel")}
+                searchPlaceholder={t("staffPermissions.roleSearchPlaceholder")}
+                summaryText={t("users.rolesSummaryCount", { count: filteredRoles.length })}
               />
 
               {rolesQuery.isError ? (
                 <div className="p-4">
                   <Alert variant="destructive">
-                    <AlertTitle>{u.rolesUnavailableTitle}</AlertTitle>
+                    <AlertTitle>{t("errors.rolesUnavailable")}</AlertTitle>
                     <AlertDescription>{rolesQuery.error.message}</AlertDescription>
                   </Alert>
                 </div>
@@ -840,15 +848,15 @@ function UsersPageContent() {
                   <TableSkeleton
                     rows={4}
                     columns={canReadUsers ? 6 : 5}
-                    label={t.actions.loading}
+                    label={t("actions.loading")}
                   />
                 </div>
               ) : filteredRoles.length === 0 ? (
                 <div className="p-6">
                   <EmptyState
-                    title={t.emptyStates.noRecords}
-                    description={t.emptyStates.tryDifferentFilter}
-                    actionLabel={canWriteRoles ? sp.createRoleButton : undefined}
+                    title={t("emptyStates.noRecords")}
+                    description={t("emptyStates.tryDifferentFilter")}
+                    actionLabel={canWriteRoles ? t("staffPermissions.createRoleButton") : undefined}
                     onAction={
                       canWriteRoles
                         ? () => setRoleDrawerState({ open: true, mode: "create", role: null })
@@ -866,12 +874,14 @@ function UsersPageContent() {
                   <table className="responsive-table">
                     <thead>
                       <tr>
-                        <th scope="col">{t.table.role}</th>
-                        <th scope="col">{u.colRoleType}</th>
-                        {canReadUsers ? <th scope="col">{sp.assignedStaffHeader}</th> : null}
-                        <th scope="col">{sp.maxDiscountHeader}</th>
-                        <th scope="col">{u.colPermissions}</th>
-                        <th scope="col" className="w-8" aria-label={t.actions.viewDetails} />
+                        <th scope="col">{t("table.role")}</th>
+                        <th scope="col">{t("table.type")}</th>
+                        {canReadUsers ? (
+                          <th scope="col">{t("staffPermissions.assignedStaffHeader")}</th>
+                        ) : null}
+                        <th scope="col">{t("staffPermissions.maxDiscountHeader")}</th>
+                        <th scope="col">{t("table.permissions")}</th>
+                        <th scope="col" className="w-8" aria-label={t("actions.viewDetails")} />
                       </tr>
                     </thead>
                     <tbody>
@@ -908,13 +918,13 @@ function UsersPageContent() {
                               }
                             }}
                           >
-                            <td data-label={t.table.role}>
+                            <td data-label={t("table.role")}>
                               <div className="flex flex-wrap items-center gap-1.5 font-medium text-[var(--text-primary)]">
                                 <span>{role.name}</span>
                                 {ownerRole ? (
                                   <span className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-muted)]">
                                     <Lock className="size-2.5 shrink-0" aria-hidden="true" />
-                                    {sp.protectedLabel}
+                                    {t("staffPermissions.protectedLabel")}
                                   </span>
                                 ) : null}
                               </div>
@@ -924,20 +934,25 @@ function UsersPageContent() {
                                 </p>
                               ) : null}
                             </td>
-                            <td data-label={u.colRoleType} className="text-xs whitespace-nowrap">
+                            <td data-label={t("table.type")} className="text-xs whitespace-nowrap">
                               <span className="inline-flex items-center whitespace-nowrap rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-                                {role.isSystem ? sp.systemRoleBadge : sp.customRoleBadge}
+                                {role.isSystem
+                                  ? t("staffPermissions.systemRoleBadge")
+                                  : t("staffPermissions.customRoleBadge")}
                               </span>
                             </td>
                             {canReadUsers ? (
                               <td
-                                data-label={sp.assignedStaffHeader}
+                                data-label={t("staffPermissions.assignedStaffHeader")}
                                 className="text-xs font-medium tabular-nums"
                               >
                                 {assignedCount}
                               </td>
                             ) : null}
-                            <td data-label={sp.maxDiscountHeader} className="whitespace-nowrap">
+                            <td
+                              data-label={t("staffPermissions.maxDiscountHeader")}
+                              className="whitespace-nowrap"
+                            >
                               <div className="flex items-center gap-2 font-medium tabular-nums">
                                 <span className="whitespace-nowrap">
                                   {role.maxDiscountPercent}%
@@ -953,14 +968,14 @@ function UsersPageContent() {
                                 </span>
                               </div>
                             </td>
-                            <td data-label={u.colPermissions}>
+                            <td data-label={t("table.permissions")}>
                               <div className="space-y-1">
                                 <span className="text-xs font-semibold text-[var(--text-secondary)] tabular-nums">
                                   {role.permissionCodes.length}
                                   {permissionsCatalog.length > 0
                                     ? ` / ${permissionsCatalog.length}`
                                     : ""}{" "}
-                                  {sp.permissionCountSuffix}
+                                  {t("staffPermissions.permissionCountSuffix")}
                                 </span>
                                 <div className="flex flex-wrap gap-1">
                                   {previewCodes.map((code) => (
@@ -973,7 +988,7 @@ function UsersPageContent() {
                                   ))}
                                   {remainingCount > 0 ? (
                                     <span className="rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-                                      {formatMessage(u.morePermissionsBadge, {
+                                      {t("users.morePermissionsBadge", {
                                         count: remainingCount,
                                       })}
                                     </span>
@@ -984,11 +999,11 @@ function UsersPageContent() {
                             <RowChevronCell
                               label={
                                 ownerRole
-                                  ? `${sp.viewPermissions} for ${role.name}`
-                                  : `${canWriteRoles ? sp.editPermissions : sp.viewPermissions} for ${role.name}`
+                                  ? `${t("staffPermissions.viewPermissions")} for ${role.name}`
+                                  : `${canWriteRoles ? t("staffPermissions.editPermissions") : t("staffPermissions.viewPermissions")} for ${role.name}`
                               }
                               onOpen={openRoleDrawer}
-                              dataLabel={t.actions.viewDetails}
+                              dataLabel={t("actions.viewDetails")}
                             />
                           </tr>
                         );
@@ -1006,30 +1021,30 @@ function UsersPageContent() {
       <SlideOverDrawer
         open={addDrawerOpen}
         onClose={() => setAddDrawerOpen(false)}
-        title={u.addDrawerTitle}
-        description={u.addDrawerDesc}
+        title={t("actions.addStaff")}
+        description={t("users.addDrawerDesc")}
         testId="users-add-drawer"
         footer={
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setAddDrawerOpen(false)}>
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button type="submit" form="users-add-form" disabled={createUserMutation.isPending}>
-              {createUserMutation.isPending ? u.savingButton : u.addDrawerSubmit}
+              {createUserMutation.isPending ? t("actions.saving") : t("actions.addStaff")}
             </Button>
           </div>
         }
       >
         <form id="users-add-form" onSubmit={handleCreateStaff} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="staff-email">{u.workEmailLabel}</Label>
+            <Label htmlFor="staff-email">{t("common.workEmail")}</Label>
             <Input
               id="staff-email"
               type="email"
               autoCorrect="off"
               autoCapitalize="none"
               spellCheck={false}
-              placeholder={u.workEmailPlaceholder}
+              placeholder={t("users.workEmailPlaceholder")}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               required
@@ -1037,10 +1052,10 @@ function UsersPageContent() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="staff-name">{u.fullNameLabel}</Label>
+            <Label htmlFor="staff-name">{t("users.fullNameLabel")}</Label>
             <Input
               id="staff-name"
-              placeholder={u.fullNamePlaceholder}
+              placeholder={t("users.fullNamePlaceholder")}
               value={fullName}
               onChange={(event) => setFullName(event.target.value)}
               required
@@ -1048,21 +1063,21 @@ function UsersPageContent() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="staff-phone">{u.phoneOptionalLabel}</Label>
+            <Label htmlFor="staff-phone">{t("common.phoneOptional")}</Label>
             <Input
               id="staff-phone"
-              placeholder={u.phonePlaceholder}
+              placeholder={t("users.phonePlaceholder")}
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="staff-password">{u.initialPasswordLabel}</Label>
+            <Label htmlFor="staff-password">{t("users.initialPasswordLabel")}</Label>
             <Input
               id="staff-password"
               type="password"
-              placeholder={u.initialPasswordPlaceholder}
+              placeholder={t("users.initialPasswordPlaceholder")}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               required
@@ -1070,7 +1085,7 @@ function UsersPageContent() {
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="staff-role">{t.table.role}</Label>
+            <Label htmlFor="staff-role">{t("table.role")}</Label>
             <Select
               id="staff-role"
               value={effectiveRoleId}
@@ -1078,20 +1093,21 @@ function UsersPageContent() {
             >
               {roles.map((role) => (
                 <option key={role.id} value={role.id}>
-                  {role.name} ({sp.maxDiscountPrefix} {role.maxDiscountPercent}% {u.discAbbr})
+                  {role.name} ({t("staffPermissions.maxDiscountPrefix")} {role.maxDiscountPercent}%{" "}
+                  {t("users.discAbbr")})
                 </option>
               ))}
             </Select>
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="staff-branch">{u.branchRestrictionLabel}</Label>
+            <Label htmlFor="staff-branch">{t("users.branchRestrictionLabel")}</Label>
             <Select
               id="staff-branch"
               value={branchId}
               onChange={(event) => setBranchId(event.target.value)}
             >
-              <option value="">{sp.allTenantBranchesOption}</option>
+              <option value="">{t("staffPermissions.allTenantBranchesOption")}</option>
               {(branchesQuery.data ?? []).map((branch) => (
                 <option key={branch.id} value={branch.id}>
                   {branch.code} — {branch.name}
@@ -1106,30 +1122,30 @@ function UsersPageContent() {
       <SlideOverDrawer
         open={inviteDrawerOpen}
         onClose={() => setInviteDrawerOpen(false)}
-        title={u.inviteDrawerTitle}
-        description={u.inviteDrawerDesc}
+        title={t("users.inviteDrawerTitle")}
+        description={t("users.inviteDrawerDesc")}
         testId="users-invite-drawer"
         footer={
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setInviteDrawerOpen(false)}>
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button type="submit" form="users-invite-form" disabled={inviteMutation.isPending}>
-              {inviteMutation.isPending ? u.sendingButton : u.sendInvitationButton}
+              {inviteMutation.isPending ? t("actions.sending") : t("users.sendInvitationButton")}
             </Button>
           </div>
         }
       >
         <form id="users-invite-form" onSubmit={handleSendInvite} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="invite-email">{u.inviteeEmailLabel}</Label>
+            <Label htmlFor="invite-email">{t("users.inviteeEmailLabel")}</Label>
             <Input
               id="invite-email"
               type="email"
               autoCorrect="off"
               autoCapitalize="none"
               spellCheck={false}
-              placeholder={u.inviteeEmailPlaceholder}
+              placeholder={t("users.inviteeEmailPlaceholder")}
               value={inviteEmail}
               onChange={(event) => setInviteEmail(event.target.value)}
               required
@@ -1137,7 +1153,7 @@ function UsersPageContent() {
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="invite-role">{t.table.role}</Label>
+            <Label htmlFor="invite-role">{t("table.role")}</Label>
             <Select
               id="invite-role"
               value={effectiveInviteRoleId}
@@ -1152,13 +1168,13 @@ function UsersPageContent() {
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="invite-branch">{u.branchRestrictionLabel}</Label>
+            <Label htmlFor="invite-branch">{t("users.branchRestrictionLabel")}</Label>
             <Select
               id="invite-branch"
               value={inviteBranchId}
               onChange={(event) => setInviteBranchId(event.target.value)}
             >
-              <option value="">{sp.allTenantBranchesOption}</option>
+              <option value="">{t("staffPermissions.allTenantBranchesOption")}</option>
               {(branchesQuery.data ?? []).map((branch) => (
                 <option key={branch.id} value={branch.id}>
                   {branch.code} — {branch.name}
@@ -1190,11 +1206,11 @@ function UsersPageContent() {
           setFeedbackError(null);
           const msg =
             action === "created"
-              ? formatMessage(u.roleCreatedToast, {
+              ? t("users.roleCreatedToast", {
                   name: saved.name,
                   count: saved.permissionCodes.length,
                 })
-              : formatMessage(u.roleUpdatedToast, { name: saved.name });
+              : t("users.roleUpdatedToast", { name: saved.name });
           setFeedbackSuccess(msg);
           pushToast({ title: msg, variant: "success" });
         }}
@@ -1229,7 +1245,7 @@ function UsersPageContent() {
         onSaved={(updated) => {
           setAccessTargetId(null);
           setFeedbackError(null);
-          const msg = formatMessage(u.accessUpdatedToast, { name: updated.fullName });
+          const msg = t("users.accessUpdatedToast", { name: updated.fullName });
           setFeedbackSuccess(msg);
           pushToast({ title: msg, variant: "success" });
         }}
@@ -1243,7 +1259,7 @@ function UsersPageContent() {
         onDeleted={(deleted) => {
           setDeleteRoleTarget(null);
           setFeedbackError(null);
-          const msg = formatMessage(u.roleDeletedToast, { name: deleted.name });
+          const msg = t("users.roleDeletedToast", { name: deleted.name });
           setFeedbackSuccess(msg);
           pushToast({ title: msg, variant: "info" });
         }}
@@ -1254,7 +1270,7 @@ function UsersPageContent() {
 
 function UsersDirectoryFallback() {
   const { t } = useI18n();
-  return <TableSkeleton rows={5} columns={5} label={t.modules.users.loadingDirectory} />;
+  return <TableSkeleton rows={5} columns={5} label={t("users.loadingDirectory")} />;
 }
 
 export default function UsersPage() {

@@ -55,8 +55,18 @@ export function parseStrictExpenseCalendarDate(
   if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
     throw new ValidationDomainError(`${fieldName} must be in YYYY-MM-DD format.`, "INVALID_DATE");
   }
-  const { startUtc, endUtc } = businessDateBounds(raw, timeZone);
-  return boundary === "start" ? startUtc : endUtc;
+  try {
+    const { startUtc, endUtc } = businessDateBounds(raw, timeZone);
+    return boundary === "start" ? startUtc : endUtc;
+  } catch (err) {
+    if (err instanceof ValidationDomainError && err.code === "INVALID_BUSINESS_DATE") {
+      throw new ValidationDomainError(
+        `${fieldName} must be a valid calendar date.`,
+        "INVALID_DATE",
+      );
+    }
+    throw err;
+  }
 }
 
 export function normalizeExpenseVoidReason(reason: string): string {

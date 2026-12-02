@@ -34,7 +34,6 @@ import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { computeSalesReturnItemsHashBrowser } from "@/features/cash/cash-helpers";
 import { ManagerApprovalModal } from "@/features/cash/manager-approval-modal";
 import { resolveDefaultSaleUnit, resolveProductUnitPrice } from "@/features/pos/pos-helpers";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
@@ -61,17 +60,16 @@ export default function InvoicesPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
   const { locale, t, formatBilingualName, localizeStatus } = useI18n();
-  const invMsg = t.modules.invoices;
   const { pushToast } = useToast();
 
   const statusChipOptions: readonly {
     readonly value: InvoiceStatusFilter;
     readonly label: string;
   }[] = [
-    { value: "", label: invMsg.filterAllStatuses },
+    { value: "", label: t("filters.allStatuses") },
     { value: "DRAFT", label: localizeStatus("DRAFT") },
     { value: "FINALIZED", label: localizeStatus("FINALIZED") },
-    { value: "MIGRATED", label: invMsg.statusMigrated },
+    { value: "MIGRATED", label: t("invoices.statusMigrated") },
     { value: "VOIDED", label: localizeStatus("VOIDED") },
   ];
 
@@ -136,7 +134,7 @@ export default function InvoicesPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, invMsg.loadBranchesError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadBranches")));
       }
       return data.data;
     },
@@ -150,7 +148,7 @@ export default function InvoicesPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc", includeArchived: false } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, invMsg.loadCustomersError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadCustomers")));
       }
       return data.data;
     },
@@ -164,7 +162,7 @@ export default function InvoicesPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc", includeArchived: false } },
       });
       if (firstPage.error || !firstPage.data) {
-        throw new Error(extractApiErrorMessage(firstPage.error, invMsg.loadProductsError));
+        throw new Error(extractApiErrorMessage(firstPage.error, t("errors.loadProducts")));
       }
       const totalPages = Math.min(firstPage.data.meta.totalPages, 25);
       if (totalPages <= 1) {
@@ -182,7 +180,7 @@ export default function InvoicesPage() {
       const allItems = [...firstPage.data.data];
       for (const res of remainingPages) {
         if (res.error || !res.data) {
-          throw new Error(extractApiErrorMessage(res.error, invMsg.loadProductsError));
+          throw new Error(extractApiErrorMessage(res.error, t("errors.loadProducts")));
         }
         allItems.push(...res.data.data);
       }
@@ -207,7 +205,7 @@ export default function InvoicesPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, invMsg.loadInvoicesError));
+        throw new Error(extractApiErrorMessage(error, t("invoices.loadInvoicesError")));
       }
       return data;
     },
@@ -221,7 +219,7 @@ export default function InvoicesPage() {
         params: { path: { id: selectedInvoiceId! } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, invMsg.loadInvoiceDetailError));
+        throw new Error(extractApiErrorMessage(error, t("invoices.loadInvoiceDetailError")));
       }
       return data;
     },
@@ -253,7 +251,7 @@ export default function InvoicesPage() {
             return null;
           }
           if (!isValidQuantityInput(line.quantity.trim())) {
-            throw new Error(invMsg.invalidReturnQtyError);
+            throw new Error(t("invoices.invalidReturnQtyError"));
           }
           const defaultSale = resolveDefaultSaleUnit(prod, currencyScale);
           const resolvedUnitId = line.unitId || defaultSale.unitId || prod?.baseUnitId;
@@ -270,7 +268,7 @@ export default function InvoicesPage() {
         .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
       if (!effectiveBranchId || !effectiveCustomerId || items.length === 0) {
-        throw new Error(invMsg.draftRequiredError);
+        throw new Error(t("invoices.draftRequiredError"));
       }
 
       const { data, error } = await apiClient.POST("/api/v1/invoices", {
@@ -282,7 +280,7 @@ export default function InvoicesPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, invMsg.createDraftApiError));
+        throw new Error(extractApiErrorMessage(error, t("invoices.createDraftApiError")));
       }
       return data;
     },
@@ -294,14 +292,14 @@ export default function InvoicesPage() {
       ]);
       setSelectedInvoiceId(created.id);
       setFeedbackError(null);
-      const message = invMsg.createdDraftToast;
+      const message = t("invoices.createdDraftToast");
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["invoices"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : invMsg.createDraftError);
+      setFeedbackError(err instanceof Error ? err.message : t("invoices.createDraftError"));
     },
   });
 
@@ -315,14 +313,14 @@ export default function InvoicesPage() {
         body: {},
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, invMsg.finalizeApiError));
+        throw new Error(extractApiErrorMessage(error, t("invoices.finalizeApiError")));
       }
       return data;
     },
     onSuccess: (finalized) => {
       idempotency.clear("finalize");
       setFeedbackError(null);
-      const message = formatMessage(invMsg.finalizedToast, {
+      const message = t("invoices.finalizedToast", {
         invoiceNumber: finalized.invoiceNumber ?? finalized.id,
       });
       setFeedbackSuccess(message);
@@ -335,7 +333,7 @@ export default function InvoicesPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : invMsg.finalizeError);
+      setFeedbackError(err instanceof Error ? err.message : t("invoices.finalizeError"));
     },
   });
 
@@ -345,7 +343,7 @@ export default function InvoicesPage() {
         params: { path: { id: invoiceId } },
       });
       if (error) {
-        throw new Error(extractApiErrorMessage(error, invMsg.discardDraftApiError));
+        throw new Error(extractApiErrorMessage(error, t("invoices.discardDraftApiError")));
       }
       return invoiceId;
     },
@@ -355,21 +353,21 @@ export default function InvoicesPage() {
         setSelectedInvoiceId(null);
       }
       setFeedbackError(null);
-      setFeedbackSuccess(invMsg.discardedDraftToast);
-      pushToast({ title: invMsg.discardedDraftToast, variant: "info" });
+      setFeedbackSuccess(t("invoices.discardedDraftToast"));
+      pushToast({ title: t("invoices.discardedDraftToast"), variant: "info" });
       void queryClient.invalidateQueries({ queryKey: ["invoices"] });
       void queryClient.removeQueries({ queryKey: ["invoice-detail", deletedId] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : invMsg.discardDraftApiError);
+      setFeedbackError(err instanceof Error ? err.message : t("invoices.discardDraftApiError"));
     },
   });
 
   const voidMutation = useMutation({
     mutationFn: async (approvalToken?: string) => {
       if (!voidTarget) {
-        throw new Error(invMsg.noInvoiceVoidError);
+        throw new Error(t("invoices.noInvoiceVoidError"));
       }
       const body = { reason: voidReason.trim() };
       const { data, error } = await apiClient.POST("/api/v1/invoices/{id}/void", {
@@ -387,7 +385,7 @@ export default function InvoicesPage() {
         body,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, invMsg.voidApiError));
+        throw new Error(extractApiErrorMessage(error, t("invoices.voidApiError")));
       }
       return data;
     },
@@ -397,7 +395,7 @@ export default function InvoicesPage() {
       setVoidReason("");
       setVoidApprovalOpen(false);
       setFeedbackError(null);
-      const message = formatMessage(invMsg.voidedToast, {
+      const message = t("invoices.voidedToast", {
         invoiceNumber: voided.invoiceNumber ?? voided.id,
       });
       setFeedbackSuccess(message);
@@ -408,7 +406,7 @@ export default function InvoicesPage() {
       void queryClient.invalidateQueries({ queryKey: ["inventory-balances"] });
     },
     onError: (err) => {
-      setFeedbackError(err instanceof Error ? err.message : invMsg.voidError);
+      setFeedbackError(err instanceof Error ? err.message : t("invoices.voidError"));
     },
   });
 
@@ -418,7 +416,7 @@ export default function InvoicesPage() {
       readonly items?: ReadonlyArray<{ readonly invoiceItemId: string; readonly quantity: string }>;
     }) => {
       if (!returnTarget) {
-        throw new Error(invMsg.selectInvoiceReturnError);
+        throw new Error(t("invoices.selectInvoiceReturnError"));
       }
       const items =
         input?.items ??
@@ -429,7 +427,7 @@ export default function InvoicesPage() {
               return null;
             }
             if (!isValidQuantityInput(qty)) {
-              throw new Error(invMsg.invalidReturnQtyError);
+              throw new Error(t("invoices.invalidReturnQtyError"));
             }
             if (compareDecimal(qty, "0") <= 0) {
               return null;
@@ -439,7 +437,7 @@ export default function InvoicesPage() {
           .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
       if (items.length === 0) {
-        throw new Error(invMsg.requireReturnQtyError);
+        throw new Error(t("invoices.requireReturnQtyError"));
       }
 
       const body = {
@@ -462,7 +460,7 @@ export default function InvoicesPage() {
         body,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, invMsg.issueReturnApiError));
+        throw new Error(extractApiErrorMessage(error, t("invoices.issueReturnApiError")));
       }
       return data;
     },
@@ -474,7 +472,7 @@ export default function InvoicesPage() {
       setRefundPaymentMethod("CASH");
       setReturnApprovalState(null);
       setFeedbackError(null);
-      const message = formatMessage(invMsg.issuedReturnToast, {
+      const message = t("invoices.issuedReturnToast", {
         returnNumber: ret.returnNumber,
         amount: formatMoneyDisplay(ret.totalRefundAmount, currencyScale, currency),
       });
@@ -489,7 +487,7 @@ export default function InvoicesPage() {
       void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
     },
     onError: (err) => {
-      setFeedbackError(err instanceof Error ? err.message : invMsg.returnError);
+      setFeedbackError(err instanceof Error ? err.message : t("invoices.returnError"));
     },
   });
 
@@ -501,7 +499,7 @@ export default function InvoicesPage() {
 
     if (!canVoid) {
       if (voidReason.trim().length < 3) {
-        setFeedbackError(invMsg.voidReasonMinError);
+        setFeedbackError(t("invoices.voidReasonMinError"));
         return;
       }
       setVoidApprovalOpen(true);
@@ -522,7 +520,7 @@ export default function InvoicesPage() {
         continue;
       }
       if (!isValidQuantityInput(qty)) {
-        setFeedbackError(invMsg.invalidReturnQtyError);
+        setFeedbackError(t("invoices.invalidReturnQtyError"));
         return;
       }
       if (compareDecimal(qty, "0") > 0) {
@@ -531,13 +529,13 @@ export default function InvoicesPage() {
     }
 
     if (items.length === 0) {
-      setFeedbackError(invMsg.requireReturnQtyError);
+      setFeedbackError(t("invoices.requireReturnQtyError"));
       return;
     }
 
     if (!canVoid) {
       if (returnReason.trim().length < 3) {
-        setFeedbackError(invMsg.returnReasonMinError);
+        setFeedbackError(t("invoices.returnReasonMinError"));
         return;
       }
       const itemsHash = await computeSalesReturnItemsHashBrowser(items);
@@ -585,8 +583,8 @@ export default function InvoicesPage() {
     <div className="space-y-2.5">
       <PageHeader
         compact
-        title={t.pages.invoices.title}
-        subtitle={t.pages.invoices.subtitle}
+        title={t("pages.invoices.title")}
+        subtitle={t("pages.invoices.subtitle")}
         actions={
           canCreateSale ? (
             <Button
@@ -597,7 +595,7 @@ export default function InvoicesPage() {
               className="gap-1.5"
             >
               <FilePlus2 className="size-3.5" aria-hidden="true" />
-              <span>{invMsg.newDraftButton}</span>
+              <span>{t("invoices.newDraftButton")}</span>
             </Button>
           ) : null
         }
@@ -605,27 +603,29 @@ export default function InvoicesPage() {
 
       {feedbackError ? (
         <Alert variant="destructive">
-          <AlertTitle>{invMsg.errorAlertTitle}</AlertTitle>
+          <AlertTitle>{t("invoices.errorAlertTitle")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
         </Alert>
       ) : null}
 
       {feedbackSuccess ? (
         <Alert>
-          <AlertTitle>{invMsg.successAlertTitle}</AlertTitle>
+          <AlertTitle>{t("common.success")}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 
       <MetricStrip
-        ariaLabel={invMsg.summaryAria}
+        ariaLabel={t("invoices.summaryAria")}
         items={[
           {
             id: "inv-total-count",
-            label: invMsg.kpiTotalInvoices,
+            label: t("invoices.kpiTotalInvoices"),
             value: invoicesMeta?.totalItems ?? invoices.length,
             detail:
-              statusFilter || unpaidOnly ? invMsg.kpiFilteredResetHint : invMsg.kpiAllVouchersHint,
+              statusFilter || unpaidOnly
+                ? t("invoices.kpiFilteredResetHint")
+                : t("invoices.kpiAllVouchersHint"),
             icon: <FileText className="size-4" />,
             active: !statusFilter && !unpaidOnly,
             onClick: () => {
@@ -636,9 +636,9 @@ export default function InvoicesPage() {
           },
           {
             id: "inv-open-ar",
-            label: invMsg.kpiOpenAr,
+            label: t("invoices.kpiOpenAr"),
             value: formatMoneyDisplay(openArTotal, currencyScale, currency),
-            detail: formatMessage(invMsg.kpiOpenArDetail, { count: unpaidCount }),
+            detail: t("invoices.kpiOpenArDetail", { count: unpaidCount }),
             tone: unpaidCount > 0 ? "warning" : "neutral",
             icon: <Receipt className="size-4" />,
             active: unpaidOnly,
@@ -649,12 +649,12 @@ export default function InvoicesPage() {
           },
           {
             id: "inv-drafts",
-            label: invMsg.kpiDraftInvoices,
+            label: t("invoices.kpiDraftInvoices"),
             value: draftCount,
             detail:
               statusFilter === "DRAFT"
-                ? invMsg.kpiDraftsOnlyHint
-                : invMsg.kpiPendingFinalizationHint,
+                ? t("invoices.kpiDraftsOnlyHint")
+                : t("invoices.kpiPendingFinalizationHint"),
             tone: draftCount > 0 ? "accent" : "neutral",
             icon: <Clock className="size-4" />,
             active: statusFilter === "DRAFT",
@@ -665,9 +665,9 @@ export default function InvoicesPage() {
           },
           {
             id: "inv-billed-volume",
-            label: invMsg.kpiBilledVolume,
+            label: t("invoices.kpiBilledVolume"),
             value: formatMoneyDisplay(activeVolumeTotal, currencyScale, currency),
-            detail: invMsg.kpiExcludesVoided,
+            detail: t("invoices.kpiExcludesVoided"),
             tone: "success",
             icon: <CheckCircle2 className="size-4" />,
           },
@@ -683,9 +683,9 @@ export default function InvoicesPage() {
             setPage(1);
           }}
           searchInputId="inv-search-input"
-          searchLabel={invMsg.searchLabel}
-          searchPlaceholder={invMsg.searchPlaceholder}
-          summaryText={formatMessage(invMsg.invoicesSummary, {
+          searchLabel={t("invoices.searchLabel")}
+          searchPlaceholder={t("invoices.searchPlaceholder")}
+          summaryText={t("common.invoicesCount", {
             count: invoicesMeta?.totalItems ?? invoices.length,
           })}
           filters={
@@ -713,7 +713,7 @@ export default function InvoicesPage() {
                 }}
                 className="erp-chip"
               >
-                {invMsg.filterUnpaidArOnly}
+                {t("invoices.filterUnpaidArOnly")}
               </button>
             </div>
           }
@@ -721,18 +721,18 @@ export default function InvoicesPage() {
 
         <CardContent className="p-0">
           <h2 id="invoices-list-heading" className="sr-only">
-            {invMsg.ledgerHeading}
+            {t("invoices.ledgerHeading")}
           </h2>
           {invoicesQuery.isLoading ? (
             <div className="p-4">
-              <TableSkeleton rows={6} columns={7} label={t.actions.loading} />
+              <TableSkeleton rows={6} columns={7} label={t("actions.loading")} />
             </div>
           ) : invoices.length === 0 ? (
             <div className="p-4">
               <EmptyState
-                title={t.emptyStates.noRecords}
-                description={t.emptyStates.tryDifferentFilter}
-                actionLabel={canCreateSale ? invMsg.newDraftButton : undefined}
+                title={t("emptyStates.noRecords")}
+                description={t("emptyStates.tryDifferentFilter")}
+                actionLabel={canCreateSale ? t("invoices.newDraftButton") : undefined}
                 onAction={canCreateSale ? () => setShowDraftDrawer(true) : undefined}
               />
             </div>
@@ -747,14 +747,14 @@ export default function InvoicesPage() {
                 <table className="responsive-table">
                   <thead>
                     <tr>
-                      <th>{invMsg.colInvoiceNumber}</th>
-                      <th className="min-w-[100px]">{t.table.customer}</th>
-                      <th>{t.table.date}</th>
-                      <th>{t.table.status}</th>
-                      <th className="text-end">{t.table.total}</th>
-                      <th className="text-end">{t.table.balance}</th>
+                      <th>{t("table.invoiceNumber")}</th>
+                      <th className="min-w-[100px]">{t("table.customer")}</th>
+                      <th>{t("table.date")}</th>
+                      <th>{t("table.status")}</th>
+                      <th className="text-end">{t("table.total")}</th>
+                      <th className="text-end">{t("table.balance")}</th>
                       <th className="w-8 text-end">
-                        <span className="sr-only">{t.actions.viewDetails}</span>
+                        <span className="sr-only">{t("actions.viewDetails")}</span>
                       </th>
                     </tr>
                   </thead>
@@ -784,13 +784,16 @@ export default function InvoicesPage() {
                           }}
                         >
                           <td
-                            data-label={invMsg.colInvoiceNumber}
+                            data-label={t("table.invoiceNumber")}
                             data-stack-primary
                             className="font-mono text-xs font-semibold whitespace-nowrap"
                           >
-                            {inv.invoiceNumber ?? invMsg.draftMarker}
+                            {inv.invoiceNumber ?? t("invoices.draftMarker")}
                           </td>
-                          <td data-label={t.table.customer} className="min-w-[100px] max-w-[240px]">
+                          <td
+                            data-label={t("table.customer")}
+                            className="min-w-[100px] max-w-[240px]"
+                          >
                             <div className="min-w-0">
                               <div
                                 className="erp-cell-clamp font-medium text-[var(--text-primary)]"
@@ -809,24 +812,24 @@ export default function InvoicesPage() {
                             </div>
                           </td>
                           <td
-                            data-label={t.table.date}
+                            data-label={t("table.date")}
                             className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
                           >
                             {inv.issuedAt
                               ? formatDisplayDate(inv.issuedAt, locale)
                               : localizeStatus("DRAFT")}
                           </td>
-                          <td data-label={t.table.status}>
+                          <td data-label={t("table.status")}>
                             <StatusBadge status={inv.status} label={localizeStatus(inv.status)} />
                           </td>
                           <td
-                            data-label={t.table.total}
+                            data-label={t("table.total")}
                             className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
                           >
                             {formatMoneyDisplay(inv.grandTotal, currencyScale, currency)}
                           </td>
                           <td
-                            data-label={t.table.balance}
+                            data-label={t("table.balance")}
                             className={`text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
                               inv.status === "DRAFT"
                                 ? "text-[var(--text-muted)]"
@@ -840,8 +843,8 @@ export default function InvoicesPage() {
                               : formatMoneyDisplay(inv.outstandingAmount, currencyScale, currency)}
                           </td>
                           <RowChevronCell
-                            label={`${invMsg.inspectButton}: ${inv.invoiceNumber ?? invMsg.draftMarker}`}
-                            dataLabel={t.actions.viewDetails}
+                            label={`${t("actions.inspect")}: ${inv.invoiceNumber ?? t("invoices.draftMarker")}`}
+                            dataLabel={t("actions.viewDetails")}
                             onOpen={() => setSelectedInvoiceId(inv.id)}
                           />
                         </tr>
@@ -854,7 +857,7 @@ export default function InvoicesPage() {
               {invoicesMeta && invoicesMeta.totalPages > 1 ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">
                   <span className="tabular-nums">
-                    {formatMessage(invMsg.paginationSummary, {
+                    {t("invoices.paginationSummary", {
                       page: invoicesMeta.page,
                       totalPages: invoicesMeta.totalPages,
                       totalItems: invoicesMeta.totalItems,
@@ -868,7 +871,7 @@ export default function InvoicesPage() {
                       disabled={!invoicesMeta.hasPreviousPage}
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
                     >
-                      {invMsg.previousPage}
+                      {t("pagination.previous")}
                     </Button>
                     <Button
                       type="button"
@@ -877,7 +880,7 @@ export default function InvoicesPage() {
                       disabled={!invoicesMeta.hasNextPage}
                       onClick={() => setPage((p) => p + 1)}
                     >
-                      {invMsg.nextPage}
+                      {t("pagination.next")}
                     </Button>
                   </div>
                 </div>
@@ -891,21 +894,21 @@ export default function InvoicesPage() {
       <SlideOverDrawer
         open={showDraftDrawer}
         onClose={() => setShowDraftDrawer(false)}
-        title={invMsg.draftDrawerTitle}
-        description={invMsg.draftDrawerDesc}
+        title={t("invoices.draftDrawerTitle")}
+        description={t("invoices.draftDrawerDesc")}
         testId="invoices-create-draft-drawer"
         size="lg"
         footer={
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setShowDraftDrawer(false)}>
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button
               type="submit"
               form="invoices-create-draft-form"
               disabled={createDraftMutation.isPending}
             >
-              {createDraftMutation.isPending ? invMsg.savingDraft : invMsg.saveDraftButton}
+              {createDraftMutation.isPending ? t("actions.saving") : t("invoices.saveDraftButton")}
             </Button>
           </div>
         }
@@ -921,7 +924,7 @@ export default function InvoicesPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             {showBranchSelector ? (
               <div className="space-y-1.5">
-                <Label htmlFor="draft-inv-branch">{t.table.branch}</Label>
+                <Label htmlFor="draft-inv-branch">{t("table.branch")}</Label>
                 <Select
                   id="draft-inv-branch"
                   value={effectiveBranchId}
@@ -936,7 +939,7 @@ export default function InvoicesPage() {
               </div>
             ) : null}
             <div className={showBranchSelector ? "space-y-1.5" : "space-y-1.5 sm:col-span-2"}>
-              <Label htmlFor="draft-inv-customer">{t.table.customer}</Label>
+              <Label htmlFor="draft-inv-customer">{t("table.customer")}</Label>
               <Select
                 id="draft-inv-customer"
                 value={effectiveCustomerId}
@@ -952,16 +955,16 @@ export default function InvoicesPage() {
             <div className="space-y-1.5 sm:col-span-2">
               {feedbackError ? (
                 <Alert variant="destructive" className="mb-2">
-                  <AlertTitle>{invMsg.draftErrorTitle}</AlertTitle>
+                  <AlertTitle>{t("invoices.draftErrorTitle")}</AlertTitle>
                   <AlertDescription>{feedbackError}</AlertDescription>
                 </Alert>
               ) : null}
-              <Label htmlFor="draft-inv-notes">{invMsg.notesOptionalLabel}</Label>
+              <Label htmlFor="draft-inv-notes">{t("common.notesOptional")}</Label>
               <Input
                 id="draft-inv-notes"
                 value={draftNotes}
                 onChange={(event) => setDraftNotes(event.target.value)}
-                placeholder={invMsg.notesPlaceholder}
+                placeholder={t("invoices.notesPlaceholder")}
               />
             </div>
           </div>
@@ -969,7 +972,7 @@ export default function InvoicesPage() {
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[var(--text-secondary)]">
-                {invMsg.lineItemsLabel}
+                {t("invoices.lineItemsLabel")}
               </span>
               <Button
                 type="button"
@@ -990,7 +993,7 @@ export default function InvoicesPage() {
                   ]);
                 }}
               >
-                + {t.actions.addLine}
+                + {t("actions.addLine")}
               </Button>
             </div>
 
@@ -1026,7 +1029,7 @@ export default function InvoicesPage() {
                 >
                   <div className="space-y-1 sm:col-span-5">
                     <Label htmlFor={`draft-prod-${line.key}`}>
-                      {formatMessage(invMsg.productLineLabel, { index: idx + 1 })}
+                      {t("common.productLineLabel", { index: idx + 1 })}
                     </Label>
                     <Select
                       id={`draft-prod-${line.key}`}
@@ -1057,7 +1060,7 @@ export default function InvoicesPage() {
                   </div>
 
                   <div className="space-y-1 sm:col-span-2">
-                    <Label htmlFor={`draft-uom-${line.key}`}>{invMsg.unitLineLabel}</Label>
+                    <Label htmlFor={`draft-uom-${line.key}`}>{t("invoices.unitLineLabel")}</Label>
                     <Select
                       id={`draft-uom-${line.key}`}
                       data-testid={`draft-uom-select-${idx}`}
@@ -1094,7 +1097,7 @@ export default function InvoicesPage() {
 
                   <div className="space-y-1 sm:col-span-2">
                     <Label htmlFor={`draft-qty-${line.key}`}>
-                      {formatMessage(invMsg.qtyLineLabel, { index: idx + 1 })}
+                      {t("invoices.qtyLineLabel", { index: idx + 1 })}
                     </Label>
                     <Input
                       id={`draft-qty-${line.key}`}
@@ -1113,7 +1116,7 @@ export default function InvoicesPage() {
 
                   <div className="space-y-1 sm:col-span-3">
                     <Label htmlFor={`draft-price-${line.key}`}>
-                      {formatMessage(invMsg.unitPriceLineLabel, { currency })}
+                      {t("invoices.unitPriceLineLabel", { currency })}
                     </Label>
                     <div className="flex items-center gap-1.5">
                       <Input
@@ -1146,7 +1149,7 @@ export default function InvoicesPage() {
                           type="button"
                           variant="ghost"
                           size="icon"
-                          aria-label={formatMessage(invMsg.removeLineAria, { index: idx + 1 })}
+                          aria-label={t("actions.removeLine", { index: idx + 1 })}
                           onClick={() =>
                             setDraftLines((prev) => prev.filter((row) => row.key !== line.key))
                           }
@@ -1171,11 +1174,11 @@ export default function InvoicesPage() {
         title={
           selectedDetail
             ? `${selectedDetail.invoiceNumber ?? localizeStatus("DRAFT")} — ${localizeStatus(selectedDetail.status)}`
-            : invMsg.inspectorFallbackTitle
+            : t("invoices.inspectorFallbackTitle")
         }
         description={
           selectedDetail
-            ? formatMessage(invMsg.inspectorDesc, {
+            ? t("invoices.inspectorDesc", {
                 customerCode: selectedDetail.customerCode,
                 customerName: selectedDetail.customerName,
                 branchCode: selectedDetail.branchCode,
@@ -1195,14 +1198,14 @@ export default function InvoicesPage() {
                 }`}
               >
                 {selectedDetail.status === "DRAFT"
-                  ? formatMessage(invMsg.draftTotalBadge, {
+                  ? t("invoices.draftTotalBadge", {
                       amount: formatMoneyDisplay(
                         selectedDetail.grandTotal,
                         currencyScale,
                         currency,
                       ),
                     })
-                  : formatMessage(invMsg.openArBadge, {
+                  : t("invoices.openArBadge", {
                       amount: formatMoneyDisplay(
                         selectedDetail.outstandingAmount,
                         currencyScale,
@@ -1221,7 +1224,7 @@ export default function InvoicesPage() {
                     className="gap-1.5"
                   >
                     <Printer className="size-3.5" aria-hidden="true" />
-                    <span>{invMsg.printReprintButton}</span>
+                    <span>{t("invoices.printReprintButton")}</span>
                   </Button>
                 ) : null}
                 {selectedDetail.status === "DRAFT" && canCreateSale ? (
@@ -1233,7 +1236,7 @@ export default function InvoicesPage() {
                     disabled={discardDraftMutation.isPending || finalizeMutation.isPending}
                     onClick={() => setDiscardDraftTarget(selectedDetail)}
                   >
-                    {invMsg.discardDraftButton}
+                    {t("invoices.discardDraftButton")}
                   </Button>
                 ) : null}
                 {selectedDetail.status === "DRAFT" && canFinalize ? (
@@ -1243,7 +1246,9 @@ export default function InvoicesPage() {
                     disabled={finalizeMutation.isPending}
                     onClick={() => finalizeMutation.mutate(selectedDetail.id)}
                   >
-                    {finalizeMutation.isPending ? invMsg.finalizing : invMsg.finalizeInvoiceButton}
+                    {finalizeMutation.isPending
+                      ? t("invoices.finalizing")
+                      : t("invoices.finalizeInvoiceButton")}
                   </Button>
                 ) : null}
 
@@ -1257,7 +1262,7 @@ export default function InvoicesPage() {
                     variant="destructive"
                     onClick={() => setVoidTarget(selectedDetail)}
                   >
-                    {invMsg.voidInvoiceButton}
+                    {t("invoices.voidInvoiceButton")}
                   </Button>
                 ) : null}
 
@@ -1272,7 +1277,7 @@ export default function InvoicesPage() {
                       setRefundPaymentMethod("CASH");
                     }}
                   >
-                    {invMsg.issueSalesReturnButton}
+                    {t("invoices.issueSalesReturnButton")}
                   </Button>
                 ) : null}
                 <Button
@@ -1280,9 +1285,9 @@ export default function InvoicesPage() {
                   size="sm"
                   variant="ghost"
                   onClick={() => setSelectedInvoiceId(null)}
-                  aria-label={`${t.common.close} ${selectedDetail.invoiceNumber ?? invMsg.inspectorFallbackTitle}`}
+                  aria-label={`${t("common.close")} ${selectedDetail.invoiceNumber ?? t("invoices.inspectorFallbackTitle")}`}
                 >
-                  {t.common.close}
+                  {t("common.close")}
                 </Button>
               </div>
             </div>
@@ -1290,20 +1295,22 @@ export default function InvoicesPage() {
         }
       >
         {invoiceDetailQuery.isLoading ? (
-          <TableSkeleton rows={5} columns={4} label={t.actions.loading} />
+          <TableSkeleton rows={5} columns={4} label={t("actions.loading")} />
         ) : !selectedDetail ? (
-          <EmptyState title={invMsg.noInvoiceSelected} />
+          <EmptyState title={t("invoices.noInvoiceSelected")} />
         ) : (
           <div className="space-y-3.5 text-xs sm:text-[13px]">
             {feedbackError ? (
               <Alert variant="destructive">
-                <AlertTitle>{invMsg.errorAlertTitle}</AlertTitle>
+                <AlertTitle>{t("invoices.errorAlertTitle")}</AlertTitle>
                 <AlertDescription>{feedbackError}</AlertDescription>
               </Alert>
             ) : null}
             <div className="erp-surface-subtle grid gap-3 rounded-[var(--radius-md)] p-3 sm:grid-cols-4">
               <div className="space-y-1">
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">{t.table.status}</p>
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                  {t("table.status")}
+                </p>
                 <StatusBadge
                   status={selectedDetail.status}
                   label={localizeStatus(selectedDetail.status)}
@@ -1311,7 +1318,7 @@ export default function InvoicesPage() {
               </div>
               <div className="space-y-0.5">
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {invMsg.grandTotalLabel}
+                  {t("table.grandTotal")}
                 </p>
                 <p className="font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
                   {formatMoneyDisplay(selectedDetail.grandTotal, currencyScale, currency)}
@@ -1319,7 +1326,7 @@ export default function InvoicesPage() {
               </div>
               <div className="space-y-0.5">
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {invMsg.paidReturnedLabel}
+                  {t("invoices.paidReturnedLabel")}
                 </p>
                 <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
                   {formatMoneyDisplay(selectedDetail.paidTotal, currencyScale, currency)} /{" "}
@@ -1327,14 +1334,14 @@ export default function InvoicesPage() {
                 </p>
                 {compareDecimal(selectedDetail.creditedTotal, "0") > 0 ? (
                   <p className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
-                    {invMsg.creditedLabel}:{" "}
+                    {t("table.credited")}:{" "}
                     {formatMoneyDisplay(selectedDetail.creditedTotal, currencyScale, currency)}
                   </p>
                 ) : null}
               </div>
               <div className="space-y-0.5">
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {invMsg.outstandingBalanceLabel}
+                  {t("invoices.outstandingBalanceLabel")}
                 </p>
                 <p className="font-mono text-sm font-bold text-[var(--accent-interactive)] tabular-nums">
                   {formatMoneyDisplay(selectedDetail.outstandingAmount, currencyScale, currency)}
@@ -1348,7 +1355,7 @@ export default function InvoicesPage() {
             >
               <div className="space-y-0.5">
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {invMsg.cashierLabel}
+                  {t("invoices.cashierLabel")}
                 </p>
                 <p className="font-medium text-[var(--text-primary)]">
                   {selectedDetail.cashierName ?? "—"}
@@ -1356,7 +1363,7 @@ export default function InvoicesPage() {
               </div>
               <div className="space-y-0.5">
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {invMsg.customerLabel}
+                  {t("table.customer")}
                 </p>
                 <p className="font-medium text-[var(--text-primary)]">
                   <span className="font-mono text-[var(--text-secondary)]">
@@ -1367,7 +1374,7 @@ export default function InvoicesPage() {
               </div>
               <div className="space-y-0.5">
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {invMsg.branchLabel}
+                  {t("table.branch")}
                 </p>
                 <p className="font-medium text-[var(--text-primary)]">
                   <span className="font-mono text-[var(--text-secondary)]">
@@ -1378,7 +1385,7 @@ export default function InvoicesPage() {
               </div>
               <div className="space-y-0.5">
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {invMsg.sourceLabel}
+                  {t("invoices.sourceLabel")}
                 </p>
                 <p className="font-medium text-[var(--text-primary)]">
                   {localizeStatus(selectedDetail.sourceType)}
@@ -1386,7 +1393,7 @@ export default function InvoicesPage() {
               </div>
               <div className="space-y-0.5">
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {invMsg.issuedAtLabel}
+                  {t("table.issuedAt")}
                 </p>
                 <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
                   {formatDisplayDateTime(selectedDetail.issuedAt, locale)}
@@ -1395,7 +1402,7 @@ export default function InvoicesPage() {
               {selectedDetail.finalizedAt ? (
                 <div className="space-y-0.5">
                   <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                    {invMsg.finalizedAtLabel}
+                    {t("invoices.finalizedAtLabel")}
                   </p>
                   <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
                     {formatDisplayDateTime(selectedDetail.finalizedAt, locale)}
@@ -1405,7 +1412,7 @@ export default function InvoicesPage() {
               {selectedDetail.dueAt ? (
                 <div className="space-y-0.5">
                   <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                    {invMsg.dueAtLabel}
+                    {t("table.dueDate")}
                   </p>
                   <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
                     {formatDisplayDate(selectedDetail.dueAt, locale)}
@@ -1415,7 +1422,7 @@ export default function InvoicesPage() {
               {selectedDetail.originalInvoiceNumber ? (
                 <div className="space-y-0.5">
                   <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                    {invMsg.originalInvoiceLabel}
+                    {t("invoices.originalInvoiceLabel")}
                   </p>
                   <p className="font-mono text-xs font-medium text-[var(--text-primary)]">
                     {selectedDetail.originalInvoiceNumber}
@@ -1425,7 +1432,7 @@ export default function InvoicesPage() {
               {selectedDetail.voidedAt ? (
                 <div className="space-y-0.5">
                   <p className="text-[11px] font-medium text-[var(--status-danger-fg)]">
-                    {invMsg.voidedAtLabel}
+                    {t("invoices.voidedAtLabel")}
                   </p>
                   <p className="font-mono text-xs text-[var(--status-danger-fg)] tabular-nums">
                     {formatDisplayDateTime(selectedDetail.voidedAt, locale)}
@@ -1435,7 +1442,7 @@ export default function InvoicesPage() {
               {selectedDetail.voidedByName ? (
                 <div className="space-y-0.5">
                   <p className="text-[11px] font-medium text-[var(--status-danger-fg)]">
-                    {invMsg.voidedByLabel}
+                    {t("invoices.voidedByLabel")}
                   </p>
                   <p className="font-medium text-[var(--status-danger-fg)]">
                     {selectedDetail.voidedByName}
@@ -1446,7 +1453,7 @@ export default function InvoicesPage() {
 
             {selectedDetail.voidReason ? (
               <div className="rounded-[var(--radius-md)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
-                <span className="font-semibold">{invMsg.voidReasonLabel}: </span>
+                <span className="font-semibold">{t("invoices.voidReasonLabel")}: </span>
                 <span>{selectedDetail.voidReason}</span>
               </div>
             ) : null}
@@ -1454,7 +1461,7 @@ export default function InvoicesPage() {
             {selectedDetail.notes ? (
               <div className="erp-surface-subtle rounded-[var(--radius-md)] px-3 py-2 text-xs text-[var(--text-secondary)]">
                 <span className="font-semibold text-[var(--text-primary)]">
-                  {invMsg.notesLabel}:{" "}
+                  {t("table.notes")}:{" "}
                 </span>
                 <span>{selectedDetail.notes}</span>
               </div>
@@ -1462,17 +1469,17 @@ export default function InvoicesPage() {
 
             <div className="flex flex-wrap gap-x-4 gap-y-1 px-1 font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
               <span>
-                {formatMessage(invMsg.subtotalSummary, {
+                {t("invoices.subtotalSummary", {
                   amount: formatMoneyDisplay(selectedDetail.subtotal, currencyScale, currency),
                 })}
               </span>
               <span>
-                {formatMessage(invMsg.discountSummary, {
+                {t("invoices.discountSummary", {
                   amount: formatMoneyDisplay(selectedDetail.discountTotal, currencyScale, currency),
                 })}
               </span>
               <span>
-                {formatMessage(invMsg.taxSummary, {
+                {t("invoices.taxSummary", {
                   amount: formatMoneyDisplay(selectedDetail.taxTotal, currencyScale, currency),
                 })}
               </span>
@@ -1480,7 +1487,7 @@ export default function InvoicesPage() {
 
             <div>
               <h3 className="mb-1.5 text-xs font-semibold text-[var(--text-muted)]">
-                {formatMessage(invMsg.lineItemsCountHeading, {
+                {t("invoices.lineItemsCountHeading", {
                   count: selectedDetail.items.length,
                 })}
               </h3>
@@ -1498,7 +1505,7 @@ export default function InvoicesPage() {
                           unitCode={item.unitCode}
                         />{" "}
                         @ {formatMoneyDisplay(item.actualUnitPrice, currencyScale, currency)}{" "}
-                        {formatMessage(invMsg.catalogPriceInline, {
+                        {t("invoices.catalogPriceInline", {
                           price: formatMoneyDisplay(item.catalogUnitPrice, currencyScale, currency),
                         })}
                       </p>
@@ -1514,16 +1521,13 @@ export default function InvoicesPage() {
             {selectedDetail.discounts.length > 0 ? (
               <div>
                 <h3 className="mb-1.5 text-xs font-semibold text-[var(--text-muted)]">
-                  {formatMessage(invMsg.discountsHeading, {
+                  {t("invoices.discountsHeading", {
                     count: selectedDetail.discounts.length,
                   })}
                 </h3>
                 <ul className="erp-surface-subtle divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)] text-xs">
                   {selectedDetail.discounts.map((disc) => (
-                    <li
-                      key={disc.id}
-                      className="flex items-center justify-between gap-3 px-3 py-2"
-                    >
+                    <li key={disc.id} className="flex items-center justify-between gap-3 px-3 py-2">
                       <div className="min-w-0">
                         <p className="font-medium text-[var(--text-primary)]">
                           {disc.discountType === "PERCENTAGE"
@@ -1546,7 +1550,7 @@ export default function InvoicesPage() {
             {selectedDetail.paymentAllocations.length > 0 ? (
               <div>
                 <h3 className="mb-1.5 text-xs font-semibold text-[var(--text-muted)]">
-                  {formatMessage(invMsg.paymentsHeading, {
+                  {t("invoices.paymentsHeading", {
                     count: selectedDetail.paymentAllocations.length,
                   })}
                 </h3>
@@ -1563,7 +1567,7 @@ export default function InvoicesPage() {
                             · {localizeStatus(alloc.paymentMethod)}
                           </span>
                           {alloc.reversedAt ? (
-                            <StatusBadge status="VOIDED" label={invMsg.reversedTag} />
+                            <StatusBadge status="VOIDED" label={t("status.REVERSED")} />
                           ) : null}
                         </p>
                         <p className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
@@ -1582,7 +1586,7 @@ export default function InvoicesPage() {
             {selectedDetail.returns.length > 0 ? (
               <div>
                 <h3 className="mb-1.5 text-xs font-semibold text-[var(--text-muted)]">
-                  {invMsg.salesReturnsHeading}
+                  {t("invoices.salesReturnsHeading")}
                 </h3>
                 <ul className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-2.5 text-xs">
                   {selectedDetail.returns.map((ret) => (
@@ -1610,14 +1614,14 @@ export default function InvoicesPage() {
             setDiscardDraftTarget(null);
           }
         }}
-        title={invMsg.discardDraftModalTitle}
-        description={invMsg.discardDraftModalDesc}
+        title={t("invoices.discardDraftModalTitle")}
+        description={t("invoices.discardDraftModalDesc")}
         testId="discard-draft-invoice-modal"
       >
         <div className="space-y-4">
           {feedbackError ? (
             <Alert variant="destructive">
-              <AlertTitle>{invMsg.errorAlertTitle}</AlertTitle>
+              <AlertTitle>{t("invoices.errorAlertTitle")}</AlertTitle>
               <AlertDescription>{feedbackError}</AlertDescription>
             </Alert>
           ) : null}
@@ -1628,7 +1632,7 @@ export default function InvoicesPage() {
               disabled={discardDraftMutation.isPending}
               onClick={() => setDiscardDraftTarget(null)}
             >
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button
               type="button"
@@ -1641,7 +1645,9 @@ export default function InvoicesPage() {
                 }
               }}
             >
-              {discardDraftMutation.isPending ? invMsg.discardingDraft : invMsg.discardDraftButton}
+              {discardDraftMutation.isPending
+                ? t("invoices.discardingDraft")
+                : t("invoices.discardDraftButton")}
             </Button>
           </div>
         </div>
@@ -1651,39 +1657,41 @@ export default function InvoicesPage() {
       <ModalDialog
         open={Boolean(voidTarget)}
         onClose={() => setVoidTarget(null)}
-        title={formatMessage(invMsg.voidModalTitle, {
+        title={t("invoices.voidModalTitle", {
           invoiceNumber: voidTarget?.invoiceNumber ?? "",
         })}
-        description={canVoid ? invMsg.voidModalDescAdmin : invMsg.voidModalDescApproval}
+        description={
+          canVoid ? t("invoices.voidModalDescAdmin") : t("invoices.voidModalDescApproval")
+        }
       >
         <form className="space-y-4" onSubmit={(event) => void handleVoidSubmit(event)}>
           {feedbackError ? (
             <Alert variant="destructive">
-              <AlertTitle>{invMsg.voidFailedTitle}</AlertTitle>
+              <AlertTitle>{t("errors.voidFailed")}</AlertTitle>
               <AlertDescription>{feedbackError}</AlertDescription>
             </Alert>
           ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="void-inv-reason">{invMsg.voidReasonLabel}</Label>
+            <Label htmlFor="void-inv-reason">{t("invoices.voidReasonLabel")}</Label>
             <Input
               id="void-inv-reason"
               value={voidReason}
               onChange={(event) => setVoidReason(event.target.value)}
-              placeholder={invMsg.voidReasonPlaceholder}
+              placeholder={t("invoices.voidReasonPlaceholder")}
               required
               minLength={3}
             />
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setVoidTarget(null)}>
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button type="submit" variant="destructive" disabled={voidMutation.isPending}>
               {voidMutation.isPending
-                ? invMsg.voiding
+                ? t("actions.voiding")
                 : canVoid
-                  ? invMsg.confirmVoidButton
-                  : invMsg.authorizeVoidButton}
+                  ? t("actions.confirmVoid")
+                  : t("invoices.authorizeVoidButton")}
             </Button>
           </div>
         </form>
@@ -1693,16 +1701,16 @@ export default function InvoicesPage() {
       <ModalDialog
         open={Boolean(returnTarget)}
         onClose={() => setReturnTarget(null)}
-        title={formatMessage(invMsg.returnModalTitle, {
+        title={t("invoices.returnModalTitle", {
           invoiceNumber: returnTarget?.invoiceNumber ?? "",
         })}
-        description={invMsg.returnModalDesc}
+        description={t("invoices.returnModalDesc")}
       >
         {returnTarget ? (
           <form className="space-y-4" onSubmit={(event) => void handleReturnSubmit(event)}>
             {feedbackError ? (
               <Alert variant="destructive">
-                <AlertTitle>{invMsg.returnFailedTitle}</AlertTitle>
+                <AlertTitle>{t("invoices.returnFailedTitle")}</AlertTitle>
                 <AlertDescription>{feedbackError}</AlertDescription>
               </Alert>
             ) : null}
@@ -1717,7 +1725,7 @@ export default function InvoicesPage() {
                       {item.descriptionSnapshot}
                     </p>
                     <p className="font-mono text-xs text-[var(--text-muted)]">
-                      {invMsg.soldLabel}{" "}
+                      {t("invoices.soldLabel")}{" "}
                       <QuantityDisplay
                         value={item.quantity}
                         scale={quantityScale}
@@ -1727,7 +1735,7 @@ export default function InvoicesPage() {
                   </div>
                   <div className="w-36 space-y-1">
                     <Label htmlFor={`ret-qty-${item.id}`} className="text-xs">
-                      {formatMessage(invMsg.returnQtyLabel, { unitCode: item.unitCode })}
+                      {t("invoices.returnQtyLabel", { unitCode: item.unitCode })}
                     </Label>
                     <Input
                       id={`ret-qty-${item.id}`}
@@ -1747,7 +1755,7 @@ export default function InvoicesPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="ret-settlement">{invMsg.settlementTypeLabel}</Label>
+              <Label htmlFor="ret-settlement">{t("invoices.settlementTypeLabel")}</Label>
               <Select
                 id="ret-settlement"
                 value={returnSettlementType}
@@ -1755,14 +1763,14 @@ export default function InvoicesPage() {
                   setReturnSettlementType(event.target.value as "CREDIT_NOTE" | "CASH_REFUND")
                 }
               >
-                <option value="CREDIT_NOTE">{invMsg.settlementCreditNote}</option>
-                <option value="CASH_REFUND">{invMsg.settlementCashRefund}</option>
+                <option value="CREDIT_NOTE">{t("invoices.settlementCreditNote")}</option>
+                <option value="CASH_REFUND">{t("invoices.settlementCashRefund")}</option>
               </Select>
             </div>
 
             {returnSettlementType === "CASH_REFUND" ? (
               <div className="space-y-1.5">
-                <Label htmlFor="ret-refund-method">{invMsg.refundMethodLabel}</Label>
+                <Label htmlFor="ret-refund-method">{t("invoices.refundMethodLabel")}</Label>
                 <Select
                   id="ret-refund-method"
                   value={refundPaymentMethod}
@@ -1777,18 +1785,20 @@ export default function InvoicesPage() {
                   <option value="OTHER">{localizeStatus("OTHER")}</option>
                 </Select>
                 {refundPaymentMethod === "CASH" ? (
-                  <p className="text-[11px] text-[var(--text-muted)]">{invMsg.cashRefundHint}</p>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    {t("invoices.cashRefundHint")}
+                  </p>
                 ) : null}
               </div>
             ) : null}
 
             <div className="space-y-1.5">
-              <Label htmlFor="ret-reason">{invMsg.returnReasonLabel}</Label>
+              <Label htmlFor="ret-reason">{t("common.returnReason")}</Label>
               <Input
                 id="ret-reason"
                 value={returnReason}
                 onChange={(event) => setReturnReason(event.target.value)}
-                placeholder={invMsg.returnReasonPlaceholder}
+                placeholder={t("invoices.returnReasonPlaceholder")}
                 required
                 minLength={3}
               />
@@ -1796,14 +1806,14 @@ export default function InvoicesPage() {
 
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setReturnTarget(null)}>
-                {t.common.cancel}
+                {t("common.cancel")}
               </Button>
               <Button type="submit" disabled={createReturnMutation.isPending}>
                 {createReturnMutation.isPending
-                  ? invMsg.recordingReturn
+                  ? t("invoices.recordingReturn")
                   : canVoid
-                    ? invMsg.submitReturnButton
-                    : invMsg.authorizeReturnButton}
+                    ? t("invoices.submitReturnButton")
+                    : t("invoices.authorizeReturnButton")}
               </Button>
             </div>
           </form>
@@ -1818,7 +1828,7 @@ export default function InvoicesPage() {
           action="SALE_VOID"
           branchId={voidTarget.branchId}
           binding={{ invoiceId: voidTarget.id }}
-          description={formatMessage(invMsg.voidApprovalDesc, {
+          description={t("invoices.voidApprovalDesc", {
             invoiceNumber: voidTarget.invoiceNumber ?? voidTarget.id,
           })}
           defaultReason={voidReason}
@@ -1838,7 +1848,7 @@ export default function InvoicesPage() {
             invoiceId: returnApprovalState.invoiceId,
             itemsHash: returnApprovalState.itemsHash,
           }}
-          description={formatMessage(invMsg.returnApprovalDesc, {
+          description={t("invoices.returnApprovalDesc", {
             invoiceNumber: returnTarget?.invoiceNumber ?? returnApprovalState.invoiceId,
           })}
           defaultReason={returnReason}

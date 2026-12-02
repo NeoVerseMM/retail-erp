@@ -82,3 +82,4 @@ test-results/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+.neon

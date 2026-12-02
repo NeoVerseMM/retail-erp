@@ -12,7 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDateTime } from "@/lib/date-format";
@@ -40,9 +39,6 @@ export function SessionDetailDrawer({
   const { session: authSession, hasPermission } = useAuth();
   const { t, locale, localizeStatus } = useI18n();
   const { pushToast } = useToast();
-  const c = t.cash;
-  const cm = t.modules.cash;
-  const dd = cm.detailDrawer;
 
   const canReview = hasPermission("cash.session.review");
   const canOperate = hasPermission("cash.session.operate");
@@ -76,7 +72,7 @@ export function SessionDetailDrawer({
         params: { path: { id: sessionId! } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cm.loadSessionSummaryError));
+        throw new Error(extractApiErrorMessage(error, t("cash.loadSessionSummaryError")));
       }
       return data;
     },
@@ -85,10 +81,10 @@ export function SessionDetailDrawer({
   const reviewMutation = useMutation({
     mutationFn: async (decision: "APPROVED" | "REJECTED") => {
       if (!sessionId) {
-        throw new Error(dd.noSessionSelectedError);
+        throw new Error(t("cash.detailDrawer.noSessionSelectedError"));
       }
       if (decision === "REJECTED" && reviewNotes.trim().length < 3) {
-        throw new Error(c.rejectReasonRequiredHint);
+        throw new Error(t("cash.rejectReasonRequiredHint"));
       }
       const { data, error } = await apiClient.POST("/api/v1/cashier-sessions/{id}/review", {
         params: { path: { id: sessionId } },
@@ -98,7 +94,7 @@ export function SessionDetailDrawer({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, dd.submitReviewError));
+        throw new Error(extractApiErrorMessage(error, t("cash.detailDrawer.submitReviewError")));
       }
       return data;
     },
@@ -106,8 +102,10 @@ export function SessionDetailDrawer({
       setReviewNotes("");
       setActionError(null);
       pushToast({
-        title: formatMessage(
-          updated.status === "REJECTED" ? dd.toastRejectedSession : dd.toastReviewedSession,
+        title: t(
+          updated.status === "REJECTED"
+            ? "cash.detailDrawer.toastRejectedSession"
+            : "cash.detailDrawer.toastReviewedSession",
           { sessionNumber: updated.sessionNumber },
         ),
         variant: updated.status === "REJECTED" ? "info" : "success",
@@ -116,26 +114,28 @@ export function SessionDetailDrawer({
       onUpdated(updated);
     },
     onError: (err) => {
-      setActionError(err instanceof Error ? err.message : dd.submitReviewError);
+      setActionError(err instanceof Error ? err.message : t("cash.detailDrawer.submitReviewError"));
     },
   });
 
   const parsedCorrectionCash = parseSimpleCashInput(
     correctedActualCashInput,
     currencyScale,
-    c.actualCashLabel,
+    t("cash.actualCashLabel"),
   );
 
   const correctionMutation = useMutation({
     mutationFn: async () => {
       if (!sessionId) {
-        throw new Error(dd.noSessionSelectedError);
+        throw new Error(t("cash.detailDrawer.noSessionSelectedError"));
       }
       if (!parsedCorrectionCash.valid || parsedCorrectionCash.normalized === null) {
-        throw new Error(parsedCorrectionCash.error ?? dd.enterCorrectedCashError);
+        throw new Error(
+          parsedCorrectionCash.error ?? t("cash.detailDrawer.enterCorrectedCashError"),
+        );
       }
       if (correctionReason.trim().length < 3) {
-        throw new Error(dd.correctionReasonError);
+        throw new Error(t("cash.detailDrawer.correctionReasonError"));
       }
       const { data, error } = await apiClient.POST(
         "/api/v1/cashier-sessions/{id}/closing-corrections",
@@ -148,7 +148,9 @@ export function SessionDetailDrawer({
         },
       );
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, dd.recordCorrectionError));
+        throw new Error(
+          extractApiErrorMessage(error, t("cash.detailDrawer.recordCorrectionError")),
+        );
       }
       return data;
     },
@@ -159,14 +161,18 @@ export function SessionDetailDrawer({
       setCorrectionReason("");
       setActionError(null);
       pushToast({
-        title: formatMessage(dd.toastCorrectionRecorded, { sessionNumber: updated.sessionNumber }),
+        title: t("cash.detailDrawer.toastCorrectionRecorded", {
+          sessionNumber: updated.sessionNumber,
+        }),
         variant: "info",
       });
       void summaryQuery.refetch();
       onUpdated(updated);
     },
     onError: (err) => {
-      setCorrectionError(err instanceof Error ? err.message : dd.applyCorrectionError);
+      setCorrectionError(
+        err instanceof Error ? err.message : t("cash.detailDrawer.applyCorrectionError"),
+      );
     },
   });
 
@@ -207,7 +213,9 @@ export function SessionDetailDrawer({
         size="lg"
         testId="cash-session-detail-drawer"
         title={
-          sessionRow ? `${sessionRow.sessionNumber} — ${sessionRow.cashierName}` : dd.fallbackTitle
+          sessionRow
+            ? `${sessionRow.sessionNumber} — ${sessionRow.cashierName}`
+            : t("cash.detailDrawer.fallbackTitle")
         }
         description={
           sessionRow
@@ -216,19 +224,19 @@ export function SessionDetailDrawer({
         }
       >
         {summaryQuery.isLoading ? (
-          <TableSkeleton rows={6} columns={3} label={t.actions.loading} />
+          <TableSkeleton rows={6} columns={3} label={t("actions.loading")} />
         ) : summaryQuery.isError ? (
           <Alert variant="destructive" role="alert">
-            <AlertTitle>{dd.errorLoadingTitle}</AlertTitle>
+            <AlertTitle>{t("cash.detailDrawer.errorLoadingTitle")}</AlertTitle>
             <AlertDescription>{summaryQuery.error.message}</AlertDescription>
           </Alert>
         ) : !summary || !sessionRow ? (
-          <EmptyState title={t.emptyStates.noRecords} />
+          <EmptyState title={t("emptyStates.noRecords")} />
         ) : (
           <div className="space-y-4 text-xs">
             {actionError ? (
               <Alert variant="destructive" role="alert">
-                <AlertTitle>{dd.reviewErrorTitle}</AlertTitle>
+                <AlertTitle>{t("cash.detailDrawer.reviewErrorTitle")}</AlertTitle>
                 <AlertDescription>{actionError}</AlertDescription>
               </Alert>
             ) : null}
@@ -236,7 +244,7 @@ export function SessionDetailDrawer({
             {/* Reconciliation Summary Cards */}
             <div className="erp-surface-subtle grid gap-3 rounded-[var(--radius-md)] p-3 sm:grid-cols-4">
               <div>
-                <p className="text-[11px] text-[var(--text-muted)]">{t.table.status}</p>
+                <p className="text-[11px] text-[var(--text-muted)]">{t("table.status")}</p>
                 <div className="mt-1">
                   <StatusBadge
                     status={sessionRow.status}
@@ -245,13 +253,15 @@ export function SessionDetailDrawer({
                 </div>
               </div>
               <div>
-                <p className="text-[11px] text-[var(--text-muted)]">{c.openingFloatLabel}</p>
+                <p className="text-[11px] text-[var(--text-muted)]">{t("table.openingFloat")}</p>
                 <p className="mt-1 font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
                   {formatMoneyDisplay(sessionRow.openingFloat, currencyScale, currency)}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-[var(--text-muted)]">{c.expectedCashLabel}</p>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  {t("cash.expectedCashLabel")}
+                </p>
                 <p className="mt-1 font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
                   {formatMoneyDisplay(
                     sessionRow.expectedClosingCash ?? summary.expectedCash,
@@ -261,7 +271,7 @@ export function SessionDetailDrawer({
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-[var(--text-muted)]">{c.varianceLabel}</p>
+                <p className="text-[11px] text-[var(--text-muted)]">{t("cash.varianceLabel")}</p>
                 {(() => {
                   const cashVariance = sessionRow.cashVariance ?? null;
                   return (
@@ -278,7 +288,7 @@ export function SessionDetailDrawer({
                     >
                       {cashVariance !== null
                         ? formatMoneyDisplay(cashVariance, currencyScale, currency)
-                        : dd.pendingCloseLabel}
+                        : t("cash.detailDrawer.pendingCloseLabel")}
                     </p>
                   );
                 })()}
@@ -296,19 +306,19 @@ export function SessionDetailDrawer({
               <div className="space-y-1 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
                 {sessionRow.openingNote ? (
                   <p>
-                    <span className="font-semibold">{c.openingNoteLabel}: </span>
+                    <span className="font-semibold">{t("cash.openingNoteLabel")}: </span>
                     <span>{sessionRow.openingNote}</span>
                   </p>
                 ) : null}
                 {sessionRow.floatOverrideReason ? (
                   <p>
-                    <span className="font-semibold">{c.floatOverrideReasonLabel}: </span>
+                    <span className="font-semibold">{t("cash.floatOverrideReasonLabel")}: </span>
                     <span>{sessionRow.floatOverrideReason}</span>
                   </p>
                 ) : null}
                 {sessionRow.actualClosingCash != null ? (
                   <p>
-                    <span className="font-semibold">{c.actualCashLabel}: </span>
+                    <span className="font-semibold">{t("cash.actualCashLabel")}: </span>
                     <span className="font-mono tabular-nums">
                       {formatMoneyDisplay(sessionRow.actualClosingCash, currencyScale, currency)}
                     </span>
@@ -317,7 +327,7 @@ export function SessionDetailDrawer({
                 ) : null}
                 {sessionRow.designatedNextFloat != null ? (
                   <p>
-                    <span className="font-semibold">{c.designatedNextFloatLabel}: </span>
+                    <span className="font-semibold">{t("cash.designatedNextFloatLabel")}: </span>
                     <span className="font-mono tabular-nums">
                       {formatMoneyDisplay(sessionRow.designatedNextFloat, currencyScale, currency)}
                     </span>
@@ -325,28 +335,30 @@ export function SessionDetailDrawer({
                 ) : null}
                 {sessionRow.varianceReason ? (
                   <p>
-                    <span className="font-semibold">{c.varianceReasonLabel}: </span>
+                    <span className="font-semibold">{t("cash.varianceReasonLabel")}: </span>
                     <span>{sessionRow.varianceReason}</span>
                   </p>
                 ) : null}
                 {sessionRow.closingNote ? (
                   <p>
-                    <span className="font-semibold">{c.closingNoteLabel}: </span>
+                    <span className="font-semibold">{t("cash.closingNoteLabel")}: </span>
                     <span>{sessionRow.closingNote}</span>
                   </p>
                 ) : null}
                 {sessionRow.handoverDifference != null ? (
                   <p>
-                    <span className="font-semibold">{dd.handoverDiffLabel} </span>
+                    <span className="font-semibold">
+                      {t("cash.detailDrawer.handoverDiffLabel")}{" "}
+                    </span>
                     {sessionRow.handoverExpectedAmount != null ? (
                       <span className="font-mono tabular-nums">
-                        {dd.expectedShortLabel}{" "}
+                        {t("table.expected")}{" "}
                         {formatMoneyDisplay(
                           sessionRow.handoverExpectedAmount,
                           currencyScale,
                           currency,
                         )}{" "}
-                        · {dd.diffShortLabel}{" "}
+                        · {t("cash.detailDrawer.diffShortLabel")}{" "}
                       </span>
                     ) : null}
                     <span className="font-mono tabular-nums">
@@ -358,7 +370,7 @@ export function SessionDetailDrawer({
                 {sessionRow.reviewDecision || sessionRow.reviewNotes ? (
                   <p>
                     <span className="font-semibold">
-                      {dd.reviewPrefix}
+                      {t("cash.detailDrawer.reviewPrefix")}
                       {sessionRow.reviewDecision ? ` (${sessionRow.reviewDecision})` : ""}:{" "}
                     </span>
                     {sessionRow.reviewedByName ? <span>{sessionRow.reviewedByName} · </span> : null}
@@ -372,16 +384,17 @@ export function SessionDetailDrawer({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
-                  {c.nonCashBreakdownTitle}
+                  {t("cash.nonCashBreakdownTitle")}
                 </h3>
                 <span className="font-mono text-xs font-semibold text-[var(--accent-interactive)] tabular-nums">
-                  {c.nonCashTotalLabel}: {formatMoneyDisplay(nonCashTotal, currencyScale, currency)}
+                  {t("cash.nonCashTotalLabel")}:{" "}
+                  {formatMoneyDisplay(nonCashTotal, currencyScale, currency)}
                 </span>
               </div>
-              <p className="text-[11px] text-[var(--text-muted)]">{c.nonCashNote}</p>
+              <p className="text-[11px] text-[var(--text-muted)]">{t("cash.nonCashNote")}</p>
               {summary.paymentsByMethod.length === 0 ? (
                 <p className="erp-surface-subtle rounded-[var(--radius-md)] p-2.5 text-[var(--text-muted)]">
-                  {dd.noPaymentsRecorded}
+                  {t("cash.detailDrawer.noPaymentsRecorded")}
                 </p>
               ) : (
                 <div className="grid gap-2 sm:grid-cols-3">
@@ -405,11 +418,11 @@ export function SessionDetailDrawer({
             {/* Cash Movements */}
             <div className="space-y-1.5">
               <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
-                {c.movementsTitle} ({summary.movements.length})
+                {t("cash.movementsTitle")} ({summary.movements.length})
               </h3>
               {summary.movements.length === 0 ? (
                 <p className="erp-surface-subtle rounded-[var(--radius-md)] p-2.5 text-[var(--text-muted)]">
-                  {dd.noMovementsRecorded}
+                  {t("cash.detailDrawer.noMovementsRecorded")}
                 </p>
               ) : (
                 <div className="erp-surface-subtle divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)]">
@@ -450,7 +463,7 @@ export function SessionDetailDrawer({
             {/* Count Audit History */}
             <div className="space-y-1.5">
               <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
-                {c.countsHistoryTitle} ({summary.counts.length})
+                {t("cash.countsHistoryTitle")} ({summary.counts.length})
               </h3>
               <div className="space-y-2">
                 {summary.counts.map((cnt) => (
@@ -492,25 +505,25 @@ export function SessionDetailDrawer({
             {canApplyCorrection ? (
               <section className="space-y-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
                 <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
-                  {dd.managerReconciliationHeading}
+                  {t("cash.detailDrawer.managerReconciliationHeading")}
                 </h3>
                 {canPerformReviewDecision && isBlockedBySelfReview ? (
                   <Alert>
-                    <AlertTitle>{c.managerApprovalTitle}</AlertTitle>
-                    <AlertDescription>{c.selfReviewBlockedHint}</AlertDescription>
+                    <AlertTitle>{t("cash.managerApprovalTitle")}</AlertTitle>
+                    <AlertDescription>{t("cash.selfReviewBlockedHint")}</AlertDescription>
                   </Alert>
                 ) : null}
 
                 {canPerformReviewDecision && !isBlockedBySelfReview ? (
                   <div className="space-y-3">
                     <div className="space-y-1.5">
-                      <Label htmlFor="review-session-notes">{c.reviewNotesLabel}</Label>
+                      <Label htmlFor="review-session-notes">{t("cash.reviewNotesLabel")}</Label>
                       <Input
                         id="review-session-notes"
                         data-testid="review-session-notes-input"
                         value={reviewNotes}
                         onChange={(event) => setReviewNotes(event.target.value)}
-                        placeholder={dd.reviewNotesPlaceholder}
+                        placeholder={t("cash.detailDrawer.reviewNotesPlaceholder")}
                       />
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -526,7 +539,7 @@ export function SessionDetailDrawer({
                         className="gap-1.5"
                       >
                         <ClipboardEdit className="size-3.5" aria-hidden="true" />
-                        <span>{c.correctionButton}</span>
+                        <span>{t("cash.correctionButton")}</span>
                       </Button>
 
                       <div className="flex flex-wrap items-center gap-2">
@@ -540,7 +553,7 @@ export function SessionDetailDrawer({
                           className="gap-1.5 text-[var(--status-danger-fg)]"
                         >
                           <XCircle className="size-3.5" aria-hidden="true" />
-                          <span>{c.reviewRejectButton}</span>
+                          <span>{t("cash.reviewRejectButton")}</span>
                         </Button>
 
                         <Button
@@ -553,7 +566,9 @@ export function SessionDetailDrawer({
                         >
                           <CheckCircle2 className="size-3.5" aria-hidden="true" />
                           <span>
-                            {reviewMutation.isPending ? dd.savingButton : c.reviewApproveButton}
+                            {reviewMutation.isPending
+                              ? t("actions.saving")
+                              : t("cash.reviewApproveButton")}
                           </span>
                         </Button>
                       </div>
@@ -570,7 +585,7 @@ export function SessionDetailDrawer({
                       className="gap-1.5"
                     >
                       <ClipboardEdit className="size-3.5" aria-hidden="true" />
-                      <span>{c.correctionButton}</span>
+                      <span>{t("cash.correctionButton")}</span>
                     </Button>
                   </div>
                 )}
@@ -582,12 +597,12 @@ export function SessionDetailDrawer({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="space-y-0.5">
                     <h4 className="font-semibold text-[var(--text-primary)]">
-                      {c.closeHandoverButton}
+                      {t("cash.closeHandoverButton")}
                     </h4>
                     <p className="text-[11px] text-[var(--text-secondary)]">
                       {sessionRow.cashierUserId === authSession?.user.id
-                        ? dd.closeSelfHint
-                        : formatMessage(dd.closeOtherHint, {
+                        ? t("cash.detailDrawer.closeSelfHint")
+                        : t("cash.detailDrawer.closeOtherHint", {
                             cashierName: sessionRow.cashierName,
                           })}
                     </p>
@@ -600,7 +615,7 @@ export function SessionDetailDrawer({
                     className="gap-1.5"
                   >
                     <Clock className="size-3.5" aria-hidden="true" />
-                    <span>{c.closeHandoverButton}</span>
+                    <span>{t("cash.closeHandoverButton")}</span>
                   </Button>
                 </div>
               </section>
@@ -616,7 +631,7 @@ export function SessionDetailDrawer({
         onClosed={(closed) => {
           setCloseModalOpen(false);
           pushToast({
-            title: formatMessage(dd.toastClosedSession, { sessionNumber: closed.sessionNumber }),
+            title: t("cash.closedSessionToast", { sessionNumber: closed.sessionNumber }),
             variant: "success",
           });
           void summaryQuery.refetch();
@@ -634,20 +649,20 @@ export function SessionDetailDrawer({
         }}
         closeOnBackdropClick={!correctionMutation.isPending}
         maxWidthClassName="max-w-xl"
-        title={c.correctionButton}
-        description={dd.correctionModalDesc}
+        title={t("cash.correctionButton")}
+        description={t("cash.detailDrawer.correctionModalDesc")}
         testId="cash-closing-correction-modal"
       >
         <form onSubmit={handleCorrectionSubmit} className="space-y-4">
           {correctionError ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>{dd.correctionFailedTitle}</AlertTitle>
+              <AlertTitle>{t("cash.detailDrawer.correctionFailedTitle")}</AlertTitle>
               <AlertDescription>{correctionError}</AlertDescription>
             </Alert>
           ) : null}
           <div className="space-y-1.5">
             <Label htmlFor="correction-actual-cash">
-              {c.actualCashLabel} ({currency}) *
+              {t("cash.actualCashLabel")} ({currency}) *
             </Label>
             <Input
               id="correction-actual-cash"
@@ -657,8 +672,8 @@ export function SessionDetailDrawer({
               onChange={(event) => setCorrectedActualCashInput(event.target.value)}
               placeholder={
                 currencyScale === 0
-                  ? dd.correctionCashPlaceholderInt
-                  : cm.closeDialog.actualCashPlaceholderDec
+                  ? t("cash.detailDrawer.correctionCashPlaceholderInt")
+                  : t("cash.closeDialog.actualCashPlaceholderDec")
               }
               className="h-11 font-mono text-base font-semibold tabular-nums"
               required
@@ -673,7 +688,7 @@ export function SessionDetailDrawer({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="correction-reason">{c.correctionReasonLabel}</Label>
+            <Label htmlFor="correction-reason">{t("cash.correctionReasonLabel")}</Label>
             <Input
               id="correction-reason"
               data-testid="correction-reason-input"
@@ -681,7 +696,7 @@ export function SessionDetailDrawer({
               minLength={3}
               maxLength={500}
               onChange={(event) => setCorrectionReason(event.target.value)}
-              placeholder={dd.correctionReasonPlaceholder}
+              placeholder={t("cash.detailDrawer.correctionReasonPlaceholder")}
               required
             />
           </div>
@@ -693,14 +708,14 @@ export function SessionDetailDrawer({
               disabled={correctionMutation.isPending}
               onClick={() => setCorrectionModalOpen(false)}
             >
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button
               type="submit"
               data-testid="correction-submit-button"
               disabled={correctionMutation.isPending || !parsedCorrectionCash.valid}
             >
-              {correctionMutation.isPending ? dd.savingButton : c.correctionButton}
+              {correctionMutation.isPending ? t("actions.saving") : t("cash.correctionButton")}
             </Button>
           </div>
         </form>

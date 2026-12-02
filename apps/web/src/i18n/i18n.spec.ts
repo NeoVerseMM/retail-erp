@@ -1,17 +1,159 @@
 import { describe, expect, it } from "vitest";
-import { enDictionary } from "./en";
+import enMessages from "./en.json";
 import {
   areEquivalentBilingualLabels,
   formatBilingualName,
   formatMessage,
-  getDictionary,
   localizeStatus,
+  translate,
 } from "./helpers";
-import { myDictionary } from "./my";
-import type { ModuleKey } from "./types";
+import myMessages from "./my.json";
+import type { DomainKey, ModuleKey, TranslationKey } from "./types";
 
-describe("ERP I18n dictionaries and bilingual helpers", () => {
-  it("contains natural retail navigation and page h1 labels across all 17 modules in EN and MY", () => {
+/**
+ * Explicit allowlist for EN strings that intentionally exist under multiple keys:
+ * 1) True Myanmar context-different homographs where MY wording differs by context
+ *    (e.g. "System" theme vs built-in role badge vs inventory system qty).
+ * 2) Structural dynamic-lookup-group overlaps where callers index distinct key prefixes
+ *    (e.g. `nav.<ModuleKey>` vs `pages.<ModuleKey>.title` vs `domains.<DomainKey>`).
+ */
+export const ALLOWED_DUPLICATE_EN_VALUES = new Set<string>([
+  // True Myanmar homographs / context-different labels
+  "System",
+  "Delete",
+  "Clear",
+  "Branch scope",
+  "Out",
+  "Diff",
+  "Error",
+  "Light",
+  "Dark",
+  // Structural dynamic-lookup-group overlaps
+  "Shop Overview",
+  "POS Counter",
+  "Cash Drawer & Sessions",
+  "Suppliers & Purchases",
+  "Sales & Profit Reports",
+  "Design System",
+]);
+
+function extractPlaceholders(value: string): string[] {
+  const matches = value.match(/\{([a-zA-Z0-9_]+)\}/g) ?? [];
+  return [...new Set(matches)].sort();
+}
+
+describe("ERP flat i18n messages, parity, and helpers", () => {
+  it("maintains strict EN/MY key parity, non-empty MY translations, and placeholder parity", () => {
+    const enRecord = enMessages as Record<string, string>;
+    const myRecord = myMessages as Record<string, string>;
+
+    const enKeys = Object.keys(enRecord).sort();
+    const myKeys = Object.keys(myRecord).sort();
+
+    expect(myKeys).toEqual(enKeys);
+    expect(Object.keys(enRecord)).toEqual(enKeys);
+    expect(Object.keys(myRecord)).toEqual(myKeys);
+
+    for (const key of enKeys) {
+      const enValue = enRecord[key] ?? "";
+      const myValue = myRecord[key] ?? "";
+      expect(enValue.trim().length, `Empty EN translation at ${key}`).toBeGreaterThan(0);
+      expect(myValue.trim().length, `Empty MY translation at ${key}`).toBeGreaterThan(0);
+      expect(extractPlaceholders(myValue), `Placeholder mismatch at ${key}`).toEqual(
+        extractPlaceholders(enValue),
+      );
+    }
+  });
+
+  it("contains zero unintended duplicate EN values outside ALLOWED_DUPLICATE_EN_VALUES", () => {
+    const byEnValue = new Map<string, string[]>();
+    for (const [key, enValue] of Object.entries(enMessages)) {
+      const keys = byEnValue.get(enValue) ?? [];
+      keys.push(key);
+      byEnValue.set(enValue, keys);
+    }
+
+    const unintendedDuplicates: Array<{ enValue: string; keys: string[] }> = [];
+    for (const [enValue, keys] of byEnValue) {
+      if (keys.length > 1 && !ALLOWED_DUPLICATE_EN_VALUES.has(enValue)) {
+        unintendedDuplicates.push({ enValue, keys });
+      }
+    }
+
+    expect(unintendedDuplicates).toEqual([]);
+
+    for (const allowed of ALLOWED_DUPLICATE_EN_VALUES) {
+      expect(
+        (byEnValue.get(allowed) ?? []).length,
+        `Stale ALLOWED_DUPLICATE_EN_VALUES entry: "${allowed}"`,
+      ).toBeGreaterThan(1);
+    }
+  });
+
+  it("supports all dynamic lookup prefixes (nav, pages, domains, options, domainGroups)", () => {
+    const moduleKeys: readonly ModuleKey[] = [
+      "dashboard",
+      "pos",
+      "cash",
+      "invoices",
+      "payments",
+      "catalog",
+      "inventory",
+      "purchases",
+      "customers",
+      "loyalty",
+      "expenses",
+      "reports",
+      "branches",
+      "users",
+      "imports",
+      "settings",
+      "designSystem",
+      "profile",
+      "auditLogs",
+    ];
+    const domainKeys: readonly DomainKey[] = [
+      "executive",
+      "sales",
+      "supplyChain",
+      "crm",
+      "finance",
+      "admin",
+    ];
+
+    for (const mod of moduleKeys) {
+      expect(translate("EN", `nav.${mod}` as TranslationKey).length).toBeGreaterThan(0);
+      expect(translate("EN", `pages.${mod}.title` as TranslationKey).length).toBeGreaterThan(0);
+      expect(translate("EN", `pages.${mod}.subtitle` as TranslationKey).length).toBeGreaterThan(0);
+    }
+
+    for (const domain of domainKeys) {
+      expect(translate("EN", `domains.${domain}` as TranslationKey).length).toBeGreaterThan(0);
+    }
+
+    for (const layout of ["DRAWER", "TOP_MENU"] as const) {
+      expect(translate("EN", `shell.layoutOptions.${layout}`)).toBeTruthy();
+    }
+    for (const theme of ["LIGHT", "DARK", "SYSTEM"] as const) {
+      expect(translate("EN", `shell.themeOptions.${theme}`)).toBeTruthy();
+    }
+    for (const density of ["COMFORTABLE", "COMPACT"] as const) {
+      expect(translate("EN", `settings.densityOptions.${density}`)).toBeTruthy();
+    }
+    for (const group of [
+      "sales",
+      "catalog",
+      "procurement",
+      "customers",
+      "finance",
+      "admin",
+      "other",
+    ] as const) {
+      expect(translate("EN", `staffPermissions.domainGroups.${group}`)).toBeTruthy();
+    }
+  });
+
+  it("contains natural retail navigation and page h1 labels across all 19 modules in EN and MY", () => {
     const expectedModules: ReadonlyArray<{
       readonly key: ModuleKey;
       readonly navEn: string;
@@ -154,23 +296,29 @@ describe("ERP I18n dictionaries and bilingual helpers", () => {
       },
     ];
 
-    const en = getDictionary("EN");
-    const my = getDictionary("MY");
-
-    expect(en).toBe(enDictionary);
-    expect(my).toBe(myDictionary);
-
     for (const item of expectedModules) {
-      expect(en.nav[item.key]).toBe(item.navEn);
-      expect(my.nav[item.key]).toBe(item.navMy);
-      expect(en.pages[item.key].title).toBe(item.h1En);
-      expect(my.pages[item.key].title).toBe(item.h1My);
+      expect(translate("EN", `nav.${item.key}`)).toBe(item.navEn);
+      expect(translate("MY", `nav.${item.key}`)).toBe(item.navMy);
+      expect(translate("EN", `pages.${item.key}.title`)).toBe(item.h1En);
+      expect(translate("MY", `pages.${item.key}.title`)).toBe(item.h1My);
     }
   });
 
-  it("localizes ERP document, payment method, and workspace statuses cleanly", () => {
+  it("translates keys with parameter interpolation in EN and MY", () => {
+    expect(translate("EN", "shell.viewDisplayButton")).toBe("View & Display");
+    expect(translate("EN", "actions.newProduct")).toBe("New Product");
+    expect(translate("EN", "table.sku")).toBe("SKU");
+    expect(translate("MY", "pos.completeCheckout").length).toBeGreaterThan(0);
+    expect(translate("EN", "actions.removeLine", { index: 2 })).toBe("Remove line 2");
+    expect(translate("MY", "actions.removeLine", { index: 2 })).toBe("စာကြောင်း 2 ဖယ်ရှားမည်");
+    expect(translate("EN", "common.invoicesCount", { count: 4 })).toBe("4 invoices");
+    expect(translate("MY", "common.invoicesCount", { count: 4 })).toBe("ဘောင်ချာ 4 စောင်");
+  });
+
+  it("localizes ERP document, payment method, and workspace statuses from status.* keys", () => {
     expect(localizeStatus("FINALIZED", "EN")).toBe("Finalized");
     expect(localizeStatus("FINALIZED", "MY")).toBe("အတည်ပြုပြီး");
+    expect(localizeStatus(" finalized ", "EN")).toBe("Finalized");
     expect(localizeStatus("BANK_TRANSFER", "EN")).toBe("KBZPay / WavePay / Bank Transfer");
     expect(localizeStatus("BANK_TRANSFER", "MY")).toBe("KBZPay / WavePay / ဘဏ်လွှဲ");
     expect(localizeStatus("CASH", "MY")).toBe("ငွေသား");
@@ -191,11 +339,7 @@ describe("ERP I18n dictionaries and bilingual helpers", () => {
     expect(localizeStatus("HISTORICAL_INVOICE", "EN")).toBe("Historical Invoice");
     expect(localizeStatus("SUPPLIER_INVOICE", "EN")).toBe("Supplier Invoice");
     expect(localizeStatus("UNKNOWN_CODE", "MY")).toBe("UNKNOWN_CODE");
-
-    expect(getDictionary("EN").shell.viewDisplayButton).toBe("View & Display");
-    expect(getDictionary("MY").pos.completeCheckout.length).toBeGreaterThan(0);
-    expect(getDictionary("EN").actions.newProduct).toBe("New Product");
-    expect(getDictionary("EN").table.sku).toBe("SKU");
+    expect(localizeStatus("toString", "EN")).toBe("toString");
   });
 
   it("formats bilingual primary and secondary names without duplicating identical labels", () => {

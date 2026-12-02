@@ -48,8 +48,6 @@ export function ManagerApprovalModal({
   onApproved,
 }: ManagerApprovalModalProps) {
   const { t } = useI18n();
-  const c = t.cash;
-  const am = t.modules.cash.approval;
 
   const [selectedMembershipId, setSelectedMembershipId] = useState("");
   const [approverPin, setApproverPin] = useState("");
@@ -64,7 +62,7 @@ export function ManagerApprovalModal({
         params: { query: { branchId, action } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, am.loadApproversError));
+        throw new Error(extractApiErrorMessage(error, t("cash.approval.loadApproversError")));
       }
       return data;
     },
@@ -77,14 +75,14 @@ export function ManagerApprovalModal({
   const authorizeMutation = useMutation({
     mutationFn: async () => {
       if (!effectiveMembershipId) {
-        throw new Error(am.selectManagerError);
+        throw new Error(t("cash.approval.selectManagerError"));
       }
       if (!validatePosPinInput(approverPin)) {
-        throw new Error(am.invalidPinError);
+        throw new Error(t("cash.approval.invalidPinError"));
       }
       const trimmedReason = effectiveReason.trim();
       if (trimmedReason.length < 3) {
-        throw new Error(am.reasonMinError);
+        throw new Error(t("errors.reasonMinLength"));
       }
 
       const { data, error } = await apiClient.POST("/api/v1/approvals", {
@@ -98,7 +96,7 @@ export function ManagerApprovalModal({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, am.failedError));
+        throw new Error(extractApiErrorMessage(error, t("cash.approval.failedError")));
       }
       return data;
     },
@@ -110,7 +108,7 @@ export function ManagerApprovalModal({
     },
     onError: (err) => {
       setApproverPin("");
-      setErrorMsg(err instanceof Error ? err.message : am.failedError);
+      setErrorMsg(err instanceof Error ? err.message : t("cash.approval.failedError"));
     },
   });
 
@@ -132,34 +130,34 @@ export function ManagerApprovalModal({
         }
       }}
       closeOnBackdropClick={!authorizeMutation.isPending}
-      title={title ?? c.managerApprovalTitle}
+      title={title ?? t("cash.managerApprovalTitle")}
       description={description}
       testId="manager-approval-modal"
     >
       <form onSubmit={handleSubmit} className="space-y-3.5">
         {approversQuery.isError ? (
           <Alert variant="destructive" role="alert">
-            <AlertTitle>{am.errorTitle}</AlertTitle>
+            <AlertTitle>{t("errors.title")}</AlertTitle>
             <AlertDescription>{approversQuery.error.message}</AlertDescription>
           </Alert>
         ) : null}
 
         {!approversQuery.isLoading && approvers.length === 0 ? (
           <Alert variant="destructive" role="alert">
-            <AlertTitle>{c.managerApprovalTitle}</AlertTitle>
-            <AlertDescription>{c.noEligibleApproversWarning}</AlertDescription>
+            <AlertTitle>{t("cash.managerApprovalTitle")}</AlertTitle>
+            <AlertDescription>{t("cash.noEligibleApproversWarning")}</AlertDescription>
           </Alert>
         ) : null}
 
         {errorMsg ? (
           <Alert variant="destructive" role="alert" data-testid="manager-approval-error">
-            <AlertTitle>{am.failedTitle}</AlertTitle>
+            <AlertTitle>{t("cash.approval.failedTitle")}</AlertTitle>
             <AlertDescription>{errorMsg}</AlertDescription>
           </Alert>
         ) : null}
 
         <div className="space-y-1.5">
-          <Label htmlFor="approval-manager-select">{c.managerSelectLabel}</Label>
+          <Label htmlFor="approval-manager-select">{t("cash.managerSelectLabel")}</Label>
           <Select
             id="approval-manager-select"
             disabled={approvers.length === 0 || authorizeMutation.isPending}
@@ -175,7 +173,7 @@ export function ManagerApprovalModal({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="approval-manager-pin">{c.managerPinLabel}</Label>
+          <Label htmlFor="approval-manager-pin">{t("cash.managerPinLabel")}</Label>
           <Input
             id="approval-manager-pin"
             type="password"
@@ -183,7 +181,7 @@ export function ManagerApprovalModal({
             autoComplete="off"
             minLength={4}
             maxLength={8}
-            placeholder={am.pinPlaceholder}
+            placeholder={t("common.pinPlaceholder")}
             value={approverPin}
             disabled={approvers.length === 0 || authorizeMutation.isPending}
             onChange={(event) => setApproverPin(event.target.value.replace(/\D/g, "").slice(0, 8))}
@@ -193,7 +191,7 @@ export function ManagerApprovalModal({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="approval-reason-input">{c.approvalReasonLabel}</Label>
+          <Label htmlFor="approval-reason-input">{t("cash.approvalReasonLabel")}</Label>
           <Input
             id="approval-reason-input"
             minLength={3}
@@ -217,7 +215,7 @@ export function ManagerApprovalModal({
               onClose();
             }}
           >
-            {t.common.cancel}
+            {t("common.cancel")}
           </Button>
           <Button
             type="submit"
@@ -226,7 +224,9 @@ export function ManagerApprovalModal({
             className="gap-1.5"
           >
             <KeyRound className="size-4 shrink-0" aria-hidden="true" />
-            <span>{authorizeMutation.isPending ? am.verifyingButton : c.authorizeButton}</span>
+            <span>
+              {authorizeMutation.isPending ? t("actions.verifying") : t("cash.authorizeButton")}
+            </span>
           </Button>
         </div>
       </form>

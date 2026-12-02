@@ -21,7 +21,6 @@ import {
   shouldAcceptCameraScan,
   validateBarcodeInput,
 } from "@/features/pos/barcode-helpers";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import {
   createNativeBarcodeDetector,
@@ -236,7 +235,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
       }
       const check = validateBarcodeInput(rawValue);
       if (!check.valid) {
-        setValidationError(t.modules.pos.scannerTooLongError);
+        setValidationError(t("errors.invalidBarcodeLength"));
         return;
       }
       if (!check.normalized) {
@@ -274,7 +273,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
           setFeedback({
             kind: "success",
             code,
-            title: outcome?.title ?? formatMessage(t.modules.pos.scannerLastScanned, { code }),
+            title: outcome?.title ?? t("pos.scannerLastScanned", { code }),
             ...(outcome && "subtitle" in outcome && outcome.subtitle
               ? { subtitle: outcome.subtitle }
               : {}),
@@ -312,16 +311,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
         }
       }
     },
-    [
-      continuous,
-      mode,
-      onClose,
-      onScan,
-      stopCamera,
-      t.modules.pos.scannerLastScanned,
-      t.modules.pos.scannerTooLongError,
-      triggerFrameFlash,
-    ],
+    [continuous, mode, onClose, onScan, stopCamera, t, triggerFrameFlash],
   );
 
   const commitScanRef = useRef(commitScan);
@@ -424,10 +414,10 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
         }
         stopCamera();
         setCameraState("error");
-        setCameraError(t.modules.pos.scannerCameraPermissionDenied);
+        setCameraError(t("pos.scannerCameraPermissionDenied"));
       }
     },
-    [stopCamera, t.modules.pos.scannerCameraPermissionDenied],
+    [stopCamera, t],
   );
 
   useEffect(() => {
@@ -489,14 +479,14 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
           <div className="flex items-center gap-2">
             <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
               <Camera className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
-              {t.modules.pos.scannerCameraTitle}
+              {t("pos.scannerCameraTitle")}
             </span>
             {mode === "pos" && addedCount > 0 ? (
               <span
                 className="rounded-[var(--radius-pill)] bg-[var(--status-success-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-success-fg)] tabular-nums"
                 data-testid="barcode-scanner-added-count"
               >
-                {formatMessage(t.modules.pos.scannerScanCountBadge, { count: addedCount })}
+                {t("pos.scannerScanCountBadge", { count: addedCount })}
               </span>
             ) : null}
           </div>
@@ -511,7 +501,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
                   data-testid="barcode-scanner-switch-camera-btn"
                 >
                   <RefreshCw className="mr-1.5 size-3.5" aria-hidden="true" />
-                  {t.modules.pos.scannerSwitchCamera}
+                  {t("pos.scannerSwitchCamera")}
                 </Button>
               ) : null}
               <Button
@@ -525,14 +515,14 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
                 {cameraState === "active" ? (
                   <>
                     <CameraOff className="mr-1.5 size-3.5" aria-hidden="true" />
-                    {t.modules.pos.scannerStopCamera}
+                    {t("pos.scannerStopCamera")}
                   </>
                 ) : (
                   <>
                     <Camera className="mr-1.5 size-3.5" aria-hidden="true" />
                     {cameraState === "starting"
-                      ? t.modules.pos.scannerCameraStarting
-                      : t.modules.pos.scannerStartCamera}
+                      ? t("pos.scannerCameraStarting")
+                      : t("pos.scannerStartCamera")}
                   </>
                 )}
               </Button>
@@ -543,7 +533,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
         {isInsecureHttpOrigin && !canStreamLiveVideo ? (
           <div className="space-y-2.5 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-panel)] p-3">
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-              {formatMessage(t.modules.pos.scannerHttpsRequiredHint, {
+              {t("pos.scannerHttpsRequiredHint", {
                 origin: currentOrigin,
                 httpsUrl: `https://${typeof window !== "undefined" ? window.location.hostname : ""}:${DEFAULT_DEV_HTTPS_PORT}`,
               })}
@@ -559,12 +549,12 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
               data-testid="barcode-scanner-open-https-btn"
             >
               <Lock className="mr-1.5 size-3.5" aria-hidden="true" />
-              {t.modules.pos.scannerOpenHttpsButton}
+              {t("pos.scannerOpenHttpsButton")}
             </Button>
           </div>
         ) : !canStreamLiveVideo ? (
           <p className="text-xs text-[var(--text-secondary)]">
-            {t.modules.pos.scannerCameraUnsupported}
+            {t("pos.scannerCameraUnsupported")}
           </p>
         ) : null}
 
@@ -596,7 +586,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
               <div className="absolute inset-x-2 top-1/2 h-0.5 -translate-y-1/2 bg-emerald-400/80 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
             </div>
             <span className="mt-2 rounded-full bg-black/70 px-2.5 py-0.5 text-[11px] font-medium text-white">
-              {t.modules.pos.scannerCameraGuide}
+              {t("pos.scannerCameraGuide")}
             </span>
           </div>
         </div>
@@ -612,7 +602,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
                 aria-hidden="true"
               />
               <span className="font-medium">
-                {formatMessage(t.modules.pos.scannerLookingUp, { code: feedback.code })}
+                {t("pos.scannerLookingUp", { code: feedback.code })}
               </span>
             </div>
           ) : feedback.kind === "success" ? (
@@ -661,7 +651,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
                 className="size-4 shrink-0 text-[var(--text-muted)]"
                 aria-hidden="true"
               />
-              <span>{t.modules.pos.scannerIdlePrompt}</span>
+              <span>{t("pos.scannerIdlePrompt")}</span>
             </div>
           )}
         </div>
@@ -669,7 +659,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
 
       {/* USB / Bluetooth Hardware Scanner & Manual Code Entry */}
       <form onSubmit={handleFormSubmit} className="space-y-1.5">
-        <Label htmlFor="barcode-scanner-input">{t.modules.pos.scannerInputLabel}</Label>
+        <Label htmlFor="barcode-scanner-input">{t("pos.scannerInputLabel")}</Label>
         <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
           <Input
             ref={inputRef}
@@ -682,7 +672,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
                 setValidationError(null);
               }
             }}
-            placeholder={t.modules.pos.scannerInputPlaceholder}
+            placeholder={t("pos.scannerInputPlaceholder")}
             autoComplete="off"
             className="min-w-0 flex-1 font-mono"
             data-testid="barcode-scanner-input"
@@ -693,7 +683,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
             data-testid="barcode-scanner-submit-btn"
           >
             <ScanBarcode className="mr-1.5 size-4" aria-hidden="true" />
-            {mode === "pos" ? t.modules.pos.scannerAddCartButton : t.modules.pos.scannerApplyButton}
+            {mode === "pos" ? t("pos.scannerAddCartButton") : t("pos.scannerApplyButton")}
           </Button>
         </div>
       </form>
@@ -714,7 +704,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
               className="size-4 rounded border-[var(--border-default)] accent-[var(--accent-interactive)]"
               data-testid="barcode-scanner-continuous-checkbox"
             />
-            <span>{t.modules.pos.scannerContinuousLabel}</span>
+            <span>{t("pos.scannerContinuousLabel")}</span>
           </label>
         ) : (
           <span />
@@ -729,7 +719,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
           }}
           data-testid="barcode-scanner-close-btn"
         >
-          {mode === "pos" && addedCount > 0 ? t.modules.pos.scannerDoneButton : t.common.close}
+          {mode === "pos" && addedCount > 0 ? t("actions.done") : t("common.close")}
         </Button>
       </div>
     </div>
@@ -748,10 +738,8 @@ export function BarcodeScannerModal({
     <ModalDialog
       open={open}
       onClose={onClose}
-      title={t.modules.pos.scannerModalTitle}
-      description={
-        mode === "pos" ? t.modules.pos.scannerModalDescPos : t.modules.pos.scannerModalDescAssign
-      }
+      title={t("pos.scannerModalTitle")}
+      description={mode === "pos" ? t("pos.scannerModalDescPos") : t("pos.scannerModalDescAssign")}
       maxWidthClassName="max-w-lg"
       testId="barcode-scanner-modal"
     >

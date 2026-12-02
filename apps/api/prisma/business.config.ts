@@ -9,10 +9,11 @@ loadEnv({ path: resolve(currentDir, "../.env") });
 
 const nodeEnv = process.env["NODE_ENV"] ?? "development";
 const isLocalValidationEnv = nodeEnv !== "production" && nodeEnv !== "staging" && nodeEnv !== "uat";
+const isGenerateOnly = process.argv.includes("generate");
 
 const directDatabaseUrl =
   process.env["BUSINESS_DIRECT_DATABASE_URL"] ??
-  (isLocalValidationEnv
+  (isLocalValidationEnv || isGenerateOnly
     ? "postgresql://retail_erp_migrator:migrator_dev_only@localhost:5432/duwunstardev"
     : undefined);
 

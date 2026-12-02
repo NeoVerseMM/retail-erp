@@ -19,8 +19,8 @@ import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
+import type { TranslateFn, TranslationKey } from "@/i18n/types";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatMoneyDisplay } from "@/lib/money";
 import { CreateStockCountDialog } from "./create-stock-count-dialog";
@@ -28,6 +28,20 @@ import { StockCountDetailDrawer } from "./stock-count-detail-drawer";
 import { computeSessionProgressPercent, type PriorityReason } from "./stock-count-helpers";
 
 type BranchRow = components["schemas"]["BranchItemDto"];
+
+const PRIORITY_REASON_KEYS: Record<PriorityReason, TranslationKey> = {
+  HIGH_VALUE: "inventory.priorityReasons.HIGH_VALUE",
+  FAST_MOVING: "inventory.priorityReasons.FAST_MOVING",
+  FREQUENT_MISMATCH: "inventory.priorityReasons.FREQUENT_MISMATCH",
+  OVERDUE_COUNT: "inventory.priorityReasons.OVERDUE_COUNT",
+};
+
+function localizePriorityReason(reason: string, t: TranslateFn): string {
+  if (Object.prototype.hasOwnProperty.call(PRIORITY_REASON_KEYS, reason)) {
+    return t(PRIORITY_REASON_KEYS[reason as PriorityReason]);
+  }
+  return reason;
+}
 
 export interface StockCountsTabProps {
   readonly branchFilter: string;
@@ -53,8 +67,6 @@ export function StockCountsTab({
   currency,
 }: StockCountsTabProps) {
   const { t, localizeStatus } = useI18n();
-  const inv = t.modules.inventory;
-  const tab = inv.countsTab;
 
   const [page, setPage] = useState(1);
   const [selectedSuggestionIds, setSelectedSuggestionIds] = useState<ReadonlySet<string>>(
@@ -77,7 +89,9 @@ export function StockCountsTab({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, tab.loadSuggestionsError));
+        throw new Error(
+          extractApiErrorMessage(error, t("inventory.countsTab.loadSuggestionsError")),
+        );
       }
       return data;
     },
@@ -97,7 +111,7 @@ export function StockCountsTab({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, tab.loadSessionsError));
+        throw new Error(extractApiErrorMessage(error, t("inventory.countsTab.loadSessionsError")));
       }
       return data;
     },
@@ -144,10 +158,10 @@ export function StockCountsTab({
                   className="size-4 shrink-0 text-[var(--accent-interactive)]"
                   aria-hidden="true"
                 />
-                <span>{t.inventoryOps.cycleSuggestionsTitle}</span>
+                <span>{t("inventoryOps.cycleSuggestionsTitle")}</span>
               </h3>
               <p className="text-xs text-[var(--text-secondary)]">
-                {t.inventoryOps.cycleSuggestionsDesc}
+                {t("inventoryOps.cycleSuggestionsDesc")}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -158,7 +172,7 @@ export function StockCountsTab({
                   variant="outline"
                   onClick={() => openCreateDialog([...selectedSuggestionIds])}
                 >
-                  {formatMessage(tab.countSelected, { count: selectedSuggestionIds.size })}
+                  {t("inventory.countsTab.countSelected", { count: selectedSuggestionIds.size })}
                 </Button>
               ) : null}
               <Button
@@ -169,32 +183,34 @@ export function StockCountsTab({
                 className="gap-1.5"
               >
                 <Plus className="size-4" aria-hidden="true" />
-                <span>{t.inventoryOps.startStockCount}</span>
+                <span>{t("inventoryOps.startStockCount")}</span>
               </Button>
             </div>
           </div>
           {suggestionsQuery.isLoading ? (
             <div className="p-4">
-              <TableSkeleton rows={3} columns={5} label={t.actions.loading} />
+              <TableSkeleton rows={3} columns={5} label={t("actions.loading")} />
             </div>
           ) : suggestions.length === 0 ? (
-            <p className="px-4 py-3 text-xs text-[var(--text-secondary)]">{tab.noSuggestions}</p>
+            <p className="px-4 py-3 text-xs text-[var(--text-secondary)]">
+              {t("inventory.countsTab.noSuggestions")}
+            </p>
           ) : (
             <>
               <h4 id="cycle-suggestions-heading" className="sr-only">
-                {t.inventoryOps.cycleSuggestionsTitle}
+                {t("inventoryOps.cycleSuggestionsTitle")}
               </h4>
               <ResponsiveTableWrapper headingId="cycle-suggestions-heading" mode="stack" flush>
                 <table className="responsive-table">
                   <thead>
                     <tr>
                       <th className="w-8" />
-                      <th>{tab.skuItemHeader}</th>
-                      <th className="text-end">{inv.balances.onHandHeader}</th>
-                      <th className="text-end">{inv.balances.stockValueHeader}</th>
-                      <th>{tab.priorityDriversHeader}</th>
-                      <th className="text-end">{tab.scoreHeader}</th>
-                      <th className="w-8" aria-label={t.actions.viewDetails} />
+                      <th>{t("inventory.countsTab.skuItemHeader")}</th>
+                      <th className="text-end">{t("table.onHand")}</th>
+                      <th className="text-end">{t("table.stockValue")}</th>
+                      <th>{t("inventory.countsTab.priorityDriversHeader")}</th>
+                      <th className="text-end">{t("inventory.countsTab.scoreHeader")}</th>
+                      <th className="w-8" aria-label={t("actions.viewDetails")} />
                     </tr>
                   </thead>
                   <tbody>
@@ -209,19 +225,21 @@ export function StockCountsTab({
                           }
                         }}
                       >
-                        <td data-label={tab.selectHeader}>
+                        <td data-label={t("inventory.countsTab.selectHeader")}>
                           <Checkbox
-                            aria-label={formatMessage(tab.selectPrioritySkuAria, { sku: item.sku })}
+                            aria-label={t("inventory.countsTab.selectPrioritySkuAria", {
+                              sku: item.sku,
+                            })}
                             checked={selectedSuggestionIds.has(item.productId)}
                             onChange={() => toggleSuggestion(item.productId)}
                           />
                         </td>
-                        <td data-label={tab.skuItemHeader} data-stack-primary>
+                        <td data-label={t("inventory.countsTab.skuItemHeader")} data-stack-primary>
                           <span className="font-mono text-xs">{item.sku}</span> —{" "}
                           <span className="font-medium">{item.name}</span>
                         </td>
                         <td
-                          data-label={inv.balances.onHandHeader}
+                          data-label={t("table.onHand")}
                           className="text-end font-mono text-xs tabular-nums"
                         >
                           <QuantityDisplay
@@ -231,33 +249,33 @@ export function StockCountsTab({
                           />
                         </td>
                         <td
-                          data-label={inv.balances.stockValueHeader}
+                          data-label={t("table.stockValue")}
                           className="text-end font-mono text-xs tabular-nums"
                         >
                           {formatMoneyDisplay(item.stockValue, currencyScale, currency)}
                         </td>
-                        <td data-label={tab.priorityDriversHeader}>
+                        <td data-label={t("inventory.countsTab.priorityDriversHeader")}>
                           <div className="flex flex-wrap justify-end gap-1 sm:justify-start">
                             {item.priorityReasons.map((reason) => (
                               <span
                                 key={reason}
                                 className="rounded-[var(--radius-sm)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]"
                               >
-                                {inv.priorityReasons[reason as PriorityReason] ?? reason}
+                                {localizePriorityReason(reason, t)}
                               </span>
                             ))}
                           </div>
                         </td>
                         <td
-                          data-label={tab.scoreHeader}
+                          data-label={t("inventory.countsTab.scoreHeader")}
                           className="text-end font-mono text-xs font-semibold tabular-nums"
                         >
                           {item.priorityScore.toFixed(0)}
                         </td>
                         <RowChevronCell
-                          label={`${t.actions.viewDetails}: ${item.sku}`}
+                          label={`${t("actions.viewDetails")}: ${item.sku}`}
                           onOpen={() => setSelectedSuggestionId(item.productId)}
-                          dataLabel={t.actions.viewDetails}
+                          dataLabel={t("actions.viewDetails")}
                         />
                       </tr>
                     ))}
@@ -276,42 +294,42 @@ export function StockCountsTab({
             className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]"
           >
             <ClipboardCheck className="size-4" aria-hidden="true" />
-            <span>{t.inventoryOps.tabStockCounts}</span>
+            <span>{t("inventoryOps.tabStockCounts")}</span>
           </div>
           <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-            {formatMessage(tab.sessionsCount, { count: meta?.totalItems ?? sessions.length })}
+            {t("inventory.countsTab.sessionsCount", { count: meta?.totalItems ?? sessions.length })}
           </span>
         </div>
 
         {countsQuery.isLoading ? (
           <div className="p-4">
-            <TableSkeleton rows={4} columns={7} label={t.actions.loading} />
+            <TableSkeleton rows={4} columns={7} label={t("actions.loading")} />
           </div>
         ) : sessions.length === 0 ? (
           <div className="p-4">
             <EmptyState
-              title={tab.emptyTitle}
-              description={tab.emptyDesc}
-              actionLabel={canManage ? t.inventoryOps.startStockCount : undefined}
+              title={t("inventory.countsTab.emptyTitle")}
+              description={t("inventory.countsTab.emptyDesc")}
+              actionLabel={canManage ? t("inventoryOps.startStockCount") : undefined}
               onAction={canManage ? () => openCreateDialog([]) : undefined}
             />
           </div>
         ) : (
           <>
             <h3 id="stock-count-sessions-heading" className="sr-only">
-              {t.inventoryOps.tabStockCounts}
+              {t("inventoryOps.tabStockCounts")}
             </h3>
             <ResponsiveTableWrapper headingId="stock-count-sessions-heading" mode="stack" flush>
               <table className="responsive-table">
                 <thead>
                   <tr>
-                    <th>{tab.countNumberHeader}</th>
-                    <th>{t.table.branch}</th>
-                    <th>{tab.methodHeader}</th>
-                    <th>{t.table.status}</th>
-                    <th>{tab.progressHeader}</th>
-                    <th>{tab.variancesHeader}</th>
-                    <th className="w-8" aria-label={t.actions.viewDetails} />
+                    <th>{t("inventory.countsTab.countNumberHeader")}</th>
+                    <th>{t("table.branch")}</th>
+                    <th>{t("table.method")}</th>
+                    <th>{t("table.status")}</th>
+                    <th>{t("inventory.countsTab.progressHeader")}</th>
+                    <th>{t("inventory.countsTab.variancesHeader")}</th>
+                    <th className="w-8" aria-label={t("actions.viewDetails")} />
                   </tr>
                 </thead>
                 <tbody>
@@ -329,7 +347,7 @@ export function StockCountsTab({
                         }}
                       >
                         <td
-                          data-label={tab.countNumberHeader}
+                          data-label={t("inventory.countsTab.countNumberHeader")}
                           data-stack-primary
                           className="font-mono text-xs"
                         >
@@ -342,10 +360,10 @@ export function StockCountsTab({
                             </div>
                           ) : null}
                         </td>
-                        <td data-label={t.table.branch} className="font-mono text-xs">
+                        <td data-label={t("table.branch")} className="font-mono text-xs">
                           {session.branchCode}
                         </td>
-                        <td data-label={tab.methodHeader}>
+                        <td data-label={t("table.method")}>
                           <div className="flex flex-wrap items-center justify-end gap-1 sm:justify-start">
                             <StatusBadge
                               status={session.countType}
@@ -354,41 +372,46 @@ export function StockCountsTab({
                             {session.isBlind ? (
                               <span className="inline-flex items-center gap-0.5 text-[11px] text-[var(--text-muted)]">
                                 <EyeOff className="size-3" aria-hidden="true" />
-                                {tab.blindShort}
+                                {t("inventory.countsTab.blindShort")}
                               </span>
                             ) : null}
                           </div>
                         </td>
-                        <td data-label={t.table.status}>
+                        <td data-label={t("table.status")}>
                           <StatusBadge
                             status={session.status}
                             label={localizeStatus(session.status)}
                           />
                         </td>
                         <td
-                          data-label={tab.progressHeader}
+                          data-label={t("inventory.countsTab.progressHeader")}
                           className="font-mono text-xs tabular-nums"
                         >
                           {session.countedLines + session.adjustedLines}/{session.totalLines} ({pct}
                           %)
                           {session.recountLines > 0 ? (
                             <span className="ml-1 text-[var(--status-danger-fg)]">
-                              {formatMessage(tab.recountInline, { count: session.recountLines })}
+                              {t("inventory.countsTab.recountInline", {
+                                count: session.recountLines,
+                              })}
                             </span>
                           ) : null}
                         </td>
-                        <td data-label={tab.variancesHeader} className="text-xs tabular-nums">
+                        <td
+                          data-label={t("inventory.countsTab.variancesHeader")}
+                          className="text-xs tabular-nums"
+                        >
                           {session.blindMasked || typeof session.varianceLines !== "number"
-                            ? tab.hiddenBlind
-                            : formatMessage(tab.varianceLinesCount, {
+                            ? t("inventory.countsTab.hiddenBlind")
+                            : t("common.linesCount", {
                                 count: session.varianceLines,
                               })}
                         </td>
                         <RowChevronCell
                           testId={`open-stock-count-${session.countNumber}`}
-                          label={`${t.actions.viewDetails}: ${session.countNumber}`}
+                          label={`${t("actions.viewDetails")}: ${session.countNumber}`}
                           onOpen={() => setActiveCountId(session.id)}
-                          dataLabel={t.actions.viewDetails}
+                          dataLabel={t("actions.viewDetails")}
                         />
                       </tr>
                     );
@@ -402,7 +425,7 @@ export function StockCountsTab({
         {meta && meta.totalPages > 1 ? (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
             <span>
-              {formatMessage(inv.pagination.simplePageSummary, {
+              {t("pagination.pageOfTotal", {
                 page: meta.page,
                 totalPages: meta.totalPages,
               })}
@@ -415,7 +438,7 @@ export function StockCountsTab({
                 disabled={!meta.hasPreviousPage}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
-                {inv.pagination.previous}
+                {t("pagination.previous")}
               </Button>
               <Button
                 type="button"
@@ -424,7 +447,7 @@ export function StockCountsTab({
                 disabled={!meta.hasNextPage}
                 onClick={() => setPage((p) => p + 1)}
               >
-                {inv.pagination.next}
+                {t("pagination.next")}
               </Button>
             </div>
           </div>
@@ -434,7 +457,7 @@ export function StockCountsTab({
       <SlideOverDrawer
         open={Boolean(inspectedSuggestion)}
         onClose={() => setSelectedSuggestionId(null)}
-        title={inspectedSuggestion ? inspectedSuggestion.sku : t.common.recordDetails}
+        title={inspectedSuggestion ? inspectedSuggestion.sku : t("common.recordDetails")}
         description={inspectedSuggestion ? inspectedSuggestion.name : undefined}
         testId="stock-count-suggestion-detail-drawer"
         size="md"
@@ -446,7 +469,7 @@ export function StockCountsTab({
               size="sm"
               onClick={() => setSelectedSuggestionId(null)}
             >
-              {t.common.close}
+              {t("common.close")}
             </Button>
           </div>
         }
@@ -454,15 +477,15 @@ export function StockCountsTab({
         {inspectedSuggestion ? (
           <div className="space-y-4">
             <DetailSummaryGrid>
-              <DetailField label={t.table.sku} value={inspectedSuggestion.sku} mono />
+              <DetailField label={t("table.sku")} value={inspectedSuggestion.sku} mono />
               <DetailField
-                label={tab.scoreHeader}
+                label={t("inventory.countsTab.scoreHeader")}
                 value={inspectedSuggestion.priorityScore.toFixed(0)}
                 mono
               />
-              <DetailField label={t.table.name} value={inspectedSuggestion.name} fullWidth />
+              <DetailField label={t("table.name")} value={inspectedSuggestion.name} fullWidth />
               <DetailField
-                label={inv.balances.onHandHeader}
+                label={t("table.onHand")}
                 mono
                 value={
                   <QuantityDisplay
@@ -473,12 +496,12 @@ export function StockCountsTab({
                 }
               />
               <DetailField
-                label={inv.balances.stockValueHeader}
+                label={t("table.stockValue")}
                 mono
                 value={formatMoneyDisplay(inspectedSuggestion.stockValue, currencyScale, currency)}
               />
               <DetailField
-                label={tab.priorityDriversHeader}
+                label={t("inventory.countsTab.priorityDriversHeader")}
                 fullWidth
                 value={
                   <div className="flex flex-wrap gap-1.5">
@@ -487,7 +510,7 @@ export function StockCountsTab({
                         key={reason}
                         className="rounded-[var(--radius-sm)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)] ring-1 ring-[var(--border-subtle)]"
                       >
-                        {inv.priorityReasons[reason as PriorityReason] ?? reason}
+                        {localizePriorityReason(reason, t)}
                       </span>
                     ))}
                   </div>
@@ -495,7 +518,7 @@ export function StockCountsTab({
               />
             </DetailSummaryGrid>
             {canManage ? (
-              <DetailActionSection title={t.common.availableActions}>
+              <DetailActionSection title={t("table.actions")}>
                 <Button
                   type="button"
                   size="sm"
@@ -505,7 +528,7 @@ export function StockCountsTab({
                     openCreateDialog([productId]);
                   }}
                 >
-                  {t.inventoryOps.startStockCount}
+                  {t("inventoryOps.startStockCount")}
                 </Button>
               </DetailActionSection>
             ) : null}

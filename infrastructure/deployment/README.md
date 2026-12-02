@@ -2,9 +2,10 @@
 
 ## Independent Deployment Topology (`ADR-0008` / `ADR-0012` / `ADR-0013`)
 
-- **API (`@retail-erp/api`)**: Containerized NestJS 12 service (`infrastructure/docker/api.Dockerfile`) deployed independently behind TLS load balancing. Connects as `retail_erp_app` (`NOBYPASSRLS`) via `PLATFORM_DATABASE_URL` and `TenantConnectionManager`-resolved `BUSINESS_DB_URL_<KEY>` aliases (`ADR-0012`).
-- **Web (`@retail-erp/web`)**: Containerized Next.js 16 App Router server (`infrastructure/docker/web.Dockerfile`) deployed independently; serves the **Staff Admin ERP Web Portal ONLY** (`(auth)` + `(admin)` route groups per `ADR-0008` / `ADR-0013`).
+- **API (`@retail-erp/api`)**: Containerized NestJS 12 service (`infrastructure/docker/api.Dockerfile`) or Vercel Fluid Compute deployment (`apps/api/vercel.json`) deployed independently behind TLS load balancing. Connects as `retail_erp_app` (`NOBYPASSRLS`) via `PLATFORM_DATABASE_URL` and `TenantConnectionManager`-resolved `BUSINESS_DB_URL_<KEY>` aliases (`ADR-0012`).
+- **Web (`@retail-erp/web`)**: Containerized Next.js 16 App Router server (`infrastructure/docker/web.Dockerfile`) or Vercel Next.js deployment (`apps/web/vercel.json`) deployed independently; serves the **Staff Admin ERP Web Portal ONLY** (`(auth)` + `(admin)` route groups per `ADR-0008` / `ADR-0013`).
 - **Mobile (`apps/mobile`)**: Native Flutter iOS/Android distribution serving **strictly as the Customer Portal** (`POST /api/v1/auth/portal/login` + `/api/v1/portal/*`, build-configured `--dart-define=TENANT_CODE=DUWUNSTAR`, zero staff POS screens per `ADR-0013`, no Flutter Web).
+- **Vercel + Neon Hosting Runbook**: See [VERCEL_NEON_GUIDE.md](./VERCEL_NEON_GUIDE.md) and [.env.vercel.example](../../.env.vercel.example) for step-by-step Vercel + Neon PostgreSQL provisioning (`NOBYPASSRLS` SQL bootstrap, `-pooler` configuration, and environment setup).
 
 ## Environment & Database Separation (`ADR-0012`)
 

@@ -23,9 +23,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
-import type { InventoryMessages } from "@/i18n/modules/inventory";
+import type { TranslateFn } from "@/i18n/types";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDateTime } from "@/lib/date-format";
 import { PayloadIdempotencyTracker } from "@/lib/idempotency";
@@ -36,13 +35,13 @@ type AdjustmentRow = components["schemas"]["StockAdjustmentItemDto"];
 type StatusFilter = "" | "PENDING_APPROVAL" | "APPROVED" | "REJECTED";
 
 function getStatusFilters(
-  filters: InventoryMessages["adjustmentsTab"]["filters"],
+  t: TranslateFn,
 ): readonly { readonly value: StatusFilter; readonly label: string }[] {
   return [
-    { value: "", label: filters.allStatuses },
-    { value: "PENDING_APPROVAL", label: filters.pendingApproval },
-    { value: "APPROVED", label: filters.approved },
-    { value: "REJECTED", label: filters.rejected },
+    { value: "", label: t("inventory.adjustmentsTab.filters.allStatuses") },
+    { value: "PENDING_APPROVAL", label: t("status.PENDING_APPROVAL") },
+    { value: "APPROVED", label: t("status.APPROVED") },
+    { value: "REJECTED", label: t("status.REJECTED") },
   ];
 }
 
@@ -63,8 +62,6 @@ export function StockAdjustmentsTab({
 }: StockAdjustmentsTabProps) {
   const queryClient = useQueryClient();
   const { locale, t, localizeStatus, formatBilingualName } = useI18n();
-  const inv = t.modules.inventory;
-  const tab = inv.adjustmentsTab;
   const { pushToast } = useToast();
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("");
@@ -90,7 +87,7 @@ export function StockAdjustmentsTab({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, tab.loadError));
+        throw new Error(extractApiErrorMessage(error, t("inventory.adjustmentsTab.loadError")));
       }
       return data;
     },
@@ -115,7 +112,7 @@ export function StockAdjustmentsTab({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, tab.approveError));
+        throw new Error(extractApiErrorMessage(error, t("inventory.adjustmentsTab.approveError")));
       }
       return data;
     },
@@ -123,7 +120,7 @@ export function StockAdjustmentsTab({
       idempotency.clear("approve-adjustment");
       setActionError(null);
       pushToast({
-        title: formatMessage(tab.approvedToast, {
+        title: t("inventory.adjustmentsTab.approvedToast", {
           number: approved.adjustmentNumber,
           sku: approved.sku,
         }),
@@ -132,7 +129,7 @@ export function StockAdjustmentsTab({
       invalidateAdjustmentQueries();
     },
     onError: (err) => {
-      setActionError(err instanceof Error ? err.message : tab.approvalFailedFallback);
+      setActionError(err instanceof Error ? err.message : t("errors.approvalFailed"));
     },
   });
 
@@ -144,7 +141,7 @@ export function StockAdjustmentsTab({
         body: { reason: input.reason },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, tab.rejectError));
+        throw new Error(extractApiErrorMessage(error, t("inventory.adjustmentsTab.rejectError")));
       }
       return data;
     },
@@ -153,13 +150,15 @@ export function StockAdjustmentsTab({
       setRejectTarget(null);
       setRejectReason("");
       pushToast({
-        title: formatMessage(tab.rejectedToast, { number: rejected.adjustmentNumber }),
+        title: t("inventory.adjustmentsTab.rejectedToast", { number: rejected.adjustmentNumber }),
         variant: "info",
       });
       invalidateAdjustmentQueries();
     },
     onError: (err) => {
-      setRejectError(err instanceof Error ? err.message : tab.rejectionFailedFallback);
+      setRejectError(
+        err instanceof Error ? err.message : t("inventory.adjustmentsTab.rejectionFailedFallback"),
+      );
     },
   });
 
@@ -169,7 +168,7 @@ export function StockAdjustmentsTab({
       return;
     }
     if (!rejectReason.trim()) {
-      setRejectError(tab.rejectReasonRequired);
+      setRejectError(t("inventory.adjustmentsTab.rejectReasonRequired"));
       return;
     }
     setRejectError(null);
@@ -178,7 +177,7 @@ export function StockAdjustmentsTab({
 
   const rows = adjustmentsQuery.data?.data ?? [];
   const meta = adjustmentsQuery.data?.meta;
-  const statusFilters = getStatusFilters(tab.filters);
+  const statusFilters = getStatusFilters(t);
   const inspectedAdjustment = selectedAdjustmentId
     ? (rows.find((row) => row.id === selectedAdjustmentId) ?? null)
     : null;
@@ -203,14 +202,14 @@ export function StockAdjustmentsTab({
           ))}
         </div>
         <p className="text-xs text-[var(--text-secondary)] tabular-nums">
-          {formatMessage(tab.recordsCount, { count: meta?.totalItems ?? rows.length })}
+          {t("inventory.adjustmentsTab.recordsCount", { count: meta?.totalItems ?? rows.length })}
         </p>
       </div>
 
       {actionError ? (
         <div className="px-4 pt-3">
           <Alert variant="destructive">
-            <AlertTitle>{tab.actionFailedTitle}</AlertTitle>
+            <AlertTitle>{t("inventory.adjustmentsTab.actionFailedTitle")}</AlertTitle>
             <AlertDescription>{actionError}</AlertDescription>
           </Alert>
         </div>
@@ -218,26 +217,26 @@ export function StockAdjustmentsTab({
 
       {adjustmentsQuery.isLoading ? (
         <div className="p-4">
-          <TableSkeleton rows={5} columns={8} label={t.actions.loading} />
+          <TableSkeleton rows={5} columns={8} label={t("actions.loading")} />
         </div>
       ) : adjustmentsQuery.isError ? (
         <div className="p-4">
           <Alert variant="destructive" role="alert">
-            <AlertTitle>{tab.loadErrorTitle}</AlertTitle>
+            <AlertTitle>{t("inventory.adjustmentsTab.loadErrorTitle")}</AlertTitle>
             <AlertDescription>{adjustmentsQuery.error.message}</AlertDescription>
           </Alert>
         </div>
       ) : rows.length === 0 ? (
         <div className="p-4">
           <EmptyState
-            title={t.emptyStates.noRecords}
-            description={t.emptyStates.tryDifferentFilter}
+            title={t("emptyStates.noRecords")}
+            description={t("emptyStates.tryDifferentFilter")}
           />
         </div>
       ) : (
         <>
           <h2 id="stock-adjustments-heading" className="sr-only">
-            {t.inventoryOps.tabAdjustments}
+            {t("inventoryOps.tabAdjustments")}
           </h2>
           <ResponsiveTableWrapper
             headingId="stock-adjustments-heading"
@@ -248,14 +247,16 @@ export function StockAdjustmentsTab({
             <table className="responsive-table">
               <thead>
                 <tr>
-                  <th className="min-w-[125px]">{tab.numberHeader}</th>
-                  <th className="min-w-[72px]">{t.table.branch}</th>
-                  <th className="min-w-[180px]">{t.table.name}</th>
-                  <th className="min-w-[110px]">{tab.reasonHeader}</th>
-                  <th className="min-w-[115px] text-end">{tab.deltaHeader}</th>
-                  <th className="min-w-[110px]">{t.table.status}</th>
-                  <th className="min-w-[130px]">{tab.submittedByHeader}</th>
-                  <th className="w-8" aria-label={t.actions.viewDetails} />
+                  <th className="min-w-[125px]">{t("inventory.adjustmentsTab.numberHeader")}</th>
+                  <th className="min-w-[72px]">{t("table.branch")}</th>
+                  <th className="min-w-[180px]">{t("table.name")}</th>
+                  <th className="min-w-[110px]">{t("table.reason")}</th>
+                  <th className="min-w-[115px] text-end">{t("table.delta")}</th>
+                  <th className="min-w-[110px]">{t("table.status")}</th>
+                  <th className="min-w-[130px]">
+                    {t("inventory.adjustmentsTab.submittedByHeader")}
+                  </th>
+                  <th className="w-8" aria-label={t("actions.viewDetails")} />
                 </tr>
               </thead>
               <tbody>
@@ -281,7 +282,7 @@ export function StockAdjustmentsTab({
                       }}
                     >
                       <td
-                        data-label={tab.numberHeader}
+                        data-label={t("inventory.adjustmentsTab.numberHeader")}
                         className="font-mono text-xs whitespace-nowrap"
                       >
                         <div className="font-semibold text-[var(--text-primary)]">
@@ -292,13 +293,13 @@ export function StockAdjustmentsTab({
                         </div>
                       </td>
                       <td
-                        data-label={t.table.branch}
+                        data-label={t("table.branch")}
                         className="font-mono text-xs whitespace-nowrap"
                       >
                         {adj.branchCode}
                       </td>
                       <td
-                        data-label={t.table.name}
+                        data-label={t("table.name")}
                         data-stack-primary
                         className="min-w-[170px] max-w-[260px]"
                       >
@@ -311,14 +312,14 @@ export function StockAdjustmentsTab({
                           </p>
                         ) : null}
                       </td>
-                      <td data-label={tab.reasonHeader}>
+                      <td data-label={t("table.reason")}>
                         <StatusBadge
                           status={adj.reasonCode}
                           label={localizeStatus(adj.reasonCode)}
                         />
                       </td>
                       <td
-                        data-label={tab.deltaHeader}
+                        data-label={t("table.delta")}
                         className={
                           deltaSign > 0
                             ? "text-end font-mono text-xs font-semibold whitespace-nowrap text-[var(--status-success-fg)] tabular-nums"
@@ -333,21 +334,21 @@ export function StockAdjustmentsTab({
                           showPositiveSign
                         />
                       </td>
-                      <td data-label={t.table.status}>
+                      <td data-label={t("table.status")}>
                         <StatusBadge status={adj.status} label={localizeStatus(adj.status)} />
                       </td>
                       <td
-                        data-label={tab.submittedByHeader}
+                        data-label={t("inventory.adjustmentsTab.submittedByHeader")}
                         className="text-xs text-[var(--text-secondary)]"
                       >
                         <span className="erp-cell-clamp">
-                          {adj.createdByName ?? inv.common.staffFallback}
+                          {adj.createdByName ?? t("inventory.common.staffFallback")}
                         </span>
                       </td>
                       <RowChevronCell
-                        label={`${t.actions.viewDetails}: ${adj.adjustmentNumber}`}
+                        label={`${t("actions.viewDetails")}: ${adj.adjustmentNumber}`}
                         onOpen={() => setSelectedAdjustmentId(adj.id)}
-                        dataLabel={t.actions.viewDetails}
+                        dataLabel={t("actions.viewDetails")}
                       />
                     </tr>
                   );
@@ -359,7 +360,7 @@ export function StockAdjustmentsTab({
           {meta && meta.totalPages > 1 ? (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
               <span className="tabular-nums">
-                {formatMessage(inv.pagination.adjustmentsPageSummary, {
+                {t("inventory.pagination.adjustmentsPageSummary", {
                   page: meta.page,
                   totalPages: meta.totalPages,
                   totalItems: meta.totalItems,
@@ -373,7 +374,7 @@ export function StockAdjustmentsTab({
                   disabled={!meta.hasPreviousPage}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                 >
-                  {inv.pagination.previous}
+                  {t("pagination.previous")}
                 </Button>
                 <Button
                   type="button"
@@ -382,7 +383,7 @@ export function StockAdjustmentsTab({
                   disabled={!meta.hasNextPage}
                   onClick={() => setPage((p) => p + 1)}
                 >
-                  {inv.pagination.next}
+                  {t("pagination.next")}
                 </Button>
               </div>
             </div>
@@ -393,7 +394,9 @@ export function StockAdjustmentsTab({
       <SlideOverDrawer
         open={Boolean(inspectedAdjustment)}
         onClose={() => setSelectedAdjustmentId(null)}
-        title={inspectedAdjustment ? inspectedAdjustment.adjustmentNumber : t.common.recordDetails}
+        title={
+          inspectedAdjustment ? inspectedAdjustment.adjustmentNumber : t("common.recordDetails")
+        }
         description={
           inspectedAdjustment
             ? formatDisplayDateTime(inspectedAdjustment.createdAt, locale)
@@ -409,7 +412,7 @@ export function StockAdjustmentsTab({
               size="sm"
               onClick={() => setSelectedAdjustmentId(null)}
             >
-              {t.common.close}
+              {t("common.close")}
             </Button>
           </div>
         }
@@ -418,13 +421,13 @@ export function StockAdjustmentsTab({
           <div className="space-y-4">
             <DetailSummaryGrid>
               <DetailField
-                label={tab.numberHeader}
+                label={t("inventory.adjustmentsTab.numberHeader")}
                 value={inspectedAdjustment.adjustmentNumber}
                 mono
               />
-              <DetailField label={t.table.branch} value={inspectedAdjustment.branchCode} mono />
+              <DetailField label={t("table.branch")} value={inspectedAdjustment.branchCode} mono />
               <DetailField
-                label={t.table.name}
+                label={t("table.name")}
                 fullWidth
                 value={
                   <div className="space-y-0.5">
@@ -454,7 +457,7 @@ export function StockAdjustmentsTab({
                 }
               />
               <DetailField
-                label={tab.reasonHeader}
+                label={t("table.reason")}
                 value={
                   <StatusBadge
                     status={inspectedAdjustment.reasonCode}
@@ -463,7 +466,7 @@ export function StockAdjustmentsTab({
                 }
               />
               <DetailField
-                label={t.table.status}
+                label={t("table.status")}
                 value={
                   <StatusBadge
                     status={inspectedAdjustment.status}
@@ -472,7 +475,7 @@ export function StockAdjustmentsTab({
                 }
               />
               <DetailField
-                label={tab.deltaHeader}
+                label={t("table.delta")}
                 mono
                 value={
                   <div>
@@ -490,7 +493,7 @@ export function StockAdjustmentsTab({
                 }
               />
               <DetailField
-                label={tab.unitCostHeader}
+                label={t("table.unitCost")}
                 mono
                 value={
                   inspectedAdjustment.unitCost
@@ -499,25 +502,26 @@ export function StockAdjustmentsTab({
                 }
               />
               <DetailField
-                label={tab.submittedByHeader}
+                label={t("inventory.adjustmentsTab.submittedByHeader")}
                 fullWidth
                 value={
                   <div className="space-y-0.5">
                     <div>
-                      {formatMessage(tab.byStaff, {
-                        name: inspectedAdjustment.createdByName ?? inv.common.staffFallback,
+                      {t("inventory.adjustmentsTab.byStaff", {
+                        name:
+                          inspectedAdjustment.createdByName ?? t("inventory.common.staffFallback"),
                       })}
                     </div>
                     {inspectedAdjustment.approvedByName ? (
                       <div className="text-[11px] text-[var(--status-success-fg)]">
-                        {formatMessage(tab.approvedBy, {
+                        {t("inventory.adjustmentsTab.approvedBy", {
                           name: inspectedAdjustment.approvedByName,
                         })}
                       </div>
                     ) : null}
                     {inspectedAdjustment.rejectedByName ? (
                       <div className="text-[11px] text-[var(--status-danger-fg)]">
-                        {formatMessage(tab.rejectedBy, {
+                        {t("inventory.adjustmentsTab.rejectedBy", {
                           name: inspectedAdjustment.rejectedByName,
                         })}
                       </div>
@@ -527,14 +531,14 @@ export function StockAdjustmentsTab({
               />
               {inspectedAdjustment.notes ? (
                 <DetailField
-                  label={inv.adjustDrawer.notesLabel}
+                  label={t("common.notesOptional")}
                   fullWidth
                   value={inspectedAdjustment.notes}
                 />
               ) : null}
               {inspectedAdjustment.rejectionReason ? (
                 <DetailField
-                  label={tab.rejectReasonLabel}
+                  label={t("inventory.adjustmentsTab.rejectReasonLabel")}
                   fullWidth
                   value={
                     <span className="text-[var(--status-danger-fg)]">
@@ -546,7 +550,7 @@ export function StockAdjustmentsTab({
             </DetailSummaryGrid>
 
             {canApprove && inspectedAdjustment.status === "PENDING_APPROVAL" ? (
-              <DetailActionSection title={t.common.availableActions}>
+              <DetailActionSection title={t("table.actions")}>
                 <Button
                   type="button"
                   size="sm"
@@ -556,7 +560,7 @@ export function StockAdjustmentsTab({
                   className="gap-1"
                 >
                   <Check className="size-3.5" aria-hidden="true" />
-                  <span>{t.inventoryOps.adjustApprove}</span>
+                  <span>{t("inventoryOps.adjustApprove")}</span>
                 </Button>
                 <Button
                   type="button"
@@ -572,7 +576,7 @@ export function StockAdjustmentsTab({
                   className="gap-1"
                 >
                   <X className="size-3.5" aria-hidden="true" />
-                  <span>{t.inventoryOps.adjustReject}</span>
+                  <span>{t("inventoryOps.adjustReject")}</span>
                 </Button>
               </DetailActionSection>
             ) : null}
@@ -586,35 +590,39 @@ export function StockAdjustmentsTab({
           setRejectTarget(null);
           setRejectError(null);
         }}
-        title={formatMessage(tab.rejectDialogTitle, {
-          number: rejectTarget?.adjustmentNumber ?? tab.adjustmentFallback,
+        title={t("inventory.adjustmentsTab.rejectDialogTitle", {
+          number: rejectTarget?.adjustmentNumber ?? t("common.adjustment"),
         })}
-        description={tab.rejectDialogDesc}
+        description={t("inventory.adjustmentsTab.rejectDialogDesc")}
         testId="reject-adjustment-dialog"
       >
         <form onSubmit={handleRejectSubmit} className="space-y-3">
           {rejectError ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>{tab.rejectErrorTitle}</AlertTitle>
+              <AlertTitle>{t("inventory.adjustmentsTab.rejectErrorTitle")}</AlertTitle>
               <AlertDescription>{rejectError}</AlertDescription>
             </Alert>
           ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="reject-adj-reason">{tab.rejectReasonLabel}</Label>
+            <Label htmlFor="reject-adj-reason">
+              {t("inventory.adjustmentsTab.rejectReasonLabel")}
+            </Label>
             <Input
               id="reject-adj-reason"
               value={rejectReason}
               onChange={(event) => setRejectReason(event.target.value)}
-              placeholder={tab.rejectReasonPlaceholder}
+              placeholder={t("inventory.adjustmentsTab.rejectReasonPlaceholder")}
               required
             />
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setRejectTarget(null)}>
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button type="submit" variant="destructive" disabled={rejectMutation.isPending}>
-              {rejectMutation.isPending ? tab.rejectingButton : t.inventoryOps.adjustReject}
+              {rejectMutation.isPending
+                ? t("inventory.adjustmentsTab.rejectingButton")
+                : t("inventoryOps.adjustReject")}
             </Button>
           </div>
         </form>

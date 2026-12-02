@@ -325,6 +325,187 @@ export interface ReportRepositoryPort {
     readonly startUtc: Date;
     readonly endUtc: Date;
   }): Promise<OwnerDashboardQueryData>;
+
+  getProfitLossMonthlyRows(input: {
+    readonly tenantId: string;
+    readonly from: Date;
+    readonly to: Date;
+    readonly timezone: string;
+    readonly branchFilter: BranchScopeFilter;
+  }): Promise<readonly ProfitLossMonthlyRow[]>;
+
+  getPurchasesSummaryData(input: {
+    readonly tenantId: string;
+    readonly from: Date;
+    readonly to: Date;
+    readonly branchFilter: BranchScopeFilter;
+  }): Promise<PurchasesSummaryQueryData>;
+
+  getCashFlowData(input: {
+    readonly tenantId: string;
+    readonly from: Date;
+    readonly to: Date;
+    readonly fromDateStr: string;
+    readonly toDateStr: string;
+    readonly branchFilter: BranchScopeFilter;
+  }): Promise<CashFlowQueryData>;
+
+  getStockMovementsData(input: {
+    readonly tenantId: string;
+    readonly from: Date;
+    readonly to: Date;
+    readonly branchFilter: BranchScopeFilter;
+    readonly categoryId?: string;
+  }): Promise<StockMovementsQueryData>;
+}
+
+export interface ProfitLossMonthlyRow {
+  readonly month: string;
+  readonly revenueExTax: string;
+  readonly returnsExTax: string;
+  readonly grossCogs: string;
+  readonly returnedCogs: string;
+}
+
+export interface PurchasesSummaryQueryData {
+  readonly currency: string;
+  readonly currencyScale: number;
+  readonly purchaseCount: number;
+  readonly receivedGrnCount: number;
+  readonly purchaseReturnCount: number;
+  readonly grossPurchasesTotal: string;
+  readonly receivedValueTotal: string;
+  readonly purchaseReturnsTotal: string;
+  readonly supplierPaymentsTotal: string;
+  readonly currentOutstandingAp: string;
+  readonly bySupplierRows: ReadonlyArray<{
+    readonly supplierId: string;
+    readonly supplierCode: string;
+    readonly supplierName: string;
+    readonly purchaseCount: number;
+    readonly grnCount: number;
+    readonly grossPurchasesTotal: string;
+    readonly returnsTotal: string;
+    readonly paidInPeriodTotal: string;
+    readonly currentOutstandingAp: string;
+  }>;
+  readonly topProductRows: ReadonlyArray<{
+    readonly productId: string;
+    readonly sku: string;
+    readonly productName: string;
+    readonly baseUnitCode: string;
+    readonly quantityReceived: string;
+    readonly totalSpend: string;
+  }>;
+  readonly paymentsByMethod: ReadonlyArray<{
+    readonly paymentMethod: string;
+    readonly count: number;
+    readonly totalAmount: string;
+  }>;
+}
+
+export interface CashFlowQueryData {
+  readonly currency: string;
+  readonly currencyScale: number;
+  readonly inflowsByMethod: ReadonlyArray<{
+    readonly paymentMethod: string;
+    readonly count: number;
+    readonly totalAmount: string;
+  }>;
+  readonly otherCashInTotal: string;
+  readonly cashDropsTotal: string;
+  readonly expensesOutflowByMethod: ReadonlyArray<{
+    readonly paymentMethod: string;
+    readonly count: number;
+    readonly totalAmount: string;
+  }>;
+  readonly supplierPaymentsOutflowByMethod: ReadonlyArray<{
+    readonly paymentMethod: string;
+    readonly count: number;
+    readonly totalAmount: string;
+  }>;
+  readonly cashRefundsOutflowByMethod: ReadonlyArray<{
+    readonly paymentMethod: string;
+    readonly count: number;
+    readonly totalAmount: string;
+  }>;
+  readonly drawerMovementsByType: ReadonlyArray<{
+    readonly movementType: string;
+    readonly direction: string;
+    readonly count: number;
+    readonly totalAmount: string;
+  }>;
+  readonly openSessionCount: number;
+  readonly closedSessionCount: number;
+  readonly totalCashVariance: string;
+  readonly sessions: ReadonlyArray<{
+    readonly sessionId: string;
+    readonly sessionNumber: string;
+    readonly businessDate: string;
+    readonly branchName: string;
+    readonly drawerCode: string;
+    readonly drawerName: string;
+    readonly cashierName: string;
+    readonly status: string;
+    readonly openingFloat: string;
+    readonly expectedClosingCash: string | null;
+    readonly actualClosingCash: string | null;
+    readonly cashVariance: string | null;
+    readonly openedAt: Date;
+    readonly closedAt: Date | null;
+  }>;
+  readonly dailyClosings: ReadonlyArray<{
+    readonly id: string;
+    readonly branchId: string;
+    readonly branchName: string;
+    readonly closingNumber: string;
+    readonly businessDate: string;
+    readonly status: string;
+    readonly totalSales: string;
+    readonly expensesTotal: string;
+    readonly supplierPaymentsTotal: string;
+    readonly expectedClosingCash: string;
+    readonly actualClosingCash: string;
+    readonly cashVariance: string;
+    readonly sessionCount: number;
+  }>;
+}
+
+export interface StockMovementsQueryData {
+  readonly currency: string;
+  readonly currencyScale: number;
+  readonly byMovementType: ReadonlyArray<{
+    readonly movementType: string;
+    readonly movementCount: number;
+    readonly quantityIn: string;
+    readonly quantityOut: string;
+    readonly netQuantityDelta: string;
+    readonly inCostValue: string;
+    readonly outCostValue: string;
+  }>;
+  readonly topMovedProducts: ReadonlyArray<{
+    readonly productId: string;
+    readonly sku: string;
+    readonly productName: string;
+    readonly baseUnitCode: string;
+    readonly quantityIn: string;
+    readonly quantityOut: string;
+    readonly netQuantityDelta: string;
+    readonly currentOnHand: string;
+  }>;
+  readonly deadStockSkuCount: number;
+  readonly deadStockWacValue: string;
+  readonly deadStockItems: ReadonlyArray<{
+    readonly productId: string;
+    readonly sku: string;
+    readonly productName: string;
+    readonly categoryName: string | null;
+    readonly baseUnitCode: string;
+    readonly quantityOnHand: string;
+    readonly averageCost: string;
+    readonly wacValue: string;
+    readonly lastSoldAt: Date | null;
+  }>;
 }
 
 export interface OwnerDashboardQueryData {

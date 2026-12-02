@@ -53,9 +53,9 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const commands = useMemo<readonly CommandItem[]>(() => {
     const modules = getVisibleModules(hasPermission).map<CommandItem>((mod) => ({
       id: `mod-${mod.key}`,
-      category: t.domains[mod.domain],
-      label: t.nav[mod.key],
-      keywords: `${mod.href} ${mod.key} ${t.nav[mod.key]} ${t.domains[mod.domain]}`,
+      category: t(`domains.${mod.domain}`),
+      label: t(`nav.${mod.key}`),
+      keywords: `${mod.href} ${mod.key} ${t(`nav.${mod.key}`)} ${t(`domains.${mod.domain}`)}`,
       icon: "module",
       run: () => {
         router.push(mod.href);
@@ -65,9 +65,9 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
     const layoutItems: CommandItem[] = (["DRAWER", "TOP_MENU"] as const).map((layout) => ({
       id: `layout-${layout}`,
-      category: t.shell.layoutLabel,
-      label: `${t.shell.layoutLabel}: ${t.shell.layoutOptions[layout]}`,
-      keywords: `layout shell ${layout} ${t.shell.layoutOptions[layout]}`,
+      category: t("shell.layoutLabel"),
+      label: `${t("shell.layoutLabel")}: ${t(`shell.layoutOptions.${layout}`)}`,
+      keywords: `layout shell ${layout} ${t(`shell.layoutOptions.${layout}`)}`,
       icon: "layout",
       run: async () => {
         await updatePreferences({ navigationLayout: layout });
@@ -77,9 +77,9 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
     const themeItems: CommandItem[] = (["LIGHT", "DARK", "SYSTEM"] as const).map((themeMode) => ({
       id: `theme-${themeMode}`,
-      category: t.shell.themeLabel,
-      label: `${t.shell.themeLabel}: ${t.shell.themeOptions[themeMode]}`,
-      keywords: `theme appearance ${themeMode} ${t.shell.themeOptions[themeMode]}`,
+      category: t("shell.themeLabel"),
+      label: `${t("shell.themeLabel")}: ${t(`shell.themeOptions.${themeMode}`)}`,
+      keywords: `theme appearance ${themeMode} ${t(`shell.themeOptions.${themeMode}`)}`,
       icon: "theme",
       run: async () => {
         await updatePreferences({ themeMode });
@@ -90,7 +90,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
     const localeItems: CommandItem[] = [
       {
         id: "locale-EN",
-        category: t.shell.localeLabel,
+        category: t("shell.localeLabel"),
         label: "Language: English (EN)",
         keywords: "language locale english en",
         icon: "locale",
@@ -101,7 +101,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       },
       {
         id: "locale-MY",
-        category: t.shell.localeLabel,
+        category: t("shell.localeLabel"),
         label: "ဘာသာစကား: မြန်မာ (MY)",
         keywords: "language locale myanmar burmese my",
         icon: "locale",
@@ -114,8 +114,8 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
     const densityItems: CommandItem[] = (["COMFORTABLE", "COMPACT"] as const).map((density) => ({
       id: `density-${density}`,
-      category: t.settings.tableDensityLabel,
-      label: `${t.settings.tableDensityLabel}: ${t.settings.densityOptions[density]}`,
+      category: t("settings.tableDensityLabel"),
+      label: `${t("settings.tableDensityLabel")}: ${t(`settings.densityOptions.${density}`)}`,
       keywords: `density table ${density}`,
       icon: "layout",
       run: async () => {
@@ -175,7 +175,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           <div className="flex items-center gap-2">
             <Search className="h-4 w-4 text-[var(--accent-interactive)]" aria-hidden="true" />
             <h2 id={headingId} className="text-sm font-semibold text-[var(--text-primary)]">
-              {t.shell.commandPaletteTitle}
+              {t("shell.commandPaletteTitle")}
             </h2>
           </div>
           <Button
@@ -184,15 +184,15 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
             size="sm"
             onClick={() => dialogRef.current?.close("cancel")}
           >
-            {t.common.close}
+            {t("common.close")}
           </Button>
         </div>
 
         <SearchInput
           autoFocus
           data-testid="command-palette-input"
-          aria-label={t.shell.commandPaletteTitle}
-          placeholder={t.shell.commandPalettePlaceholder}
+          aria-label={t("shell.commandPaletteTitle")}
+          placeholder={t("shell.commandPalettePlaceholder")}
           value={query}
           onClear={() => {
             setQuery("");
@@ -224,7 +224,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         <div className="erp-surface-subtle max-h-72 overflow-y-auto divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)]">
           {filtered.length === 0 ? (
             <p className="p-3 text-center text-xs text-[var(--text-muted)]">
-              {t.shell.commandPaletteEmpty}
+              {t("shell.commandPaletteEmpty")}
             </p>
           ) : (
             filtered.map((item, idx) => {
@@ -253,7 +253,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           )}
         </div>
 
-        <p className="text-[11px] text-[var(--text-muted)]">{t.shell.commandPaletteHint}</p>
+        <p className="text-[11px] text-[var(--text-muted)]">{t("shell.commandPaletteHint")}</p>
       </div>
     </dialog>
   );

@@ -24,7 +24,6 @@ import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
@@ -50,9 +49,6 @@ export function CashSetupTab() {
   const { session, hasPermission } = useAuth();
   const { t, locale, localizeStatus } = useI18n();
   const { pushToast } = useToast();
-  const c = t.cash;
-  const cm = t.modules.cash;
-  const sm = cm.setup;
 
   const canManageCashSettings = hasPermission("cash.settings.manage");
   const canManageTerminals = hasPermission("pos.terminals.manage");
@@ -96,7 +92,7 @@ export function CashSetupTab() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cm.loadBranchesError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadBranches")));
       }
       return data.data;
     },
@@ -110,7 +106,7 @@ export function CashSetupTab() {
         params: { query: { includeInactive: true } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cm.openDialog.loadDrawersError));
+        throw new Error(extractApiErrorMessage(error, t("cash.openDialog.loadDrawersError")));
       }
       return data;
     },
@@ -124,7 +120,7 @@ export function CashSetupTab() {
         params: { query: { includeRevoked: true } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, sm.loadTerminalsError));
+        throw new Error(extractApiErrorMessage(error, t("cash.setup.loadTerminalsError")));
       }
       return data;
     },
@@ -147,15 +143,15 @@ export function CashSetupTab() {
   const createDrawerMutation = useMutation({
     mutationFn: async () => {
       if (!effectiveDrawerBranchId) {
-        throw new Error(cm.openDialog.branchRequiredError);
+        throw new Error(t("cash.openDialog.branchRequiredError"));
       }
       const parsedFloat = parseSimpleCashInput(
         drawerDefaultFloat || "0",
         currencyScale,
-        c.defaultOpeningFloatLabel,
+        t("cash.defaultOpeningFloatLabel"),
       );
       if (!parsedFloat.valid || parsedFloat.normalized === null) {
-        throw new Error(parsedFloat.error ?? sm.invalidDefaultFloatError);
+        throw new Error(parsedFloat.error ?? t("cash.setup.invalidDefaultFloatError"));
       }
       const { data, error } = await apiClient.POST("/api/v1/cash/drawers", {
         body: {
@@ -166,7 +162,7 @@ export function CashSetupTab() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, sm.createDrawerError));
+        throw new Error(extractApiErrorMessage(error, t("cash.setup.createDrawerError")));
       }
       return data;
     },
@@ -176,13 +172,13 @@ export function CashSetupTab() {
       setDrawerDefaultFloat("0");
       setDrawerError(null);
       pushToast({
-        title: formatMessage(sm.toastCreatedDrawer, { code: created.code }),
+        title: t("cash.setup.toastCreatedDrawer", { code: created.code }),
         variant: "success",
       });
       void queryClient.invalidateQueries({ queryKey: ["cash-drawers"] });
     },
     onError: (err) => {
-      setDrawerError(err instanceof Error ? err.message : sm.createDrawerError);
+      setDrawerError(err instanceof Error ? err.message : t("cash.setup.createDrawerError"));
     },
   });
 
@@ -191,17 +187,17 @@ export function CashSetupTab() {
       const parsed = parseSimpleCashInput(
         input.defaultOpeningFloat,
         currencyScale,
-        c.defaultOpeningFloatLabel,
+        t("cash.defaultOpeningFloatLabel"),
       );
       if (!parsed.valid || parsed.normalized === null) {
-        throw new Error(parsed.error ?? sm.invalidDefaultFloatError);
+        throw new Error(parsed.error ?? t("cash.setup.invalidDefaultFloatError"));
       }
       const { data, error } = await apiClient.PATCH("/api/v1/cash/drawers/{id}", {
         params: { path: { id: input.id } },
         body: { defaultOpeningFloat: parsed.normalized },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, sm.updateDrawerFloatError));
+        throw new Error(extractApiErrorMessage(error, t("cash.setup.updateDrawerFloatError")));
       }
       return data;
     },
@@ -213,14 +209,14 @@ export function CashSetupTab() {
         return next;
       });
       pushToast({
-        title: formatMessage(sm.toastUpdatedDrawerFloat, { code: updated.code }),
+        title: t("cash.setup.toastUpdatedDrawerFloat", { code: updated.code }),
         variant: "success",
       });
       void queryClient.invalidateQueries({ queryKey: ["cash-drawers"] });
       void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
     },
     onError: (err) => {
-      setDrawerError(err instanceof Error ? err.message : sm.updateDrawerFloatError);
+      setDrawerError(err instanceof Error ? err.message : t("cash.setup.updateDrawerFloatError"));
     },
   });
 
@@ -231,7 +227,7 @@ export function CashSetupTab() {
         body: { isActive: input.isActive },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, sm.updateDrawerError));
+        throw new Error(extractApiErrorMessage(error, t("cash.setup.updateDrawerError")));
       }
       return data;
     },
@@ -240,14 +236,14 @@ export function CashSetupTab() {
       void queryClient.invalidateQueries({ queryKey: ["cash-drawers"] });
     },
     onError: (err) => {
-      setDrawerError(err instanceof Error ? err.message : sm.updateDrawerError);
+      setDrawerError(err instanceof Error ? err.message : t("cash.setup.updateDrawerError"));
     },
   });
 
   const registerTerminalMutation = useMutation({
     mutationFn: async () => {
       if (!effectiveTermBranchId || !effectiveTermDrawerId) {
-        throw new Error(sm.selectBranchDrawerError);
+        throw new Error(t("cash.setup.selectBranchDrawerError"));
       }
       const { data, error } = await apiClient.POST("/api/v1/pos/terminals", {
         body: {
@@ -257,7 +253,7 @@ export function CashSetupTab() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, sm.registerTerminalError));
+        throw new Error(extractApiErrorMessage(error, t("cash.setup.registerTerminalError")));
       }
       return data;
     },
@@ -267,27 +263,27 @@ export function CashSetupTab() {
       setCopiedToken(false);
       setIssuedCredential(res);
       pushToast({
-        title: formatMessage(sm.toastRegisteredTerminal, { name: res.terminal.name }),
+        title: t("cash.setup.toastRegisteredTerminal", { name: res.terminal.name }),
         variant: "success",
       });
       void queryClient.invalidateQueries({ queryKey: ["pos-terminals"] });
     },
     onError: (err) => {
-      setTermError(err instanceof Error ? err.message : sm.registerTerminalError);
+      setTermError(err instanceof Error ? err.message : t("cash.setup.registerTerminalError"));
     },
   });
 
   const revokeTerminalMutation = useMutation({
     mutationFn: async () => {
       if (!revokeTarget) {
-        throw new Error(sm.noTerminalSelectedError);
+        throw new Error(t("cash.setup.noTerminalSelectedError"));
       }
       const { data, error } = await apiClient.POST("/api/v1/pos/terminals/{id}/revoke", {
         params: { path: { id: revokeTarget.id } },
         body: { reason: revokeReason.trim() },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, sm.revokeTerminalError));
+        throw new Error(extractApiErrorMessage(error, t("cash.setup.revokeTerminalError")));
       }
       return data;
     },
@@ -299,13 +295,13 @@ export function CashSetupTab() {
       setRevokeReason("");
       setRevokeError(null);
       pushToast({
-        title: formatMessage(sm.toastRevokedTerminal, { name: revoked.name }),
+        title: t("cash.setup.toastRevokedTerminal", { name: revoked.name }),
         variant: "info",
       });
       void queryClient.invalidateQueries({ queryKey: ["pos-terminals"] });
     },
     onError: (err) => {
-      setRevokeError(err instanceof Error ? err.message : sm.revokeTerminalError);
+      setRevokeError(err instanceof Error ? err.message : t("cash.setup.revokeTerminalError"));
     },
   });
 
@@ -328,13 +324,13 @@ export function CashSetupTab() {
           {/* Cash Drawers Card */}
           <Card className="lg:col-span-12">
             <CardHeader>
-              <CardTitle className="text-base">{sm.drawersCardTitle}</CardTitle>
-              <CardDescription>{formatMessage(sm.drawersCardDesc, { currency })}</CardDescription>
+              <CardTitle className="text-base">{t("cash.setup.drawersCardTitle")}</CardTitle>
+              <CardDescription>{t("cash.setup.drawersCardDesc", { currency })}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {drawerError ? (
                 <Alert variant="destructive" role="alert">
-                  <AlertTitle>{sm.drawerErrorTitle}</AlertTitle>
+                  <AlertTitle>{t("cash.setup.drawerErrorTitle")}</AlertTitle>
                   <AlertDescription>{drawerError}</AlertDescription>
                 </Alert>
               ) : null}
@@ -343,7 +339,7 @@ export function CashSetupTab() {
                 {branches.length > 1 ? (
                   <div className="sm:col-span-3">
                     <Label htmlFor="new-drawer-branch" className="text-[11px]">
-                      {cm.branchFilterLabel}
+                      {t("table.branch")}
                     </Label>
                     <Select
                       id="new-drawer-branch"
@@ -360,13 +356,13 @@ export function CashSetupTab() {
                 ) : null}
                 <div className={branches.length > 1 ? "sm:col-span-2" : "sm:col-span-3"}>
                   <Label htmlFor="new-drawer-code" className="text-[11px]">
-                    {sm.codeLabel}
+                    {t("table.code")}
                   </Label>
                   <Input
                     id="new-drawer-code"
                     value={drawerCode}
                     onChange={(event) => setDrawerCode(event.target.value)}
-                    placeholder={sm.codePlaceholder}
+                    placeholder={t("cash.setup.codePlaceholder")}
                     minLength={2}
                     maxLength={32}
                     className="font-mono uppercase"
@@ -375,13 +371,13 @@ export function CashSetupTab() {
                 </div>
                 <div className={branches.length > 1 ? "sm:col-span-4" : "sm:col-span-5"}>
                   <Label htmlFor="new-drawer-name" className="text-[11px]">
-                    {sm.drawerNameLabel}
+                    {t("cash.setup.drawerNameLabel")}
                   </Label>
                   <Input
                     id="new-drawer-name"
                     value={drawerName}
                     onChange={(event) => setDrawerName(event.target.value)}
-                    placeholder={sm.drawerNamePlaceholder}
+                    placeholder={t("cash.setup.drawerNamePlaceholder")}
                     minLength={2}
                     maxLength={120}
                     required
@@ -389,28 +385,30 @@ export function CashSetupTab() {
                 </div>
                 <div className={branches.length > 1 ? "sm:col-span-3" : "sm:col-span-4"}>
                   <Label htmlFor="new-drawer-default-float" className="text-[11px]">
-                    {c.defaultOpeningFloatLabel} ({currency})
+                    {t("cash.defaultOpeningFloatLabel")} ({currency})
                   </Label>
                   <Input
                     id="new-drawer-default-float"
                     inputMode="decimal"
                     value={drawerDefaultFloat}
                     onChange={(event) => setDrawerDefaultFloat(event.target.value)}
-                    placeholder={sm.defaultFloatPlaceholder}
+                    placeholder={t("common.amountExamplePlaceholder")}
                     className="font-mono tabular-nums"
                   />
                 </div>
                 <div className="flex items-end sm:col-span-12">
                   <Button type="submit" size="sm" disabled={createDrawerMutation.isPending}>
-                    {createDrawerMutation.isPending ? sm.creatingButton : sm.createDrawerButton}
+                    {createDrawerMutation.isPending
+                      ? t("actions.creating")
+                      : t("cash.setup.createDrawerButton")}
                   </Button>
                 </div>
               </form>
 
               {drawersQuery.isLoading ? (
-                <TableSkeleton rows={3} columns={4} label={t.actions.loading} />
+                <TableSkeleton rows={3} columns={4} label={t("actions.loading")} />
               ) : allDrawers.length === 0 ? (
-                <EmptyState title={t.emptyStates.noRecords} />
+                <EmptyState title={t("emptyStates.noRecords")} />
               ) : (
                 <div className="divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)] border border-[var(--border-subtle)]">
                   {allDrawers.map((drawer) => {
@@ -429,8 +427,8 @@ export function CashSetupTab() {
                             <span className="font-mono">{drawer.code}</span> — {drawer.name}
                           </p>
                           <p className="text-[11px] text-[var(--text-muted)]">
-                            {drawer.branchCode} · {drawer.branchName} · {c.defaultOpeningFloatLabel}
-                            :{" "}
+                            {drawer.branchCode} · {drawer.branchName} ·{" "}
+                            {t("cash.defaultOpeningFloatLabel")}:{" "}
                             <span className="font-mono tabular-nums">
                               {formatMoneyDisplay(
                                 drawer.defaultOpeningFloat,
@@ -443,7 +441,7 @@ export function CashSetupTab() {
                         <div className="flex flex-wrap items-center gap-2">
                           <div className="flex items-center gap-1.5">
                             <Label htmlFor={`drawer-float-${drawer.id}`} className="sr-only">
-                              {c.defaultOpeningFloatLabel}
+                              {t("cash.defaultOpeningFloatLabel")}
                             </Label>
                             <Input
                               id={`drawer-float-${drawer.id}`}
@@ -470,13 +468,13 @@ export function CashSetupTab() {
                                   })
                                 }
                               >
-                                {t.actions.save}
+                                {t("actions.save")}
                               </Button>
                             ) : null}
                           </div>
                           <StatusBadge
                             status={drawer.isActive ? "ACTIVE" : "INACTIVE"}
-                            label={drawer.isActive ? t.common.active : t.common.inactive}
+                            label={drawer.isActive ? t("status.ACTIVE") : t("status.INACTIVE")}
                           />
                           <Button
                             type="button"
@@ -490,7 +488,7 @@ export function CashSetupTab() {
                               })
                             }
                           >
-                            {drawer.isActive ? sm.deactivateButton : sm.activateButton}
+                            {drawer.isActive ? t("actions.deactivate") : t("actions.activate")}
                           </Button>
                         </div>
                       </div>
@@ -509,9 +507,9 @@ export function CashSetupTab() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Tablet className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
-              <span>{sm.terminalsCardTitle}</span>
+              <span>{t("cash.setup.terminalsCardTitle")}</span>
             </CardTitle>
-            <CardDescription>{sm.terminalsCardDesc}</CardDescription>
+            <CardDescription>{t("cash.setup.terminalsCardDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {/* Local browser binding banner */}
@@ -519,15 +517,15 @@ export function CashSetupTab() {
               <div>
                 <p className="font-semibold text-[var(--text-primary)]">
                   {boundTerminal
-                    ? formatMessage(sm.browserBoundPrefix, {
+                    ? t("cash.setup.browserBoundPrefix", {
                         terminalName: boundTerminal.terminalName,
                         domainCode: boundTerminal.domainCode,
                       })
-                    : sm.browserNotBound}
+                    : t("cash.setup.browserNotBound")}
                 </p>
                 {boundTerminal ? (
                   <p className="text-[11px] text-[var(--text-muted)]">
-                    {formatMessage(sm.boundTerminalMeta, {
+                    {t("cash.setup.boundTerminalMeta", {
                       drawerName: boundTerminal.cashDrawerName,
                     })}{" "}
                     <span className="font-mono">{boundTerminal.terminalId}</span>
@@ -541,7 +539,7 @@ export function CashSetupTab() {
                       href="/counter"
                       className="inline-flex h-8 items-center rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]"
                     >
-                      {t.counter.lockScreenLink}
+                      {t("counter.lockScreenLink")}
                     </Link>
                     <Button
                       type="button"
@@ -550,7 +548,7 @@ export function CashSetupTab() {
                       onClick={() => clearBoundTerminal()}
                       className="text-[var(--status-danger-fg)]"
                     >
-                      {t.counter.unbindButton}
+                      {t("actions.unbindTablet")}
                     </Button>
                   </>
                 ) : null}
@@ -560,14 +558,14 @@ export function CashSetupTab() {
             {posPinActive ? (
               <Alert>
                 <Lock className="size-4" aria-hidden="true" />
-                <AlertTitle>{t.counter.posPinBadge}</AlertTitle>
-                <AlertDescription>{c.passwordSessionRequiredBanner}</AlertDescription>
+                <AlertTitle>{t("status.POS_PIN")}</AlertTitle>
+                <AlertDescription>{t("cash.passwordSessionRequiredBanner")}</AlertDescription>
               </Alert>
             ) : (
               <>
                 {termError ? (
                   <Alert variant="destructive" role="alert">
-                    <AlertTitle>{sm.terminalErrorTitle}</AlertTitle>
+                    <AlertTitle>{t("cash.setup.terminalErrorTitle")}</AlertTitle>
                     <AlertDescription>{termError}</AlertDescription>
                   </Alert>
                 ) : null}
@@ -578,13 +576,13 @@ export function CashSetupTab() {
                 >
                   <div className={branches.length > 1 ? "sm:col-span-4" : "sm:col-span-5"}>
                     <Label htmlFor="term-name" className="text-xs">
-                      {sm.terminalNameLabel}
+                      {t("cash.setup.terminalNameLabel")}
                     </Label>
                     <Input
                       id="term-name"
                       value={termName}
                       onChange={(event) => setTermName(event.target.value)}
-                      placeholder={sm.terminalNamePlaceholder}
+                      placeholder={t("cash.setup.terminalNamePlaceholder")}
                       minLength={2}
                       maxLength={120}
                       required
@@ -593,7 +591,7 @@ export function CashSetupTab() {
                   {branches.length > 1 ? (
                     <div className="sm:col-span-3">
                       <Label htmlFor="term-branch" className="text-xs">
-                        {cm.branchFilterLabel}
+                        {t("table.branch")}
                       </Label>
                       <Select
                         id="term-branch"
@@ -610,7 +608,7 @@ export function CashSetupTab() {
                   ) : null}
                   <div className={branches.length > 1 ? "sm:col-span-3" : "sm:col-span-4"}>
                     <Label htmlFor="term-drawer" className="text-xs">
-                      {cm.openDialog.cashDrawerLabel}
+                      {t("cash.openDialog.cashDrawerLabel")}
                     </Label>
                     <Select
                       id="term-drawer"
@@ -633,35 +631,35 @@ export function CashSetupTab() {
                       className="w-full"
                     >
                       {registerTerminalMutation.isPending
-                        ? sm.registeringButton
-                        : sm.registerButton}
+                        ? t("cash.setup.registeringButton")
+                        : t("cash.setup.registerButton")}
                     </Button>
                   </div>
                   {!drawersQuery.isLoading && activeDrawersForTermBranch.length === 0 ? (
                     <p className="text-xs text-[var(--status-warning-fg)] sm:col-span-12">
-                      {sm.noDrawerForBranchWarning}
+                      {t("cash.setup.noDrawerForBranchWarning")}
                     </p>
                   ) : null}
                 </form>
 
                 {terminalsQuery.isLoading ? (
-                  <TableSkeleton rows={3} columns={5} label={t.actions.loading} />
+                  <TableSkeleton rows={3} columns={5} label={t("actions.loading")} />
                 ) : (terminalsQuery.data ?? []).length === 0 ? (
-                  <EmptyState title={t.emptyStates.noRecords} />
+                  <EmptyState title={t("emptyStates.noRecords")} />
                 ) : (
                   <>
                     <h3 id="pos-terminals-heading" className="sr-only">
-                      {sm.registeredTerminalsHeading}
+                      {t("cash.setup.registeredTerminalsHeading")}
                     </h3>
                     <ResponsiveTableWrapper headingId="pos-terminals-heading" mode="scroll">
                       <table className="responsive-table">
                         <thead>
                           <tr>
-                            <th>{sm.colTerminal}</th>
-                            <th>{cm.colDrawer}</th>
-                            <th>{t.table.status}</th>
-                            <th>{sm.colLastSeen}</th>
-                            <th className="w-8" aria-label={t.actions.viewDetails} />
+                            <th>{t("cash.setup.colTerminal")}</th>
+                            <th>{t("table.drawer")}</th>
+                            <th>{t("table.status")}</th>
+                            <th>{t("cash.setup.colLastSeen")}</th>
+                            <th className="w-8" aria-label={t("actions.viewDetails")} />
                           </tr>
                         </thead>
                         <tbody>
@@ -676,7 +674,7 @@ export function CashSetupTab() {
                                 }
                               }}
                             >
-                              <td data-label={sm.colTerminal}>
+                              <td data-label={t("cash.setup.colTerminal")}>
                                 <div className="font-semibold text-[var(--text-primary)]">
                                   {term.name}
                                 </div>
@@ -684,27 +682,27 @@ export function CashSetupTab() {
                                   {term.id}
                                 </div>
                               </td>
-                              <td data-label={cm.colDrawer} className="text-xs">
+                              <td data-label={t("table.drawer")} className="text-xs">
                                 {term.cashDrawerCode} — {term.cashDrawerName}
                               </td>
-                              <td data-label={t.table.status}>
+                              <td data-label={t("table.status")}>
                                 <StatusBadge
                                   status={term.isActive ? "ACTIVE" : "REVOKED"}
                                   label={localizeStatus(term.isActive ? "ACTIVE" : "REVOKED")}
                                 />
                               </td>
                               <td
-                                data-label={sm.colLastSeen}
+                                data-label={t("cash.setup.colLastSeen")}
                                 className="text-xs text-[var(--text-secondary)]"
                               >
                                 {term.lastSeenAt
                                   ? formatDisplayDateTime(term.lastSeenAt, locale)
-                                  : sm.neverSeen}
+                                  : t("cash.setup.neverSeen")}
                               </td>
                               <RowChevronCell
-                                label={`${t.actions.viewDetails}: ${term.name}`}
+                                label={`${t("actions.viewDetails")}: ${term.name}`}
                                 onOpen={() => setSelectedTerminalId(term.id)}
-                                dataLabel={t.actions.viewDetails}
+                                dataLabel={t("actions.viewDetails")}
                               />
                             </tr>
                           ))}
@@ -725,23 +723,29 @@ export function CashSetupTab() {
         onClose={() => setIssuedCredential(null)}
         closeOnBackdropClick={false}
         maxWidthClassName="max-w-lg"
-        title={sm.tokenModalTitle}
-        description={sm.tokenModalDesc}
+        title={t("cash.setup.tokenModalTitle")}
+        description={t("cash.setup.tokenModalDesc")}
         testId="terminal-registered-token-modal"
       >
         {issuedCredential ? (
           <div className="space-y-3 text-xs">
             <div className="erp-surface-subtle space-y-2 rounded-[var(--radius-md)] p-3">
               <div>
-                <p className="text-[11px] text-[var(--text-muted)]">{sm.domainCodeLabel}</p>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  {t("cash.setup.domainCodeLabel")}
+                </p>
                 <p className="font-mono font-semibold">{issuedCredential.domainCode}</p>
               </div>
               <div>
-                <p className="text-[11px] text-[var(--text-muted)]">{sm.terminalIdLabel}</p>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  {t("cash.setup.terminalIdLabel")}
+                </p>
                 <p className="font-mono break-all">{issuedCredential.terminal.id}</p>
               </div>
               <div>
-                <p className="text-[11px] text-[var(--text-muted)]">{sm.deviceTokenOneTimeLabel}</p>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  {t("cash.setup.deviceTokenOneTimeLabel")}
+                </p>
                 <div className="mt-1 flex items-center gap-2">
                   <code className="flex-1 rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 font-mono break-all">
                     {issuedCredential.deviceToken}
@@ -767,7 +771,7 @@ export function CashSetupTab() {
 
             <div className="flex flex-wrap justify-end gap-2 pt-1">
               <Button type="button" variant="outline" onClick={() => setIssuedCredential(null)}>
-                {t.common.close}
+                {t("common.close")}
               </Button>
               <Button
                 type="button"
@@ -786,14 +790,14 @@ export function CashSetupTab() {
                   });
                   setIssuedCredential(null);
                   pushToast({
-                    title: formatMessage(sm.toastTabletBound, {
+                    title: t("cash.setup.toastTabletBound", {
                       name: issuedCredential.terminal.name,
                     }),
                     variant: "success",
                   });
                 }}
               >
-                {sm.bindTabletButton}
+                {t("cash.setup.bindTabletButton")}
               </Button>
             </div>
           </div>
@@ -809,8 +813,8 @@ export function CashSetupTab() {
           <SlideOverDrawer
             open={Boolean(inspectedTerminal)}
             onClose={() => setSelectedTerminalId(null)}
-            title={inspectedTerminal ? inspectedTerminal.name : t.common.recordDetails}
-            description={sm.registeredTerminalsHeading}
+            title={inspectedTerminal ? inspectedTerminal.name : t("common.recordDetails")}
+            description={t("cash.setup.registeredTerminalsHeading")}
             testId="pos-terminal-detail-drawer"
             size="md"
             footer={
@@ -821,7 +825,7 @@ export function CashSetupTab() {
                   size="sm"
                   onClick={() => setSelectedTerminalId(null)}
                 >
-                  {t.common.close}
+                  {t("common.close")}
                 </Button>
               </div>
             }
@@ -829,9 +833,9 @@ export function CashSetupTab() {
             {inspectedTerminal ? (
               <div className="space-y-4">
                 <DetailSummaryGrid>
-                  <DetailField label={sm.colTerminal} value={inspectedTerminal.name} />
+                  <DetailField label={t("cash.setup.colTerminal")} value={inspectedTerminal.name} />
                   <DetailField
-                    label={t.table.status}
+                    label={t("table.status")}
                     value={
                       <StatusBadge
                         status={inspectedTerminal.isActive ? "ACTIVE" : "REVOKED"}
@@ -840,28 +844,28 @@ export function CashSetupTab() {
                     }
                   />
                   <DetailField
-                    label={sm.terminalIdLabel}
+                    label={t("cash.setup.terminalIdLabel")}
                     value={inspectedTerminal.id}
                     mono
                     fullWidth
                   />
                   <DetailField
-                    label={cm.colDrawer}
+                    label={t("table.drawer")}
                     value={`${inspectedTerminal.cashDrawerCode} — ${inspectedTerminal.cashDrawerName}`}
                     fullWidth
                   />
                   <DetailField
-                    label={sm.colLastSeen}
+                    label={t("cash.setup.colLastSeen")}
                     value={
                       inspectedTerminal.lastSeenAt
                         ? formatDisplayDateTime(inspectedTerminal.lastSeenAt, locale)
-                        : sm.neverSeen
+                        : t("cash.setup.neverSeen")
                     }
                   />
                 </DetailSummaryGrid>
 
                 {inspectedTerminal.isActive ? (
-                  <DetailActionSection title={t.common.availableActions}>
+                  <DetailActionSection title={t("table.actions")}>
                     <Button
                       type="button"
                       size="sm"
@@ -872,7 +876,7 @@ export function CashSetupTab() {
                         setRevokeReason("");
                       }}
                     >
-                      {sm.revokeButton}
+                      {t("cash.setup.revokeButton")}
                     </Button>
                   </DetailActionSection>
                 ) : null}
@@ -889,8 +893,8 @@ export function CashSetupTab() {
           setRevokeError(null);
         }}
         maxWidthClassName="max-w-md"
-        title={formatMessage(sm.revokeModalTitle, { name: revokeTarget?.name ?? "" })}
-        description={sm.revokeModalDesc}
+        title={t("cash.setup.revokeModalTitle", { name: revokeTarget?.name ?? "" })}
+        description={t("cash.setup.revokeModalDesc")}
         testId="terminal-revoke-modal"
       >
         <form
@@ -903,19 +907,19 @@ export function CashSetupTab() {
         >
           {revokeError ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>{sm.revokeFailedTitle}</AlertTitle>
+              <AlertTitle>{t("cash.setup.revokeFailedTitle")}</AlertTitle>
               <AlertDescription>{revokeError}</AlertDescription>
             </Alert>
           ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="revoke-terminal-reason">{sm.revokeReasonLabel}</Label>
+            <Label htmlFor="revoke-terminal-reason">{t("cash.setup.revokeReasonLabel")}</Label>
             <Input
               id="revoke-terminal-reason"
               value={revokeReason}
               minLength={3}
               maxLength={500}
               onChange={(event) => setRevokeReason(event.target.value)}
-              placeholder={sm.revokeReasonPlaceholder}
+              placeholder={t("cash.setup.revokeReasonPlaceholder")}
               required
             />
           </div>
@@ -928,10 +932,12 @@ export function CashSetupTab() {
                 setRevokeError(null);
               }}
             >
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button type="submit" variant="destructive" disabled={revokeTerminalMutation.isPending}>
-              {revokeTerminalMutation.isPending ? sm.revokingButton : sm.confirmRevokeButton}
+              {revokeTerminalMutation.isPending
+                ? t("cash.setup.revokingButton")
+                : t("cash.setup.confirmRevokeButton")}
             </Button>
           </div>
         </form>

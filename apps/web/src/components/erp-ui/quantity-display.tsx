@@ -63,10 +63,10 @@ export function QuantityDisplay({
       <span>{model.displayText}</span>
       <button
         type="button"
-        aria-label={`${t.common.inspectFullPrecision}: ${model.exactText}`}
+        aria-label={`${t("common.inspectFullPrecision")}: ${model.exactText}`}
         aria-expanded={open}
         aria-controls={open ? popoverId : undefined}
-        title={`${t.common.exactStoredValue}: ${model.exactText}`}
+        title={`${t("common.exactStoredValue")}: ${model.exactText}`}
         onClick={(event) => {
           event.stopPropagation();
           setOpen((prev) => !prev);
@@ -82,7 +82,7 @@ export function QuantityDisplay({
           onClick={(event) => event.stopPropagation()}
           className="absolute right-0 top-full z-30 mt-1 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-left text-[11px] font-medium whitespace-nowrap text-[var(--text-primary)] shadow-md"
         >
-          <span className="text-[var(--text-muted)]">{t.common.exactStoredValue}: </span>
+          <span className="text-[var(--text-muted)]">{t("common.exactStoredValue")}: </span>
           <span className="font-mono font-semibold tabular-nums">{model.exactText}</span>
         </span>
       ) : null}

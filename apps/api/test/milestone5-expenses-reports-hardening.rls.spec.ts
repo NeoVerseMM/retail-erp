@@ -1039,13 +1039,211 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
     expect(loyRep.body.summary.estimatedNetLiabilityAmount).toBe("750.00");
     expect(loyRep.body.summary.earnedInPeriod).toBe("100.0000");
 
-    // Branch-scoped user cannot query Branch A1 reports -> 403
+    // Seed dead-stock category/product + supplier payment for new Phase-2 reports
+    const deadCategoryId = (
+      await request(app.getHttpServer())
+        .post("/api/v1/categories")
+        .set("Authorization", `Bearer ${ownerAToken}`)
+        .send({ name: "Slow Moving Cables" })
+        .expect(201)
+    ).body.id as string;
+
+    const deadProductId = (
+      await request(app.getHttpServer())
+        .post("/api/v1/products")
+        .set("Authorization", `Bearer ${ownerAToken}`)
+        .send({
+          sku: "DEAD-M5-REP",
+          name: "Dead Stock Wire",
+          categoryId: deadCategoryId,
+          baseUnitId: pcsUnitId,
+          defaultSellingPrice: "800.00",
+          taxRate: "0.00",
+          reorderLevel: "1.0",
+        })
+        .expect(201)
+    ).body.id as string;
+
+    await request(app.getHttpServer())
+      .post("/api/v1/stock-adjustments")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchA1Id,
+        productId: deadProductId,
+        reasonCode: "OPENING",
+        quantityDelta: "5.0",
+        unitCost: "400.0000",
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/purchases/${poRes.body.id}/payments`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        paymentMethod: "BANK_TRANSFER",
+        amount: "4000",
+        referenceNo: "KBZ-M5-001",
+      })
+      .expect(201);
+
+    const todayYangon = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Yangon",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const reportRangeQuery = `fromDate=2026-11-01&toDate=${todayYangon}`;
+
+    // 7. Profit & Loss Report
+    const pnlRep = await request(app.getHttpServer())
+      .get(`/api/v1/reports/profit-loss?${reportRangeQuery}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(pnlRep.body.summary.grossSalesTotal).toBe("14800.00");
+    expect(pnlRep.body.summary.returnsTotal).toBe("2500.00");
+    expect(pnlRep.body.summary.netSalesTotal).toBe("12300.00");
+    expect(pnlRep.body.summary.netRevenueExTax).toBe("12300.00");
+    expect(pnlRep.body.summary.netCogs).toBe("5000.00");
+    expect(pnlRep.body.summary.grossProfit).toBe("7300.00");
+    expect(pnlRep.body.summary.operatingExpensesTotal).toBe("18000.00");
+    expect(pnlRep.body.summary.netOperatingProfit).toBe("-10700.00");
+    expect(pnlRep.body.monthlySeries.length).toBeGreaterThanOrEqual(1);
+    expect(pnlRep.body.expenseByCategory).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ categoryName: "Rent & Utilities", totalAmount: "15000.00" }),
+        expect.objectContaining({ categoryName: "Delivery & Courier", totalAmount: "3000.00" }),
+      ]),
+    );
+
+    const pnlBranch1Rep = await request(app.getHttpServer())
+      .get(`/api/v1/reports/profit-loss?branchId=${branchA1Id}&${reportRangeQuery}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(pnlBranch1Rep.body.summary.operatingExpensesTotal).toBe("15000.00");
+    expect(pnlBranch1Rep.body.summary.netOperatingProfit).toBe("-7700.00");
+
+    // 8. Purchases Summary Report
+    const purRep = await request(app.getHttpServer())
+      .get(`/api/v1/reports/purchases-summary?${reportRangeQuery}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(purRep.body.summary.purchaseCount).toBe(1);
+    expect(purRep.body.summary.receivedGrnCount).toBe(1);
+    expect(purRep.body.summary.purchaseReturnCount).toBe(0);
+    expect(purRep.body.summary.grossPurchasesTotal).toBe("10000.00");
+    expect(purRep.body.summary.receivedValueTotal).toBe("10000.00");
+    expect(purRep.body.summary.netPurchasesTotal).toBe("10000.00");
+    expect(purRep.body.summary.supplierPaymentsTotal).toBe("4000.00");
+    expect(purRep.body.summary.currentOutstandingAp).toBe("6000.00");
+    expect(purRep.body.bySupplier).toEqual([
+      expect.objectContaining({
+        supplierId,
+        netPurchasesTotal: "10000.00",
+        paidInPeriodTotal: "4000.00",
+        currentOutstandingAp: "6000.00",
+      }),
+    ]);
+    expect(purRep.body.topProducts[0]).toMatchObject({
+      productId: wireProductId,
+      quantityReceived: "10.0000",
+      totalSpend: "10000.00",
+    });
+    expect(purRep.body.paymentsByMethod).toEqual([
+      { paymentMethod: "BANK_TRANSFER", count: 1, totalAmount: "4000.00" },
+    ]);
+    expect(purRep.body.upcomingDues.summary.totalOutstanding).toBe("6000.00");
+
+    // 9. Cash Flow Report
+    const cfRep = await request(app.getHttpServer())
+      .get(`/api/v1/reports/cash-flow?${reportRangeQuery}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(cfRep.body.summary.customerCollectionsTotal).toBe("10000.00");
+    expect(cfRep.body.summary.otherCashInTotal).toBe("0.00");
+    expect(cfRep.body.summary.totalInflows).toBe("10000.00");
+    expect(cfRep.body.summary.expensesOutflow).toBe("18000.00");
+    expect(cfRep.body.summary.supplierPaymentsOutflow).toBe("4000.00");
+    expect(cfRep.body.summary.cashRefundsOutflow).toBe("0.00");
+    expect(cfRep.body.summary.totalOutflows).toBe("22000.00");
+    expect(cfRep.body.summary.netCashFlow).toBe("-12000.00");
+    expect(cfRep.body.summary.openSessionCount).toBe(1);
+    expect(cfRep.body.inflowsByMethod).toEqual([
+      { paymentMethod: "CASH", count: 1, totalAmount: "10000.00" },
+    ]);
+    expect(cfRep.body.sessions).toHaveLength(1);
+
+    // 10. Stock Movements Report
+    const smRep = await request(app.getHttpServer())
+      .get(`/api/v1/reports/stock-movements?${reportRangeQuery}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(smRep.body.summary.deadStockSkuCount).toBe(1);
+    expect(smRep.body.summary.deadStockWacValue).toBe("2000.00");
+    expect(smRep.body.deadStockItems).toEqual([
+      expect.objectContaining({
+        productId: deadProductId,
+        sku: "DEAD-M5-REP",
+        wacValue: "2000.00",
+        lastSoldAt: null,
+      }),
+    ]);
+
+    const smCatRep = await request(app.getHttpServer())
+      .get(`/api/v1/reports/stock-movements?categoryId=${deadCategoryId}&${reportRangeQuery}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(smCatRep.body.deadStockItems).toHaveLength(1);
+    expect(smCatRep.body.topMovedProducts).toEqual([
+      expect.objectContaining({
+        productId: deadProductId,
+        quantityIn: "5.0000",
+        quantityOut: "0.0000",
+        currentOnHand: "5.0000",
+      }),
+    ]);
+
+    // Branch-scoped user cannot query Branch A1 reports -> 403 on all reports
     await request(app.getHttpServer())
       .get(`/api/v1/reports/sales-summary?branchId=${branchA1Id}`)
       .set("Authorization", `Bearer ${branch2StaffAToken}`)
       .expect(403);
+    for (const ep of ["profit-loss", "purchases-summary", "cash-flow", "stock-movements"]) {
+      await request(app.getHttpServer())
+        .get(`/api/v1/reports/${ep}?branchId=${branchA1Id}&${reportRangeQuery}`)
+        .set("Authorization", `Bearer ${branch2StaffAToken}`)
+        .expect(403);
+    }
 
-    // Tenant B sees zero across all 6 reports
+    // Branch-scoped user on Branch A2 only sees Branch A2's 3,000 expense and zero Branch A1 activity
+    const branch2Pnl = await request(app.getHttpServer())
+      .get(`/api/v1/reports/profit-loss?${reportRangeQuery}`)
+      .set("Authorization", `Bearer ${branch2StaffAToken}`)
+      .expect(200);
+    expect(branch2Pnl.body.summary.netSalesTotal).toBe("0.00");
+    expect(branch2Pnl.body.summary.operatingExpensesTotal).toBe("3000.00");
+
+    const branch2Pur = await request(app.getHttpServer())
+      .get(`/api/v1/reports/purchases-summary?${reportRangeQuery}`)
+      .set("Authorization", `Bearer ${branch2StaffAToken}`)
+      .expect(200);
+    expect(branch2Pur.body.summary.purchaseCount).toBe(0);
+
+    const branch2Cf = await request(app.getHttpServer())
+      .get(`/api/v1/reports/cash-flow?${reportRangeQuery}`)
+      .set("Authorization", `Bearer ${branch2StaffAToken}`)
+      .expect(200);
+    expect(branch2Cf.body.summary.totalInflows).toBe("0.00");
+    expect(branch2Cf.body.summary.expensesOutflow).toBe("3000.00");
+
+    const branch2Sm = await request(app.getHttpServer())
+      .get(`/api/v1/reports/stock-movements?${reportRangeQuery}`)
+      .set("Authorization", `Bearer ${branch2StaffAToken}`)
+      .expect(200);
+    expect(branch2Sm.body.summary.totalMovements).toBe(0);
+
+    // Tenant B sees zero across all 10 reports
     const salesB = await request(app.getHttpServer())
       .get("/api/v1/reports/sales-summary")
       .set("Authorization", `Bearer ${ownerBToken}`)
@@ -1083,11 +1281,45 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .expect(200);
     expect(loyB.body.summary.totalAccounts).toBe(0);
 
-    // Customer Portal gets 403
+    const pnlB = await request(app.getHttpServer())
+      .get(`/api/v1/reports/profit-loss?${reportRangeQuery}`)
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .expect(200);
+    expect(pnlB.body.summary.netSalesTotal).toBe("0.00");
+    expect(pnlB.body.summary.operatingExpensesTotal).toBe("0.00");
+
+    const purB = await request(app.getHttpServer())
+      .get(`/api/v1/reports/purchases-summary?${reportRangeQuery}`)
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .expect(200);
+    expect(purB.body.summary.purchaseCount).toBe(0);
+    expect(purB.body.bySupplier).toHaveLength(0);
+
+    const cfB = await request(app.getHttpServer())
+      .get(`/api/v1/reports/cash-flow?${reportRangeQuery}`)
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .expect(200);
+    expect(cfB.body.summary.totalInflows).toBe("0.00");
+    expect(cfB.body.sessions).toHaveLength(0);
+
+    const smB = await request(app.getHttpServer())
+      .get(`/api/v1/reports/stock-movements?${reportRangeQuery}`)
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .expect(200);
+    expect(smB.body.summary.totalMovements).toBe(0);
+    expect(smB.body.deadStockItems).toHaveLength(0);
+
+    // Customer Portal gets 403 on all report endpoints
     await request(app.getHttpServer())
       .get("/api/v1/reports/sales-summary")
       .set("Authorization", `Bearer ${custA1PortalToken}`)
       .expect(403);
+    for (const ep of ["profit-loss", "purchases-summary", "cash-flow", "stock-movements"]) {
+      await request(app.getHttpServer())
+        .get(`/api/v1/reports/${ep}`)
+        .set("Authorization", `Bearer ${custA1PortalToken}`)
+        .expect(403);
+    }
   });
 
   it("4. Verifies NumberSequence OBD-10 configuration, platform-only metrics, and x-request-id correlation", async () => {

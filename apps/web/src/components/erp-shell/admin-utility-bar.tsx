@@ -89,7 +89,9 @@ export function AdminUtilityBar({
   const activeMembership = session.memberships.find(
     (membership) => membership.tenantId === tenant.id,
   );
-  const roleLabel = activeMembership?.isOwner ? t.profile.ownerRoleLabel : t.profile.staffRoleLabel;
+  const roleLabel = activeMembership?.isOwner
+    ? t("profile.ownerRoleLabel")
+    : t("profile.staffRoleLabel");
   const displayName = session.user.fullName.trim() || session.user.email;
   const { initials, isMyanmar } = getUserInitials(session.user.fullName, session.user.email);
 
@@ -98,8 +100,8 @@ export function AdminUtilityBar({
     readonly label: string;
     readonly icon: typeof PanelLeft;
   }> = [
-    { value: "DRAWER", label: t.shell.layoutOptions.DRAWER, icon: PanelLeft },
-    { value: "TOP_MENU", label: t.shell.layoutOptions.TOP_MENU, icon: Columns2 },
+    { value: "DRAWER", label: t("shell.layoutOptions.DRAWER"), icon: PanelLeft },
+    { value: "TOP_MENU", label: t("shell.layoutOptions.TOP_MENU"), icon: Columns2 },
   ];
 
   const themeOptions: ReadonlyArray<{
@@ -107,9 +109,9 @@ export function AdminUtilityBar({
     readonly label: string;
     readonly icon: typeof Sun;
   }> = [
-    { value: "LIGHT", label: t.shell.themeOptions.LIGHT, icon: Sun },
-    { value: "DARK", label: t.shell.themeOptions.DARK, icon: Moon },
-    { value: "SYSTEM", label: t.shell.themeOptions.SYSTEM, icon: Monitor },
+    { value: "LIGHT", label: t("shell.themeOptions.LIGHT"), icon: Sun },
+    { value: "DARK", label: t("shell.themeOptions.DARK"), icon: Moon },
+    { value: "SYSTEM", label: t("shell.themeOptions.SYSTEM"), icon: Monitor },
   ];
 
   const isDrawer = preferences.navigationLayout === "DRAWER";
@@ -180,7 +182,7 @@ export function AdminUtilityBar({
                 size="icon"
                 data-testid="mobile-nav-trigger"
                 onClick={onOpenMobileDrawer}
-                aria-label={t.shell.openNavMenu}
+                aria-label={t("shell.openNavMenu")}
                 className="size-7 shrink-0 lg:hidden"
               >
                 <Menu className="size-4" aria-hidden="true" />
@@ -197,10 +199,14 @@ export function AdminUtilityBar({
                   void updatePreferences({ sidebarCollapsed: !preferences.sidebarCollapsed })
                 }
                 aria-label={
-                  preferences.sidebarCollapsed ? t.shell.expandSidebar : t.shell.collapseSidebar
+                  preferences.sidebarCollapsed
+                    ? t("shell.expandSidebar")
+                    : t("shell.collapseSidebar")
                 }
                 title={
-                  preferences.sidebarCollapsed ? t.shell.expandSidebar : t.shell.collapseSidebar
+                  preferences.sidebarCollapsed
+                    ? t("shell.expandSidebar")
+                    : t("shell.collapseSidebar")
                 }
                 className="hidden size-7 shrink-0 lg:inline-flex"
               >
@@ -215,16 +221,16 @@ export function AdminUtilityBar({
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden sm:gap-2">
               <h1
                 data-testid="header-page-title"
-                className="min-w-0 truncate text-sm font-semibold tracking-[-0.2px] text-[var(--text-primary)] sm:text-[15px]"
+                className="min-w-0 truncate text-[13.5px] font-semibold tracking-[-0.2px] text-[var(--text-primary)] sm:text-[15px]"
               >
-                {t.pages[activeModuleKey].title}
+                {t(`pages.${activeModuleKey}.title`)}
               </h1>
               {posPinActive ? (
                 <span
                   data-testid="header-pos-pin-badge"
                   className="shrink-0 rounded-[var(--radius-pill)] border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--status-info-fg)]"
                 >
-                  {t.counter.posPinBadge}
+                  {t("status.POS_PIN")}
                 </span>
               ) : null}
               <div
@@ -256,7 +262,7 @@ export function AdminUtilityBar({
                 className="min-h-7 gap-1.5 px-2.5 text-xs"
               >
                 <ArrowLeftRight className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">{t.counter.switchStaffButton}</span>
+                <span className="hidden sm:inline">{t("counter.switchStaffButton")}</span>
               </Button>
             ) : null}
             <Button
@@ -265,12 +271,12 @@ export function AdminUtilityBar({
               size="sm"
               data-testid="command-palette-trigger"
               onClick={onOpenCommandPalette}
-              aria-label={t.shell.commandPaletteTitle}
-              title={t.shell.commandPaletteTitle}
+              aria-label={t("shell.commandPaletteTitle")}
+              title={t("shell.commandPaletteTitle")}
               className="size-7 shrink-0 px-0 text-xs leading-snug 2xl:size-auto 2xl:min-h-7 2xl:gap-1.5 2xl:px-2.5"
             >
               <Search className="size-3.5 shrink-0" aria-hidden="true" />
-              <span className="hidden 2xl:inline">{t.shell.commandPaletteButton}</span>
+              <span className="hidden 2xl:inline">{t("shell.commandPaletteButton")}</span>
               <kbd className="erp-surface-subtle hidden rounded-[var(--radius-xs)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)] 2xl:inline">
                 ⌘K
               </kbd>
@@ -284,8 +290,8 @@ export function AdminUtilityBar({
                 style={triggerStyle}
                 onClick={syncUserPopoverFallback}
                 data-testid="header-user-menu-trigger"
-                aria-label={`${displayName} — ${t.shell.userMenuLabel}`}
-                title={`${displayName} (${t.shell.userMenuLabel})`}
+                aria-label={`${displayName} — ${t("shell.userMenuLabel")}`}
+                title={`${displayName} (${t("shell.userMenuLabel")})`}
                 className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] transition-colors hover:bg-[var(--accent-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] sm:size-7.5"
               >
                 <span
@@ -334,7 +340,7 @@ export function AdminUtilityBar({
                         className="size-3.5 shrink-0 text-[var(--text-muted)]"
                         aria-hidden="true"
                       />
-                      <span className="truncate">{t.shell.myProfileLinkLabel}</span>
+                      <span className="truncate">{t("nav.profile")}</span>
                     </span>
                     <ChevronRight
                       className="size-3.5 shrink-0 text-[var(--text-muted)]"
@@ -347,12 +353,12 @@ export function AdminUtilityBar({
                 <div className="space-y-1.5 border-t border-[var(--border-subtle)] px-2 py-1.5">
                   <div className="space-y-1">
                     <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                      {t.shell.layoutLabel}
+                      {t("shell.layoutLabel")}
                     </p>
                     <div
                       className="grid grid-cols-2 gap-0.5 rounded-[var(--radius-control-web)] bg-[var(--bg-surface-muted)] p-0.5"
                       role="group"
-                      aria-label={t.shell.layoutLabel}
+                      aria-label={t("shell.layoutLabel")}
                     >
                       {layoutOptions.map((opt) => {
                         const Icon = opt.icon;
@@ -389,12 +395,12 @@ export function AdminUtilityBar({
 
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-medium text-[var(--text-muted)]">
-                      {t.shell.themeLabel}
+                      {t("shell.themeLabel")}
                     </span>
                     <div
                       className="inline-flex items-center gap-0.5 rounded-[var(--radius-control-web)] bg-[var(--bg-surface-muted)] p-0.5"
                       role="group"
-                      aria-label={t.shell.themeLabel}
+                      aria-label={t("shell.themeLabel")}
                     >
                       {themeOptions.map((opt) => {
                         const Icon = opt.icon;
@@ -424,12 +430,12 @@ export function AdminUtilityBar({
 
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-medium text-[var(--text-muted)]">
-                      {t.shell.localeLabel}
+                      {t("shell.localeLabel")}
                     </span>
                     <div
                       className="inline-flex items-center gap-0.5 rounded-[var(--radius-control-web)] bg-[var(--bg-surface-muted)] p-0.5"
                       role="group"
-                      aria-label={t.shell.localeLabel}
+                      aria-label={t("shell.localeLabel")}
                     >
                       <button
                         type="button"
@@ -477,7 +483,7 @@ export function AdminUtilityBar({
                       className="flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-start text-xs font-medium text-[var(--accent-interactive)] transition-colors hover:bg-[var(--accent-soft-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                     >
                       <ArrowLeftRight className="size-3.5 shrink-0" aria-hidden="true" />
-                      <span>{t.counter.switchStaffButton}</span>
+                      <span>{t("counter.switchStaffButton")}</span>
                     </button>
                   ) : null}
                   <button
@@ -490,7 +496,7 @@ export function AdminUtilityBar({
                     className="flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-start text-xs font-medium text-[var(--status-danger-fg)] transition-colors hover:bg-[var(--status-danger-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                   >
                     <LogOut className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span>{t.common.signOut}</span>
+                    <span>{t("common.signOut")}</span>
                   </button>
                 </div>
               </div>
@@ -509,8 +515,8 @@ export function AdminUtilityBar({
         closeOnBackdropClick={!isSigningOut}
         maxWidthClassName="max-w-md"
         testId="sign-out-confirm-dialog"
-        title={t.shell.signOutConfirmTitle}
-        description={t.shell.signOutConfirmDesc}
+        title={t("shell.signOutConfirmTitle")}
+        description={t("shell.signOutConfirmDesc")}
       >
         <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
           <Button
@@ -524,7 +530,7 @@ export function AdminUtilityBar({
             disabled={isSigningOut}
             onClick={() => setSignOutDialogOpen(false)}
           >
-            {t.common.cancel}
+            {t("common.cancel")}
           </Button>
           <Button
             type="button"
@@ -533,7 +539,7 @@ export function AdminUtilityBar({
             disabled={isSigningOut}
             onClick={() => void handleConfirmSignOut()}
           >
-            {isSigningOut ? t.shell.signingOut : t.common.signOut}
+            {isSigningOut ? t("shell.signingOut") : t("common.signOut")}
           </Button>
         </div>
       </ModalDialog>

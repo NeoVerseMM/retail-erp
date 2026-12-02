@@ -3,7 +3,8 @@
 import type { components } from "@retail-erp/api-client";
 import { toDecimal } from "@retail-erp/shared-utils";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { Download, Printer } from "lucide-react";
+import { useEffect, useState } from "react";
 import {
   MetricStrip,
   PageHeader,
@@ -25,9 +26,14 @@ import { Label } from "@/components/ui/label";
 import { SearchInput } from "@/components/ui/search-input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
-import { formatMessage } from "@/i18n/helpers";
+import { type CsvCellValue, downloadCsv } from "@/features/reports/report-export";
+import {
+  CashFlowTab,
+  ProfitLossTab,
+  PurchasesReportTab,
+  StockMovementsTab,
+} from "@/features/reports/report-tabs";
 import { useI18n } from "@/i18n/i18n-provider";
-import type { ReportsMessages } from "@/i18n/modules/reports";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
 import { formatDisplayDate } from "@/lib/date-format";
@@ -36,8 +42,31 @@ import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 
 type AgingBucketsDto = components["schemas"]["AgingBucketsDto"];
-type ReportTabId = "sales" | "inventory" | "ar" | "ap" | "expenses" | "loyalty";
-type ReportRangePreset = "7D" | "MTD" | "30D";
+type ReportTabId =
+  | "sales"
+  | "pnl"
+  | "purchases"
+  | "cashflow"
+  | "inventory"
+  | "movements"
+  | "ar"
+  | "ap"
+  | "expenses"
+  | "loyalty";
+type ReportRangePreset = "Today" | "7D" | "MTD" | "30D" | "90D";
+
+const VALID_REPORT_TABS: ReadonlySet<ReportTabId> = new Set([
+  "sales",
+  "pnl",
+  "purchases",
+  "cashflow",
+  "inventory",
+  "movements",
+  "ar",
+  "ap",
+  "expenses",
+  "loyalty",
+]);
 
 function formatDateYmd(date: Date): string {
   const y = date.getFullYear();
@@ -59,10 +88,13 @@ function resolveRangePreset(preset: ReportRangePreset): {
 } {
   const now = new Date();
   const to = formatDateYmd(now);
+  if (preset === "Today") {
+    return { from: to, to };
+  }
   if (preset === "MTD") {
     return defaultMonthRange();
   }
-  const days = preset === "7D" ? 6 : 29;
+  const days = preset === "7D" ? 6 : preset === "30D" ? 29 : 89;
   const start = new Date(now);
   start.setDate(now.getDate() - days);
   return { from: formatDateYmd(start), to };
@@ -106,48 +138,47 @@ function AgingSummaryCards({
   summary,
   currency,
   scale,
-  rp,
 }: {
   readonly summary: AgingBucketsDto;
   readonly currency: string;
   readonly scale: number;
-  readonly rp: ReportsMessages;
 }) {
+  const { t } = useI18n();
   return (
     <MetricStrip
-      ariaLabel={rp.agingSummaryAria}
+      ariaLabel={t("reports.agingSummaryAria")}
       columnsClassName="grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"
       items={[
         {
           id: "aging-total",
-          label: rp.agingTotalOutstanding,
+          label: t("reports.agingTotalOutstanding"),
           value: formatMoneyDisplay(summary.totalOutstanding, scale, currency),
           tone: "accent",
         },
         {
           id: "aging-current",
-          label: rp.agingCurrent,
+          label: t("reports.agingCurrent"),
           value: formatMoneyDisplay(summary.current, scale, currency),
         },
         {
           id: "aging-1-30",
-          label: rp.aging1To30,
+          label: t("reports.aging1To30"),
           value: formatMoneyDisplay(summary.days1To30, scale, currency),
         },
         {
           id: "aging-31-60",
-          label: rp.aging31To60,
+          label: t("reports.aging31To60"),
           value: formatMoneyDisplay(summary.days31To60, scale, currency),
         },
         {
           id: "aging-61-90",
-          label: rp.aging61To90,
+          label: t("reports.aging61To90"),
           value: formatMoneyDisplay(summary.days61To90, scale, currency),
           tone: "warning",
         },
         {
           id: "aging-90-plus",
-          label: rp.aging90Plus,
+          label: t("reports.aging90Plus"),
           value: formatMoneyDisplay(summary.days90Plus, scale, currency),
           tone: "danger",
         },
@@ -159,24 +190,43 @@ function AgingSummaryCards({
 export default function AdminReportsPage() {
   const { hasPermission } = useAuth();
   const { locale, t, localizeStatus } = useI18n();
-  const rp = t.modules.reports;
   const canReadReports = hasPermission("reports.read");
   const canReadBranches = hasPermission("branches.read");
   const canReadProducts = hasPermission("products.read");
   const quantityScale = useTenantQuantityScale();
 
   const reportTabs: ReadonlyArray<{ readonly id: ReportTabId; readonly label: string }> = [
-    { id: "sales", label: rp.tabSales },
-    { id: "inventory", label: rp.tabInventory },
-    { id: "ar", label: rp.tabAr },
-    { id: "ap", label: rp.tabAp },
-    { id: "expenses", label: rp.tabExpenses },
-    { id: "loyalty", label: rp.tabLoyalty },
+    { id: "sales", label: t("reports.tabSales") },
+    { id: "pnl", label: t("reports.tabPnl") },
+    { id: "purchases", label: t("reports.tabPurchases") },
+    { id: "cashflow", label: t("reports.tabCashFlow") },
+    { id: "inventory", label: t("reports.tabInventory") },
+    { id: "movements", label: t("reports.tabMovements") },
+    { id: "ar", label: t("reports.tabAr") },
+    { id: "ap", label: t("reports.tabAp") },
+    { id: "expenses", label: t("table.expenses") },
+    { id: "loyalty", label: t("reports.tabLoyalty") },
   ];
 
   const defaultRange = defaultMonthRange();
 
   const [activeTab, setActiveTab] = useState<ReportTabId>("sales");
+
+  useEffect(() => {
+    const tabParam = new URLSearchParams(window.location.search).get("tab");
+    if (!tabParam || !VALID_REPORT_TABS.has(tabParam as ReportTabId)) {
+      return;
+    }
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) {
+        setActiveTab(tabParam as ReportTabId);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Shared filters
   const [rangePreset, setRangePreset] = useState<ReportRangePreset | "CUSTOM">("MTD");
@@ -210,7 +260,7 @@ export default function AdminReportsPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, rp.loadBranchesError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadBranches")));
       }
       return data.data;
     },
@@ -218,13 +268,14 @@ export default function AdminReportsPage() {
 
   const productCategoriesQuery = useQuery({
     queryKey: ["reports-product-categories"],
-    enabled: canReadReports && canReadProducts && activeTab === "inventory",
+    enabled:
+      canReadReports && canReadProducts && (activeTab === "inventory" || activeTab === "movements"),
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/categories", {
         params: { query: { includeArchived: false } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, rp.loadProductCategoriesError));
+        throw new Error(extractApiErrorMessage(error, t("reports.loadProductCategoriesError")));
       }
       return data;
     },
@@ -238,7 +289,7 @@ export default function AdminReportsPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc", includeArchived: true } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, rp.loadExpenseCategoriesError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadExpenseCategories")));
       }
       return data.data;
     },
@@ -258,7 +309,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, rp.loadSalesError));
+        throw new Error(extractApiErrorMessage(error, t("reports.loadSalesError")));
       }
       return data;
     },
@@ -285,7 +336,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, rp.loadInventoryError));
+        throw new Error(extractApiErrorMessage(error, t("reports.loadInventoryError")));
       }
       return data;
     },
@@ -305,7 +356,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, rp.loadArError));
+        throw new Error(extractApiErrorMessage(error, t("reports.loadArError")));
       }
       return data;
     },
@@ -324,7 +375,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, rp.loadApError));
+        throw new Error(extractApiErrorMessage(error, t("reports.loadApError")));
       }
       return data;
     },
@@ -345,7 +396,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, rp.loadExpensesError));
+        throw new Error(extractApiErrorMessage(error, t("reports.loadExpensesError")));
       }
       return data;
     },
@@ -364,7 +415,88 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, rp.loadLoyaltyError));
+        throw new Error(extractApiErrorMessage(error, t("reports.loadLoyaltyError")));
+      }
+      return data;
+    },
+  });
+
+  const profitLossQuery = useQuery({
+    queryKey: ["report-profit-loss", { branchId, fromDate, toDate }],
+    enabled: canReadReports && activeTab === "pnl",
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/reports/profit-loss", {
+        params: {
+          query: {
+            branchId: branchId || undefined,
+            fromDate: fromDate || undefined,
+            toDate: toDate || undefined,
+          },
+        },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, t("reports.loadPnlError")));
+      }
+      return data;
+    },
+  });
+
+  const purchasesQuery = useQuery({
+    queryKey: ["report-purchases-summary", { branchId, fromDate, toDate }],
+    enabled: canReadReports && activeTab === "purchases",
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/reports/purchases-summary", {
+        params: {
+          query: {
+            branchId: branchId || undefined,
+            fromDate: fromDate || undefined,
+            toDate: toDate || undefined,
+          },
+        },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, t("reports.loadPurchasesError")));
+      }
+      return data;
+    },
+  });
+
+  const cashFlowQuery = useQuery({
+    queryKey: ["report-cash-flow", { branchId, fromDate, toDate }],
+    enabled: canReadReports && activeTab === "cashflow",
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/reports/cash-flow", {
+        params: {
+          query: {
+            branchId: branchId || undefined,
+            fromDate: fromDate || undefined,
+            toDate: toDate || undefined,
+          },
+        },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, t("reports.loadCashFlowError")));
+      }
+      return data;
+    },
+  });
+
+  const stockMovementsQuery = useQuery({
+    queryKey: ["report-stock-movements", { branchId, invCategoryId, fromDate, toDate }],
+    enabled: canReadReports && activeTab === "movements",
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/reports/stock-movements", {
+        params: {
+          query: {
+            branchId: branchId || undefined,
+            categoryId: invCategoryId || undefined,
+            fromDate: fromDate || undefined,
+            toDate: toDate || undefined,
+          },
+        },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, t("reports.loadMovementsError")));
       }
       return data;
     },
@@ -373,7 +505,7 @@ export default function AdminReportsPage() {
   if (!canReadReports) {
     return (
       <div className="space-y-3">
-        <PageHeader compact title={t.pages.reports.title} />
+        <PageHeader compact title={t("pages.reports.title")} />
         <PermissionDeniedAlert permission="reports.read" />
       </div>
     );
@@ -392,9 +524,330 @@ export default function AdminReportsPage() {
   }
 
   const showDateRange =
-    activeTab === "sales" || activeTab === "expenses" || activeTab === "loyalty";
+    activeTab === "sales" ||
+    activeTab === "pnl" ||
+    activeTab === "purchases" ||
+    activeTab === "cashflow" ||
+    activeTab === "movements" ||
+    activeTab === "expenses" ||
+    activeTab === "loyalty";
   const showAsOfDate = activeTab === "ar" || activeTab === "ap";
   const showBranch = activeTab !== "loyalty" && branches.length > 1;
+  const showProductCategory = activeTab === "inventory" || activeTab === "movements";
+
+  const activeTabLabel =
+    reportTabs.find((tab) => tab.id === activeTab)?.label ?? t("reports.tabSales");
+  const selectedBranch = branches.find((b) => b.id === branchId);
+  const selectedBranchLabel = selectedBranch
+    ? `${selectedBranch.code} — ${selectedBranch.name}`
+    : t("filters.allBranches");
+
+  const activeCsvPayload: {
+    readonly filename: string;
+    readonly headers: readonly string[];
+    readonly rows: ReadonlyArray<ReadonlyArray<CsvCellValue>>;
+  } | null = (() => {
+    const dateTag = showAsOfDate ? asOfDate : `${fromDate}_to_${toDate}`;
+    switch (activeTab) {
+      case "sales":
+        return salesQuery.data
+          ? {
+              filename: `report-sales-${dateTag}.csv`,
+              headers: [
+                t("table.date"),
+                t("reports.colInvoices"),
+                t("reports.colGrossSales"),
+                t("reports.colReturns"),
+                t("table.netSales"),
+              ],
+              rows: salesQuery.data.dailySeries.map((day) => [
+                day.date,
+                day.invoiceCount,
+                day.salesTotal,
+                day.returnsTotal,
+                day.netSalesTotal,
+              ]),
+            }
+          : null;
+      case "pnl":
+        return profitLossQuery.data
+          ? profitLossQuery.data.monthlySeries.length > 0
+            ? {
+                filename: `report-profit-loss-${dateTag}.csv`,
+                headers: [
+                  t("reports.colMonth"),
+                  t("reports.colNetRevenue"),
+                  t("reports.colNetCogs"),
+                  t("table.grossProfit"),
+                  t("table.operatingExpenses"),
+                  t("reports.colNetProfit"),
+                  t("reports.colNetMargin"),
+                ],
+                rows: profitLossQuery.data.monthlySeries.map((row) => [
+                  row.month,
+                  row.netRevenueExTax,
+                  row.netCogs,
+                  row.grossProfit,
+                  row.operatingExpenses,
+                  row.netOperatingProfit,
+                  `${row.netMarginPercent}%`,
+                ]),
+              }
+            : {
+                filename: `report-profit-loss-${dateTag}.csv`,
+                headers: [t("reports.pnlStatementTitle"), t("table.amount")],
+                rows: [
+                  [t("reports.pnlLineGrossSales"), profitLossQuery.data.summary.grossSalesTotal],
+                  [t("reports.pnlLineDiscounts"), profitLossQuery.data.summary.discountTotal],
+                  [t("reports.pnlLineReturns"), profitLossQuery.data.summary.returnsTotal],
+                  [t("reports.pnlLineNetSales"), profitLossQuery.data.summary.netSalesTotal],
+                  [t("reports.pnlLineNetTax"), profitLossQuery.data.summary.netTaxTotal],
+                  [t("reports.netRevenueExTax"), profitLossQuery.data.summary.netRevenueExTax],
+                  [t("reports.pnlLineNetCogs"), profitLossQuery.data.summary.netCogs],
+                  [t("table.grossProfit"), profitLossQuery.data.summary.grossProfit],
+                  [
+                    t("reports.pnlLineOperatingExpenses"),
+                    profitLossQuery.data.summary.operatingExpensesTotal,
+                  ],
+                  [
+                    t("reports.netOperatingProfit"),
+                    profitLossQuery.data.summary.netOperatingProfit,
+                  ],
+                ],
+              }
+          : null;
+      case "purchases":
+        return purchasesQuery.data
+          ? {
+              filename: `report-purchases-${dateTag}.csv`,
+              headers: [
+                t("table.code"),
+                t("table.supplier"),
+                t("reports.colPos"),
+                t("reports.colGrns"),
+                t("reports.colGrossPurchases"),
+                t("reports.colReturns"),
+                t("table.netPurchases"),
+                t("reports.colPaidInPeriod"),
+                t("reports.colOpenAp"),
+              ],
+              rows: purchasesQuery.data.bySupplier.map((sup) => [
+                sup.supplierCode,
+                sup.supplierName,
+                sup.purchaseCount,
+                sup.grnCount,
+                sup.grossPurchasesTotal,
+                sup.returnsTotal,
+                sup.netPurchasesTotal,
+                sup.paidInPeriodTotal,
+                sup.currentOutstandingAp,
+              ]),
+            }
+          : null;
+      case "cashflow":
+        return cashFlowQuery.data
+          ? {
+              filename: `report-cash-flow-${dateTag}.csv`,
+              headers: [
+                t("table.businessDate"),
+                t("table.code"),
+                t("table.branch"),
+                t("table.drawer"),
+                t("table.cashier"),
+                t("table.status"),
+                t("table.openingFloat"),
+                t("table.expected"),
+                t("table.actual"),
+                t("table.variance"),
+              ],
+              rows: cashFlowQuery.data.sessions.map((sess) => [
+                sess.businessDate,
+                sess.sessionNumber,
+                sess.branchName,
+                `${sess.drawerCode} — ${sess.drawerName}`,
+                sess.cashierName,
+                sess.status,
+                sess.openingFloat,
+                sess.expectedClosingCash ?? "",
+                sess.actualClosingCash ?? "",
+                sess.cashVariance ?? "",
+              ]),
+            }
+          : null;
+      case "inventory":
+        return inventoryQuery.data
+          ? {
+              filename: `report-inventory-${formatDateYmd(new Date())}.csv`,
+              headers: [
+                t("table.branch"),
+                t("table.sku"),
+                t("table.product"),
+                t("table.category"),
+                t("table.onHand"),
+                t("reports.colAvailable"),
+                t("table.unit"),
+                t("reports.colWac"),
+                t("table.stockValue"),
+                t("table.reorder"),
+              ],
+              rows: inventoryQuery.data.data.map((row) => [
+                row.branchCode,
+                row.sku,
+                row.productName,
+                row.categoryName ?? "",
+                row.quantityOnHand,
+                row.availableQuantity,
+                row.baseUnitCode,
+                row.averageCost,
+                row.stockValue,
+                row.reorderLevel,
+              ]),
+            }
+          : null;
+      case "movements":
+        return stockMovementsQuery.data
+          ? stockMovementsQuery.data.topMovedProducts.length > 0
+            ? {
+                filename: `report-stock-movements-${dateTag}.csv`,
+                headers: [
+                  t("table.sku"),
+                  t("table.product"),
+                  t("table.unit"),
+                  t("reports.colUnitsIn"),
+                  t("reports.colUnitsOut"),
+                  t("reports.colNetDelta"),
+                  t("table.onHand"),
+                ],
+                rows: stockMovementsQuery.data.topMovedProducts.map((prod) => [
+                  prod.sku,
+                  prod.productName,
+                  prod.baseUnitCode,
+                  prod.quantityIn,
+                  prod.quantityOut,
+                  prod.netQuantityDelta,
+                  prod.currentOnHand,
+                ]),
+              }
+            : {
+                filename: `report-stock-movements-${dateTag}.csv`,
+                headers: [
+                  t("table.movementType"),
+                  t("reports.colCount"),
+                  t("reports.colUnitsIn"),
+                  t("reports.colUnitsOut"),
+                  t("reports.colNetDelta"),
+                  t("reports.colInCost"),
+                  t("reports.colOutCost"),
+                ],
+                rows: stockMovementsQuery.data.byMovementType.map((row) => [
+                  row.movementType,
+                  row.movementCount,
+                  row.quantityIn,
+                  row.quantityOut,
+                  row.netQuantityDelta,
+                  row.inCostValue,
+                  row.outCostValue,
+                ]),
+              }
+          : null;
+      case "ar":
+        return arQuery.data
+          ? {
+              filename: `report-ar-aging-${dateTag}.csv`,
+              headers: [
+                t("table.code"),
+                t("table.customer"),
+                t("reports.colOpenInv"),
+                t("reports.agingCurrent"),
+                t("reports.colDays1To30"),
+                t("reports.colDays31To60"),
+                t("reports.colDays61To90"),
+                t("reports.colDays90Plus"),
+                t("table.total"),
+              ],
+              rows: arQuery.data.customers.map((c) => [
+                c.customerCode,
+                c.customerName,
+                c.openInvoiceCount,
+                c.current,
+                c.days1To30,
+                c.days31To60,
+                c.days61To90,
+                c.days90Plus,
+                c.totalOutstanding,
+              ]),
+            }
+          : null;
+      case "ap":
+        return apQuery.data
+          ? {
+              filename: `report-ap-aging-${dateTag}.csv`,
+              headers: [
+                t("table.code"),
+                t("table.supplier"),
+                t("table.terms"),
+                t("reports.colOpenPos"),
+                t("reports.agingCurrent"),
+                t("reports.colDays1To30"),
+                t("reports.colDays31To60"),
+                t("reports.colDays61To90"),
+                t("reports.colDays90Plus"),
+                t("table.total"),
+              ],
+              rows: apQuery.data.suppliers.map((s) => [
+                s.supplierCode,
+                s.supplierName,
+                s.paymentTermsDays,
+                s.openPurchaseCount,
+                s.current,
+                s.days1To30,
+                s.days31To60,
+                s.days61To90,
+                s.days90Plus,
+                s.totalOutstanding,
+              ]),
+            }
+          : null;
+      case "expenses":
+        return expensesQuery.data
+          ? {
+              filename: `report-expenses-${dateTag}.csv`,
+              headers: [
+                t("table.category"),
+                t("reports.colCount"),
+                t("table.total"),
+                t("table.share"),
+              ],
+              rows: expensesQuery.data.byCategory.map((c) => [
+                c.categoryName,
+                c.expenseCount,
+                c.totalAmount,
+                `${c.sharePercent}%`,
+              ]),
+            }
+          : null;
+      case "loyalty":
+        return loyaltyQuery.data
+          ? {
+              filename: `report-loyalty-${dateTag}.csv`,
+              headers: [
+                t("table.code"),
+                t("table.customer"),
+                t("table.currentBalance"),
+                t("reports.colLifetimeEarned"),
+                t("reports.colLifetimeRedeemed"),
+              ],
+              rows: loyaltyQuery.data.topAccounts.map((acc) => [
+                acc.customerCode,
+                acc.customerName,
+                acc.currentBalance,
+                acc.lifetimeEarned,
+                acc.lifetimeRedeemed,
+              ]),
+            }
+          : null;
+    }
+  })();
 
   const paymentMethodMax = salesQuery.data
     ? findMaxDecimal(salesQuery.data.paymentsByMethod.map((pm) => pm.totalAmount))
@@ -405,12 +858,42 @@ export default function AdminReportsPage() {
 
   return (
     <div className="space-y-2.5">
-      <PageHeader compact title={t.pages.reports.title} subtitle={t.pages.reports.subtitle} />
+      <PageHeader
+        compact
+        title={t("pages.reports.title")}
+        subtitle={t("pages.reports.subtitle")}
+        actions={
+          <div className="print-hidden flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!activeCsvPayload}
+              onClick={() => {
+                if (activeCsvPayload) {
+                  downloadCsv(
+                    activeCsvPayload.filename,
+                    activeCsvPayload.headers,
+                    activeCsvPayload.rows,
+                  );
+                }
+              }}
+            >
+              <Download className="me-1.5 size-3.5" aria-hidden="true" />
+              {t("actions.exportCsv")}
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => window.print()}>
+              <Printer className="me-1.5 size-3.5" aria-hidden="true" />
+              {t("actions.print")}
+            </Button>
+          </div>
+        }
+      />
 
       {/* Unified Tab + Filter Workspace Control Bar */}
-      <section aria-label={rp.controlsAria} className="space-y-2.5">
+      <section aria-label={t("reports.controlsAria")} className="print-hidden space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="tablist" aria-label={rp.tabsAria} className="erp-tablist">
+          <div role="tablist" aria-label={t("reports.tabsAria")} className="erp-tablist">
             {reportTabs.map((tab, idx) => (
               <button
                 key={tab.id}
@@ -429,7 +912,7 @@ export default function AdminReportsPage() {
 
           {showDateRange ? (
             <SegmentedControl<ReportRangePreset | "CUSTOM">
-              ariaLabel={rp.quickRangeAria}
+              ariaLabel={t("reports.quickRangeAria")}
               size="sm"
               value={rangePreset}
               onChange={(preset) => {
@@ -438,9 +921,11 @@ export default function AdminReportsPage() {
                 }
               }}
               options={[
-                { value: "7D", label: rp.range7d },
-                { value: "MTD", label: rp.rangeMtd },
-                { value: "30D", label: rp.range30d },
+                { value: "Today", label: t("common.today") },
+                { value: "7D", label: t("common.range7d") },
+                { value: "MTD", label: t("common.rangeMtd") },
+                { value: "30D", label: t("common.range30d") },
+                { value: "90D", label: t("common.range90d") },
               ]}
             />
           ) : null}
@@ -450,7 +935,7 @@ export default function AdminReportsPage() {
           {showBranch ? (
             <div className="flex min-w-0 flex-col gap-1">
               <Label htmlFor="rep-shared-branch" className="text-[11px]">
-                {t.table.branch}
+                {t("table.branch")}
               </Label>
               <Select
                 id="rep-shared-branch"
@@ -461,7 +946,7 @@ export default function AdminReportsPage() {
                   setInvPage(1);
                 }}
               >
-                <option value="">{rp.allBranchesOption}</option>
+                <option value="">{t("filters.allBranches")}</option>
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.code} — {b.name}
@@ -475,7 +960,7 @@ export default function AdminReportsPage() {
             <>
               <div className="flex min-w-0 flex-col gap-1">
                 <Label htmlFor="rep-shared-from" className="text-[11px]">
-                  {rp.fromDateLabel}
+                  {t("filters.fromDate")}
                 </Label>
                 <Input
                   id="rep-shared-from"
@@ -490,7 +975,7 @@ export default function AdminReportsPage() {
               </div>
               <div className="flex min-w-0 flex-col gap-1">
                 <Label htmlFor="rep-shared-to" className="text-[11px]">
-                  {rp.toDateLabel}
+                  {t("filters.toDate")}
                 </Label>
                 <Input
                   id="rep-shared-to"
@@ -509,7 +994,7 @@ export default function AdminReportsPage() {
           {showAsOfDate ? (
             <div className="flex min-w-0 flex-col gap-1">
               <Label htmlFor="rep-shared-asof" className="text-[11px]">
-                {rp.asOfDateLabel}
+                {t("reports.asOfDateLabel")}
               </Label>
               <Input
                 id="rep-shared-asof"
@@ -521,36 +1006,39 @@ export default function AdminReportsPage() {
             </div>
           ) : null}
 
+          {showProductCategory ? (
+            <div className="flex min-w-0 flex-col gap-1">
+              <Label htmlFor="rep-inv-category" className="text-[11px]">
+                {t("reports.productCategoryLabel")}
+              </Label>
+              <Select
+                id="rep-inv-category"
+                className="w-48"
+                value={invCategoryId}
+                onChange={(e) => {
+                  setInvCategoryId(e.target.value);
+                  setInvPage(1);
+                }}
+              >
+                <option value="">{t("filters.allCategories")}</option>
+                {(productCategoriesQuery.data ?? []).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          ) : null}
+
           {activeTab === "inventory" ? (
             <>
               <div className="flex min-w-0 flex-col gap-1">
-                <Label htmlFor="rep-inv-category" className="text-[11px]">
-                  {rp.productCategoryLabel}
-                </Label>
-                <Select
-                  id="rep-inv-category"
-                  className="w-48"
-                  value={invCategoryId}
-                  onChange={(e) => {
-                    setInvCategoryId(e.target.value);
-                    setInvPage(1);
-                  }}
-                >
-                  <option value="">{rp.allCategoriesOption}</option>
-                  {(productCategoriesQuery.data ?? []).map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <div className="flex min-w-0 flex-col gap-1">
                 <Label htmlFor="rep-inv-search" className="text-[11px]">
-                  {rp.searchSkuNameLabel}
+                  {t("reports.searchSkuNameLabel")}
                 </Label>
                 <SearchInput
                   id="rep-inv-search"
-                  placeholder={rp.searchSkuPlaceholder}
+                  placeholder={t("reports.searchSkuPlaceholder")}
                   value={invSearch}
                   onChange={(e) => {
                     setInvSearch(e.target.value);
@@ -560,7 +1048,7 @@ export default function AdminReportsPage() {
                     setInvSearch("");
                     setInvPage(1);
                   }}
-                  clearLabel={rp.clearInventorySearchAria}
+                  clearLabel={t("reports.clearInventorySearchAria")}
                 />
               </div>
               <label
@@ -575,7 +1063,7 @@ export default function AdminReportsPage() {
                     setInvPage(1);
                   }}
                 />
-                <span>{rp.lowStockOnlyLabel}</span>
+                <span>{t("filters.lowStockOnly")}</span>
               </label>
             </>
           ) : null}
@@ -590,14 +1078,14 @@ export default function AdminReportsPage() {
                 checked={includeHistoricalAr}
                 onChange={(e) => setIncludeHistoricalAr(e.target.checked)}
               />
-              <span>{rp.includeMigratedLabel}</span>
+              <span>{t("reports.includeMigratedLabel")}</span>
             </label>
           ) : null}
 
           {activeTab === "expenses" ? (
             <div className="flex min-w-0 flex-col gap-1">
               <Label htmlFor="rep-exp-cat" className="text-[11px]">
-                {t.table.category}
+                {t("table.category")}
               </Label>
               <Select
                 id="rep-exp-cat"
@@ -605,7 +1093,7 @@ export default function AdminReportsPage() {
                 value={expCategoryId}
                 onChange={(e) => setExpCategoryId(e.target.value)}
               >
-                <option value="">{rp.allCategoriesOption}</option>
+                <option value="">{t("filters.allCategories")}</option>
                 {(expenseCategoriesQuery.data ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -617,6 +1105,29 @@ export default function AdminReportsPage() {
         </div>
       </section>
 
+      {/* Print-only report metadata header */}
+      <div className="print-only mb-4 border-b border-[var(--border-subtle)] pb-2">
+        <div className="flex items-baseline justify-between gap-4">
+          <div>
+            <h1 className="text-lg font-bold text-black">
+              {t("pages.reports.title")} — {activeTabLabel}
+            </h1>
+            <p className="text-xs text-neutral-600">
+              {showAsOfDate
+                ? `${t("reports.printAsOfDateLabel")}: ${formatDisplayDate(asOfDate, locale)}`
+                : showDateRange
+                  ? `${t("table.period")}: ${formatDisplayDate(fromDate, locale)} – ${formatDisplayDate(toDate, locale)}`
+                  : t("reports.printReportSubtitle")}{" "}
+              · {t("table.branch")}: {selectedBranchLabel}
+            </p>
+          </div>
+          <span className="text-xs text-neutral-600">
+            {t("reports.printGeneratedLabel")}:{" "}
+            {formatDisplayDate(formatDateYmd(new Date()), locale)}
+          </span>
+        </div>
+      </div>
+
       {/* SALES & MARGIN TAB */}
       <div
         role="tabpanel"
@@ -626,7 +1137,7 @@ export default function AdminReportsPage() {
       >
         {salesQuery.isError ? (
           <Alert variant="destructive">
-            <AlertTitle>{rp.salesErrorTitle}</AlertTitle>
+            <AlertTitle>{t("reports.salesErrorTitle")}</AlertTitle>
             <AlertDescription>{salesQuery.error.message}</AlertDescription>
           </Alert>
         ) : null}
@@ -634,17 +1145,17 @@ export default function AdminReportsPage() {
         {salesQuery.data ? (
           <>
             <MetricStrip
-              ariaLabel={rp.salesSummaryAria}
+              ariaLabel={t("reports.salesSummaryAria")}
               items={[
                 {
                   id: "rep-net-sales",
-                  label: rp.netSalesTotal,
+                  label: t("reports.netSalesTotal"),
                   value: formatMoneyDisplay(
                     salesQuery.data.summary.netSalesTotal,
                     salesQuery.data.currencyScale,
                     salesQuery.data.currency,
                   ),
-                  detail: formatMessage(rp.netSalesDetail, {
+                  detail: t("reports.netSalesDetail", {
                     invoices: salesQuery.data.summary.invoiceCount,
                     returns: salesQuery.data.summary.returnCount,
                   }),
@@ -652,13 +1163,13 @@ export default function AdminReportsPage() {
                 },
                 {
                   id: "rep-net-revenue",
-                  label: rp.netRevenueExTax,
+                  label: t("reports.netRevenueExTax"),
                   value: formatMoneyDisplay(
                     salesQuery.data.summary.netRevenueExTax,
                     salesQuery.data.currencyScale,
                     salesQuery.data.currency,
                   ),
-                  detail: formatMessage(rp.discountsDetail, {
+                  detail: t("reports.discountsDetail", {
                     amount: formatMoneyDisplay(
                       salesQuery.data.summary.discountTotal,
                       salesQuery.data.currencyScale,
@@ -668,13 +1179,13 @@ export default function AdminReportsPage() {
                 },
                 {
                   id: "rep-net-cogs",
-                  label: rp.netCogsWac,
+                  label: t("reports.netCogsWac"),
                   value: formatMoneyDisplay(
                     salesQuery.data.summary.netCogs,
                     salesQuery.data.currencyScale,
                     salesQuery.data.currency,
                   ),
-                  detail: formatMessage(rp.returnedCogsDetail, {
+                  detail: t("reports.returnedCogsDetail", {
                     amount: formatMoneyDisplay(
                       salesQuery.data.summary.returnedCogs,
                       salesQuery.data.currencyScale,
@@ -684,13 +1195,13 @@ export default function AdminReportsPage() {
                 },
                 {
                   id: "rep-gross-profit",
-                  label: rp.grossProfit,
+                  label: t("table.grossProfit"),
                   value: formatMoneyDisplay(
                     salesQuery.data.summary.grossProfit,
                     salesQuery.data.currencyScale,
                     salesQuery.data.currency,
                   ),
-                  detail: formatMessage(rp.marginDetail, {
+                  detail: t("reports.marginDetail", {
                     percent: salesQuery.data.summary.grossMarginPercent,
                   }),
                   tone: "success",
@@ -700,9 +1211,9 @@ export default function AdminReportsPage() {
 
             {salesQuery.data.historicalMigrated.invoiceCount > 0 ? (
               <Alert>
-                <AlertTitle>{rp.historicalAlertTitle}</AlertTitle>
+                <AlertTitle>{t("reports.historicalAlertTitle")}</AlertTitle>
                 <AlertDescription>
-                  {formatMessage(rp.historicalAlertDesc, {
+                  {t("reports.historicalAlertDesc", {
                     count: salesQuery.data.historicalMigrated.invoiceCount,
                     grandTotal: formatMoneyDisplay(
                       salesQuery.data.historicalMigrated.grandTotal,
@@ -723,7 +1234,7 @@ export default function AdminReportsPage() {
               <Card variant="worklist">
                 <CardHeader className="py-2.5">
                   <CardTitle id="sales-payments-heading" className="text-sm sm:text-base">
-                    {rp.paymentsByMethodTitle}
+                    {t("reports.paymentsByMethodTitle")}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
@@ -731,9 +1242,9 @@ export default function AdminReportsPage() {
                     <table className="responsive-table dashboard-compact-table">
                       <thead>
                         <tr>
-                          <th>{t.table.method}</th>
-                          <th className="text-end">{rp.colCount}</th>
-                          <th className="text-end">{t.table.total}</th>
+                          <th>{t("table.method")}</th>
+                          <th className="text-end">{t("reports.colCount")}</th>
+                          <th className="text-end">{t("table.total")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -743,7 +1254,7 @@ export default function AdminReportsPage() {
                               colSpan={3}
                               className="px-3 py-4 text-center text-[var(--text-muted)]"
                             >
-                              {rp.noPaymentsInPeriod}
+                              {t("reports.noPaymentsInPeriod")}
                             </td>
                           </tr>
                         ) : (
@@ -785,7 +1296,7 @@ export default function AdminReportsPage() {
               <Card variant="worklist">
                 <CardHeader className="py-2.5">
                   <CardTitle id="sales-top-products-heading" className="text-sm sm:text-base">
-                    {rp.topProductsTitle}
+                    {t("reports.topProductsTitle")}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
@@ -793,10 +1304,10 @@ export default function AdminReportsPage() {
                     <table className="responsive-table dashboard-compact-table">
                       <thead>
                         <tr>
-                          <th>{t.table.sku}</th>
-                          <th>{rp.colProduct}</th>
-                          <th className="text-end">{rp.colNetQty}</th>
-                          <th className="text-end">{rp.colNetSales}</th>
+                          <th>{t("table.sku")}</th>
+                          <th>{t("table.product")}</th>
+                          <th className="text-end">{t("reports.colNetQty")}</th>
+                          <th className="text-end">{t("table.netSales")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -806,7 +1317,7 @@ export default function AdminReportsPage() {
                               colSpan={4}
                               className="px-3 py-4 text-center text-[var(--text-muted)]"
                             >
-                              {rp.noProductSalesInPeriod}
+                              {t("reports.noProductSalesInPeriod")}
                             </td>
                           </tr>
                         ) : (
@@ -855,7 +1366,7 @@ export default function AdminReportsPage() {
             <Card variant="worklist">
               <CardHeader className="py-2.5">
                 <CardTitle id="sales-daily-heading" className="text-sm sm:text-base">
-                  {rp.dailySalesTrendTitle}
+                  {t("reports.dailySalesTrendTitle")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
@@ -863,11 +1374,11 @@ export default function AdminReportsPage() {
                   <table className="responsive-table dashboard-compact-table">
                     <thead>
                       <tr>
-                        <th>{t.table.date}</th>
-                        <th className="text-end">{rp.colInvoices}</th>
-                        <th className="text-end">{rp.colGrossSales}</th>
-                        <th className="text-end">{rp.colReturns}</th>
-                        <th className="text-end">{rp.colNetSales}</th>
+                        <th>{t("table.date")}</th>
+                        <th className="text-end">{t("reports.colInvoices")}</th>
+                        <th className="text-end">{t("reports.colGrossSales")}</th>
+                        <th className="text-end">{t("reports.colReturns")}</th>
+                        <th className="text-end">{t("table.netSales")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -877,7 +1388,7 @@ export default function AdminReportsPage() {
                             colSpan={5}
                             className="px-3 py-4 text-center text-[var(--text-muted)]"
                           >
-                            {rp.noDailyActivity}
+                            {t("reports.noDailyActivity")}
                           </td>
                         </tr>
                       ) : (
@@ -921,7 +1432,7 @@ export default function AdminReportsPage() {
           </>
         ) : salesQuery.isLoading ? (
           <Card variant="worklist" className="p-4">
-            <TableSkeleton rows={5} columns={5} label={t.actions.loading} />
+            <TableSkeleton rows={5} columns={5} label={t("actions.loading")} />
           </Card>
         ) : null}
       </div>
@@ -935,7 +1446,7 @@ export default function AdminReportsPage() {
       >
         {inventoryQuery.isError ? (
           <Alert variant="destructive">
-            <AlertTitle>{rp.inventoryErrorTitle}</AlertTitle>
+            <AlertTitle>{t("reports.inventoryErrorTitle")}</AlertTitle>
             <AlertDescription>{inventoryQuery.error.message}</AlertDescription>
           </Alert>
         ) : null}
@@ -943,16 +1454,16 @@ export default function AdminReportsPage() {
         {inventoryQuery.data ? (
           <>
             <MetricStrip
-              ariaLabel={rp.inventorySummaryAria}
+              ariaLabel={t("reports.inventorySummaryAria")}
               items={[
                 {
                   id: "rep-inv-skus",
-                  label: rp.totalStockRows,
+                  label: t("reports.totalStockRows"),
                   value: String(inventoryQuery.data.summary.totalSkus),
                 },
                 {
                   id: "rep-inv-qty",
-                  label: rp.totalOnHandQty,
+                  label: t("reports.totalOnHandQty"),
                   value: formatQuantityDisplay(
                     inventoryQuery.data.summary.totalQuantityOnHand,
                     quantityScale,
@@ -960,7 +1471,7 @@ export default function AdminReportsPage() {
                 },
                 {
                   id: "rep-inv-val",
-                  label: rp.totalWacValue,
+                  label: t("reports.totalWacValue"),
                   value: formatMoneyDisplay(
                     inventoryQuery.data.summary.totalInventoryValue,
                     inventoryQuery.data.currencyScale,
@@ -970,7 +1481,7 @@ export default function AdminReportsPage() {
                 },
                 {
                   id: "rep-inv-low",
-                  label: rp.lowStockAlerts,
+                  label: t("reports.lowStockAlerts"),
                   value: String(inventoryQuery.data.summary.lowStockCount),
                   tone: inventoryQuery.data.summary.lowStockCount > 0 ? "warning" : "neutral",
                 },
@@ -980,7 +1491,7 @@ export default function AdminReportsPage() {
             <Card variant="worklist">
               <CardHeader className="py-2.5">
                 <CardTitle id="rep-inv-table-heading" className="text-sm sm:text-base">
-                  {rp.stockValuationTitle}
+                  {t("reports.stockValuationTitle")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
@@ -988,14 +1499,14 @@ export default function AdminReportsPage() {
                   <table className="responsive-table dashboard-compact-table">
                     <thead>
                       <tr>
-                        <th>{t.table.branch}</th>
-                        <th>{t.table.sku}</th>
-                        <th>{rp.colProduct}</th>
-                        <th className="text-end">{rp.colOnHand}</th>
-                        <th className="text-end">{rp.colAvailable}</th>
-                        <th className="text-end">{rp.colWac}</th>
-                        <th className="text-end">{rp.colStockValue}</th>
-                        <th className="text-end">{rp.colReorder}</th>
+                        <th>{t("table.branch")}</th>
+                        <th>{t("table.sku")}</th>
+                        <th>{t("table.product")}</th>
+                        <th className="text-end">{t("table.onHand")}</th>
+                        <th className="text-end">{t("reports.colAvailable")}</th>
+                        <th className="text-end">{t("reports.colWac")}</th>
+                        <th className="text-end">{t("table.stockValue")}</th>
+                        <th className="text-end">{t("table.reorder")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1005,7 +1516,7 @@ export default function AdminReportsPage() {
                             colSpan={8}
                             className="px-3 py-4 text-center text-[var(--text-muted)]"
                           >
-                            {rp.noInventoryMatch}
+                            {t("reports.noInventoryMatch")}
                           </td>
                         </tr>
                       ) : (
@@ -1058,7 +1569,7 @@ export default function AdminReportsPage() {
                               {row.isLowStock ? (
                                 <StatusBadge
                                   status="LOW_STOCK"
-                                  label={formatMessage(rp.lowReorderBadge, {
+                                  label={t("reports.lowReorderBadge", {
                                     level: formatQuantityDisplay(row.reorderLevel, quantityScale),
                                   })}
                                   tone="warning"
@@ -1079,7 +1590,7 @@ export default function AdminReportsPage() {
                 {inventoryQuery.data.meta.totalPages > 1 ? (
                   <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
                     <span>
-                      {formatMessage(rp.pageOfTotal, {
+                      {t("pagination.pageOfTotal", {
                         page: inventoryQuery.data.meta.page,
                         totalPages: inventoryQuery.data.meta.totalPages,
                       })}
@@ -1092,7 +1603,7 @@ export default function AdminReportsPage() {
                         disabled={invPage <= 1}
                         onClick={() => setInvPage((p) => Math.max(1, p - 1))}
                       >
-                        {rp.previousPage}
+                        {t("pagination.previous")}
                       </Button>
                       <Button
                         type="button"
@@ -1101,7 +1612,7 @@ export default function AdminReportsPage() {
                         disabled={invPage >= inventoryQuery.data.meta.totalPages}
                         onClick={() => setInvPage((p) => p + 1)}
                       >
-                        {rp.nextPage}
+                        {t("pagination.next")}
                       </Button>
                     </div>
                   </div>
@@ -1111,7 +1622,7 @@ export default function AdminReportsPage() {
           </>
         ) : inventoryQuery.isLoading ? (
           <Card variant="worklist" className="p-4">
-            <TableSkeleton rows={5} columns={8} label={t.actions.loading} />
+            <TableSkeleton rows={5} columns={8} label={t("actions.loading")} />
           </Card>
         ) : null}
       </div>
@@ -1125,7 +1636,7 @@ export default function AdminReportsPage() {
       >
         {arQuery.isError ? (
           <Alert variant="destructive">
-            <AlertTitle>{rp.arErrorTitle}</AlertTitle>
+            <AlertTitle>{t("reports.arErrorTitle")}</AlertTitle>
             <AlertDescription>{arQuery.error.message}</AlertDescription>
           </Alert>
         ) : null}
@@ -1136,12 +1647,11 @@ export default function AdminReportsPage() {
               summary={arQuery.data.summary}
               currency={arQuery.data.currency}
               scale={arQuery.data.currencyScale}
-              rp={rp}
             />
             <Card variant="worklist">
               <CardHeader className="py-2.5">
                 <CardTitle id="rep-ar-table-heading" className="text-sm sm:text-base">
-                  {rp.arTableTitle}
+                  {t("reports.arTableTitle")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
@@ -1149,14 +1659,14 @@ export default function AdminReportsPage() {
                   <table className="responsive-table dashboard-compact-table">
                     <thead>
                       <tr>
-                        <th>{t.table.customer}</th>
-                        <th className="text-end">{rp.colOpenInv}</th>
-                        <th className="text-end">{rp.agingCurrent}</th>
-                        <th className="text-end">{rp.colDays1To30}</th>
-                        <th className="text-end">{rp.colDays31To60}</th>
-                        <th className="text-end">{rp.colDays61To90}</th>
-                        <th className="text-end">{rp.colDays90Plus}</th>
-                        <th className="text-end">{t.table.total}</th>
+                        <th>{t("table.customer")}</th>
+                        <th className="text-end">{t("reports.colOpenInv")}</th>
+                        <th className="text-end">{t("reports.agingCurrent")}</th>
+                        <th className="text-end">{t("reports.colDays1To30")}</th>
+                        <th className="text-end">{t("reports.colDays31To60")}</th>
+                        <th className="text-end">{t("reports.colDays61To90")}</th>
+                        <th className="text-end">{t("reports.colDays90Plus")}</th>
+                        <th className="text-end">{t("table.total")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1166,7 +1676,7 @@ export default function AdminReportsPage() {
                             colSpan={8}
                             className="px-3 py-4 text-center text-[var(--text-muted)]"
                           >
-                            {formatMessage(rp.noOpenAr, {
+                            {t("reports.noOpenAr", {
                               date: formatDisplayDate(arQuery.data.asOfDate, locale),
                             })}
                           </td>
@@ -1234,7 +1744,7 @@ export default function AdminReportsPage() {
           </>
         ) : arQuery.isLoading ? (
           <Card variant="worklist" className="p-4">
-            <TableSkeleton rows={5} columns={8} label={t.actions.loading} />
+            <TableSkeleton rows={5} columns={8} label={t("actions.loading")} />
           </Card>
         ) : null}
       </div>
@@ -1248,7 +1758,7 @@ export default function AdminReportsPage() {
       >
         {apQuery.isError ? (
           <Alert variant="destructive">
-            <AlertTitle>{rp.apErrorTitle}</AlertTitle>
+            <AlertTitle>{t("reports.apErrorTitle")}</AlertTitle>
             <AlertDescription>{apQuery.error.message}</AlertDescription>
           </Alert>
         ) : null}
@@ -1259,12 +1769,11 @@ export default function AdminReportsPage() {
               summary={apQuery.data.summary}
               currency={apQuery.data.currency}
               scale={apQuery.data.currencyScale}
-              rp={rp}
             />
             <Card variant="worklist">
               <CardHeader className="py-2.5">
                 <CardTitle id="rep-ap-table-heading" className="text-sm sm:text-base">
-                  {rp.apTableTitle}
+                  {t("reports.apTableTitle")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
@@ -1272,15 +1781,15 @@ export default function AdminReportsPage() {
                   <table className="responsive-table dashboard-compact-table">
                     <thead>
                       <tr>
-                        <th>{t.table.supplier}</th>
-                        <th className="text-end">{rp.colTerms}</th>
-                        <th className="text-end">{rp.colOpenPos}</th>
-                        <th className="text-end">{rp.agingCurrent}</th>
-                        <th className="text-end">{rp.colDays1To30}</th>
-                        <th className="text-end">{rp.colDays31To60}</th>
-                        <th className="text-end">{rp.colDays61To90}</th>
-                        <th className="text-end">{rp.colDays90Plus}</th>
-                        <th className="text-end">{t.table.total}</th>
+                        <th>{t("table.supplier")}</th>
+                        <th className="text-end">{t("table.terms")}</th>
+                        <th className="text-end">{t("reports.colOpenPos")}</th>
+                        <th className="text-end">{t("reports.agingCurrent")}</th>
+                        <th className="text-end">{t("reports.colDays1To30")}</th>
+                        <th className="text-end">{t("reports.colDays31To60")}</th>
+                        <th className="text-end">{t("reports.colDays61To90")}</th>
+                        <th className="text-end">{t("reports.colDays90Plus")}</th>
+                        <th className="text-end">{t("table.total")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1290,7 +1799,7 @@ export default function AdminReportsPage() {
                             colSpan={9}
                             className="px-3 py-4 text-center text-[var(--text-muted)]"
                           >
-                            {formatMessage(rp.noOpenAp, {
+                            {t("reports.noOpenAp", {
                               date: formatDisplayDate(apQuery.data.asOfDate, locale),
                             })}
                           </td>
@@ -1303,7 +1812,7 @@ export default function AdminReportsPage() {
                               {s.supplierName}
                             </td>
                             <td className="text-end whitespace-nowrap tabular-nums">
-                              {formatMessage(rp.daysSuffix, { days: s.paymentTermsDays })}
+                              {t("common.daysShort", { days: s.paymentTermsDays })}
                             </td>
                             <td className="text-end whitespace-nowrap tabular-nums">
                               {s.openPurchaseCount}
@@ -1361,7 +1870,7 @@ export default function AdminReportsPage() {
           </>
         ) : apQuery.isLoading ? (
           <Card variant="worklist" className="p-4">
-            <TableSkeleton rows={5} columns={9} label={t.actions.loading} />
+            <TableSkeleton rows={5} columns={9} label={t("actions.loading")} />
           </Card>
         ) : null}
       </div>
@@ -1375,7 +1884,7 @@ export default function AdminReportsPage() {
       >
         {expensesQuery.isError ? (
           <Alert variant="destructive">
-            <AlertTitle>{rp.expensesErrorTitle}</AlertTitle>
+            <AlertTitle>{t("reports.expensesErrorTitle")}</AlertTitle>
             <AlertDescription>{expensesQuery.error.message}</AlertDescription>
           </Alert>
         ) : null}
@@ -1383,17 +1892,17 @@ export default function AdminReportsPage() {
         {expensesQuery.data ? (
           <>
             <MetricStrip
-              ariaLabel={rp.expensesSummaryAria}
+              ariaLabel={t("reports.expensesSummaryAria")}
               items={[
                 {
                   id: "rep-exp-posted",
-                  label: rp.postedExpensesLabel,
+                  label: t("reports.postedExpensesLabel"),
                   value: String(expensesQuery.data.summary.postedCount),
                   tone: "success",
                 },
                 {
                   id: "rep-exp-total",
-                  label: rp.totalOperatingSpend,
+                  label: t("reports.totalOperatingSpend"),
                   value: formatMoneyDisplay(
                     expensesQuery.data.summary.totalAmount,
                     expensesQuery.data.currencyScale,
@@ -1403,12 +1912,12 @@ export default function AdminReportsPage() {
                 },
                 {
                   id: "rep-exp-voided-count",
-                  label: rp.voidedEntriesLabel,
+                  label: t("reports.voidedEntriesLabel"),
                   value: String(expensesQuery.data.summary.voidedCount),
                 },
                 {
                   id: "rep-exp-voided-total",
-                  label: rp.voidedAmountLabel,
+                  label: t("reports.voidedAmountLabel"),
                   value: formatMoneyDisplay(
                     expensesQuery.data.summary.voidedTotal,
                     expensesQuery.data.currencyScale,
@@ -1422,7 +1931,7 @@ export default function AdminReportsPage() {
               <Card variant="worklist" className="lg:col-span-6">
                 <CardHeader className="py-2.5">
                   <CardTitle id="rep-exp-cat-heading" className="text-sm sm:text-base">
-                    {rp.byCategoryTitle}
+                    {t("reports.byCategoryTitle")}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
@@ -1430,10 +1939,10 @@ export default function AdminReportsPage() {
                     <table className="responsive-table dashboard-compact-table">
                       <thead>
                         <tr>
-                          <th>{t.table.category}</th>
-                          <th className="text-end">{rp.colCount}</th>
-                          <th className="text-end">{t.table.total}</th>
-                          <th className="text-end">{rp.colShare}</th>
+                          <th>{t("table.category")}</th>
+                          <th className="text-end">{t("reports.colCount")}</th>
+                          <th className="text-end">{t("table.total")}</th>
+                          <th className="text-end">{t("table.share")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1443,7 +1952,7 @@ export default function AdminReportsPage() {
                               colSpan={4}
                               className="px-3 py-4 text-center text-[var(--text-muted)]"
                             >
-                              {rp.noPostedExpenses}
+                              {t("reports.noPostedExpenses")}
                             </td>
                           </tr>
                         ) : (
@@ -1489,7 +1998,7 @@ export default function AdminReportsPage() {
                 <Card variant="worklist">
                   <CardHeader className="py-2.5">
                     <CardTitle id="rep-exp-branch-heading" className="text-sm sm:text-base">
-                      {rp.byBranchTitle}
+                      {t("reports.byBranchTitle")}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="p-0">
@@ -1497,9 +2006,9 @@ export default function AdminReportsPage() {
                       <table className="responsive-table dashboard-compact-table">
                         <thead>
                           <tr>
-                            <th>{t.table.branch}</th>
-                            <th className="text-end">{rp.colCount}</th>
-                            <th className="text-end">{t.table.total}</th>
+                            <th>{t("table.branch")}</th>
+                            <th className="text-end">{t("reports.colCount")}</th>
+                            <th className="text-end">{t("table.total")}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1509,7 +2018,7 @@ export default function AdminReportsPage() {
                                 colSpan={3}
                                 className="px-3 py-4 text-center text-[var(--text-muted)]"
                               >
-                                {rp.noBranchExpenses}
+                                {t("reports.noBranchExpenses")}
                               </td>
                             </tr>
                           ) : (
@@ -1541,7 +2050,7 @@ export default function AdminReportsPage() {
                 <Card variant="worklist">
                   <CardHeader className="py-2.5">
                     <CardTitle id="rep-exp-month-heading" className="text-sm sm:text-base">
-                      {rp.monthlySpendTitle}
+                      {t("reports.monthlySpendTitle")}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="p-0">
@@ -1549,9 +2058,9 @@ export default function AdminReportsPage() {
                       <table className="responsive-table dashboard-compact-table">
                         <thead>
                           <tr>
-                            <th>{rp.colMonth}</th>
-                            <th className="text-end">{rp.colCount}</th>
-                            <th className="text-end">{t.table.total}</th>
+                            <th>{t("reports.colMonth")}</th>
+                            <th className="text-end">{t("reports.colCount")}</th>
+                            <th className="text-end">{t("table.total")}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1561,7 +2070,7 @@ export default function AdminReportsPage() {
                                 colSpan={3}
                                 className="px-3 py-4 text-center text-[var(--text-muted)]"
                               >
-                                {rp.noMonthlySpend}
+                                {t("reports.noMonthlySpend")}
                               </td>
                             </tr>
                           ) : (
@@ -1593,7 +2102,7 @@ export default function AdminReportsPage() {
           </>
         ) : expensesQuery.isLoading ? (
           <Card variant="worklist" className="p-4">
-            <TableSkeleton rows={5} columns={4} label={t.actions.loading} />
+            <TableSkeleton rows={5} columns={4} label={t("actions.loading")} />
           </Card>
         ) : null}
       </div>
@@ -1607,7 +2116,7 @@ export default function AdminReportsPage() {
       >
         {loyaltyQuery.isError ? (
           <Alert variant="destructive">
-            <AlertTitle>{rp.loyaltyErrorTitle}</AlertTitle>
+            <AlertTitle>{t("reports.loyaltyErrorTitle")}</AlertTitle>
             <AlertDescription>{loyaltyQuery.error.message}</AlertDescription>
           </Alert>
         ) : null}
@@ -1615,29 +2124,29 @@ export default function AdminReportsPage() {
         {loyaltyQuery.data ? (
           <>
             <MetricStrip
-              ariaLabel={rp.loyaltySummaryAria}
+              ariaLabel={t("reports.loyaltySummaryAria")}
               items={[
                 {
                   id: "rep-loy-accounts",
-                  label: rp.loyaltyAccountsLabel,
+                  label: t("reports.loyaltyAccountsLabel"),
                   value: String(loyaltyQuery.data.summary.totalAccounts),
                   detail: loyaltyQuery.data.activeProgram
-                    ? formatMessage(rp.programDetail, {
+                    ? t("reports.programDetail", {
                         name: loyaltyQuery.data.activeProgram.name,
                       })
-                    : rp.noActiveProgram,
+                    : t("reports.noActiveProgram"),
                 },
                 {
                   id: "rep-loy-pos-pts",
-                  label: rp.positivePtsLabel,
+                  label: t("reports.positivePtsLabel"),
                   value: loyaltyQuery.data.summary.totalPositivePoints,
-                  detail: formatMessage(rp.negativePtsDetail, {
+                  detail: t("reports.negativePtsDetail", {
                     points: loyaltyQuery.data.summary.totalNegativePoints,
                   }),
                 },
                 {
                   id: "rep-loy-liability",
-                  label: rp.estimatedLiabilityLabel,
+                  label: t("reports.estimatedLiabilityLabel"),
                   value: formatMoneyDisplay(
                     loyaltyQuery.data.summary.estimatedNetLiabilityAmount,
                     loyaltyQuery.data.currencyScale,
@@ -1647,12 +2156,12 @@ export default function AdminReportsPage() {
                 },
                 {
                   id: "rep-loy-expiring",
-                  label: rp.expiringSoonLabel,
-                  value: formatMessage(rp.expiringSoonValue, {
+                  label: t("reports.expiringSoonLabel"),
+                  value: t("reports.expiringSoonValue", {
                     count: loyaltyQuery.data.summary.expiringSoonLotCount,
                     points: loyaltyQuery.data.summary.expiringSoonPoints,
                   }),
-                  detail: formatMessage(rp.earnedRedeemedDetail, {
+                  detail: t("reports.earnedRedeemedDetail", {
                     earned: loyaltyQuery.data.summary.earnedInPeriod,
                     redeemed: loyaltyQuery.data.summary.redeemedInPeriod,
                   }),
@@ -1664,7 +2173,7 @@ export default function AdminReportsPage() {
             <Card variant="worklist">
               <CardHeader className="py-2.5">
                 <CardTitle id="rep-loy-top-heading" className="text-sm sm:text-base">
-                  {rp.topLoyaltyTitle}
+                  {t("reports.topLoyaltyTitle")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
@@ -1672,10 +2181,10 @@ export default function AdminReportsPage() {
                   <table className="responsive-table dashboard-compact-table">
                     <thead>
                       <tr>
-                        <th>{t.table.customer}</th>
-                        <th className="text-end">{rp.colCurrentBalance}</th>
-                        <th className="text-end">{rp.colLifetimeEarned}</th>
-                        <th className="text-end">{rp.colLifetimeRedeemed}</th>
+                        <th>{t("table.customer")}</th>
+                        <th className="text-end">{t("table.currentBalance")}</th>
+                        <th className="text-end">{t("reports.colLifetimeEarned")}</th>
+                        <th className="text-end">{t("reports.colLifetimeRedeemed")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1685,7 +2194,7 @@ export default function AdminReportsPage() {
                             colSpan={4}
                             className="px-3 py-4 text-center text-[var(--text-muted)]"
                           >
-                            {rp.noLoyaltyAccounts}
+                            {t("reports.noLoyaltyAccounts")}
                           </td>
                         </tr>
                       ) : (
@@ -1696,7 +2205,7 @@ export default function AdminReportsPage() {
                               {acc.customerName}
                             </td>
                             <td className="text-end font-mono font-semibold whitespace-nowrap tabular-nums">
-                              {formatMessage(rp.pointsSuffix, { points: acc.currentBalance })}
+                              {t("common.pointsValue", { points: acc.currentBalance })}
                             </td>
                             <td className="text-end font-mono whitespace-nowrap tabular-nums">
                               {acc.lifetimeEarned}
@@ -1715,9 +2224,81 @@ export default function AdminReportsPage() {
           </>
         ) : loyaltyQuery.isLoading ? (
           <Card variant="worklist" className="p-4">
-            <TableSkeleton rows={5} columns={4} label={t.actions.loading} />
+            <TableSkeleton rows={5} columns={4} label={t("actions.loading")} />
           </Card>
         ) : null}
+      </div>
+
+      {/* PROFIT & LOSS TAB */}
+      <div
+        role="tabpanel"
+        aria-labelledby="tab-report-pnl"
+        hidden={activeTab !== "pnl"}
+        className="space-y-4"
+      >
+        <ProfitLossTab
+          data={profitLossQuery.data}
+          isLoading={profitLossQuery.isLoading}
+          error={profitLossQuery.error}
+          t={t}
+          loadingLabel={t("actions.loading")}
+        />
+      </div>
+
+      {/* PURCHASES & DUES TAB */}
+      <div
+        role="tabpanel"
+        aria-labelledby="tab-report-purchases"
+        hidden={activeTab !== "purchases"}
+        className="space-y-4"
+      >
+        <PurchasesReportTab
+          data={purchasesQuery.data}
+          isLoading={purchasesQuery.isLoading}
+          error={purchasesQuery.error}
+          locale={locale}
+          quantityScale={quantityScale}
+          localizeStatus={localizeStatus}
+          t={t}
+          loadingLabel={t("actions.loading")}
+        />
+      </div>
+
+      {/* CASH FLOW & SHIFTS TAB */}
+      <div
+        role="tabpanel"
+        aria-labelledby="tab-report-cashflow"
+        hidden={activeTab !== "cashflow"}
+        className="space-y-4"
+      >
+        <CashFlowTab
+          data={cashFlowQuery.data}
+          isLoading={cashFlowQuery.isLoading}
+          error={cashFlowQuery.error}
+          locale={locale}
+          localizeStatus={localizeStatus}
+          t={t}
+          loadingLabel={t("actions.loading")}
+        />
+      </div>
+
+      {/* STOCK MOVEMENTS TAB */}
+      <div
+        role="tabpanel"
+        aria-labelledby="tab-report-movements"
+        hidden={activeTab !== "movements"}
+        className="space-y-4"
+      >
+        <StockMovementsTab
+          data={stockMovementsQuery.data}
+          isLoading={stockMovementsQuery.isLoading}
+          error={stockMovementsQuery.error}
+          locale={locale}
+          quantityScale={quantityScale}
+          localizeStatus={localizeStatus}
+          t={t}
+          loadingLabel={t("actions.loading")}
+        />
       </div>
     </div>
   );

@@ -135,7 +135,7 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
       data-testid="erp-top-menu-bar"
       className="erp-surface-bar hidden border-b px-2.5 py-0.5 print-hidden lg:block lg:px-4"
     >
-      <nav aria-label={t.shell.primaryNavLabel} className="flex flex-wrap items-center gap-0.5">
+      <nav aria-label={t("shell.primaryNavLabel")} className="flex flex-wrap items-center gap-0.5">
         {executiveGroup?.modules.map((mod) => {
           const Icon = mod.icon;
           const active = mod.key === activeModuleKey;
@@ -151,7 +151,7 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
               }`}
             >
               <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-              <span>{t.nav[mod.key]}</span>
+              <span>{t(`nav.${mod.key}`)}</span>
             </Link>
           );
         })}
@@ -203,7 +203,7 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
                     : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                 }`}
               >
-                <span>{t.domains[group.domain]}</span>
+                <span>{t(`domains.${group.domain}`)}</span>
                 <ChevronDown className="size-3.5 opacity-75" aria-hidden="true" />
               </button>
 
@@ -243,7 +243,7 @@ export function TopMenuBar({ domainGroups, activeModuleKey }: TopMenuBarProps) {
                         }`}
                       >
                         <Icon className="size-4 shrink-0" aria-hidden="true" />
-                        <span>{t.nav[mod.key]}</span>
+                        <span>{t(`nav.${mod.key}`)}</span>
                       </Link>
                     </li>
                   );

@@ -12,7 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDate } from "@/lib/date-format";
@@ -51,7 +50,6 @@ export function SupplierPaymentDrawer({
   onOpenSupplierPurchases,
 }: SupplierPaymentDrawerProps) {
   const { t, locale, localizeStatus } = useI18n();
-  const m = t.modules.purchases;
 
   const [supplierId, setSupplierId] = useState("");
   const [branchId, setBranchId] = useState("");
@@ -123,7 +121,10 @@ export function SupplierPaymentDrawer({
 
       if (openRes.error || partialRes.error) {
         throw new Error(
-          extractApiErrorMessage(openRes.error ?? partialRes.error, m.errors.loadOpenInvoices),
+          extractApiErrorMessage(
+            openRes.error ?? partialRes.error,
+            t("purchases.errors.loadOpenInvoices"),
+          ),
         );
       }
 
@@ -191,7 +192,7 @@ export function SupplierPaymentDrawer({
   const submitMutation = useMutation({
     mutationFn: async () => {
       if (!effectiveBranchId || !effectiveSupplierId || !totalAmount.trim()) {
-        throw new Error(m.errors.paymentRequiredFields);
+        throw new Error(t("purchases.errors.paymentRequiredFields"));
       }
 
       const explicitAllocations = Object.entries(allocByInvoice)
@@ -212,7 +213,7 @@ export function SupplierPaymentDrawer({
         }));
 
       if (!autoAllocate && explicitAllocations.length === 0) {
-        throw new Error(m.errors.paymentAllocationRequired);
+        throw new Error(t("purchases.errors.paymentAllocationRequired"));
       }
 
       const body = {
@@ -234,7 +235,7 @@ export function SupplierPaymentDrawer({
       });
 
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.recordSupplierPayment));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.recordSupplierPayment")));
       }
       return data;
     },
@@ -249,7 +250,9 @@ export function SupplierPaymentDrawer({
       onRecorded(recorded);
     },
     onError: (err) => {
-      setFormError(err instanceof Error ? err.message : m.errors.recordSupplierPayment);
+      setFormError(
+        err instanceof Error ? err.message : t("purchases.errors.recordSupplierPayment"),
+      );
     },
   });
 
@@ -263,21 +266,23 @@ export function SupplierPaymentDrawer({
     <SlideOverDrawer
       open={open}
       onClose={handleCloseDrawer}
-      title={m.paymentDrawerTitle}
-      description={m.paymentDrawerDesc}
+      title={t("purchases.paymentDrawerTitle")}
+      description={t("purchases.paymentDrawerDesc")}
       testId="supplier-payment-drawer"
       size="lg"
       footer={
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={handleCloseDrawer}>
-            {t.common.cancel}
+            {t("common.cancel")}
           </Button>
           <Button
             type="submit"
             form="supplier-payment-form"
             disabled={submitMutation.isPending || openInvoices.length === 0}
           >
-            {submitMutation.isPending ? m.recordingButton : m.recordSupplierPaymentButton}
+            {submitMutation.isPending
+              ? t("actions.recording")
+              : t("purchases.recordSupplierPaymentButton")}
           </Button>
         </div>
       }
@@ -285,14 +290,14 @@ export function SupplierPaymentDrawer({
       <form id="supplier-payment-form" onSubmit={handleSubmit} className="space-y-4">
         {formError ? (
           <Alert variant="destructive">
-            <AlertTitle>{m.paymentValidationErrorTitle}</AlertTitle>
+            <AlertTitle>{t("purchases.paymentValidationErrorTitle")}</AlertTitle>
             <AlertDescription>{formError}</AlertDescription>
           </Alert>
         ) : null}
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="spay-branch">{m.paymentBranchLabel}</Label>
+            <Label htmlFor="spay-branch">{t("purchases.paymentBranchLabel")}</Label>
             <Select
               id="spay-branch"
               value={effectiveBranchId}
@@ -310,7 +315,7 @@ export function SupplierPaymentDrawer({
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="spay-supplier">{t.table.supplier}</Label>
+            <Label htmlFor="spay-supplier">{t("table.supplier")}</Label>
             <Select
               id="spay-supplier"
               value={effectiveSupplierId}
@@ -321,7 +326,7 @@ export function SupplierPaymentDrawer({
             >
               {suppliers.map((sup) => (
                 <option key={sup.id} value={sup.id}>
-                  {formatMessage(m.supplierOptionWithBalance, {
+                  {t("purchases.supplierOptionWithBalance", {
                     code: sup.code,
                     name: sup.name,
                     balance: formatMoneyDisplay(sup.outstandingApBalance, currencyScale, currency),
@@ -333,7 +338,7 @@ export function SupplierPaymentDrawer({
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="spay-method">{m.paymentMethodLabel}</Label>
+            <Label htmlFor="spay-method">{t("table.paymentMethod")}</Label>
             <Select
               id="spay-method"
               value={paymentMethod}
@@ -350,16 +355,14 @@ export function SupplierPaymentDrawer({
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="spay-amount">
-                {formatMessage(m.totalPaymentLabel, { currency })}
-              </Label>
+              <Label htmlFor="spay-amount">{t("purchases.totalPaymentLabel", { currency })}</Label>
               {compareDecimal(totalOpenOutstanding, "0") > 0 ? (
                 <button
                   type="button"
                   onClick={() => setTotalAmount(totalOpenOutstanding)}
                   className="text-[11px] font-semibold text-[var(--accent-interactive)] hover:underline"
                 >
-                  {formatMessage(m.fillAllOpenButton, {
+                  {t("purchases.fillAllOpenButton", {
                     amount: formatMoneyDisplay(totalOpenOutstanding, currencyScale, currency),
                   })}
                 </button>
@@ -377,7 +380,7 @@ export function SupplierPaymentDrawer({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="spay-date">{m.paidDateOptionalLabel}</Label>
+            <Label htmlFor="spay-date">{t("purchases.paidDateOptionalLabel")}</Label>
             <Input
               id="spay-date"
               type="date"
@@ -387,7 +390,7 @@ export function SupplierPaymentDrawer({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="spay-ref">{m.referenceSlipOptionalLabel}</Label>
+            <Label htmlFor="spay-ref">{t("purchases.referenceSlipOptionalLabel")}</Label>
             <Input
               id="spay-ref"
               placeholder="KBZ-TX-99412"
@@ -397,10 +400,10 @@ export function SupplierPaymentDrawer({
           </div>
 
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="spay-notes">{m.notesOptionalLabel}</Label>
+            <Label htmlFor="spay-notes">{t("common.notesOptional")}</Label>
             <Input
               id="spay-notes"
-              placeholder={m.notesPlaceholder}
+              placeholder={t("purchases.notesPlaceholder")}
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
             />
@@ -414,13 +417,13 @@ export function SupplierPaymentDrawer({
                 checked={autoAllocate}
                 onChange={(event) => setAutoAllocate(event.target.checked)}
               />
-              <span>{m.autoAllocateLabel}</span>
+              <span>{t("common.autoAllocateLabel")}</span>
             </label>
             {autoAllocate &&
             totalAmount.trim() &&
             compareDecimal(autoPreview.unallocatedAmount, "0") > 0 ? (
               <span className="font-mono text-[11px] font-semibold text-[var(--status-warning-fg)] tabular-nums">
-                {formatMessage(m.excessOverOpenBills, {
+                {t("purchases.excessOverOpenBills", {
                   amount: formatMoneyDisplay(
                     autoPreview.unallocatedAmount,
                     currencyScale,
@@ -431,7 +434,7 @@ export function SupplierPaymentDrawer({
             ) : null}
             {!autoAllocate && manualRemaining !== null ? (
               <span className="font-mono text-[11px] text-[var(--accent-interactive)] tabular-nums">
-                {formatMessage(m.remainingToAllocate, {
+                {t("purchases.remainingToAllocate", {
                   amount: formatMoneyDisplay(manualRemaining, currencyScale, currency),
                 })}
               </span>
@@ -439,17 +442,19 @@ export function SupplierPaymentDrawer({
           </div>
 
           {openInvoicesQuery.isLoading ? (
-            <p className="text-xs text-[var(--text-secondary)]">{m.loadingOpenInvoices}</p>
+            <p className="text-xs text-[var(--text-secondary)]">
+              {t("purchases.loadingOpenInvoices")}
+            </p>
           ) : openInvoicesQuery.isError ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>{m.unableToLoadOpenInvoicesTitle}</AlertTitle>
+              <AlertTitle>{t("purchases.unableToLoadOpenInvoicesTitle")}</AlertTitle>
               <AlertDescription>{openInvoicesQuery.error.message}</AlertDescription>
             </Alert>
           ) : openInvoices.length === 0 ? (
             selectedSupplier && selectedSupplierHasUnbilledPoBalance ? (
               <Alert>
                 <AlertTitle>
-                  {formatMessage(m.unbilledPoBalanceTitle, {
+                  {t("purchases.unbilledPoBalanceTitle", {
                     amount: formatMoneyDisplay(
                       selectedSupplier.outstandingApBalance,
                       currencyScale,
@@ -458,7 +463,7 @@ export function SupplierPaymentDrawer({
                   })}
                 </AlertTitle>
                 <AlertDescription className="space-y-2.5">
-                  <p>{m.unbilledPoBalanceDesc}</p>
+                  <p>{t("purchases.unbilledPoBalanceDesc")}</p>
                   {onOpenSupplierPurchases ? (
                     <Button
                       type="button"
@@ -471,13 +476,16 @@ export function SupplierPaymentDrawer({
                       }}
                       data-testid="spay-open-supplier-pos-btn"
                     >
-                      {formatMessage(m.openSupplierPosAction, { code: selectedSupplier.code })}
+                      {t("purchases.openSupplierPosAction", { code: selectedSupplier.code })}
                     </Button>
                   ) : null}
                 </AlertDescription>
               </Alert>
             ) : (
-              <EmptyState title={m.noOpenInvoicesTitle} description={m.noOpenInvoicesDesc} />
+              <EmptyState
+                title={t("purchases.noOpenInvoicesTitle")}
+                description={t("purchases.noOpenInvoicesDesc")}
+              />
             )
           ) : (
             <div className="max-h-64 space-y-2 overflow-y-auto pe-0.5">
@@ -501,7 +509,7 @@ export function SupplierPaymentDrawer({
                         <StatusBadge status={inv.status} label={localizeStatus(inv.status)} />
                       </div>
                       <p className="mt-0.5 font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
-                        {formatMessage(m.invoiceRowMeta, {
+                        {t("purchases.invoiceRowMeta", {
                           purchaseNumber: inv.purchaseNumber,
                           dueDate: inv.dueDate ? formatDisplayDate(inv.dueDate, locale) : "—",
                           amount: formatMoneyDisplay(
@@ -517,7 +525,7 @@ export function SupplierPaymentDrawer({
                         <div className="text-end font-mono text-xs font-semibold tabular-nums">
                           {previewAmt ? (
                             <span className="text-[var(--status-success-fg)]">
-                              {formatMessage(m.willAllocateAmount, {
+                              {t("purchases.willAllocateAmount", {
                                 amount: formatMoneyDisplay(previewAmt, currencyScale, currency),
                               })}
                             </span>
@@ -528,7 +536,7 @@ export function SupplierPaymentDrawer({
                       ) : (
                         <div className="flex items-center gap-1.5">
                           <Input
-                            aria-label={formatMessage(m.allocateToInvoiceAriaLabel, {
+                            aria-label={t("purchases.allocateToInvoiceAriaLabel", {
                               invoiceNumber: inv.invoiceNumber,
                             })}
                             inputMode="decimal"
@@ -555,7 +563,7 @@ export function SupplierPaymentDrawer({
                             }}
                             className="shrink-0 text-[11px] font-semibold text-[var(--accent-interactive)] hover:underline"
                           >
-                            {m.fillInvoiceButton}
+                            {t("purchases.fillInvoiceButton")}
                           </button>
                         </div>
                       )}

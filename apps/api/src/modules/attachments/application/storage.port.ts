@@ -18,7 +18,7 @@ export interface SignedDownloadResult {
 }
 
 export interface StoragePort {
-  readonly driverName: "s3" | "local";
+  readonly driverName: "s3" | "local" | "disabled";
   readonly bucket: string;
 
   createPresignedUpload(input: {

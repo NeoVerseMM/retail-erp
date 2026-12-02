@@ -3,6 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { PrismaClient as PlatformPrismaClient } from "../../../generated/prisma-platform/client.js";
+import { buildPgPoolConfig } from "./pg-pool.config.js";
 
 /**
  * Runtime Prisma client bound strictly to `PLATFORM_DATABASE_URL` (`retail_erp_app`).
@@ -24,17 +25,15 @@ export class PlatformPrismaService
       );
     }
 
-    const pool = new Pool({
-      connectionString: databaseUrl,
-      max: Number(
-        configService.get<string>("PLATFORM_DB_POOL_MAX") ??
-          configService.get<string>("DB_POOL_MAX") ??
-          "15",
-      ),
-      // @prisma/adapter-pg strips non-UTC TIMESTAMPTZ offsets when deserializing into JS Date;
-      // pinning the PostgreSQL session timezone to UTC keeps ORM and $queryRaw timestamps exact.
-      options: "-c timezone=UTC",
-    });
+    const pool = new Pool(
+      buildPgPoolConfig({
+        connectionString: databaseUrl,
+        configuredMax:
+          configService.get<string>("PLATFORM_DB_POOL_MAX") ??
+          configService.get<string>("DB_POOL_MAX"),
+        defaultMax: 15,
+      }),
+    );
     const adapter = new PrismaPg(pool);
     super({ adapter });
     this.pgPool = pool;

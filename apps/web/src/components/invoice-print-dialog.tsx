@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ManagerApprovalModal } from "@/features/cash/manager-approval-modal";
-import { areEquivalentBilingualLabels, formatMessage } from "@/i18n/helpers";
+import { areEquivalentBilingualLabels } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/date-format";
@@ -37,8 +37,6 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
   const queryClient = useQueryClient();
   const { hasPermission } = useAuth();
   const { locale, t, localizeStatus } = useI18n();
-  const r = t.receipt;
-  const doc = t.modules.documents;
 
   const canReadInvoices = hasPermission("invoices.read");
   const canReadReceipts = hasPermission("receipts.read");
@@ -66,7 +64,7 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
         params: { path: { id: invoiceId! } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, doc.loadInvoiceError));
+        throw new Error(extractApiErrorMessage(error, t("documents.loadInvoiceError")));
       }
       return data;
     },
@@ -80,7 +78,7 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
         params: { query: { documentType: "INVOICE", documentId: invoiceId! } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, doc.loadPrintHistoryError));
+        throw new Error(extractApiErrorMessage(error, t("documents.loadPrintHistoryError")));
       }
       return data;
     },
@@ -104,7 +102,7 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, doc.authorizeInvoicePrintError));
+        throw new Error(extractApiErrorMessage(error, t("documents.authorizeInvoicePrintError")));
       }
       return data;
     },
@@ -117,7 +115,7 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
       void queryClient.invalidateQueries({ queryKey: ["invoice-print-data", invoiceId] });
     },
     onError: (err) => {
-      setPrintError(err instanceof Error ? err.message : doc.logInvoicePrintError);
+      setPrintError(err instanceof Error ? err.message : t("documents.logInvoicePrintError"));
     },
   });
 
@@ -191,10 +189,10 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
         onClose={handleClose}
         title={
           data
-            ? formatMessage(doc.invoiceDialogTitle, {
+            ? t("documents.invoiceDialogTitle", {
                 invoiceNumber: data.invoiceNumber ?? data.invoiceId,
               })
-            : doc.invoiceDialogFallbackTitle
+            : t("documents.invoiceDialogFallbackTitle")
         }
         description={data ? `${data.tenantName} — ${data.branchName}` : undefined}
         maxWidthClassName="max-w-2xl"
@@ -202,32 +200,32 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
         {!canReadInvoices ? (
           <div className="space-y-3">
             <p className="text-sm text-[var(--status-danger-fg)]">
-              {doc.missingInvoicesPermission}
+              {t("documents.missingInvoicesPermission")}
             </p>
             <div className="flex justify-end">
               <Button type="button" variant="outline" size="sm" onClick={handleClose}>
-                {t.common.close}
+                {t("common.close")}
               </Button>
             </div>
           </div>
         ) : printDataQuery.isLoading ? (
           <div className="space-y-3">
-            <p className="text-sm text-[var(--text-secondary)]">{r.loadingText}</p>
+            <p className="text-sm text-[var(--text-secondary)]">{t("receipt.loadingText")}</p>
             <div className="flex justify-end">
               <Button type="button" variant="outline" size="sm" onClick={handleClose}>
-                {t.common.close}
+                {t("common.close")}
               </Button>
             </div>
           </div>
         ) : printDataQuery.isError ? (
           <div className="space-y-3">
             <Alert variant="destructive">
-              <AlertTitle>{doc.printUnavailableTitle}</AlertTitle>
+              <AlertTitle>{t("documents.printUnavailableTitle")}</AlertTitle>
               <AlertDescription>{printDataQuery.error.message}</AlertDescription>
             </Alert>
             <div className="flex justify-end">
               <Button type="button" variant="outline" size="sm" onClick={handleClose}>
-                {t.common.close}
+                {t("common.close")}
               </Button>
             </div>
           </div>
@@ -235,24 +233,24 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
           <div className="space-y-3">
             <div className="print-hidden erp-surface-subtle flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] px-3 py-2">
               <span className="text-xs font-medium text-[var(--text-secondary)]">
-                {doc.paperWidthLabel}
+                {t("documents.paperWidthLabel")}
               </span>
               <SegmentedControl<PaperWidth>
-                ariaLabel={doc.thermalPaperWidthAria}
+                ariaLabel={t("documents.thermalPaperWidthAria")}
                 size="sm"
                 value={paperWidth}
                 onChange={setPaperWidth}
                 options={[
-                  { value: "80", label: doc.paperWidth80 },
-                  { value: "58", label: doc.paperWidth58 },
-                  { value: "210", label: doc.paperWidthA4 },
+                  { value: "80", label: t("documents.paperWidth80") },
+                  { value: "58", label: t("documents.paperWidth58") },
+                  { value: "210", label: t("documents.paperWidthA4") },
                 ]}
               />
             </div>
 
             {printError ? (
               <Alert variant="destructive" className="print-hidden">
-                <AlertTitle>{doc.printAuthFailedTitle}</AlertTitle>
+                <AlertTitle>{t("documents.printAuthFailedTitle")}</AlertTitle>
                 <AlertDescription>{printError}</AlertDescription>
               </Alert>
             ) : null}
@@ -264,7 +262,7 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
             >
               {showReprintBanner ? (
                 <div className="border border-dashed border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] py-1 text-center font-mono text-[11px] font-bold text-[var(--status-warning-fg)] print:border-black print:bg-white print:text-black">
-                  {formatMessage(doc.reprintBanner, { printNumber: bannerPrintNumber })}
+                  {t("documents.reprintBanner", { printNumber: bannerPrintNumber })}
                 </div>
               ) : null}
 
@@ -295,48 +293,48 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
                 ) : null}
                 {displayPhone ? (
                   <p className="text-[11px] text-[var(--text-secondary)] print:text-neutral-700">
-                    {formatMessage(doc.telPrefix, { phone: displayPhone })}
+                    {t("common.telPrefix", { phone: displayPhone })}
                   </p>
                 ) : null}
                 {data.shopTaxId ? (
                   <p className="text-[11px] text-[var(--text-secondary)] print:text-neutral-700">
-                    {formatMessage(doc.taxIdPrefix, { taxId: data.shopTaxId })}
+                    {t("documents.taxIdPrefix", { taxId: data.shopTaxId })}
                   </p>
                 ) : null}
               </div>
 
               <div className="thermal-dashed-divider space-y-1 border-t border-dashed border-[var(--border-subtle)] pt-2 text-[11px]">
                 <div className="flex justify-between gap-2">
-                  <span>{doc.invoiceNumberLabel}</span>
+                  <span>{t("documents.invoiceNumberLabel")}</span>
                   <span className="font-mono font-bold">
                     {data.invoiceNumber ?? data.originalInvoiceNumber ?? data.invoiceId}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span>{doc.dateLabel}</span>
+                  <span>{t("documents.dateLabel")}</span>
                   <span className="font-mono">{formatDisplayDateTime(data.issuedAt, locale)}</span>
                 </div>
                 {data.cashierName ? (
                   <div className="flex justify-between gap-2">
-                    <span>{doc.cashierLabel}</span>
+                    <span>{t("documents.cashierLabel")}</span>
                     <span>{data.cashierName}</span>
                   </div>
                 ) : null}
                 <div className="flex justify-between gap-2">
-                  <span>{r.customerLabel}:</span>
+                  <span>{t("table.customer")}:</span>
                   <span className="text-right font-medium">
                     {data.customerCode} — {data.customerName}
                   </span>
                 </div>
                 {data.customerPhone ? (
                   <div className="flex justify-between gap-2">
-                    <span>{doc.phoneLabel}</span>
+                    <span>{t("documents.phoneLabel")}</span>
                     <span className="font-mono">{data.customerPhone}</span>
                   </div>
                 ) : null}
                 {data.dueAt ? (
                   <div className="flex justify-between gap-2">
-                    <span>{doc.dueDateLabel}</span>
+                    <span>{t("documents.dueDateLabel")}</span>
                     <span className="font-mono font-semibold">
                       {formatDisplayDate(data.dueAt, locale)}
                     </span>
@@ -347,8 +345,8 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
               {/* Items Table */}
               <div className="thermal-dashed-divider border-t border-b border-dashed border-[var(--border-subtle)] py-2">
                 <div className="mb-1 flex justify-between text-[11px] font-semibold text-[var(--text-muted)] print:text-black">
-                  <span>{doc.itemColumn}</span>
-                  <span>{doc.totalColumn}</span>
+                  <span>{t("documents.itemColumn")}</span>
+                  <span>{t("table.total")}</span>
                 </div>
                 <ul className="space-y-1.5">
                   {data.items.map((item) => (
@@ -381,14 +379,14 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
               {/* Totals */}
               <div className="space-y-1 text-[11px]">
                 <div className="flex justify-between">
-                  <span>{doc.subtotalLabel}</span>
+                  <span>{t("table.subtotal")}</span>
                   <span className="font-mono tabular-nums">
                     {formatMoneyDisplay(data.subtotal, data.currencyScale, data.defaultCurrency)}
                   </span>
                 </div>
                 {compareDecimal(data.discountTotal, "0") > 0 ? (
                   <div className="flex justify-between">
-                    <span>{doc.discountLabel}</span>
+                    <span>{t("table.discount")}</span>
                     <span className="font-mono tabular-nums">
                       -
                       {formatMoneyDisplay(
@@ -401,14 +399,14 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
                 ) : null}
                 {compareDecimal(data.taxTotal, "0") > 0 ? (
                   <div className="flex justify-between">
-                    <span>{doc.taxLabel}</span>
+                    <span>{t("table.tax")}</span>
                     <span className="font-mono tabular-nums">
                       {formatMoneyDisplay(data.taxTotal, data.currencyScale, data.defaultCurrency)}
                     </span>
                   </div>
                 ) : null}
                 <div className="thermal-dashed-divider flex justify-between border-t border-dashed border-[var(--border-subtle)] pt-1 text-sm font-bold">
-                  <span>{doc.grandTotalLabel}</span>
+                  <span>{t("table.grandTotal")}</span>
                   <span className="font-mono tabular-nums">
                     {formatMoneyDisplay(data.grandTotal, data.currencyScale, data.defaultCurrency)}
                   </span>
@@ -435,14 +433,14 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
                   ))
                 ) : (
                   <div className="flex justify-between font-medium">
-                    <span>{doc.paymentTermsLabel}</span>
-                    <span>{doc.creditSaleLabel}</span>
+                    <span>{t("documents.paymentTermsLabel")}</span>
+                    <span>{t("documents.creditSaleLabel")}</span>
                   </div>
                 )}
 
                 {hasOutstandingBalance ? (
                   <div className="flex justify-between font-bold text-[var(--status-warning-fg)] print:text-black">
-                    <span>{doc.balanceDueLabel}</span>
+                    <span>{t("documents.balanceDueLabel")}</span>
                     <span className="font-mono tabular-nums">
                       {formatMoneyDisplay(
                         data.outstandingAmount,
@@ -458,7 +456,7 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
                 <div className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-2 text-[10px] text-[var(--text-secondary)] print:border-neutral-400 print:bg-white print:text-black">
                   <p className="mb-0.5 flex items-center gap-1 font-semibold">
                     <Smartphone className="size-3 shrink-0" aria-hidden="true" />
-                    <span>{r.walletReceiverHeading}</span>
+                    <span>{t("receipt.walletReceiverHeading")}</span>
                   </p>
                   {data.kbzPayPhone ? (
                     <p className="font-mono">
@@ -478,14 +476,14 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
               {hasOutstandingBalance ? (
                 <div className="pt-4 text-[11px]">
                   <div className="border-t border-dashed border-[var(--text-muted)] pt-1 text-center print:border-black">
-                    {formatMessage(doc.customerSignature, { customerName: data.customerName })}
+                    {t("documents.customerSignature", { customerName: data.customerName })}
                   </div>
                 </div>
               ) : null}
 
               {data.notes ? (
                 <p className="text-[10px] text-[var(--text-secondary)] print:text-neutral-700">
-                  {r.notesLabel}: {data.notes}
+                  {t("table.notes")}: {data.notes}
                 </p>
               ) : null}
               {data.footerNote ? (
@@ -503,10 +501,10 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
                 >
                   <div className="space-y-0.5">
                     <p className="font-semibold text-[var(--text-primary)]">
-                      {doc.confirmPhysicalPrintTitle}
+                      {t("documents.confirmPhysicalPrintTitle")}
                     </p>
                     <p className="text-[11px] text-[var(--text-secondary)]">
-                      {doc.confirmPhysicalPrintDesc}
+                      {t("documents.confirmPhysicalPrintDesc")}
                     </p>
                   </div>
                   <div className="flex flex-wrap justify-end gap-2">
@@ -518,7 +516,7 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
                       disabled={logPrintMutation.isPending}
                       onClick={handleConfirmPrintedNo}
                     >
-                      {doc.confirmPrintedNoButton}
+                      {t("documents.confirmPrintedNoButton")}
                     </Button>
                     <Button
                       type="button"
@@ -531,8 +529,8 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
                       <CheckCircle2 className="size-3.5" aria-hidden="true" />
                       <span>
                         {logPrintMutation.isPending
-                          ? doc.recordingPrintButton
-                          : doc.confirmPrintedYesButton}
+                          ? t("documents.recordingPrintButton")
+                          : t("documents.confirmPrintedYesButton")}
                       </span>
                     </Button>
                   </div>
@@ -542,12 +540,12 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span data-testid="print-count-status" className="text-xs text-[var(--text-muted)]">
                   {effectivePrintCount > 0
-                    ? formatMessage(doc.printedCount, { count: effectivePrintCount })
-                    : doc.originalPrintInvoice}
+                    ? t("documents.printedCount", { count: effectivePrintCount })
+                    : t("documents.originalPrintInvoice")}
                 </span>
                 <div className="flex gap-2">
                   <Button type="button" variant="outline" size="sm" onClick={handleClose}>
-                    {r.doneButton}
+                    {t("actions.done")}
                   </Button>
                   <Button
                     type="button"
@@ -564,10 +562,10 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
                     <Printer className="size-3.5" aria-hidden="true" />
                     <span>
                       {logPrintMutation.isPending
-                        ? doc.recordingPrintButton
+                        ? t("documents.recordingPrintButton")
                         : isReprintAttempt
-                          ? doc.reprintInvoice
-                          : r.printButton}
+                          ? t("documents.reprintInvoice")
+                          : t("receipt.printButton")}
                     </span>
                   </Button>
                 </div>
@@ -587,8 +585,8 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
             documentType: "INVOICE",
             documentId: data.invoiceId,
           }}
-          title={doc.approvalInvoiceTitle}
-          description={formatMessage(doc.approvalInvoiceDesc, {
+          title={t("documents.approvalInvoiceTitle")}
+          description={t("documents.approvalInvoiceDesc", {
             printNumber: bannerPrintNumber,
             invoiceNumber: data.invoiceNumber ?? data.invoiceId,
           })}

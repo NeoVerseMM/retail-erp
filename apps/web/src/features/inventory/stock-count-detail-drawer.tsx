@@ -21,7 +21,6 @@ import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { PayloadIdempotencyTracker } from "@/lib/idempotency";
@@ -63,8 +62,6 @@ export function StockCountDetailDrawer({
 }: StockCountDetailDrawerProps) {
   const queryClient = useQueryClient();
   const { t, localizeStatus, formatBilingualName } = useI18n();
-  const inv = t.modules.inventory;
-  const drawer = inv.countDrawer;
   const { pushToast } = useToast();
 
   const [lineSearch, setLineSearch] = useState("");
@@ -105,7 +102,7 @@ export function StockCountDetailDrawer({
         params: { path: { id: stockCountId! } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, inv.countsTab.loadSessionsError));
+        throw new Error(extractApiErrorMessage(error, t("inventory.countsTab.loadSessionsError")));
       }
       return data;
     },
@@ -136,7 +133,7 @@ export function StockCountDetailDrawer({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, drawer.loadLinesError));
+        throw new Error(extractApiErrorMessage(error, t("inventory.countDrawer.loadLinesError")));
       }
       return data;
     },
@@ -180,7 +177,11 @@ export function StockCountDetailDrawer({
       const check = validateCountedQuantityInput(
         draft.enteredQuantity,
         selectedUnit?.allowsDecimal ?? line.baseUnitAllowsDecimal,
-        drawer.validation,
+        {
+          invalidFormat: t("inventory.countDrawer.validation.invalidFormat"),
+          negative: t("inventory.countDrawer.validation.negative"),
+          wholeNumbersOnly: t("inventory.countDrawer.validation.wholeNumbersOnly"),
+        },
       );
       if (!check.valid) {
         throw new Error(`${line.sku}: ${check.message}`);
@@ -199,7 +200,10 @@ export function StockCountDetailDrawer({
       );
       if (error || !data) {
         throw new Error(
-          extractApiErrorMessage(error, formatMessage(drawer.recordLineError, { sku: line.sku })),
+          extractApiErrorMessage(
+            error,
+            t("inventory.countDrawer.recordLineError", { sku: line.sku }),
+          ),
         );
       }
       return data;
@@ -207,7 +211,7 @@ export function StockCountDetailDrawer({
     onSuccess: (updated) => {
       setActionError(null);
       pushToast({
-        title: formatMessage(drawer.savedLineToast, {
+        title: t("inventory.countDrawer.savedLineToast", {
           sku: updated.sku,
           qty: updated.enteredQuantity ?? "0",
           unit: updated.countedUnitCode ?? updated.baseUnitCode,
@@ -217,7 +221,9 @@ export function StockCountDetailDrawer({
       refreshSession();
     },
     onError: (err) => {
-      setActionError(err instanceof Error ? err.message : drawer.saveLineErrorFallback);
+      setActionError(
+        err instanceof Error ? err.message : t("inventory.countDrawer.saveLineErrorFallback"),
+      );
     },
   });
 
@@ -228,20 +234,22 @@ export function StockCountDetailDrawer({
         body: { skipUncounted },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, drawer.submitError));
+        throw new Error(extractApiErrorMessage(error, t("inventory.countDrawer.submitError")));
       }
       return data;
     },
     onSuccess: (submitted) => {
       setActionError(null);
       pushToast({
-        title: formatMessage(drawer.submittedToast, { countNumber: submitted.countNumber }),
+        title: t("inventory.countDrawer.submittedToast", { countNumber: submitted.countNumber }),
         variant: "success",
       });
       refreshSession();
     },
     onError: (err) => {
-      setActionError(err instanceof Error ? err.message : drawer.submitErrorFallback);
+      setActionError(
+        err instanceof Error ? err.message : t("inventory.countDrawer.submitErrorFallback"),
+      );
     },
   });
 
@@ -249,17 +257,17 @@ export function StockCountDetailDrawer({
     mutationFn: async () => {
       const ids = [...selectedLineIds];
       if (ids.length === 0) {
-        throw new Error(drawer.recountSelectLineError);
+        throw new Error(t("inventory.countDrawer.recountSelectLineError"));
       }
       if (!recountReason.trim()) {
-        throw new Error(drawer.recountReasonRequired);
+        throw new Error(t("inventory.countDrawer.recountReasonRequired"));
       }
       const { data, error } = await apiClient.POST("/api/v1/stock-counts/{id}/recount", {
         params: { path: { id: stockCountId! } },
         body: { lineIds: ids, reason: recountReason.trim() },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, drawer.recountError));
+        throw new Error(extractApiErrorMessage(error, t("inventory.countDrawer.recountError")));
       }
       return data;
     },
@@ -269,11 +277,13 @@ export function StockCountDetailDrawer({
       setRecountOpen(false);
       setRecountReason("");
       setSelectedLineIds(new Set());
-      pushToast({ title: drawer.recountRequestedToast, variant: "info" });
+      pushToast({ title: t("inventory.countDrawer.recountRequestedToast"), variant: "info" });
       refreshSession();
     },
     onError: (err) => {
-      setModalError(err instanceof Error ? err.message : drawer.recountErrorFallback);
+      setModalError(
+        err instanceof Error ? err.message : t("inventory.countDrawer.recountErrorFallback"),
+      );
     },
   });
 
@@ -292,7 +302,7 @@ export function StockCountDetailDrawer({
         body,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, drawer.approveError));
+        throw new Error(extractApiErrorMessage(error, t("inventory.countDrawer.approveError")));
       }
       return data;
     },
@@ -303,7 +313,7 @@ export function StockCountDetailDrawer({
       setApproveOpen(false);
       setApproveNotes("");
       pushToast({
-        title: formatMessage(drawer.approvedToast, {
+        title: t("inventory.countDrawer.approvedToast", {
           countNumber: approved.countNumber,
           count: approved.adjustedLines,
         }),
@@ -312,21 +322,21 @@ export function StockCountDetailDrawer({
       refreshSession();
     },
     onError: (err) => {
-      setModalError(err instanceof Error ? err.message : drawer.approveErrorFallback);
+      setModalError(err instanceof Error ? err.message : t("errors.approvalFailed"));
     },
   });
 
   const cancelMutation = useMutation({
     mutationFn: async () => {
       if (!cancelReason.trim()) {
-        throw new Error(drawer.cancelReasonRequired);
+        throw new Error(t("inventory.countDrawer.cancelReasonRequired"));
       }
       const { data, error } = await apiClient.POST("/api/v1/stock-counts/{id}/cancel", {
         params: { path: { id: stockCountId! } },
         body: { reason: cancelReason.trim() },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, drawer.cancelError));
+        throw new Error(extractApiErrorMessage(error, t("inventory.countDrawer.cancelError")));
       }
       return data;
     },
@@ -336,13 +346,15 @@ export function StockCountDetailDrawer({
       setCancelOpen(false);
       setCancelReason("");
       pushToast({
-        title: formatMessage(drawer.cancelledToast, { countNumber: cancelled.countNumber }),
+        title: t("inventory.countDrawer.cancelledToast", { countNumber: cancelled.countNumber }),
         variant: "info",
       });
       refreshSession();
     },
     onError: (err) => {
-      setModalError(err instanceof Error ? err.message : drawer.cancelErrorFallback);
+      setModalError(
+        err instanceof Error ? err.message : t("inventory.countDrawer.cancelErrorFallback"),
+      );
     },
   });
 
@@ -388,11 +400,11 @@ export function StockCountDetailDrawer({
         title={
           summary
             ? `${summary.countNumber}${summary.title ? ` — ${summary.title}` : ""}`
-            : drawer.defaultTitle
+            : t("inventory.countDrawer.defaultTitle")
         }
         description={
           summary
-            ? formatMessage(drawer.description, {
+            ? t("inventory.countDrawer.description", {
                 branchCode: summary.branchCode,
                 countType: localizeStatus(summary.countType),
                 totalLines: summary.totalLines,
@@ -415,7 +427,7 @@ export function StockCountDetailDrawer({
                     className="gap-1.5"
                   >
                     <XCircle className="size-3.5" aria-hidden="true" />
-                    <span>{t.inventoryOps.cancelCount}</span>
+                    <span>{t("inventoryOps.cancelCount")}</span>
                   </Button>
                 ) : null}
 
@@ -432,7 +444,7 @@ export function StockCountDetailDrawer({
                   >
                     <RotateCcw className="size-3.5" aria-hidden="true" />
                     <span>
-                      {t.inventoryOps.requestRecount} ({selectedLineIds.size})
+                      {t("inventoryOps.requestRecount")} ({selectedLineIds.size})
                     </span>
                   </Button>
                 ) : null}
@@ -449,7 +461,7 @@ export function StockCountDetailDrawer({
                         disabled={submitMutation.isPending}
                         onClick={() => submitMutation.mutate(true)}
                       >
-                        {drawer.skipRemainingButton}
+                        {t("inventory.countDrawer.skipRemainingButton")}
                       </Button>
                     ) : null}
                     <Button
@@ -463,8 +475,8 @@ export function StockCountDetailDrawer({
                       <Send className="size-3.5" aria-hidden="true" />
                       <span>
                         {submitMutation.isPending
-                          ? drawer.submittingButton
-                          : t.inventoryOps.submitCount}
+                          ? t("inventory.countDrawer.submittingButton")
+                          : t("inventoryOps.submitCount")}
                       </span>
                     </Button>
                   </>
@@ -480,11 +492,11 @@ export function StockCountDetailDrawer({
                     className="gap-1.5"
                   >
                     <Check className="size-3.5" aria-hidden="true" />
-                    <span>{t.inventoryOps.approveCount}</span>
+                    <span>{t("inventoryOps.approveCount")}</span>
                   </Button>
                 ) : null}
                 <Button type="button" size="sm" variant="ghost" onClick={handleCloseDrawer}>
-                  {t.common.close}
+                  {t("common.close")}
                 </Button>
               </div>
             </div>
@@ -492,19 +504,22 @@ export function StockCountDetailDrawer({
         }
       >
         {detailQuery.isLoading ? (
-          <TableSkeleton rows={5} columns={5} label={t.actions.loading} />
+          <TableSkeleton rows={5} columns={5} label={t("actions.loading")} />
         ) : detailQuery.isError ? (
           <Alert variant="destructive" role="alert">
-            <AlertTitle>{drawer.loadErrorTitle}</AlertTitle>
+            <AlertTitle>{t("inventory.countDrawer.loadErrorTitle")}</AlertTitle>
             <AlertDescription>{detailQuery.error.message}</AlertDescription>
           </Alert>
         ) : !summary ? (
-          <EmptyState title={drawer.notFoundTitle} description={drawer.notFoundDesc} />
+          <EmptyState
+            title={t("inventory.countDrawer.notFoundTitle")}
+            description={t("inventory.countDrawer.notFoundDesc")}
+          />
         ) : (
           <div className="space-y-3.5">
             {actionError ? (
               <Alert variant="destructive">
-                <AlertTitle>{drawer.actionFailedTitle}</AlertTitle>
+                <AlertTitle>{t("errors.actionFailed")}</AlertTitle>
                 <AlertDescription>{actionError}</AlertDescription>
               </Alert>
             ) : null}
@@ -515,20 +530,24 @@ export function StockCountDetailDrawer({
               {summary.isBlind ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
                   <EyeOff className="size-3" aria-hidden="true" />
-                  {t.inventoryOps.blindCountBadge}
+                  {t("inventoryOps.blindCountBadge")}
                 </span>
               ) : null}
               <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-                {formatMessage(drawer.progressBase, {
+                {t("inventory.countDrawer.progressBase", {
                   pct: progressPct,
                   counted: summary.countedLines + summary.adjustedLines,
                   total: summary.totalLines,
                 })}
                 {summary.recountLines > 0
-                  ? formatMessage(drawer.progressRecountSuffix, { count: summary.recountLines })
+                  ? t("inventory.countDrawer.progressRecountSuffix", {
+                      count: summary.recountLines,
+                    })
                   : ""}
                 {!summary.blindMasked && typeof summary.varianceLines === "number"
-                  ? formatMessage(drawer.progressVarianceSuffix, { count: summary.varianceLines })
+                  ? t("inventory.countDrawer.progressVarianceSuffix", {
+                      count: summary.varianceLines,
+                    })
                   : ""}
                 )
               </span>
@@ -537,8 +556,8 @@ export function StockCountDetailDrawer({
             {summary.blindMasked ? (
               <Alert>
                 <EyeOff className="size-4" aria-hidden="true" />
-                <AlertTitle>{t.inventoryOps.blindCountBadge}</AlertTitle>
-                <AlertDescription>{t.inventoryOps.blindMaskedBanner}</AlertDescription>
+                <AlertTitle>{t("inventoryOps.blindCountBadge")}</AlertTitle>
+                <AlertDescription>{t("inventoryOps.blindMaskedBanner")}</AlertDescription>
               </Alert>
             ) : null}
 
@@ -546,11 +565,11 @@ export function StockCountDetailDrawer({
               <Alert variant="destructive">
                 <AlertTriangle className="size-4" aria-hidden="true" />
                 <AlertTitle>
-                  {formatMessage(drawer.recountRequiredBannerTitle, {
+                  {t("inventory.countDrawer.recountRequiredBannerTitle", {
                     count: summary.recountLines,
                   })}
                 </AlertTitle>
-                <AlertDescription>{t.inventoryOps.recountRequestedBanner}</AlertDescription>
+                <AlertDescription>{t("inventoryOps.recountRequestedBanner")}</AlertDescription>
               </Alert>
             ) : null}
 
@@ -561,15 +580,15 @@ export function StockCountDetailDrawer({
                 setLinesPage(1);
               }}
               searchInputId="stock-count-line-search"
-              searchLabel={drawer.searchLabel}
-              searchPlaceholder={drawer.searchPlaceholder}
-              summaryText={formatMessage(drawer.linesCount, {
+              searchLabel={t("inventory.countDrawer.searchLabel")}
+              searchPlaceholder={t("inventory.countDrawer.searchPlaceholder")}
+              summaryText={t("common.linesCount", {
                 count: linesMeta?.totalItems ?? lines.length,
               })}
               filters={
                 <div className="flex flex-wrap items-center gap-2">
                   <Select
-                    aria-label={drawer.filterLineStatusAria}
+                    aria-label={t("inventory.countDrawer.filterLineStatusAria")}
                     value={lineStatusFilter}
                     onChange={(event) => {
                       setLineStatusFilter(event.target.value as LineStatusFilter);
@@ -577,12 +596,14 @@ export function StockCountDetailDrawer({
                     }}
                     className="w-44"
                   >
-                    <option value="">{drawer.lineStatuses.all}</option>
-                    <option value="PENDING">{drawer.lineStatuses.pending}</option>
-                    <option value="COUNTED">{drawer.lineStatuses.counted}</option>
-                    <option value="RECOUNT_REQUIRED">{drawer.lineStatuses.recountRequired}</option>
-                    <option value="ADJUSTED">{drawer.lineStatuses.adjusted}</option>
-                    <option value="SKIPPED">{drawer.lineStatuses.skipped}</option>
+                    <option value="">{t("inventory.countDrawer.lineStatuses.all")}</option>
+                    <option value="PENDING">
+                      {t("inventory.countDrawer.lineStatuses.pending")}
+                    </option>
+                    <option value="COUNTED">{t("status.COUNTED")}</option>
+                    <option value="RECOUNT_REQUIRED">{t("status.RECOUNT_REQUIRED")}</option>
+                    <option value="ADJUSTED">{t("status.ADJUSTED")}</option>
+                    <option value="SKIPPED">{t("status.SKIPPED")}</option>
                   </Select>
                   {!summary.blindMasked ? (
                     <button
@@ -594,7 +615,7 @@ export function StockCountDetailDrawer({
                       }}
                       className="erp-chip"
                     >
-                      {drawer.varianceOnlyChip}
+                      {t("inventory.countDrawer.varianceOnlyChip")}
                     </button>
                   ) : null}
                 </div>
@@ -602,16 +623,16 @@ export function StockCountDetailDrawer({
             />
 
             {linesQuery.isLoading ? (
-              <TableSkeleton rows={5} columns={5} label={t.actions.loading} />
+              <TableSkeleton rows={5} columns={5} label={t("actions.loading")} />
             ) : lines.length === 0 ? (
               <EmptyState
-                title={t.emptyStates.noRecords}
-                description={t.emptyStates.tryDifferentFilter}
+                title={t("emptyStates.noRecords")}
+                description={t("emptyStates.tryDifferentFilter")}
               />
             ) : (
               <>
                 <h3 id="stock-count-lines-heading" className="sr-only">
-                  {drawer.linesHeading}
+                  {t("inventory.countDrawer.linesHeading")}
                 </h3>
                 <ResponsiveTableWrapper
                   headingId="stock-count-lines-heading"
@@ -625,16 +646,22 @@ export function StockCountDetailDrawer({
                         (summary.status === "IN_PROGRESS" || summary.status === "SUBMITTED") ? (
                           <th className="w-8" />
                         ) : null}
-                        <th className="min-w-[180px]">{t.table.name}</th>
-                        <th className="min-w-[115px]">{t.table.status}</th>
+                        <th className="min-w-[180px]">{t("table.name")}</th>
+                        <th className="min-w-[115px]">{t("table.status")}</th>
                         {!summary.blindMasked ? (
-                          <th className="min-w-[110px] text-end">{drawer.systemHeader}</th>
+                          <th className="min-w-[110px] text-end">
+                            {t("inventory.countDrawer.systemHeader")}
+                          </th>
                         ) : null}
-                        <th className="min-w-[270px]">{drawer.shelfCountHeader}</th>
+                        <th className="min-w-[270px]">
+                          {t("inventory.countDrawer.shelfCountHeader")}
+                        </th>
                         {!summary.blindMasked ? (
-                          <th className="min-w-[125px] text-end">{drawer.varianceHeader}</th>
+                          <th className="min-w-[125px] text-end">{t("table.variance")}</th>
                         ) : null}
-                        <th className="min-w-[85px] text-end">{drawer.attemptsHeader}</th>
+                        <th className="min-w-[85px] text-end">
+                          {t("inventory.countDrawer.attemptsHeader")}
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -663,11 +690,11 @@ export function StockCountDetailDrawer({
                             {canManage &&
                             (summary.status === "IN_PROGRESS" || summary.status === "SUBMITTED") ? (
                               <td
-                                data-label={inv.countsTab.selectHeader}
+                                data-label={t("inventory.countsTab.selectHeader")}
                                 className="align-top pt-3"
                               >
                                 <Checkbox
-                                  aria-label={formatMessage(drawer.selectLineAria, {
+                                  aria-label={t("inventory.countDrawer.selectLineAria", {
                                     sku: line.sku,
                                   })}
                                   checked={selectedLineIds.has(line.id)}
@@ -675,7 +702,7 @@ export function StockCountDetailDrawer({
                                 />
                               </td>
                             ) : null}
-                            <td data-label={t.table.name} data-stack-primary>
+                            <td data-label={t("table.name")} data-stack-primary>
                               <div className="min-w-0">
                                 <p className="font-medium text-[var(--text-primary)]">
                                   <span className="font-mono text-xs">{line.sku}</span> —{" "}
@@ -688,14 +715,14 @@ export function StockCountDetailDrawer({
                                 ) : null}
                                 {line.recountReason ? (
                                   <p className="mt-0.5 text-[11px] font-medium text-[var(--status-danger-fg)]">
-                                    {formatMessage(drawer.recountNotePrefix, {
+                                    {t("inventory.countDrawer.recountNotePrefix", {
                                       reason: line.recountReason,
                                     })}
                                   </p>
                                 ) : null}
                               </div>
                             </td>
-                            <td data-label={t.table.status}>
+                            <td data-label={t("table.status")}>
                               <StatusBadge
                                 status={line.status}
                                 label={localizeStatus(line.status)}
@@ -703,7 +730,7 @@ export function StockCountDetailDrawer({
                             </td>
                             {!summary.blindMasked ? (
                               <td
-                                data-label={drawer.systemHeader}
+                                data-label={t("inventory.countDrawer.systemHeader")}
                                 className="text-end font-mono text-xs tabular-nums"
                               >
                                 {line.systemQuantitySnapshot ? (
@@ -715,7 +742,7 @@ export function StockCountDetailDrawer({
                                     />
                                     {line.hasStockChangedSinceCount && line.liveQuantityOnHand ? (
                                       <div className="mt-0.5 text-[11px] text-[var(--status-warning-fg)]">
-                                        {drawer.livePrefix}{" "}
+                                        {t("inventory.countDrawer.livePrefix")}{" "}
                                         <QuantityDisplay
                                           value={line.liveQuantityOnHand}
                                           scale={quantityScale}
@@ -729,14 +756,14 @@ export function StockCountDetailDrawer({
                                 )}
                               </td>
                             ) : null}
-                            <td data-label={drawer.shelfCountHeader}>
+                            <td data-label={t("inventory.countDrawer.shelfCountHeader")}>
                               {isEditable ? (
                                 <form
                                   onSubmit={(e) => handleSaveLineForm(e, line)}
                                   className="flex min-w-0 flex-wrap items-center justify-end gap-1.5 sm:justify-start"
                                 >
                                   <Select
-                                    aria-label={formatMessage(drawer.unitForSkuAria, {
+                                    aria-label={t("inventory.countDrawer.unitForSkuAria", {
                                       sku: line.sku,
                                     })}
                                     value={draft.unitId}
@@ -750,7 +777,7 @@ export function StockCountDetailDrawer({
                                     ))}
                                   </Select>
                                   <Input
-                                    aria-label={formatMessage(drawer.qtyForSkuAria, {
+                                    aria-label={t("inventory.countDrawer.qtyForSkuAria", {
                                       sku: line.sku,
                                     })}
                                     data-testid={`count-qty-${line.sku}`}
@@ -769,7 +796,7 @@ export function StockCountDetailDrawer({
                                     disabled={recordCountMutation.isPending}
                                     className="min-h-[40px]"
                                   >
-                                    {t.actions.save}
+                                    {t("actions.save")}
                                   </Button>
                                 </form>
                               ) : line.countedBaseQuantity ? (
@@ -787,13 +814,13 @@ export function StockCountDetailDrawer({
                                 </div>
                               ) : (
                                 <span className="text-xs text-[var(--text-muted)]">
-                                  {drawer.notCounted}
+                                  {t("inventory.countDrawer.notCounted")}
                                 </span>
                               )}
                             </td>
                             {!summary.blindMasked ? (
                               <td
-                                data-label={drawer.varianceHeader}
+                                data-label={t("table.variance")}
                                 className={
                                   varianceSign > 0
                                     ? "text-end font-mono text-xs font-semibold text-[var(--status-success-fg)] tabular-nums"
@@ -825,7 +852,10 @@ export function StockCountDetailDrawer({
                                 )}
                               </td>
                             ) : null}
-                            <td data-label={drawer.attemptsHeader} className="text-end">
+                            <td
+                              data-label={t("inventory.countDrawer.attemptsHeader")}
+                              className="text-end"
+                            >
                               {line.entries.length > 0 ? (
                                 <div className="space-y-1 text-end">
                                   <button
@@ -840,11 +870,13 @@ export function StockCountDetailDrawer({
                                     <div className="mt-1 space-y-1 rounded-[var(--radius-sm)] bg-[var(--bg-subtle)] p-2 text-start text-[11px]">
                                       {line.entries.map((entry) => (
                                         <div key={entry.id} className="font-mono">
-                                          {formatMessage(drawer.attemptEntry, {
+                                          {t("inventory.countDrawer.attemptEntry", {
                                             attempt: entry.attemptNumber,
                                             qty: entry.enteredQuantity,
                                             unit: entry.unitCode,
-                                            staff: entry.countedByName ?? inv.common.staffFallback,
+                                            staff:
+                                              entry.countedByName ??
+                                              t("inventory.common.staffFallback"),
                                           })}
                                         </div>
                                       ))}
@@ -867,7 +899,7 @@ export function StockCountDetailDrawer({
             {linesMeta && linesMeta.totalPages > 1 ? (
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
                 <span>
-                  {formatMessage(inv.pagination.skusPageSummary, {
+                  {t("inventory.pagination.skusPageSummary", {
                     page: linesMeta.page,
                     totalPages: linesMeta.totalPages,
                     totalItems: linesMeta.totalItems,
@@ -881,7 +913,7 @@ export function StockCountDetailDrawer({
                     disabled={!linesMeta.hasPreviousPage}
                     onClick={() => setLinesPage((p) => Math.max(1, p - 1))}
                   >
-                    {inv.pagination.previous}
+                    {t("pagination.previous")}
                   </Button>
                   <Button
                     type="button"
@@ -890,7 +922,7 @@ export function StockCountDetailDrawer({
                     disabled={!linesMeta.hasNextPage}
                     onClick={() => setLinesPage((p) => p + 1)}
                   >
-                    {inv.pagination.next}
+                    {t("pagination.next")}
                   </Button>
                 </div>
               </div>
@@ -905,8 +937,8 @@ export function StockCountDetailDrawer({
           setRecountOpen(false);
           setModalError(null);
         }}
-        title={t.inventoryOps.requestRecount}
-        description={formatMessage(drawer.recountDialogDesc, { count: selectedLineIds.size })}
+        title={t("inventoryOps.requestRecount")}
+        description={t("inventory.countDrawer.recountDialogDesc", { count: selectedLineIds.size })}
         testId="request-recount-dialog"
       >
         <form
@@ -919,17 +951,17 @@ export function StockCountDetailDrawer({
         >
           {modalError ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>{drawer.recountErrorTitle}</AlertTitle>
+              <AlertTitle>{t("inventory.countDrawer.recountErrorTitle")}</AlertTitle>
               <AlertDescription>{modalError}</AlertDescription>
             </Alert>
           ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="recount-reason">{drawer.recountReasonLabel}</Label>
+            <Label htmlFor="recount-reason">{t("inventory.countDrawer.recountReasonLabel")}</Label>
             <Input
               id="recount-reason"
               value={recountReason}
               onChange={(e) => setRecountReason(e.target.value)}
-              placeholder={drawer.recountReasonPlaceholder}
+              placeholder={t("inventory.countDrawer.recountReasonPlaceholder")}
               required
             />
           </div>
@@ -942,10 +974,10 @@ export function StockCountDetailDrawer({
                 setModalError(null);
               }}
             >
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={recountMutation.isPending}>
-              {recountMutation.isPending ? drawer.sendingButton : t.inventoryOps.requestRecount}
+              {recountMutation.isPending ? t("actions.sending") : t("inventoryOps.requestRecount")}
             </Button>
           </div>
         </form>
@@ -957,24 +989,26 @@ export function StockCountDetailDrawer({
           setApproveOpen(false);
           setModalError(null);
         }}
-        title={t.inventoryOps.approveCount}
-        description={drawer.approveDialogDesc}
+        title={t("inventoryOps.approveCount")}
+        description={t("inventory.countDrawer.approveDialogDesc")}
         testId="approve-stock-count-dialog"
       >
         <div className="space-y-3">
           {modalError ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>{drawer.approveErrorTitle}</AlertTitle>
+              <AlertTitle>{t("inventory.countDrawer.approveErrorTitle")}</AlertTitle>
               <AlertDescription>{modalError}</AlertDescription>
             </Alert>
           ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="approve-count-notes">{drawer.approveNotesLabel}</Label>
+            <Label htmlFor="approve-count-notes">
+              {t("inventory.countDrawer.approveNotesLabel")}
+            </Label>
             <Input
               id="approve-count-notes"
               value={approveNotes}
               onChange={(e) => setApproveNotes(e.target.value)}
-              placeholder={drawer.approveNotesPlaceholder}
+              placeholder={t("inventory.countDrawer.approveNotesPlaceholder")}
             />
           </div>
           <div className="flex justify-end gap-2">
@@ -986,7 +1020,7 @@ export function StockCountDetailDrawer({
                 setModalError(null);
               }}
             >
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button
               type="button"
@@ -998,8 +1032,8 @@ export function StockCountDetailDrawer({
               }}
             >
               {approveMutation.isPending
-                ? inv.adjustDrawer.postingButton
-                : t.inventoryOps.approveCount}
+                ? t("inventory.adjustDrawer.postingButton")
+                : t("inventoryOps.approveCount")}
             </Button>
           </div>
         </div>
@@ -1011,8 +1045,8 @@ export function StockCountDetailDrawer({
           setCancelOpen(false);
           setModalError(null);
         }}
-        title={t.inventoryOps.cancelCount}
-        description={drawer.cancelDialogDesc}
+        title={t("inventoryOps.cancelCount")}
+        description={t("inventory.countDrawer.cancelDialogDesc")}
         testId="cancel-stock-count-dialog"
       >
         <form
@@ -1025,17 +1059,19 @@ export function StockCountDetailDrawer({
         >
           {modalError ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>{drawer.cancelErrorTitle}</AlertTitle>
+              <AlertTitle>{t("inventory.countDrawer.cancelErrorTitle")}</AlertTitle>
               <AlertDescription>{modalError}</AlertDescription>
             </Alert>
           ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="cancel-count-reason">{drawer.cancelReasonLabel}</Label>
+            <Label htmlFor="cancel-count-reason">
+              {t("inventory.countDrawer.cancelReasonLabel")}
+            </Label>
             <Input
               id="cancel-count-reason"
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
-              placeholder={drawer.cancelReasonPlaceholder}
+              placeholder={t("inventory.countDrawer.cancelReasonPlaceholder")}
               required
             />
           </div>
@@ -1048,10 +1084,10 @@ export function StockCountDetailDrawer({
                 setModalError(null);
               }}
             >
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button type="submit" variant="destructive" disabled={cancelMutation.isPending}>
-              {cancelMutation.isPending ? drawer.cancellingButton : t.inventoryOps.cancelCount}
+              {cancelMutation.isPending ? t("actions.cancelling") : t("inventoryOps.cancelCount")}
             </Button>
           </div>
         </form>

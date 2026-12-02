@@ -41,9 +41,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
-import type { CatalogMessages } from "@/i18n/modules/catalog";
+import type { TranslateFn } from "@/i18n/types";
 import { API_BASE_URL, apiClient, extractApiErrorMessage } from "@/lib/api";
 import {
   DEFAULT_MONEY_DISPLAY_SCALE,
@@ -131,7 +130,7 @@ function computeGrossMarginPercent(sellingPrice: string, averageCost: string): s
 
 async function uploadAndVerifyProductAttachment(
   file: File,
-  errors: CatalogMessages["errors"],
+  t: TranslateFn,
 ): Promise<{ id: string; filename: string }> {
   const { data: presigned, error: presignErr } = await apiClient.POST(
     "/api/v1/attachments/presign",
@@ -145,7 +144,7 @@ async function uploadAndVerifyProductAttachment(
     },
   );
   if (presignErr || !presigned) {
-    throw new Error(extractApiErrorMessage(presignErr, errors.presignFailed));
+    throw new Error(extractApiErrorMessage(presignErr, t("catalog.errors.presignFailed")));
   }
 
   const formData = new FormData();
@@ -163,7 +162,7 @@ async function uploadAndVerifyProductAttachment(
     body: formData,
   });
   if (!uploadRes.ok) {
-    throw new Error(formatMessage(errors.uploadStatusFailed, { status: uploadRes.status }));
+    throw new Error(t("catalog.errors.uploadStatusFailed", { status: uploadRes.status }));
   }
 
   const { data: confirmed, error: confirmErr } = await apiClient.POST(
@@ -173,14 +172,14 @@ async function uploadAndVerifyProductAttachment(
     },
   );
   if (confirmErr || !confirmed) {
-    throw new Error(extractApiErrorMessage(confirmErr, errors.verifyFailed));
+    throw new Error(extractApiErrorMessage(confirmErr, t("catalog.errors.verifyFailed")));
   }
   return { id: confirmed.id, filename: confirmed.filename };
 }
 
 function CatalogLoadingFallback() {
   const { t } = useI18n();
-  return <TableSkeleton rows={6} columns={6} label={t.actions.loading} />;
+  return <TableSkeleton rows={6} columns={6} label={t("actions.loading")} />;
 }
 
 export default function CatalogPage() {
@@ -206,7 +205,6 @@ function CatalogPageContent({
 }) {
   const { session, hasPermission } = useAuth();
   const { t, formatBilingualName } = useI18n();
-  const cat = t.modules.catalog;
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
 
@@ -290,7 +288,7 @@ function CatalogPageContent({
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/categories");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cat.errors.loadCategories));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadCategories")));
       }
       return data;
     },
@@ -302,7 +300,7 @@ function CatalogPageContent({
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/brands");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cat.errors.loadBrands));
+        throw new Error(extractApiErrorMessage(error, t("catalog.errors.loadBrands")));
       }
       return data;
     },
@@ -314,7 +312,7 @@ function CatalogPageContent({
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/units");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cat.errors.loadUnits));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadUnits")));
       }
       return data;
     },
@@ -336,7 +334,7 @@ function CatalogPageContent({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cat.errors.loadProducts));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadProducts")));
       }
       return data;
     },
@@ -350,7 +348,7 @@ function CatalogPageContent({
         params: { path: { id: selectedProductId! } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cat.errors.loadProductDetail));
+        throw new Error(extractApiErrorMessage(error, t("catalog.errors.loadProductDetail")));
       }
       return data;
     },
@@ -364,7 +362,7 @@ function CatalogPageContent({
         params: { path: { id: selectedProductId! } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cat.errors.loadLinkedSuppliers));
+        throw new Error(extractApiErrorMessage(error, t("catalog.errors.loadLinkedSuppliers")));
       }
       return data;
     },
@@ -378,7 +376,7 @@ function CatalogPageContent({
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cat.errors.loadSuppliers));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadSuppliers")));
       }
       return data.data;
     },
@@ -390,7 +388,7 @@ function CatalogPageContent({
     mutationFn: async () => {
       const normalizedReorder = reorderLevel.trim() || "0";
       if (!isValidQuantityInput(normalizedReorder)) {
-        throw new Error(cat.errors.invalidReorderLevel);
+        throw new Error(t("catalog.errors.invalidReorderLevel"));
       }
       const { data, error } = await apiClient.POST("/api/v1/products", {
         body: {
@@ -409,7 +407,7 @@ function CatalogPageContent({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cat.errors.createProduct));
+        throw new Error(extractApiErrorMessage(error, t("catalog.errors.createProduct")));
       }
       return data;
     },
@@ -427,7 +425,7 @@ function CatalogPageContent({
         created,
         ...prev.filter((item) => item.id !== created.id),
       ]);
-      const message = formatMessage(cat.messages.createdProduct, {
+      const message = t("catalog.messages.createdProduct", {
         sku: created.sku,
         name: created.name,
       });
@@ -438,17 +436,17 @@ function CatalogPageContent({
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : cat.errors.createProduct);
+      setFeedbackError(err instanceof Error ? err.message : t("catalog.errors.createProduct"));
     },
   });
 
   const saveConversionMutation = useMutation({
     mutationFn: async () => {
       if (!productDetailQuery.data || !convUnitId || !convFactor.trim()) {
-        throw new Error(cat.errors.selectConversionUnit);
+        throw new Error(t("catalog.errors.selectConversionUnit"));
       }
       if (!isValidConversionFactorInput(convFactor.trim())) {
-        throw new Error(cat.errors.invalidConversionFactor);
+        throw new Error(t("catalog.errors.invalidConversionFactor"));
       }
 
       const existing = productDetailQuery.data.unitConversions.map((entry) => ({
@@ -476,7 +474,7 @@ function CatalogPageContent({
         body: { conversions: nextList },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cat.errors.saveConversion));
+        throw new Error(extractApiErrorMessage(error, t("catalog.errors.saveConversion")));
       }
       return data;
     },
@@ -485,7 +483,7 @@ function CatalogPageContent({
       setConvFactor("");
       setConvPrice("");
       setFeedbackError(null);
-      const message = cat.messages.savedConversions;
+      const message = t("catalog.messages.savedConversions");
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["product-detail", selectedProductId] });
@@ -495,7 +493,7 @@ function CatalogPageContent({
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : cat.errors.saveConversion);
+      setFeedbackError(err instanceof Error ? err.message : t("catalog.errors.saveConversion"));
     },
   });
 
@@ -508,7 +506,7 @@ function CatalogPageContent({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cat.errors.createCategory));
+        throw new Error(extractApiErrorMessage(error, t("catalog.errors.createCategory")));
       }
       return data;
     },
@@ -516,14 +514,14 @@ function CatalogPageContent({
       setNewCategoryName("");
       setNewCategoryNameSecondary("");
       setFeedbackError(null);
-      const message = formatMessage(cat.messages.createdCategory, { name: created.name });
+      const message = t("catalog.messages.createdCategory", { name: created.name });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["categories"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : cat.errors.createCategory);
+      setFeedbackError(err instanceof Error ? err.message : t("catalog.errors.createCategory"));
     },
   });
 
@@ -536,7 +534,7 @@ function CatalogPageContent({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cat.errors.createBrand));
+        throw new Error(extractApiErrorMessage(error, t("catalog.errors.createBrand")));
       }
       return data;
     },
@@ -544,14 +542,14 @@ function CatalogPageContent({
       setNewBrandName("");
       setNewBrandNameSecondary("");
       setFeedbackError(null);
-      const message = formatMessage(cat.messages.createdBrand, { name: created.name });
+      const message = t("catalog.messages.createdBrand", { name: created.name });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["brands"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : cat.errors.createBrand);
+      setFeedbackError(err instanceof Error ? err.message : t("catalog.errors.createBrand"));
     },
   });
 
@@ -566,7 +564,7 @@ function CatalogPageContent({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cat.errors.createUnit));
+        throw new Error(extractApiErrorMessage(error, t("catalog.errors.createUnit")));
       }
       return data;
     },
@@ -576,7 +574,7 @@ function CatalogPageContent({
       setNewUnitNameSecondary("");
       setNewUnitAllowsDecimal(false);
       setFeedbackError(null);
-      const message = formatMessage(cat.messages.createdUnit, {
+      const message = t("catalog.messages.createdUnit", {
         code: created.code,
         name: created.name,
       });
@@ -586,7 +584,7 @@ function CatalogPageContent({
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : cat.errors.createUnit);
+      setFeedbackError(err instanceof Error ? err.message : t("catalog.errors.createUnit"));
     },
   });
 
@@ -599,15 +597,15 @@ function CatalogPageContent({
       const trimmedSku = draft.sku.trim();
       const trimmedName = draft.name.trim();
       if (!trimmedSku || !trimmedName) {
-        throw new Error(cat.errors.skuNameRequired);
+        throw new Error(t("catalog.errors.skuNameRequired"));
       }
       const barcodeCheck = validateBarcodeInput(draft.barcode);
       if (!barcodeCheck.valid) {
-        throw new Error(cat.errors.invalidBarcodeLength);
+        throw new Error(t("errors.invalidBarcodeLength"));
       }
       const trimmedReorder = draft.reorderLevel.trim() || "0";
       if (!isValidQuantityInput(trimmedReorder)) {
-        throw new Error(cat.errors.invalidReorderLevel);
+        throw new Error(t("catalog.errors.invalidReorderLevel"));
       }
       const { data, error } = await apiClient.PATCH("/api/v1/products/{id}", {
         params: { path: { id: original.id } },
@@ -629,7 +627,7 @@ function CatalogPageContent({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cat.errors.updateProduct));
+        throw new Error(extractApiErrorMessage(error, t("catalog.errors.updateProduct")));
       }
       return data;
     },
@@ -639,7 +637,7 @@ function CatalogPageContent({
       setRecentCreatedProducts((prev) =>
         prev.map((item) => (item.id === updated.id ? updated : item)),
       );
-      const message = formatMessage(cat.messages.updatedProduct, {
+      const message = t("catalog.messages.updatedProduct", {
         sku: updated.sku,
         name: updated.name,
       });
@@ -656,7 +654,7 @@ function CatalogPageContent({
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : cat.errors.updateProduct);
+      setFeedbackError(err instanceof Error ? err.message : t("catalog.errors.updateProduct"));
     },
   });
 
@@ -673,25 +671,25 @@ function CatalogPageContent({
   const updateProductAttachmentMutation = useMutation({
     mutationFn: async (attachmentId: string | null) => {
       if (!selectedProductId) {
-        throw new Error(cat.errors.selectProductFirst);
+        throw new Error(t("catalog.errors.selectProductFirst"));
       }
       const { data, error } = await apiClient.PATCH("/api/v1/products/{id}", {
         params: { path: { id: selectedProductId } },
         body: { attachmentId },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cat.errors.updateAttachment));
+        throw new Error(extractApiErrorMessage(error, t("catalog.errors.updateAttachment")));
       }
       return data;
     },
     onSuccess: (updated) => {
       setFeedbackError(null);
       const message = updated.attachment
-        ? formatMessage(cat.messages.attachedFile, {
+        ? t("catalog.messages.attachedFile", {
             filename: updated.attachment.filename,
             sku: updated.sku,
           })
-        : formatMessage(cat.messages.removedAttachment, { sku: updated.sku });
+        : t("catalog.messages.removedAttachment", { sku: updated.sku });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["product-detail", selectedProductId] });
@@ -703,20 +701,20 @@ function CatalogPageContent({
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : cat.errors.updateAttachment);
+      setFeedbackError(err instanceof Error ? err.message : t("catalog.errors.updateAttachment"));
     },
   });
 
   const linkProductSupplierMutation = useMutation({
     mutationFn: async () => {
       if (!selectedProductId || !linkSupplierId) {
-        throw new Error(cat.errors.selectSupplier);
+        throw new Error(t("catalog.errors.selectSupplier"));
       }
       const parsedLead = linkLeadTimeDays.trim()
         ? Number.parseInt(linkLeadTimeDays.trim(), 10)
         : null;
       if (parsedLead !== null && (Number.isNaN(parsedLead) || parsedLead < 0)) {
-        throw new Error(cat.errors.invalidLeadTime);
+        throw new Error(t("errors.invalidLeadTimeDays"));
       }
       const { data, error } = await apiClient.POST("/api/v1/suppliers/{id}/products", {
         params: { path: { id: linkSupplierId } },
@@ -730,7 +728,7 @@ function CatalogPageContent({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cat.errors.linkSupplier));
+        throw new Error(extractApiErrorMessage(error, t("catalog.errors.linkSupplier")));
       }
       return data;
     },
@@ -741,7 +739,7 @@ function CatalogPageContent({
       setLinkLeadTimeDays("");
       setLinkIsPreferred(false);
       setFeedbackError(null);
-      const message = formatMessage(cat.messages.linkedSupplier, {
+      const message = t("catalog.messages.linkedSupplier", {
         supplierCode: linked.supplierCode,
         sku: linked.sku,
       });
@@ -752,7 +750,7 @@ function CatalogPageContent({
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : cat.errors.linkSupplier);
+      setFeedbackError(err instanceof Error ? err.message : t("catalog.errors.linkSupplier"));
     },
   });
 
@@ -767,18 +765,18 @@ function CatalogPageContent({
         body: { isPreferred: input.nextPreferred },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cat.errors.updatePreferredSupplier));
+        throw new Error(extractApiErrorMessage(error, t("catalog.errors.updatePreferredSupplier")));
       }
       return data;
     },
     onSuccess: (updated) => {
       setFeedbackError(null);
       const message = updated.isPreferred
-        ? formatMessage(cat.messages.setPreferredSupplier, {
+        ? t("catalog.messages.setPreferredSupplier", {
             supplierCode: updated.supplierCode,
             sku: updated.sku,
           })
-        : formatMessage(cat.messages.clearedPreferredSupplier, {
+        : t("catalog.messages.clearedPreferredSupplier", {
             supplierCode: updated.supplierCode,
           });
       setFeedbackSuccess(message);
@@ -787,7 +785,7 @@ function CatalogPageContent({
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : cat.errors.updateSupplierLink);
+      setFeedbackError(err instanceof Error ? err.message : t("catalog.errors.updateSupplierLink"));
     },
   });
 
@@ -797,19 +795,19 @@ function CatalogPageContent({
         params: { path: { id: input.supplierId, productId: input.productId } },
       });
       if (error) {
-        throw new Error(extractApiErrorMessage(error, cat.errors.unlinkSupplier));
+        throw new Error(extractApiErrorMessage(error, t("catalog.errors.unlinkSupplier")));
       }
     },
     onSuccess: () => {
       setFeedbackError(null);
-      const message = cat.messages.unlinkedSupplier;
+      const message = t("catalog.messages.unlinkedSupplier");
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "info" });
       void queryClient.invalidateQueries({ queryKey: ["product-suppliers", selectedProductId] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : cat.errors.unlinkSupplier);
+      setFeedbackError(err instanceof Error ? err.message : t("catalog.errors.unlinkSupplier"));
     },
   });
 
@@ -817,15 +815,15 @@ function CatalogPageContent({
     setFeedbackError(null);
     setIsUploadingProductAttachment(true);
     try {
-      const uploaded = await uploadAndVerifyProductAttachment(file, cat.errors);
+      const uploaded = await uploadAndVerifyProductAttachment(file, t);
       setCreateAttachmentId(uploaded.id);
       setCreateAttachmentFilename(uploaded.filename);
       pushToast({
-        title: formatMessage(cat.messages.uploadedFile, { filename: uploaded.filename }),
+        title: t("catalog.messages.uploadedFile", { filename: uploaded.filename }),
         variant: "success",
       });
     } catch (err) {
-      setFeedbackError(err instanceof Error ? err.message : cat.errors.uploadAttachment);
+      setFeedbackError(err instanceof Error ? err.message : t("catalog.errors.uploadAttachment"));
     } finally {
       setIsUploadingProductAttachment(false);
     }
@@ -835,10 +833,10 @@ function CatalogPageContent({
     setFeedbackError(null);
     setIsUploadingProductAttachment(true);
     try {
-      const uploaded = await uploadAndVerifyProductAttachment(file, cat.errors);
+      const uploaded = await uploadAndVerifyProductAttachment(file, t);
       await updateProductAttachmentMutation.mutateAsync(uploaded.id);
     } catch (err) {
-      setFeedbackError(err instanceof Error ? err.message : cat.errors.uploadAttachment);
+      setFeedbackError(err instanceof Error ? err.message : t("catalog.errors.uploadAttachment"));
     } finally {
       setIsUploadingProductAttachment(false);
     }
@@ -850,7 +848,7 @@ function CatalogPageContent({
       params: { path: { id: attachmentId } },
     });
     if (error || !data) {
-      setFeedbackError(extractApiErrorMessage(error, cat.errors.downloadUrl));
+      setFeedbackError(extractApiErrorMessage(error, t("catalog.errors.downloadUrl")));
       return;
     }
     const url = data.downloadUrl.startsWith("/")
@@ -920,8 +918,8 @@ function CatalogPageContent({
     <div className="space-y-2.5">
       <PageHeader
         compact
-        title={t.pages.catalog.title}
-        subtitle={t.pages.catalog.subtitle}
+        title={t("pages.catalog.title")}
+        subtitle={t("pages.catalog.subtitle")}
         actions={
           canWrite ? (
             <Button
@@ -932,7 +930,7 @@ function CatalogPageContent({
               className="gap-1.5"
             >
               <Plus className="size-3.5" aria-hidden="true" />
-              <span>{t.actions.newProduct}</span>
+              <span>{t("actions.newProduct")}</span>
             </Button>
           ) : null
         }
@@ -940,26 +938,28 @@ function CatalogPageContent({
 
       {feedbackError ? (
         <Alert variant="destructive">
-          <AlertTitle>{cat.alerts.actionFailed}</AlertTitle>
+          <AlertTitle>{t("catalog.alerts.actionFailed")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
         </Alert>
       ) : null}
 
       {feedbackSuccess ? (
         <Alert>
-          <AlertTitle>{cat.alerts.success}</AlertTitle>
+          <AlertTitle>{t("common.success")}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 
       <MetricStrip
-        ariaLabel={cat.metrics.ariaLabel}
+        ariaLabel={t("catalog.metrics.ariaLabel")}
         items={[
           {
             id: "catalog-products-count",
-            label: t.pos.productCatalog,
+            label: t("pos.productCatalog"),
             value: productsMeta?.totalItems ?? products.length,
-            detail: categoryFilter ? cat.metrics.filteredCategory : cat.metrics.activeSkus,
+            detail: categoryFilter
+              ? t("catalog.metrics.filteredCategory")
+              : t("catalog.metrics.activeSkus"),
             tone: "accent",
             icon: <Boxes className="size-4" />,
             active: activeTab === "products",
@@ -967,27 +967,27 @@ function CatalogPageContent({
           },
           {
             id: "catalog-categories-count",
-            label: cat.metrics.categoriesLabel,
+            label: t("common.categories"),
             value: categories.length,
-            detail: cat.metrics.categoriesDetail,
+            detail: t("catalog.metrics.categoriesDetail"),
             icon: <Tag className="size-4" />,
             active: activeTab === "taxonomy",
             onClick: () => setActiveTab("taxonomy"),
           },
           {
             id: "catalog-brands-count",
-            label: cat.metrics.brandsLabel,
+            label: t("common.brands"),
             value: brands.length,
-            detail: cat.metrics.brandsDetail,
+            detail: t("catalog.metrics.brandsDetail"),
             icon: <Layers className="size-4" />,
             active: activeTab === "taxonomy",
             onClick: () => setActiveTab("taxonomy"),
           },
           {
             id: "catalog-units-count",
-            label: cat.metrics.unitsLabel,
+            label: t("common.measurementUnits"),
             value: units.length,
-            detail: cat.metrics.unitsDetail,
+            detail: t("catalog.metrics.unitsDetail"),
             icon: <Ruler className="size-4" />,
             active: activeTab === "taxonomy",
             onClick: () => setActiveTab("taxonomy"),
@@ -997,7 +997,7 @@ function CatalogPageContent({
 
       <Card variant="worklist">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
-          <div className="erp-tablist" role="tablist" aria-label={cat.tabs.ariaLabel}>
+          <div className="erp-tablist" role="tablist" aria-label={t("catalog.tabs.ariaLabel")}>
             <button
               type="button"
               role="tab"
@@ -1007,7 +1007,7 @@ function CatalogPageContent({
               className="erp-tab flex items-center gap-1.5"
             >
               <Boxes className="size-3.5" aria-hidden="true" />
-              <span>{t.pos.productCatalog}</span>
+              <span>{t("pos.productCatalog")}</span>
               <span className="text-[11px] opacity-75 tabular-nums">
                 ({productsMeta?.totalItems ?? products.length})
               </span>
@@ -1021,15 +1021,15 @@ function CatalogPageContent({
               className="erp-tab flex items-center gap-1.5"
             >
               <Layers className="size-3.5" aria-hidden="true" />
-              <span>{t.actions.manageTaxonomy}</span>
+              <span>{t("actions.manageTaxonomy")}</span>
             </button>
           </div>
         </div>
 
         {activeTab === "products" ? (
-          <section id="catalog-products-panel" aria-label={t.pos.productCatalog}>
+          <section id="catalog-products-panel" aria-label={t("pos.productCatalog")}>
             <h2 id="product-catalog-heading" className="sr-only">
-              {t.pos.productCatalog}
+              {t("pos.productCatalog")}
             </h2>
             <FilterToolbar
               embedded
@@ -1039,19 +1039,19 @@ function CatalogPageContent({
                 setProductsPage(1);
               }}
               searchInputId="product-search"
-              searchLabel={cat.products.searchLabel}
-              searchPlaceholder={cat.products.searchPlaceholder}
-              summaryText={formatMessage(cat.products.summaryCount, {
+              searchLabel={t("catalog.products.searchLabel")}
+              searchPlaceholder={t("catalog.products.searchPlaceholder")}
+              summaryText={t("catalog.products.summaryCount", {
                 count: productsMeta?.totalItems ?? products.length,
               })}
               filters={
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <Label htmlFor="product-category-filter" className="sr-only">
-                    {cat.products.filterByCategory}
+                    {t("catalog.products.filterByCategory")}
                   </Label>
                   <Select
                     id="product-category-filter"
-                    aria-label={cat.products.filterByCategory}
+                    aria-label={t("catalog.products.filterByCategory")}
                     className="w-full sm:w-52"
                     value={categoryFilter}
                     onChange={(event) => {
@@ -1059,7 +1059,7 @@ function CatalogPageContent({
                       setProductsPage(1);
                     }}
                   >
-                    <option value="">{cat.products.allCategories}</option>
+                    <option value="">{t("filters.allCategories")}</option>
                     {categories.map((catItem) => (
                       <option key={catItem.id} value={catItem.id}>
                         {formatBilingualName(catItem.name, catItem.nameSecondary).combined}
@@ -1074,10 +1074,10 @@ function CatalogPageContent({
                       onClick={clearProductFilters}
                     >
                       {activeCategory
-                        ? formatMessage(cat.products.clearWithCategory, {
+                        ? t("catalog.products.clearWithCategory", {
                             category: activeCategory.name,
                           })
-                        : t.actions.clear}
+                        : t("actions.clear")}
                     </Button>
                   ) : null}
                 </div>
@@ -1086,14 +1086,14 @@ function CatalogPageContent({
 
             {productsQuery.isLoading ? (
               <div className="p-4">
-                <TableSkeleton rows={6} columns={6} label={t.actions.loading} />
+                <TableSkeleton rows={6} columns={6} label={t("actions.loading")} />
               </div>
             ) : products.length === 0 ? (
               <div className="p-4">
                 <EmptyState
-                  title={t.emptyStates.noRecords}
-                  description={t.emptyStates.tryDifferentFilter}
-                  actionLabel={canWrite ? t.actions.newProduct : undefined}
+                  title={t("emptyStates.noRecords")}
+                  description={t("emptyStates.tryDifferentFilter")}
+                  actionLabel={canWrite ? t("actions.newProduct") : undefined}
                   onAction={canWrite ? () => setCreateDrawerOpen(true) : undefined}
                 />
               </div>
@@ -1108,13 +1108,13 @@ function CatalogPageContent({
                   <table className="responsive-table">
                     <thead>
                       <tr>
-                        <th>{t.table.sku}</th>
-                        <th className="min-w-[160px]">{t.table.name}</th>
-                        <th>{t.table.unit}</th>
-                        <th className="text-end">{t.table.price}</th>
-                        <th className="text-end">{cat.products.wacCostHeader}</th>
+                        <th>{t("table.sku")}</th>
+                        <th className="min-w-[160px]">{t("table.name")}</th>
+                        <th>{t("table.unit")}</th>
+                        <th className="text-end">{t("table.price")}</th>
+                        <th className="text-end">{t("table.wacCost")}</th>
                         <th className="w-8 text-end">
-                          <span className="sr-only">{t.actions.viewDetails}</span>
+                          <span className="sr-only">{t("actions.viewDetails")}</span>
                         </th>
                       </tr>
                     </thead>
@@ -1125,7 +1125,7 @@ function CatalogPageContent({
                           product.defaultSellingPrice,
                           product.averageCost,
                         );
-                        const categoryBrandMeta = `${product.categoryName ?? cat.products.uncategorized} · ${product.brandName ?? cat.products.noBrand}`;
+                        const categoryBrandMeta = `${product.categoryName ?? t("catalog.products.uncategorized")} · ${product.brandName ?? t("catalog.products.noBrand")}`;
                         return (
                           <tr
                             key={product.id}
@@ -1136,7 +1136,7 @@ function CatalogPageContent({
                               setSelectedProductId(product.id);
                             }}
                           >
-                            <td data-label={t.table.sku} className="whitespace-nowrap">
+                            <td data-label={t("table.sku")} className="whitespace-nowrap">
                               <div className="font-mono text-xs leading-tight font-semibold text-[var(--text-primary)]">
                                 {product.sku}
                               </div>
@@ -1147,12 +1147,12 @@ function CatalogPageContent({
                                 </div>
                               ) : (
                                 <div className="mt-0.5 text-[10.5px] leading-tight text-[var(--text-muted)]">
-                                  {cat.products.noBarcode}
+                                  {t("catalog.products.noBarcode")}
                                 </div>
                               )}
                             </td>
                             <td
-                              data-label={t.table.name}
+                              data-label={t("table.name")}
                               data-stack-primary
                               className="min-w-[160px] max-w-[320px]"
                             >
@@ -1180,19 +1180,22 @@ function CatalogPageContent({
                                 </div>
                               </div>
                             </td>
-                            <td data-label={t.table.unit} className="text-xs whitespace-nowrap">
+                            <td data-label={t("table.unit")} className="text-xs whitespace-nowrap">
                               <span className="font-mono font-semibold text-[var(--text-primary)]">
                                 {product.baseUnitCode}
                               </span>{" "}
                               <span className="text-[11px] text-[var(--text-muted)]">
                                 (
                                 {product.baseUnitAllowsDecimal
-                                  ? cat.units.decimal
-                                  : cat.units.integer}
+                                  ? t("catalog.units.decimal")
+                                  : t("catalog.units.integer")}
                                 )
                               </span>
                             </td>
-                            <td data-label={t.table.price} className="text-end whitespace-nowrap">
+                            <td
+                              data-label={t("table.price")}
+                              className="text-end whitespace-nowrap"
+                            >
                               <div className="min-w-0">
                                 <div className="font-mono text-xs leading-tight font-semibold text-[var(--text-primary)] tabular-nums">
                                   {formatMoneyDisplay(
@@ -1209,20 +1212,20 @@ function CatalogPageContent({
                                         : "text-[var(--status-danger-fg)]"
                                     }`}
                                   >
-                                    {formatMessage(cat.products.marginPct, { pct: marginPct })}
+                                    {t("catalog.products.marginPct", { pct: marginPct })}
                                   </div>
                                 ) : null}
                               </div>
                             </td>
                             <td
-                              data-label={cat.products.wacCostHeader}
+                              data-label={t("table.wacCost")}
                               className="text-end font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                             >
                               {formatMoneyDisplay(product.averageCost, currencyScale, currency)}
                             </td>
                             <RowChevronCell
-                              label={`${cat.products.manageProduct}: ${product.sku}`}
-                              dataLabel={t.actions.viewDetails}
+                              label={`${t("catalog.products.manageProduct")}: ${product.sku}`}
+                              dataLabel={t("actions.viewDetails")}
                               onOpen={() => setSelectedProductId(product.id)}
                             />
                           </tr>
@@ -1235,7 +1238,7 @@ function CatalogPageContent({
                 {productsMeta && productsMeta.totalPages > 1 ? (
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">
                     <span className="tabular-nums">
-                      {formatMessage(cat.pagination.productsPageSummary, {
+                      {t("catalog.pagination.productsPageSummary", {
                         page: productsMeta.page,
                         totalPages: productsMeta.totalPages,
                         totalItems: productsMeta.totalItems,
@@ -1249,7 +1252,7 @@ function CatalogPageContent({
                         disabled={!productsMeta.hasPreviousPage}
                         onClick={() => setProductsPage((p) => Math.max(1, p - 1))}
                       >
-                        {cat.pagination.previous}
+                        {t("pagination.previous")}
                       </Button>
                       <Button
                         type="button"
@@ -1258,7 +1261,7 @@ function CatalogPageContent({
                         disabled={!productsMeta.hasNextPage}
                         onClick={() => setProductsPage((p) => p + 1)}
                       >
-                        {cat.pagination.next}
+                        {t("pagination.next")}
                       </Button>
                     </div>
                   </div>
@@ -1267,12 +1270,16 @@ function CatalogPageContent({
             )}
           </section>
         ) : (
-          <section id="catalog-setup-panel" aria-label={cat.tabs.setupAriaLabel} className="p-4">
+          <section
+            id="catalog-setup-panel"
+            aria-label={t("catalog.tabs.setupAriaLabel")}
+            className="p-4"
+          >
             <div className="grid gap-4 lg:grid-cols-3">
               <Card variant="inspector" className="overflow-hidden">
                 <CardHeader className="border-b border-[var(--border-subtle)]">
-                  <CardTitle className="text-sm sm:text-base">{cat.categories.title}</CardTitle>
-                  <CardDescription>{cat.categories.description}</CardDescription>
+                  <CardTitle className="text-sm sm:text-base">{t("common.categories")}</CardTitle>
+                  <CardDescription>{t("catalog.categories.description")}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 pt-3">
                   {canWrite ? (
@@ -1283,38 +1290,38 @@ function CatalogPageContent({
                         createCategoryMutation.mutate();
                       }}
                     >
-                      <Label htmlFor="cat-name">{cat.categories.nameLabel}</Label>
+                      <Label htmlFor="cat-name">{t("common.categoryName")}</Label>
                       <Input
                         id="cat-name"
                         value={newCategoryName}
                         onChange={(event) => setNewCategoryName(event.target.value)}
-                        placeholder={cat.categories.namePlaceholder}
+                        placeholder={t("catalog.categories.namePlaceholder")}
                         required
                       />
-                      <Label htmlFor="cat-name-secondary">{t.common.secondaryNameLabel}</Label>
+                      <Label htmlFor="cat-name-secondary">{t("common.secondaryNameLabel")}</Label>
                       <Input
                         id="cat-name-secondary"
                         value={newCategoryNameSecondary}
                         onChange={(event) => setNewCategoryNameSecondary(event.target.value)}
-                        placeholder={t.common.secondaryNamePlaceholder}
+                        placeholder={t("common.secondaryNamePlaceholder")}
                       />
                       <Button type="submit" size="sm" disabled={createCategoryMutation.isPending}>
-                        {cat.categories.addButton}
+                        {t("actions.addCategory")}
                       </Button>
                     </form>
                   ) : null}
 
                   <h3 id="categories-heading" className="sr-only">
-                    {cat.categories.title}
+                    {t("common.categories")}
                   </h3>
                   <ResponsiveTableWrapper headingId="categories-heading" mode="scroll" flush>
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th className="min-w-[130px]">{t.table.name}</th>
-                          <th>{t.table.status}</th>
+                          <th className="min-w-[130px]">{t("table.name")}</th>
+                          <th>{t("table.status")}</th>
                           <th className="w-8 text-end">
-                            <span className="sr-only">{t.actions.viewDetails}</span>
+                            <span className="sr-only">{t("actions.viewDetails")}</span>
                           </th>
                         </tr>
                       </thead>
@@ -1334,7 +1341,7 @@ function CatalogPageContent({
                                 });
                               }}
                             >
-                              <td data-label={t.table.name} className="min-w-[130px]">
+                              <td data-label={t("table.name")} className="min-w-[130px]">
                                 <div className="min-w-0">
                                   <div className="erp-cell-clamp font-medium text-[var(--text-primary)]">
                                     {catLabel.primary}
@@ -1346,12 +1353,12 @@ function CatalogPageContent({
                                   ) : null}
                                 </div>
                               </td>
-                              <td data-label={t.table.status}>
-                                <StatusBadge status="ACTIVE" label={t.common.active} />
+                              <td data-label={t("table.status")}>
+                                <StatusBadge status="ACTIVE" label={t("status.ACTIVE")} />
                               </td>
                               <RowChevronCell
-                                label={`${t.actions.viewDetails}: ${catLabel.primary}`}
-                                dataLabel={t.actions.viewDetails}
+                                label={`${t("actions.viewDetails")}: ${catLabel.primary}`}
+                                dataLabel={t("actions.viewDetails")}
                                 onOpen={() =>
                                   setSelectedTaxonomyDetail({
                                     kind: "category",
@@ -1371,8 +1378,8 @@ function CatalogPageContent({
 
               <Card variant="inspector" className="overflow-hidden">
                 <CardHeader className="border-b border-[var(--border-subtle)]">
-                  <CardTitle className="text-sm sm:text-base">{cat.brands.title}</CardTitle>
-                  <CardDescription>{cat.brands.description}</CardDescription>
+                  <CardTitle className="text-sm sm:text-base">{t("common.brands")}</CardTitle>
+                  <CardDescription>{t("catalog.brands.description")}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 pt-3">
                   {canWrite ? (
@@ -1383,38 +1390,38 @@ function CatalogPageContent({
                         createBrandMutation.mutate();
                       }}
                     >
-                      <Label htmlFor="brand-name">{cat.brands.nameLabel}</Label>
+                      <Label htmlFor="brand-name">{t("catalog.brands.nameLabel")}</Label>
                       <Input
                         id="brand-name"
                         value={newBrandName}
                         onChange={(event) => setNewBrandName(event.target.value)}
-                        placeholder={cat.brands.namePlaceholder}
+                        placeholder={t("catalog.brands.namePlaceholder")}
                         required
                       />
-                      <Label htmlFor="brand-name-secondary">{t.common.secondaryNameLabel}</Label>
+                      <Label htmlFor="brand-name-secondary">{t("common.secondaryNameLabel")}</Label>
                       <Input
                         id="brand-name-secondary"
                         value={newBrandNameSecondary}
                         onChange={(event) => setNewBrandNameSecondary(event.target.value)}
-                        placeholder={t.common.secondaryNamePlaceholder}
+                        placeholder={t("common.secondaryNamePlaceholder")}
                       />
                       <Button type="submit" size="sm" disabled={createBrandMutation.isPending}>
-                        {cat.brands.addButton}
+                        {t("catalog.brands.addButton")}
                       </Button>
                     </form>
                   ) : null}
 
                   <h3 id="brands-heading" className="sr-only">
-                    {cat.brands.title}
+                    {t("common.brands")}
                   </h3>
                   <ResponsiveTableWrapper headingId="brands-heading" mode="scroll" flush>
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th className="min-w-[130px]">{t.table.name}</th>
-                          <th>{t.table.status}</th>
+                          <th className="min-w-[130px]">{t("table.name")}</th>
+                          <th>{t("table.status")}</th>
                           <th className="w-8 text-end">
-                            <span className="sr-only">{t.actions.viewDetails}</span>
+                            <span className="sr-only">{t("actions.viewDetails")}</span>
                           </th>
                         </tr>
                       </thead>
@@ -1434,7 +1441,7 @@ function CatalogPageContent({
                                 });
                               }}
                             >
-                              <td data-label={t.table.name} className="min-w-[130px]">
+                              <td data-label={t("table.name")} className="min-w-[130px]">
                                 <div className="min-w-0">
                                   <div className="erp-cell-clamp font-medium text-[var(--text-primary)]">
                                     {brandLabel.primary}
@@ -1446,12 +1453,12 @@ function CatalogPageContent({
                                   ) : null}
                                 </div>
                               </td>
-                              <td data-label={t.table.status}>
-                                <StatusBadge status="ACTIVE" label={t.common.active} />
+                              <td data-label={t("table.status")}>
+                                <StatusBadge status="ACTIVE" label={t("status.ACTIVE")} />
                               </td>
                               <RowChevronCell
-                                label={`${t.actions.viewDetails}: ${brandLabel.primary}`}
-                                dataLabel={t.actions.viewDetails}
+                                label={`${t("actions.viewDetails")}: ${brandLabel.primary}`}
+                                dataLabel={t("actions.viewDetails")}
                                 onOpen={() =>
                                   setSelectedTaxonomyDetail({
                                     kind: "brand",
@@ -1471,8 +1478,10 @@ function CatalogPageContent({
 
               <Card variant="inspector" className="overflow-hidden">
                 <CardHeader className="border-b border-[var(--border-subtle)]">
-                  <CardTitle className="text-sm sm:text-base">{cat.units.title}</CardTitle>
-                  <CardDescription>{cat.units.description}</CardDescription>
+                  <CardTitle className="text-sm sm:text-base">
+                    {t("common.measurementUnits")}
+                  </CardTitle>
+                  <CardDescription>{t("catalog.units.description")}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 pt-3">
                   {canWrite ? (
@@ -1485,58 +1494,58 @@ function CatalogPageContent({
                     >
                       <div className="grid gap-2 sm:grid-cols-2">
                         <div className="space-y-1">
-                          <Label htmlFor="unit-code">{t.table.code}</Label>
+                          <Label htmlFor="unit-code">{t("table.code")}</Label>
                           <Input
                             id="unit-code"
                             value={newUnitCode}
                             onChange={(event) => setNewUnitCode(event.target.value)}
-                            placeholder={cat.units.codePlaceholder}
+                            placeholder={t("catalog.units.codePlaceholder")}
                             required
                           />
                         </div>
                         <div className="space-y-1">
-                          <Label htmlFor="unit-name">{t.table.name}</Label>
+                          <Label htmlFor="unit-name">{t("table.name")}</Label>
                           <Input
                             id="unit-name"
                             value={newUnitName}
                             onChange={(event) => setNewUnitName(event.target.value)}
-                            placeholder={cat.units.namePlaceholder}
+                            placeholder={t("catalog.units.namePlaceholder")}
                             required
                           />
                         </div>
                       </div>
-                      <Label htmlFor="unit-name-secondary">{t.common.secondaryNameLabel}</Label>
+                      <Label htmlFor="unit-name-secondary">{t("common.secondaryNameLabel")}</Label>
                       <Input
                         id="unit-name-secondary"
                         value={newUnitNameSecondary}
                         onChange={(event) => setNewUnitNameSecondary(event.target.value)}
-                        placeholder={t.common.secondaryNamePlaceholder}
+                        placeholder={t("common.secondaryNamePlaceholder")}
                       />
                       <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
                         <Checkbox
                           checked={newUnitAllowsDecimal}
                           onChange={(event) => setNewUnitAllowsDecimal(event.target.checked)}
                         />
-                        {cat.units.allowDecimalLabel}
+                        {t("catalog.units.allowDecimalLabel")}
                       </label>
                       <Button type="submit" size="sm" disabled={createUnitMutation.isPending}>
-                        {cat.units.addButton}
+                        {t("catalog.units.addButton")}
                       </Button>
                     </form>
                   ) : null}
 
                   <h3 id="units-heading" className="sr-only">
-                    {cat.units.title}
+                    {t("common.measurementUnits")}
                   </h3>
                   <ResponsiveTableWrapper headingId="units-heading" mode="scroll" flush>
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th>{t.table.code}</th>
-                          <th>{t.table.name}</th>
-                          <th>{cat.units.precisionHeader}</th>
+                          <th>{t("table.code")}</th>
+                          <th>{t("table.name")}</th>
+                          <th>{t("catalog.units.precisionHeader")}</th>
                           <th className="w-8 text-end">
-                            <span className="sr-only">{t.actions.viewDetails}</span>
+                            <span className="sr-only">{t("actions.viewDetails")}</span>
                           </th>
                         </tr>
                       </thead>
@@ -1559,12 +1568,12 @@ function CatalogPageContent({
                               }}
                             >
                               <td
-                                data-label={t.table.code}
+                                data-label={t("table.code")}
                                 className="font-mono text-xs font-semibold"
                               >
                                 {unit.code}
                               </td>
-                              <td data-label={t.table.name}>
+                              <td data-label={t("table.name")}>
                                 <div className="min-w-0">
                                   <div className="erp-cell-clamp font-medium text-[var(--text-primary)]">
                                     {unitLabel.primary}
@@ -1576,12 +1585,17 @@ function CatalogPageContent({
                                   ) : null}
                                 </div>
                               </td>
-                              <td data-label={cat.units.precisionHeader} className="text-xs">
-                                {unit.allowsDecimal ? cat.units.decimal : cat.units.integer}
+                              <td
+                                data-label={t("catalog.units.precisionHeader")}
+                                className="text-xs"
+                              >
+                                {unit.allowsDecimal
+                                  ? t("catalog.units.decimal")
+                                  : t("catalog.units.integer")}
                               </td>
                               <RowChevronCell
-                                label={`${t.actions.viewDetails}: ${unit.code}`}
-                                dataLabel={t.actions.viewDetails}
+                                label={`${t("actions.viewDetails")}: ${unit.code}`}
+                                dataLabel={t("actions.viewDetails")}
                                 onOpen={() =>
                                   setSelectedTaxonomyDetail({
                                     kind: "unit",
@@ -1609,23 +1623,21 @@ function CatalogPageContent({
       <SlideOverDrawer
         open={createDrawerOpen}
         onClose={() => setCreateDrawerOpen(false)}
-        title={cat.createDrawer.title}
-        description={cat.createDrawer.description}
+        title={t("actions.createProduct")}
+        description={t("catalog.createDrawer.description")}
         testId="catalog-create-product-drawer"
         size="lg"
         footer={
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setCreateDrawerOpen(false)}>
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button
               type="submit"
               form="catalog-create-product-form"
               disabled={createProductMutation.isPending}
             >
-              {createProductMutation.isPending
-                ? cat.createDrawer.creatingButton
-                : cat.createDrawer.submitButton}
+              {createProductMutation.isPending ? t("actions.creating") : t("actions.createProduct")}
             </Button>
           </div>
         }
@@ -1637,51 +1649,51 @@ function CatalogPageContent({
         >
           {feedbackError ? (
             <Alert variant="destructive" className="sm:col-span-2">
-              <AlertTitle>{cat.createDrawer.errorTitle}</AlertTitle>
+              <AlertTitle>{t("catalog.createDrawer.errorTitle")}</AlertTitle>
               <AlertDescription>{feedbackError}</AlertDescription>
             </Alert>
           ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="prod-sku">{t.table.sku}</Label>
+            <Label htmlFor="prod-sku">{t("table.sku")}</Label>
             <Input
               id="prod-sku"
               value={sku}
               onChange={(event) => setSku(event.target.value)}
-              placeholder={cat.createDrawer.skuPlaceholder}
+              placeholder={t("catalog.createDrawer.skuPlaceholder")}
               required
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="prod-name">{cat.createDrawer.nameLabel}</Label>
+            <Label htmlFor="prod-name">{t("catalog.createDrawer.nameLabel")}</Label>
             <Input
               id="prod-name"
               value={productName}
               onChange={(event) => setProductName(event.target.value)}
-              placeholder={cat.createDrawer.namePlaceholder}
+              placeholder={t("catalog.createDrawer.namePlaceholder")}
               required
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="prod-name-secondary">{t.common.secondaryNameLabel}</Label>
+            <Label htmlFor="prod-name-secondary">{t("common.secondaryNameLabel")}</Label>
             <Input
               id="prod-name-secondary"
               value={productNameSecondary}
               onChange={(event) => setProductNameSecondary(event.target.value)}
-              placeholder={t.common.secondaryNamePlaceholder}
+              placeholder={t("common.secondaryNamePlaceholder")}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="prod-barcode">{cat.createDrawer.barcodeLabel}</Label>
+            <Label htmlFor="prod-barcode">{t("catalog.createDrawer.barcodeLabel")}</Label>
             <div className="flex items-center gap-2">
               <Input
                 id="prod-barcode"
                 value={barcode}
                 maxLength={BARCODE_MAX_LENGTH}
                 onChange={(event) => setBarcode(event.target.value)}
-                placeholder={cat.createDrawer.barcodePlaceholder}
+                placeholder={t("catalog.createDrawer.barcodePlaceholder")}
                 className="min-w-0 flex-1 font-mono"
               />
               <Button
@@ -1692,19 +1704,19 @@ function CatalogPageContent({
                 data-testid="create-product-scan-barcode-btn"
               >
                 <ScanBarcode className="mr-1.5 size-4" aria-hidden="true" />
-                {cat.createDrawer.scanBarcodeButton}
+                {t("actions.scan")}
               </Button>
             </div>
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="prod-category">{t.table.category}</Label>
+            <Label htmlFor="prod-category">{t("table.category")}</Label>
             <Select
               id="prod-category"
               value={categoryId}
               onChange={(event) => setCategoryId(event.target.value)}
             >
-              <option value="">{cat.products.uncategorized}</option>
+              <option value="">{t("catalog.products.uncategorized")}</option>
               {categories.map((catItem) => (
                 <option key={catItem.id} value={catItem.id}>
                   {formatBilingualName(catItem.name, catItem.nameSecondary).combined}
@@ -1714,13 +1726,13 @@ function CatalogPageContent({
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="prod-brand">{t.table.brand}</Label>
+            <Label htmlFor="prod-brand">{t("table.brand")}</Label>
             <Select
               id="prod-brand"
               value={brandId}
               onChange={(event) => setBrandId(event.target.value)}
             >
-              <option value="">{cat.products.noBrand}</option>
+              <option value="">{t("catalog.products.noBrand")}</option>
               {brands.map((brand) => (
                 <option key={brand.id} value={brand.id}>
                   {formatBilingualName(brand.name, brand.nameSecondary).combined}
@@ -1730,7 +1742,7 @@ function CatalogPageContent({
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="prod-base-unit">{cat.createDrawer.baseUnitLabel}</Label>
+            <Label htmlFor="prod-base-unit">{t("catalog.createDrawer.baseUnitLabel")}</Label>
             <Select
               id="prod-base-unit"
               value={effectiveBaseUnitId}
@@ -1745,14 +1757,14 @@ function CatalogPageContent({
             </Select>
             {units.length === 0 ? (
               <p className="text-[11px] text-[var(--status-warning-fg)]">
-                {cat.createDrawer.noUnitsHint}
+                {t("catalog.createDrawer.noUnitsHint")}
               </p>
             ) : null}
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="prod-price">
-              {formatMessage(cat.createDrawer.sellingPriceLabel, { currency })}
+              {t("catalog.createDrawer.sellingPriceLabel", { currency })}
             </Label>
             <Input
               id="prod-price"
@@ -1765,7 +1777,7 @@ function CatalogPageContent({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="prod-tax">{cat.createDrawer.taxRateLabel}</Label>
+            <Label htmlFor="prod-tax">{t("catalog.createDrawer.taxRateLabel")}</Label>
             <Input
               id="prod-tax"
               value={taxRate}
@@ -1776,7 +1788,7 @@ function CatalogPageContent({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="prod-reorder">{cat.createDrawer.reorderLevelLabel}</Label>
+            <Label htmlFor="prod-reorder">{t("catalog.createDrawer.reorderLevelLabel")}</Label>
             <Input
               id="prod-reorder"
               value={reorderLevel}
@@ -1786,7 +1798,7 @@ function CatalogPageContent({
             />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="prod-attachment">{cat.createDrawer.attachmentLabel}</Label>
+            <Label htmlFor="prod-attachment">{t("catalog.createDrawer.attachmentLabel")}</Label>
             <Input
               id="prod-attachment"
               type="file"
@@ -1801,7 +1813,7 @@ function CatalogPageContent({
             />
             {createAttachmentFilename ? (
               <p className="text-xs text-[var(--text-secondary)]">
-                {cat.createDrawer.uploadedPrefix}{" "}
+                {t("catalog.createDrawer.uploadedPrefix")}{" "}
                 <span className="font-mono">{createAttachmentFilename}</span>
               </p>
             ) : null}
@@ -1818,12 +1830,12 @@ function CatalogPageContent({
         }}
         title={
           productDetailQuery.data
-            ? formatMessage(cat.inspector.titleWithSku, { sku: productDetailQuery.data.sku })
-            : cat.inspector.title
+            ? t("catalog.inspector.titleWithSku", { sku: productDetailQuery.data.sku })
+            : t("catalog.inspector.title")
         }
         description={
           productDetailQuery.data
-            ? formatMessage(cat.inspector.description, {
+            ? t("catalog.inspector.description", {
                 name: productDetailQuery.data.name,
                 unitCode: productDetailQuery.data.baseUnitCode,
               })
@@ -1842,7 +1854,7 @@ function CatalogPageContent({
                 setProductEditDraft(null);
               }}
             >
-              {t.common.close}
+              {t("common.close")}
             </Button>
             {canWrite && productDetailQuery.data
               ? (() => {
@@ -1861,8 +1873,8 @@ function CatalogPageContent({
                       data-testid="inspector-save-product-btn"
                     >
                       {updateProductMutation.isPending
-                        ? cat.inspector.savingProductButton
-                        : cat.inspector.saveProductButton}
+                        ? t("actions.saving")
+                        : t("actions.saveChanges")}
                     </Button>
                   );
                 })()
@@ -1872,7 +1884,7 @@ function CatalogPageContent({
       >
         {productDetailQuery.isError ? (
           <Alert variant="destructive" role="alert">
-            <AlertTitle>{cat.inspector.loadErrorTitle}</AlertTitle>
+            <AlertTitle>{t("catalog.inspector.loadErrorTitle")}</AlertTitle>
             <AlertDescription>{productDetailQuery.error.message}</AlertDescription>
           </Alert>
         ) : productDetailQuery.data ? (
@@ -1886,7 +1898,7 @@ function CatalogPageContent({
               <div className="space-y-3">
                 {feedbackError ? (
                   <Alert variant="destructive">
-                    <AlertTitle>{cat.alerts.actionFailed}</AlertTitle>
+                    <AlertTitle>{t("catalog.alerts.actionFailed")}</AlertTitle>
                     <AlertDescription>{feedbackError}</AlertDescription>
                   </Alert>
                 ) : null}
@@ -1896,7 +1908,7 @@ function CatalogPageContent({
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <div>
                       <span className="block text-[10.5px] font-medium text-[var(--text-muted)]">
-                        {cat.inspector.baseSellingPrice}
+                        {t("catalog.inspector.baseSellingPrice")}
                       </span>
                       <span className="font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums">
                         {formatMoneyDisplay(detail.defaultSellingPrice, currencyScale, currency)} /{" "}
@@ -1905,7 +1917,7 @@ function CatalogPageContent({
                     </div>
                     <div>
                       <span className="block text-[10.5px] font-medium text-[var(--text-muted)]">
-                        {cat.products.wacCostHeader}
+                        {t("table.wacCost")}
                       </span>
                       <span className="font-mono text-xs font-medium text-[var(--text-secondary)] tabular-nums">
                         {formatMoneyDisplay(detail.averageCost, currencyScale, currency)}
@@ -1913,7 +1925,7 @@ function CatalogPageContent({
                     </div>
                     <div>
                       <span className="block text-[10.5px] font-medium text-[var(--text-muted)]">
-                        {cat.inspector.stockBalancesLabel}
+                        {t("catalog.inspector.stockBalancesLabel")}
                       </span>
                       {detail.branchBalances.length > 0 ? (
                         <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] font-medium text-[var(--text-primary)] tabular-nums">
@@ -1933,14 +1945,14 @@ function CatalogPageContent({
                         </div>
                       ) : (
                         <span className="text-[11px] text-[var(--text-muted)]">
-                          {cat.inspector.noStockYet}
+                          {t("catalog.inspector.noStockYet")}
                         </span>
                       )}
                     </div>
                     {derivedConversionPreview ? (
                       <div>
                         <span className="block text-[10.5px] font-medium text-[var(--text-muted)]">
-                          {cat.inspector.derivedPackagePrice}
+                          {t("catalog.inspector.derivedPackagePrice")}
                         </span>
                         <span className="font-mono text-xs font-semibold text-[var(--accent-interactive)] tabular-nums">
                           {derivedConversionPreview}
@@ -1950,7 +1962,7 @@ function CatalogPageContent({
                   </div>
                   <StatusBadge
                     status={detail.isActive ? "ACTIVE" : "INACTIVE"}
-                    label={detail.isActive ? t.common.active : t.common.inactive}
+                    label={detail.isActive ? t("status.ACTIVE") : t("status.INACTIVE")}
                   />
                 </div>
 
@@ -1969,7 +1981,7 @@ function CatalogPageContent({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-xs font-semibold text-[var(--text-primary)]">
-                        {cat.inspector.detailsSectionTitle}
+                        {t("catalog.inspector.detailsSectionTitle")}
                       </h3>
                       <div className="flex flex-wrap items-center gap-3">
                         <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
@@ -1980,7 +1992,7 @@ function CatalogPageContent({
                               patchProductEditDraft(detail, { isActive: event.target.checked })
                             }
                           />
-                          <span>{cat.inspector.activeStatusLabel}</span>
+                          <span>{t("catalog.inspector.activeStatusLabel")}</span>
                         </label>
                         <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
                           <Checkbox
@@ -1990,14 +2002,14 @@ function CatalogPageContent({
                               patchProductEditDraft(detail, { isTaxExempt: event.target.checked })
                             }
                           />
-                          <span>{cat.inspector.taxExemptLabel}</span>
+                          <span>{t("catalog.inspector.taxExemptLabel")}</span>
                         </label>
                       </div>
                     </div>
 
                     <div className="grid gap-2 sm:grid-cols-6">
                       <div className="space-y-0.5 sm:col-span-2">
-                        <Label htmlFor="edit-prod-sku">{t.table.sku}</Label>
+                        <Label htmlFor="edit-prod-sku">{t("table.sku")}</Label>
                         <Input
                           id="edit-prod-sku"
                           value={editDraft.sku}
@@ -2009,7 +2021,9 @@ function CatalogPageContent({
                         />
                       </div>
                       <div className="space-y-0.5 sm:col-span-4">
-                        <Label htmlFor="edit-prod-name">{cat.createDrawer.nameLabel}</Label>
+                        <Label htmlFor="edit-prod-name">
+                          {t("catalog.createDrawer.nameLabel")}
+                        </Label>
                         <Input
                           id="edit-prod-name"
                           value={editDraft.name}
@@ -2022,7 +2036,7 @@ function CatalogPageContent({
 
                       <div className="space-y-0.5 sm:col-span-3">
                         <Label htmlFor="edit-prod-name-secondary">
-                          {t.common.secondaryNameLabel}
+                          {t("common.secondaryNameLabel")}
                         </Label>
                         <Input
                           id="edit-prod-name-secondary"
@@ -2030,7 +2044,7 @@ function CatalogPageContent({
                           onChange={(event) =>
                             patchProductEditDraft(detail, { nameSecondary: event.target.value })
                           }
-                          placeholder={t.common.secondaryNamePlaceholder}
+                          placeholder={t("common.secondaryNamePlaceholder")}
                         />
                       </div>
                       <div
@@ -2038,7 +2052,7 @@ function CatalogPageContent({
                         data-testid="inspector-barcode-section"
                       >
                         <Label htmlFor="inspector-barcode-input">
-                          {cat.inspector.barcodeInputLabel}
+                          {t("catalog.inspector.barcodeInputLabel")}
                         </Label>
                         <div className="flex items-center gap-1.5">
                           <Input
@@ -2048,7 +2062,7 @@ function CatalogPageContent({
                             onChange={(event) =>
                               patchProductEditDraft(detail, { barcode: event.target.value })
                             }
-                            placeholder={cat.inspector.barcodeInputPlaceholder}
+                            placeholder={t("catalog.inspector.barcodeInputPlaceholder")}
                             className="min-w-0 flex-1 font-mono"
                             data-testid="inspector-barcode-input"
                           />
@@ -2061,7 +2075,7 @@ function CatalogPageContent({
                             className="shrink-0 gap-1"
                           >
                             <ScanBarcode className="size-3" aria-hidden="true" />
-                            <span>{cat.inspector.scanBarcodeButton}</span>
+                            <span>{t("actions.scan")}</span>
                           </Button>
                           {editDraft.barcode.length > 0 ? (
                             <Button
@@ -2072,14 +2086,14 @@ function CatalogPageContent({
                               data-testid="inspector-clear-barcode-btn"
                               className="shrink-0"
                             >
-                              {cat.inspector.clearBarcodeButton}
+                              {t("actions.clear")}
                             </Button>
                           ) : null}
                         </div>
                       </div>
 
                       <div className="min-w-0 space-y-0.5 sm:col-span-2">
-                        <Label htmlFor="edit-prod-category">{t.table.category}</Label>
+                        <Label htmlFor="edit-prod-category">{t("table.category")}</Label>
                         <Select
                           id="edit-prod-category"
                           value={editDraft.categoryId}
@@ -2087,7 +2101,7 @@ function CatalogPageContent({
                             patchProductEditDraft(detail, { categoryId: event.target.value })
                           }
                         >
-                          <option value="">{cat.products.uncategorized}</option>
+                          <option value="">{t("catalog.products.uncategorized")}</option>
                           {categories.map((c) => (
                             <option key={c.id} value={c.id}>
                               {formatBilingualName(c.name, c.nameSecondary).combined}
@@ -2096,7 +2110,7 @@ function CatalogPageContent({
                         </Select>
                       </div>
                       <div className="min-w-0 space-y-0.5 sm:col-span-2">
-                        <Label htmlFor="edit-prod-brand">{t.table.brand}</Label>
+                        <Label htmlFor="edit-prod-brand">{t("table.brand")}</Label>
                         <Select
                           id="edit-prod-brand"
                           value={editDraft.brandId}
@@ -2104,7 +2118,7 @@ function CatalogPageContent({
                             patchProductEditDraft(detail, { brandId: event.target.value })
                           }
                         >
-                          <option value="">{cat.products.noBrand}</option>
+                          <option value="">{t("catalog.products.noBrand")}</option>
                           {brands.map((b) => (
                             <option key={b.id} value={b.id}>
                               {formatBilingualName(b.name, b.nameSecondary).combined}
@@ -2114,7 +2128,7 @@ function CatalogPageContent({
                       </div>
                       <div className="min-w-0 space-y-0.5 sm:col-span-2">
                         <Label htmlFor="edit-prod-base-unit">
-                          {cat.createDrawer.baseUnitLabel}
+                          {t("catalog.createDrawer.baseUnitLabel")}
                         </Label>
                         <Select
                           id="edit-prod-base-unit"
@@ -2134,7 +2148,7 @@ function CatalogPageContent({
 
                       <div className="space-y-0.5 sm:col-span-2">
                         <Label htmlFor="edit-prod-price">
-                          {formatMessage(cat.createDrawer.sellingPriceLabel, { currency })}
+                          {t("catalog.createDrawer.sellingPriceLabel", { currency })}
                         </Label>
                         <Input
                           id="edit-prod-price"
@@ -2149,7 +2163,9 @@ function CatalogPageContent({
                         />
                       </div>
                       <div className="space-y-0.5 sm:col-span-2">
-                        <Label htmlFor="edit-prod-tax">{cat.createDrawer.taxRateLabel}</Label>
+                        <Label htmlFor="edit-prod-tax">
+                          {t("catalog.createDrawer.taxRateLabel")}
+                        </Label>
                         <Input
                           id="edit-prod-tax"
                           value={editDraft.taxRate}
@@ -2162,7 +2178,7 @@ function CatalogPageContent({
                       </div>
                       <div className="space-y-0.5 sm:col-span-2">
                         <Label htmlFor="edit-prod-reorder">
-                          {cat.createDrawer.reorderLevelLabel}
+                          {t("catalog.createDrawer.reorderLevelLabel")}
                         </Label>
                         <Input
                           id="edit-prod-reorder"
@@ -2178,37 +2194,43 @@ function CatalogPageContent({
                   </form>
                 ) : (
                   <DetailSummaryGrid>
-                    <DetailField label={t.table.sku} value={detail.sku} mono />
+                    <DetailField label={t("table.sku")} value={detail.sku} mono />
                     <DetailField
-                      label={cat.inspector.barcodeInputLabel}
-                      value={detail.barcode ?? cat.products.noBarcode}
+                      label={t("catalog.inspector.barcodeInputLabel")}
+                      value={detail.barcode ?? t("catalog.products.noBarcode")}
                       mono
                     />
-                    <DetailField label={cat.createDrawer.nameLabel} value={detail.name} fullWidth />
+                    <DetailField
+                      label={t("catalog.createDrawer.nameLabel")}
+                      value={detail.name}
+                      fullWidth
+                    />
                     {detail.nameSecondary ? (
                       <DetailField
-                        label={t.common.secondaryNameLabel}
+                        label={t("common.secondaryNameLabel")}
                         value={<span className="font-myanmar">{detail.nameSecondary}</span>}
                         fullWidth
                       />
                     ) : null}
                     <DetailField
-                      label={t.table.category}
-                      value={detail.categoryName ?? cat.products.uncategorized}
+                      label={t("table.category")}
+                      value={detail.categoryName ?? t("catalog.products.uncategorized")}
                     />
                     <DetailField
-                      label={t.table.brand}
-                      value={detail.brandName ?? cat.products.noBrand}
+                      label={t("table.brand")}
+                      value={detail.brandName ?? t("catalog.products.noBrand")}
                     />
                     <DetailField
-                      label={cat.createDrawer.taxRateLabel}
+                      label={t("catalog.createDrawer.taxRateLabel")}
                       value={
-                        detail.isTaxExempt ? cat.inspector.taxExemptLabel : `${detail.taxRate}%`
+                        detail.isTaxExempt
+                          ? t("catalog.inspector.taxExemptLabel")
+                          : `${detail.taxRate}%`
                       }
                       mono
                     />
                     <DetailField
-                      label={cat.createDrawer.reorderLevelLabel}
+                      label={t("catalog.createDrawer.reorderLevelLabel")}
                       value={`${detail.reorderLevel} ${detail.baseUnitCode}`}
                       mono
                     />
@@ -2224,7 +2246,7 @@ function CatalogPageContent({
                         aria-hidden="true"
                       />
                       <h3 className="text-xs font-semibold text-[var(--text-primary)]">
-                        {cat.inspector.attachmentTitle}
+                        {t("catalog.inspector.attachmentTitle")}
                       </h3>
                       {detail.attachment ? (
                         <span className="truncate font-mono text-[11px] text-[var(--text-secondary)]">
@@ -2233,7 +2255,7 @@ function CatalogPageContent({
                         </span>
                       ) : (
                         <span className="text-[11px] text-[var(--text-muted)]">
-                          · {cat.inspector.noAttachment}
+                          · {t("catalog.inspector.noAttachment")}
                         </span>
                       )}
                     </div>
@@ -2250,7 +2272,7 @@ function CatalogPageContent({
                           }}
                         >
                           <Download className="mr-1 size-3" aria-hidden="true" />
-                          {cat.inspector.downloadButton}
+                          {t("catalog.inspector.downloadButton")}
                         </Button>
                         {canWrite ? (
                           <Button
@@ -2261,7 +2283,7 @@ function CatalogPageContent({
                             onClick={() => updateProductAttachmentMutation.mutate(null)}
                           >
                             <Trash2 className="mr-1 size-3" aria-hidden="true" />
-                            {t.actions.remove}
+                            {t("actions.remove")}
                           </Button>
                         ) : null}
                       </div>
@@ -2272,8 +2294,8 @@ function CatalogPageContent({
                     <div className="flex flex-wrap items-center gap-2">
                       <Label htmlFor="detail-prod-attachment" className="shrink-0">
                         {detail.attachment
-                          ? cat.inspector.replaceAttachment
-                          : cat.inspector.uploadAttachment}
+                          ? t("catalog.inspector.replaceAttachment")
+                          : t("catalog.inspector.uploadAttachment")}
                       </Label>
                       <Input
                         id="detail-prod-attachment"
@@ -2299,39 +2321,39 @@ function CatalogPageContent({
                     id="conversions-heading"
                     className="text-xs font-semibold text-[var(--text-primary)]"
                   >
-                    {cat.inspector.conversionsTitle}
+                    {t("catalog.inspector.conversionsTitle")}
                   </h3>
                   <ResponsiveTableWrapper headingId="conversions-heading" mode="stack" flush>
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th>{t.table.unit}</th>
-                          <th>{cat.inspector.factorToBase}</th>
-                          <th>{cat.inspector.optionalUnitPrice}</th>
+                          <th>{t("table.unit")}</th>
+                          <th>{t("catalog.inspector.factorToBase")}</th>
+                          <th>{t("catalog.inspector.optionalUnitPrice")}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {detail.unitConversions.length === 0 ? (
                           <tr>
                             <td colSpan={3} className="text-[var(--text-secondary)]">
-                              {cat.inspector.noConversions}
+                              {t("catalog.inspector.noConversions")}
                             </td>
                           </tr>
                         ) : (
                           detail.unitConversions.map((conv) => (
                             <tr key={conv.id}>
-                              <td data-label={t.table.unit} data-stack-primary>
+                              <td data-label={t("table.unit")} data-stack-primary>
                                 {conv.unitCode} — {conv.unitName}
                               </td>
                               <td
-                                data-label={cat.inspector.factorToBase}
+                                data-label={t("catalog.inspector.factorToBase")}
                                 className="font-mono whitespace-nowrap tabular-nums"
                               >
                                 {formatConversionFactorDisplay(conv.factorToBase)}{" "}
                                 {detail.baseUnitCode}
                               </td>
                               <td
-                                data-label={cat.inspector.optionalUnitPrice}
+                                data-label={t("catalog.inspector.optionalUnitPrice")}
                                 className="font-mono whitespace-nowrap tabular-nums"
                               >
                                 {conv.defaultUnitPrice
@@ -2340,7 +2362,7 @@ function CatalogPageContent({
                                       currencyScale,
                                       currency,
                                     )
-                                  : cat.inspector.derivedFromBase}
+                                  : t("catalog.inspector.derivedFromBase")}
                               </td>
                             </tr>
                           ))
@@ -2355,14 +2377,16 @@ function CatalogPageContent({
                       className="erp-surface-subtle grid gap-2 rounded-[var(--radius-md)] px-3 py-2 sm:grid-cols-3"
                     >
                       <div className="min-w-0 space-y-0.5">
-                        <Label htmlFor="conv-unit">{cat.inspector.alternateUnitLabel}</Label>
+                        <Label htmlFor="conv-unit">
+                          {t("catalog.inspector.alternateUnitLabel")}
+                        </Label>
                         <Select
                           id="conv-unit"
                           value={convUnitId}
                           onChange={(event) => setConvUnitId(event.target.value)}
                           required
                         >
-                          <option value="">{cat.inspector.selectUnitOption}</option>
+                          <option value="">{t("catalog.inspector.selectUnitOption")}</option>
                           {units
                             .filter((u) => u.id !== detail.baseUnitId)
                             .map((u) => (
@@ -2375,7 +2399,7 @@ function CatalogPageContent({
 
                       <div className="space-y-0.5">
                         <Label htmlFor="conv-factor">
-                          {formatMessage(cat.inspector.factorInputLabel, {
+                          {t("catalog.inspector.factorInputLabel", {
                             baseUnitCode: detail.baseUnitCode,
                           })}
                         </Label>
@@ -2383,14 +2407,16 @@ function CatalogPageContent({
                           id="conv-factor"
                           value={convFactor}
                           onChange={(event) => setConvFactor(event.target.value)}
-                          placeholder={cat.inspector.factorPlaceholder}
+                          placeholder={t("catalog.inspector.factorPlaceholder")}
                           className="font-mono tabular-nums"
                           required
                         />
                       </div>
 
                       <div className="space-y-0.5">
-                        <Label htmlFor="conv-price">{cat.inspector.unitPriceOptionalLabel}</Label>
+                        <Label htmlFor="conv-price">
+                          {t("catalog.inspector.unitPriceOptionalLabel")}
+                        </Label>
                         <Input
                           id="conv-price"
                           value={convPrice}
@@ -2403,8 +2429,8 @@ function CatalogPageContent({
                       <div className="flex justify-end sm:col-span-3">
                         <Button type="submit" size="sm" disabled={saveConversionMutation.isPending}>
                           {saveConversionMutation.isPending
-                            ? cat.inspector.savingConversion
-                            : cat.inspector.saveConversionButton}
+                            ? t("actions.saving")
+                            : t("catalog.inspector.saveConversionButton")}
                         </Button>
                       </div>
                     </form>
@@ -2418,7 +2444,7 @@ function CatalogPageContent({
                       id="product-suppliers-heading"
                       className="text-xs font-semibold text-[var(--text-primary)]"
                     >
-                      {cat.inspector.linkedSuppliersTitle}
+                      {t("catalog.inspector.linkedSuppliersTitle")}
                     </h3>
 
                     <ResponsiveTableWrapper
@@ -2429,13 +2455,13 @@ function CatalogPageContent({
                       <table className="responsive-table">
                         <thead>
                           <tr>
-                            <th>{t.table.supplier}</th>
-                            <th>{cat.inspector.vendorSku}</th>
-                            <th className="text-right">{cat.inspector.lastCost}</th>
-                            <th className="text-right">{cat.inspector.leadTimeHeader}</th>
-                            <th>{cat.inspector.preferredHeader}</th>
+                            <th>{t("table.supplier")}</th>
+                            <th>{t("table.vendorSku")}</th>
+                            <th className="text-right">{t("table.lastCost")}</th>
+                            <th className="text-right">{t("table.lead")}</th>
+                            <th>{t("table.preferred")}</th>
                             {canWriteSuppliers ? (
-                              <th className="text-end">{t.table.actions}</th>
+                              <th className="text-end">{t("table.actions")}</th>
                             ) : null}
                           </tr>
                         </thead>
@@ -2446,26 +2472,23 @@ function CatalogPageContent({
                                 colSpan={canWriteSuppliers ? 6 : 5}
                                 className="text-[var(--text-secondary)]"
                               >
-                                {cat.inspector.noSuppliers}
+                                {t("catalog.inspector.noSuppliers")}
                               </td>
                             </tr>
                           ) : (
                             (productSuppliersQuery.data ?? []).map((link) => (
                               <tr key={link.id}>
-                                <td data-label={t.table.supplier} data-stack-primary>
+                                <td data-label={t("table.supplier")} data-stack-primary>
                                   <span className="font-mono text-xs font-semibold">
                                     {link.supplierCode}
                                   </span>{" "}
                                   — {link.supplierName}
                                 </td>
-                                <td
-                                  data-label={cat.inspector.vendorSku}
-                                  className="font-mono text-xs"
-                                >
+                                <td data-label={t("table.vendorSku")} className="font-mono text-xs">
                                   {link.supplierProductCode ?? "—"}
                                 </td>
                                 <td
-                                  data-label={cat.inspector.lastCost}
+                                  data-label={t("table.lastCost")}
                                   className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                                 >
                                   {link.lastPurchasePrice
@@ -2473,30 +2496,27 @@ function CatalogPageContent({
                                     : "—"}
                                 </td>
                                 <td
-                                  data-label={cat.inspector.leadTimeHeader}
+                                  data-label={t("table.lead")}
                                   className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                                 >
                                   {link.leadTimeDays !== null && link.leadTimeDays !== undefined
-                                    ? formatMessage(cat.inspector.leadDaysValue, {
+                                    ? t("common.daysShort", {
                                         days: link.leadTimeDays,
                                       })
                                     : "—"}
                                 </td>
-                                <td data-label={cat.inspector.preferredHeader}>
+                                <td data-label={t("table.preferred")}>
                                   {link.isPreferred ? (
-                                    <StatusBadge
-                                      status="ACTIVE"
-                                      label={cat.inspector.preferredLabel}
-                                    />
+                                    <StatusBadge status="ACTIVE" label={t("table.preferred")} />
                                   ) : (
                                     <span className="text-xs text-[var(--text-muted)]">
-                                      {cat.inspector.noLabel}
+                                      {t("common.no")}
                                     </span>
                                   )}
                                 </td>
                                 {canWriteSuppliers ? (
                                   <td
-                                    data-label={t.table.actions}
+                                    data-label={t("table.actions")}
                                     className="whitespace-nowrap text-end"
                                   >
                                     <div className="inline-flex items-center gap-1">
@@ -2512,8 +2532,8 @@ function CatalogPageContent({
                                             nextPreferred: !link.isPreferred,
                                           })
                                         }
-                                        title={cat.inspector.togglePreferredTitle}
-                                        aria-label={cat.inspector.togglePreferredTitle}
+                                        title={t("catalog.inspector.togglePreferredTitle")}
+                                        aria-label={t("catalog.inspector.togglePreferredTitle")}
                                       >
                                         <Star className="size-3" aria-hidden="true" />
                                       </Button>
@@ -2528,8 +2548,8 @@ function CatalogPageContent({
                                             productId: link.productId,
                                           })
                                         }
-                                        title={cat.inspector.unlinkSupplierTitle}
-                                        aria-label={cat.inspector.unlinkSupplierTitle}
+                                        title={t("catalog.inspector.unlinkSupplierTitle")}
+                                        aria-label={t("catalog.inspector.unlinkSupplierTitle")}
                                       >
                                         <Trash2 className="size-3" aria-hidden="true" />
                                       </Button>
@@ -2552,14 +2572,16 @@ function CatalogPageContent({
                         className="erp-surface-subtle grid gap-2 rounded-[var(--radius-md)] px-3 py-2 sm:grid-cols-2"
                       >
                         <div className="min-w-0 space-y-0.5 sm:col-span-2">
-                          <Label htmlFor="link-sup-id">{cat.inspector.linkSupplierLabel}</Label>
+                          <Label htmlFor="link-sup-id">
+                            {t("catalog.inspector.linkSupplierLabel")}
+                          </Label>
                           <Select
                             id="link-sup-id"
                             value={linkSupplierId}
                             onChange={(event) => setLinkSupplierId(event.target.value)}
                             required
                           >
-                            <option value="">{cat.inspector.selectSupplierOption}</option>
+                            <option value="">{t("catalog.inspector.selectSupplierOption")}</option>
                             {(catalogSuppliersQuery.data ?? []).map((sup) => (
                               <option key={sup.id} value={sup.id}>
                                 {sup.code} — {sup.name}
@@ -2568,7 +2590,7 @@ function CatalogPageContent({
                           </Select>
                         </div>
                         <div className="space-y-0.5">
-                          <Label htmlFor="link-sup-sku">{cat.inspector.vendorSkuLabel}</Label>
+                          <Label htmlFor="link-sup-sku">{t("common.vendorSkuOptional")}</Label>
                           <Input
                             id="link-sup-sku"
                             value={linkSupplierCode}
@@ -2577,7 +2599,9 @@ function CatalogPageContent({
                           />
                         </div>
                         <div className="space-y-0.5">
-                          <Label htmlFor="link-sup-price">{cat.inspector.lastCostLabel}</Label>
+                          <Label htmlFor="link-sup-price">
+                            {t("catalog.lastPurchaseCostLabel")}
+                          </Label>
                           <Input
                             id="link-sup-price"
                             value={linkLastPurchasePrice}
@@ -2587,7 +2611,9 @@ function CatalogPageContent({
                           />
                         </div>
                         <div className="space-y-0.5">
-                          <Label htmlFor="link-sup-lead">{cat.inspector.leadTimeLabel}</Label>
+                          <Label htmlFor="link-sup-lead">
+                            {t("catalog.leadTimeDaysOptionalLabel")}
+                          </Label>
                           <Input
                             id="link-sup-lead"
                             value={linkLeadTimeDays}
@@ -2603,7 +2629,7 @@ function CatalogPageContent({
                             onChange={(event) => setLinkIsPreferred(event.target.checked)}
                           />
                           <Label htmlFor="link-sup-preferred">
-                            {cat.inspector.setPreferredLabel}
+                            {t("actions.setPreferredSupplier")}
                           </Label>
                         </div>
                         <div className="flex justify-end sm:col-span-2">
@@ -2613,8 +2639,8 @@ function CatalogPageContent({
                             disabled={linkProductSupplierMutation.isPending}
                           >
                             {linkProductSupplierMutation.isPending
-                              ? cat.inspector.linkingButton
-                              : cat.inspector.linkSupplierLabel}
+                              ? t("actions.linking")
+                              : t("catalog.inspector.linkSupplierLabel")}
                           </Button>
                         </div>
                       </form>
@@ -2625,7 +2651,7 @@ function CatalogPageContent({
             );
           })()
         ) : (
-          <TableSkeleton rows={3} columns={3} label={t.actions.loading} />
+          <TableSkeleton rows={3} columns={3} label={t("actions.loading")} />
         )}
       </SlideOverDrawer>
 
@@ -2636,15 +2662,15 @@ function CatalogPageContent({
           selectedTaxonomyDetail
             ? formatBilingualName(selectedTaxonomyDetail.name, selectedTaxonomyDetail.nameSecondary)
                 .primary
-            : t.common.recordDetails
+            : t("common.recordDetails")
         }
         description={
           selectedTaxonomyDetail?.kind === "category"
-            ? cat.categories.title
+            ? t("common.categories")
             : selectedTaxonomyDetail?.kind === "brand"
-              ? cat.brands.title
+              ? t("common.brands")
               : selectedTaxonomyDetail?.kind === "unit"
-                ? cat.units.title
+                ? t("common.measurementUnits")
                 : undefined
         }
         testId="catalog-taxonomy-detail-drawer"
@@ -2657,7 +2683,7 @@ function CatalogPageContent({
               size="sm"
               onClick={() => setSelectedTaxonomyDetail(null)}
             >
-              {t.common.close}
+              {t("common.close")}
             </Button>
           </div>
         }
@@ -2666,12 +2692,12 @@ function CatalogPageContent({
           <div className="space-y-4">
             <DetailSummaryGrid>
               {selectedTaxonomyDetail.kind === "unit" ? (
-                <DetailField label={t.table.code} value={selectedTaxonomyDetail.code} mono />
+                <DetailField label={t("table.code")} value={selectedTaxonomyDetail.code} mono />
               ) : null}
-              <DetailField label={t.table.name} value={selectedTaxonomyDetail.name} />
+              <DetailField label={t("table.name")} value={selectedTaxonomyDetail.name} />
               {selectedTaxonomyDetail.nameSecondary ? (
                 <DetailField
-                  label={t.common.secondaryNameLabel}
+                  label={t("common.secondaryNameLabel")}
                   value={
                     <span className="font-myanmar">{selectedTaxonomyDetail.nameSecondary}</span>
                   }
@@ -2679,12 +2705,14 @@ function CatalogPageContent({
               ) : null}
               {selectedTaxonomyDetail.kind === "unit" ? (
                 <DetailField
-                  label={cat.units.precisionHeader}
+                  label={t("catalog.units.precisionHeader")}
                   value={
                     <StatusBadge
                       status={selectedTaxonomyDetail.allowsDecimal ? "ACTIVE" : "DRAFT"}
                       label={
-                        selectedTaxonomyDetail.allowsDecimal ? cat.units.decimal : cat.units.integer
+                        selectedTaxonomyDetail.allowsDecimal
+                          ? t("catalog.units.decimal")
+                          : t("catalog.units.integer")
                       }
                     />
                   }
@@ -2703,7 +2731,7 @@ function CatalogPageContent({
           if (scannerTarget === "create") {
             setBarcode(scannedCode);
             pushToast({
-              title: formatMessage(cat.messages.scannedBarcodeForCreate, {
+              title: t("catalog.messages.scannedBarcodeForCreate", {
                 barcode: scannedCode,
               }),
               variant: "info",
@@ -2711,7 +2739,7 @@ function CatalogPageContent({
           } else if (scannerTarget === "edit" && productDetailQuery.data) {
             patchProductEditDraft(productDetailQuery.data, { barcode: scannedCode });
             pushToast({
-              title: formatMessage(cat.messages.scannedBarcodeForSave, {
+              title: t("catalog.messages.scannedBarcodeForSave", {
                 barcode: scannedCode,
               }),
               variant: "info",

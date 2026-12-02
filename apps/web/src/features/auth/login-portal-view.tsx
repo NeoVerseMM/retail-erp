@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, Check, Eye, EyeOff, ShieldCheck, ShoppingCart, Tablet } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { formatMessage, getDictionary } from "@/i18n/helpers";
+import { translate } from "@/i18n/helpers";
+import type { TranslateFn, TranslationKey, TranslationParams } from "@/i18n/types";
 import {
   getBoundTerminalServerSnapshot,
   readBoundTerminal,
@@ -64,28 +65,22 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
     getBoundTerminalServerSnapshot,
   );
 
-  const dict = useMemo(() => getDictionary(loginLocale), [loginLocale]);
-  const a = dict.auth;
-  const authMod = dict.modules.auth;
+  const t: TranslateFn = useCallback(
+    (key: TranslationKey, params?: TranslationParams) => translate(loginLocale, key, params),
+    [loginLocale],
+  );
 
   const localizedSchema = useMemo(
     () =>
       createStaffLoginSchema({
-        domainCodeRequiredError: a.domainCodeRequiredError,
-        domainCodeInvalidError: a.domainCodeInvalidError,
-        emailRequiredError: a.emailRequiredError,
-        emailInvalidError: a.emailInvalidError,
-        passwordMinError: a.passwordMinError,
-        passwordMaxError: a.passwordMaxError,
+        domainCodeRequiredError: t("auth.domainCodeRequiredError"),
+        domainCodeInvalidError: t("auth.domainCodeInvalidError"),
+        emailRequiredError: t("auth.emailRequiredError"),
+        emailInvalidError: t("auth.emailInvalidError"),
+        passwordMinError: t("auth.passwordMinError"),
+        passwordMaxError: t("auth.passwordMaxError"),
       }),
-    [
-      a.domainCodeInvalidError,
-      a.domainCodeRequiredError,
-      a.emailInvalidError,
-      a.emailRequiredError,
-      a.passwordMaxError,
-      a.passwordMinError,
-    ],
+    [t],
   );
 
   const {
@@ -195,7 +190,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
       await enforceRoleAndNavigate(nextSession, mode, normalizedDomainCode, trimmedEmail);
     } catch (error) {
       setIsEnforcingRole(false);
-      setServerError(error instanceof Error ? error.message : a.signInFailedTitle);
+      setServerError(error instanceof Error ? error.message : t("auth.signInFailedTitle"));
     }
   }
 
@@ -225,13 +220,15 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
             >
               DU
             </span>
-            <span>{authMod.brandBadge}</span>
+            <span>{t("common.duwunStar")}</span>
           </div>
 
           <div className="space-y-1">
-            <p className="text-xs font-medium text-[var(--text-secondary)]">{a.brandSubtitle}</p>
+            <p className="text-xs font-medium text-[var(--text-secondary)]">
+              {t("auth.brandSubtitle")}
+            </p>
             <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl lg:text-[1.65rem]">
-              {a.brandTitle}
+              {t("auth.brandTitle")}
             </h1>
           </div>
 
@@ -248,10 +245,10 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                   aria-hidden="true"
                 />
               )}
-              <span>{mode === "admin" ? a.adminCardTitle : a.staffCardTitle}</span>
+              <span>{mode === "admin" ? t("auth.adminCardTitle") : t("auth.staffCardTitle")}</span>
             </p>
             <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-              {mode === "admin" ? a.adminCardDesc : a.staffCardDesc}
+              {mode === "admin" ? t("auth.adminCardDesc") : t("auth.staffCardDesc")}
             </p>
           </div>
         </div>
@@ -263,24 +260,24 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
             <div className="space-y-2.5 border-b border-[var(--border-subtle)] px-4 py-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold text-[var(--text-primary)] sm:text-base">
-                  {mode === "admin" ? a.adminCardTitle : a.staffCardTitle}
+                  {mode === "admin" ? t("auth.adminCardTitle") : t("auth.staffCardTitle")}
                 </h2>
 
                 <SegmentedControl<AppLocale>
                   size="sm"
-                  ariaLabel={dict.shell.localeLabel}
+                  ariaLabel={t("shell.localeLabel")}
                   value={loginLocale}
                   onChange={setLoginLocale}
                   options={[
-                    { value: "EN", label: authMod.localeOptionEn, testId: "login-locale-EN" },
-                    { value: "MY", label: authMod.localeOptionMy, testId: "login-locale-MY" },
+                    { value: "EN", label: t("auth.localeOptionEn"), testId: "login-locale-EN" },
+                    { value: "MY", label: t("auth.localeOptionMy"), testId: "login-locale-MY" },
                   ]}
                 />
               </div>
 
               <div
                 role="group"
-                aria-label={a.modeGroupLabel}
+                aria-label={t("auth.modeGroupLabel")}
                 className="grid grid-cols-1 gap-2 sm:grid-cols-2"
               >
                 <button
@@ -297,7 +294,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                   <span className="flex w-full items-center justify-between gap-1.5 text-xs leading-snug font-semibold">
                     <span className="flex items-center gap-1.5">
                       <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-                      <span>{a.adminModeTitle}</span>
+                      <span>{t("auth.adminModeTitle")}</span>
                     </span>
                     {mode === "admin" ? (
                       <Check className="size-3.5 shrink-0" aria-hidden="true" />
@@ -308,7 +305,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                       mode === "admin" ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]"
                     }`}
                   >
-                    {a.adminModeDesc}
+                    {t("auth.adminModeDesc")}
                   </span>
                 </button>
 
@@ -326,7 +323,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                   <span className="flex w-full items-center justify-between gap-1.5 text-xs leading-snug font-semibold">
                     <span className="flex items-center gap-1.5">
                       <ShoppingCart className="size-3.5 shrink-0" aria-hidden="true" />
-                      <span>{a.staffModeTitle}</span>
+                      <span>{t("auth.staffModeTitle")}</span>
                     </span>
                     {mode === "staff" ? (
                       <Check className="size-3.5 shrink-0" aria-hidden="true" />
@@ -337,7 +334,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                       mode === "staff" ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]"
                     }`}
                   >
-                    {a.staffModeDesc}
+                    {t("auth.staffModeDesc")}
                   </span>
                 </button>
               </div>
@@ -356,8 +353,8 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                   className="mb-3 space-y-2"
                 >
                   <div>
-                    <AlertTitle>{a.cashierOnAdminTitle}</AlertTitle>
-                    <AlertDescription>{a.cashierOnAdminBody}</AlertDescription>
+                    <AlertTitle>{t("auth.cashierOnAdminTitle")}</AlertTitle>
+                    <AlertDescription>{t("auth.cashierOnAdminBody")}</AlertDescription>
                   </div>
                   <Button
                     type="button"
@@ -373,7 +370,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                       )
                     }
                   >
-                    <span>{a.switchToStaffButton}</span>
+                    <span>{t("auth.switchToStaffButton")}</span>
                     <ArrowRight className="size-3.5" aria-hidden="true" />
                   </Button>
                 </Alert>
@@ -381,16 +378,16 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
 
               {serverError ? (
                 <Alert variant="destructive" role="alert" className="mb-3">
-                  <AlertTitle>{a.signInFailedTitle}</AlertTitle>
+                  <AlertTitle>{t("auth.signInFailedTitle")}</AlertTitle>
                   <AlertDescription>{serverError}</AlertDescription>
                 </Alert>
               ) : null}
 
               <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-3.5">
                 <div className="space-y-1">
-                  <Label htmlFor="staff-domain-code">{a.domainCodeLabel}</Label>
+                  <Label htmlFor="staff-domain-code">{t("auth.domainCodeLabel")}</Label>
                   <p id="staff-domain-code-hint" className="text-[11px] text-[var(--text-muted)]">
-                    {a.domainCodeHint}
+                    {t("auth.domainCodeHint")}
                   </p>
                   <Input
                     id="staff-domain-code"
@@ -400,7 +397,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                     autoCapitalize="characters"
                     autoCorrect="off"
                     enterKeyHint="next"
-                    placeholder={a.domainCodePlaceholder}
+                    placeholder={t("auth.domainCodePlaceholder")}
                     className="font-mono uppercase"
                     required
                     aria-invalid={Boolean(errors.domainCode)}
@@ -420,9 +417,9 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="staff-email">{a.workEmailLabel}</Label>
+                  <Label htmlFor="staff-email">{t("common.workEmail")}</Label>
                   <p id="staff-email-hint" className="text-[11px] text-[var(--text-muted)]">
-                    {a.workEmailHint}
+                    {t("auth.workEmailHint")}
                   </p>
                   <Input
                     id="staff-email"
@@ -448,9 +445,9 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="staff-password">{a.passwordLabel}</Label>
+                  <Label htmlFor="staff-password">{t("status.PASSWORD")}</Label>
                   <p id="staff-password-hint" className="text-[11px] text-[var(--text-muted)]">
-                    {a.passwordHint}
+                    {t("auth.passwordHint")}
                   </p>
                   <div className="relative">
                     <Input
@@ -472,7 +469,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                       size="icon"
                       className="absolute top-1 right-1 size-7 rounded-[var(--radius-circle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                       aria-pressed={showPassword}
-                      aria-label={showPassword ? a.hidePassword : a.showPassword}
+                      aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                       aria-describedby="staff-password-toggle-warning"
                       onClick={() => setShowPassword((prev) => !prev)}
                     >
@@ -482,11 +479,11 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                         <Eye className="size-4" aria-hidden="true" />
                       )}
                       <span className="sr-only">
-                        {showPassword ? a.hidePassword : a.showPassword}
+                        {showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                       </span>
                     </Button>
                     <span id="staff-password-toggle-warning" className="sr-only">
-                      {a.passwordRevealWarning}
+                      {t("auth.passwordRevealWarning")}
                     </span>
                   </div>
                   {errors.password?.message ? (
@@ -506,10 +503,10 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                   disabled={isSubmitting}
                 >
                   {isSubmitting
-                    ? a.signingIn
+                    ? t("auth.signingIn")
                     : mode === "admin"
-                      ? a.signInAdminButton
-                      : a.signInStaffButton}
+                      ? t("auth.signInAdminButton")
+                      : t("auth.signInStaffButton")}
                 </Button>
 
                 {boundTerminal ? (
@@ -524,8 +521,8 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                         aria-hidden="true"
                       />
                       <span>
-                        {formatMessage(authMod.counterLockLinkLabel, {
-                          link: dict.counter.lockScreenLink,
+                        {t("auth.counterLockLinkLabel", {
+                          link: t("counter.lockScreenLink"),
                           terminalName: boundTerminal.terminalName,
                         })}
                       </span>

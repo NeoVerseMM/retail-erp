@@ -86,16 +86,18 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
   const activeMembership = session.memberships.find(
     (membership) => membership.tenantId === tenant.id,
   );
-  const roleLabel = activeMembership?.isOwner ? t.profile.ownerRoleLabel : t.profile.staffRoleLabel;
+  const roleLabel = activeMembership?.isOwner
+    ? t("profile.ownerRoleLabel")
+    : t("profile.staffRoleLabel");
 
   const prefErrorAlert = errorMessage ? (
     <Alert variant="destructive" className="mb-2.5 flex items-center justify-between gap-3">
       <div>
-        <AlertTitle>{t.common.preferencesSyncError}</AlertTitle>
+        <AlertTitle>{t("common.preferencesSyncError")}</AlertTitle>
         <AlertDescription>{errorMessage}</AlertDescription>
       </div>
       <Button type="button" variant="outline" size="sm" onClick={clearError}>
-        {t.common.dismiss}
+        {t("common.dismiss")}
       </Button>
     </Alert>
   ) : null;
@@ -151,7 +153,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
             data-testid="erp-drawer-sidebar"
             data-collapsed={isCollapsed ? "true" : "false"}
             className={`erp-surface-sidebar hidden shrink-0 flex-col border-r transition-[width] duration-150 print-hidden lg:sticky lg:top-0 lg:flex lg:h-dvh ${
-              isCollapsed ? "w-13" : "w-52"
+              isCollapsed ? "w-13" : "w-48 xl:w-52"
             }`}
           >
             <div className="flex min-h-10 items-center border-b border-[var(--border-subtle)] px-2 py-1">
@@ -170,14 +172,14 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
             </div>
 
             <nav
-              aria-label={t.shell.primaryNavLabel}
+              aria-label={t("shell.primaryNavLabel")}
               className="flex-1 space-y-2 overflow-y-auto px-1.5 py-2"
             >
               {domainGroups.map((group) => (
                 <div key={group.domain} className="space-y-0.5">
                   {!isCollapsed ? (
                     <p className="px-2 pb-0.5 text-[10.5px] font-medium text-[var(--text-muted)]">
-                      {t.domains[group.domain]}
+                      {t(`domains.${group.domain}`)}
                     </p>
                   ) : null}
                   <ul className="space-y-0.5">
@@ -188,8 +190,8 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                         <li key={mod.key}>
                           <Link
                             href={mod.href}
-                            title={t.nav[mod.key]}
-                            aria-label={isCollapsed ? t.nav[mod.key] : undefined}
+                            title={t(`nav.${mod.key}`)}
+                            aria-label={isCollapsed ? t(`nav.${mod.key}`) : undefined}
                             aria-current={active ? "page" : undefined}
                             className={`relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-[12.5px] transition-colors ${
                               isCollapsed ? "justify-center" : ""
@@ -204,7 +206,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                               aria-hidden="true"
                             />
                             <span className={isCollapsed ? "sr-only" : "line-clamp-2 leading-snug"}>
-                              {t.nav[mod.key]}
+                              {t(`nav.${mod.key}`)}
                             </span>
                           </Link>
                         </li>
@@ -220,7 +222,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                 <Link
                   href="/admin/profile"
                   data-testid="sidebar-user-profile-link"
-                  title={t.shell.myProfileLinkLabel}
+                  title={t("nav.profile")}
                   className="block rounded-[var(--radius-sm)] px-2 py-1 text-xs text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                 >
                   <p className="truncate font-semibold text-[var(--text-primary)]">

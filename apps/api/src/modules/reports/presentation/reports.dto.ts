@@ -56,6 +56,13 @@ export class ExpensesReportQueryDto extends DateRangeBranchReportQueryDto {
   readonly categoryId?: string;
 }
 
+export class StockMovementsReportQueryDto extends DateRangeBranchReportQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly categoryId?: string;
+}
+
 export class DateRangeOnlyReportQueryDto {
   @ApiPropertyOptional({ example: "2026-11-01" })
   @IsOptional()
@@ -633,4 +640,246 @@ export class OwnerDashboardResponseDto {
   readonly sessions!: OwnerDashboardSessionItemDto[];
   @ApiProperty({ type: [OwnerDashboardAlertItemDto] })
   readonly alerts!: OwnerDashboardAlertItemDto[];
+}
+
+// --- Profit & Loss Response DTOs ---
+
+export class ProfitLossSummaryDto {
+  @ApiProperty() readonly grossSalesTotal!: string;
+  @ApiProperty() readonly discountTotal!: string;
+  @ApiProperty() readonly returnsTotal!: string;
+  @ApiProperty() readonly netTaxTotal!: string;
+  @ApiProperty() readonly netSalesTotal!: string;
+  @ApiProperty() readonly netRevenueExTax!: string;
+  @ApiProperty() readonly netCogs!: string;
+  @ApiProperty() readonly grossProfit!: string;
+  @ApiProperty({ example: "32.50" }) readonly grossMarginPercent!: string;
+  @ApiProperty() readonly operatingExpensesTotal!: string;
+  @ApiProperty() readonly netOperatingProfit!: string;
+  @ApiProperty({ example: "18.25" }) readonly netMarginPercent!: string;
+  @ApiProperty({ example: "14.25" }) readonly expenseRatioPercent!: string;
+}
+
+export class ProfitLossMonthlyItemDto {
+  @ApiProperty({ example: "2026-11" }) readonly month!: string;
+  @ApiProperty() readonly netRevenueExTax!: string;
+  @ApiProperty() readonly netCogs!: string;
+  @ApiProperty() readonly grossProfit!: string;
+  @ApiProperty() readonly operatingExpenses!: string;
+  @ApiProperty() readonly netOperatingProfit!: string;
+  @ApiProperty({ example: "18.25" }) readonly netMarginPercent!: string;
+}
+
+export class ProfitLossReportResponseDto {
+  @ApiProperty() readonly currency!: string;
+  @ApiProperty() readonly currencyScale!: number;
+  @ApiProperty() readonly fromDate!: string;
+  @ApiProperty() readonly toDate!: string;
+  @ApiProperty({ type: ProfitLossSummaryDto }) readonly summary!: ProfitLossSummaryDto;
+  @ApiProperty({ type: [ProfitLossMonthlyItemDto] })
+  readonly monthlySeries!: ProfitLossMonthlyItemDto[];
+  @ApiProperty({ type: [ExpenseCategoryBreakdownDto] })
+  readonly expenseByCategory!: ExpenseCategoryBreakdownDto[];
+}
+
+// --- Purchases Summary Response DTOs ---
+
+export class PurchasesSummaryMetricsDto {
+  @ApiProperty() readonly purchaseCount!: number;
+  @ApiProperty() readonly receivedGrnCount!: number;
+  @ApiProperty() readonly purchaseReturnCount!: number;
+  @ApiProperty() readonly grossPurchasesTotal!: string;
+  @ApiProperty() readonly receivedValueTotal!: string;
+  @ApiProperty() readonly purchaseReturnsTotal!: string;
+  @ApiProperty() readonly netPurchasesTotal!: string;
+  @ApiProperty() readonly supplierPaymentsTotal!: string;
+  @ApiProperty() readonly currentOutstandingAp!: string;
+}
+
+export class PurchaseBySupplierItemDto {
+  @ApiProperty({ format: "uuid" }) readonly supplierId!: string;
+  @ApiProperty() readonly supplierCode!: string;
+  @ApiProperty() readonly supplierName!: string;
+  @ApiProperty() readonly purchaseCount!: number;
+  @ApiProperty() readonly grnCount!: number;
+  @ApiProperty() readonly grossPurchasesTotal!: string;
+  @ApiProperty() readonly returnsTotal!: string;
+  @ApiProperty() readonly netPurchasesTotal!: string;
+  @ApiProperty() readonly paidInPeriodTotal!: string;
+  @ApiProperty() readonly currentOutstandingAp!: string;
+}
+
+export class TopPurchasedProductItemDto {
+  @ApiProperty({ format: "uuid" }) readonly productId!: string;
+  @ApiProperty() readonly sku!: string;
+  @ApiProperty() readonly productName!: string;
+  @ApiProperty() readonly baseUnitCode!: string;
+  @ApiProperty() readonly quantityReceived!: string;
+  @ApiProperty() readonly totalSpend!: string;
+}
+
+export class PurchasesUpcomingDuesDto {
+  @ApiProperty({ type: SupplierDueSummaryDto }) readonly summary!: SupplierDueSummaryDto;
+  @ApiProperty({ type: [SupplierDueItemDto] }) readonly items!: SupplierDueItemDto[];
+}
+
+export class PurchasesSummaryReportResponseDto {
+  @ApiProperty() readonly currency!: string;
+  @ApiProperty() readonly currencyScale!: number;
+  @ApiProperty() readonly fromDate!: string;
+  @ApiProperty() readonly toDate!: string;
+  @ApiProperty({ type: PurchasesSummaryMetricsDto })
+  readonly summary!: PurchasesSummaryMetricsDto;
+  @ApiProperty({ type: [PurchaseBySupplierItemDto] })
+  readonly bySupplier!: PurchaseBySupplierItemDto[];
+  @ApiProperty({ type: [TopPurchasedProductItemDto] })
+  readonly topProducts!: TopPurchasedProductItemDto[];
+  @ApiProperty({ type: [PaymentMethodBreakdownDto] })
+  readonly paymentsByMethod!: PaymentMethodBreakdownDto[];
+  @ApiProperty({ type: PurchasesUpcomingDuesDto })
+  readonly upcomingDues!: PurchasesUpcomingDuesDto;
+}
+
+// --- Cash Flow Response DTOs ---
+
+export class CashFlowSummaryDto {
+  @ApiProperty() readonly customerCollectionsTotal!: string;
+  @ApiProperty() readonly otherCashInTotal!: string;
+  @ApiProperty() readonly totalInflows!: string;
+  @ApiProperty() readonly expensesOutflow!: string;
+  @ApiProperty() readonly supplierPaymentsOutflow!: string;
+  @ApiProperty() readonly cashRefundsOutflow!: string;
+  @ApiProperty() readonly totalOutflows!: string;
+  @ApiProperty() readonly netCashFlow!: string;
+  @ApiProperty() readonly cashDropsTotal!: string;
+  @ApiProperty() readonly openSessionCount!: number;
+  @ApiProperty() readonly closedSessionCount!: number;
+  @ApiProperty() readonly totalCashVariance!: string;
+}
+
+export class CashFlowOutflowCategoryItemDto {
+  @ApiProperty({ enum: ["EXPENSES", "SUPPLIER_PAYMENTS", "CASH_REFUNDS"] })
+  readonly category!: "EXPENSES" | "SUPPLIER_PAYMENTS" | "CASH_REFUNDS";
+  @ApiProperty() readonly paymentMethod!: string;
+  @ApiProperty() readonly count!: number;
+  @ApiProperty() readonly totalAmount!: string;
+}
+
+export class CashFlowDrawerMovementItemDto {
+  @ApiProperty() readonly movementType!: string;
+  @ApiProperty() readonly direction!: string;
+  @ApiProperty() readonly count!: number;
+  @ApiProperty() readonly totalAmount!: string;
+}
+
+export class CashFlowSessionItemDto {
+  @ApiProperty({ format: "uuid" }) readonly sessionId!: string;
+  @ApiProperty() readonly sessionNumber!: string;
+  @ApiProperty({ example: "2026-11-26" }) readonly businessDate!: string;
+  @ApiProperty() readonly branchName!: string;
+  @ApiProperty() readonly drawerCode!: string;
+  @ApiProperty() readonly drawerName!: string;
+  @ApiProperty() readonly cashierName!: string;
+  @ApiProperty() readonly status!: string;
+  @ApiProperty() readonly openingFloat!: string;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly expectedClosingCash!: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly actualClosingCash!: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) readonly cashVariance!: string | null;
+  @ApiProperty({ format: "date-time" }) readonly openedAt!: string;
+  @ApiPropertyOptional({ format: "date-time", nullable: true }) readonly closedAt!: string | null;
+}
+
+export class CashFlowDailyClosingItemDto {
+  @ApiProperty({ format: "uuid" }) readonly id!: string;
+  @ApiProperty({ format: "uuid" }) readonly branchId!: string;
+  @ApiProperty() readonly branchName!: string;
+  @ApiProperty() readonly closingNumber!: string;
+  @ApiProperty({ example: "2026-11-26" }) readonly businessDate!: string;
+  @ApiProperty() readonly status!: string;
+  @ApiProperty() readonly totalSales!: string;
+  @ApiProperty() readonly expensesTotal!: string;
+  @ApiProperty() readonly supplierPaymentsTotal!: string;
+  @ApiProperty() readonly expectedClosingCash!: string;
+  @ApiProperty() readonly actualClosingCash!: string;
+  @ApiProperty() readonly cashVariance!: string;
+  @ApiProperty() readonly sessionCount!: number;
+}
+
+export class CashFlowReportResponseDto {
+  @ApiProperty() readonly currency!: string;
+  @ApiProperty() readonly currencyScale!: number;
+  @ApiProperty() readonly fromDate!: string;
+  @ApiProperty() readonly toDate!: string;
+  @ApiProperty({ type: CashFlowSummaryDto }) readonly summary!: CashFlowSummaryDto;
+  @ApiProperty({ type: [PaymentMethodBreakdownDto] })
+  readonly inflowsByMethod!: PaymentMethodBreakdownDto[];
+  @ApiProperty({ type: [CashFlowOutflowCategoryItemDto] })
+  readonly outflowsByCategory!: CashFlowOutflowCategoryItemDto[];
+  @ApiProperty({ type: [CashFlowDrawerMovementItemDto] })
+  readonly drawerMovementsByType!: CashFlowDrawerMovementItemDto[];
+  @ApiProperty({ type: [CashFlowSessionItemDto] }) readonly sessions!: CashFlowSessionItemDto[];
+  @ApiProperty({ type: [CashFlowDailyClosingItemDto] })
+  readonly dailyClosings!: CashFlowDailyClosingItemDto[];
+}
+
+// --- Stock Movements Response DTOs ---
+
+export class StockMovementsSummaryDto {
+  @ApiProperty() readonly totalMovements!: number;
+  @ApiProperty() readonly totalUnitsIn!: string;
+  @ApiProperty() readonly totalUnitsOut!: string;
+  @ApiProperty() readonly netUnitsDelta!: string;
+  @ApiProperty() readonly totalInCostValue!: string;
+  @ApiProperty() readonly totalOutCostValue!: string;
+  @ApiProperty() readonly deadStockSkuCount!: number;
+  @ApiProperty() readonly deadStockWacValue!: string;
+}
+
+export class StockMovementTypeBreakdownDto {
+  @ApiProperty() readonly movementType!: string;
+  @ApiProperty() readonly movementCount!: number;
+  @ApiProperty() readonly quantityIn!: string;
+  @ApiProperty() readonly quantityOut!: string;
+  @ApiProperty() readonly netQuantityDelta!: string;
+  @ApiProperty() readonly inCostValue!: string;
+  @ApiProperty() readonly outCostValue!: string;
+}
+
+export class TopMovedProductItemDto {
+  @ApiProperty({ format: "uuid" }) readonly productId!: string;
+  @ApiProperty() readonly sku!: string;
+  @ApiProperty() readonly productName!: string;
+  @ApiProperty() readonly baseUnitCode!: string;
+  @ApiProperty() readonly quantityIn!: string;
+  @ApiProperty() readonly quantityOut!: string;
+  @ApiProperty() readonly netQuantityDelta!: string;
+  @ApiProperty() readonly currentOnHand!: string;
+}
+
+export class DeadStockItemDto {
+  @ApiProperty({ format: "uuid" }) readonly productId!: string;
+  @ApiProperty() readonly sku!: string;
+  @ApiProperty() readonly productName!: string;
+  @ApiPropertyOptional({ type: String, nullable: true }) readonly categoryName!: string | null;
+  @ApiProperty() readonly baseUnitCode!: string;
+  @ApiProperty() readonly quantityOnHand!: string;
+  @ApiProperty() readonly averageCost!: string;
+  @ApiProperty() readonly wacValue!: string;
+  @ApiPropertyOptional({ format: "date-time", nullable: true }) readonly lastSoldAt!: string | null;
+}
+
+export class StockMovementsReportResponseDto {
+  @ApiProperty() readonly currency!: string;
+  @ApiProperty() readonly currencyScale!: number;
+  @ApiProperty() readonly fromDate!: string;
+  @ApiProperty() readonly toDate!: string;
+  @ApiProperty({ type: StockMovementsSummaryDto }) readonly summary!: StockMovementsSummaryDto;
+  @ApiProperty({ type: [StockMovementTypeBreakdownDto] })
+  readonly byMovementType!: StockMovementTypeBreakdownDto[];
+  @ApiProperty({ type: [TopMovedProductItemDto] })
+  readonly topMovedProducts!: TopMovedProductItemDto[];
+  @ApiProperty({ type: [DeadStockItemDto] })
+  readonly deadStockItems!: DeadStockItemDto[];
 }

@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { useCallback, useState, useSyncExternalStore, type FormEvent } from "react";
 import { getUserInitials } from "@/components/erp-shell/user-initials";
 import { EmptyState, TableSkeleton } from "@/components/erp-ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -24,7 +24,8 @@ import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { CounterPinPad } from "@/features/counter/counter-pin-pad";
-import { formatMessage, getDictionary } from "@/i18n/helpers";
+import { translate } from "@/i18n/helpers";
+import type { TranslateFn, TranslationKey, TranslationParams } from "@/i18n/types";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import {
   clearBoundTerminal,
@@ -59,15 +60,15 @@ export default function CounterLockScreenPage() {
   const [manualDomainCode, setManualDomainCode] = useState("");
   const [manualTerminalId, setManualTerminalId] = useState("");
   const [manualDeviceToken, setManualDeviceToken] = useState("");
-  const [manualTerminalName, setManualTerminalName] = useState(
-    () => getDictionary("EN").modules.counter.manualTerminalDefaultName,
+  const [manualTerminalName, setManualTerminalName] = useState(() =>
+    translate("EN", "counter.badgeLabel"),
   );
   const [manualError, setManualError] = useState<string | null>(null);
 
-  const dict = getDictionary(locale);
-  const c = dict.counter;
-  const cm = dict.modules.counter;
-  const authMod = dict.modules.auth;
+  const t: TranslateFn = useCallback(
+    (key: TranslationKey, params?: TranslationParams) => translate(locale, key, params),
+    [locale],
+  );
 
   const rosterQuery = useQuery({
     queryKey: ["counter-pin-roster", boundTerminal?.domainCode, boundTerminal?.terminalId],
@@ -85,7 +86,7 @@ export default function CounterLockScreenPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cm.loadRosterFailed));
+        throw new Error(extractApiErrorMessage(error, t("counter.loadRosterFailed")));
       }
       return data;
     },
@@ -97,7 +98,7 @@ export default function CounterLockScreenPage() {
       const trimmedTerminalId = manualTerminalId.trim();
       const trimmedToken = manualDeviceToken.trim();
       if (!normalizedDomain || !trimmedTerminalId || trimmedToken.length < 16) {
-        throw new Error(cm.manualFieldsRequired);
+        throw new Error(t("counter.manualFieldsRequired"));
       }
 
       const { data, error } = await apiClient.POST("/api/v1/auth/staff/pin-roster", {
@@ -108,16 +109,16 @@ export default function CounterLockScreenPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cm.invalidTerminalCredentials));
+        throw new Error(extractApiErrorMessage(error, t("counter.invalidTerminalCredentials")));
       }
       saveBoundTerminal({
         domainCode: normalizedDomain,
         terminalId: trimmedTerminalId,
-        terminalName: manualTerminalName.trim() || cm.defaultTerminalName,
+        terminalName: manualTerminalName.trim() || t("counter.defaultTerminalName"),
         branchId: "",
-        branchName: cm.defaultBranchName,
+        branchName: t("counter.defaultBranchName"),
         cashDrawerId: "",
-        cashDrawerName: cm.defaultDrawerName,
+        cashDrawerName: t("counter.defaultDrawerName"),
         deviceToken: trimmedToken,
         boundAt: new Date().toISOString(),
       });
@@ -129,7 +130,7 @@ export default function CounterLockScreenPage() {
       setShowManualBind(false);
     },
     onError: (err) => {
-      setManualError(err instanceof Error ? err.message : cm.verifyTerminalFailed);
+      setManualError(err instanceof Error ? err.message : t("counter.verifyTerminalFailed"));
     },
   });
 
@@ -156,7 +157,7 @@ export default function CounterLockScreenPage() {
       router.replace("/admin/pos");
     } catch (err) {
       setPin("");
-      setLoginError(err instanceof Error ? err.message : cm.invalidPin);
+      setLoginError(err instanceof Error ? err.message : t("counter.invalidPin"));
     } finally {
       setIsUnlocking(false);
     }
@@ -186,7 +187,7 @@ export default function CounterLockScreenPage() {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="truncate text-base font-bold text-[var(--text-primary)] sm:text-lg">
-                  {c.title}
+                  {t("counter.title")}
                 </h1>
                 {boundTerminal ? (
                   <span className="erp-surface-subtle rounded-[var(--radius-pill)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent-interactive)]">
@@ -196,11 +197,11 @@ export default function CounterLockScreenPage() {
               </div>
               <p className="text-xs text-[var(--text-secondary)]">
                 {boundTerminal
-                  ? formatMessage(cm.terminalHeaderMeta, {
+                  ? t("counter.terminalHeaderMeta", {
                       terminalName: boundTerminal.terminalName,
                       cashDrawerName: boundTerminal.cashDrawerName,
                     })
-                  : c.subtitle}
+                  : t("counter.subtitle")}
               </p>
             </div>
           </div>
@@ -208,12 +209,12 @@ export default function CounterLockScreenPage() {
           <div className="flex flex-wrap items-center gap-2">
             <SegmentedControl<AppLocale>
               size="sm"
-              ariaLabel={dict.shell.localeLabel}
+              ariaLabel={t("shell.localeLabel")}
               value={locale}
               onChange={setLocale}
               options={[
-                { value: "EN", label: authMod.localeOptionEn },
-                { value: "MY", label: authMod.localeOptionMy },
+                { value: "EN", label: t("auth.localeOptionEn") },
+                { value: "MY", label: t("auth.localeOptionMy") },
               ]}
             />
 
@@ -231,7 +232,7 @@ export default function CounterLockScreenPage() {
                     className={`size-3.5 ${rosterQuery.isFetching ? "animate-spin" : ""}`}
                     aria-hidden="true"
                   />
-                  <span className="hidden sm:inline">{c.refreshRoster}</span>
+                  <span className="hidden sm:inline">{t("counter.refreshRoster")}</span>
                 </Button>
                 <Button
                   type="button"
@@ -242,7 +243,7 @@ export default function CounterLockScreenPage() {
                   className="min-h-9 gap-1.5 text-[var(--status-danger-fg)]"
                 >
                   <Unlink className="size-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">{c.unbindButton}</span>
+                  <span className="hidden sm:inline">{t("actions.unbindTablet")}</span>
                 </Button>
               </>
             ) : null}
@@ -258,9 +259,9 @@ export default function CounterLockScreenPage() {
                   className="size-5 text-[var(--accent-interactive)]"
                   aria-hidden="true"
                 />
-                <span>{c.notBoundTitle}</span>
+                <span>{t("counter.notBoundTitle")}</span>
               </CardTitle>
-              <CardDescription>{c.notBoundDesc}</CardDescription>
+              <CardDescription>{t("counter.notBoundDesc")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex flex-wrap items-center gap-3">
@@ -270,7 +271,7 @@ export default function CounterLockScreenPage() {
                   className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-pill)] bg-[var(--accent-primary)] px-5 py-2 text-sm font-semibold text-[var(--accent-primary-ink)] transition-colors hover:bg-[var(--accent-primary-hover)]"
                 >
                   <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
-                  <span>{c.goAdminBindButton}</span>
+                  <span>{t("counter.goAdminBindButton")}</span>
                 </Link>
                 <Button
                   type="button"
@@ -278,7 +279,7 @@ export default function CounterLockScreenPage() {
                   onClick={() => setShowManualBind((prev) => !prev)}
                   className="min-h-[44px]"
                 >
-                  {c.manualBindToggle}
+                  {t("counter.manualBindToggle")}
                 </Button>
               </div>
 
@@ -288,56 +289,58 @@ export default function CounterLockScreenPage() {
                   className="erp-surface-subtle space-y-3 rounded-[var(--radius-lg)] p-4"
                 >
                   <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                    {c.manualBindTitle}
+                    {t("counter.manualBindTitle")}
                   </h2>
 
                   {manualError ? (
                     <Alert variant="destructive" role="alert">
-                      <AlertTitle>{c.staleTerminalErrorTitle}</AlertTitle>
+                      <AlertTitle>{t("counter.staleTerminalErrorTitle")}</AlertTitle>
                       <AlertDescription>{manualError}</AlertDescription>
                     </Alert>
                   ) : null}
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1">
-                      <Label htmlFor="manual-domain-code">{dict.auth.domainCodeLabel}</Label>
+                      <Label htmlFor="manual-domain-code">{t("auth.domainCodeLabel")}</Label>
                       <Input
                         id="manual-domain-code"
                         value={manualDomainCode}
                         onChange={(e) => setManualDomainCode(e.target.value)}
-                        placeholder={dict.auth.domainCodePlaceholder}
+                        placeholder={t("auth.domainCodePlaceholder")}
                         className="font-mono uppercase"
                         required
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label htmlFor="manual-terminal-name">{cm.terminalLabelField}</Label>
+                      <Label htmlFor="manual-terminal-name">
+                        {t("counter.terminalLabelField")}
+                      </Label>
                       <Input
                         id="manual-terminal-name"
                         value={manualTerminalName}
                         onChange={(e) => setManualTerminalName(e.target.value)}
-                        placeholder={cm.terminalLabelPlaceholder}
+                        placeholder={t("counter.terminalLabelPlaceholder")}
                       />
                     </div>
                     <div className="space-y-1 sm:col-span-2">
-                      <Label htmlFor="manual-terminal-id">{cm.terminalIdLabel}</Label>
+                      <Label htmlFor="manual-terminal-id">{t("counter.terminalIdLabel")}</Label>
                       <Input
                         id="manual-terminal-id"
                         value={manualTerminalId}
                         onChange={(e) => setManualTerminalId(e.target.value)}
-                        placeholder={cm.terminalIdPlaceholder}
+                        placeholder={t("counter.terminalIdPlaceholder")}
                         className="font-mono text-xs"
                         required
                       />
                     </div>
                     <div className="space-y-1 sm:col-span-2">
-                      <Label htmlFor="manual-device-token">{cm.deviceTokenLabel}</Label>
+                      <Label htmlFor="manual-device-token">{t("counter.deviceTokenLabel")}</Label>
                       <Input
                         id="manual-device-token"
                         type="password"
                         value={manualDeviceToken}
                         onChange={(e) => setManualDeviceToken(e.target.value)}
-                        placeholder={cm.deviceTokenPlaceholder}
+                        placeholder={t("counter.deviceTokenPlaceholder")}
                         className="font-mono text-xs"
                         required
                       />
@@ -350,7 +353,9 @@ export default function CounterLockScreenPage() {
                       disabled={manualBindMutation.isPending}
                       className="min-h-[44px]"
                     >
-                      {manualBindMutation.isPending ? c.verifyingTerminal : c.verifyBindButton}
+                      {manualBindMutation.isPending
+                        ? t("counter.verifyingTerminal")
+                        : t("counter.verifyBindButton")}
                     </Button>
                   </div>
                 </form>
@@ -361,7 +366,7 @@ export default function CounterLockScreenPage() {
           <div className="space-y-4">
             {rosterQuery.isError ? (
               <Alert variant="destructive" role="alert" data-testid="counter-roster-error">
-                <AlertTitle>{c.staleTerminalErrorTitle}</AlertTitle>
+                <AlertTitle>{t("counter.staleTerminalErrorTitle")}</AlertTitle>
                 <AlertDescription className="mt-1 flex flex-wrap items-center justify-between gap-2">
                   <span>{rosterQuery.error.message}</span>
                   <Button
@@ -370,7 +375,7 @@ export default function CounterLockScreenPage() {
                     variant="outline"
                     onClick={() => clearBoundTerminal()}
                   >
-                    {c.clearStaleBinding}
+                    {t("counter.clearStaleBinding")}
                   </Button>
                 </AlertDescription>
               </Alert>
@@ -382,19 +387,19 @@ export default function CounterLockScreenPage() {
                 <CardHeader className="pb-3">
                   <CardTitle className="flex items-center gap-2 text-base">
                     <Users className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
-                    <span>{c.staffRosterTitle}</span>
+                    <span>{t("counter.staffRosterTitle")}</span>
                   </CardTitle>
-                  <CardDescription>{c.subtitle}</CardDescription>
+                  <CardDescription>{t("counter.subtitle")}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   {rosterQuery.isLoading ? (
-                    <TableSkeleton rows={4} columns={2} label={dict.actions.loading} />
+                    <TableSkeleton rows={4} columns={2} label={t("actions.loading")} />
                   ) : roster.length === 0 ? (
-                    <EmptyState title={c.staffRosterEmpty} />
+                    <EmptyState title={t("counter.staffRosterEmpty")} />
                   ) : (
                     <div
                       role="listbox"
-                      aria-label={c.staffRosterTitle}
+                      aria-label={t("counter.staffRosterTitle")}
                       className="grid gap-2.5 sm:grid-cols-2"
                     >
                       {roster.map((member) => {
@@ -454,12 +459,12 @@ export default function CounterLockScreenPage() {
               {/* Right Panel: Personal PIN Pad */}
               <Card className="lg:col-span-5">
                 <CardHeader className="pb-3">
-                  <CardTitle className="text-base">{c.pinPadTitle}</CardTitle>
+                  <CardTitle className="text-base">{t("counter.pinPadTitle")}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {loginError ? (
                     <Alert variant="destructive" role="alert" data-testid="counter-pin-error">
-                      <AlertTitle>{dict.auth.signInFailedTitle}</AlertTitle>
+                      <AlertTitle>{t("auth.signInFailedTitle")}</AlertTitle>
                       <AlertDescription>{loginError}</AlertDescription>
                     </Alert>
                   ) : null}
@@ -474,14 +479,14 @@ export default function CounterLockScreenPage() {
                     onSubmit={() => void handleUnlock()}
                     isSubmitting={isUnlocking}
                     disabled={rosterQuery.isLoading || rosterQuery.isError}
-                    selectedStaffLabel={c.selectedStaffLabel}
-                    selectStaffHint={c.selectStaffHint}
-                    clearLabel={c.clearPin}
-                    backspaceLabel={c.backspacePin}
-                    unlockLabel={c.unlockCounterButton}
-                    unlockingLabel={c.unlockingCounter}
-                    pinPlaceholder={c.pinDigitsPlaceholder}
-                    pinEnteredAriaLabel={formatMessage(cm.pinEnteredAriaLabel, {
+                    selectedStaffLabel={t("counter.selectedStaffLabel")}
+                    selectStaffHint={t("counter.selectStaffHint")}
+                    clearLabel={t("counter.clearPin")}
+                    backspaceLabel={t("counter.backspacePin")}
+                    unlockLabel={t("counter.unlockCounterButton")}
+                    unlockingLabel={t("counter.unlockingCounter")}
+                    pinPlaceholder={t("counter.pinDigitsPlaceholder")}
+                    pinEnteredAriaLabel={t("counter.pinEnteredAriaLabel", {
                       count: pin.length,
                     })}
                   />
@@ -495,30 +500,30 @@ export default function CounterLockScreenPage() {
       {/* Footer link back to full Admin Password Sign-In */}
       <footer className="mx-auto mt-6 flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
         <span>
-          {formatMessage(cm.footerBrand, {
-            brandTitle: dict.auth.brandTitle,
-            badgeLabel: c.badgeLabel,
+          {t("counter.footerBrand", {
+            brandTitle: t("auth.brandTitle"),
+            badgeLabel: t("counter.badgeLabel"),
           })}
         </span>
         <Link
           href="/login/admin"
           className="font-semibold text-[var(--accent-interactive)] hover:underline"
         >
-          {c.ownerPasswordSignIn}
+          {t("counter.ownerPasswordSignIn")}
         </Link>
       </footer>
 
       <ModalDialog
         open={unbindDialogOpen}
         onClose={() => setUnbindDialogOpen(false)}
-        title={c.unbindConfirmTitle}
-        description={c.unbindConfirmDesc}
+        title={t("counter.unbindConfirmTitle")}
+        description={t("counter.unbindConfirmDesc")}
         maxWidthClassName="max-w-md"
         testId="counter-unbind-confirm-dialog"
       >
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={() => setUnbindDialogOpen(false)}>
-            {dict.common.cancel}
+            {t("common.cancel")}
           </Button>
           <Button
             type="button"
@@ -531,7 +536,7 @@ export default function CounterLockScreenPage() {
               setUnbindDialogOpen(false);
             }}
           >
-            {c.unbindConfirmAction}
+            {t("actions.unbindTablet")}
           </Button>
         </div>
       </ModalDialog>

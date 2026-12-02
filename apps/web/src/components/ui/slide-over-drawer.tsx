@@ -56,9 +56,9 @@ export function SlideOverDrawer({
         size="sm"
         className="print-hidden"
         onClick={requestClose}
-        aria-label={`${t.common.close} ${title}`}
+        aria-label={`${t("common.close")} ${title}`}
       >
-        {t.common.close}
+        {t("common.close")}
       </Button>
     </div>
   );

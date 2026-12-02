@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDate } from "@/lib/date-format";
@@ -33,7 +32,6 @@ export function SupplierStatementDrawer({
   currencyScale,
 }: SupplierStatementDrawerProps) {
   const { t, locale, localizeStatus } = useI18n();
-  const m = t.modules.purchases;
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
 
@@ -51,7 +49,7 @@ export function SupplierStatementDrawer({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.loadStatement));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.loadStatement")));
       }
       return data;
     },
@@ -65,12 +63,12 @@ export function SupplierStatementDrawer({
       onClose={onClose}
       title={
         stmt
-          ? formatMessage(m.statementTitleWithCode, { code: stmt.supplierCode })
-          : m.statementTitleFallback
+          ? t("purchases.statementTitleWithCode", { code: stmt.supplierCode })
+          : t("purchases.statementTitleFallback")
       }
       description={
         stmt
-          ? formatMessage(m.statementDesc, {
+          ? t("purchases.statementDesc", {
               name: stmt.supplierName,
               days: stmt.paymentTermsDays,
             })
@@ -89,10 +87,10 @@ export function SupplierStatementDrawer({
             className="gap-1.5"
           >
             <Printer className="size-4" aria-hidden="true" />
-            <span>{m.printStatementButton}</span>
+            <span>{t("actions.printStatement")}</span>
           </Button>
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-            {t.common.close}
+            {t("common.close")}
           </Button>
         </div>
       }
@@ -100,7 +98,7 @@ export function SupplierStatementDrawer({
       <div className="space-y-4">
         <div className="erp-surface-subtle grid gap-3 rounded-[var(--radius-md)] p-3 sm:grid-cols-3 print:hidden">
           <div className="space-y-1">
-            <Label htmlFor="sup-stmt-from">{m.fromDateLabel}</Label>
+            <Label htmlFor="sup-stmt-from">{t("filters.fromDate")}</Label>
             <Input
               id="sup-stmt-from"
               type="date"
@@ -109,7 +107,7 @@ export function SupplierStatementDrawer({
             />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="sup-stmt-to">{m.toDateLabel}</Label>
+            <Label htmlFor="sup-stmt-to">{t("filters.toDate")}</Label>
             <Input
               id="sup-stmt-to"
               type="date"
@@ -128,16 +126,16 @@ export function SupplierStatementDrawer({
                 setToDate("");
               }}
             >
-              {m.clearDatesButton}
+              {t("filters.clearDates")}
             </Button>
           </div>
         </div>
 
         {statementQuery.isLoading ? (
-          <TableSkeleton rows={5} columns={6} label={t.actions.loading} />
+          <TableSkeleton rows={5} columns={6} label={t("actions.loading")} />
         ) : statementQuery.isError ? (
           <Alert variant="destructive">
-            <AlertTitle>{m.unableToLoadStatementTitle}</AlertTitle>
+            <AlertTitle>{t("errors.unableToLoadStatement")}</AlertTitle>
             <AlertDescription>{statementQuery.error.message}</AlertDescription>
           </Alert>
         ) : stmt ? (
@@ -145,7 +143,7 @@ export function SupplierStatementDrawer({
             <div className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-5">
               <div>
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {m.openingApLabel}
+                  {t("purchases.openingApLabel")}
                 </p>
                 <p className="font-mono text-xs font-semibold tabular-nums">
                   {formatMoneyDisplay(stmt.openingBalance, currencyScale, currency)}
@@ -153,7 +151,7 @@ export function SupplierStatementDrawer({
               </div>
               <div>
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {m.billedDebitsLabel}
+                  {t("purchases.billedDebitsLabel")}
                 </p>
                 <p className="font-mono text-xs font-semibold tabular-nums">
                   {formatMoneyDisplay(stmt.totalDebits, currencyScale, currency)}
@@ -161,7 +159,7 @@ export function SupplierStatementDrawer({
               </div>
               <div>
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {m.paidCreditedLabel}
+                  {t("table.paidCredited")}
                 </p>
                 <p className="font-mono text-xs font-semibold tabular-nums">
                   {formatMoneyDisplay(stmt.totalCredits, currencyScale, currency)}
@@ -169,7 +167,7 @@ export function SupplierStatementDrawer({
               </div>
               <div>
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {m.periodClosingLabel}
+                  {t("common.periodClosing")}
                 </p>
                 <p className="font-mono text-xs font-semibold tabular-nums">
                   {formatMoneyDisplay(stmt.closingBalance, currencyScale, currency)}
@@ -177,7 +175,7 @@ export function SupplierStatementDrawer({
               </div>
               <div>
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {m.liveOpenApLabel}
+                  {t("purchases.liveOpenApLabel")}
                 </p>
                 <p className="font-mono text-sm font-bold text-[var(--accent-interactive)] tabular-nums">
                   {formatMoneyDisplay(stmt.currentApBalance, currencyScale, currency)}
@@ -186,56 +184,56 @@ export function SupplierStatementDrawer({
             </div>
 
             {stmt.entries.length === 0 ? (
-              <EmptyState title={m.noMovementsEmptyTitle} />
+              <EmptyState title={t("purchases.noMovementsEmptyTitle")} />
             ) : (
               <ResponsiveTableWrapper headingId="sup-stmt-table" mode="scroll" flush>
                 <table className="responsive-table" aria-labelledby="sup-stmt-table">
                   <thead>
                     <tr>
-                      <th>{t.table.date}</th>
-                      <th>{m.colType}</th>
-                      <th>{m.colDocumentNumber}</th>
-                      <th>{m.colDescription}</th>
-                      <th className="text-end">{m.colBilled}</th>
-                      <th className="text-end">{m.colSettled}</th>
-                      <th className="text-end">{t.table.balance}</th>
+                      <th>{t("table.date")}</th>
+                      <th>{t("table.type")}</th>
+                      <th>{t("table.documentNumber")}</th>
+                      <th>{t("table.description")}</th>
+                      <th className="text-end">{t("purchases.colBilled")}</th>
+                      <th className="text-end">{t("purchases.colSettled")}</th>
+                      <th className="text-end">{t("table.balance")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {stmt.entries.map((entry, idx) => (
                       <tr key={`${entry.documentId}-${entry.entryType}-${idx}`}>
                         <td
-                          data-label={t.table.date}
+                          data-label={t("table.date")}
                           className="font-mono text-xs whitespace-nowrap"
                         >
                           {formatDisplayDate(entry.date, locale)}
                         </td>
-                        <td data-label={m.colType}>
+                        <td data-label={t("table.type")}>
                           <StatusBadge
                             status={entry.entryType}
                             label={localizeStatus(entry.entryType)}
                           />
                         </td>
                         <td
-                          data-label={m.colDocumentNumber}
+                          data-label={t("table.documentNumber")}
                           className="font-mono text-xs font-semibold whitespace-nowrap"
                         >
                           {entry.documentNumber}
                         </td>
-                        <td data-label={m.colDescription} className="text-xs">
+                        <td data-label={t("table.description")} className="text-xs">
                           <p>{entry.description}</p>
                           <p className="text-[11px] text-[var(--text-muted)]">
                             {entry.branchName}
                             {entry.dueDate
-                              ? ` · ${formatMessage(m.dueShortPrefix, { date: formatDisplayDate(entry.dueDate, locale) })}`
+                              ? ` · ${t("common.dueDatePrefix", { date: formatDisplayDate(entry.dueDate, locale) })}`
                               : ""}
                             {entry.referenceNo
-                              ? ` · ${formatMessage(m.refPrefix, { ref: entry.referenceNo })}`
+                              ? ` · ${t("common.refPrefix", { ref: entry.referenceNo })}`
                               : ""}
                           </p>
                         </td>
                         <td
-                          data-label={m.colBilled}
+                          data-label={t("purchases.colBilled")}
                           className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
                         >
                           {compareDecimal(entry.debit, "0") > 0
@@ -243,7 +241,7 @@ export function SupplierStatementDrawer({
                             : "—"}
                         </td>
                         <td
-                          data-label={m.colSettled}
+                          data-label={t("purchases.colSettled")}
                           className="text-end font-mono text-xs whitespace-nowrap text-[var(--status-success-fg)] tabular-nums"
                         >
                           {compareDecimal(entry.credit, "0") > 0
@@ -251,7 +249,7 @@ export function SupplierStatementDrawer({
                             : "—"}
                         </td>
                         <td
-                          data-label={t.table.balance}
+                          data-label={t("table.balance")}
                           className="text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums"
                         >
                           {formatMoneyDisplay(entry.runningBalance, currencyScale, currency)}

@@ -1,19 +1,19 @@
 "use client";
 
-import { createContext, useCallback, useContext, type ReactNode } from "react";
-import { usePreferences } from "@/providers/preferences-provider";
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
 import type { AppLocale } from "@/providers/preferences-helpers";
+import { usePreferences } from "@/providers/preferences-provider";
 import {
   formatBilingualName,
-  getDictionary,
   localizeStatus,
+  translate,
   type BilingualNameDisplay,
 } from "./helpers";
-import type { ErpDictionary } from "./types";
+import type { TranslateFn, TranslationKey, TranslationParams } from "./types";
 
 interface I18nContextValue {
   readonly locale: AppLocale;
-  readonly t: ErpDictionary;
+  readonly t: TranslateFn;
   readonly localizeStatus: (status: string) => string;
   readonly formatBilingualName: (
     primary: string,
@@ -26,25 +26,28 @@ const I18nContext = createContext<I18nContextValue | null>(null);
 export function I18nProvider({ children }: { readonly children: ReactNode }) {
   const { preferences } = usePreferences();
   const locale = preferences.locale;
-  const t = getDictionary(locale);
+
+  const t: TranslateFn = useCallback(
+    (key: TranslationKey, params?: TranslationParams): string => translate(locale, key, params),
+    [locale],
+  );
 
   const localizeStatusForLocale = useCallback(
     (status: string): string => localizeStatus(status, locale),
     [locale],
   );
 
-  return (
-    <I18nContext.Provider
-      value={{
-        locale,
-        t,
-        localizeStatus: localizeStatusForLocale,
-        formatBilingualName,
-      }}
-    >
-      {children}
-    </I18nContext.Provider>
+  const value = useMemo<I18nContextValue>(
+    () => ({
+      locale,
+      t,
+      localizeStatus: localizeStatusForLocale,
+      formatBilingualName,
+    }),
+    [locale, t, localizeStatusForLocale],
   );
+
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
 export function useI18n(): I18nContextValue {

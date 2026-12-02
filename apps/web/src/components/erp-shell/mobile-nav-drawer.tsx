@@ -139,7 +139,7 @@ export function MobileNavDrawer({
   return (
     <dialog
       ref={dialogRef}
-      aria-label={t.shell.primaryNavLabel}
+      aria-label={t("shell.primaryNavLabel")}
       onClose={handleDialogClose}
       className="nav-drawer-dialog lg:hidden"
       data-testid="mobile-nav-drawer"
@@ -158,7 +158,7 @@ export function MobileNavDrawer({
             <button
               type="button"
               onClick={dismissDrawer}
-              aria-label={t.shell.closeNavMenu}
+              aria-label={t("shell.closeNavMenu")}
               className="inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-circle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
             >
               <X className="size-4" aria-hidden="true" />
@@ -167,11 +167,14 @@ export function MobileNavDrawer({
 
           {open ? (
             <>
-              <nav aria-label={t.shell.primaryNavLabel} className="flex-1 space-y-3.5 px-2.5 py-3">
+              <nav
+                aria-label={t("shell.primaryNavLabel")}
+                className="flex-1 space-y-3.5 px-2.5 py-3"
+              >
                 {domainGroups.map((group) => (
                   <div key={group.domain} className="space-y-0.5">
                     <p className="px-2 pb-0.5 text-[11px] font-medium text-[var(--text-muted)]">
-                      {t.domains[group.domain]}
+                      {t(`domains.${group.domain}`)}
                     </p>
                     <ul className="space-y-0.5">
                       {group.modules.map((mod) => {
@@ -194,7 +197,9 @@ export function MobileNavDrawer({
                                 className={`size-4 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
                                 aria-hidden="true"
                               />
-                              <span className="line-clamp-2 leading-snug">{t.nav[mod.key]}</span>
+                              <span className="line-clamp-2 leading-snug">
+                                {t(`nav.${mod.key}`)}
+                              </span>
                             </Link>
                           </li>
                         );
@@ -217,7 +222,7 @@ export function MobileNavDrawer({
                   />
                   <span className="min-w-0">
                     <span className="block truncate text-xs font-semibold text-[var(--text-primary)]">
-                      {userName || roleName || t.nav.profile}
+                      {userName || roleName || t("nav.profile")}
                     </span>
                     {userEmail ? (
                       <span className="block truncate text-[11px] text-[var(--text-muted)]">
@@ -234,7 +239,7 @@ export function MobileNavDrawer({
         <button
           type="button"
           onClick={dismissDrawer}
-          aria-label={t.shell.closeNavMenu}
+          aria-label={t("shell.closeNavMenu")}
           className="nav-drawer-dismiss-pane"
         />
       </div>

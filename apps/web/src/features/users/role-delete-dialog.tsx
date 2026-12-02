@@ -28,8 +28,6 @@ function RoleDeleteDialogBody({
 }) {
   const queryClient = useQueryClient();
   const { t } = useI18n();
-  const sp = t.staffPermissions;
-  const u = t.modules.users;
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const deleteMutation = useMutation({
@@ -38,7 +36,7 @@ function RoleDeleteDialogBody({
         params: { path: { id: role.id } },
       });
       if (error) {
-        throw new Error(extractApiErrorMessage(error, u.unableDeleteRoleError));
+        throw new Error(extractApiErrorMessage(error, t("users.unableDeleteRoleError")));
       }
       return role;
     },
@@ -49,7 +47,7 @@ function RoleDeleteDialogBody({
       onDeleted(deleted);
     },
     onError: (err) => {
-      setErrorMessage(err instanceof Error ? err.message : u.unableDeleteRoleError);
+      setErrorMessage(err instanceof Error ? err.message : t("users.unableDeleteRoleError"));
     },
   });
 
@@ -57,14 +55,14 @@ function RoleDeleteDialogBody({
     <div className="space-y-3">
       {errorMessage ? (
         <Alert variant="destructive" role="alert">
-          <AlertTitle>{u.cannotDeleteRoleTitle}</AlertTitle>
+          <AlertTitle>{t("users.cannotDeleteRoleTitle")}</AlertTitle>
           <AlertDescription>{errorMessage}</AlertDescription>
         </Alert>
       ) : null}
 
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onClose}>
-          {t.common.cancel}
+          {t("common.cancel")}
         </Button>
         <Button
           type="button"
@@ -73,7 +71,9 @@ function RoleDeleteDialogBody({
           disabled={deleteMutation.isPending}
           onClick={() => deleteMutation.mutate()}
         >
-          {deleteMutation.isPending ? sp.deletingRole : sp.deleteConfirmButton}
+          {deleteMutation.isPending
+            ? t("actions.deleting")
+            : t("staffPermissions.deleteConfirmButton")}
         </Button>
       </div>
     </div>
@@ -82,14 +82,17 @@ function RoleDeleteDialogBody({
 
 export function RoleDeleteDialog({ open, role, onClose, onDeleted }: RoleDeleteDialogProps) {
   const { t } = useI18n();
-  const sp = t.staffPermissions;
 
   return (
     <ModalDialog
       open={open}
       onClose={onClose}
-      title={role ? `${sp.deleteDialogTitle}: ${role.name}` : sp.deleteDialogTitle}
-      description={sp.deleteDialogBody}
+      title={
+        role
+          ? `${t("staffPermissions.deleteDialogTitle")}: ${role.name}`
+          : t("staffPermissions.deleteDialogTitle")
+      }
+      description={t("staffPermissions.deleteDialogBody")}
       testId="role-delete-dialog"
     >
       {open && role ? (

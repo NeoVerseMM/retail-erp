@@ -8428,6 +8428,232 @@ paths:
         report
       tags:
         - Business Reports
+  /api/v1/reports/profit-loss:
+    get:
+      operationId: ReportsController_getProfitLoss_v1
+      parameters:
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: fromDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-11-01
+            type: string
+        - name: toDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-11-30
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfitLossReportResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: "Profit & Loss (Income Statement) report: net revenue ex-tax, net COGS,
+        gross profit, operating expenses, net profit & monthly trend"
+      tags:
+        - Business Reports
+  /api/v1/reports/purchases-summary:
+    get:
+      operationId: ReportsController_getPurchasesSummary_v1
+      parameters:
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: fromDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-11-01
+            type: string
+        - name: toDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-11-30
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchasesSummaryReportResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Purchases summary, supplier breakdown, top purchased products, payment
+        methods & upcoming supplier dues
+      tags:
+        - Business Reports
+  /api/v1/reports/cash-flow:
+    get:
+      operationId: ReportsController_getCashFlow_v1
+      parameters:
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: fromDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-11-01
+            type: string
+        - name: toDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-11-30
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashFlowReportResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: "Cash flow & shift summary: inflows, outflows, drawer movements,
+        cashier sessions & daily closings"
+      tags:
+        - Business Reports
+  /api/v1/reports/stock-movements:
+    get:
+      operationId: ReportsController_getStockMovements_v1
+      parameters:
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: fromDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-11-01
+            type: string
+        - name: toDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-11-30
+            type: string
+        - name: categoryId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockMovementsReportResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Inventory movement summary by type, top moved products, and dead/slow
+        stock valuation report
+      tags:
+        - Business Reports
 info:
   title: Retail ERP SaaS API
   description: Multi-tenant Retail ERP Admin & Mobile Customer Portal REST API
@@ -20733,3 +20959,614 @@ components:
         - toDate
         - summary
         - topAccounts
+    ProfitLossSummaryDto:
+      type: object
+      properties:
+        grossSalesTotal:
+          type: string
+        discountTotal:
+          type: string
+        returnsTotal:
+          type: string
+        netTaxTotal:
+          type: string
+        netSalesTotal:
+          type: string
+        netRevenueExTax:
+          type: string
+        netCogs:
+          type: string
+        grossProfit:
+          type: string
+        grossMarginPercent:
+          type: string
+          example: "32.50"
+        operatingExpensesTotal:
+          type: string
+        netOperatingProfit:
+          type: string
+        netMarginPercent:
+          type: string
+          example: "18.25"
+        expenseRatioPercent:
+          type: string
+          example: "14.25"
+      required:
+        - grossSalesTotal
+        - discountTotal
+        - returnsTotal
+        - netTaxTotal
+        - netSalesTotal
+        - netRevenueExTax
+        - netCogs
+        - grossProfit
+        - grossMarginPercent
+        - operatingExpensesTotal
+        - netOperatingProfit
+        - netMarginPercent
+        - expenseRatioPercent
+    ProfitLossMonthlyItemDto:
+      type: object
+      properties:
+        month:
+          type: string
+          example: 2026-11
+        netRevenueExTax:
+          type: string
+        netCogs:
+          type: string
+        grossProfit:
+          type: string
+        operatingExpenses:
+          type: string
+        netOperatingProfit:
+          type: string
+        netMarginPercent:
+          type: string
+          example: "18.25"
+      required:
+        - month
+        - netRevenueExTax
+        - netCogs
+        - grossProfit
+        - operatingExpenses
+        - netOperatingProfit
+        - netMarginPercent
+    ProfitLossReportResponseDto:
+      type: object
+      properties:
+        currency:
+          type: string
+        currencyScale:
+          type: number
+        fromDate:
+          type: string
+        toDate:
+          type: string
+        summary:
+          $ref: "#/components/schemas/ProfitLossSummaryDto"
+        monthlySeries:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfitLossMonthlyItemDto"
+        expenseByCategory:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExpenseCategoryBreakdownDto"
+      required:
+        - currency
+        - currencyScale
+        - fromDate
+        - toDate
+        - summary
+        - monthlySeries
+        - expenseByCategory
+    PurchasesSummaryMetricsDto:
+      type: object
+      properties:
+        purchaseCount:
+          type: number
+        receivedGrnCount:
+          type: number
+        purchaseReturnCount:
+          type: number
+        grossPurchasesTotal:
+          type: string
+        receivedValueTotal:
+          type: string
+        purchaseReturnsTotal:
+          type: string
+        netPurchasesTotal:
+          type: string
+        supplierPaymentsTotal:
+          type: string
+        currentOutstandingAp:
+          type: string
+      required:
+        - purchaseCount
+        - receivedGrnCount
+        - purchaseReturnCount
+        - grossPurchasesTotal
+        - receivedValueTotal
+        - purchaseReturnsTotal
+        - netPurchasesTotal
+        - supplierPaymentsTotal
+        - currentOutstandingAp
+    PurchaseBySupplierItemDto:
+      type: object
+      properties:
+        supplierId:
+          type: string
+          format: uuid
+        supplierCode:
+          type: string
+        supplierName:
+          type: string
+        purchaseCount:
+          type: number
+        grnCount:
+          type: number
+        grossPurchasesTotal:
+          type: string
+        returnsTotal:
+          type: string
+        netPurchasesTotal:
+          type: string
+        paidInPeriodTotal:
+          type: string
+        currentOutstandingAp:
+          type: string
+      required:
+        - supplierId
+        - supplierCode
+        - supplierName
+        - purchaseCount
+        - grnCount
+        - grossPurchasesTotal
+        - returnsTotal
+        - netPurchasesTotal
+        - paidInPeriodTotal
+        - currentOutstandingAp
+    TopPurchasedProductItemDto:
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        productName:
+          type: string
+        baseUnitCode:
+          type: string
+        quantityReceived:
+          type: string
+        totalSpend:
+          type: string
+      required:
+        - productId
+        - sku
+        - productName
+        - baseUnitCode
+        - quantityReceived
+        - totalSpend
+    PurchasesUpcomingDuesDto:
+      type: object
+      properties:
+        summary:
+          $ref: "#/components/schemas/SupplierDueSummaryDto"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierDueItemDto"
+      required:
+        - summary
+        - items
+    PurchasesSummaryReportResponseDto:
+      type: object
+      properties:
+        currency:
+          type: string
+        currencyScale:
+          type: number
+        fromDate:
+          type: string
+        toDate:
+          type: string
+        summary:
+          $ref: "#/components/schemas/PurchasesSummaryMetricsDto"
+        bySupplier:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseBySupplierItemDto"
+        topProducts:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopPurchasedProductItemDto"
+        paymentsByMethod:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentMethodBreakdownDto"
+        upcomingDues:
+          $ref: "#/components/schemas/PurchasesUpcomingDuesDto"
+      required:
+        - currency
+        - currencyScale
+        - fromDate
+        - toDate
+        - summary
+        - bySupplier
+        - topProducts
+        - paymentsByMethod
+        - upcomingDues
+    CashFlowSummaryDto:
+      type: object
+      properties:
+        customerCollectionsTotal:
+          type: string
+        otherCashInTotal:
+          type: string
+        totalInflows:
+          type: string
+        expensesOutflow:
+          type: string
+        supplierPaymentsOutflow:
+          type: string
+        cashRefundsOutflow:
+          type: string
+        totalOutflows:
+          type: string
+        netCashFlow:
+          type: string
+        cashDropsTotal:
+          type: string
+        openSessionCount:
+          type: number
+        closedSessionCount:
+          type: number
+        totalCashVariance:
+          type: string
+      required:
+        - customerCollectionsTotal
+        - otherCashInTotal
+        - totalInflows
+        - expensesOutflow
+        - supplierPaymentsOutflow
+        - cashRefundsOutflow
+        - totalOutflows
+        - netCashFlow
+        - cashDropsTotal
+        - openSessionCount
+        - closedSessionCount
+        - totalCashVariance
+    CashFlowOutflowCategoryItemDto:
+      type: object
+      properties:
+        category:
+          enum:
+            - EXPENSES
+            - SUPPLIER_PAYMENTS
+            - CASH_REFUNDS
+          type: string
+        paymentMethod:
+          type: string
+        count:
+          type: number
+        totalAmount:
+          type: string
+      required:
+        - category
+        - paymentMethod
+        - count
+        - totalAmount
+    CashFlowDrawerMovementItemDto:
+      type: object
+      properties:
+        movementType:
+          type: string
+        direction:
+          type: string
+        count:
+          type: number
+        totalAmount:
+          type: string
+      required:
+        - movementType
+        - direction
+        - count
+        - totalAmount
+    CashFlowSessionItemDto:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        sessionNumber:
+          type: string
+        businessDate:
+          type: string
+          example: 2026-11-26
+        branchName:
+          type: string
+        drawerCode:
+          type: string
+        drawerName:
+          type: string
+        cashierName:
+          type: string
+        status:
+          type: string
+        openingFloat:
+          type: string
+        expectedClosingCash:
+          type:
+            - string
+            - "null"
+        actualClosingCash:
+          type:
+            - string
+            - "null"
+        cashVariance:
+          type:
+            - string
+            - "null"
+        openedAt:
+          type: string
+          format: date-time
+        closedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+      required:
+        - sessionId
+        - sessionNumber
+        - businessDate
+        - branchName
+        - drawerCode
+        - drawerName
+        - cashierName
+        - status
+        - openingFloat
+        - openedAt
+    CashFlowDailyClosingItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        closingNumber:
+          type: string
+        businessDate:
+          type: string
+          example: 2026-11-26
+        status:
+          type: string
+        totalSales:
+          type: string
+        expensesTotal:
+          type: string
+        supplierPaymentsTotal:
+          type: string
+        expectedClosingCash:
+          type: string
+        actualClosingCash:
+          type: string
+        cashVariance:
+          type: string
+        sessionCount:
+          type: number
+      required:
+        - id
+        - branchId
+        - branchName
+        - closingNumber
+        - businessDate
+        - status
+        - totalSales
+        - expensesTotal
+        - supplierPaymentsTotal
+        - expectedClosingCash
+        - actualClosingCash
+        - cashVariance
+        - sessionCount
+    CashFlowReportResponseDto:
+      type: object
+      properties:
+        currency:
+          type: string
+        currencyScale:
+          type: number
+        fromDate:
+          type: string
+        toDate:
+          type: string
+        summary:
+          $ref: "#/components/schemas/CashFlowSummaryDto"
+        inflowsByMethod:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentMethodBreakdownDto"
+        outflowsByCategory:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashFlowOutflowCategoryItemDto"
+        drawerMovementsByType:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashFlowDrawerMovementItemDto"
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashFlowSessionItemDto"
+        dailyClosings:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashFlowDailyClosingItemDto"
+      required:
+        - currency
+        - currencyScale
+        - fromDate
+        - toDate
+        - summary
+        - inflowsByMethod
+        - outflowsByCategory
+        - drawerMovementsByType
+        - sessions
+        - dailyClosings
+    StockMovementsSummaryDto:
+      type: object
+      properties:
+        totalMovements:
+          type: number
+        totalUnitsIn:
+          type: string
+        totalUnitsOut:
+          type: string
+        netUnitsDelta:
+          type: string
+        totalInCostValue:
+          type: string
+        totalOutCostValue:
+          type: string
+        deadStockSkuCount:
+          type: number
+        deadStockWacValue:
+          type: string
+      required:
+        - totalMovements
+        - totalUnitsIn
+        - totalUnitsOut
+        - netUnitsDelta
+        - totalInCostValue
+        - totalOutCostValue
+        - deadStockSkuCount
+        - deadStockWacValue
+    StockMovementTypeBreakdownDto:
+      type: object
+      properties:
+        movementType:
+          type: string
+        movementCount:
+          type: number
+        quantityIn:
+          type: string
+        quantityOut:
+          type: string
+        netQuantityDelta:
+          type: string
+        inCostValue:
+          type: string
+        outCostValue:
+          type: string
+      required:
+        - movementType
+        - movementCount
+        - quantityIn
+        - quantityOut
+        - netQuantityDelta
+        - inCostValue
+        - outCostValue
+    TopMovedProductItemDto:
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        productName:
+          type: string
+        baseUnitCode:
+          type: string
+        quantityIn:
+          type: string
+        quantityOut:
+          type: string
+        netQuantityDelta:
+          type: string
+        currentOnHand:
+          type: string
+      required:
+        - productId
+        - sku
+        - productName
+        - baseUnitCode
+        - quantityIn
+        - quantityOut
+        - netQuantityDelta
+        - currentOnHand
+    DeadStockItemDto:
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        productName:
+          type: string
+        categoryName:
+          type:
+            - string
+            - "null"
+        baseUnitCode:
+          type: string
+        quantityOnHand:
+          type: string
+        averageCost:
+          type: string
+        wacValue:
+          type: string
+        lastSoldAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+      required:
+        - productId
+        - sku
+        - productName
+        - baseUnitCode
+        - quantityOnHand
+        - averageCost
+        - wacValue
+    StockMovementsReportResponseDto:
+      type: object
+      properties:
+        currency:
+          type: string
+        currencyScale:
+          type: number
+        fromDate:
+          type: string
+        toDate:
+          type: string
+        summary:
+          $ref: "#/components/schemas/StockMovementsSummaryDto"
+        byMovementType:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockMovementTypeBreakdownDto"
+        topMovedProducts:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopMovedProductItemDto"
+        deadStockItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeadStockItemDto"
+      required:
+        - currency
+        - currencyScale
+        - fromDate
+        - toDate
+        - summary
+        - byMovementType
+        - topMovedProducts
+        - deadStockItems

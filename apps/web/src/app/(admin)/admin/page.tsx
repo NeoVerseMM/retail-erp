@@ -8,14 +8,10 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Banknote,
-  BarChart3,
-  CheckCircle2,
+  ChevronRight,
   Package,
-  Percent,
-  Receipt,
   ShoppingCart,
   Sliders,
-  TrendingUp,
   UserCircle,
   Users,
   Wallet,
@@ -34,16 +30,20 @@ import {
   StatusBadge,
   TableSkeleton,
   type DonutSliceItem,
+  type TopProductMetric,
 } from "@/components/erp-ui";
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import { resolveCounterDrawerOccupancy } from "@/features/cash/cash-helpers";
-import { OwnerOverviewSection } from "@/features/dashboard/owner-overview-section";
-import { formatMessage } from "@/i18n/helpers";
+import {
+  DashboardMoneyFigure,
+  NeedsAttentionCard,
+  TodaysOperationsCard,
+  useOwnerDashboardQuery,
+} from "@/features/dashboard/owner-overview-section";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches, hasMultipleBranches } from "@/lib/branch-helpers";
@@ -53,6 +53,15 @@ import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 
 type DatePreset = "7D" | "30D" | "90D" | "MTD";
+
+const QUICK_PAY_CHIP_KEYS = {
+  CASH: "status.CASH",
+  MMQR: "status.MMQR",
+  KPAY: "pos.quickPayChips.KPAY",
+  BANK_TRANSFER: "pos.quickPayChips.BANK_TRANSFER",
+  CARD: "status.CARD",
+  CREDIT_NOTE: "pos.quickPayChips.CREDIT_NOTE",
+} as const;
 
 function formatLocalIsoDate(date: Date): string {
   const y = date.getFullYear();
@@ -89,7 +98,6 @@ function resolveDateRange(preset: DatePreset): {
 export default function AdminDashboardPage() {
   const { session, hasPermission } = useAuth();
   const { locale, t, localizeStatus, formatBilingualName } = useI18n();
-  const d = t.modules.dashboard;
 
   const canReadReports = hasPermission("reports.read");
   const canReadBranches = hasPermission("branches.read");
@@ -97,8 +105,16 @@ export default function AdminDashboardPage() {
 
   const [datePreset, setDatePreset] = useState<DatePreset>("30D");
   const [branchId, setBranchId] = useState<string>("");
+  const [businessDate, setBusinessDate] = useState<string>("");
+  const [topProductsMetric, setTopProductsMetric] = useState<TopProductMetric>("revenue");
 
   const { fromDate, toDate } = useMemo(() => resolveDateRange(datePreset), [datePreset]);
+
+  const ownerDashboardQuery = useOwnerDashboardQuery({
+    branchId,
+    businessDate,
+    enabled: Boolean(session) && canReadReports,
+  });
 
   const branchesQuery = useQuery({
     queryKey: ["dashboard-branches"],
@@ -108,7 +124,7 @@ export default function AdminDashboardPage() {
         params: { query: { page: 1, limit: 50, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, d.loadBranchesError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadBranches")));
       }
       return data.data;
     },
@@ -160,7 +176,7 @@ export default function AdminDashboardPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, d.loadDashboardError));
+        throw new Error(extractApiErrorMessage(error, t("dashboard.loadDashboardError")));
       }
       return data;
     },
@@ -182,7 +198,7 @@ export default function AdminDashboardPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, d.loadInventoryHealthError));
+        throw new Error(extractApiErrorMessage(error, t("dashboard.loadInventoryHealthError")));
       }
       return data;
     },
@@ -209,7 +225,7 @@ export default function AdminDashboardPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, d.loadLowStockError));
+        throw new Error(extractApiErrorMessage(error, t("dashboard.loadLowStockError")));
       }
       return data;
     },
@@ -235,7 +251,7 @@ export default function AdminDashboardPage() {
       method === "CARD" ||
       method === "CREDIT_NOTE"
     ) {
-      return t.pos.quickPayChips[method];
+      return t(QUICK_PAY_CHIP_KEYS[method]);
     }
     return localizeStatus(method);
   });
@@ -274,8 +290,8 @@ export default function AdminDashboardPage() {
     ? [
         {
           id: "normal",
-          label: t.dashboard.sections.normalStockLabel,
-          valueDisplay: `${inventoryHealth.normalCount} ${t.dashboard.sections.skusSuffix}`,
+          label: t("dashboard.sections.normalStockLabel"),
+          valueDisplay: `${inventoryHealth.normalCount} ${t("dashboard.sections.skusSuffix")}`,
           percent: inventoryHealth.normalPercent,
           numericWeight: inventoryHealth.normalCount,
           colorVar: "var(--status-success-fg)",
@@ -283,8 +299,8 @@ export default function AdminDashboardPage() {
         },
         {
           id: "low",
-          label: t.dashboard.sections.lowStockLabel,
-          valueDisplay: `${inventoryHealth.lowStockCount} ${t.dashboard.sections.skusSuffix}`,
+          label: t("status.LOW_STOCK"),
+          valueDisplay: `${inventoryHealth.lowStockCount} ${t("dashboard.sections.skusSuffix")}`,
           percent: inventoryHealth.lowStockPercent,
           numericWeight: inventoryHealth.lowStockCount,
           colorVar: "var(--status-warning-fg)",
@@ -292,8 +308,8 @@ export default function AdminDashboardPage() {
         },
         {
           id: "out",
-          label: t.dashboard.sections.outOfStockLabel,
-          valueDisplay: `${inventoryHealth.outOfStockCount} ${t.dashboard.sections.skusSuffix}`,
+          label: t("status.OUT_OF_STOCK"),
+          valueDisplay: `${inventoryHealth.outOfStockCount} ${t("dashboard.sections.skusSuffix")}`,
           percent: inventoryHealth.outOfStockPercent,
           numericWeight: inventoryHealth.outOfStockCount,
           colorVar: "var(--status-danger-fg)",
@@ -324,29 +340,32 @@ export default function AdminDashboardPage() {
     }
   })();
 
-  const ownerQuickActions = [
-    hasPermission("sales.create")
-      ? { href: "/admin/pos", label: t.dashboard.sections.openPosAction, icon: ShoppingCart }
-      : null,
+  const primaryQuickAction = hasPermission("sales.create")
+    ? { href: "/admin/pos", label: t("actions.openPosCounter"), icon: ShoppingCart }
+    : null;
+
+  const secondaryQuickActions = [
     hasPermission("inventory.adjust")
-      ? { href: "/admin/inventory", label: t.actions.adjustStock, icon: Sliders }
+      ? { href: "/admin/inventory", label: t("actions.adjustStock"), icon: Sliders }
       : null,
     hasPermission("expenses.write")
-      ? { href: "/admin/expenses", label: t.actions.recordExpense, icon: Wallet }
+      ? { href: "/admin/expenses", label: t("actions.recordExpense"), icon: Wallet }
       : null,
     hasPermission("purchases.write")
-      ? { href: "/admin/purchases", label: t.actions.createPo, icon: Package }
+      ? { href: "/admin/purchases", label: t("actions.createPo"), icon: Package }
       : null,
   ].filter((item): item is { href: string; label: string; icon: typeof ShoppingCart } =>
     Boolean(item),
   );
 
+  const hasQuickActions = Boolean(primaryQuickAction || secondaryQuickActions.length > 0);
+
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       <PageHeader
         compact
         headerBreakpoint="lg"
-        title={t.pages.dashboard.title}
+        title={t("pages.dashboard.title")}
         subtitle={
           <span>
             {tenant.name}
@@ -358,7 +377,7 @@ export default function AdminDashboardPage() {
             <span className="font-mono font-semibold text-[var(--text-primary)]">
               {tenant.defaultCurrency}
             </span>
-            <span>{formatMessage(d.currencyDecimalsMeta, { scale: tenant.currencyScale })}</span>
+            <span>{t("dashboard.currencyDecimalsMeta", { scale: tenant.currencyScale })}</span>
             <span className="hidden opacity-75 2xl:inline">· {tenant.timezone}</span>
           </span>
         }
@@ -366,7 +385,7 @@ export default function AdminDashboardPage() {
           canReadReports ? (
             <div className="flex flex-wrap items-center gap-1.5">
               <SegmentedControl<DatePreset>
-                ariaLabel={d.dateRangeAriaLabel}
+                ariaLabel={t("dashboard.dateRangeAriaLabel")}
                 size="sm"
                 value={datePreset}
                 onChange={setDatePreset}
@@ -374,26 +393,26 @@ export default function AdminDashboardPage() {
                   value: preset,
                   label:
                     preset === "7D"
-                      ? t.dashboard.range7d
+                      ? t("common.range7d")
                       : preset === "30D"
-                        ? t.dashboard.range30d
+                        ? t("common.range30d")
                         : preset === "90D"
-                          ? t.dashboard.range90d
-                          : t.dashboard.rangeMtd,
+                          ? t("common.range90d")
+                          : t("common.rangeMtd"),
                   testId: `dashboard-range-${preset}`,
                 }))}
               />
 
               {canReadBranches && hasMultipleBranches(branchesQuery.data) ? (
                 <label className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
-                  <span className="sr-only">{t.dashboard.branchFilter}</span>
+                  <span className="sr-only">{t("dashboard.branchFilter")}</span>
                   <Select
-                    aria-label={t.dashboard.branchFilter}
+                    aria-label={t("dashboard.branchFilter")}
                     value={branchId}
                     onChange={(event) => setBranchId(event.target.value)}
                     className="h-7 min-h-7 w-40 text-xs sm:w-44"
                   >
-                    <option value="">{t.common.allBranches}</option>
+                    <option value="">{t("common.allBranches")}</option>
                     {(branchesQuery.data ?? []).map((b) => (
                       <option key={b.id} value={b.id}>
                         {formatBilingualName(b.name, b.nameSecondary).primary} ({b.code})
@@ -406,38 +425,54 @@ export default function AdminDashboardPage() {
           ) : null
         }
         filters={
-          canReadReports && ownerQuickActions.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {ownerQuickActions.map((action) => {
+          canReadReports && hasQuickActions ? (
+            <nav
+              aria-label={t("dashboard.quickActionsAriaLabel")}
+              className="flex flex-wrap items-center gap-x-1 gap-y-1"
+            >
+              {primaryQuickAction ? (
+                <Link
+                  href={primaryQuickAction.href}
+                  className="inline-flex h-7 items-center gap-1.5 rounded-[var(--radius-button)] bg-[var(--accent-primary)] px-2.5 text-[11.5px] font-medium text-[var(--accent-primary-ink)] transition-opacity motion-reduce:transition-none hover:opacity-90 sm:px-3 sm:text-xs"
+                >
+                  <primaryQuickAction.icon className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>{primaryQuickAction.label}</span>
+                </Link>
+              ) : null}
+
+              {primaryQuickAction && secondaryQuickActions.length > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className="mx-1 hidden h-3.5 w-px bg-[var(--border-subtle)] sm:inline-block"
+                />
+              ) : null}
+
+              {secondaryQuickActions.map((action) => {
                 const ActionIcon = action.icon;
                 return (
-                  <Button
+                  <Link
                     key={action.href}
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="hover:bg-[var(--bg-surface-muted)]"
+                    href={action.href}
+                    className="inline-flex h-7 items-center gap-1.5 rounded-[var(--radius-button)] px-2 text-[11.5px] font-medium text-[var(--text-secondary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] sm:px-2.5 sm:text-xs"
                   >
-                    <Link href={action.href}>
-                      <ActionIcon
-                        className="size-3.5 text-[var(--text-secondary)]"
-                        aria-hidden="true"
-                      />
-                      <span>{action.label}</span>
-                    </Link>
-                  </Button>
+                    <ActionIcon
+                      className="size-3.5 shrink-0 text-[var(--text-muted)]"
+                      aria-hidden="true"
+                    />
+                    <span>{action.label}</span>
+                  </Link>
                 );
               })}
-            </div>
+            </nav>
           ) : undefined
         }
       />
 
       {canReadReports ? (
-        <section className="space-y-3.5" aria-label={t.pages.dashboard.title}>
+        <section className="space-y-3.5" aria-label={t("pages.dashboard.title")}>
           {dashboardQuery.error ? (
             <Alert variant="destructive">
-              <AlertTitle>{t.pages.dashboard.title}</AlertTitle>
+              <AlertTitle>{t("pages.dashboard.title")}</AlertTitle>
               <AlertDescription>{dashboardQuery.error.message}</AlertDescription>
             </Alert>
           ) : null}
@@ -455,196 +490,246 @@ export default function AdminDashboardPage() {
                   ))}
                 </div>
               </Card>
-              <TableSkeleton rows={5} columns={5} label={t.actions.loading} />
+              <TableSkeleton rows={5} columns={5} label={t("actions.loading")} />
             </div>
           ) : null}
 
           {dashboard ? (
             <>
               <MetricStrip
-                ariaLabel={t.pages.dashboard.title}
+                ariaLabel={t("pages.dashboard.title")}
                 columnsClassName="grid-cols-2 md:grid-cols-3 2xl:grid-cols-6"
                 items={[
                   {
                     id: "net-sales",
                     testId: "kpi-card-net-sales",
                     href: "/admin/invoices",
-                    label: t.dashboard.kpis.netSales,
-                    value: formatMoneyDisplay(dashboard.kpis.netSales, currencyScale, currency),
-                    detail: formatMessage(d.invoicesCountDetail, {
+                    label: t("dashboard.kpis.netSales"),
+                    value: (
+                      <DashboardMoneyFigure
+                        amount={dashboard.kpis.netSales}
+                        scale={currencyScale}
+                        currency={currency}
+                      />
+                    ),
+                    detail: t("common.invoicesCount", {
                       count: dashboard.kpis.invoiceCount,
                     }),
                     tone: "neutral",
-                    icon: <TrendingUp className="size-3.5" />,
                   },
                   {
                     id: "collected-payments",
                     testId: "kpi-card-collected-payments",
                     href: "/admin/payments",
-                    label: t.dashboard.kpis.collectedPayments,
-                    value: formatMoneyDisplay(
-                      dashboard.kpis.collectedPayments,
-                      currencyScale,
-                      currency,
+                    label: t("dashboard.kpis.collectedPayments"),
+                    value: (
+                      <DashboardMoneyFigure
+                        amount={dashboard.kpis.collectedPayments}
+                        scale={currencyScale}
+                        currency={currency}
+                      />
                     ),
                     detail: (
-                      <span className="mt-0.5 flex flex-col gap-1 whitespace-normal">
-                        <span className="truncate">
-                          {formatMessage(d.collectionRateDetail, {
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate font-sans tabular-nums">
+                          {t("dashboard.collectionRateDetail", {
                             percent: collectionRatePercent,
                           })}
                         </span>
                         <span
                           aria-hidden="true"
-                          className="block h-1.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]"
+                          className="hidden h-1 w-12 shrink-0 overflow-hidden rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] @[200px]/metric:block @[240px]/metric:w-14"
                         >
                           <span
                             style={{ width: `${collectionRatePercent}%` }}
-                            className="block h-full rounded-[var(--radius-pill)] bg-[var(--accent-primary)] dark:bg-[var(--accent-interactive)]"
+                            className="block h-full rounded-[var(--radius-pill)] bg-[var(--accent-interactive)]"
                           />
                         </span>
-                      </span>
+                      </div>
                     ),
                     tone: "neutral",
-                    icon: <CheckCircle2 className="size-3.5" />,
                   },
                   {
                     id: "gross-margin",
                     testId: "kpi-card-gross-margin",
                     href: "/admin/reports",
-                    label: t.dashboard.kpis.grossMargin,
+                    label: t("dashboard.kpis.grossMargin"),
                     value: `${dashboard.kpis.grossMarginPercent}%`,
-                    detail: formatMoneyDisplay(
-                      dashboard.kpis.estimatedGrossProfit,
-                      currencyScale,
-                      currency,
+                    detail: (
+                      <span className="block truncate font-sans tabular-nums">
+                        {formatMoneyDisplay(
+                          dashboard.kpis.estimatedGrossProfit,
+                          currencyScale,
+                          currency,
+                        )}
+                      </span>
                     ),
                     tone: "neutral",
-                    icon: <Percent className="size-3.5" />,
                   },
                   {
                     id: "operating-expenses",
                     testId: "kpi-card-operating-expenses",
                     href: "/admin/expenses",
-                    label: t.dashboard.kpis.operatingExpenses,
-                    value: formatMoneyDisplay(
-                      dashboard.kpis.operatingExpenses,
-                      currencyScale,
-                      currency,
+                    label: t("table.operatingExpenses"),
+                    value: (
+                      <DashboardMoneyFigure
+                        amount={dashboard.kpis.operatingExpenses}
+                        scale={currencyScale}
+                        currency={currency}
+                      />
                     ),
-                    detail: formatMessage(d.outstandingApDetail, {
-                      amount: formatMoneyDisplay(
-                        dashboard.kpis.outstandingAp,
-                        currencyScale,
-                        currency,
-                      ),
-                    }),
+                    detail: (
+                      <span className="block truncate font-sans tabular-nums">
+                        {t("dashboard.outstandingApDetail", {
+                          amount: formatMoneyDisplay(
+                            dashboard.kpis.outstandingAp,
+                            currencyScale,
+                            currency,
+                          ),
+                        })}
+                      </span>
+                    ),
                     tone: "neutral",
-                    icon: <Wallet className="size-3.5" />,
                   },
                   {
                     id: "outstanding-ar",
                     testId: "kpi-card-outstanding-ar",
                     href: "/admin/invoices",
-                    label: t.dashboard.kpis.outstandingAr,
-                    value: formatMoneyDisplay(
-                      dashboard.kpis.outstandingAr,
-                      currencyScale,
-                      currency,
+                    label: t("dashboard.kpis.outstandingAr"),
+                    value: (
+                      <DashboardMoneyFigure
+                        amount={dashboard.kpis.outstandingAr}
+                        scale={currencyScale}
+                        currency={currency}
+                      />
                     ),
-                    detail: formatMessage(d.overdueInvoicesDetail, {
-                      count: dashboard.kpis.overdueInvoiceCount,
-                    }),
-                    tone: dashboard.kpis.overdueInvoiceCount > 0 ? "danger" : "neutral",
-                    icon: <AlertTriangle className="size-3.5" />,
+                    detail:
+                      dashboard.kpis.overdueInvoiceCount > 0 ? (
+                        <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 font-medium text-[var(--status-danger-fg)]">
+                          <span
+                            aria-hidden="true"
+                            className="size-1.5 shrink-0 rounded-full bg-[var(--status-danger-fg)]"
+                          />
+                          <span className="truncate">
+                            {t("dashboard.overdueInvoicesDetail", {
+                              count: dashboard.kpis.overdueInvoiceCount,
+                            })}
+                          </span>
+                        </span>
+                      ) : (
+                        t("dashboard.overdueInvoicesDetail", {
+                          count: dashboard.kpis.overdueInvoiceCount,
+                        })
+                      ),
+                    tone: "neutral",
                   },
                   {
                     id: "inventory-wac",
                     testId: "kpi-card-inventory-wac",
                     href: "/admin/inventory",
-                    label: t.dashboard.kpis.inventoryWacValue,
-                    value: formatMoneyDisplay(
-                      dashboard.kpis.inventoryWacValue,
-                      currencyScale,
-                      currency,
+                    label: t("dashboard.kpis.inventoryWacValue"),
+                    value: (
+                      <DashboardMoneyFigure
+                        amount={dashboard.kpis.inventoryWacValue}
+                        scale={currencyScale}
+                        currency={currency}
+                      />
                     ),
-                    detail: formatMessage(d.inventoryAlertsDetail, {
-                      lowStock: dashboard.kpis.lowStockCount,
-                      pendingPo: dashboard.kpis.pendingPurchaseCount,
-                    }),
-                    tone: dashboard.kpis.lowStockCount > 0 ? "warning" : "neutral",
-                    icon: <Package className="size-3.5" />,
+                    detail:
+                      dashboard.kpis.lowStockCount > 0 ? (
+                        <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 font-medium text-[var(--status-warning-fg)]">
+                          <span
+                            aria-hidden="true"
+                            className="size-1.5 shrink-0 rounded-full bg-[var(--status-warning-fg)]"
+                          />
+                          <span className="truncate">
+                            {t("dashboard.inventoryAlertsDetail", {
+                              lowStock: dashboard.kpis.lowStockCount,
+                              pendingPo: dashboard.kpis.pendingPurchaseCount,
+                            })}
+                          </span>
+                        </span>
+                      ) : (
+                        t("dashboard.inventoryAlertsDetail", {
+                          lowStock: dashboard.kpis.lowStockCount,
+                          pendingPo: dashboard.kpis.pendingPurchaseCount,
+                        })
+                      ),
+                    tone: "neutral",
                   },
                 ]}
               />
 
-              <OwnerOverviewSection branchId={branchId} />
-
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-                <Card variant="worklist" className="lg:col-span-8">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
-                      <TrendingUp className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
-                      {t.dashboard.sections.dailyTrendTitle}
+              <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-12">
+                <Card variant="worklist" className="xl:col-span-8">
+                  <CardHeader className="border-b border-[var(--border-subtle)] px-4 py-2.5">
+                    <CardTitle className="text-sm font-semibold">
+                      {t("dashboard.sections.dailyTrendTitle")}
                     </CardTitle>
-                    <CardDescription>{t.dashboard.sections.dailyTrendDesc}</CardDescription>
+                    <CardDescription>{t("dashboard.sections.dailyTrendDesc")}</CardDescription>
                   </CardHeader>
-                  <CardContent>
+                  <CardContent className="p-4">
                     <DashboardTrendChart
                       data={dailyTrend}
                       currency={currency}
                       scale={currencyScale}
-                      title={t.dashboard.sections.dailyTrendTitle}
-                      emptyLabel={t.common.noData}
-                      salesLabel={t.dashboard.sections.salesLegend}
-                      collectionsLabel={t.dashboard.kpis.collectedPayments}
-                      expensesLabel={t.dashboard.sections.expensesLegend}
-                      dailyLabel={t.dashboard.granularityDaily}
-                      weeklyLabel={t.dashboard.granularityWeekly}
-                      monthlyLabel={t.dashboard.granularityMonthly}
-                      granularityAriaLabel={d.trendGranularityAriaLabel}
-                      maxLabelTemplate={d.trendMaxLabel}
-                      halfLabelTemplate={d.trendHalfLabel}
-                      periodColumnLabel={d.trendPeriodColumn}
+                      title={t("dashboard.sections.dailyTrendTitle")}
+                      emptyLabel={t("common.noData")}
+                      salesLabel={t("table.netSales")}
+                      collectionsLabel={t("dashboard.kpis.collectedPayments")}
+                      expensesLabel={t("table.expenses")}
+                      dailyLabel={t("dashboard.granularityDaily")}
+                      weeklyLabel={t("dashboard.granularityWeekly")}
+                      monthlyLabel={t("dashboard.granularityMonthly")}
+                      granularityAriaLabel={t("dashboard.trendGranularityAriaLabel")}
+                      maxLabelTemplate={t("dashboard.trendMaxLabel")}
+                      halfLabelTemplate={t("dashboard.trendHalfLabel")}
+                      periodColumnLabel={t("table.period")}
                     />
                   </CardContent>
                 </Card>
 
-                <Card variant="worklist" className="lg:col-span-4">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
-                      <BarChart3 className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
-                      {t.dashboard.sections.paymentMixTitle}
-                    </CardTitle>
-                    <CardDescription>{t.dashboard.sections.paymentMixDesc}</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <DashboardDonutChart
-                      testId="dashboard-payment-mix-chart"
-                      ariaLabel={t.dashboard.sections.paymentMixTitle}
-                      slices={paymentMixDonutSlices}
-                      centerLabel={t.dashboard.sections.totalCollectedLabel}
-                      centerValue={formatMoneyDisplay(
-                        paymentMixBreakdown.totalAmount,
-                        currencyScale,
-                        "",
-                      )}
-                      centerUnit={currency}
-                      emptyLabel={t.common.noData}
-                      categoryColumnLabel={d.donutCategoryColumn}
-                      valueColumnLabel={d.donutValueColumn}
-                      shareColumnLabel={d.donutShareColumn}
-                    />
-                  </CardContent>
-                </Card>
+                <div className="xl:col-span-4">
+                  <NeedsAttentionCard
+                    data={ownerDashboardQuery.data}
+                    isLoading={ownerDashboardQuery.isLoading}
+                    error={ownerDashboardQuery.error}
+                  />
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                <Card variant="worklist">
-                  <CardHeader className="border-b border-[var(--border-subtle)] py-2.5">
-                    <CardTitle id="dash-top-products-heading" className="text-base">
-                      {t.dashboard.sections.topProductsTitle}
+              <TodaysOperationsCard
+                data={ownerDashboardQuery.data}
+                isLoading={ownerDashboardQuery.isLoading}
+                error={ownerDashboardQuery.error}
+                businessDate={businessDate}
+                onBusinessDateChange={setBusinessDate}
+              />
+
+              <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
+                <Card variant="worklist" className="lg:col-span-7">
+                  <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-2.5">
+                    <CardTitle id="dash-top-products-heading" className="text-sm font-semibold">
+                      {t("dashboard.sections.topProductsTitle")}
                     </CardTitle>
+                    <SegmentedControl<TopProductMetric>
+                      ariaLabel={t("dashboard.metricColumnLabel")}
+                      size="sm"
+                      value={topProductsMetric}
+                      onChange={setTopProductsMetric}
+                      options={[
+                        {
+                          value: "revenue",
+                          label: t("dashboard.metricRevenue"),
+                          testId: "top-products-metric-revenue",
+                        },
+                        {
+                          value: "quantity",
+                          label: t("dashboard.metricQuantity"),
+                          testId: "top-products-metric-quantity",
+                        },
+                      ]}
+                    />
                   </CardHeader>
                   <CardContent className="p-0">
                     <DashboardTopProductsChart
@@ -654,85 +739,110 @@ export default function AdminDashboardPage() {
                       quantityScale={quantityScale}
                       formatBilingualName={formatBilingualName}
                       headingId="dash-top-products-heading"
-                      productLabel={t.table.name}
-                      metricColumnLabel={t.dashboard.metricColumnLabel}
-                      revenueLabel={t.dashboard.metricRevenue}
-                      quantityLabel={t.dashboard.metricQuantity}
-                      emptyLabel={t.common.noData}
+                      productLabel={t("table.name")}
+                      metricColumnLabel={t("dashboard.metricColumnLabel")}
+                      revenueLabel={t("dashboard.metricRevenue")}
+                      quantityLabel={t("dashboard.metricQuantity")}
+                      emptyLabel={t("common.noData")}
+                      metric={topProductsMetric}
+                      onMetricChange={setTopProductsMetric}
                     />
                   </CardContent>
                 </Card>
 
-                <Card variant="worklist">
-                  <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[var(--border-subtle)] py-2.5">
-                    <div>
-                      <CardTitle
-                        id="dash-low-stock-heading"
-                        className="flex items-center gap-2 text-base"
-                      >
-                        <Package
-                          className="size-4 text-[var(--accent-interactive)]"
-                          aria-hidden="true"
-                        />
-                        {t.dashboard.sections.inventoryHealthTitle}
-                      </CardTitle>
-                      <CardDescription>{t.dashboard.sections.inventoryHealthDesc}</CardDescription>
-                    </div>
-                    <Link
-                      href="/admin/inventory"
-                      className="shrink-0 text-xs font-medium text-[var(--accent-interactive)] hover:underline"
-                    >
-                      {t.dashboard.sections.viewInventory}
-                    </Link>
+                <Card variant="worklist" className="lg:col-span-5">
+                  <CardHeader className="border-b border-[var(--border-subtle)] px-4 py-2.5">
+                    <CardTitle className="text-sm font-semibold">
+                      {t("dashboard.sections.paymentMixTitle")}
+                    </CardTitle>
+                    <CardDescription>{t("dashboard.sections.paymentMixDesc")}</CardDescription>
                   </CardHeader>
-                  <CardContent className="space-y-3 p-0">
-                    <div className="px-4 pt-3">
+                  <CardContent className="p-4">
+                    <DashboardDonutChart
+                      testId="dashboard-payment-mix-chart"
+                      ariaLabel={t("dashboard.sections.paymentMixTitle")}
+                      slices={paymentMixDonutSlices}
+                      centerLabel={t("dashboard.sections.totalCollectedLabel")}
+                      centerValue={formatMoneyDisplay(
+                        paymentMixBreakdown.totalAmount,
+                        currencyScale,
+                        "",
+                      )}
+                      centerUnit={currency}
+                      emptyLabel={t("common.noData")}
+                      categoryColumnLabel={t("table.category")}
+                      valueColumnLabel={t("dashboard.donutValueColumn")}
+                      shareColumnLabel={t("table.share")}
+                    />
+                  </CardContent>
+                </Card>
+              </div>
+
+              <Card variant="worklist">
+                <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-2.5">
+                  <div>
+                    <CardTitle id="dash-low-stock-heading" className="text-sm font-semibold">
+                      {t("dashboard.sections.inventoryHealthTitle")}
+                    </CardTitle>
+                    <CardDescription>{t("dashboard.sections.inventoryHealthDesc")}</CardDescription>
+                  </div>
+                  <Link
+                    href="/admin/inventory"
+                    className="inline-flex shrink-0 items-center gap-0.5 text-xs font-medium text-[var(--accent-interactive)] hover:underline"
+                  >
+                    <span>{t("dashboard.sections.viewInventory")}</span>
+                    <ChevronRight className="size-3.5" aria-hidden="true" />
+                  </Link>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+                    <div className="p-4 lg:col-span-5">
                       {inventoryHealthQuery.error ? (
                         <Alert variant="destructive">
-                          <AlertTitle>{t.dashboard.sections.inventoryHealthTitle}</AlertTitle>
+                          <AlertTitle>{t("dashboard.sections.inventoryHealthTitle")}</AlertTitle>
                           <AlertDescription>{inventoryHealthQuery.error.message}</AlertDescription>
                         </Alert>
                       ) : inventoryHealthQuery.isLoading ? (
                         <div className="h-36 animate-pulse rounded-[var(--radius-control)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
                       ) : inventoryHealth ? (
-                        <div className="space-y-2">
+                        <div className="space-y-2.5">
                           <DashboardDonutChart
                             testId="dashboard-inventory-health-chart"
-                            ariaLabel={t.dashboard.sections.inventoryHealthTitle}
+                            ariaLabel={t("dashboard.sections.inventoryHealthTitle")}
                             slices={inventoryHealthDonutSlices}
-                            centerLabel={t.dashboard.sections.totalSkusLabel}
+                            centerLabel={t("dashboard.sections.totalSkusLabel")}
                             centerValue={String(inventoryHealth.totalSkus)}
-                            emptyLabel={t.common.noData}
-                            categoryColumnLabel={d.donutCategoryColumn}
-                            valueColumnLabel={d.donutValueColumn}
-                            shareColumnLabel={d.donutShareColumn}
+                            emptyLabel={t("common.noData")}
+                            categoryColumnLabel={t("table.category")}
+                            valueColumnLabel={t("dashboard.donutValueColumn")}
+                            shareColumnLabel={t("table.share")}
                           />
                           <p className="text-[11px] text-[var(--text-muted)]">
-                            {t.dashboard.sections.clickToFilterHint}
+                            {t("dashboard.sections.clickToFilterHint")}
                           </p>
                         </div>
                       ) : (
-                        <EmptyState title={t.common.noData} />
+                        <EmptyState title={t("common.noData")} />
                       )}
                     </div>
 
-                    <div className="border-t border-[var(--border-subtle)]">
-                      <div className="flex items-center justify-between px-4 py-2">
-                        <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
-                          <AlertTriangle
-                            className="size-3.5 text-[var(--status-warning-fg)]"
+                    <div className="min-w-0 lg:col-span-7">
+                      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+                          <span
                             aria-hidden="true"
+                            className="size-1.5 shrink-0 rounded-full bg-[var(--status-warning-fg)]"
                           />
-                          {t.dashboard.sections.lowStockTitle}
+                          <span>{t("dashboard.sections.lowStockTitle")}</span>
                         </span>
-                        <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                        <span className="rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-sans text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums">
                           {dashboard.lowStockItems.length}
                         </span>
                       </div>
 
                       {dashboard.lowStockItems.length === 0 ? (
-                        <div className="px-4 pb-3">
-                          <EmptyState title={t.common.noData} />
+                        <div className="p-4">
+                          <EmptyState title={t("common.noData")} />
                         </div>
                       ) : (
                         <ResponsiveTableWrapper
@@ -743,15 +853,15 @@ export default function AdminDashboardPage() {
                           <table className="responsive-table dashboard-compact-table">
                             <thead>
                               <tr>
-                                <th scope="col">{t.table.branch}</th>
+                                <th scope="col">{t("table.branch")}</th>
                                 <th scope="col" className="min-w-[140px]">
-                                  {t.table.name}
+                                  {t("table.name")}
                                 </th>
                                 <th scope="col" className="text-right">
-                                  {t.table.stock}
+                                  {t("table.stock")}
                                 </th>
                                 <th scope="col" className="text-right">
-                                  {d.reorderColumn}
+                                  {t("table.reorder")}
                                 </th>
                               </tr>
                             </thead>
@@ -761,22 +871,22 @@ export default function AdminDashboardPage() {
                                 return (
                                   <tr key={`${item.branchId}-${item.productId}`}>
                                     <td
-                                      data-label={t.table.branch}
-                                      className="text-xs whitespace-nowrap"
+                                      data-label={t("table.branch")}
+                                      className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
                                     >
                                       {item.branchName}
                                     </td>
-                                    <td data-label={t.table.name} className="min-w-[140px]">
+                                    <td data-label={t("table.name")} className="min-w-[140px]">
                                       <div className="font-medium text-[var(--text-primary)]">
                                         {label.primary}
                                       </div>
-                                      <div className="font-mono text-xs whitespace-nowrap text-[var(--text-muted)]">
+                                      <div className="font-mono text-[11px] whitespace-nowrap text-[var(--text-muted)]">
                                         {item.sku}
                                       </div>
                                     </td>
                                     <td
-                                      data-label={t.table.stock}
-                                      className="text-right font-mono text-xs font-semibold whitespace-nowrap text-[var(--status-warning-fg)] tabular-nums"
+                                      data-label={t("table.stock")}
+                                      className="text-right font-sans text-xs font-semibold whitespace-nowrap text-[var(--status-warning-fg)] tabular-nums"
                                     >
                                       <QuantityDisplay
                                         value={item.quantityOnHand}
@@ -784,8 +894,8 @@ export default function AdminDashboardPage() {
                                       />
                                     </td>
                                     <td
-                                      data-label={d.reorderColumn}
-                                      className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                                      data-label={t("table.reorder")}
+                                      className="text-right font-sans text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                                     >
                                       <QuantityDisplay
                                         value={item.reorderLevel}
@@ -800,30 +910,27 @@ export default function AdminDashboardPage() {
                         </ResponsiveTableWrapper>
                       )}
                     </div>
-                  </CardContent>
-                </Card>
-              </div>
+                  </div>
+                </CardContent>
+              </Card>
 
               <Card variant="worklist">
-                <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[var(--border-subtle)] py-2.5">
-                  <CardTitle
-                    id="dash-recent-invoices-heading"
-                    className="flex items-center gap-2 text-sm sm:text-base"
-                  >
-                    <Receipt className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
-                    {t.dashboard.sections.recentInvoicesTitle}
+                <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-2.5">
+                  <CardTitle id="dash-recent-invoices-heading" className="text-sm font-semibold">
+                    {t("dashboard.sections.recentInvoicesTitle")}
                   </CardTitle>
                   <Link
                     href="/admin/invoices"
-                    className="text-xs font-medium text-[var(--accent-interactive)] hover:underline"
+                    className="inline-flex items-center gap-0.5 text-xs font-medium text-[var(--accent-interactive)] hover:underline"
                   >
-                    {t.dashboard.sections.viewAllInvoices}
+                    <span>{t("dashboard.sections.viewAllInvoices")}</span>
+                    <ChevronRight className="size-3.5" aria-hidden="true" />
                   </Link>
                 </CardHeader>
                 <CardContent className="p-0">
                   {dashboard.recentInvoices.length === 0 ? (
                     <div className="p-4">
-                      <EmptyState title={t.common.noData} />
+                      <EmptyState title={t("common.noData")} />
                     </div>
                   ) : (
                     <ResponsiveTableWrapper
@@ -834,17 +941,17 @@ export default function AdminDashboardPage() {
                       <table className="responsive-table dashboard-compact-table">
                         <thead>
                           <tr>
-                            <th scope="col">{d.invoiceNumberColumn}</th>
+                            <th scope="col">{t("table.invoiceNumber")}</th>
                             <th scope="col" className="min-w-[160px]">
-                              {t.table.customer}
+                              {t("table.customer")}
                             </th>
-                            <th scope="col">{t.table.date}</th>
-                            <th scope="col">{t.table.status}</th>
+                            <th scope="col">{t("table.date")}</th>
+                            <th scope="col">{t("table.status")}</th>
                             <th scope="col" className="text-right">
-                              {t.table.total}
+                              {t("table.total")}
                             </th>
                             <th scope="col" className="text-right">
-                              {t.table.balance}
+                              {t("table.balance")}
                             </th>
                           </tr>
                         </thead>
@@ -858,8 +965,8 @@ export default function AdminDashboardPage() {
                             return (
                               <tr key={inv.id}>
                                 <td
-                                  data-label={d.invoiceNumberColumn}
-                                  className="font-mono text-xs font-semibold whitespace-nowrap"
+                                  data-label={t("table.invoiceNumber")}
+                                  className="font-mono text-xs font-medium whitespace-nowrap"
                                 >
                                   <Link
                                     href="/admin/invoices"
@@ -868,37 +975,37 @@ export default function AdminDashboardPage() {
                                     {inv.invoiceNumber}
                                   </Link>
                                 </td>
-                                <td data-label={t.table.customer} className="min-w-[160px]">
+                                <td data-label={t("table.customer")} className="min-w-[160px]">
                                   <div className="font-medium text-[var(--text-primary)]">
                                     {customerLabel.primary}
                                   </div>
                                   {customerLabel.secondary ? (
-                                    <div className="text-xs text-[var(--text-muted)]">
+                                    <div className="text-[11px] text-[var(--text-muted)]">
                                       {customerLabel.secondary}
                                     </div>
                                   ) : null}
                                 </td>
                                 <td
-                                  data-label={t.table.date}
+                                  data-label={t("table.date")}
                                   className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
                                 >
                                   {formatDisplayDate(inv.issuedAt, locale, tenant.timezone)}
                                 </td>
-                                <td data-label={t.table.status}>
+                                <td data-label={t("table.status")}>
                                   <StatusBadge
                                     status={inv.status}
                                     label={localizeStatus(inv.status)}
                                   />
                                 </td>
                                 <td
-                                  data-label={t.table.total}
-                                  className="text-right font-medium whitespace-nowrap tabular-nums"
+                                  data-label={t("table.total")}
+                                  className="text-right font-sans text-xs font-medium whitespace-nowrap tabular-nums"
                                 >
                                   {formatMoneyDisplay(inv.grandTotal, currencyScale, currency)}
                                 </td>
                                 <td
-                                  data-label={t.table.balance}
-                                  className={`text-right font-semibold whitespace-nowrap tabular-nums ${
+                                  data-label={t("table.balance")}
+                                  className={`text-right font-sans text-xs font-semibold whitespace-nowrap tabular-nums ${
                                     hasBalance
                                       ? "text-[var(--status-danger-fg)]"
                                       : "text-[var(--text-muted)]"
@@ -938,9 +1045,9 @@ export default function AdminDashboardPage() {
                   className="size-4 text-[var(--accent-interactive)]"
                   aria-hidden="true"
                 />
-                <span>{t.dashboard.sections.quickLaunchpadTitle}</span>
+                <span>{t("dashboard.sections.quickLaunchpadTitle")}</span>
               </CardTitle>
-              <CardDescription>{t.dashboard.sections.roleSafeNotice}</CardDescription>
+              <CardDescription>{t("dashboard.sections.roleSafeNotice")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 pt-3">
               {canCheckCounterDrawer && staffCounterBranchId
@@ -971,13 +1078,13 @@ export default function AdminDashboardPage() {
                             <p className="flex flex-wrap items-center gap-1.5 font-semibold">
                               <Banknote className="size-4 shrink-0" aria-hidden="true" />
                               <span>
-                                {formatMessage(d.ownSessionOpenNotice, {
+                                {t("dashboard.ownSessionOpenNotice", {
                                   sessionNumber: ownSession.sessionNumber,
                                 })}
                               </span>
                             </p>
                             <p className="opacity-90">
-                              {formatMessage(d.ownSessionMeta, {
+                              {t("dashboard.ownSessionMeta", {
                                 drawerCode: ownSession.cashDrawerCode,
                                 drawerName: ownSession.cashDrawerName,
                                 openedAt: formatDisplayDateTime(
@@ -993,7 +1100,7 @@ export default function AdminDashboardPage() {
                               href="/admin/cash?tab=my-session"
                               className="inline-flex h-8 items-center rounded-[var(--radius-control-web)] border border-[var(--status-success-border)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
                             >
-                              {t.cash.closeHandoverButton}
+                              {t("cash.closeHandoverButton")}
                             </Link>
                           ) : null}
                         </div>
@@ -1010,7 +1117,7 @@ export default function AdminDashboardPage() {
                             <p className="flex flex-wrap items-center gap-1.5 font-semibold">
                               <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
                               <span>
-                                {formatMessage(d.drawerOccupiedNotice, {
+                                {t("dashboard.drawerOccupiedNotice", {
                                   drawerCode: primaryOther.cashDrawerCode,
                                   drawerName: primaryOther.cashDrawerName,
                                   cashierName: primaryOther.cashierName,
@@ -1018,7 +1125,7 @@ export default function AdminDashboardPage() {
                                 })}
                               </span>
                             </p>
-                            <p className="opacity-90">{t.cash.drawerOpenByOtherDesc}</p>
+                            <p className="opacity-90">{t("cash.drawerOpenByOtherDesc")}</p>
                           </div>
                           {canInspectSessions || canOperateDrawer ? (
                             <Link
@@ -1026,8 +1133,8 @@ export default function AdminDashboardPage() {
                               className="inline-flex h-8 items-center rounded-[var(--radius-control-web)] border border-[var(--status-danger-border)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
                             >
                               {canInspectSessions
-                                ? t.cash.manageOpenSessionsButton
-                                : t.cash.viewCashDrawerButton}
+                                ? t("cash.manageOpenSessionsButton")
+                                : t("cash.viewCashDrawerButton")}
                             </Link>
                           ) : null}
                         </div>
@@ -1044,7 +1151,7 @@ export default function AdminDashboardPage() {
                             <p className="flex flex-wrap items-center gap-1.5 font-semibold">
                               <Banknote className="size-4 shrink-0" aria-hidden="true" />
                               <span>
-                                {formatMessage(d.drawerPartiallyOccupiedNotice, {
+                                {t("dashboard.drawerPartiallyOccupiedNotice", {
                                   drawerCode: primaryOther.cashDrawerCode,
                                   cashierName: primaryOther.cashierName,
                                   sessionNumber: primaryOther.sessionNumber,
@@ -1058,7 +1165,7 @@ export default function AdminDashboardPage() {
                               href="/admin/cash"
                               className="inline-flex h-8 items-center rounded-[var(--radius-control-web)] border border-[var(--status-info-border)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
                             >
-                              {t.cash.openSessionButton}
+                              {t("cash.openSessionButton")}
                             </Link>
                           ) : null}
                         </div>
@@ -1075,13 +1182,13 @@ export default function AdminDashboardPage() {
                             <Banknote className="size-4 shrink-0" aria-hidden="true" />
                             <span>
                               {pendingHandover
-                                ? formatMessage(d.pendingHandoverNotice, {
-                                    title: t.cash.pendingHandoverTitle,
+                                ? t("dashboard.pendingHandoverNotice", {
+                                    title: t("cash.pendingHandoverTitle"),
                                     drawerCode: pendingHandover.cashDrawerCode,
                                     sessionNumber: pendingHandover.sessionNumber,
                                     cashierName: pendingHandover.cashierName,
                                   })
-                                : t.cash.drawerClosedBanner}
+                                : t("cash.drawerClosedBanner")}
                             </span>
                           </p>
                         </div>
@@ -1090,7 +1197,7 @@ export default function AdminDashboardPage() {
                             href="/admin/cash"
                             className="inline-flex h-8 items-center rounded-[var(--radius-control-web)] border border-[var(--status-warning-border)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
                           >
-                            {t.cash.openSessionButton}
+                            {t("cash.openSessionButton")}
                           </Link>
                         ) : null}
                       </div>
@@ -1113,15 +1220,15 @@ export default function AdminDashboardPage() {
                       </span>
                       <div className="space-y-0.5">
                         <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                          {t.dashboard.sections.openPosAction}
+                          {t("actions.openPosCounter")}
                         </h3>
                         <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                          {t.pages.pos.subtitle}
+                          {t("pages.pos.subtitle")}
                         </p>
                       </div>
                     </div>
                     <div className="mt-3 flex items-center justify-between pt-2 text-xs font-semibold text-[var(--accent-interactive)]">
-                      <span>{t.nav.pos}</span>
+                      <span>{t("nav.pos")}</span>
                       <ArrowUpRight className="size-4" aria-hidden="true" />
                     </div>
                   </Link>
@@ -1148,10 +1255,10 @@ export default function AdminDashboardPage() {
                         </span>
                         <div className="min-w-0">
                           <h3 className="text-xs font-semibold text-[var(--text-primary)] sm:text-sm">
-                            {t.dashboard.sections.openCustomersAction}
+                            {t("dashboard.sections.openCustomersAction")}
                           </h3>
                           <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-[var(--text-secondary)]">
-                            {t.pages.customers.subtitle}
+                            {t("pages.customers.subtitle")}
                           </p>
                         </div>
                       </div>
@@ -1175,10 +1282,10 @@ export default function AdminDashboardPage() {
                       </span>
                       <div className="min-w-0">
                         <h3 className="text-xs font-semibold text-[var(--text-primary)] sm:text-sm">
-                          {t.dashboard.sections.openProfileAction}
+                          {t("nav.profile")}
                         </h3>
                         <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-[var(--text-secondary)]">
-                          {t.pages.profile.subtitle}
+                          {t("pages.profile.subtitle")}
                         </p>
                       </div>
                     </div>
@@ -1220,10 +1327,10 @@ export default function AdminDashboardPage() {
                           />
                           <div className="min-w-0">
                             <p className="text-xs font-semibold text-[var(--text-primary)] sm:text-[13px]">
-                              {t.nav[mod.key]}
+                              {t(`nav.${mod.key}`)}
                             </p>
                             <p className="mt-0.5 line-clamp-2 text-[11px] text-[var(--text-secondary)]">
-                              {t.pages[mod.key].subtitle}
+                              {t(`pages.${mod.key}.subtitle`)}
                             </p>
                           </div>
                         </Link>

@@ -15,12 +15,16 @@ import { REPORT_REPOSITORY_PORT, type ReportRepositoryPort } from "../domain/rep
 import {
   computeApAgingReport,
   computeArAgingReport,
+  computeCashFlowReport,
   computeDashboardSummary,
   computeExpensesReport,
   computeInventoryValuationItems,
   computeLoyaltyReport,
   computeOwnerDashboard,
+  computeProfitLossReport,
+  computePurchasesSummaryReport,
   computeSalesSummaryReport,
+  computeStockMovementsReport,
   computeSupplierDuesReport,
   parseReportAsOfDate,
   resolveReportDateRange,
@@ -282,6 +286,147 @@ export class ReportsService {
         queryData: { ...queryData, timezone },
         supplierDues,
         branchId: branchFilter.branchId,
+      });
+    });
+  }
+
+  async getProfitLoss(
+    principal: StaffTenantContext,
+    input: { readonly branchId?: string; readonly fromDate?: string; readonly toDate?: string },
+  ) {
+    const branchFilter = resolveScopedBranchFilter(principal, input.branchId);
+    const { timezone } = await this.calendarPort.getTenantCalendar(principal.tenantId);
+    const range = resolveReportDateRange(input.fromDate, input.toDate, new Date(), timezone);
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const [salesData, expensesData, monthlyRows] = await Promise.all([
+        this.reportRepo.getSalesSummaryData({
+          tenantId: principal.tenantId,
+          from: range.from,
+          to: range.to,
+          timezone,
+          branchFilter,
+        }),
+        this.reportRepo.getExpensesReportData({
+          tenantId: principal.tenantId,
+          branchFilter,
+          from: range.from,
+          to: range.to,
+          timezone,
+        }),
+        this.reportRepo.getProfitLossMonthlyRows({
+          tenantId: principal.tenantId,
+          from: range.from,
+          to: range.to,
+          timezone,
+          branchFilter,
+        }),
+      ]);
+
+      return computeProfitLossReport({
+        salesData,
+        expensesData,
+        monthlyRows,
+        fromDate: range.fromDateStr,
+        toDate: range.toDateStr,
+      });
+    });
+  }
+
+  async getPurchasesSummary(
+    principal: StaffTenantContext,
+    input: { readonly branchId?: string; readonly fromDate?: string; readonly toDate?: string },
+  ) {
+    const branchFilter = resolveScopedBranchFilter(principal, input.branchId);
+    const { timezone } = await this.calendarPort.getTenantCalendar(principal.tenantId);
+    const now = new Date();
+    const range = resolveReportDateRange(input.fromDate, input.toDate, now, timezone);
+    const { asOfDateStr, asOf } = parseReportAsOfDate(range.toDateStr, now, timezone);
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const [data, openDueRows] = await Promise.all([
+        this.reportRepo.getPurchasesSummaryData({
+          tenantId: principal.tenantId,
+          from: range.from,
+          to: range.to,
+          branchFilter,
+        }),
+        this.reportRepo.getOpenSupplierDues({
+          tenantId: principal.tenantId,
+          branchFilter,
+        }),
+      ]);
+
+      const supplierDues = computeSupplierDuesReport({
+        currency: data.currency,
+        currencyScale: data.currencyScale,
+        asOfDateStr,
+        asOf,
+        horizonDays: 30,
+        rows: openDueRows,
+      });
+
+      return computePurchasesSummaryReport({
+        data,
+        supplierDues,
+        fromDate: range.fromDateStr,
+        toDate: range.toDateStr,
+      });
+    });
+  }
+
+  async getCashFlow(
+    principal: StaffTenantContext,
+    input: { readonly branchId?: string; readonly fromDate?: string; readonly toDate?: string },
+  ) {
+    const branchFilter = resolveScopedBranchFilter(principal, input.branchId);
+    const { timezone } = await this.calendarPort.getTenantCalendar(principal.tenantId);
+    const range = resolveReportDateRange(input.fromDate, input.toDate, new Date(), timezone);
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const data = await this.reportRepo.getCashFlowData({
+        tenantId: principal.tenantId,
+        from: range.from,
+        to: range.to,
+        fromDateStr: range.fromDateStr,
+        toDateStr: range.toDateStr,
+        branchFilter,
+      });
+
+      return computeCashFlowReport({
+        data,
+        fromDate: range.fromDateStr,
+        toDate: range.toDateStr,
+      });
+    });
+  }
+
+  async getStockMovements(
+    principal: StaffTenantContext,
+    input: {
+      readonly branchId?: string;
+      readonly categoryId?: string;
+      readonly fromDate?: string;
+      readonly toDate?: string;
+    },
+  ) {
+    const branchFilter = resolveScopedBranchFilter(principal, input.branchId);
+    const { timezone } = await this.calendarPort.getTenantCalendar(principal.tenantId);
+    const range = resolveReportDateRange(input.fromDate, input.toDate, new Date(), timezone);
+
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const data = await this.reportRepo.getStockMovementsData({
+        tenantId: principal.tenantId,
+        from: range.from,
+        to: range.to,
+        branchFilter,
+        categoryId: input.categoryId,
+      });
+
+      return computeStockMovementsReport({
+        data,
+        fromDate: range.fromDateStr,
+        toDate: range.toDateStr,
       });
     });
   }

@@ -10,7 +10,6 @@ import { formatMoneyDisplay } from "@/components/responsive-table";
 import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SearchInput } from "@/components/ui/search-input";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 
@@ -81,7 +80,7 @@ export function PosCustomerPicker({
 
   const activeName = selectedCustomer
     ? formatBilingualName(selectedCustomer.name, selectedCustomer.nameSecondary).primary
-    : t.pos.customerSelector;
+    : t("table.customer");
   const activeAr = selectedCustomer?.outstandingArBalance ?? "0";
   const hasOpenAr = (() => {
     try {
@@ -99,12 +98,12 @@ export function PosCustomerPicker({
 
   const compactTriggerLabel = selectedCustomer
     ? selectedCustomer.isWalkIn
-      ? t.modules.pos.walkInBadge
+      ? t("common.walkInBadge")
       : activeName
-    : t.pos.customerSelector;
+    : t("table.customer");
   const triggerTooltip = selectedCustomer
     ? `${selectedCustomer.code} — ${activeName}`
-    : t.pos.customerSelector;
+    : t("table.customer");
 
   return (
     <>
@@ -122,7 +121,7 @@ export function PosCustomerPicker({
           <span className="truncate font-medium">{compactTriggerLabel}</span>
           {hasOpenAr ? (
             <span className="shrink-0 rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-1.5 py-0 font-mono text-[10px] font-semibold text-[var(--status-warning-fg)] tabular-nums">
-              {formatMessage(t.modules.pos.arBadge, {
+              {t("pos.arBadge", {
                 amount: formatMoneyDisplay(activeAr, currencyScale, currency),
               })}
             </span>
@@ -137,8 +136,8 @@ export function PosCustomerPicker({
           setOpen(false);
           setSearch("");
         }}
-        title={t.modules.pos.selectCustomerTitle}
-        description={t.modules.pos.selectCustomerDesc}
+        title={t("actions.selectCustomer")}
+        description={t("pos.selectCustomerDesc")}
         maxWidthClassName="max-w-xl"
         testId="pos-customer-picker-modal"
       >
@@ -148,7 +147,7 @@ export function PosCustomerPicker({
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             onClear={() => setSearch("")}
-            placeholder={t.modules.pos.customerSearchPlaceholder}
+            placeholder={t("pos.customerSearchPlaceholder")}
             autoFocus
           />
 
@@ -160,7 +159,7 @@ export function PosCustomerPicker({
                   {formatBilingualName(walkInCustomer.name, walkInCustomer.nameSecondary).primary}
                 </p>
                 <p className="text-[11px] text-[var(--text-secondary)]">
-                  {t.modules.pos.walkInHelperText}
+                  {t("pos.walkInHelperText")}
                 </p>
               </div>
               <Button
@@ -171,7 +170,7 @@ export function PosCustomerPicker({
                 className="shrink-0 gap-1"
               >
                 <UserCheck className="size-3.5" aria-hidden="true" />
-                <span>{t.modules.pos.walkInBadge}</span>
+                <span>{t("common.walkInBadge")}</span>
               </Button>
             </div>
           ) : null}
@@ -179,7 +178,7 @@ export function PosCustomerPicker({
           <div className="max-h-72 space-y-1.5 overflow-y-auto pr-0.5">
             {searchQuery.isLoading && listItems.length === 0 ? (
               <p className="py-4 text-center text-xs text-[var(--text-secondary)]">
-                {t.modules.pos.searchingCustomers}
+                {t("pos.searchingCustomers")}
               </p>
             ) : searchQuery.isError ? (
               <p className="py-4 text-center text-xs text-[var(--status-danger-fg)]">
@@ -187,8 +186,8 @@ export function PosCustomerPicker({
               </p>
             ) : listItems.length === 0 ? (
               <EmptyState
-                title={t.emptyStates.noRecords}
-                description={t.modules.pos.customerEmptyDesc}
+                title={t("emptyStates.noRecords")}
+                description={t("pos.customerEmptyDesc")}
               />
             ) : (
               listItems.map((customer) => {
@@ -233,14 +232,14 @@ export function PosCustomerPicker({
                         ) : null}
                         {customer.creditDays > 0 ? (
                           <span>
-                            {formatMessage(t.modules.pos.creditDaysCue, {
+                            {t("common.netDays", {
                               days: customer.creditDays,
                             })}
                           </span>
                         ) : null}
                         {customer.creditLimit ? (
                           <span className="font-mono tabular-nums">
-                            {formatMessage(t.modules.pos.creditLimitCue, {
+                            {t("pos.creditLimitCue", {
                               amount: formatMoneyDisplay(
                                 customer.creditLimit,
                                 currencyScale,
@@ -255,13 +254,13 @@ export function PosCustomerPicker({
                     <div className="shrink-0 text-right">
                       {customerHasAr ? (
                         <span className="inline-block rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--status-warning-fg)] tabular-nums">
-                          {formatMessage(t.modules.pos.arLabel, {
+                          {t("pos.arLabel", {
                             amount: formatMoneyDisplay(openAr, currencyScale, currency),
                           })}
                         </span>
                       ) : (
                         <span className="text-[11px] text-[var(--text-muted)]">
-                          {t.modules.pos.noOpenAr}
+                          {t("pos.noOpenAr")}
                         </span>
                       )}
                     </div>
@@ -281,7 +280,7 @@ export function PosCustomerPicker({
                 setSearch("");
               }}
             >
-              {t.common.close}
+              {t("common.close")}
             </Button>
           </div>
         </div>

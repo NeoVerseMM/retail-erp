@@ -9,6 +9,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { PrismaClient as BusinessPrismaClient } from "../../../generated/prisma-business/client.js";
 import { ForbiddenDomainError } from "../../domain/domain-error.js";
+import { buildPgPoolConfig } from "./pg-pool.config.js";
 import { PlatformPrismaService } from "./platform-prisma.service.js";
 
 const VALID_DB_KEY_REGEX = /^[a-z][a-z0-9_]{1,63}$/;
@@ -172,16 +173,15 @@ export class TenantConnectionManager implements OnModuleDestroy {
 
     const creation = (async (): Promise<PooledBusinessClient> => {
       const connectionString = this.resolveBusinessDbUrl(dbKey);
-      const maxPerPool = Number(
-        this.configService.get<string>("BUSINESS_DB_POOL_MAX") ??
-          this.configService.get<string>("DB_POOL_MAX") ??
-          "20",
+      const pool = new Pool(
+        buildPgPoolConfig({
+          connectionString,
+          configuredMax:
+            this.configService.get<string>("BUSINESS_DB_POOL_MAX") ??
+            this.configService.get<string>("DB_POOL_MAX"),
+          defaultMax: 20,
+        }),
       );
-      const pool = new Pool({
-        connectionString,
-        max: maxPerPool,
-        options: "-c timezone=UTC",
-      });
       const adapter = new PrismaPg(pool);
       const client = new BusinessPrismaClient({ adapter });
       await client.$connect();

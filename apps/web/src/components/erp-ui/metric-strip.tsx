@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { AlertCircle, AlertTriangle } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type MetricStripTone = "neutral" | "accent" | "success" | "warning" | "danger";
@@ -34,41 +34,77 @@ const TONE_VALUE_CLASSES: Record<MetricStripTone, string> = {
   danger: "text-[var(--status-danger-fg)]",
 };
 
-function MetricCellBody({ item }: { readonly item: MetricStripItem }) {
+const TONE_ICON_CLASSES: Record<MetricStripTone, string> = {
+  neutral: "text-[var(--text-muted)]",
+  accent: "text-[var(--accent-interactive)]",
+  success: "text-[var(--status-success-fg)]",
+  warning: "text-[var(--status-warning-fg)]",
+  danger: "text-[var(--status-danger-fg)]",
+};
+
+const TONE_DOT_CLASSES: Record<MetricStripTone, string> = {
+  neutral: "",
+  accent: "bg-[var(--accent-interactive)]",
+  success: "bg-[var(--status-success-fg)]",
+  warning: "bg-[var(--status-warning-fg)]",
+  danger: "bg-[var(--status-danger-fg)]",
+};
+
+function MetricCellBody({
+  item,
+  interactive,
+}: {
+  readonly item: MetricStripItem;
+  readonly interactive: boolean;
+}) {
   const tone = item.tone ?? "neutral";
-  const showToneIcon = tone === "warning" || tone === "danger";
+  const showStatusDot = !item.icon && (tone === "warning" || tone === "danger");
 
   return (
-    <div className="min-w-0 space-y-0.5">
+    <div className="min-w-0 space-y-1">
       <div className="flex min-w-0 items-center justify-between gap-1.5">
-        <p className="truncate text-[11px] leading-tight font-medium text-[var(--text-muted)]">
-          {item.label}
-        </p>
+        <div className="flex min-w-0 items-center gap-1.5">
+          {showStatusDot ? (
+            <span
+              aria-hidden="true"
+              className={cn("size-1.5 shrink-0 rounded-full", TONE_DOT_CLASSES[tone])}
+            />
+          ) : null}
+          <p className="truncate text-[10.5px] leading-[1.35] font-medium text-[var(--text-muted)] sm:text-[11px]">
+            {item.label}
+          </p>
+        </div>
         {item.icon ? (
-          <span className="shrink-0 text-[var(--text-muted)] [&>svg]:size-3.5" aria-hidden="true">
+          <span
+            className={cn("shrink-0 [&>svg]:size-3.5", TONE_ICON_CLASSES[tone])}
+            aria-hidden="true"
+          >
             {item.icon}
           </span>
+        ) : interactive ? (
+          <ArrowUpRight
+            className="size-3.5 shrink-0 text-[var(--text-muted)] opacity-0 transition-opacity duration-150 group-hover:opacity-100 motion-reduce:transition-none"
+            aria-hidden="true"
+          />
         ) : null}
       </div>
-      <p
+      <div
         className={cn(
-          "erp-metric-value flex items-center gap-1 tracking-tight",
+          "erp-metric-value flex min-w-0 items-baseline gap-1 tracking-tight",
           TONE_VALUE_CLASSES[tone],
         )}
       >
-        {showToneIcon ? (
-          tone === "danger" ? (
-            <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
-          ) : (
-            <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-          )
-        ) : null}
         <span className="min-w-0">{item.value}</span>
-      </p>
+      </div>
       {item.detail ? (
-        <p className="truncate text-[11px] leading-tight text-[var(--text-secondary)]">
+        <div
+          className={cn(
+            "min-w-0 text-[10.5px] leading-[1.4] text-[var(--text-secondary)] sm:text-[11px] sm:leading-[1.45]",
+            typeof item.detail === "string" ? "truncate" : undefined,
+          )}
+        >
           {item.detail}
-        </p>
+        </div>
       ) : null}
     </div>
   );
@@ -97,12 +133,13 @@ export function MetricStrip({
     >
       <div className={cn("grid gap-px bg-[var(--border-subtle)]", columnsClassName)}>
         {items.map((item, idx) => {
+          const interactive = Boolean(item.href || item.onClick);
           const cellClass = cn(
-            "erp-metric-cell min-w-0 px-2.5 py-1.5 text-left transition-colors sm:px-3 sm:py-2",
+            "erp-metric-cell @container/metric group min-w-0 px-2.5 py-2 text-left transition-colors sm:px-3.5 sm:py-2.5",
             item.active
               ? "bg-[var(--bg-surface-muted)]"
-              : item.href || item.onClick
-                ? "bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-muted)]"
+              : interactive
+                ? "bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-muted)]/60"
                 : "bg-[var(--bg-surface)]",
           );
 
@@ -114,7 +151,7 @@ export function MetricStrip({
                 data-testid={item.testId}
                 className={cellClass}
               >
-                <MetricCellBody item={item} />
+                <MetricCellBody item={item} interactive />
               </Link>
             );
           }
@@ -129,7 +166,7 @@ export function MetricStrip({
                 onClick={item.onClick}
                 className={cellClass}
               >
-                <MetricCellBody item={item} />
+                <MetricCellBody item={item} interactive />
               </button>
             );
           }
@@ -140,7 +177,7 @@ export function MetricStrip({
               data-testid={item.testId}
               className={cellClass}
             >
-              <MetricCellBody item={item} />
+              <MetricCellBody item={item} interactive={false} />
             </div>
           );
         })}

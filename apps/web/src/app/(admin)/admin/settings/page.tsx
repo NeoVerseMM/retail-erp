@@ -19,7 +19,7 @@ import { Select } from "@/components/ui/select";
 import { RoleEditorDrawer } from "@/features/users/role-editor-drawer";
 import { isProtectedOwnerRole, type RoleItemDto } from "@/features/users/permission-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
-import { areEquivalentBilingualLabels, formatMessage } from "@/i18n/helpers";
+import { areEquivalentBilingualLabels } from "@/i18n/helpers";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { ROLE_QUERY_KEYS } from "@/lib/query-keys";
 import { DEFAULT_MONEY_DISPLAY_SCALE, DEFAULT_QUANTITY_DISPLAY_SCALE } from "@/lib/money";
@@ -80,9 +80,6 @@ export default function AdminSettingsPage() {
   const { t, localizeStatus } = useI18n();
   const { pushToast } = useToast();
 
-  const sp = t.shopProfile;
-  const sm = t.modules.settings;
-  const staffPerms = t.staffPermissions;
   const canReadSettings = hasPermission("settings.read");
   const canWriteSettings = hasPermission("settings.write");
   const canReadRoles = hasPermission("roles.read");
@@ -127,7 +124,7 @@ export default function AdminSettingsPage() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/settings/shop-profile");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, sm.loadShopProfileError));
+        throw new Error(extractApiErrorMessage(error, t("settings.loadShopProfileError")));
       }
       return data;
     },
@@ -164,7 +161,7 @@ export default function AdminSettingsPage() {
     mutationFn: async () => {
       const trimmedName = shopName.trim();
       if (!trimmedName) {
-        throw new Error(sm.shopNameRequiredError);
+        throw new Error(t("settings.shopNameRequiredError"));
       }
       const { data, error } = await apiClient.PATCH("/api/v1/settings/shop-profile", {
         body: {
@@ -186,13 +183,13 @@ export default function AdminSettingsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, sm.saveShopProfileError));
+        throw new Error(extractApiErrorMessage(error, t("settings.saveShopProfileError")));
       }
       return data;
     },
     onSuccess: (updated) => {
       setFeedbackError(null);
-      setFeedbackSuccess(sp.savedNotice);
+      setFeedbackSuccess(t("shopProfile.savedNotice"));
       setShopDraft({});
       setSettingsDraft((prev) => ({ ...prev, receiptFooterNote: undefined }));
       queryClient.setQueryData(["shop-profile"], updated);
@@ -204,11 +201,11 @@ export default function AdminSettingsPage() {
       });
       void queryClient.invalidateQueries({ queryKey: ["shop-profile"] });
       void queryClient.invalidateQueries({ queryKey: ["tenant-settings"] });
-      pushToast({ title: sp.savedNotice, variant: "success" });
+      pushToast({ title: t("shopProfile.savedNotice"), variant: "success" });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : sm.saveShopProfileError);
+      setFeedbackError(err instanceof Error ? err.message : t("settings.saveShopProfileError"));
     },
   });
 
@@ -225,7 +222,7 @@ export default function AdminSettingsPage() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/settings");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, sm.loadSettingsError));
+        throw new Error(extractApiErrorMessage(error, t("settings.loadSettingsError")));
       }
       return data;
     },
@@ -282,7 +279,7 @@ export default function AdminSettingsPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, sm.loadBranchesError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadBranches")));
       }
       return data.data;
     },
@@ -294,7 +291,7 @@ export default function AdminSettingsPage() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/number-sequences");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, sm.loadSequencesError));
+        throw new Error(extractApiErrorMessage(error, t("settings.loadSequencesError")));
       }
       return data;
     },
@@ -306,7 +303,7 @@ export default function AdminSettingsPage() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/roles");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, sm.loadRolesError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadRoles")));
       }
       return data;
     },
@@ -318,7 +315,7 @@ export default function AdminSettingsPage() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/permissions");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, sm.loadPermissionsError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadPermissions")));
       }
       return data;
     },
@@ -335,17 +332,17 @@ export default function AdminSettingsPage() {
       const parsedHours = Number.parseInt(voidWindowHours.trim(), 10);
 
       if (!Number.isInteger(parsedScale) || parsedScale < 0 || parsedScale > 4) {
-        throw new Error(sm.currencyScaleError);
+        throw new Error(t("settings.currencyScaleError"));
       }
       if (
         !Number.isInteger(parsedQuantityScale) ||
         parsedQuantityScale < 0 ||
         parsedQuantityScale > 4
       ) {
-        throw new Error(sm.quantityScaleError);
+        throw new Error(t("settings.quantityScaleError"));
       }
       if (!Number.isInteger(parsedHours) || parsedHours < 0 || parsedHours > 720) {
-        throw new Error(sm.voidWindowError);
+        throw new Error(t("settings.voidWindowError"));
       }
 
       const updates: SettingUpdateItemDto[] = [
@@ -391,13 +388,13 @@ export default function AdminSettingsPage() {
         body: { settings: updates },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, sm.updateSettingsError));
+        throw new Error(extractApiErrorMessage(error, t("settings.updateSettingsError")));
       }
       return data;
     },
     onSuccess: (updated) => {
       setFeedbackError(null);
-      setFeedbackSuccess(sm.settingsSavedNotice);
+      setFeedbackSuccess(t("settings.settingsSavedNotice"));
       setSettingsDraft({});
       queryClient.setQueryData(["tenant-settings"], updated);
       queryClient.setQueryData<ShopProfileResponseDto | undefined>(["shop-profile"], (prev) =>
@@ -415,18 +412,20 @@ export default function AdminSettingsPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : sm.saveSettingsFallbackError);
+      setFeedbackError(
+        err instanceof Error ? err.message : t("settings.saveSettingsFallbackError"),
+      );
     },
   });
 
   const updateSequenceMutation = useMutation({
     mutationFn: async () => {
       if (!editingSeq) {
-        throw new Error(sm.noSequenceSelectedError);
+        throw new Error(t("settings.noSequenceSelectedError"));
       }
       const nextVal = Number.parseInt(seqNextValue.trim(), 10);
       if (!Number.isInteger(nextVal) || nextVal < 1) {
-        throw new Error(sm.nextSeqValueError);
+        throw new Error(t("settings.nextSeqValueError"));
       }
 
       const { data, error } = await apiClient.PATCH("/api/v1/number-sequences/{id}", {
@@ -438,7 +437,7 @@ export default function AdminSettingsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, sm.updateSequenceError));
+        throw new Error(extractApiErrorMessage(error, t("settings.updateSequenceError")));
       }
       return data;
     },
@@ -446,7 +445,7 @@ export default function AdminSettingsPage() {
       setEditingSeq(null);
       setFeedbackError(null);
       setFeedbackSuccess(
-        formatMessage(sm.sequenceUpdatedNotice, {
+        t("settings.sequenceUpdatedNotice", {
           entityType: updated.entityType,
           prefix: updated.prefix,
           resetPeriod: updated.resetPeriod,
@@ -457,7 +456,9 @@ export default function AdminSettingsPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : sm.updateSequenceFallbackError);
+      setFeedbackError(
+        err instanceof Error ? err.message : t("settings.updateSequenceFallbackError"),
+      );
     },
   });
 
@@ -487,16 +488,16 @@ export default function AdminSettingsPage() {
   });
 
   const anchorItems = [
-    { href: "#settings-shop-profile", label: sp.jumpLabel, icon: Store },
-    { href: "#settings-preferences", label: t.settings.personalPreferencesTitle, icon: Sliders },
+    { href: "#settings-shop-profile", label: t("shopProfile.jumpLabel"), icon: Store },
+    { href: "#settings-preferences", label: t("settings.personalPreferencesTitle"), icon: Sliders },
     ...(canReadSettings
       ? [
-          { href: "#settings-fiscal", label: t.settings.fiscalSectionLabel, icon: ShieldCheck },
-          { href: "#settings-sequences", label: t.settings.sequencesSectionLabel, icon: Hash },
+          { href: "#settings-fiscal", label: t("settings.fiscalSectionLabel"), icon: ShieldCheck },
+          { href: "#settings-sequences", label: t("settings.sequencesSectionLabel"), icon: Hash },
         ]
       : []),
     ...(canReadRoles
-      ? [{ href: "#settings-roles", label: t.settings.rolesSectionLabel, icon: Users }]
+      ? [{ href: "#settings-roles", label: t("settings.rolesSectionLabel"), icon: Users }]
       : []),
   ];
 
@@ -504,14 +505,14 @@ export default function AdminSettingsPage() {
     <div className="space-y-2.5">
       <PageHeader
         compact
-        eyebrow={t.domains.admin}
-        title={t.pages.settings.title}
-        subtitle={t.pages.settings.subtitle}
+        eyebrow={t("domains.admin")}
+        title={t("pages.settings.title")}
+        subtitle={t("pages.settings.subtitle")}
       />
 
       <div
         role="region"
-        aria-label={sm.settingsSectionsAriaLabel}
+        aria-label={t("settings.settingsSectionsAriaLabel")}
         className="erp-surface-card flex flex-wrap items-center gap-1.5 rounded-[var(--radius-card)] px-3 py-2 lg:hidden"
       >
         {anchorItems.map((item) => (
@@ -523,13 +524,13 @@ export default function AdminSettingsPage() {
 
       {feedbackError ? (
         <Alert variant="destructive" role="status" aria-live="polite">
-          <AlertTitle>{sm.operationFailedTitle}</AlertTitle>
+          <AlertTitle>{t("errors.operationFailed")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
         </Alert>
       ) : null}
       {feedbackSuccess ? (
         <Alert role="status" aria-live="polite">
-          <AlertTitle>{sm.savedTitle}</AlertTitle>
+          <AlertTitle>{t("settings.savedTitle")}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
@@ -539,7 +540,9 @@ export default function AdminSettingsPage() {
           <Card>
             <CardHeader className="pb-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-[var(--text-primary)]">{t.nav.settings}</p>
+                <p className="text-sm font-semibold text-[var(--text-primary)]">
+                  {t("nav.settings")}
+                </p>
                 {activeTenant ? (
                   <span className="rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
                     {localizeStatus(activeTenant.workspaceMode)}
@@ -547,11 +550,11 @@ export default function AdminSettingsPage() {
                 ) : null}
               </div>
               <CardDescription className="truncate text-xs">
-                {activeTenant?.name ?? sm.workspaceFallback}
+                {activeTenant?.name ?? t("settings.workspaceFallback")}
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-1">
-              <nav aria-label={sm.settingsNavAriaLabel} className="space-y-1">
+              <nav aria-label={t("settings.settingsNavAriaLabel")} className="space-y-1">
                 {anchorItems.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -580,20 +583,20 @@ export default function AdminSettingsPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Store className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
-                <span>{sp.cardTitle}</span>
+                <span>{t("shopProfile.cardTitle")}</span>
               </CardTitle>
-              <CardDescription>{sp.cardDesc}</CardDescription>
+              <CardDescription>{t("shopProfile.cardDesc")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3.5">
               {!canWriteSettings ? (
                 <p className="erp-surface-subtle rounded-[var(--radius-md)] px-3 py-2 text-xs text-[var(--text-secondary)]">
-                  {sp.readOnlyHint}
+                  {t("shopProfile.readOnlyHint")}
                 </p>
               ) : null}
 
               {shopProfileQuery.isError ? (
                 <Alert variant="destructive">
-                  <AlertTitle>{sm.shopProfileUnavailableTitle}</AlertTitle>
+                  <AlertTitle>{t("settings.shopProfileUnavailableTitle")}</AlertTitle>
                   <AlertDescription>{shopProfileQuery.error.message}</AlertDescription>
                 </Alert>
               ) : (
@@ -605,11 +608,11 @@ export default function AdminSettingsPage() {
                   >
                     <fieldset className="space-y-2.5">
                       <legend className="text-xs font-semibold text-[var(--text-muted)]">
-                        {sp.identityGroupTitle}
+                        {t("shopProfile.identityGroupTitle")}
                       </legend>
                       <div className="grid gap-2.5 sm:grid-cols-2">
                         <div className="space-y-1.5">
-                          <Label htmlFor="shop-name">{sp.nameLabel}</Label>
+                          <Label htmlFor="shop-name">{t("shopProfile.nameLabel")}</Label>
                           <Input
                             id="shop-name"
                             name="name"
@@ -623,7 +626,9 @@ export default function AdminSettingsPage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="shop-name-secondary">{sp.nameSecondaryLabel}</Label>
+                          <Label htmlFor="shop-name-secondary">
+                            {t("shopProfile.nameSecondaryLabel")}
+                          </Label>
                           <Input
                             id="shop-name-secondary"
                             name="nameSecondary"
@@ -637,7 +642,7 @@ export default function AdminSettingsPage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="shop-tagline">{sp.taglineLabel}</Label>
+                          <Label htmlFor="shop-tagline">{t("shopProfile.taglineLabel")}</Label>
                           <Input
                             id="shop-tagline"
                             name="tagline"
@@ -650,7 +655,7 @@ export default function AdminSettingsPage() {
                           />
                         </div>
                         <div className="min-w-0 space-y-1.5">
-                          <Label htmlFor="shop-timezone">{sp.timezoneLabel}</Label>
+                          <Label htmlFor="shop-timezone">{t("shopProfile.timezoneLabel")}</Label>
                           <Select
                             id="shop-timezone"
                             name="timezone"
@@ -672,11 +677,11 @@ export default function AdminSettingsPage() {
 
                     <fieldset className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3.5">
                       <legend className="text-xs font-semibold text-[var(--text-muted)]">
-                        {sp.contactGroupTitle}
+                        {t("shopProfile.contactGroupTitle")}
                       </legend>
                       <div className="grid gap-2.5 sm:grid-cols-2">
                         <div className="space-y-1.5">
-                          <Label htmlFor="shop-phone">{sp.phoneLabel}</Label>
+                          <Label htmlFor="shop-phone">{t("shopProfile.phoneLabel")}</Label>
                           <Input
                             id="shop-phone"
                             name="phone"
@@ -690,7 +695,7 @@ export default function AdminSettingsPage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="shop-email">{sp.emailLabel}</Label>
+                          <Label htmlFor="shop-email">{t("shopProfile.emailLabel")}</Label>
                           <Input
                             id="shop-email"
                             name="email"
@@ -704,7 +709,7 @@ export default function AdminSettingsPage() {
                           />
                         </div>
                         <div className="space-y-1.5 sm:col-span-2">
-                          <Label htmlFor="shop-address">{sp.addressLabel}</Label>
+                          <Label htmlFor="shop-address">{t("shopProfile.addressLabel")}</Label>
                           <Input
                             id="shop-address"
                             name="address"
@@ -717,7 +722,7 @@ export default function AdminSettingsPage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="shop-tax-id">{sp.taxIdLabel}</Label>
+                          <Label htmlFor="shop-tax-id">{t("shopProfile.taxIdLabel")}</Label>
                           <Input
                             id="shop-tax-id"
                             name="taxId"
@@ -730,7 +735,7 @@ export default function AdminSettingsPage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="shop-facebook">{sp.facebookLabel}</Label>
+                          <Label htmlFor="shop-facebook">{t("shopProfile.facebookLabel")}</Label>
                           <Input
                             id="shop-facebook"
                             name="facebookPage"
@@ -747,11 +752,13 @@ export default function AdminSettingsPage() {
 
                     <fieldset className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3.5">
                       <legend className="text-xs font-semibold text-[var(--text-muted)]">
-                        {sp.walletsGroupTitle}
+                        {t("shopProfile.walletsGroupTitle")}
                       </legend>
                       <div className="grid gap-2.5 sm:grid-cols-2">
                         <div className="space-y-1.5">
-                          <Label htmlFor="shop-kbzpay-phone">{sp.kbzPayPhoneLabel}</Label>
+                          <Label htmlFor="shop-kbzpay-phone">
+                            {t("shopProfile.kbzPayPhoneLabel")}
+                          </Label>
                           <Input
                             id="shop-kbzpay-phone"
                             name="kbzPayPhone"
@@ -765,7 +772,9 @@ export default function AdminSettingsPage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="shop-kbzpay-name">{sp.kbzPayNameLabel}</Label>
+                          <Label htmlFor="shop-kbzpay-name">
+                            {t("shopProfile.kbzPayNameLabel")}
+                          </Label>
                           <Input
                             id="shop-kbzpay-name"
                             name="kbzPayName"
@@ -778,7 +787,9 @@ export default function AdminSettingsPage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="shop-wavepay-phone">{sp.wavePayPhoneLabel}</Label>
+                          <Label htmlFor="shop-wavepay-phone">
+                            {t("shopProfile.wavePayPhoneLabel")}
+                          </Label>
                           <Input
                             id="shop-wavepay-phone"
                             name="wavePayPhone"
@@ -792,7 +803,9 @@ export default function AdminSettingsPage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="shop-wavepay-name">{sp.wavePayNameLabel}</Label>
+                          <Label htmlFor="shop-wavepay-name">
+                            {t("shopProfile.wavePayNameLabel")}
+                          </Label>
                           <Input
                             id="shop-wavepay-name"
                             name="wavePayName"
@@ -809,11 +822,13 @@ export default function AdminSettingsPage() {
 
                     <fieldset className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3.5">
                       <legend className="text-xs font-semibold text-[var(--text-muted)]">
-                        {sp.receiptNotesGroupTitle}
+                        {t("shopProfile.receiptNotesGroupTitle")}
                       </legend>
                       <div className="grid gap-2.5">
                         <div className="space-y-1.5">
-                          <Label htmlFor="shop-receipt-header">{sp.receiptHeaderNoteLabel}</Label>
+                          <Label htmlFor="shop-receipt-header">
+                            {t("shopProfile.receiptHeaderNoteLabel")}
+                          </Label>
                           <Input
                             id="shop-receipt-header"
                             name="receiptHeaderNote"
@@ -829,7 +844,9 @@ export default function AdminSettingsPage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="shop-receipt-footer">{sp.receiptFooterNoteLabel}</Label>
+                          <Label htmlFor="shop-receipt-footer">
+                            {t("shopProfile.receiptFooterNoteLabel")}
+                          </Label>
                           <Input
                             id="shop-receipt-footer"
                             name="receiptFooterNote"
@@ -854,7 +871,9 @@ export default function AdminSettingsPage() {
                         className="erp-touch-primary"
                         disabled={updateShopProfileMutation.isPending}
                       >
-                        {updateShopProfileMutation.isPending ? sp.savingButton : sp.saveButton}
+                        {updateShopProfileMutation.isPending
+                          ? t("shopProfile.savingButton")
+                          : t("shopProfile.saveButton")}
                       </Button>
                     ) : null}
                   </form>
@@ -865,11 +884,11 @@ export default function AdminSettingsPage() {
                     className="space-y-2 text-xs xl:sticky xl:top-20 xl:col-span-5"
                   >
                     <p className="text-xs font-semibold text-[var(--text-muted)]">
-                      {sp.previewTitle}
+                      {t("shopProfile.previewTitle")}
                     </p>
                     <div className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-3.5 text-center text-[var(--text-secondary)]">
                       <p className="text-sm font-bold text-[var(--text-primary)]">
-                        {shopName || sm.fallbackShopName}
+                        {shopName || t("common.duwunStar")}
                       </p>
                       {shopNameSecondary ? (
                         <p className="font-myanmar text-xs font-semibold text-[var(--text-secondary)]">
@@ -887,28 +906,24 @@ export default function AdminSettingsPage() {
                       ) : null}
                       <div className="space-y-0.5 pt-1 text-[11px] text-[var(--text-muted)]">
                         {shopAddress ? <p>{shopAddress}</p> : null}
-                        {shopPhone ? (
-                          <p>{formatMessage(sm.previewTelPrefix, { phone: shopPhone })}</p>
-                        ) : null}
-                        {shopTaxId ? (
-                          <p>{formatMessage(sm.previewTaxIdPrefix, { taxId: shopTaxId })}</p>
-                        ) : null}
+                        {shopPhone ? <p>{t("common.telPrefix", { phone: shopPhone })}</p> : null}
+                        {shopTaxId ? <p>{t("common.regTaxPrefix", { taxId: shopTaxId })}</p> : null}
                         {shopFacebookPage ? <p>{shopFacebookPage}</p> : null}
                       </div>
                       {shopKbzPayPhone || shopWavePayPhone ? (
                         <div className="mt-1.5 border-t border-[var(--border-subtle)] pt-1.5 text-left text-[11px]">
                           <p className="font-semibold text-[var(--text-secondary)]">
-                            {sp.previewWalletHeading}
+                            {t("shopProfile.previewWalletHeading")}
                           </p>
                           {shopKbzPayPhone ? (
                             <p className="font-mono text-[var(--text-secondary)]">
-                              {sm.previewKbzPayPrefix} {shopKbzPayPhone}
+                              {t("settings.previewKbzPayPrefix")} {shopKbzPayPhone}
                               {shopKbzPayName ? ` (${shopKbzPayName})` : ""}
                             </p>
                           ) : null}
                           {shopWavePayPhone ? (
                             <p className="font-mono text-[var(--text-secondary)]">
-                              {sm.previewWavePayPrefix} {shopWavePayPhone}
+                              {t("settings.previewWavePayPrefix")} {shopWavePayPhone}
                               {shopWavePayName ? ` (${shopWavePayName})` : ""}
                             </p>
                           ) : null}
@@ -930,24 +945,24 @@ export default function AdminSettingsPage() {
           <Card id="settings-preferences" data-testid="personal-preferences-card">
             <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <CardTitle>{t.settings.personalPreferencesTitle}</CardTitle>
-                <CardDescription>{t.settings.personalPreferencesDesc}</CardDescription>
+                <CardTitle>{t("settings.personalPreferencesTitle")}</CardTitle>
+                <CardDescription>{t("settings.personalPreferencesDesc")}</CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {canReadSettings ? (
                   <Button asChild variant="outline" size="sm" data-testid="open-design-system-link">
-                    <Link href="/admin/design-system">{t.nav.designSystem}</Link>
+                    <Link href="/admin/design-system">{t("nav.designSystem")}</Link>
                   </Button>
                 ) : null}
                 <span className="erp-surface-subtle inline-flex items-center rounded-[var(--radius-pill)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-                  {isSaving ? t.settings.savingPreferences : t.settings.preferencesSaved}
+                  {isSaving ? t("settings.savingPreferences") : t("settings.preferencesSaved")}
                 </span>
               </div>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
                 <div className="min-w-0 space-y-1.5">
-                  <Label htmlFor="pref-nav-layout">{t.settings.navigationLayoutLabel}</Label>
+                  <Label htmlFor="pref-nav-layout">{t("settings.navigationLayoutLabel")}</Label>
                   <Select
                     id="pref-nav-layout"
                     data-testid="pref-navigation-layout"
@@ -958,13 +973,13 @@ export default function AdminSettingsPage() {
                       })
                     }
                   >
-                    <option value="DRAWER">{t.shell.layoutOptions.DRAWER}</option>
-                    <option value="TOP_MENU">{t.shell.layoutOptions.TOP_MENU}</option>
+                    <option value="DRAWER">{t("shell.layoutOptions.DRAWER")}</option>
+                    <option value="TOP_MENU">{t("shell.layoutOptions.TOP_MENU")}</option>
                   </Select>
                 </div>
 
                 <div className="min-w-0 space-y-1.5">
-                  <Label htmlFor="pref-theme-mode">{t.settings.themeModeLabel}</Label>
+                  <Label htmlFor="pref-theme-mode">{t("settings.themeModeLabel")}</Label>
                   <Select
                     id="pref-theme-mode"
                     data-testid="pref-theme-mode"
@@ -973,20 +988,22 @@ export default function AdminSettingsPage() {
                       void updatePreferences({ themeMode: e.target.value as ThemePreference })
                     }
                   >
-                    <option value="LIGHT">{t.shell.themeOptions.LIGHT}</option>
-                    <option value="DARK">{t.shell.themeOptions.DARK}</option>
+                    <option value="LIGHT">{t("shell.themeOptions.LIGHT")}</option>
+                    <option value="DARK">{t("shell.themeOptions.DARK")}</option>
                     <option value="SYSTEM">
-                      {formatMessage(sm.systemThemeOption, {
-                        systemLabel: t.shell.themeOptions.SYSTEM,
+                      {t("settings.systemThemeOption", {
+                        systemLabel: t("shell.themeOptions.SYSTEM"),
                         resolvedTheme:
-                          systemTheme === "DARK" ? sm.systemThemeDark : sm.systemThemeLight,
+                          systemTheme === "DARK"
+                            ? t("settings.systemThemeDark")
+                            : t("settings.systemThemeLight"),
                       })}
                     </option>
                   </Select>
                 </div>
 
                 <div className="min-w-0 space-y-1.5">
-                  <Label htmlFor="pref-locale">{t.settings.languageLabel}</Label>
+                  <Label htmlFor="pref-locale">{t("settings.languageLabel")}</Label>
                   <Select
                     id="pref-locale"
                     data-testid="pref-locale"
@@ -995,13 +1012,13 @@ export default function AdminSettingsPage() {
                       void updatePreferences({ locale: e.target.value as AppLocale })
                     }
                   >
-                    <option value="EN">{sm.localeEnOption}</option>
-                    <option value="MY">{sm.localeMyOption}</option>
+                    <option value="EN">{t("settings.localeEnOption")}</option>
+                    <option value="MY">{t("settings.localeMyOption")}</option>
                   </Select>
                 </div>
 
                 <div className="min-w-0 space-y-1.5">
-                  <Label htmlFor="pref-table-density">{t.settings.tableDensityLabel}</Label>
+                  <Label htmlFor="pref-table-density">{t("settings.tableDensityLabel")}</Label>
                   <Select
                     id="pref-table-density"
                     data-testid="pref-table-density"
@@ -1010,8 +1027,8 @@ export default function AdminSettingsPage() {
                       void updatePreferences({ tableDensity: e.target.value as TableDensity })
                     }
                   >
-                    <option value="COMFORTABLE">{t.settings.densityOptions.COMFORTABLE}</option>
-                    <option value="COMPACT">{t.settings.densityOptions.COMPACT}</option>
+                    <option value="COMFORTABLE">{t("settings.densityOptions.COMFORTABLE")}</option>
+                    <option value="COMPACT">{t("settings.densityOptions.COMPACT")}</option>
                   </Select>
                 </div>
               </div>
@@ -1025,15 +1042,15 @@ export default function AdminSettingsPage() {
                   checked={preferences.sidebarCollapsed}
                   onChange={(e) => void updatePreferences({ sidebarCollapsed: e.target.checked })}
                 />
-                {t.settings.sidebarCollapsedLabel}
+                {t("settings.sidebarCollapsedLabel")}
               </label>
             </CardContent>
           </Card>
 
           {!canReadSettings && !canReadRoles ? (
             <Alert>
-              <AlertTitle>{sm.tenantAdminRestrictedTitle}</AlertTitle>
-              <AlertDescription>{t.settings.tenantConfigRestrictedNote}</AlertDescription>
+              <AlertTitle>{t("settings.tenantAdminRestrictedTitle")}</AlertTitle>
+              <AlertDescription>{t("settings.tenantConfigRestrictedNote")}</AlertDescription>
             </Alert>
           ) : null}
 
@@ -1041,9 +1058,9 @@ export default function AdminSettingsPage() {
             <>
               <Card id="settings-fiscal">
                 <CardHeader>
-                  <CardTitle>{sm.fiscalCardTitle}</CardTitle>
+                  <CardTitle>{t("settings.fiscalCardTitle")}</CardTitle>
                   <CardDescription>
-                    {formatMessage(sm.fiscalCardDesc, {
+                    {t("settings.fiscalCardDesc", {
                       timezone: settingsQuery.data?.timezone ?? "Asia/Yangon",
                     })}
                   </CardDescription>
@@ -1051,14 +1068,14 @@ export default function AdminSettingsPage() {
                 <CardContent>
                   {settingsQuery.isError ? (
                     <Alert variant="destructive">
-                      <AlertTitle>{sm.settingsUnavailableTitle}</AlertTitle>
+                      <AlertTitle>{t("settings.settingsUnavailableTitle")}</AlertTitle>
                       <AlertDescription>{settingsQuery.error.message}</AlertDescription>
                     </Alert>
                   ) : (
                     <form method="post" onSubmit={handleSaveSettingsSubmit} className="space-y-3">
                       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
                         <div className="space-y-1.5">
-                          <Label htmlFor="set-currency">{sm.defaultCurrencyLabel}</Label>
+                          <Label htmlFor="set-currency">{t("settings.defaultCurrencyLabel")}</Label>
                           <Input
                             id="set-currency"
                             name="currencyCode"
@@ -1075,7 +1092,7 @@ export default function AdminSettingsPage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="set-scale">{sm.currencyScaleLabel}</Label>
+                          <Label htmlFor="set-scale">{t("settings.currencyScaleLabel")}</Label>
                           <Input
                             id="set-scale"
                             name="currencyScale"
@@ -1092,7 +1109,9 @@ export default function AdminSettingsPage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="set-quantity-scale">{sm.quantityScaleLabel}</Label>
+                          <Label htmlFor="set-quantity-scale">
+                            {t("settings.quantityScaleLabel")}
+                          </Label>
                           <Input
                             id="set-quantity-scale"
                             name="quantityScale"
@@ -1108,11 +1127,11 @@ export default function AdminSettingsPage() {
                             }
                           />
                           <p className="text-[11px] text-[var(--text-muted)]">
-                            {t.common.quantityScaleHelper}
+                            {t("common.quantityScaleHelper")}
                           </p>
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="set-tax">{sm.defaultTaxRateLabel}</Label>
+                          <Label htmlFor="set-tax">{t("settings.defaultTaxRateLabel")}</Label>
                           <Input
                             id="set-tax"
                             name="defaultTaxRate"
@@ -1129,7 +1148,9 @@ export default function AdminSettingsPage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="set-void-hours">{sm.voidWindowHoursLabel}</Label>
+                          <Label htmlFor="set-void-hours">
+                            {t("settings.voidWindowHoursLabel")}
+                          </Label>
                           <Input
                             id="set-void-hours"
                             name="voidWindowHours"
@@ -1148,13 +1169,13 @@ export default function AdminSettingsPage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label htmlFor="set-footer">{sm.receiptFooterNoteLabel}</Label>
+                        <Label htmlFor="set-footer">{t("settings.receiptFooterNoteLabel")}</Label>
                         <Input
                           id="set-footer"
                           name="receiptFooterNote"
                           maxLength={500}
                           disabled={!canWriteSettings}
-                          placeholder={sm.receiptFooterPlaceholder}
+                          placeholder={t("settings.receiptFooterPlaceholder")}
                           value={receiptFooterNote}
                           onChange={(e) =>
                             setSettingsDraft((prev) => ({
@@ -1181,7 +1202,7 @@ export default function AdminSettingsPage() {
                               }))
                             }
                           />
-                          {sm.allowNegativeStockLabel}
+                          {t("settings.allowNegativeStockLabel")}
                         </label>
 
                         <label
@@ -1199,15 +1220,15 @@ export default function AdminSettingsPage() {
                               }))
                             }
                           />
-                          {sm.requireManagerPinLabel}
+                          {t("settings.requireManagerPinLabel")}
                         </label>
                       </div>
 
                       {canWriteSettings ? (
                         <Button type="submit" disabled={updateSettingsMutation.isPending}>
                           {updateSettingsMutation.isPending
-                            ? sm.savingButton
-                            : sm.saveSettingsButton}
+                            ? t("actions.saving")
+                            : t("settings.saveSettingsButton")}
                         </Button>
                       ) : null}
                     </form>
@@ -1217,8 +1238,10 @@ export default function AdminSettingsPage() {
 
               <Card id="settings-sequences" variant="worklist">
                 <CardHeader>
-                  <CardTitle id="number-sequences-heading">{sm.sequencesCardTitle}</CardTitle>
-                  <CardDescription>{sm.sequencesCardDesc}</CardDescription>
+                  <CardTitle id="number-sequences-heading">
+                    {t("settings.sequencesCardTitle")}
+                  </CardTitle>
+                  <CardDescription>{t("settings.sequencesCardDesc")}</CardDescription>
                 </CardHeader>
                 <CardContent className="p-0">
                   <ResponsiveTableWrapper
@@ -1228,16 +1251,20 @@ export default function AdminSettingsPage() {
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th scope="col">{sm.colDocumentType}</th>
-                          <th scope="col">{sm.colScopeBranch}</th>
-                          <th scope="col">{sm.colPrefix}</th>
-                          <th scope="col">{sm.colResetPolicy}</th>
-                          <th scope="col">{sm.colCurrentPeriod}</th>
+                          <th scope="col">{t("settings.colDocumentType")}</th>
+                          <th scope="col">{t("settings.colScopeBranch")}</th>
+                          <th scope="col">{t("settings.colPrefix")}</th>
+                          <th scope="col">{t("settings.colResetPolicy")}</th>
+                          <th scope="col">{t("settings.colCurrentPeriod")}</th>
                           <th scope="col" className="text-end">
-                            {sm.colNextValue}
+                            {t("settings.colNextValue")}
                           </th>
                           {canWriteSettings ? (
-                            <th scope="col" className="w-8" aria-label={sm.configureButton} />
+                            <th
+                              scope="col"
+                              className="w-8"
+                              aria-label={t("settings.configureButton")}
+                            />
                           ) : null}
                         </tr>
                       </thead>
@@ -1248,7 +1275,9 @@ export default function AdminSettingsPage() {
                               colSpan={7}
                               className="px-3 py-4 text-center text-[var(--text-muted)]"
                             >
-                              {sequencesQuery.isLoading ? sm.loadingSequences : sm.emptySequences}
+                              {sequencesQuery.isLoading
+                                ? t("settings.loadingSequences")
+                                : t("settings.emptySequences")}
                             </td>
                           </tr>
                         ) : (
@@ -1274,35 +1303,44 @@ export default function AdminSettingsPage() {
                                     : undefined
                                 }
                               >
-                                <td data-label={sm.colDocumentType} className="font-medium">
+                                <td
+                                  data-label={t("settings.colDocumentType")}
+                                  className="font-medium"
+                                >
                                   {seq.entityType}
                                 </td>
                                 <td
-                                  data-label={sm.colScopeBranch}
+                                  data-label={t("settings.colScopeBranch")}
                                   className="text-xs text-[var(--text-secondary)]"
                                 >
                                   {seq.branchId
                                     ? (branchById.get(seq.branchId) ?? seq.branchId)
-                                    : sm.tenantWideScope}
+                                    : t("settings.tenantWideScope")}
                                 </td>
-                                <td data-label={sm.colPrefix} className="font-mono text-xs">
+                                <td
+                                  data-label={t("settings.colPrefix")}
+                                  className="font-mono text-xs"
+                                >
                                   {seq.prefix}
                                 </td>
-                                <td data-label={sm.colResetPolicy}>{seq.resetPeriod}</td>
-                                <td data-label={sm.colCurrentPeriod} className="font-mono text-xs">
+                                <td data-label={t("settings.colResetPolicy")}>{seq.resetPeriod}</td>
+                                <td
+                                  data-label={t("settings.colCurrentPeriod")}
+                                  className="font-mono text-xs"
+                                >
                                   {seq.currentPeriodKey}
                                 </td>
                                 <td
-                                  data-label={sm.colNextValue}
+                                  data-label={t("settings.colNextValue")}
                                   className="text-end font-mono font-medium tabular-nums"
                                 >
                                   {seq.nextValue}
                                 </td>
                                 {canWriteSettings ? (
                                   <RowChevronCell
-                                    label={`${sm.configureButton}: ${seq.entityType}`}
+                                    label={`${t("settings.configureButton")}: ${seq.entityType}`}
                                     onOpen={openSeqDialog}
-                                    dataLabel={sm.configureButton}
+                                    dataLabel={t("settings.configureButton")}
                                   />
                                 ) : null}
                               </tr>
@@ -1321,25 +1359,27 @@ export default function AdminSettingsPage() {
             <Card id="settings-roles" variant="worklist">
               <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <CardTitle id="roles-overview-heading">{sm.rolesCardTitle}</CardTitle>
-                  <CardDescription>{sm.rolesCardDesc}</CardDescription>
+                  <CardTitle id="roles-overview-heading">{t("settings.rolesCardTitle")}</CardTitle>
+                  <CardDescription>{t("settings.rolesCardDesc")}</CardDescription>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="w-full space-y-1 sm:w-56">
                     <Label htmlFor="role-filter" className="sr-only">
-                      {sm.filterRolesLabel}
+                      {t("settings.filterRolesLabel")}
                     </Label>
                     <SearchInput
                       id="role-filter"
-                      placeholder={sm.filterRolesPlaceholder}
+                      placeholder={t("settings.filterRolesPlaceholder")}
                       value={roleSearch}
                       onChange={(e) => setRoleSearch(e.target.value)}
                       onClear={() => setRoleSearch("")}
-                      clearLabel={sm.clearRoleFilterLabel}
+                      clearLabel={t("settings.clearRoleFilterLabel")}
                     />
                   </div>
                   <Button asChild variant="outline" size="sm">
-                    <Link href="/admin/users?tab=roles">{staffPerms.manageInUsersLink}</Link>
+                    <Link href="/admin/users?tab=roles">
+                      {t("staffPermissions.manageInUsersLink")}
+                    </Link>
                   </Button>
                   {canWriteRoles ? (
                     <Button
@@ -1350,7 +1390,7 @@ export default function AdminSettingsPage() {
                       className="gap-1.5"
                     >
                       <Plus className="size-4" aria-hidden="true" />
-                      <span>{staffPerms.createRoleButton}</span>
+                      <span>{t("staffPermissions.createRoleButton")}</span>
                     </Button>
                   ) : null}
                 </div>
@@ -1359,7 +1399,7 @@ export default function AdminSettingsPage() {
                 {rolesQuery.isError ? (
                   <div className="p-4">
                     <Alert variant="destructive">
-                      <AlertTitle>{sm.rolesUnavailableTitle}</AlertTitle>
+                      <AlertTitle>{t("errors.rolesUnavailable")}</AlertTitle>
                       <AlertDescription>{rolesQuery.error.message}</AlertDescription>
                     </Alert>
                   </div>
@@ -1371,11 +1411,11 @@ export default function AdminSettingsPage() {
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th scope="col">{sm.colRole}</th>
-                          <th scope="col">{sm.colType}</th>
-                          <th scope="col">{staffPerms.maxDiscountHeader}</th>
-                          <th scope="col">{sm.colPermissions}</th>
-                          <th scope="col" className="w-8" aria-label={t.actions.viewDetails} />
+                          <th scope="col">{t("table.role")}</th>
+                          <th scope="col">{t("table.type")}</th>
+                          <th scope="col">{t("staffPermissions.maxDiscountHeader")}</th>
+                          <th scope="col">{t("table.permissions")}</th>
+                          <th scope="col" className="w-8" aria-label={t("actions.viewDetails")} />
                         </tr>
                       </thead>
                       <tbody>
@@ -1385,7 +1425,9 @@ export default function AdminSettingsPage() {
                               colSpan={5}
                               className="px-3 py-4 text-center text-[var(--text-muted)]"
                             >
-                              {rolesQuery.isLoading ? sm.loadingRoles : sm.noMatchingRoles}
+                              {rolesQuery.isLoading
+                                ? t("settings.loadingRoles")
+                                : t("settings.noMatchingRoles")}
                             </td>
                           </tr>
                         ) : (
@@ -1412,7 +1454,7 @@ export default function AdminSettingsPage() {
                                   }
                                 }}
                               >
-                                <td data-label={sm.colRole}>
+                                <td data-label={t("table.role")}>
                                   <div className="font-medium">{role.name}</div>
                                   {role.description ? (
                                     <p className="erp-cell-clamp text-xs text-[var(--text-muted)]">
@@ -1420,18 +1462,18 @@ export default function AdminSettingsPage() {
                                     </p>
                                   ) : null}
                                 </td>
-                                <td data-label={sm.colType} className="text-xs">
+                                <td data-label={t("table.type")} className="text-xs">
                                   {role.isSystem
-                                    ? staffPerms.systemRoleBadge
-                                    : staffPerms.customRoleBadge}
+                                    ? t("staffPermissions.systemRoleBadge")
+                                    : t("staffPermissions.customRoleBadge")}
                                 </td>
                                 <td
-                                  data-label={staffPerms.maxDiscountHeader}
+                                  data-label={t("staffPermissions.maxDiscountHeader")}
                                   className="tabular-nums font-medium"
                                 >
                                   {role.maxDiscountPercent}%
                                 </td>
-                                <td data-label={sm.colPermissions}>
+                                <td data-label={t("table.permissions")}>
                                   <div className="flex flex-wrap gap-1">
                                     {role.permissionCodes.slice(0, 5).map((code) => (
                                       <span
@@ -1449,15 +1491,15 @@ export default function AdminSettingsPage() {
                                   </div>
                                 </td>
                                 <RowChevronCell
-                                  label={formatMessage(sm.roleActionAriaLabel, {
+                                  label={t("settings.roleActionAriaLabel", {
                                     action:
                                       ownerRole || !canWriteRoles
-                                        ? staffPerms.viewPermissions
-                                        : staffPerms.editPermissions,
+                                        ? t("staffPermissions.viewPermissions")
+                                        : t("staffPermissions.editPermissions"),
                                     name: role.name,
                                   })}
                                   onOpen={openRoleDrawer}
-                                  dataLabel={t.actions.viewDetails}
+                                  dataLabel={t("actions.viewDetails")}
                                 />
                               </tr>
                             );
@@ -1476,12 +1518,12 @@ export default function AdminSettingsPage() {
       <ModalDialog
         open={Boolean(editingSeq)}
         onClose={() => setEditingSeq(null)}
-        title={formatMessage(sm.configureSeqTitle, { entityType: editingSeq?.entityType ?? "" })}
-        description={sm.configureSeqDesc}
+        title={t("settings.configureSeqTitle", { entityType: editingSeq?.entityType ?? "" })}
+        description={t("settings.configureSeqDesc")}
       >
         <form onSubmit={handleSequenceSubmit} className="space-y-3">
           <div className="space-y-1.5">
-            <Label htmlFor="seq-prefix">{sm.colPrefix}</Label>
+            <Label htmlFor="seq-prefix">{t("settings.colPrefix")}</Label>
             <Input
               id="seq-prefix"
               name="prefix"
@@ -1493,19 +1535,19 @@ export default function AdminSettingsPage() {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="min-w-0 space-y-1.5">
-              <Label htmlFor="seq-reset">{sm.colResetPolicy}</Label>
+              <Label htmlFor="seq-reset">{t("settings.colResetPolicy")}</Label>
               <Select
                 id="seq-reset"
                 name="resetPeriod"
                 value={seqResetPeriod}
                 onChange={(e) => setSeqResetPeriod(e.target.value as "YEARLY" | "NONE")}
               >
-                <option value="YEARLY">{sm.resetPolicyYearly}</option>
-                <option value="NONE">{sm.resetPolicyNone}</option>
+                <option value="YEARLY">{t("settings.resetPolicyYearly")}</option>
+                <option value="NONE">{t("settings.resetPolicyNone")}</option>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="seq-next">{sm.colNextValue}</Label>
+              <Label htmlFor="seq-next">{t("settings.colNextValue")}</Label>
               <Input
                 id="seq-next"
                 name="nextValue"
@@ -1518,10 +1560,12 @@ export default function AdminSettingsPage() {
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setEditingSeq(null)}>
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={updateSequenceMutation.isPending}>
-              {updateSequenceMutation.isPending ? sm.savingButton : sm.updateSequenceButton}
+              {updateSequenceMutation.isPending
+                ? t("actions.saving")
+                : t("settings.updateSequenceButton")}
             </Button>
           </div>
         </form>
@@ -1539,11 +1583,11 @@ export default function AdminSettingsPage() {
           setFeedbackError(null);
           const msg =
             action === "created"
-              ? formatMessage(sm.createdCustomRoleNotice, {
+              ? t("users.roleCreatedToast", {
                   name: saved.name,
                   count: saved.permissionCodes.length,
                 })
-              : formatMessage(sm.updatedRolePermissionsNotice, { name: saved.name });
+              : t("users.roleUpdatedToast", { name: saved.name });
           setFeedbackSuccess(msg);
           pushToast({ title: msg, variant: "success" });
         }}

@@ -28,7 +28,6 @@ import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { CustomerStatementDrawer } from "@/features/customers/customer-statement-drawer";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDate } from "@/lib/date-format";
@@ -69,7 +68,6 @@ export default function CustomersPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
   const { t, locale, localizeStatus, formatBilingualName } = useI18n();
-  const cust = t.modules.customers;
   const { pushToast } = useToast();
 
   const canRead = hasPermission("customers.read");
@@ -134,7 +132,7 @@ export default function CustomersPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cust.loadCustomersError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadCustomers")));
       }
       return data;
     },
@@ -148,7 +146,7 @@ export default function CustomersPage() {
         params: { path: { id: creditCustomerId! } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cust.loadCreditsError));
+        throw new Error(extractApiErrorMessage(error, t("customers.loadCreditsError")));
       }
       return data;
     },
@@ -171,7 +169,7 @@ export default function CustomersPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cust.createError));
+        throw new Error(extractApiErrorMessage(error, t("customers.createError")));
       }
       return data;
     },
@@ -186,7 +184,7 @@ export default function CustomersPage() {
       setCreditDays("0");
       setCreateDrawerOpen(false);
       setFeedbackError(null);
-      const message = formatMessage(cust.createdToast, {
+      const message = t("customers.createdToast", {
         code: created.code,
         name: created.name,
       });
@@ -197,7 +195,7 @@ export default function CustomersPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : cust.createError);
+      setFeedbackError(err instanceof Error ? err.message : t("customers.createError"));
     },
   });
 
@@ -208,14 +206,14 @@ export default function CustomersPage() {
         body: { isActive: !customer.isActive },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cust.updateError));
+        throw new Error(extractApiErrorMessage(error, t("customers.updateError")));
       }
       return data;
     },
     onSuccess: (updated) => {
       setFeedbackError(null);
-      const message = formatMessage(
-        updated.isActive ? cust.markedActiveToast : cust.markedArchivedToast,
+      const message = t(
+        updated.isActive ? "customers.markedActiveToast" : "customers.markedArchivedToast",
         { code: updated.code },
       );
       setFeedbackSuccess(message);
@@ -224,14 +222,14 @@ export default function CustomersPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : cust.updateError);
+      setFeedbackError(err instanceof Error ? err.message : t("customers.updateError"));
     },
   });
 
   const savePortalMutation = useMutation({
     mutationFn: async () => {
       if (!portalTarget) {
-        throw new Error(cust.noCustomerSelected);
+        throw new Error(t("customers.noCustomerSelected"));
       }
       if (!portalTarget.portalAccount) {
         const { data, error } = await apiClient.POST("/api/v1/customers/{id}/portal-access", {
@@ -243,7 +241,7 @@ export default function CustomersPage() {
           },
         });
         if (error || !data) {
-          throw new Error(extractApiErrorMessage(error, cust.provisionPortalError));
+          throw new Error(extractApiErrorMessage(error, t("customers.provisionPortalError")));
         }
         return data;
       }
@@ -258,16 +256,16 @@ export default function CustomersPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cust.updatePortalError));
+        throw new Error(extractApiErrorMessage(error, t("customers.updatePortalError")));
       }
       return data;
     },
     onSuccess: (account) => {
-      const targetCode = portalTarget?.code ?? t.table.customer;
+      const targetCode = portalTarget?.code ?? t("table.customer");
       setPortalTarget(null);
       setPortalPasscode("");
       setFeedbackError(null);
-      const message = formatMessage(cust.savedPortalToast, {
+      const message = t("customers.savedPortalToast", {
         code: targetCode,
         phone: account.phone,
       });
@@ -276,7 +274,7 @@ export default function CustomersPage() {
       void queryClient.invalidateQueries({ queryKey: ["customers"] });
     },
     onError: (err) => {
-      setFeedbackError(err instanceof Error ? err.message : cust.portalSaveFailed);
+      setFeedbackError(err instanceof Error ? err.message : t("customers.portalSaveFailed"));
     },
   });
 
@@ -299,7 +297,7 @@ export default function CustomersPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cust.updateError));
+        throw new Error(extractApiErrorMessage(error, t("customers.updateError")));
       }
       return data;
     },
@@ -313,7 +311,7 @@ export default function CustomersPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : cust.updateError);
+      setFeedbackError(err instanceof Error ? err.message : t("customers.updateError"));
     },
   });
 
@@ -342,7 +340,7 @@ export default function CustomersPage() {
     setFeedbackError(null);
     setFeedbackSuccess(null);
     if (!code.trim() || !name.trim()) {
-      setFeedbackError(cust.codeNameRequired);
+      setFeedbackError(t("customers.codeNameRequired"));
       return;
     }
     createCustomerMutation.mutate();
@@ -391,9 +389,9 @@ export default function CustomersPage() {
     <div className="space-y-2.5">
       <PageHeader
         compact
-        eyebrow={t.domains.crm}
-        title={t.pages.customers.title}
-        subtitle={t.pages.customers.subtitle}
+        eyebrow={t("domains.crm")}
+        title={t("pages.customers.title")}
+        subtitle={t("pages.customers.subtitle")}
         actions={
           canWrite ? (
             <Button
@@ -404,7 +402,7 @@ export default function CustomersPage() {
               className="gap-1.5"
             >
               <UserPlus className="size-3.5" aria-hidden="true" />
-              <span>{t.actions.newCustomer}</span>
+              <span>{t("actions.newCustomer")}</span>
             </Button>
           ) : null
         }
@@ -412,35 +410,35 @@ export default function CustomersPage() {
 
       {feedbackError ? (
         <Alert variant="destructive">
-          <AlertTitle>{cust.actionErrorTitle}</AlertTitle>
+          <AlertTitle>{t("customers.actionErrorTitle")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
         </Alert>
       ) : null}
 
       {feedbackSuccess ? (
         <Alert>
-          <AlertTitle>{cust.successTitle}</AlertTitle>
+          <AlertTitle>{t("common.success")}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 
       <MetricStrip
-        ariaLabel={cust.metricStripAria}
+        ariaLabel={t("customers.metricStripAria")}
         items={[
           {
             id: "cust-total-count",
-            label: cust.metricAccountsLabel,
+            label: t("customers.accountsTitle"),
             value: customersQuery.data?.meta.totalItems ?? customers.length,
-            detail: cust.metricAccountsDetail,
+            detail: t("customers.metricAccountsDetail"),
             icon: <Users className="size-4" />,
             active: quickFilter === "ALL",
             onClick: () => setQuickFilter("ALL"),
           },
           {
             id: "cust-open-ar",
-            label: cust.metricOpenArLabel,
+            label: t("customers.metricOpenArLabel"),
             value: formatMoneyDisplay(totalOpenAr, currencyScale, currency),
-            detail: cust.metricOpenArDetail,
+            detail: t("customers.metricOpenArDetail"),
             tone: compareDecimal(totalOpenAr, "0") > 0 ? "warning" : "neutral",
             icon: <CreditCard className="size-4" />,
             active: quickFilter === "OPEN_AR",
@@ -448,9 +446,9 @@ export default function CustomersPage() {
           },
           {
             id: "cust-store-credit",
-            label: cust.metricStoreCreditLabel,
+            label: t("customers.metricStoreCreditLabel"),
             value: formatMoneyDisplay(totalStoreCredit, currencyScale, currency),
-            detail: cust.metricStoreCreditDetail,
+            detail: t("customers.metricStoreCreditDetail"),
             tone: "accent",
             icon: <Wallet className="size-4" />,
             active: quickFilter === "STORE_CREDIT",
@@ -459,9 +457,9 @@ export default function CustomersPage() {
           },
           {
             id: "cust-portal-active",
-            label: cust.metricPortalActiveLabel,
+            label: t("customers.metricPortalActiveLabel"),
             value: portalEnabledCount,
-            detail: cust.metricPortalActiveDetail,
+            detail: t("customers.metricPortalActiveDetail"),
             tone: portalEnabledCount > 0 ? "success" : "neutral",
             icon: <Smartphone className="size-4" />,
             active: quickFilter === "PORTAL_ACTIVE",
@@ -478,19 +476,19 @@ export default function CustomersPage() {
               id="customers-table-heading"
               className="text-sm font-semibold text-[var(--text-primary)]"
             >
-              {cust.directoryHeading}
+              {t("customers.accountsTitle")}
             </h2>
             <p className="hidden text-xs text-[var(--text-secondary)] md:inline">
-              {cust.directorySubheading}
+              {t("customers.directorySubheading")}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
-                { id: "ALL", label: cust.filterAll },
-                { id: "OPEN_AR", label: cust.filterOpenAr },
-                { id: "STORE_CREDIT", label: cust.filterStoreCredit },
-                { id: "PORTAL_ACTIVE", label: cust.filterPortalActive },
+                { id: "ALL", label: t("customers.filterAll") },
+                { id: "OPEN_AR", label: t("table.openAr") },
+                { id: "STORE_CREDIT", label: t("table.storeCredit") },
+                { id: "PORTAL_ACTIVE", label: t("customers.filterPortalActive") },
               ] as const
             ).map((opt) => (
               <button
@@ -511,9 +509,9 @@ export default function CustomersPage() {
           searchValue={searchTerm}
           onSearchChange={setSearchTerm}
           searchInputId="cust-search"
-          searchLabel={cust.searchLabel}
-          searchPlaceholder={cust.searchPlaceholder}
-          summaryText={formatMessage(cust.summaryCount, {
+          searchLabel={t("customers.searchLabel")}
+          searchPlaceholder={t("customers.searchPlaceholder")}
+          summaryText={t("customers.summaryCount", {
             visible: visibleCustomers.length,
             total: customers.length,
           })}
@@ -523,7 +521,7 @@ export default function CustomersPage() {
                 checked={includeArchived}
                 onChange={(event) => setIncludeArchived(event.target.checked)}
               />
-              <span>{cust.includeArchived}</span>
+              <span>{t("filters.includeArchived")}</span>
             </label>
           }
         />
@@ -531,14 +529,14 @@ export default function CustomersPage() {
         <CardContent className="p-0">
           {customersQuery.isLoading ? (
             <div className="p-4">
-              <TableSkeleton rows={6} columns={8} label={t.actions.loading} />
+              <TableSkeleton rows={6} columns={8} label={t("actions.loading")} />
             </div>
           ) : visibleCustomers.length === 0 ? (
             <div className="p-4">
               <EmptyState
-                title={t.emptyStates.noRecords}
-                description={t.emptyStates.tryDifferentFilter}
-                actionLabel={canWrite ? t.actions.newCustomer : undefined}
+                title={t("emptyStates.noRecords")}
+                description={t("emptyStates.tryDifferentFilter")}
+                actionLabel={canWrite ? t("actions.newCustomer") : undefined}
                 onAction={canWrite ? () => setCreateDrawerOpen(true) : undefined}
               />
             </div>
@@ -552,14 +550,14 @@ export default function CustomersPage() {
               <table className="responsive-table">
                 <thead>
                   <tr>
-                    <th>{t.table.code}</th>
-                    <th className="min-w-[150px]">{t.table.name}</th>
-                    <th>{t.table.phone}</th>
-                    <th>{cust.colCreditLimit}</th>
-                    <th className="text-end">{cust.colOpenAr}</th>
-                    <th className="text-end">{cust.colStoreCredit}</th>
-                    <th>{cust.colMobilePortal}</th>
-                    <th className="w-8" aria-label={t.actions.viewDetails} />
+                    <th>{t("table.code")}</th>
+                    <th className="min-w-[150px]">{t("table.name")}</th>
+                    <th>{t("table.phone")}</th>
+                    <th>{t("customers.colCreditLimit")}</th>
+                    <th className="text-end">{t("table.openAr")}</th>
+                    <th className="text-end">{t("table.storeCredit")}</th>
+                    <th>{t("customers.colMobilePortal")}</th>
+                    <th className="w-8" aria-label={t("actions.viewDetails")} />
                   </tr>
                 </thead>
                 <tbody>
@@ -588,20 +586,20 @@ export default function CustomersPage() {
                         }}
                       >
                         <td
-                          data-label={t.table.code}
+                          data-label={t("table.code")}
                           className="font-mono text-xs font-semibold whitespace-nowrap"
                         >
                           <div className="flex flex-wrap items-center justify-end gap-1 sm:justify-start">
                             <span>{customer.code}</span>
                             {customer.isWalkIn ? (
                               <span className="erp-surface-subtle rounded-[var(--radius-pill)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
-                                {cust.walkInBadge}
+                                {t("common.walkInBadge")}
                               </span>
                             ) : null}
                           </div>
                         </td>
                         <td
-                          data-label={t.table.name}
+                          data-label={t("table.name")}
                           data-stack-primary
                           className="min-w-[150px] max-w-[260px] font-medium text-[var(--text-primary)]"
                         >
@@ -611,7 +609,7 @@ export default function CustomersPage() {
                                 {custLabel.primary}
                               </span>
                               {!customer.isActive ? (
-                                <StatusBadge status="ARCHIVED" label={cust.archivedBadge} />
+                                <StatusBadge status="ARCHIVED" label={t("common.archived")} />
                               ) : null}
                             </div>
                             {custLabel.secondary ? (
@@ -625,12 +623,15 @@ export default function CustomersPage() {
                           </div>
                         </td>
                         <td
-                          data-label={t.table.phone}
+                          data-label={t("table.phone")}
                           className="font-mono text-xs whitespace-nowrap tabular-nums"
                         >
                           {customer.phone ?? "—"}
                         </td>
-                        <td data-label={cust.colCreditLimit} className="whitespace-nowrap">
+                        <td
+                          data-label={t("customers.colCreditLimit")}
+                          className="whitespace-nowrap"
+                        >
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1 font-mono text-xs whitespace-nowrap tabular-nums">
                               <span>
@@ -640,11 +641,11 @@ export default function CustomersPage() {
                                       currencyScale,
                                       currency,
                                     )
-                                  : cust.unrestricted}
+                                  : t("customers.unrestricted")}
                               </span>
                               {customer.creditDays > 0 ? (
                                 <span className="erp-surface-subtle rounded-[var(--radius-pill)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
-                                  {formatMessage(cust.netDays, { days: customer.creditDays })}
+                                  {t("common.netDays", { days: customer.creditDays })}
                                 </span>
                               ) : null}
                             </div>
@@ -663,14 +664,14 @@ export default function CustomersPage() {
                                   />
                                 </div>
                                 <p className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
-                                  {formatMessage(cust.utilizedPct, { pct: utilPct })}
+                                  {t("customers.utilizedPct", { pct: utilPct })}
                                 </p>
                               </div>
                             ) : null}
                           </div>
                         </td>
                         <td
-                          data-label={cust.colOpenAr}
+                          data-label={t("table.openAr")}
                           className={`text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
                             hasAr ? "text-[var(--status-warning-fg)]" : "text-[var(--text-muted)]"
                           }`}
@@ -682,7 +683,7 @@ export default function CustomersPage() {
                           )}
                         </td>
                         <td
-                          data-label={cust.colStoreCredit}
+                          data-label={t("table.storeCredit")}
                           className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
                         >
                           {formatMoneyDisplay(
@@ -691,9 +692,14 @@ export default function CustomersPage() {
                             currency,
                           )}
                         </td>
-                        <td data-label={cust.colMobilePortal} className="text-xs whitespace-nowrap">
+                        <td
+                          data-label={t("customers.colMobilePortal")}
+                          className="text-xs whitespace-nowrap"
+                        >
                           {customer.isWalkIn ? (
-                            <span className="text-[var(--text-muted)]">{cust.notApplicable}</span>
+                            <span className="text-[var(--text-muted)]">
+                              {t("customers.notApplicable")}
+                            </span>
                           ) : customer.portalAccount ? (
                             <div className="flex flex-col items-end gap-0.5 sm:items-start">
                               <StatusBadge
@@ -707,13 +713,15 @@ export default function CustomersPage() {
                               </span>
                             </div>
                           ) : (
-                            <span className="text-[var(--text-muted)]">{cust.notEnabled}</span>
+                            <span className="text-[var(--text-muted)]">
+                              {t("customers.notEnabled")}
+                            </span>
                           )}
                         </td>
                         <RowChevronCell
-                          label={`${t.actions.viewDetails}: ${customer.code}`}
+                          label={`${t("actions.viewDetails")}: ${customer.code}`}
                           onOpen={() => openCustomerDetail(customer)}
-                          dataLabel={t.actions.viewDetails}
+                          dataLabel={t("actions.viewDetails")}
                         />
                       </tr>
                     );
@@ -729,21 +737,23 @@ export default function CustomersPage() {
       <SlideOverDrawer
         open={createDrawerOpen}
         onClose={() => setCreateDrawerOpen(false)}
-        title={cust.createDrawerTitle}
-        description={cust.createDrawerDesc}
+        title={t("actions.createCustomer")}
+        description={t("customers.createDrawerDesc")}
         testId="customers-create-drawer"
         size="lg"
         footer={
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setCreateDrawerOpen(false)}>
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button
               type="submit"
               form="customers-create-form"
               disabled={createCustomerMutation.isPending}
             >
-              {createCustomerMutation.isPending ? cust.creatingButton : cust.createButton}
+              {createCustomerMutation.isPending
+                ? t("actions.creating")
+                : t("actions.createCustomer")}
             </Button>
           </div>
         }
@@ -755,76 +765,76 @@ export default function CustomersPage() {
         >
           {feedbackError ? (
             <Alert variant="destructive" className="sm:col-span-2">
-              <AlertTitle>{cust.formErrorTitle}</AlertTitle>
+              <AlertTitle>{t("customers.formErrorTitle")}</AlertTitle>
               <AlertDescription>{feedbackError}</AlertDescription>
             </Alert>
           ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="cust-code">{cust.codeLabel}</Label>
+            <Label htmlFor="cust-code">{t("customers.codeLabel")}</Label>
             <Input
               id="cust-code"
               value={code}
               onChange={(event) => setCode(event.target.value)}
-              placeholder={cust.codePlaceholder}
+              placeholder={t("customers.codePlaceholder")}
               required
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="cust-name">{cust.nameLabel}</Label>
+            <Label htmlFor="cust-name">{t("customers.nameLabel")}</Label>
             <Input
               id="cust-name"
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder={cust.namePlaceholder}
+              placeholder={t("customers.namePlaceholder")}
               required
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="cust-name-secondary">{t.common.secondaryNameLabel}</Label>
+            <Label htmlFor="cust-name-secondary">{t("common.secondaryNameLabel")}</Label>
             <Input
               id="cust-name-secondary"
               value={nameSecondary}
               onChange={(event) => setNameSecondary(event.target.value)}
-              placeholder={t.common.secondaryNamePlaceholder}
+              placeholder={t("common.secondaryNamePlaceholder")}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="cust-phone">{cust.phoneLabel}</Label>
+            <Label htmlFor="cust-phone">{t("customers.phoneLabel")}</Label>
             <Input
               id="cust-phone"
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
-              placeholder={cust.phonePlaceholder}
+              placeholder={t("customers.phonePlaceholder")}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="cust-email">{cust.emailLabel}</Label>
+            <Label htmlFor="cust-email">{t("common.emailOptional")}</Label>
             <Input
               id="cust-email"
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder={cust.emailPlaceholder}
+              placeholder={t("customers.emailPlaceholder")}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="cust-limit">{formatMessage(cust.creditLimitLabel, { currency })}</Label>
+            <Label htmlFor="cust-limit">{t("customers.creditLimitLabel", { currency })}</Label>
             <Input
               id="cust-limit"
               value={creditLimit}
               onChange={(event) => setCreditLimit(event.target.value)}
-              placeholder={cust.creditLimitPlaceholder}
+              placeholder={t("customers.creditLimitPlaceholder")}
               className="font-mono tabular-nums"
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="cust-credit-days">{cust.creditDaysLabel}</Label>
+            <Label htmlFor="cust-credit-days">{t("customers.creditDaysLabel")}</Label>
             <Input
               id="cust-credit-days"
               type="number"
@@ -833,18 +843,18 @@ export default function CustomersPage() {
               max={3650}
               value={creditDays}
               onChange={(event) => setCreditDays(event.target.value)}
-              placeholder={cust.creditDaysPlaceholder}
+              placeholder={t("customers.creditDaysPlaceholder")}
               className="font-mono tabular-nums"
             />
           </div>
 
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="cust-address">{cust.addressLabel}</Label>
+            <Label htmlFor="cust-address">{t("common.addressOptional")}</Label>
             <Input
               id="cust-address"
               value={address}
               onChange={(event) => setAddress(event.target.value)}
-              placeholder={cust.addressPlaceholder}
+              placeholder={t("customers.addressPlaceholder")}
             />
           </div>
         </form>
@@ -856,10 +866,10 @@ export default function CustomersPage() {
         onClose={() => setPortalTarget(null)}
         title={
           portalTarget
-            ? formatMessage(cust.portalModalTitleWithCode, { code: portalTarget.code })
-            : cust.portalModalTitle
+            ? t("customers.portalModalTitleWithCode", { code: portalTarget.code })
+            : t("customers.portalModalTitle")
         }
-        description={cust.portalModalDesc}
+        description={t("customers.portalModalDesc")}
       >
         {portalTarget ? (
           <form
@@ -871,16 +881,16 @@ export default function CustomersPage() {
           >
             {feedbackError ? (
               <Alert variant="destructive">
-                <AlertTitle>{cust.portalErrorTitle}</AlertTitle>
+                <AlertTitle>{t("customers.portalErrorTitle")}</AlertTitle>
                 <AlertDescription>{feedbackError}</AlertDescription>
               </Alert>
             ) : null}
             <div className="space-y-1.5">
-              <Label htmlFor="portal-phone">{cust.portalPhoneLabel}</Label>
+              <Label htmlFor="portal-phone">{t("customers.portalPhoneLabel")}</Label>
               <Input
                 id="portal-phone"
                 autoFocus
-                placeholder={cust.portalPhonePlaceholder}
+                placeholder={t("customers.portalPhonePlaceholder")}
                 value={portalPhone}
                 onChange={(event) => setPortalPhone(event.target.value)}
                 required
@@ -890,14 +900,14 @@ export default function CustomersPage() {
             <div className="space-y-1.5">
               <Label htmlFor="portal-passcode">
                 {portalTarget.portalAccount
-                  ? cust.portalPasscodeEditLabel
-                  : cust.portalPasscodeNewLabel}
+                  ? t("customers.portalPasscodeEditLabel")
+                  : t("customers.portalPasscodeNewLabel")}
               </Label>
               <Input
                 id="portal-passcode"
                 type="password"
                 inputMode="numeric"
-                placeholder={cust.portalPasscodePlaceholder}
+                placeholder={t("customers.portalPasscodePlaceholder")}
                 value={portalPasscode}
                 onChange={(event) => setPortalPasscode(event.target.value)}
                 required={!portalTarget.portalAccount}
@@ -905,7 +915,7 @@ export default function CustomersPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="portal-email">{cust.portalEmailLabel}</Label>
+              <Label htmlFor="portal-email">{t("customers.portalEmailLabel")}</Label>
               <Input
                 id="portal-email"
                 type="email"
@@ -920,16 +930,18 @@ export default function CustomersPage() {
                   checked={portalActive}
                   onChange={(event) => setPortalActive(event.target.checked)}
                 />
-                <span>{cust.portalActiveLabel}</span>
+                <span>{t("customers.portalActiveLabel")}</span>
               </label>
             ) : null}
 
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="ghost" onClick={() => setPortalTarget(null)}>
-                {t.common.cancel}
+                {t("common.cancel")}
               </Button>
               <Button type="submit" disabled={savePortalMutation.isPending}>
-                {savePortalMutation.isPending ? cust.savingPortalButton : cust.savePortalButton}
+                {savePortalMutation.isPending
+                  ? t("actions.saving")
+                  : t("customers.savePortalButton")}
               </Button>
             </div>
           </form>
@@ -940,15 +952,15 @@ export default function CustomersPage() {
       <ModalDialog
         open={Boolean(creditCustomerId)}
         onClose={() => setCreditCustomerId(null)}
-        title={cust.creditsModalTitle}
-        description={cust.creditsModalDesc}
+        title={t("customers.creditsModalTitle")}
+        description={t("customers.creditsModalDesc")}
       >
         {creditsQuery.isLoading ? (
-          <p className="text-sm text-[var(--text-secondary)]">{cust.loadingCredits}</p>
+          <p className="text-sm text-[var(--text-secondary)]">{t("customers.loadingCredits")}</p>
         ) : creditsQuery.isError ? (
           <p className="text-sm text-[var(--status-danger-fg)]">{creditsQuery.error.message}</p>
         ) : (creditsQuery.data?.length ?? 0) === 0 ? (
-          <EmptyState title={cust.noActiveCredits} />
+          <EmptyState title={t("customers.noActiveCredits")} />
         ) : (
           <div className="space-y-2.5">
             {creditsQuery.data!.map((credit) => (
@@ -961,19 +973,19 @@ export default function CustomersPage() {
                     {localizeStatus(credit.sourceType)}
                   </p>
                   <p className="text-xs text-[var(--text-muted)]">
-                    {formatMessage(cust.creditIssuedDate, {
+                    {t("customers.creditIssuedDate", {
                       date: formatDisplayDate(credit.createdAt, locale),
                     })}
                   </p>
                 </div>
                 <div className="text-right font-mono tabular-nums">
                   <p className="font-semibold text-[var(--text-primary)]">
-                    {formatMessage(cust.creditRemaining, {
+                    {t("customers.creditRemaining", {
                       amount: formatMoneyDisplay(credit.remainingAmount, currencyScale, currency),
                     })}
                   </p>
                   <p className="text-xs text-[var(--text-muted)]">
-                    {formatMessage(cust.creditOriginal, {
+                    {t("customers.creditOriginal", {
                       amount: formatMoneyDisplay(credit.originalAmount, currencyScale, currency),
                     })}
                   </p>
@@ -989,7 +1001,7 @@ export default function CustomersPage() {
             size="sm"
             onClick={() => setCreditCustomerId(null)}
           >
-            {t.common.close}
+            {t("common.close")}
           </Button>
         </div>
       </ModalDialog>
@@ -1005,7 +1017,7 @@ export default function CustomersPage() {
       <SlideOverDrawer
         open={Boolean(inspectedCustomer)}
         onClose={() => setSelectedCustomerId(null)}
-        title={inspectedCustomer ? inspectedCustomer.code : t.common.recordDetails}
+        title={inspectedCustomer ? inspectedCustomer.code : t("common.recordDetails")}
         description={
           inspectedCustomer
             ? formatBilingualName(inspectedCustomer.name, inspectedCustomer.nameSecondary).primary
@@ -1021,7 +1033,7 @@ export default function CustomersPage() {
               size="sm"
               onClick={() => setSelectedCustomerId(null)}
             >
-              {t.common.close}
+              {t("common.close")}
             </Button>
             {inspectedCustomer && !inspectedCustomer.isWalkIn && canWrite ? (
               <Button
@@ -1030,7 +1042,7 @@ export default function CustomersPage() {
                 form="customer-detail-edit-form"
                 disabled={updateCustomerMutation.isPending}
               >
-                {updateCustomerMutation.isPending ? t.actions.loading : t.actions.save}
+                {updateCustomerMutation.isPending ? t("actions.loading") : t("actions.save")}
               </Button>
             ) : null}
           </div>
@@ -1039,20 +1051,20 @@ export default function CustomersPage() {
         {inspectedCustomer ? (
           <div className="space-y-4">
             <DetailSummaryGrid>
-              <DetailField label={t.table.code} value={inspectedCustomer.code} mono />
+              <DetailField label={t("table.code")} value={inspectedCustomer.code} mono />
               <DetailField
-                label={t.table.status}
+                label={t("table.status")}
                 value={
                   <StatusBadge
                     status={inspectedCustomer.isActive ? "ACTIVE" : "ARCHIVED"}
                     label={
-                      inspectedCustomer.isActive ? localizeStatus("ACTIVE") : cust.archivedBadge
+                      inspectedCustomer.isActive ? localizeStatus("ACTIVE") : t("common.archived")
                     }
                   />
                 }
               />
               <DetailField
-                label={cust.colOpenAr}
+                label={t("table.openAr")}
                 mono
                 value={formatMoneyDisplay(
                   inspectedCustomer.outstandingArBalance,
@@ -1061,7 +1073,7 @@ export default function CustomersPage() {
                 )}
               />
               <DetailField
-                label={cust.colStoreCredit}
+                label={t("table.storeCredit")}
                 mono
                 value={formatMoneyDisplay(
                   inspectedCustomer.availableCreditBalance,
@@ -1070,19 +1082,19 @@ export default function CustomersPage() {
                 )}
               />
               <DetailField
-                label={cust.colCreditLimit}
+                label={t("customers.colCreditLimit")}
                 mono
                 value={
                   inspectedCustomer.creditLimit
                     ? formatMoneyDisplay(inspectedCustomer.creditLimit, currencyScale, currency)
-                    : cust.unrestricted
+                    : t("customers.unrestricted")
                 }
               />
               <DetailField
-                label={cust.colMobilePortal}
+                label={t("customers.colMobilePortal")}
                 value={
                   inspectedCustomer.isWalkIn ? (
-                    cust.notApplicable
+                    t("customers.notApplicable")
                   ) : inspectedCustomer.portalAccount ? (
                     <div className="flex flex-wrap items-center gap-1.5">
                       <StatusBadge
@@ -1096,13 +1108,13 @@ export default function CustomersPage() {
                       </span>
                     </div>
                   ) : (
-                    cust.notEnabled
+                    t("customers.notEnabled")
                   )
                 }
               />
               {inspectedCustomer.address ? (
                 <DetailField
-                  label={cust.addressLabel}
+                  label={t("common.addressOptional")}
                   value={inspectedCustomer.address}
                   fullWidth
                 />
@@ -1110,7 +1122,7 @@ export default function CustomersPage() {
             </DetailSummaryGrid>
 
             {!inspectedCustomer.isWalkIn ? (
-              <DetailActionSection title={t.common.availableActions}>
+              <DetailActionSection title={t("table.actions")}>
                 {canWrite ? (
                   <Button
                     type="button"
@@ -1118,7 +1130,9 @@ export default function CustomersPage() {
                     variant="outline"
                     onClick={() => openPortalDialog(inspectedCustomer)}
                   >
-                    {inspectedCustomer.portalAccount ? cust.managePortal : cust.enablePortal}
+                    {inspectedCustomer.portalAccount
+                      ? t("customers.managePortal")
+                      : t("customers.enablePortal")}
                   </Button>
                 ) : null}
                 <Button
@@ -1134,7 +1148,7 @@ export default function CustomersPage() {
                     });
                   }}
                 >
-                  {cust.statementAction}
+                  {t("common.statement")}
                 </Button>
                 <Button
                   type="button"
@@ -1142,7 +1156,7 @@ export default function CustomersPage() {
                   variant="outline"
                   onClick={() => setCreditCustomerId(inspectedCustomer.id)}
                 >
-                  {cust.creditsAction}
+                  {t("customers.creditsAction")}
                 </Button>
                 {canWrite ? (
                   <Button
@@ -1152,7 +1166,9 @@ export default function CustomersPage() {
                     disabled={toggleArchiveMutation.isPending}
                     onClick={() => toggleArchiveMutation.mutate(inspectedCustomer)}
                   >
-                    {inspectedCustomer.isActive ? cust.archiveAction : cust.restoreAction}
+                    {inspectedCustomer.isActive
+                      ? t("actions.archive")
+                      : t("customers.restoreAction")}
                   </Button>
                 ) : null}
               </DetailActionSection>
@@ -1168,7 +1184,7 @@ export default function CustomersPage() {
                 }}
               >
                 <div className="space-y-1.5">
-                  <Label htmlFor="edit-cust-name">{cust.nameLabel}</Label>
+                  <Label htmlFor="edit-cust-name">{t("customers.nameLabel")}</Label>
                   <Input
                     id="edit-cust-name"
                     value={editName}
@@ -1177,7 +1193,7 @@ export default function CustomersPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="edit-cust-name-secondary">{t.common.secondaryNameLabel}</Label>
+                  <Label htmlFor="edit-cust-name-secondary">{t("common.secondaryNameLabel")}</Label>
                   <Input
                     id="edit-cust-name-secondary"
                     value={editNameSecondary}
@@ -1185,7 +1201,7 @@ export default function CustomersPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="edit-cust-phone">{cust.phoneLabel}</Label>
+                  <Label htmlFor="edit-cust-phone">{t("customers.phoneLabel")}</Label>
                   <Input
                     id="edit-cust-phone"
                     value={editPhone}
@@ -1193,7 +1209,7 @@ export default function CustomersPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="edit-cust-email">{cust.emailLabel}</Label>
+                  <Label htmlFor="edit-cust-email">{t("common.emailOptional")}</Label>
                   <Input
                     id="edit-cust-email"
                     type="email"
@@ -1203,7 +1219,7 @@ export default function CustomersPage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="edit-cust-limit">
-                    {formatMessage(cust.creditLimitLabel, { currency })}
+                    {t("customers.creditLimitLabel", { currency })}
                   </Label>
                   <Input
                     id="edit-cust-limit"
@@ -1213,7 +1229,7 @@ export default function CustomersPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="edit-cust-days">{cust.creditDaysLabel}</Label>
+                  <Label htmlFor="edit-cust-days">{t("customers.creditDaysLabel")}</Label>
                   <Input
                     id="edit-cust-days"
                     type="number"
@@ -1226,7 +1242,7 @@ export default function CustomersPage() {
                   />
                 </div>
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="edit-cust-address">{cust.addressLabel}</Label>
+                  <Label htmlFor="edit-cust-address">{t("common.addressOptional")}</Label>
                   <Input
                     id="edit-cust-address"
                     value={editAddress}

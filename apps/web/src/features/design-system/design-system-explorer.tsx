@@ -194,9 +194,9 @@ export function DesignSystemExplorer() {
     return (
       <div className="space-y-3" data-testid="design-system-page">
         <PageHeader
-          eyebrow={t.domains.admin}
-          title={t.pages.designSystem.title}
-          subtitle={t.pages.designSystem.subtitle}
+          eyebrow={t("domains.admin")}
+          title={t("pages.designSystem.title")}
+          subtitle={t("pages.designSystem.subtitle")}
         />
         <PermissionDeniedAlert permission="settings.read" />
       </div>
@@ -208,14 +208,14 @@ export function DesignSystemExplorer() {
       <PageHeader
         compact
         eyebrow={isMy ? "ဒီဇိုင်းစနစ်" : "Design System"}
-        title={t.pages.designSystem.title}
-        subtitle={t.pages.designSystem.subtitle}
+        title={t("pages.designSystem.title")}
+        subtitle={t("pages.designSystem.subtitle")}
         badge={
           <StatusBadge status="ACTIVE" label={`v${DESIGN_SYSTEM_VERSION} · WCAG AA`} tone="info" />
         }
         actions={
           <Button asChild variant="outline" size="sm">
-            <Link href="/admin/settings">{t.nav.settings}</Link>
+            <Link href="/admin/settings">{t("nav.settings")}</Link>
           </Button>
         }
       />
@@ -1335,7 +1335,7 @@ export function DesignSystemExplorer() {
           </p>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => setModalOpen(false)}>
-              {t.common.close}
+              {t("common.close")}
             </Button>
           </div>
         </div>
@@ -1350,7 +1350,7 @@ export function DesignSystemExplorer() {
         footer={
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => setDrawerOpen(false)}>
-              {t.common.close}
+              {t("common.close")}
             </Button>
           </div>
         }

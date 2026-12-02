@@ -24,7 +24,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { validatePosPinInput } from "@/features/cash/cash-helpers";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDateTime } from "@/lib/date-format";
@@ -40,10 +39,6 @@ export default function MyProfilePage() {
   const { preferences, isSaving: isSavingPreferences, updatePreferences } = usePreferences();
   const { t, locale } = useI18n();
   const { pushToast } = useToast();
-
-  const p = t.profile;
-  const pm = t.modules.profile;
-  const authMod = t.modules.auth;
 
   const [profileDraft, setProfileDraft] = useState<{
     fullName?: string;
@@ -79,7 +74,7 @@ export default function MyProfilePage() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/users/me/profile");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, pm.loadProfileError));
+        throw new Error(extractApiErrorMessage(error, t("profile.loadProfileError")));
       }
       return data;
     },
@@ -96,24 +91,24 @@ export default function MyProfilePage() {
         body: input,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, pm.updateProfileError));
+        throw new Error(extractApiErrorMessage(error, t("profile.updateProfileError")));
       }
       return data;
     },
     onSuccess: (updated) => {
       setProfileError(null);
-      setProfileSuccess(p.profileSavedNotice);
+      setProfileSuccess(t("profile.profileSavedNotice"));
       setProfileDraft({});
       queryClient.setQueryData(["my-user-profile"], updated);
       applyUserProfile({
         fullName: updated.fullName,
         phone: updated.phone ?? null,
       });
-      pushToast({ title: p.profileSavedNotice, variant: "success" });
+      pushToast({ title: t("profile.profileSavedNotice"), variant: "success" });
     },
     onError: (err) => {
       setProfileSuccess(null);
-      setProfileError(err instanceof Error ? err.message : pm.updateProfileError);
+      setProfileError(err instanceof Error ? err.message : t("profile.updateProfileError"));
     },
   });
 
@@ -126,7 +121,7 @@ export default function MyProfilePage() {
         body: input,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, pm.changePasswordError));
+        throw new Error(extractApiErrorMessage(error, t("profile.changePasswordError")));
       }
       return data;
     },
@@ -138,17 +133,21 @@ export default function MyProfilePage() {
       const revokedCount = res.revokedOtherSessionsCount;
       const revokedSummary =
         revokedCount === 0
-          ? pm.revokedSessionsNone
+          ? t("profile.revokedSessionsNone")
           : revokedCount === 1
-            ? pm.revokedSessionsSingular
-            : formatMessage(pm.revokedSessionsPlural, { count: revokedCount });
-      const summary = `${p.passwordChangedBase} ${revokedSummary}`;
+            ? t("profile.revokedSessionsSingular")
+            : t("profile.revokedSessionsPlural", { count: revokedCount });
+      const summary = `${t("profile.passwordChangedBase")} ${revokedSummary}`;
       setPasswordSuccess(summary);
-      pushToast({ title: p.passwordChangedTitle, description: summary, variant: "success" });
+      pushToast({
+        title: t("profile.passwordChangedTitle"),
+        description: summary,
+        variant: "success",
+      });
     },
     onError: (err) => {
       setPasswordSuccess(null);
-      setPasswordError(err instanceof Error ? err.message : pm.unableUpdatePasswordError);
+      setPasswordError(err instanceof Error ? err.message : t("profile.unableUpdatePasswordError"));
     },
   });
 
@@ -158,7 +157,7 @@ export default function MyProfilePage() {
         body: input,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, pm.updatePosPinError));
+        throw new Error(extractApiErrorMessage(error, t("profile.updatePosPinError")));
       }
       return data;
     },
@@ -167,13 +166,13 @@ export default function MyProfilePage() {
       setPosPin("");
       setConfirmPosPin("");
       setPosPinError(null);
-      const msg = `${p.posPinSavedNotice} (${formatDisplayDateTime(res.pinSetAt, locale)})`;
+      const msg = `${t("profile.posPinSavedNotice")} (${formatDisplayDateTime(res.pinSetAt, locale)})`;
       setPosPinSuccess(msg);
-      pushToast({ title: p.posPinSavedNotice, variant: "success" });
+      pushToast({ title: t("profile.posPinSavedNotice"), variant: "success" });
     },
     onError: (err) => {
       setPosPinSuccess(null);
-      setPosPinError(err instanceof Error ? err.message : pm.unableUpdatePosPinError);
+      setPosPinError(err instanceof Error ? err.message : t("errors.unableUpdatePosPin"));
     },
   });
 
@@ -182,15 +181,15 @@ export default function MyProfilePage() {
     setPosPinError(null);
     setPosPinSuccess(null);
     if (!pinCurrentPassword) {
-      setPosPinError(p.currentPasswordRequiredError);
+      setPosPinError(t("profile.currentPasswordRequiredError"));
       return;
     }
     if (!validatePosPinInput(posPin)) {
-      setPosPinError(p.posPinInvalidError);
+      setPosPinError(t("profile.posPinInvalidError"));
       return;
     }
     if (posPin !== confirmPosPin) {
-      setPosPinError(p.posPinMismatchError);
+      setPosPinError(t("profile.posPinMismatchError"));
       return;
     }
     savePosPinMutation.mutate({ currentPassword: pinCurrentPassword, pin: posPin });
@@ -202,7 +201,7 @@ export default function MyProfilePage() {
     setProfileSuccess(null);
     const trimmedName = fullNameValue.trim();
     if (!trimmedName) {
-      setProfileError(p.fullNameRequiredError);
+      setProfileError(t("profile.fullNameRequiredError"));
       fullNameRef.current?.focus();
       return;
     }
@@ -218,17 +217,17 @@ export default function MyProfilePage() {
     setPasswordSuccess(null);
 
     if (!currentPassword) {
-      setPasswordError(p.currentPasswordRequiredError);
+      setPasswordError(t("profile.currentPasswordRequiredError"));
       currentPwdRef.current?.focus();
       return;
     }
     if (newPassword.length < 10) {
-      setPasswordError(p.passwordTooShortError);
+      setPasswordError(t("errors.passwordTooShort"));
       newPwdRef.current?.focus();
       return;
     }
     if (newPassword !== confirmNewPassword) {
-      setPasswordError(p.passwordMismatchError);
+      setPasswordError(t("profile.passwordMismatchError"));
       confirmPwdRef.current?.focus();
       return;
     }
@@ -241,22 +240,24 @@ export default function MyProfilePage() {
 
   const activeTenant = session?.tenant;
   const activeMembership = session?.memberships.find((m) => m.tenantId === activeTenant?.id);
-  const roleDisplay = activeMembership?.isOwner ? p.ownerRoleLabel : p.staffRoleLabel;
+  const roleDisplay = activeMembership?.isOwner
+    ? t("profile.ownerRoleLabel")
+    : t("profile.staffRoleLabel");
   const { initials: userInitials, isMyanmar: isMyanmarInitials } = getUserInitials(
     fullNameValue,
     serverProfile?.email ?? session?.user.email,
   );
   const passwordChecks = [
-    { key: "length", met: newPassword.length >= 10, label: pm.checkMinLength },
+    { key: "length", met: newPassword.length >= 10, label: t("profile.checkMinLength") },
     {
       key: "mixed",
       met: /[a-z]/.test(newPassword) && /[A-Z]/.test(newPassword),
-      label: pm.checkMixedCase,
+      label: t("profile.checkMixedCase"),
     },
     {
       key: "special",
       met: /[\d\W_]/.test(newPassword),
-      label: pm.checkSpecialOrDigit,
+      label: t("profile.checkSpecialOrDigit"),
     },
   ] as const;
 
@@ -265,8 +266,8 @@ export default function MyProfilePage() {
     readonly label: string;
     readonly icon: typeof PanelLeft;
   }> = [
-    { value: "DRAWER", label: t.shell.layoutOptions.DRAWER, icon: PanelLeft },
-    { value: "TOP_MENU", label: t.shell.layoutOptions.TOP_MENU, icon: Columns2 },
+    { value: "DRAWER", label: t("shell.layoutOptions.DRAWER"), icon: PanelLeft },
+    { value: "TOP_MENU", label: t("shell.layoutOptions.TOP_MENU"), icon: Columns2 },
   ];
 
   const themeOptions: ReadonlyArray<{
@@ -274,18 +275,18 @@ export default function MyProfilePage() {
     readonly label: string;
     readonly icon: typeof Sun;
   }> = [
-    { value: "LIGHT", label: t.shell.themeOptions.LIGHT, icon: Sun },
-    { value: "DARK", label: t.shell.themeOptions.DARK, icon: Moon },
-    { value: "SYSTEM", label: t.shell.themeOptions.SYSTEM, icon: Monitor },
+    { value: "LIGHT", label: t("shell.themeOptions.LIGHT"), icon: Sun },
+    { value: "DARK", label: t("shell.themeOptions.DARK"), icon: Moon },
+    { value: "SYSTEM", label: t("shell.themeOptions.SYSTEM"), icon: Monitor },
   ];
 
   return (
     <div className="space-y-2.5">
       <PageHeader
         compact
-        eyebrow={t.domains.admin}
-        title={t.pages.profile.title}
-        subtitle={t.pages.profile.subtitle}
+        eyebrow={t("domains.admin")}
+        title={t("pages.profile.title")}
+        subtitle={t("pages.profile.subtitle")}
       />
 
       <Card>
@@ -306,7 +307,7 @@ export default function MyProfilePage() {
                 {fullNameValue || session?.user.email || "-"}
               </p>
               <p className="truncate font-mono text-xs text-[var(--text-muted)]">
-                <span className="sr-only">{p.emailLabel}: </span>
+                <span className="sr-only">{t("profile.emailLabel")}: </span>
                 {serverProfile?.email ?? session?.user.email ?? "-"}
               </p>
             </div>
@@ -315,12 +316,12 @@ export default function MyProfilePage() {
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-transparent bg-[var(--bg-surface-muted)] px-2.5 py-1 font-semibold whitespace-nowrap text-[var(--text-secondary)]">
               <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-              <span className="sr-only">{p.roleLabel}: </span>
+              <span className="sr-only">{t("profile.roleLabel")}: </span>
               <span>{roleDisplay}</span>
             </span>
             <span className="erp-surface-subtle inline-flex max-w-full items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-1 font-medium text-[var(--text-primary)]">
               <Store className="size-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
-              <span className="sr-only">{p.workspaceLabel}: </span>
+              <span className="sr-only">{t("profile.workspaceLabel")}: </span>
               <span className="truncate">{activeTenant?.name ?? "-"}</span>
             </span>
           </div>
@@ -333,28 +334,28 @@ export default function MyProfilePage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <UserCircle className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
-              <span>{p.personalCardTitle}</span>
+              <span>{t("profile.personalCardTitle")}</span>
             </CardTitle>
-            <CardDescription>{p.personalCardDesc}</CardDescription>
+            <CardDescription>{t("profile.personalCardDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {userProfileQuery.isError ? (
               <Alert variant="destructive" role="alert">
-                <AlertTitle>{pm.profileErrorTitle}</AlertTitle>
+                <AlertTitle>{t("profile.profileErrorTitle")}</AlertTitle>
                 <AlertDescription>{userProfileQuery.error.message}</AlertDescription>
               </Alert>
             ) : null}
 
             {profileError ? (
               <Alert variant="destructive" role="alert">
-                <AlertTitle>{pm.errorTitle}</AlertTitle>
+                <AlertTitle>{t("errors.title")}</AlertTitle>
                 <AlertDescription>{profileError}</AlertDescription>
               </Alert>
             ) : null}
 
             {profileSuccess ? (
               <Alert role="status" aria-live="polite">
-                <AlertTitle>{t.common.active}</AlertTitle>
+                <AlertTitle>{t("status.ACTIVE")}</AlertTitle>
                 <AlertDescription>{profileSuccess}</AlertDescription>
               </Alert>
             ) : null}
@@ -366,7 +367,7 @@ export default function MyProfilePage() {
               className="space-y-4"
             >
               <div className="space-y-1.5">
-                <Label htmlFor="profile-full-name">{p.fullNameLabel}</Label>
+                <Label htmlFor="profile-full-name">{t("profile.fullNameLabel")}</Label>
                 <Input
                   ref={fullNameRef}
                   id="profile-full-name"
@@ -384,14 +385,14 @@ export default function MyProfilePage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="profile-phone">{p.phoneLabel}</Label>
+                <Label htmlFor="profile-phone">{t("profile.phoneLabel")}</Label>
                 <Input
                   id="profile-phone"
                   name="phone"
                   type="tel"
                   autoComplete="tel"
                   maxLength={40}
-                  placeholder={pm.phonePlaceholder}
+                  placeholder={t("profile.phonePlaceholder")}
                   value={phoneValue}
                   onChange={(e) => {
                     setProfileError(null);
@@ -406,7 +407,9 @@ export default function MyProfilePage() {
                 className="erp-touch-primary"
                 disabled={updateProfileMutation.isPending}
               >
-                {updateProfileMutation.isPending ? p.savingProfile : p.saveProfileButton}
+                {updateProfileMutation.isPending
+                  ? t("profile.savingProfile")
+                  : t("profile.saveProfileButton")}
               </Button>
             </form>
           </CardContent>
@@ -417,21 +420,21 @@ export default function MyProfilePage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <KeyRound className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
-              <span>{p.securityCardTitle}</span>
+              <span>{t("profile.securityCardTitle")}</span>
             </CardTitle>
-            <CardDescription>{p.securityCardDesc}</CardDescription>
+            <CardDescription>{t("profile.securityCardDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {passwordError ? (
               <Alert variant="destructive" role="alert">
-                <AlertTitle>{pm.errorTitle}</AlertTitle>
+                <AlertTitle>{t("errors.title")}</AlertTitle>
                 <AlertDescription>{passwordError}</AlertDescription>
               </Alert>
             ) : null}
 
             {passwordSuccess ? (
               <Alert role="status" aria-live="polite" data-testid="password-changed-status">
-                <AlertTitle>{p.passwordChangedTitle}</AlertTitle>
+                <AlertTitle>{t("profile.passwordChangedTitle")}</AlertTitle>
                 <AlertDescription>{passwordSuccess}</AlertDescription>
               </Alert>
             ) : null}
@@ -443,7 +446,7 @@ export default function MyProfilePage() {
               className="space-y-4"
             >
               <div className="space-y-1.5">
-                <Label htmlFor="current-password">{p.currentPasswordLabel}</Label>
+                <Label htmlFor="current-password">{t("profile.currentPasswordLabel")}</Label>
                 <div className="relative">
                   <Input
                     ref={currentPwdRef}
@@ -466,7 +469,9 @@ export default function MyProfilePage() {
                     size="sm"
                     className="absolute top-1/2 right-1.5 size-8 -translate-y-1/2 rounded-[var(--radius-circle)] p-0 text-[var(--text-secondary)]"
                     aria-pressed={showCurrentPassword}
-                    aria-label={showCurrentPassword ? t.auth.hidePassword : t.auth.showPassword}
+                    aria-label={
+                      showCurrentPassword ? t("auth.hidePassword") : t("auth.showPassword")
+                    }
                     onClick={() => setShowCurrentPassword((prev) => !prev)}
                   >
                     {showCurrentPassword ? (
@@ -480,7 +485,7 @@ export default function MyProfilePage() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="new-password">{p.newPasswordLabel}</Label>
+                  <Label htmlFor="new-password">{t("profile.newPasswordLabel")}</Label>
                   <div className="relative">
                     <Input
                       ref={newPwdRef}
@@ -505,7 +510,7 @@ export default function MyProfilePage() {
                       size="sm"
                       className="absolute top-1/2 right-1.5 size-8 -translate-y-1/2 rounded-[var(--radius-circle)] p-0 text-[var(--text-secondary)]"
                       aria-pressed={showNewPassword}
-                      aria-label={showNewPassword ? t.auth.hidePassword : t.auth.showPassword}
+                      aria-label={showNewPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                       onClick={() => setShowNewPassword((prev) => !prev)}
                     >
                       {showNewPassword ? (
@@ -516,7 +521,7 @@ export default function MyProfilePage() {
                     </Button>
                   </div>
                   <p id="new-password-hint" className="text-xs text-[var(--text-muted)]">
-                    {p.passwordRuleHint}
+                    {t("errors.passwordTooShort")}
                   </p>
                   {newPassword.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5 pt-0.5">
@@ -538,7 +543,7 @@ export default function MyProfilePage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="confirm-new-password">{p.confirmPasswordLabel}</Label>
+                  <Label htmlFor="confirm-new-password">{t("profile.confirmPasswordLabel")}</Label>
                   <div className="relative">
                     <Input
                       ref={confirmPwdRef}
@@ -562,7 +567,9 @@ export default function MyProfilePage() {
                       size="sm"
                       className="absolute top-1/2 right-1.5 size-8 -translate-y-1/2 rounded-[var(--radius-circle)] p-0 text-[var(--text-secondary)]"
                       aria-pressed={showConfirmPassword}
-                      aria-label={showConfirmPassword ? t.auth.hidePassword : t.auth.showPassword}
+                      aria-label={
+                        showConfirmPassword ? t("auth.hidePassword") : t("auth.showPassword")
+                      }
                       onClick={() => setShowConfirmPassword((prev) => !prev)}
                     >
                       {showConfirmPassword ? (
@@ -581,8 +588,8 @@ export default function MyProfilePage() {
                       }
                     >
                       {confirmNewPassword === newPassword
-                        ? pm.passwordsMatch
-                        : pm.passwordsDoNotMatch}
+                        ? t("profile.passwordsMatch")
+                        : t("profile.passwordsDoNotMatch")}
                     </p>
                   ) : null}
                 </div>
@@ -594,7 +601,9 @@ export default function MyProfilePage() {
                 className="erp-touch-primary"
                 disabled={changePasswordMutation.isPending}
               >
-                {changePasswordMutation.isPending ? p.changingPassword : p.changePasswordButton}
+                {changePasswordMutation.isPending
+                  ? t("profile.changingPassword")
+                  : t("profile.changePasswordButton")}
               </Button>
             </form>
           </CardContent>
@@ -606,35 +615,37 @@ export default function MyProfilePage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <ShieldCheck className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
-            <span>{p.posPinCardTitle}</span>
+            <span>{t("profile.posPinCardTitle")}</span>
           </CardTitle>
-          <CardDescription>{p.posPinCardDesc}</CardDescription>
+          <CardDescription>{t("profile.posPinCardDesc")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {isPosPinSession(session) ? (
             <Alert>
-              <AlertTitle>{t.counter.posPinBadge}</AlertTitle>
-              <AlertDescription>{p.posPinRequiresPasswordNotice}</AlertDescription>
+              <AlertTitle>{t("status.POS_PIN")}</AlertTitle>
+              <AlertDescription>{t("profile.posPinRequiresPasswordNotice")}</AlertDescription>
             </Alert>
           ) : (
             <>
               {posPinError ? (
                 <Alert variant="destructive" role="alert">
-                  <AlertTitle>{pm.errorTitle}</AlertTitle>
+                  <AlertTitle>{t("errors.title")}</AlertTitle>
                   <AlertDescription>{posPinError}</AlertDescription>
                 </Alert>
               ) : null}
 
               {posPinSuccess ? (
                 <Alert role="status" aria-live="polite" data-testid="pos-pin-saved-status">
-                  <AlertTitle>{p.posPinSavedNotice}</AlertTitle>
+                  <AlertTitle>{t("profile.posPinSavedNotice")}</AlertTitle>
                   <AlertDescription>{posPinSuccess}</AlertDescription>
                 </Alert>
               ) : null}
 
               <form onSubmit={handlePosPinSubmit} noValidate className="grid gap-4 sm:grid-cols-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="pos-pin-current-password">{p.currentPasswordLabel}</Label>
+                  <Label htmlFor="pos-pin-current-password">
+                    {t("profile.currentPasswordLabel")}
+                  </Label>
                   <Input
                     id="pos-pin-current-password"
                     type="password"
@@ -649,7 +660,7 @@ export default function MyProfilePage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="pos-pin-new">{p.posPinLabel}</Label>
+                  <Label htmlFor="pos-pin-new">{t("profile.posPinLabel")}</Label>
                   <div className="relative">
                     <Input
                       id="pos-pin-new"
@@ -658,7 +669,7 @@ export default function MyProfilePage() {
                       autoComplete="off"
                       minLength={4}
                       maxLength={8}
-                      placeholder={pm.posPinPlaceholder}
+                      placeholder={t("common.pinPlaceholder")}
                       value={posPin}
                       onChange={(event) => {
                         setPosPinError(null);
@@ -673,7 +684,7 @@ export default function MyProfilePage() {
                       size="sm"
                       className="absolute top-1/2 right-1.5 size-8 -translate-y-1/2 rounded-[var(--radius-circle)] p-0 text-[var(--text-secondary)]"
                       aria-pressed={showPosPin}
-                      aria-label={showPosPin ? t.auth.hidePassword : t.auth.showPassword}
+                      aria-label={showPosPin ? t("auth.hidePassword") : t("auth.showPassword")}
                       onClick={() => setShowPosPin((prev) => !prev)}
                     >
                       {showPosPin ? (
@@ -686,7 +697,7 @@ export default function MyProfilePage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="pos-pin-confirm">{p.posPinConfirmLabel}</Label>
+                  <Label htmlFor="pos-pin-confirm">{t("profile.posPinConfirmLabel")}</Label>
                   <Input
                     id="pos-pin-confirm"
                     type={showPosPin ? "text" : "password"}
@@ -694,7 +705,7 @@ export default function MyProfilePage() {
                     autoComplete="off"
                     minLength={4}
                     maxLength={8}
-                    placeholder={pm.posPinConfirmPlaceholder}
+                    placeholder={t("profile.posPinConfirmPlaceholder")}
                     value={confirmPosPin}
                     onChange={(event) => {
                       setPosPinError(null);
@@ -706,14 +717,16 @@ export default function MyProfilePage() {
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-3">
-                  <p className="text-xs text-[var(--text-muted)]">{p.posPinHint}</p>
+                  <p className="text-xs text-[var(--text-muted)]">{t("profile.posPinHint")}</p>
                   <Button
                     type="submit"
                     data-testid="save-pos-pin-button"
                     className="erp-touch-primary"
                     disabled={savePosPinMutation.isPending}
                   >
-                    {savePosPinMutation.isPending ? p.posPinSaving : p.posPinSaveButton}
+                    {savePosPinMutation.isPending
+                      ? t("profile.posPinSaving")
+                      : t("profile.posPinSaveButton")}
                   </Button>
                 </div>
               </form>
@@ -726,19 +739,19 @@ export default function MyProfilePage() {
       <Card data-testid="profile-quick-preferences">
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <CardTitle className="text-base">{p.quickPreferencesTitle}</CardTitle>
-            <CardDescription>{p.quickPreferencesDesc}</CardDescription>
+            <CardTitle className="text-base">{t("profile.quickPreferencesTitle")}</CardTitle>
+            <CardDescription>{t("profile.quickPreferencesDesc")}</CardDescription>
           </div>
           <span className="erp-surface-subtle inline-flex items-center self-start rounded-[var(--radius-pill)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
-            {isSavingPreferences ? t.settings.savingPreferences : t.settings.preferencesSaved}
+            {isSavingPreferences ? t("settings.savingPreferences") : t("settings.preferencesSaved")}
           </span>
         </CardHeader>
         <CardContent className="divide-y divide-[var(--border-subtle)]">
           <div className="flex flex-col gap-2 py-2.5 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-[13px] font-medium text-[var(--text-primary)]">
-              {t.settings.navigationLayoutLabel}
+              {t("settings.navigationLayoutLabel")}
             </span>
-            <div className="erp-segmented" role="group" aria-label={t.shell.layoutLabel}>
+            <div className="erp-segmented" role="group" aria-label={t("shell.layoutLabel")}>
               {layoutOptions.map((opt) => {
                 const Icon = opt.icon;
                 const active = preferences.navigationLayout === opt.value;
@@ -765,9 +778,9 @@ export default function MyProfilePage() {
 
           <div className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-[13px] font-medium text-[var(--text-primary)]">
-              {t.settings.themeModeLabel}
+              {t("settings.themeModeLabel")}
             </span>
-            <div className="erp-segmented" role="group" aria-label={t.shell.themeLabel}>
+            <div className="erp-segmented" role="group" aria-label={t("shell.themeLabel")}>
               {themeOptions.map((opt) => {
                 const Icon = opt.icon;
                 const active = preferences.themeMode === opt.value;
@@ -794,9 +807,9 @@ export default function MyProfilePage() {
 
           <div className="flex flex-col gap-2 py-2.5 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-[13px] font-medium text-[var(--text-primary)]">
-              {t.settings.languageLabel}
+              {t("settings.languageLabel")}
             </span>
-            <div className="erp-segmented" role="group" aria-label={t.shell.localeLabel}>
+            <div className="erp-segmented" role="group" aria-label={t("shell.localeLabel")}>
               <button
                 type="button"
                 data-testid="profile-locale-option-EN"
@@ -805,7 +818,7 @@ export default function MyProfilePage() {
                 onClick={() => void updatePreferences({ locale: "EN" })}
                 className="inline-flex min-h-8 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-3 py-1 text-xs font-medium transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
               >
-                {authMod.localeOptionEn}
+                {t("auth.localeOptionEn")}
               </button>
               <button
                 type="button"
@@ -815,7 +828,7 @@ export default function MyProfilePage() {
                 onClick={() => void updatePreferences({ locale: "MY" })}
                 className="font-myanmar inline-flex min-h-8 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-3 py-1 text-xs font-medium transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
               >
-                {authMod.localeOptionMy}
+                {t("auth.localeOptionMy")}
               </button>
             </div>
           </div>

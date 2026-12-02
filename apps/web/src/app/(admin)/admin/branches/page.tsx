@@ -26,7 +26,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { BRANCH_QUERY_KEYS, invalidateAllBranchQueries } from "@/lib/query-keys";
@@ -40,7 +39,6 @@ export default function AdminBranchesPage() {
   const queryClient = useQueryClient();
   const { hasPermission } = useAuth();
   const { t, formatBilingualName } = useI18n();
-  const br = t.modules.branches;
   const { pushToast } = useToast();
 
   const canRead = hasPermission("branches.read");
@@ -86,7 +84,7 @@ export default function AdminBranchesPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, br.loadError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadBranches")));
       }
       return data;
     },
@@ -106,7 +104,7 @@ export default function AdminBranchesPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, br.createError));
+        throw new Error(extractApiErrorMessage(error, t("branches.createError")));
       }
       return data;
     },
@@ -119,7 +117,7 @@ export default function AdminBranchesPage() {
       setCreateIsDefault(false);
       setFormError(null);
       setCreateDrawerOpen(false);
-      const message = formatMessage(br.createdToast, {
+      const message = t("branches.createdToast", {
         code: created.code,
         name: created.name,
       });
@@ -129,7 +127,7 @@ export default function AdminBranchesPage() {
     },
     onError: (err) => {
       setFormSuccess(null);
-      setFormError(err instanceof Error ? err.message : br.createError);
+      setFormError(err instanceof Error ? err.message : t("branches.createError"));
     },
   });
 
@@ -137,7 +135,7 @@ export default function AdminBranchesPage() {
     mutationFn: async () => {
       const target = (branchesQuery.data?.data ?? []).find((b) => b.id === editingBranchId) ?? null;
       if (!target) {
-        throw new Error(br.noBranchSelected);
+        throw new Error(t("branches.noBranchSelected"));
       }
       const { data, error } = await apiClient.PATCH("/api/v1/branches/{id}", {
         params: { path: { id: target.id } },
@@ -150,14 +148,14 @@ export default function AdminBranchesPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, br.updateError));
+        throw new Error(extractApiErrorMessage(error, t("branches.updateError")));
       }
       return data;
     },
     onSuccess: (updated) => {
       setEditingBranchId(null);
       setFormError(null);
-      const message = formatMessage(br.updatedToast, {
+      const message = t("branches.updatedToast", {
         code: updated.code,
         name: updated.name,
       });
@@ -167,7 +165,7 @@ export default function AdminBranchesPage() {
     },
     onError: (err) => {
       setFormSuccess(null);
-      setFormError(err instanceof Error ? err.message : br.updateError);
+      setFormError(err instanceof Error ? err.message : t("branches.updateError"));
     },
   });
 
@@ -178,13 +176,13 @@ export default function AdminBranchesPage() {
         body: { isDefault: true },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, br.assignDefaultError));
+        throw new Error(extractApiErrorMessage(error, t("branches.assignDefaultError")));
       }
       return data;
     },
     onSuccess: (updated) => {
       setFormError(null);
-      const message = formatMessage(br.assignedDefaultToast, {
+      const message = t("branches.assignedDefaultToast", {
         code: updated.code,
         name: updated.name,
       });
@@ -194,7 +192,7 @@ export default function AdminBranchesPage() {
     },
     onError: (err) => {
       setFormSuccess(null);
-      setFormError(err instanceof Error ? err.message : br.assignDefaultError);
+      setFormError(err instanceof Error ? err.message : t("branches.assignDefaultError"));
     },
   });
 
@@ -207,7 +205,10 @@ export default function AdminBranchesPage() {
       });
       if (error || !data) {
         throw new Error(
-          extractApiErrorMessage(error, nextActive ? br.activateError : br.deactivateError),
+          extractApiErrorMessage(
+            error,
+            nextActive ? t("branches.activateError") : t("branches.deactivateError"),
+          ),
         );
       }
       return data;
@@ -216,16 +217,19 @@ export default function AdminBranchesPage() {
       setDeleteTarget(null);
       setDeleteError(null);
       setFormError(null);
-      const message = formatMessage(updated.isActive ? br.activatedToast : br.deactivatedToast, {
-        code: updated.code,
-        name: updated.name,
-      });
+      const message = t(
+        updated.isActive ? "branches.activatedToast" : "branches.deactivatedToast",
+        {
+          code: updated.code,
+          name: updated.name,
+        },
+      );
       setFormSuccess(message);
       pushToast({ title: message, variant: "success" });
       void invalidateAllBranchQueries(queryClient);
     },
     onError: (err) => {
-      const message = err instanceof Error ? err.message : br.statusUpdateError;
+      const message = err instanceof Error ? err.message : t("branches.statusUpdateError");
       if (deleteTarget) {
         setDeleteError(message);
       } else {
@@ -241,7 +245,7 @@ export default function AdminBranchesPage() {
         params: { path: { id: branch.id } },
       });
       if (error) {
-        throw new Error(extractApiErrorMessage(error, br.deleteError));
+        throw new Error(extractApiErrorMessage(error, t("branches.deleteError")));
       }
       return branch;
     },
@@ -250,7 +254,7 @@ export default function AdminBranchesPage() {
       setDeleteError(null);
       setEditingBranchId((prev) => (prev === deleted.id ? null : prev));
       setFormError(null);
-      const message = formatMessage(br.deletedToast, {
+      const message = t("branches.deletedToast", {
         code: deleted.code,
         name: deleted.name,
       });
@@ -259,7 +263,7 @@ export default function AdminBranchesPage() {
       void invalidateAllBranchQueries(queryClient);
     },
     onError: (err) => {
-      setDeleteError(err instanceof Error ? err.message : br.deleteError);
+      setDeleteError(err instanceof Error ? err.message : t("branches.deleteError"));
     },
   });
 
@@ -268,7 +272,7 @@ export default function AdminBranchesPage() {
     setFormError(null);
     setFormSuccess(null);
     if (!code.trim() || !name.trim()) {
-      setFormError(br.codeNameRequired);
+      setFormError(t("branches.codeNameRequired"));
       return;
     }
     createMutation.mutate();
@@ -290,7 +294,7 @@ export default function AdminBranchesPage() {
     setFormError(null);
     setFormSuccess(null);
     if (!editName.trim()) {
-      setFormError(br.nameRequired);
+      setFormError(t("branches.nameRequired"));
       return;
     }
     editMutation.mutate();
@@ -328,9 +332,9 @@ export default function AdminBranchesPage() {
     <div className="space-y-2.5">
       <PageHeader
         compact
-        eyebrow={t.domains.admin}
-        title={t.pages.branches.title}
-        subtitle={t.pages.branches.subtitle}
+        eyebrow={t("domains.admin")}
+        title={t("pages.branches.title")}
+        subtitle={t("pages.branches.subtitle")}
         actions={
           canWrite ? (
             <Button
@@ -341,7 +345,7 @@ export default function AdminBranchesPage() {
               className="gap-1.5"
             >
               <Plus className="size-4" aria-hidden="true" />
-              <span>{t.actions.newBranch}</span>
+              <span>{t("actions.newBranch")}</span>
             </Button>
           ) : null
         }
@@ -349,35 +353,35 @@ export default function AdminBranchesPage() {
 
       {formError ? (
         <Alert variant="destructive">
-          <AlertTitle>{br.errorTitle}</AlertTitle>
+          <AlertTitle>{t("branches.errorTitle")}</AlertTitle>
           <AlertDescription>{formError}</AlertDescription>
         </Alert>
       ) : null}
 
       {formSuccess ? (
         <Alert>
-          <AlertTitle>{br.successTitle}</AlertTitle>
+          <AlertTitle>{t("branches.successTitle")}</AlertTitle>
           <AlertDescription>{formSuccess}</AlertDescription>
         </Alert>
       ) : null}
 
       <MetricStrip
-        ariaLabel={br.metricStripAria}
+        ariaLabel={t("branches.metricStripAria")}
         items={[
           {
             id: "branches-total",
-            label: br.metricTotalLabel,
+            label: t("branches.metricTotalLabel"),
             value: totalCount,
-            detail: br.metricTotalDetail,
+            detail: t("branches.metricTotalDetail"),
             icon: <Building2 className="size-4" />,
             active: statusFilter === "",
             onClick: () => setStatusFilter(""),
           },
           {
             id: "branches-active",
-            label: br.metricActiveLabel,
+            label: t("branches.metricActiveLabel"),
             value: activeCount,
-            detail: br.metricActiveDetail,
+            detail: t("branches.metricActiveDetail"),
             tone: "success",
             icon: <CheckCircle2 className="size-4" />,
             active: statusFilter === "active",
@@ -385,9 +389,9 @@ export default function AdminBranchesPage() {
           },
           {
             id: "branches-inactive",
-            label: t.common.inactive,
+            label: t("status.INACTIVE"),
             value: inactiveCount,
-            detail: br.metricInactiveDetail,
+            detail: t("branches.metricInactiveDetail"),
             tone: inactiveCount > 0 ? "warning" : "neutral",
             icon: <PowerOff className="size-4" />,
             active: statusFilter === "inactive",
@@ -395,11 +399,11 @@ export default function AdminBranchesPage() {
           },
           {
             id: "branches-default",
-            label: br.metricDefaultLabel,
+            label: t("branches.metricDefaultLabel"),
             value: defaultBranch?.code ?? "—",
             detail: defaultBranch
               ? formatBilingualName(defaultBranch.name, defaultBranch.nameSecondary).primary
-              : br.noneAssigned,
+              : t("branches.noneAssigned"),
             tone: "accent",
             icon: <MapPin className="size-4" />,
           },
@@ -413,16 +417,18 @@ export default function AdminBranchesPage() {
               id="branches-heading"
               className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
             >
-              {formatMessage(br.directoryHeading, { count: totalCount })}
+              {t("branches.directoryHeading", { count: totalCount })}
             </h2>
-            <p className="text-xs text-[var(--text-secondary)]">{br.directorySubheading}</p>
+            <p className="text-xs text-[var(--text-secondary)]">
+              {t("branches.directorySubheading")}
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
-                { value: "", label: br.filterAll },
-                { value: "active", label: br.filterActive },
-                { value: "inactive", label: br.filterInactive },
+                { value: "", label: t("filters.allStatuses") },
+                { value: "active", label: t("branches.filterActive") },
+                { value: "inactive", label: t("branches.filterInactive") },
               ] as const
             ).map((opt) => (
               <button
@@ -442,29 +448,29 @@ export default function AdminBranchesPage() {
           embedded
           searchValue={searchTerm}
           onSearchChange={setSearchTerm}
-          searchPlaceholder={br.searchPlaceholder}
-          searchLabel={br.searchLabel}
-          summaryText={formatMessage(br.summaryCount, { count: totalCount })}
+          searchPlaceholder={t("branches.searchPlaceholder")}
+          searchLabel={t("branches.searchLabel")}
+          summaryText={t("branches.summaryCount", { count: totalCount })}
         />
 
         <CardContent className="p-0">
           {branchesQuery.isLoading ? (
             <div className="p-4">
-              <TableSkeleton rows={4} columns={canWrite ? 7 : 6} label={t.actions.loading} />
+              <TableSkeleton rows={4} columns={canWrite ? 7 : 6} label={t("actions.loading")} />
             </div>
           ) : branchesQuery.error ? (
             <div className="p-4">
               <Alert variant="destructive">
-                <AlertTitle>{br.loadErrorTitle}</AlertTitle>
+                <AlertTitle>{t("branches.loadErrorTitle")}</AlertTitle>
                 <AlertDescription>{branchesQuery.error.message}</AlertDescription>
               </Alert>
             </div>
           ) : branches.length === 0 ? (
             <div className="p-4">
               <EmptyState
-                title={t.emptyStates.noRecords}
-                description={t.emptyStates.tryDifferentFilter}
-                actionLabel={canWrite ? t.actions.newBranch : undefined}
+                title={t("emptyStates.noRecords")}
+                description={t("emptyStates.tryDifferentFilter")}
+                actionLabel={canWrite ? t("actions.newBranch") : undefined}
                 onAction={canWrite ? () => setCreateDrawerOpen(true) : undefined}
               />
             </div>
@@ -473,13 +479,13 @@ export default function AdminBranchesPage() {
               <table className="responsive-table">
                 <thead>
                   <tr>
-                    <th>{t.table.code}</th>
-                    <th className="min-w-[140px]">{t.table.name}</th>
-                    <th>{t.table.phone}</th>
-                    <th className="min-w-[140px]">{br.colAddress}</th>
-                    <th>{br.colDefault}</th>
-                    <th>{t.table.status}</th>
-                    <th className="w-8" aria-label={t.actions.viewDetails} />
+                    <th>{t("table.code")}</th>
+                    <th className="min-w-[140px]">{t("table.name")}</th>
+                    <th>{t("table.phone")}</th>
+                    <th className="min-w-[140px]">{t("branches.colAddress")}</th>
+                    <th>{t("common.default")}</th>
+                    <th>{t("table.status")}</th>
+                    <th className="w-8" aria-label={t("actions.viewDetails")} />
                   </tr>
                 </thead>
                 <tbody>
@@ -497,12 +503,16 @@ export default function AdminBranchesPage() {
                         }}
                       >
                         <td
-                          data-label={t.table.code}
+                          data-label={t("table.code")}
                           className="font-mono text-xs font-semibold whitespace-nowrap"
                         >
                           {branch.code}
                         </td>
-                        <td data-label={t.table.name} data-stack-primary className="min-w-[140px]">
+                        <td
+                          data-label={t("table.name")}
+                          data-stack-primary
+                          className="min-w-[140px]"
+                        >
                           <div className="min-w-0">
                             <div
                               className="erp-cell-clamp font-medium text-[var(--text-primary)]"
@@ -521,36 +531,38 @@ export default function AdminBranchesPage() {
                           </div>
                         </td>
                         <td
-                          data-label={t.table.phone}
+                          data-label={t("table.phone")}
                           className="font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                         >
                           {branch.phone ?? "—"}
                         </td>
                         <td
-                          data-label={br.colAddress}
+                          data-label={t("branches.colAddress")}
                           className="min-w-[140px] max-w-[240px] text-xs text-[var(--text-secondary)]"
                         >
                           <span className="erp-cell-clamp" title={branch.address ?? undefined}>
                             {branch.address ?? "—"}
                           </span>
                         </td>
-                        <td data-label={br.colDefault}>
+                        <td data-label={t("common.default")}>
                           {branch.isDefault ? (
-                            <StatusBadge status="ACTIVE" label={br.defaultBadge} />
+                            <StatusBadge status="ACTIVE" label={t("common.default")} />
                           ) : (
-                            <span className="text-xs text-[var(--text-muted)]">{br.noLabel}</span>
+                            <span className="text-xs text-[var(--text-muted)]">
+                              {t("common.no")}
+                            </span>
                           )}
                         </td>
-                        <td data-label={t.table.status}>
+                        <td data-label={t("table.status")}>
                           <StatusBadge
                             status={branch.isActive ? "ACTIVE" : "INACTIVE"}
-                            label={branch.isActive ? t.common.active : t.common.inactive}
+                            label={branch.isActive ? t("status.ACTIVE") : t("status.INACTIVE")}
                           />
                         </td>
                         <RowChevronCell
-                          label={`${t.actions.viewDetails}: ${branch.code}`}
+                          label={`${t("actions.viewDetails")}: ${branch.code}`}
                           onOpen={() => openEditDrawer(branch)}
-                          dataLabel={t.actions.viewDetails}
+                          dataLabel={t("actions.viewDetails")}
                         />
                       </tr>
                     );
@@ -565,23 +577,23 @@ export default function AdminBranchesPage() {
       <SlideOverDrawer
         open={createDrawerOpen}
         onClose={() => setCreateDrawerOpen(false)}
-        title={br.addDrawerTitle}
-        description={br.addDrawerDesc}
+        title={t("branches.addDrawerTitle")}
+        description={t("branches.addDrawerDesc")}
         testId="branches-create-drawer"
         footer={
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setCreateDrawerOpen(false)}>
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button type="submit" form="branches-create-form" disabled={createMutation.isPending}>
-              {createMutation.isPending ? br.creatingButton : br.createButton}
+              {createMutation.isPending ? t("actions.creating") : t("branches.createButton")}
             </Button>
           </div>
         }
       >
         <form id="branches-create-form" onSubmit={handleCreateSubmit} className="space-y-3">
           <div className="space-y-1.5">
-            <Label htmlFor="branch-code">{t.table.code}</Label>
+            <Label htmlFor="branch-code">{t("table.code")}</Label>
             <Input
               id="branch-code"
               placeholder="NORTH"
@@ -592,10 +604,10 @@ export default function AdminBranchesPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="branch-name">{br.branchNameLabel}</Label>
+            <Label htmlFor="branch-name">{t("branches.branchNameLabel")}</Label>
             <Input
               id="branch-name"
-              placeholder={br.branchNamePlaceholder}
+              placeholder={t("branches.branchNamePlaceholder")}
               value={name}
               onChange={(event) => setName(event.target.value)}
               required
@@ -603,30 +615,30 @@ export default function AdminBranchesPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="branch-name-secondary">{t.common.secondaryNameLabel}</Label>
+            <Label htmlFor="branch-name-secondary">{t("common.secondaryNameLabel")}</Label>
             <Input
               id="branch-name-secondary"
-              placeholder={t.common.secondaryNamePlaceholder}
+              placeholder={t("common.secondaryNamePlaceholder")}
               value={nameSecondary}
               onChange={(event) => setNameSecondary(event.target.value)}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="branch-phone">{t.table.phone}</Label>
+            <Label htmlFor="branch-phone">{t("table.phone")}</Label>
             <Input
               id="branch-phone"
-              placeholder={br.phonePlaceholder}
+              placeholder={t("branches.phonePlaceholder")}
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="branch-address">{br.colAddress}</Label>
+            <Label htmlFor="branch-address">{t("branches.colAddress")}</Label>
             <Input
               id="branch-address"
-              placeholder={br.addressPlaceholder}
+              placeholder={t("branches.addressPlaceholder")}
               value={address}
               onChange={(event) => setAddress(event.target.value)}
             />
@@ -638,7 +650,7 @@ export default function AdminBranchesPage() {
               checked={createIsDefault}
               onChange={(event) => setCreateIsDefault(event.target.checked)}
             />
-            <span>{br.setAsDefaultLabel}</span>
+            <span>{t("branches.setAsDefaultLabel")}</span>
           </label>
         </form>
       </SlideOverDrawer>
@@ -648,10 +660,10 @@ export default function AdminBranchesPage() {
         onClose={() => setEditingBranchId(null)}
         title={
           editingBranch
-            ? formatMessage(br.editDrawerTitleWithCode, { code: editingBranch.code })
-            : br.editDrawerTitle
+            ? t("branches.editDrawerTitleWithCode", { code: editingBranch.code })
+            : t("branches.editDrawerTitle")
         }
-        description={br.editDrawerDesc}
+        description={t("branches.editDrawerDesc")}
         testId="branches-edit-drawer"
         footer={
           <div className="flex justify-end gap-2">
@@ -661,7 +673,7 @@ export default function AdminBranchesPage() {
               size="sm"
               onClick={() => setEditingBranchId(null)}
             >
-              {canWrite ? t.common.cancel : t.common.close}
+              {canWrite ? t("common.cancel") : t("common.close")}
             </Button>
             {canWrite ? (
               <Button
@@ -670,7 +682,7 @@ export default function AdminBranchesPage() {
                 form="branches-edit-form"
                 disabled={editMutation.isPending}
               >
-                {editMutation.isPending ? br.savingButton : br.saveChangesButton}
+                {editMutation.isPending ? t("actions.saving") : t("actions.saveChanges")}
               </Button>
             ) : null}
           </div>
@@ -679,38 +691,38 @@ export default function AdminBranchesPage() {
         {editingBranch ? (
           <div className="space-y-4">
             <DetailSummaryGrid>
-              <DetailField label={t.table.code} value={editingBranch.code} mono />
+              <DetailField label={t("table.code")} value={editingBranch.code} mono />
               <DetailField
-                label={t.table.status}
+                label={t("table.status")}
                 value={
                   <StatusBadge
                     status={editingBranch.isActive ? "ACTIVE" : "INACTIVE"}
-                    label={editingBranch.isActive ? t.common.active : t.common.inactive}
+                    label={editingBranch.isActive ? t("status.ACTIVE") : t("status.INACTIVE")}
                   />
                 }
               />
               <DetailField
-                label={br.colDefault}
+                label={t("common.default")}
                 value={
                   editingBranch.isDefault ? (
-                    <StatusBadge status="ACTIVE" label={br.defaultBadge} />
+                    <StatusBadge status="ACTIVE" label={t("common.default")} />
                   ) : (
-                    br.noLabel
+                    t("common.no")
                   )
                 }
               />
-              <DetailField label={t.table.phone} value={editingBranch.phone ?? "—"} mono />
+              <DetailField label={t("table.phone")} value={editingBranch.phone ?? "—"} mono />
               {!canWrite ? (
                 <>
                   <DetailField
-                    label={t.table.name}
+                    label={t("table.name")}
                     value={
                       formatBilingualName(editingBranch.name, editingBranch.nameSecondary).primary
                     }
                     fullWidth
                   />
                   <DetailField
-                    label={br.colAddress}
+                    label={t("branches.colAddress")}
                     value={editingBranch.address ?? "—"}
                     fullWidth
                   />
@@ -721,7 +733,7 @@ export default function AdminBranchesPage() {
             {canWrite ? (
               <>
                 {!editingBranch.isDefault ? (
-                  <DetailActionSection title={t.common.availableActions}>
+                  <DetailActionSection title={t("table.actions")}>
                     {editingBranch.isActive ? (
                       <Button
                         type="button"
@@ -730,7 +742,7 @@ export default function AdminBranchesPage() {
                         disabled={isRowActionPending}
                         onClick={() => setDefaultMutation.mutate(editingBranch)}
                       >
-                        {br.setDefaultButton}
+                        {t("branches.setDefaultButton")}
                       </Button>
                     ) : null}
                     <Button
@@ -740,7 +752,7 @@ export default function AdminBranchesPage() {
                       disabled={isRowActionPending}
                       onClick={() => toggleStatusMutation.mutate(editingBranch)}
                     >
-                      {editingBranch.isActive ? br.deactivateButton : br.activateButton}
+                      {editingBranch.isActive ? t("actions.deactivate") : t("actions.activate")}
                     </Button>
                     <Button
                       type="button"
@@ -749,22 +761,22 @@ export default function AdminBranchesPage() {
                       disabled={isRowActionPending}
                       onClick={() => openDeleteModal(editingBranch)}
                     >
-                      {t.actions.delete}
+                      {t("actions.delete")}
                     </Button>
                   </DetailActionSection>
                 ) : null}
 
                 <form id="branches-edit-form" onSubmit={handleEditSubmit} className="space-y-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="edit-branch-code">{t.table.code}</Label>
+                    <Label htmlFor="edit-branch-code">{t("table.code")}</Label>
                     <Input id="edit-branch-code" value={editingBranch.code} disabled />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="edit-branch-name">{br.branchNameLabel}</Label>
+                    <Label htmlFor="edit-branch-name">{t("branches.branchNameLabel")}</Label>
                     <Input
                       id="edit-branch-name"
-                      placeholder={br.editNamePlaceholder}
+                      placeholder={t("branches.editNamePlaceholder")}
                       value={editName}
                       onChange={(event) => setEditName(event.target.value)}
                       required
@@ -773,31 +785,31 @@ export default function AdminBranchesPage() {
 
                   <div className="space-y-1.5">
                     <Label htmlFor="edit-branch-name-secondary">
-                      {t.common.secondaryNameLabel}
+                      {t("common.secondaryNameLabel")}
                     </Label>
                     <Input
                       id="edit-branch-name-secondary"
-                      placeholder={t.common.secondaryNamePlaceholder}
+                      placeholder={t("common.secondaryNamePlaceholder")}
                       value={editNameSecondary}
                       onChange={(event) => setEditNameSecondary(event.target.value)}
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="edit-branch-phone">{t.table.phone}</Label>
+                    <Label htmlFor="edit-branch-phone">{t("table.phone")}</Label>
                     <Input
                       id="edit-branch-phone"
-                      placeholder={br.phonePlaceholder}
+                      placeholder={t("branches.phonePlaceholder")}
                       value={editPhone}
                       onChange={(event) => setEditPhone(event.target.value)}
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="edit-branch-address">{br.colAddress}</Label>
+                    <Label htmlFor="edit-branch-address">{t("branches.colAddress")}</Label>
                     <Input
                       id="edit-branch-address"
-                      placeholder={br.addressPlaceholder}
+                      placeholder={t("branches.addressPlaceholder")}
                       value={editAddress}
                       onChange={(event) => setEditAddress(event.target.value)}
                     />
@@ -810,7 +822,7 @@ export default function AdminBranchesPage() {
                         checked={editIsDefault}
                         onChange={(event) => setEditIsDefault(event.target.checked)}
                       />
-                      <span>{br.setAsDefaultLabel}</span>
+                      <span>{t("branches.setAsDefaultLabel")}</span>
                     </label>
                   ) : null}
                 </form>
@@ -825,20 +837,20 @@ export default function AdminBranchesPage() {
         onClose={closeDeleteModal}
         title={
           deleteTarget
-            ? formatMessage(br.deleteModalTitleWithCode, { code: deleteTarget.code })
-            : br.deleteModalTitle
+            ? t("branches.deleteModalTitleWithCode", { code: deleteTarget.code })
+            : t("actions.deleteBranch")
         }
         description={
-          deleteTarget ? formatMessage(br.deleteModalDesc, { name: deleteTarget.name }) : undefined
+          deleteTarget ? t("branches.deleteModalDesc", { name: deleteTarget.name }) : undefined
         }
         testId="branches-delete-modal"
       >
         <div className="space-y-3">
-          <p className="text-sm text-[var(--text-secondary)]">{br.deleteModalWarning}</p>
+          <p className="text-sm text-[var(--text-secondary)]">{t("branches.deleteModalWarning")}</p>
 
           {deleteError ? (
             <Alert variant="destructive">
-              <AlertTitle>{br.deleteErrorTitle}</AlertTitle>
+              <AlertTitle>{t("branches.deleteErrorTitle")}</AlertTitle>
               <AlertDescription>{deleteError}</AlertDescription>
             </Alert>
           ) : null}
@@ -850,7 +862,7 @@ export default function AdminBranchesPage() {
               onClick={closeDeleteModal}
               disabled={deleteMutation.isPending || toggleStatusMutation.isPending}
             >
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             {deleteError && deleteTarget && deleteTarget.isActive && !deleteTarget.isDefault ? (
               <Button
@@ -860,8 +872,8 @@ export default function AdminBranchesPage() {
                 onClick={() => toggleStatusMutation.mutate(deleteTarget)}
               >
                 {toggleStatusMutation.isPending
-                  ? br.deactivatingButton
-                  : br.deactivateInsteadButton}
+                  ? t("branches.deactivatingButton")
+                  : t("branches.deactivateInsteadButton")}
               </Button>
             ) : null}
             <Button
@@ -875,7 +887,7 @@ export default function AdminBranchesPage() {
                 }
               }}
             >
-              {deleteMutation.isPending ? br.deletingButton : br.deleteButton}
+              {deleteMutation.isPending ? t("actions.deleting") : t("actions.deleteBranch")}
             </Button>
           </div>
         </div>

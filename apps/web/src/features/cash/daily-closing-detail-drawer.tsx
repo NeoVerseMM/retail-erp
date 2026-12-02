@@ -13,7 +13,6 @@ import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { Textarea } from "@/components/ui/textarea";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDateTime } from "@/lib/date-format";
@@ -41,10 +40,6 @@ export function DailyClosingDetailDrawer({
   const { session: authSession, hasPermission } = useAuth();
   const { t, locale, localizeStatus } = useI18n();
   const { pushToast } = useToast();
-  const c = t.cash;
-  const cm = t.modules.cash;
-  const dc = c.dailyClosing;
-  const dcu = cm.dailyClosingUi;
 
   const canReopen = hasPermission("cash.closing.reopen") && !isPosPinSession(authSession);
   const currency = authSession?.tenant?.defaultCurrency ?? "MMK";
@@ -63,7 +58,7 @@ export function DailyClosingDetailDrawer({
         params: { path: { id: closingId! } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, dcu.loadDetailError));
+        throw new Error(extractApiErrorMessage(error, t("cash.dailyClosingUi.loadDetailError")));
       }
       return data;
     },
@@ -72,11 +67,11 @@ export function DailyClosingDetailDrawer({
   const reopenMutation = useMutation({
     mutationFn: async () => {
       if (!closingId) {
-        throw new Error(dcu.noClosingSelectedError);
+        throw new Error(t("cash.dailyClosingUi.noClosingSelectedError"));
       }
       const trimmed = reopenReason.trim();
       if (trimmed.length < 5) {
-        throw new Error(dcu.reopenReasonMinError);
+        throw new Error(t("cash.dailyClosingUi.reopenReasonMinError"));
       }
       const body = { reason: trimmed };
       const { data, error } = await apiClient.POST("/api/v1/daily-closings/{id}/reopen", {
@@ -87,7 +82,7 @@ export function DailyClosingDetailDrawer({
         body,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, dcu.reopenClosingError));
+        throw new Error(extractApiErrorMessage(error, t("cash.dailyClosingUi.reopenClosingError")));
       }
       return data;
     },
@@ -97,7 +92,7 @@ export function DailyClosingDetailDrawer({
       setReopenReason("");
       setReopenError(null);
       pushToast({
-        title: formatMessage(dcu.toastReopenedDetail, {
+        title: t("cash.dailyClosingUi.toastReopenedDetail", {
           closingNumber: updated.closingNumber,
           businessDate: updated.businessDate,
         }),
@@ -107,7 +102,9 @@ export function DailyClosingDetailDrawer({
       onUpdated(updated);
     },
     onError: (err) => {
-      setReopenError(err instanceof Error ? err.message : dcu.reopenClosingError);
+      setReopenError(
+        err instanceof Error ? err.message : t("cash.dailyClosingUi.reopenClosingError"),
+      );
     },
   });
 
@@ -128,22 +125,26 @@ export function DailyClosingDetailDrawer({
         onClose={onClose}
         size="lg"
         testId="daily-closing-detail-drawer"
-        title={detail ? `${detail.closingNumber} — ${detail.businessDate}` : dc.detailTitle}
+        title={
+          detail
+            ? `${detail.closingNumber} — ${detail.businessDate}`
+            : t("cash.dailyClosing.detailTitle")
+        }
         description={
           detail
-            ? `${detail.branchCode} · ${detail.branchName} · ${dc.confirmedByLabel}: ${detail.confirmedByName}`
+            ? `${detail.branchCode} · ${detail.branchName} · ${t("cash.dailyClosing.confirmedByLabel")}: ${detail.confirmedByName}`
             : undefined
         }
       >
         {detailQuery.isLoading ? (
-          <TableSkeleton rows={6} columns={3} label={t.actions.loading} />
+          <TableSkeleton rows={6} columns={3} label={t("actions.loading")} />
         ) : detailQuery.isError ? (
           <Alert variant="destructive" role="alert">
-            <AlertTitle>{dcu.errorLoadingDetailTitle}</AlertTitle>
+            <AlertTitle>{t("cash.dailyClosingUi.errorLoadingDetailTitle")}</AlertTitle>
             <AlertDescription>{detailQuery.error.message}</AlertDescription>
           </Alert>
         ) : !detail ? (
-          <EmptyState title={t.emptyStates.noRecords} />
+          <EmptyState title={t("emptyStates.noRecords")} />
         ) : (
           <div className="space-y-4 text-xs">
             <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] p-3">
@@ -152,11 +153,12 @@ export function DailyClosingDetailDrawer({
                 {snapshot ? (
                   <StatusBadge
                     status={snapshot.metrics.managerReviewStatus}
-                    label={`${dc.managerReviewStatusLabel}: ${localizeStatus(snapshot.metrics.managerReviewStatus)}`}
+                    label={`${t("cash.dailyClosing.managerReviewStatusLabel")}: ${localizeStatus(snapshot.metrics.managerReviewStatus)}`}
                   />
                 ) : null}
                 <span className="text-[11px] text-[var(--text-secondary)]">
-                  {dc.reopenCountLabel}: {detail.reopenCount} · v{detail.version}
+                  {t("cash.dailyClosing.reopenCountLabel")}: {detail.reopenCount} · v
+                  {detail.version}
                 </span>
               </div>
               {detail.status === "CONFIRMED" && canReopen ? (
@@ -172,7 +174,7 @@ export function DailyClosingDetailDrawer({
                   className="gap-1.5"
                 >
                   <RotateCcw className="size-3.5" aria-hidden="true" />
-                  <span>{dc.reopenButton}</span>
+                  <span>{t("cash.dailyClosing.reopenButton")}</span>
                 </Button>
               ) : null}
             </div>
@@ -180,34 +182,34 @@ export function DailyClosingDetailDrawer({
             {detail.notes ? (
               <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
                 <p className="text-[11px] font-semibold text-[var(--text-muted)]">
-                  {dc.closingNotesLabel}
+                  {t("cash.dailyClosing.closingNotesLabel")}
                 </p>
                 <p className="mt-1 text-[var(--text-primary)]">{detail.notes}</p>
               </div>
             ) : null}
 
             <MetricStrip
-              ariaLabel={dc.detailTitle}
+              ariaLabel={t("cash.dailyClosing.detailTitle")}
               columnsClassName="grid-cols-2 sm:grid-cols-4"
               items={[
                 {
                   id: "dcd-total-sales",
-                  label: dc.totalSalesLabel,
+                  label: t("cash.dailyClosing.totalSalesLabel"),
                   value: formatMoneyDisplay(detail.totalSales, currencyScale, currency),
                 },
                 {
                   id: "dcd-expected-cash",
-                  label: c.expectedCashLabel,
+                  label: t("cash.expectedCashLabel"),
                   value: formatMoneyDisplay(detail.expectedClosingCash, currencyScale, currency),
                 },
                 {
                   id: "dcd-actual-cash",
-                  label: c.actualCashLabel,
+                  label: t("cash.actualCashLabel"),
                   value: formatMoneyDisplay(detail.actualClosingCash, currencyScale, currency),
                 },
                 {
                   id: "dcd-cash-variance",
-                  label: c.varianceLabel,
+                  label: t("cash.varianceLabel"),
                   value: formatMoneyDisplay(detail.cashVariance, currencyScale, currency),
                   tone: varianceCmp === 0 ? "success" : varianceCmp < 0 ? "danger" : "warning",
                 },
@@ -216,40 +218,50 @@ export function DailyClosingDetailDrawer({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
-                <p className="font-semibold text-[var(--text-primary)]">{dc.salesSectionTitle}</p>
+                <p className="font-semibold text-[var(--text-primary)]">
+                  {t("cash.dailyClosing.salesSectionTitle")}
+                </p>
                 <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">{dc.cashSalesLabel}</span>
+                  <span className="text-[var(--text-secondary)]">{t("dashboard.cashSales")}</span>
                   <span className="font-mono tabular-nums">
                     {formatMoneyDisplay(detail.cashSales, currencyScale, currency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">{dc.mmqrSalesLabel}</span>
+                  <span className="text-[var(--text-secondary)]">
+                    {t("cash.dailyClosing.mmqrSalesLabel")}
+                  </span>
                   <span className="font-mono tabular-nums">
                     {formatMoneyDisplay(detail.mmqrSales, currencyScale, currency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">{dc.kpaySalesLabel}</span>
+                  <span className="text-[var(--text-secondary)]">
+                    {t("cash.dailyClosing.kpaySalesLabel")}
+                  </span>
                   <span className="font-mono tabular-nums">
                     {formatMoneyDisplay(detail.kpaySales, currencyScale, currency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">{dc.bankCardSalesLabel}</span>
+                  <span className="text-[var(--text-secondary)]">
+                    {t("cash.dailyClosing.bankCardSalesLabel")}
+                  </span>
                   <span className="font-mono tabular-nums">
                     {formatMoneyDisplay(detail.bankCardSales, currencyScale, currency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">{dc.creditSalesLabel}</span>
+                  <span className="text-[var(--text-secondary)]">
+                    {t("cash.dailyClosing.creditSalesLabel")}
+                  </span>
                   <span className="font-mono tabular-nums">
                     {formatMoneyDisplay(detail.creditSales, currencyScale, currency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[var(--text-secondary)]">
-                    {dc.customerCollectionsLabel}
+                    {t("cash.dailyClosing.customerCollectionsLabel")}
                   </span>
                   <span className="font-mono tabular-nums">
                     {formatMoneyDisplay(detail.customerCollections, currencyScale, currency)}
@@ -258,33 +270,45 @@ export function DailyClosingDetailDrawer({
               </div>
 
               <div className="space-y-1.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
-                <p className="font-semibold text-[var(--text-primary)]">{dc.cashEquationTitle}</p>
+                <p className="font-semibold text-[var(--text-primary)]">
+                  {t("cash.dailyClosing.cashEquationTitle")}
+                </p>
                 <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">{dc.openingCashLabel}</span>
+                  <span className="text-[var(--text-secondary)]">
+                    {t("cash.dailyClosing.openingCashLabel")}
+                  </span>
                   <span className="font-mono tabular-nums">
                     {formatMoneyDisplay(detail.openingCashTotal, currencyScale, currency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">{dc.discountsLabel}</span>
+                  <span className="text-[var(--text-secondary)]">
+                    {t("cash.dailyClosing.discountsLabel")}
+                  </span>
                   <span className="font-mono tabular-nums">
                     {formatMoneyDisplay(detail.discountsTotal, currencyScale, currency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">{dc.refundsLabel}</span>
+                  <span className="text-[var(--text-secondary)]">
+                    {t("cash.dailyClosing.refundsLabel")}
+                  </span>
                   <span className="font-mono tabular-nums">
                     {formatMoneyDisplay(detail.refundsTotal, currencyScale, currency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">{dc.expensesLabel}</span>
+                  <span className="text-[var(--text-secondary)]">
+                    {t("cash.dailyClosing.expensesLabel")}
+                  </span>
                   <span className="font-mono tabular-nums">
                     {formatMoneyDisplay(detail.expensesTotal, currencyScale, currency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">{dc.supplierPaymentsLabel}</span>
+                  <span className="text-[var(--text-secondary)]">
+                    {t("cash.dailyClosing.supplierPaymentsLabel")}
+                  </span>
                   <span className="font-mono tabular-nums">
                     {formatMoneyDisplay(detail.supplierPaymentsTotal, currencyScale, currency)}
                   </span>
@@ -298,7 +322,7 @@ export function DailyClosingDetailDrawer({
                   id="drawer-cashier-summary-heading"
                   className="font-semibold text-[var(--text-primary)]"
                 >
-                  {dc.cashierSummaryTitle}
+                  {t("cash.dailyClosing.cashierSummaryTitle")}
                 </h3>
                 <ResponsiveTableWrapper
                   headingId="drawer-cashier-summary-heading"
@@ -308,11 +332,11 @@ export function DailyClosingDetailDrawer({
                   <table className="responsive-table">
                     <thead>
                       <tr>
-                        <th>{cm.colCashier}</th>
-                        <th className="text-end">{dcu.colSales}</th>
-                        <th className="text-end">{c.expectedCashLabel}</th>
-                        <th className="text-end">{c.actualCashLabel}</th>
-                        <th className="text-end">{c.varianceLabel}</th>
+                        <th>{t("table.cashier")}</th>
+                        <th className="text-end">{t("cash.dailyClosingUi.colSales")}</th>
+                        <th className="text-end">{t("cash.expectedCashLabel")}</th>
+                        <th className="text-end">{t("cash.actualCashLabel")}</th>
+                        <th className="text-end">{t("cash.varianceLabel")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -344,7 +368,9 @@ export function DailyClosingDetailDrawer({
             ) : null}
 
             <div className="space-y-2">
-              <h3 className="font-semibold text-[var(--text-primary)]">{dc.auditTimelineTitle}</h3>
+              <h3 className="font-semibold text-[var(--text-primary)]">
+                {t("cash.dailyClosing.auditTimelineTitle")}
+              </h3>
               <div className="space-y-2">
                 {detail.snapshots.map((snap) => (
                   <div
@@ -379,20 +405,22 @@ export function DailyClosingDetailDrawer({
       <ModalDialog
         open={reopenModalOpen}
         onClose={() => setReopenModalOpen(false)}
-        title={dc.reopenModalTitle}
-        description={dc.reopenModalDesc}
+        title={t("cash.dailyClosing.reopenModalTitle")}
+        description={t("cash.dailyClosing.reopenModalDesc")}
         testId="drawer-reopen-daily-closing-modal"
       >
         <form onSubmit={handleReopenSubmit} className="space-y-4">
           {reopenError ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>{dcu.cannotReopenTitle}</AlertTitle>
+              <AlertTitle>{t("cash.dailyClosingUi.cannotReopenTitle")}</AlertTitle>
               <AlertDescription>{reopenError}</AlertDescription>
             </Alert>
           ) : null}
 
           <div className="space-y-1.5">
-            <Label htmlFor="drawer-reopen-closing-reason">{dc.reopenReasonLabel}</Label>
+            <Label htmlFor="drawer-reopen-closing-reason">
+              {t("cash.dailyClosing.reopenReasonLabel")}
+            </Label>
             <Textarea
               id="drawer-reopen-closing-reason"
               required
@@ -400,20 +428,22 @@ export function DailyClosingDetailDrawer({
               rows={3}
               value={reopenReason}
               onChange={(event) => setReopenReason(event.target.value)}
-              placeholder={dc.reopenReasonPlaceholder}
+              placeholder={t("cash.dailyClosing.reopenReasonPlaceholder")}
             />
           </div>
 
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setReopenModalOpen(false)}>
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button
               type="submit"
               disabled={reopenMutation.isPending || reopenReason.trim().length < 5}
               data-testid="drawer-submit-reopen-closing"
             >
-              {reopenMutation.isPending ? dc.reopening : dc.reopenButton}
+              {reopenMutation.isPending
+                ? t("cash.dailyClosing.reopening")
+                : t("cash.dailyClosing.reopenButton")}
             </Button>
           </div>
         </form>

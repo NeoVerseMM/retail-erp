@@ -98,7 +98,7 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   await expenseDetailDrawer.getByRole("button", { name: /^Close/i }).click();
   await expect(voidableRow).toContainText(/Voided/i);
 
-  // 3. /admin/reports -> Verify all 6 report tabs render & Expenses report reflects posted spend
+  // 3. /admin/reports -> Verify all 10 report tabs render, Export CSV is enabled & Expenses report reflects posted spend
   await page
     .getByRole("navigation", { name: "Primary ERP Navigation" })
     .getByRole("link", { name: "Sales & Profit Reports", exact: true })
@@ -106,9 +106,28 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   await page.waitForURL("**/admin/reports");
   await expect(page.getByRole("heading", { name: "Sales & Profit Reports" })).toBeVisible();
   await expect(page.getByText("Net Sales Total")).toBeVisible();
+  const exportCsvButton = page.getByRole("button", { name: "Export CSV" });
+  await expect(exportCsvButton).toBeVisible();
+  await expect(exportCsvButton).toBeEnabled();
+
+  await page.getByRole("tab", { name: "Profit & Loss" }).click();
+  await expect(page.getByText("Income Statement (Ex-Tax)")).toBeVisible();
+  await expect(exportCsvButton).toBeEnabled();
+
+  await page.getByRole("tab", { name: "Purchases & Dues" }).click();
+  await expect(page.getByText("Upcoming Supplier Dues (Next 30 Days)")).toBeVisible();
+  await expect(exportCsvButton).toBeEnabled();
+
+  await page.getByRole("tab", { name: "Cash Flow & Shifts" }).click();
+  await expect(page.getByText("Cashier Drawer Sessions")).toBeVisible();
+  await expect(exportCsvButton).toBeEnabled();
 
   await page.getByRole("tab", { name: "Inventory Valuation" }).click();
   await expect(page.getByText("Total WAC Stock Value")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Stock Movements" }).click();
+  await expect(page.getByText("Movements by Type")).toBeVisible();
+  await expect(exportCsvButton).toBeEnabled();
 
   await page.getByRole("tab", { name: "AR Aging" }).click();
   await expect(page.getByText("Customer Receivable Aging")).toBeVisible();

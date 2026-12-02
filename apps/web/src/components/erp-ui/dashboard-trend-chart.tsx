@@ -185,18 +185,18 @@ export function DashboardTrendChart({
   return (
     <div className="relative space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-0.5 sm:gap-1">
           <button
             type="button"
             aria-pressed={showSales}
             onClick={() => setShowSales((prev) => !prev)}
-            className="erp-chip min-h-7 motion-reduce:transition-none"
+            className={`inline-flex h-6.5 items-center gap-1.5 rounded-[var(--radius-button)] px-2 text-[11px] font-medium transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] sm:h-7 sm:px-2.5 sm:text-xs ${
+              showSales ? "text-[var(--text-primary)]" : "text-[var(--text-muted)] opacity-55"
+            }`}
           >
             <span
               aria-hidden="true"
-              className={`inline-block size-2 rounded-[var(--radius-circle)] bg-[var(--accent-interactive)] ${
-                showSales ? "ring-1 ring-[var(--bg-surface)]" : "opacity-60"
-              }`}
+              className="inline-block size-2 shrink-0 rounded-[var(--radius-circle)] bg-[var(--accent-interactive)]"
             />
             <span>{salesLabel}</span>
           </button>
@@ -206,13 +206,15 @@ export function DashboardTrendChart({
               type="button"
               aria-pressed={showCollections}
               onClick={() => setShowCollections((prev) => !prev)}
-              className="erp-chip min-h-7 motion-reduce:transition-none"
+              className={`inline-flex h-6.5 items-center gap-1.5 rounded-[var(--radius-button)] px-2 text-[11px] font-medium transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] sm:h-7 sm:px-2.5 sm:text-xs ${
+                showCollections
+                  ? "text-[var(--text-primary)]"
+                  : "text-[var(--text-muted)] opacity-55"
+              }`}
             >
               <span
                 aria-hidden="true"
-                className={`inline-block size-2 rounded-[var(--radius-circle)] bg-[var(--status-success-fg)] ${
-                  showCollections ? "ring-1 ring-[var(--bg-surface)]" : "opacity-60"
-                }`}
+                className="inline-block size-2 shrink-0 rounded-[var(--radius-circle)] bg-[var(--status-success-fg)]"
               />
               <span>{collectionsLabel}</span>
             </button>
@@ -222,13 +224,13 @@ export function DashboardTrendChart({
             type="button"
             aria-pressed={showExpenses}
             onClick={() => setShowExpenses((prev) => !prev)}
-            className="erp-chip min-h-7 motion-reduce:transition-none"
+            className={`inline-flex h-6.5 items-center gap-1.5 rounded-[var(--radius-button)] px-2 text-[11px] font-medium transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] sm:h-7 sm:px-2.5 sm:text-xs ${
+              showExpenses ? "text-[var(--text-primary)]" : "text-[var(--text-muted)] opacity-55"
+            }`}
           >
             <span
               aria-hidden="true"
-              className={`inline-block size-2 rounded-[var(--radius-circle)] bg-[var(--status-warning-fg)] ${
-                showExpenses ? "ring-1 ring-[var(--bg-surface)]" : "opacity-60"
-              }`}
+              className="inline-block size-2 shrink-0 rounded-[var(--radius-circle)] bg-[var(--status-warning-fg)]"
             />
             <span>{expensesLabel}</span>
           </button>
@@ -252,31 +254,43 @@ export function DashboardTrendChart({
       </div>
 
       {activePoint ? (
-        <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control-web)] px-3 py-1.5 text-xs">
-          <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-y border-[var(--border-subtle)] py-1.5 text-[11px]">
+          <span className="font-sans font-medium text-[var(--text-secondary)] tabular-nums">
             {activePoint.rangeLabel}
           </span>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 tabular-nums">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-sans tabular-nums">
             {showSales ? (
-              <span className="text-[var(--text-secondary)]">
-                {salesLabel}:{" "}
-                <strong className="font-mono font-semibold text-[var(--text-primary)]">
+              <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
+                <span
+                  aria-hidden="true"
+                  className="size-1.5 shrink-0 rounded-full bg-[var(--accent-interactive)]"
+                />
+                <span>{salesLabel}</span>
+                <strong className="font-semibold text-[var(--text-primary)]">
                   {formatMoneyDisplay(activePoint.netSales, scale, currency)}
                 </strong>
               </span>
             ) : null}
             {showCollections && collectionsLabel ? (
-              <span className="text-[var(--text-secondary)]">
-                {collectionsLabel}:{" "}
-                <strong className="font-mono font-semibold text-[var(--status-success-fg)]">
+              <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
+                <span
+                  aria-hidden="true"
+                  className="size-1.5 shrink-0 rounded-full bg-[var(--status-success-fg)]"
+                />
+                <span>{collectionsLabel}</span>
+                <strong className="font-semibold text-[var(--text-primary)]">
                   {formatMoneyDisplay(activePoint.collectedPayments, scale, currency)}
                 </strong>
               </span>
             ) : null}
             {showExpenses ? (
-              <span className="text-[var(--text-secondary)]">
-                {expensesLabel}:{" "}
-                <strong className="font-mono font-semibold text-[var(--status-warning-fg)]">
+              <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
+                <span
+                  aria-hidden="true"
+                  className="size-1.5 shrink-0 rounded-full bg-[var(--status-warning-fg)]"
+                />
+                <span>{expensesLabel}</span>
+                <strong className="font-semibold text-[var(--text-primary)]">
                   {formatMoneyDisplay(activePoint.expenses, scale, currency)}
                 </strong>
               </span>
@@ -286,12 +300,12 @@ export function DashboardTrendChart({
       ) : null}
 
       <div>
-        <div className="mb-1 flex items-center justify-between text-[11px] text-[var(--text-muted)] tabular-nums">
+        <div className="mb-1 flex items-center justify-between font-sans text-[11px] text-[var(--text-muted)] tabular-nums">
           <span>{formatMessage(halfLabelTemplate, { value: midLabel })}</span>
-          <span className="font-mono">{formatMessage(maxLabelTemplate, { value: maxLabel })}</span>
+          <span>{formatMessage(maxLabelTemplate, { value: maxLabel })}</span>
         </div>
 
-        <div className="relative h-52 w-full">
+        <div className="relative h-40 w-full sm:h-48">
           <svg
             viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
             preserveAspectRatio="none"
@@ -301,7 +315,7 @@ export function DashboardTrendChart({
           >
             <defs>
               <linearGradient id="dash-sales-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--accent-interactive)" stopOpacity="0.18" />
+                <stop offset="0%" stopColor="var(--accent-interactive)" stopOpacity="0.14" />
                 <stop offset="100%" stopColor="var(--accent-interactive)" stopOpacity="0" />
               </linearGradient>
             </defs>
@@ -312,6 +326,7 @@ export function DashboardTrendChart({
               x2={CHART_WIDTH - PAD_RIGHT}
               y2={PAD_TOP}
               stroke="var(--border-subtle)"
+              strokeOpacity="0.65"
               strokeWidth="1"
             />
             <line
@@ -321,6 +336,7 @@ export function DashboardTrendChart({
               y2={plotMidY}
               stroke="var(--border-subtle)"
               strokeDasharray="4 4"
+              strokeOpacity="0.65"
               strokeWidth="1"
             />
             <line
@@ -328,7 +344,7 @@ export function DashboardTrendChart({
               y1={plotBottomY}
               x2={CHART_WIDTH - PAD_RIGHT}
               y2={plotBottomY}
-              stroke="var(--border-default)"
+              stroke="var(--border-subtle)"
               strokeWidth="1"
             />
 
@@ -352,7 +368,7 @@ export function DashboardTrendChart({
               <polyline
                 fill="none"
                 stroke="var(--status-warning-fg)"
-                strokeWidth="2.2"
+                strokeWidth="1.8"
                 strokeDasharray="5 3"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -365,7 +381,7 @@ export function DashboardTrendChart({
               <polyline
                 fill="none"
                 stroke="var(--status-success-fg)"
-                strokeWidth="2.2"
+                strokeWidth="1.8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 vectorEffect="non-scaling-stroke"
@@ -377,7 +393,7 @@ export function DashboardTrendChart({
               <polyline
                 fill="none"
                 stroke="var(--accent-interactive)"
-                strokeWidth="2.5"
+                strokeWidth="2.25"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 vectorEffect="non-scaling-stroke"

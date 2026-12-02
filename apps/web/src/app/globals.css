@@ -6,6 +6,7 @@
 :root {
   color-scheme: light dark;
   --target-size: 24px;
+  --chip-target-size: 26px;
   --erp-topbar-height: 2.5rem;
   --erp-banner-height: 1.75rem;
   --in-oklab: ;
@@ -25,7 +26,8 @@
 
 @media (pointer: coarse) {
   :root {
-    --target-size: 40px;
+    --target-size: 36px;
+    --chip-target-size: 30px;
   }
 
   .erp-touch-primary {
@@ -313,6 +315,22 @@ body {
     position: absolute;
     inset-block: -0.625rem;
     inset-inline: 0;
+  }
+}
+
+/* Keep dense inline register controls visually compact on touch devices while preserving tap ergonomics */
+.erp-compact-hit {
+  position: relative;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+@media (pointer: coarse) {
+  .erp-compact-hit::after {
+    content: "";
+    position: absolute;
+    inset-block: -0.375rem;
+    inset-inline: -0.125rem;
   }
 }
 
@@ -789,7 +807,7 @@ dialog.pos-cart-sheet-dialog:modal {
 
 .pos-workspace {
   height: max(
-    26rem,
+    22rem,
     calc(100dvh - var(--pos-workspace-top, 12.75rem) - var(--pos-workspace-gap, 0.75rem))
   );
 }
@@ -1044,6 +1062,15 @@ dialog.nav-drawer-dialog::backdrop {
     display: block !important;
   }
 
+  [hidden] {
+    display: none !important;
+  }
+
+  .erp-table-sticky {
+    max-block-size: none !important;
+    overflow: visible !important;
+  }
+
   body {
     background: #ffffff !important;
     color: #000000 !important;
@@ -1165,9 +1192,10 @@ dialog.nav-drawer-dialog::backdrop {
   background-color: var(--bg-surface-muted);
   color: var(--text-secondary);
   padding: 0.125rem 0.5625rem;
-  min-block-size: max(1.625rem, var(--target-size));
-  font-size: 0.75rem;
-  line-height: 1.3;
+  min-block-size: var(--chip-target-size);
+  min-inline-size: 0;
+  font-size: 0.71875rem;
+  line-height: 1.25;
   font-weight: 500;
   cursor: pointer;
   transition:
@@ -1301,14 +1329,16 @@ html.dark .erp-radio:checked,
 /* Container-aware grids (size-aware-styling) & flush scrollable worklist tables (responsive-table) */
 .erp-metric-cell {
   container-type: inline-size;
+  container-name: metric;
 }
 
 .erp-metric-value {
+  font-family: var(--font-sans), var(--font-myanmar-ui);
   white-space: normal;
   overflow-wrap: anywhere;
   text-wrap: balance;
-  font-size: clamp(0.8125rem, 5.5cqi, 1rem);
-  line-height: 1.2;
+  font-size: clamp(0.8125rem, 6.2cqi, 1.0625rem);
+  line-height: 1.25;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }

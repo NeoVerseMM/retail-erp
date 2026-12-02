@@ -45,9 +45,8 @@ import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { StockAdjustmentsTab } from "@/features/inventory/stock-adjustments-tab";
 import { StockCountsTab } from "@/features/inventory/stock-counts-tab";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
-import type { InventoryMessages } from "@/i18n/modules/inventory";
+import type { TranslateFn } from "@/i18n/types";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
 import { formatDisplayDateTime } from "@/lib/date-format";
@@ -84,20 +83,20 @@ type MovementTypeFilter =
   | "TRANSFER_IN"
   | "TRANSFER_OUT";
 
-function getMovementTypeFilters(filters: InventoryMessages["movements"]["filters"]): readonly {
+function getMovementTypeFilters(t: TranslateFn): readonly {
   readonly value: MovementTypeFilter;
   readonly label: string;
 }[] {
   return [
-    { value: "", label: filters.allTypes },
-    { value: "PURCHASE_IN", label: filters.purchaseIn },
-    { value: "PURCHASE_RETURN", label: filters.purchaseReturn },
-    { value: "SALE_OUT", label: filters.saleOut },
-    { value: "RETURN_IN", label: filters.returnIn },
-    { value: "ADJUSTMENT", label: filters.adjustment },
-    { value: "OPENING_BALANCE", label: filters.opening },
-    { value: "TRANSFER_IN", label: filters.transferIn },
-    { value: "TRANSFER_OUT", label: filters.transferOut },
+    { value: "", label: t("inventory.movements.filters.allTypes") },
+    { value: "PURCHASE_IN", label: t("status.PURCHASE_IN") },
+    { value: "PURCHASE_RETURN", label: t("status.PURCHASE_RETURN") },
+    { value: "SALE_OUT", label: t("status.SALE_OUT") },
+    { value: "RETURN_IN", label: t("status.RETURN_IN") },
+    { value: "ADJUSTMENT", label: t("common.adjustment") },
+    { value: "OPENING_BALANCE", label: t("inventory.movements.filters.opening") },
+    { value: "TRANSFER_IN", label: t("status.TRANSFER_IN") },
+    { value: "TRANSFER_OUT", label: t("status.TRANSFER_OUT") },
   ];
 }
 
@@ -118,7 +117,7 @@ function computeLineStockValue(
 
 function InventoryLoadingFallback() {
   const { t } = useI18n();
-  return <TableSkeleton rows={6} columns={8} label={t.actions.loading} />;
+  return <TableSkeleton rows={6} columns={8} label={t("actions.loading")} />;
 }
 
 export default function AdminInventoryPage() {
@@ -153,7 +152,6 @@ function AdminInventoryContent({
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
   const { locale, t, localizeStatus, formatBilingualName } = useI18n();
-  const inv = t.modules.inventory;
   const { pushToast } = useToast();
 
   const canRead = hasPermission("inventory.read");
@@ -209,7 +207,7 @@ function AdminInventoryContent({
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, inv.errors.loadBranches));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadBranches")));
       }
       return data.data;
     },
@@ -223,7 +221,7 @@ function AdminInventoryContent({
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, inv.errors.loadProducts));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadProducts")));
       }
       return data.data;
     },
@@ -250,7 +248,7 @@ function AdminInventoryContent({
         params: { path: { id: effectiveAdjProductId } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, inv.errors.loadProductUnits));
+        throw new Error(extractApiErrorMessage(error, t("inventory.errors.loadProductUnits")));
       }
       return data;
     },
@@ -274,7 +272,7 @@ function AdminInventoryContent({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, inv.errors.loadBalances));
+        throw new Error(extractApiErrorMessage(error, t("inventory.errors.loadBalances")));
       }
       return data;
     },
@@ -303,7 +301,7 @@ function AdminInventoryContent({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, inv.errors.loadMovements));
+        throw new Error(extractApiErrorMessage(error, t("inventory.errors.loadMovements")));
       }
       return data;
     },
@@ -335,7 +333,7 @@ function AdminInventoryContent({
     mutationFn: async () => {
       const trimmedDelta = quantityDelta.trim();
       if (!isValidSignedQuantityInput(trimmedDelta)) {
-        throw new Error(inv.errors.invalidDelta);
+        throw new Error(t("inventory.errors.invalidDelta"));
       }
       const body = {
         branchId: effectiveAdjBranchId,
@@ -356,7 +354,7 @@ function AdminInventoryContent({
         body,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, inv.errors.submitAdjustment));
+        throw new Error(extractApiErrorMessage(error, t("inventory.errors.submitAdjustment")));
       }
       return data;
     },
@@ -370,12 +368,12 @@ function AdminInventoryContent({
       const formattedQty = formatQuantityDisplay(created.quantityDelta, quantityScale);
       const message =
         created.status === "PENDING_APPROVAL"
-          ? formatMessage(inv.messages.submittedAdjustmentForApproval, {
+          ? t("inventory.messages.submittedAdjustmentForApproval", {
               number: created.adjustmentNumber,
               qty: formattedQty,
               sku: created.sku,
             })
-          : formatMessage(inv.messages.recordedAdjustment, {
+          : t("inventory.messages.recordedAdjustment", {
               number: created.adjustmentNumber,
               qty: formattedQty,
               sku: created.sku,
@@ -393,7 +391,9 @@ function AdminInventoryContent({
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : inv.errors.adjustmentFailedFallback);
+      setFeedbackError(
+        err instanceof Error ? err.message : t("inventory.errors.adjustmentFailedFallback"),
+      );
     },
   });
 
@@ -498,14 +498,14 @@ function AdminInventoryContent({
 
   const balancesMeta = inventoryQuery.data?.meta;
   const movementsMeta = movementsQuery.data?.meta;
-  const movementTypeFilters = getMovementTypeFilters(inv.movements.filters);
+  const movementTypeFilters = getMovementTypeFilters(t);
 
   return (
     <div className="space-y-2.5">
       <PageHeader
         compact
-        title={t.pages.inventory.title}
-        subtitle={t.pages.inventory.subtitle}
+        title={t("pages.inventory.title")}
+        subtitle={t("pages.inventory.subtitle")}
         actions={
           canAdjust ? (
             <Button
@@ -516,7 +516,7 @@ function AdminInventoryContent({
               className="gap-1.5"
             >
               <Sliders className="size-3.5" aria-hidden="true" />
-              <span>{t.actions.adjustStock}</span>
+              <span>{t("actions.adjustStock")}</span>
             </Button>
           ) : null
         }
@@ -524,26 +524,28 @@ function AdminInventoryContent({
 
       {feedbackError ? (
         <Alert variant="destructive">
-          <AlertTitle>{inv.alerts.adjustmentFailed}</AlertTitle>
+          <AlertTitle>{t("inventory.alerts.adjustmentFailed")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
         </Alert>
       ) : null}
 
       {feedbackSuccess ? (
         <Alert>
-          <AlertTitle>{inv.alerts.stockUpdated}</AlertTitle>
+          <AlertTitle>{t("inventory.alerts.stockUpdated")}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 
       <MetricStrip
-        ariaLabel={inv.metrics.ariaLabel}
+        ariaLabel={t("inventory.metrics.ariaLabel")}
         items={[
           {
             id: "total-skus",
-            label: inv.metrics.branchSkusLabel,
+            label: t("inventory.metrics.branchSkusLabel"),
             value: totalBranchSkus,
-            detail: branchFilter ? inv.metrics.filteredBranch : inv.metrics.acrossBranches,
+            detail: branchFilter
+              ? t("inventory.metrics.filteredBranch")
+              : t("inventory.metrics.acrossBranches"),
             icon: <Boxes className="size-4" />,
             active: activeTab === "balances" && stockBand === "all",
             onClick: () => {
@@ -554,9 +556,11 @@ function AdminInventoryContent({
           },
           {
             id: "low-stock",
-            label: inv.metrics.lowStockLabel,
+            label: t("common.lowStockAlerts"),
             value: lowStockCount,
-            detail: lowStockOnly ? inv.metrics.filterActive : inv.metrics.atOrBelowReorder,
+            detail: lowStockOnly
+              ? t("inventory.metrics.filterActive")
+              : t("inventory.metrics.atOrBelowReorder"),
             tone: lowStockCount > 0 ? "warning" : "neutral",
             icon: <AlertTriangle className="size-4" />,
             active: lowStockOnly,
@@ -568,9 +572,11 @@ function AdminInventoryContent({
           },
           {
             id: "out-of-stock",
-            label: inv.metrics.outOfStockLabel,
+            label: t("status.OUT_OF_STOCK"),
             value: outOfStockCount,
-            detail: outOfStockOnly ? inv.metrics.filterActive : inv.metrics.zeroOrNegative,
+            detail: outOfStockOnly
+              ? t("inventory.metrics.filterActive")
+              : t("inventory.metrics.zeroOrNegative"),
             tone: outOfStockCount > 0 ? "danger" : "neutral",
             icon: <PackageX className="size-4" />,
             active: outOfStockOnly,
@@ -582,9 +588,9 @@ function AdminInventoryContent({
           },
           {
             id: "visible-wac-value",
-            label: inv.metrics.visibleValueLabel,
+            label: t("inventory.metrics.visibleValueLabel"),
             value: formatMoneyDisplay(visibleStockValue, currencyScale, currency),
-            detail: formatMessage(inv.metrics.loadedRows, { count: allBalances.length }),
+            detail: t("inventory.metrics.loadedRows", { count: allBalances.length }),
             tone: "accent",
             icon: <Wallet className="size-4" />,
           },
@@ -596,7 +602,7 @@ function AdminInventoryContent({
           <div
             className="erp-tablist max-w-full min-w-0"
             role="tablist"
-            aria-label={inv.tabs.ariaLabel}
+            aria-label={t("inventory.tabs.ariaLabel")}
           >
             <button
               type="button"
@@ -605,7 +611,7 @@ function AdminInventoryContent({
               onClick={() => setActiveTab("balances")}
               className="erp-tab"
             >
-              <span>{t.inventoryOps.tabBalances}</span>
+              <span>{t("inventoryOps.tabBalances")}</span>
               <span className="ml-1.5 text-[11px] font-medium opacity-75 tabular-nums">
                 ({totalBranchSkus})
               </span>
@@ -618,7 +624,7 @@ function AdminInventoryContent({
               className="erp-tab flex items-center gap-1.5"
             >
               <ArrowUpDown className="size-3.5" aria-hidden="true" />
-              <span>{t.inventoryOps.tabMovements}</span>
+              <span>{t("inventoryOps.tabMovements")}</span>
               {movementsMeta ? (
                 <span className="text-[11px] font-medium opacity-75 tabular-nums">
                   ({movementsMeta.totalItems})
@@ -634,7 +640,7 @@ function AdminInventoryContent({
               className="erp-tab flex items-center gap-1.5"
             >
               <Sliders className="size-3.5" aria-hidden="true" />
-              <span>{t.inventoryOps.tabAdjustments}</span>
+              <span>{t("inventoryOps.tabAdjustments")}</span>
               {(pendingAdjustmentsQuery.data ?? 0) > 0 ? (
                 <span className="rounded-full bg-[var(--status-warning-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--status-warning-fg)] tabular-nums">
                   {pendingAdjustmentsQuery.data}
@@ -650,18 +656,18 @@ function AdminInventoryContent({
               className="erp-tab flex items-center gap-1.5"
             >
               <ClipboardCheck className="size-3.5" aria-hidden="true" />
-              <span>{t.inventoryOps.tabStockCounts}</span>
+              <span>{t("inventoryOps.tabStockCounts")}</span>
             </button>
           </div>
 
           {showBranchSelector ? (
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               <Label htmlFor="inv-branch-filter" className="sr-only">
-                {t.table.branch}
+                {t("table.branch")}
               </Label>
               <Select
                 id="inv-branch-filter"
-                aria-label={t.table.branch}
+                aria-label={t("table.branch")}
                 className="w-full sm:w-52"
                 value={branchFilter}
                 onChange={(event) => {
@@ -670,7 +676,7 @@ function AdminInventoryContent({
                   setMovementsPage(1);
                 }}
               >
-                <option value="">{t.common.allBranches}</option>
+                <option value="">{t("common.allBranches")}</option>
                 {activeBranches.map((branch) => (
                   <option key={branch.id} value={branch.id}>
                     {branch.code} — {branch.name}
@@ -690,9 +696,9 @@ function AdminInventoryContent({
               setBalancesPage(1);
             }}
             searchInputId="inv-search"
-            searchLabel={inv.balances.searchLabel}
-            searchPlaceholder={inv.balances.searchPlaceholder}
-            summaryText={formatMessage(inv.balances.summaryCount, {
+            searchLabel={t("inventory.balances.searchLabel")}
+            searchPlaceholder={t("inventory.balances.searchPlaceholder")}
+            summaryText={t("inventory.balances.summaryCount", {
               visible: visibleBalances.length,
               total: totalBranchSkus,
             })}
@@ -708,7 +714,7 @@ function AdminInventoryContent({
                   }}
                   className="erp-chip"
                 >
-                  {inv.balances.normalStock}
+                  {t("inventory.balances.normalStock")}
                 </button>
                 <button
                   type="button"
@@ -720,7 +726,7 @@ function AdminInventoryContent({
                   }}
                   className="erp-chip"
                 >
-                  {inv.balances.lowStockOnly}
+                  {t("filters.lowStockOnly")}
                 </button>
                 <button
                   type="button"
@@ -732,7 +738,7 @@ function AdminInventoryContent({
                   }}
                   className="erp-chip"
                 >
-                  {inv.balances.outOfStock}
+                  {t("common.outOfStockLower")}
                 </button>
               </div>
             }
@@ -764,12 +770,12 @@ function AdminInventoryContent({
                   }}
                   className="erp-chip"
                 >
-                  {formatMessage(inv.movements.skuChip, { label: ledgerProductFilter.label })}
+                  {t("inventory.movements.skuChip", { label: ledgerProductFilter.label })}
                 </button>
               ) : null}
             </div>
             <p className="text-xs text-[var(--text-secondary)] tabular-nums">
-              {formatMessage(inv.movements.entriesCount, {
+              {t("inventory.movements.entriesCount", {
                 count: movementsMeta?.totalItems ?? movements.length,
               })}
             </p>
@@ -800,18 +806,18 @@ function AdminInventoryContent({
           ) : activeTab === "balances" ? (
             <>
               <h2 id="stock-balances-heading" className="sr-only">
-                {t.inventoryOps.tabBalances}
+                {t("inventoryOps.tabBalances")}
               </h2>
               {inventoryQuery.isLoading ? (
                 <div className="p-4">
-                  <TableSkeleton rows={6} columns={8} label={t.actions.loading} />
+                  <TableSkeleton rows={6} columns={8} label={t("actions.loading")} />
                 </div>
               ) : visibleBalances.length === 0 ? (
                 <div className="p-4">
                   <EmptyState
-                    title={t.emptyStates.noRecords}
-                    description={t.emptyStates.tryDifferentFilter}
-                    actionLabel={canAdjust ? t.actions.adjustStock : undefined}
+                    title={t("emptyStates.noRecords")}
+                    description={t("emptyStates.tryDifferentFilter")}
+                    actionLabel={canAdjust ? t("actions.adjustStock") : undefined}
                     onAction={canAdjust ? openHeaderAdjustmentDrawer : undefined}
                   />
                 </div>
@@ -826,14 +832,14 @@ function AdminInventoryContent({
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th>{t.table.branch}</th>
-                          <th>{t.table.sku}</th>
-                          <th className="min-w-[150px]">{t.table.name}</th>
-                          <th className="text-end">{inv.balances.onHandHeader}</th>
-                          <th className="text-end">{inv.balances.reorderHeader}</th>
-                          <th className="text-end">{inv.balances.wacCostHeader}</th>
-                          <th className="text-end">{inv.balances.stockValueHeader}</th>
-                          <th className="w-8" aria-label={t.actions.viewDetails} />
+                          <th>{t("table.branch")}</th>
+                          <th>{t("table.sku")}</th>
+                          <th className="min-w-[150px]">{t("table.name")}</th>
+                          <th className="text-end">{t("table.onHand")}</th>
+                          <th className="text-end">{t("table.reorder")}</th>
+                          <th className="text-end">{t("table.wacCost")}</th>
+                          <th className="text-end">{t("table.stockValue")}</th>
+                          <th className="w-8" aria-label={t("actions.viewDetails")} />
                         </tr>
                       </thead>
                       <tbody>
@@ -867,19 +873,19 @@ function AdminInventoryContent({
                               }}
                             >
                               <td
-                                data-label={t.table.branch}
+                                data-label={t("table.branch")}
                                 className="font-mono text-xs whitespace-nowrap"
                               >
                                 {bal.branchCode}
                               </td>
                               <td
-                                data-label={t.table.sku}
+                                data-label={t("table.sku")}
                                 className="font-mono text-xs font-semibold whitespace-nowrap"
                               >
                                 {bal.sku}
                               </td>
                               <td
-                                data-label={t.table.name}
+                                data-label={t("table.name")}
                                 data-stack-primary
                                 className="min-w-[150px] max-w-[260px]"
                               >
@@ -901,7 +907,7 @@ function AdminInventoryContent({
                                 </div>
                               </td>
                               <td
-                                data-label={inv.balances.onHandHeader}
+                                data-label={t("table.onHand")}
                                 className="text-end whitespace-nowrap"
                               >
                                 <div className="flex flex-wrap items-center justify-end gap-2 font-mono text-xs whitespace-nowrap tabular-nums">
@@ -929,7 +935,7 @@ function AdminInventoryContent({
                                 </div>
                               </td>
                               <td
-                                data-label={inv.balances.reorderHeader}
+                                data-label={t("table.reorder")}
                                 className="text-end font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                               >
                                 <QuantityDisplay
@@ -939,21 +945,21 @@ function AdminInventoryContent({
                                 />
                               </td>
                               <td
-                                data-label={inv.balances.wacCostHeader}
+                                data-label={t("table.wacCost")}
                                 className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
                               >
                                 {formatMoneyDisplay(bal.averageCost, currencyScale, currency)}
                               </td>
                               <td
-                                data-label={inv.balances.stockValueHeader}
+                                data-label={t("table.stockValue")}
                                 className="text-end font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                               >
                                 {formatMoneyDisplay(rowValue, currencyScale, currency)}
                               </td>
                               <RowChevronCell
-                                label={`${t.actions.viewDetails}: ${bal.sku}`}
+                                label={`${t("actions.viewDetails")}: ${bal.sku}`}
                                 onOpen={() => setSelectedBalanceId(bal.id)}
-                                dataLabel={t.actions.viewDetails}
+                                dataLabel={t("actions.viewDetails")}
                               />
                             </tr>
                           );
@@ -965,7 +971,7 @@ function AdminInventoryContent({
                   {balancesMeta && balancesMeta.totalPages > 1 ? (
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">
                       <span className="tabular-nums">
-                        {formatMessage(inv.pagination.skusPageSummary, {
+                        {t("inventory.pagination.skusPageSummary", {
                           page: balancesMeta.page,
                           totalPages: balancesMeta.totalPages,
                           totalItems: balancesMeta.totalItems,
@@ -979,7 +985,7 @@ function AdminInventoryContent({
                           disabled={!balancesMeta.hasPreviousPage}
                           onClick={() => setBalancesPage((p) => Math.max(1, p - 1))}
                         >
-                          {inv.pagination.previous}
+                          {t("pagination.previous")}
                         </Button>
                         <Button
                           type="button"
@@ -988,7 +994,7 @@ function AdminInventoryContent({
                           disabled={!balancesMeta.hasNextPage}
                           onClick={() => setBalancesPage((p) => p + 1)}
                         >
-                          {inv.pagination.next}
+                          {t("pagination.next")}
                         </Button>
                       </div>
                     </div>
@@ -999,15 +1005,15 @@ function AdminInventoryContent({
           ) : (
             <>
               <h2 id="stock-movements-heading" className="sr-only">
-                {inv.movements.heading}
+                {t("inventory.movements.heading")}
               </h2>
               {movementsQuery.isLoading ? (
                 <div className="p-4">
-                  <TableSkeleton rows={6} columns={8} label={t.actions.loading} />
+                  <TableSkeleton rows={6} columns={8} label={t("actions.loading")} />
                 </div>
               ) : movements.length === 0 ? (
                 <div className="p-4">
-                  <EmptyState title={t.common.noData} />
+                  <EmptyState title={t("common.noData")} />
                 </div>
               ) : (
                 <>
@@ -1020,15 +1026,15 @@ function AdminInventoryContent({
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th>{t.table.date}</th>
-                          <th>{t.table.branch}</th>
-                          <th className="min-w-[150px]">{t.table.name}</th>
-                          <th>{inv.movements.typeHeader}</th>
-                          <th className="text-end">{inv.movements.deltaHeader}</th>
-                          <th className="text-end">{inv.movements.balanceAfterHeader}</th>
-                          <th className="text-end">{inv.movements.unitCostHeader}</th>
-                          <th>{t.table.reference}</th>
-                          <th className="w-8" aria-label={t.actions.viewDetails} />
+                          <th>{t("table.date")}</th>
+                          <th>{t("table.branch")}</th>
+                          <th className="min-w-[150px]">{t("table.name")}</th>
+                          <th>{t("table.type")}</th>
+                          <th className="text-end">{t("table.delta")}</th>
+                          <th className="text-end">{t("table.balanceAfter")}</th>
+                          <th className="text-end">{t("table.unitCost")}</th>
+                          <th>{t("table.reference")}</th>
+                          <th className="w-8" aria-label={t("actions.viewDetails")} />
                         </tr>
                       </thead>
                       <tbody>
@@ -1057,19 +1063,19 @@ function AdminInventoryContent({
                               }}
                             >
                               <td
-                                data-label={t.table.date}
+                                data-label={t("table.date")}
                                 className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
                               >
                                 {formatDisplayDateTime(mov.createdAt, locale)}
                               </td>
                               <td
-                                data-label={t.table.branch}
+                                data-label={t("table.branch")}
                                 className="font-mono text-xs whitespace-nowrap"
                               >
                                 {mov.branchCode}
                               </td>
                               <td
-                                data-label={t.table.name}
+                                data-label={t("table.name")}
                                 data-stack-primary
                                 className="min-w-[170px] [overflow-wrap:break-word]"
                               >
@@ -1085,14 +1091,14 @@ function AdminInventoryContent({
                                   ) : null}
                                 </div>
                               </td>
-                              <td data-label={inv.movements.typeHeader}>
+                              <td data-label={t("table.type")}>
                                 <StatusBadge
                                   status={mov.movementType}
                                   label={localizeStatus(mov.movementType)}
                                 />
                               </td>
                               <td
-                                data-label={inv.movements.deltaHeader}
+                                data-label={t("table.delta")}
                                 className={
                                   deltaSign > 0
                                     ? "font-mono text-xs font-semibold whitespace-nowrap text-[var(--status-success-fg)] tabular-nums"
@@ -1108,27 +1114,27 @@ function AdminInventoryContent({
                                 />
                               </td>
                               <td
-                                data-label={inv.movements.balanceAfterHeader}
+                                data-label={t("table.balanceAfter")}
                                 className="font-mono text-xs whitespace-nowrap tabular-nums"
                               >
                                 <QuantityDisplay value={mov.balanceAfter} scale={quantityScale} />
                               </td>
                               <td
-                                data-label={inv.movements.unitCostHeader}
+                                data-label={t("table.unitCost")}
                                 className="font-mono text-xs whitespace-nowrap tabular-nums"
                               >
                                 {formatMoneyDisplay(mov.unitCost, currencyScale, currency)}
                               </td>
                               <td
-                                data-label={t.table.reference}
+                                data-label={t("table.reference")}
                                 className="font-mono text-[11px] whitespace-nowrap text-[var(--text-muted)]"
                               >
                                 {mov.referenceType}
                               </td>
                               <RowChevronCell
-                                label={`${t.actions.viewDetails}: ${mov.sku}`}
+                                label={`${t("actions.viewDetails")}: ${mov.sku}`}
                                 onOpen={() => setSelectedMovementId(mov.id)}
-                                dataLabel={t.actions.viewDetails}
+                                dataLabel={t("actions.viewDetails")}
                               />
                             </tr>
                           );
@@ -1140,7 +1146,7 @@ function AdminInventoryContent({
                   {movementsMeta && movementsMeta.totalPages > 1 ? (
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
                       <span className="tabular-nums">
-                        {formatMessage(inv.pagination.movementsPageSummary, {
+                        {t("inventory.pagination.movementsPageSummary", {
                           page: movementsMeta.page,
                           totalPages: movementsMeta.totalPages,
                           totalItems: movementsMeta.totalItems,
@@ -1154,7 +1160,7 @@ function AdminInventoryContent({
                           disabled={!movementsMeta.hasPreviousPage}
                           onClick={() => setMovementsPage((p) => Math.max(1, p - 1))}
                         >
-                          {inv.pagination.previous}
+                          {t("pagination.previous")}
                         </Button>
                         <Button
                           type="button"
@@ -1163,7 +1169,7 @@ function AdminInventoryContent({
                           disabled={!movementsMeta.hasNextPage}
                           onClick={() => setMovementsPage((p) => p + 1)}
                         >
-                          {inv.pagination.next}
+                          {t("pagination.next")}
                         </Button>
                       </div>
                     </div>
@@ -1178,20 +1184,20 @@ function AdminInventoryContent({
       <SlideOverDrawer
         open={adjustDrawerOpen}
         onClose={() => setAdjustDrawerOpen(false)}
-        title={inv.adjustDrawer.title}
-        description={inv.adjustDrawer.description}
+        title={t("inventory.adjustDrawer.title")}
+        description={t("inventory.adjustDrawer.description")}
         testId="inventory-adjust-drawer"
         size="lg"
         footer={
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-[var(--text-muted)]">
               {canApproveAdjust
-                ? inv.adjustDrawer.footerHint
-                : t.inventoryOps.submitForApprovalNote}
+                ? t("inventory.adjustDrawer.footerHint")
+                : t("inventoryOps.submitForApprovalNote")}
             </span>
             <div className="flex items-center gap-2">
               <Button type="button" variant="ghost" onClick={() => setAdjustDrawerOpen(false)}>
-                {t.common.cancel}
+                {t("common.cancel")}
               </Button>
               <Button
                 type="submit"
@@ -1199,10 +1205,10 @@ function AdminInventoryContent({
                 disabled={adjustMutation.isPending}
               >
                 {adjustMutation.isPending
-                  ? inv.adjustDrawer.postingButton
+                  ? t("inventory.adjustDrawer.postingButton")
                   : canApproveAdjust
-                    ? inv.adjustDrawer.submitButton
-                    : inv.adjustDrawer.submitForApprovalButton}
+                    ? t("inventory.adjustDrawer.submitButton")
+                    : t("inventory.adjustDrawer.submitForApprovalButton")}
               </Button>
             </div>
           </div>
@@ -1215,14 +1221,14 @@ function AdminInventoryContent({
         >
           {feedbackError ? (
             <Alert variant="destructive" className="sm:col-span-2">
-              <AlertTitle>{inv.adjustDrawer.errorTitle}</AlertTitle>
+              <AlertTitle>{t("inventory.adjustDrawer.errorTitle")}</AlertTitle>
               <AlertDescription>{feedbackError}</AlertDescription>
             </Alert>
           ) : null}
           <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] px-3.5 py-2.5 sm:col-span-2">
             <div className="space-y-0.5">
               <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                {inv.adjustDrawer.currentOnHand}
+                {t("inventory.adjustDrawer.currentOnHand")}
               </p>
               <p className="font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
                 {selectedBalance ? (
@@ -1232,13 +1238,13 @@ function AdminInventoryContent({
                     unitCode={selectedBalance.baseUnitCode}
                   />
                 ) : (
-                  inv.adjustDrawer.noLedgerRow
+                  t("inventory.adjustDrawer.noLedgerRow")
                 )}
               </p>
             </div>
             <div className="space-y-0.5">
               <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                {inv.adjustDrawer.currentWac}
+                {t("inventory.adjustDrawer.currentWac")}
               </p>
               <p className="font-mono text-sm font-medium text-[var(--text-secondary)] tabular-nums">
                 {selectedBalance
@@ -1248,7 +1254,7 @@ function AdminInventoryContent({
             </div>
             <div className="space-y-0.5">
               <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                {inv.adjustDrawer.baseDeltaProjected}
+                {t("inventory.adjustDrawer.baseDeltaProjected")}
               </p>
               <div className="font-mono text-sm font-semibold text-[var(--accent-interactive)] tabular-nums">
                 {convertedDeltaRaw ? (
@@ -1271,7 +1277,7 @@ function AdminInventoryContent({
                     ) : null}
                   </span>
                 ) : (
-                  inv.adjustDrawer.enterDelta
+                  t("inventory.adjustDrawer.enterDelta")
                 )}
               </div>
             </div>
@@ -1279,7 +1285,7 @@ function AdminInventoryContent({
 
           {showBranchSelector ? (
             <div className="space-y-1.5">
-              <Label htmlFor="adj-branch">{t.table.branch}</Label>
+              <Label htmlFor="adj-branch">{t("table.branch")}</Label>
               <Select
                 id="adj-branch"
                 value={effectiveAdjBranchId}
@@ -1296,7 +1302,7 @@ function AdminInventoryContent({
           ) : null}
 
           <div className="space-y-1.5">
-            <Label htmlFor="adj-product">{inv.adjustDrawer.productLabel}</Label>
+            <Label htmlFor="adj-product">{t("table.product")}</Label>
             <Select
               id="adj-product"
               value={effectiveAdjProductId}
@@ -1317,7 +1323,7 @@ function AdminInventoryContent({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="adj-unit">{inv.adjustDrawer.unitLabel}</Label>
+            <Label htmlFor="adj-unit">{t("inventory.adjustDrawer.unitLabel")}</Label>
             <Select
               id="adj-unit"
               value={adjUnitId}
@@ -1325,10 +1331,10 @@ function AdminInventoryContent({
             >
               <option value="">
                 {selectedProductDetailQuery.data
-                  ? formatMessage(inv.adjustDrawer.baseUnitOption, {
+                  ? t("inventory.adjustDrawer.baseUnitOption", {
                       code: selectedProductDetailQuery.data.baseUnitCode,
                     })
-                  : inv.adjustDrawer.baseUnitFallback}
+                  : t("common.baseUnit")}
               </option>
               {(selectedProductDetailQuery.data?.unitConversions ?? []).map((conv) => (
                 <option key={conv.unitId} value={conv.unitId}>
@@ -1339,26 +1345,26 @@ function AdminInventoryContent({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="adj-reason">{inv.adjustDrawer.reasonLabel}</Label>
+            <Label htmlFor="adj-reason">{t("table.reason")}</Label>
             <Select
               id="adj-reason"
               value={reasonCode}
               onChange={(event) => setReasonCode(event.target.value as AdjustmentReason)}
             >
-              <option value="OPENING">{inv.adjustDrawer.reasons.opening}</option>
-              <option value="COUNT_CORRECTION">{inv.adjustDrawer.reasons.countCorrection}</option>
-              <option value="DAMAGE">{inv.adjustDrawer.reasons.damage}</option>
-              <option value="SHRINKAGE">{inv.adjustDrawer.reasons.shrinkage}</option>
+              <option value="OPENING">{t("inventory.adjustDrawer.reasons.opening")}</option>
+              <option value="COUNT_CORRECTION">{t("status.COUNT_CORRECTION")}</option>
+              <option value="DAMAGE">{t("inventory.adjustDrawer.reasons.damage")}</option>
+              <option value="SHRINKAGE">{t("status.SHRINKAGE")}</option>
             </Select>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="adj-qty">{inv.adjustDrawer.quantityDeltaLabel}</Label>
+            <Label htmlFor="adj-qty">{t("inventory.adjustDrawer.quantityDeltaLabel")}</Label>
             <Input
               id="adj-qty"
               value={quantityDelta}
               onChange={(event) => setQuantityDelta(event.target.value)}
-              placeholder={inv.adjustDrawer.quantityDeltaPlaceholder}
+              placeholder={t("inventory.adjustDrawer.quantityDeltaPlaceholder")}
               className="font-mono tabular-nums"
               required
             />
@@ -1366,24 +1372,24 @@ function AdminInventoryContent({
 
           <div className="space-y-1.5">
             <Label htmlFor="adj-cost">
-              {formatMessage(inv.adjustDrawer.unitCostLabel, { currency })}
+              {t("inventory.adjustDrawer.unitCostLabel", { currency })}
             </Label>
             <Input
               id="adj-cost"
               value={unitCost}
               onChange={(event) => setUnitCost(event.target.value)}
-              placeholder={inv.adjustDrawer.unitCostPlaceholder}
+              placeholder={t("inventory.adjustDrawer.unitCostPlaceholder")}
               className="font-mono tabular-nums"
             />
           </div>
 
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="adj-notes">{inv.adjustDrawer.notesLabel}</Label>
+            <Label htmlFor="adj-notes">{t("common.notesOptional")}</Label>
             <Input
               id="adj-notes"
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
-              placeholder={inv.adjustDrawer.notesPlaceholder}
+              placeholder={t("inventory.adjustDrawer.notesPlaceholder")}
             />
           </div>
         </form>
@@ -1392,7 +1398,7 @@ function AdminInventoryContent({
       <SlideOverDrawer
         open={Boolean(inspectedBalance)}
         onClose={() => setSelectedBalanceId(null)}
-        title={inspectedBalance ? inspectedBalance.sku : t.common.recordDetails}
+        title={inspectedBalance ? inspectedBalance.sku : t("common.recordDetails")}
         description={
           inspectedBalance
             ? formatBilingualName(
@@ -1411,7 +1417,7 @@ function AdminInventoryContent({
               size="sm"
               onClick={() => setSelectedBalanceId(null)}
             >
-              {t.common.close}
+              {t("common.close")}
             </Button>
           </div>
         }
@@ -1419,10 +1425,10 @@ function AdminInventoryContent({
         {inspectedBalance ? (
           <div className="space-y-4">
             <DetailSummaryGrid>
-              <DetailField label={t.table.sku} value={inspectedBalance.sku} mono />
-              <DetailField label={t.table.branch} value={inspectedBalance.branchCode} mono />
+              <DetailField label={t("table.sku")} value={inspectedBalance.sku} mono />
+              <DetailField label={t("table.branch")} value={inspectedBalance.branchCode} mono />
               <DetailField
-                label={t.table.name}
+                label={t("table.name")}
                 fullWidth
                 value={
                   <div className="space-y-0.5">
@@ -1451,7 +1457,7 @@ function AdminInventoryContent({
                 }
               />
               <DetailField
-                label={inv.balances.onHandHeader}
+                label={t("table.onHand")}
                 mono
                 value={
                   <div className="flex flex-wrap items-center gap-2">
@@ -1467,7 +1473,7 @@ function AdminInventoryContent({
                 }
               />
               <DetailField
-                label={inv.balances.reorderHeader}
+                label={t("table.reorder")}
                 mono
                 value={
                   <QuantityDisplay
@@ -1478,12 +1484,12 @@ function AdminInventoryContent({
                 }
               />
               <DetailField
-                label={inv.balances.wacCostHeader}
+                label={t("table.wacCost")}
                 mono
                 value={formatMoneyDisplay(inspectedBalance.averageCost, currencyScale, currency)}
               />
               <DetailField
-                label={inv.balances.stockValueHeader}
+                label={t("table.stockValue")}
                 mono
                 value={formatMoneyDisplay(
                   computeLineStockValue(
@@ -1497,7 +1503,7 @@ function AdminInventoryContent({
               />
             </DetailSummaryGrid>
 
-            <DetailActionSection title={t.common.availableActions}>
+            <DetailActionSection title={t("table.actions")}>
               <Button
                 type="button"
                 variant="outline"
@@ -1513,7 +1519,7 @@ function AdminInventoryContent({
                   setActiveTab("movements");
                 }}
               >
-                {inv.balances.ledgerButton}
+                {t("inventory.balances.ledgerButton")}
               </Button>
               {canAdjust ? (
                 <Button
@@ -1525,7 +1531,7 @@ function AdminInventoryContent({
                     openRowAdjustmentDrawer(branchId, productId);
                   }}
                 >
-                  {inv.balances.adjustButton}
+                  {t("inventory.balances.adjustButton")}
                 </Button>
               ) : null}
               {canWriteProducts ? (
@@ -1535,7 +1541,7 @@ function AdminInventoryContent({
                     className="hover:bg-[var(--bg-surface-muted)]"
                     data-testid="inventory-edit-product-link"
                   >
-                    {inv.balances.editProductButton}
+                    {t("inventory.balances.editProductButton")}
                   </Link>
                 </Button>
               ) : null}
@@ -1547,7 +1553,7 @@ function AdminInventoryContent({
       <SlideOverDrawer
         open={Boolean(inspectedMovement)}
         onClose={() => setSelectedMovementId(null)}
-        title={inspectedMovement ? inspectedMovement.sku : t.common.recordDetails}
+        title={inspectedMovement ? inspectedMovement.sku : t("common.recordDetails")}
         description={
           inspectedMovement ? formatDisplayDateTime(inspectedMovement.createdAt, locale) : undefined
         }
@@ -1561,7 +1567,7 @@ function AdminInventoryContent({
               size="sm"
               onClick={() => setSelectedMovementId(null)}
             >
-              {t.common.close}
+              {t("common.close")}
             </Button>
           </div>
         }
@@ -1569,10 +1575,10 @@ function AdminInventoryContent({
         {inspectedMovement ? (
           <div className="space-y-4">
             <DetailSummaryGrid>
-              <DetailField label={t.table.sku} value={inspectedMovement.sku} mono />
-              <DetailField label={t.table.branch} value={inspectedMovement.branchCode} mono />
+              <DetailField label={t("table.sku")} value={inspectedMovement.sku} mono />
+              <DetailField label={t("table.branch")} value={inspectedMovement.branchCode} mono />
               <DetailField
-                label={t.table.name}
+                label={t("table.name")}
                 fullWidth
                 value={
                   <div className="space-y-0.5">
@@ -1601,7 +1607,7 @@ function AdminInventoryContent({
                 }
               />
               <DetailField
-                label={inv.movements.typeHeader}
+                label={t("table.type")}
                 value={
                   <StatusBadge
                     status={inspectedMovement.movementType}
@@ -1610,11 +1616,11 @@ function AdminInventoryContent({
                 }
               />
               <DetailField
-                label={t.table.date}
+                label={t("table.date")}
                 value={formatDisplayDateTime(inspectedMovement.createdAt, locale)}
               />
               <DetailField
-                label={inv.movements.deltaHeader}
+                label={t("table.delta")}
                 mono
                 value={
                   <QuantityDisplay
@@ -1625,18 +1631,22 @@ function AdminInventoryContent({
                 }
               />
               <DetailField
-                label={inv.movements.balanceAfterHeader}
+                label={t("table.balanceAfter")}
                 mono
                 value={
                   <QuantityDisplay value={inspectedMovement.balanceAfter} scale={quantityScale} />
                 }
               />
               <DetailField
-                label={inv.movements.unitCostHeader}
+                label={t("table.unitCost")}
                 mono
                 value={formatMoneyDisplay(inspectedMovement.unitCost, currencyScale, currency)}
               />
-              <DetailField label={t.table.reference} value={inspectedMovement.referenceType} mono />
+              <DetailField
+                label={t("table.reference")}
+                value={inspectedMovement.referenceType}
+                mono
+              />
             </DetailSummaryGrid>
           </div>
         ) : null}

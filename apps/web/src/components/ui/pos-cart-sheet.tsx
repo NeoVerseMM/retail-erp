@@ -52,11 +52,11 @@ export function PosCartSheet({
       {...closedByProps}
     >
       <div className="flex h-full min-h-0 min-w-0 flex-col bg-[var(--bg-surface-elevated)] text-[var(--text-primary)]">
-        <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3 pt-[max(0.625rem,env(safe-area-inset-top,0px))] pb-2.5 sm:px-4">
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-2.5 gap-y-1 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-2 sm:px-4 sm:py-2.5">
           <div className="flex min-w-0 items-center gap-2">
             <h2
               id={headingId}
-              className="truncate text-sm font-semibold text-[var(--text-primary)]"
+              className="truncate text-[13.5px] font-semibold text-[var(--text-primary)] sm:text-sm"
             >
               {title}
             </h2>
@@ -71,7 +71,7 @@ export function PosCartSheet({
             autoFocus
             data-testid="pos-cart-sheet-close"
             onClick={requestClose}
-            className="h-9 shrink-0 gap-1 px-2.5 text-xs font-semibold sm:h-8"
+            className="h-8 shrink-0 gap-1 px-2.5 text-xs font-semibold"
           >
             <ChevronLeft className="size-4 sm:hidden" aria-hidden="true" />
             <span>{closeLabel}</span>

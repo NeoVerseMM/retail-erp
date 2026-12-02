@@ -40,10 +40,10 @@ describe("expense-validator", () => {
       "2026-11-20T23:59:59.999Z",
     );
     expect(() => parseStrictExpenseCalendarDate("2026-99-99", "start", "fromDate")).toThrow(
-      ValidationDomainError,
+      expect.objectContaining({ code: "INVALID_DATE" }),
     );
     expect(() => parseStrictExpenseCalendarDate("2026-02-30", "end", "toDate")).toThrow(
-      ValidationDomainError,
+      expect.objectContaining({ code: "INVALID_DATE" }),
     );
     expect(
       parseStrictExpenseCalendarDate(

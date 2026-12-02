@@ -29,9 +29,8 @@ import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
-import type { ExpensesMessages } from "@/i18n/modules/expenses";
+import type { TranslateFn } from "@/i18n/types";
 import { API_BASE_URL, apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/date-format";
@@ -52,7 +51,7 @@ function currentLocalDateTimeInputValue(): string {
 
 async function uploadAndVerifyExpenseReceipt(
   file: File,
-  ex: ExpensesMessages,
+  t: TranslateFn,
 ): Promise<{ id: string; filename: string }> {
   const { data: presigned, error: presignErr } = await apiClient.POST(
     "/api/v1/attachments/presign",
@@ -66,7 +65,7 @@ async function uploadAndVerifyExpenseReceipt(
     },
   );
   if (presignErr || !presigned) {
-    throw new Error(extractApiErrorMessage(presignErr, ex.presignReceiptError));
+    throw new Error(extractApiErrorMessage(presignErr, t("expenses.presignReceiptError")));
   }
 
   const formData = new FormData();
@@ -84,7 +83,7 @@ async function uploadAndVerifyExpenseReceipt(
     body: formData,
   });
   if (!uploadRes.ok) {
-    throw new Error(formatMessage(ex.storageUploadError, { status: uploadRes.status }));
+    throw new Error(t("expenses.storageUploadError", { status: uploadRes.status }));
   }
 
   const { data: confirmed, error: confirmErr } = await apiClient.POST(
@@ -94,7 +93,7 @@ async function uploadAndVerifyExpenseReceipt(
     },
   );
   if (confirmErr || !confirmed) {
-    throw new Error(extractApiErrorMessage(confirmErr, ex.verifyReceiptError));
+    throw new Error(extractApiErrorMessage(confirmErr, t("expenses.verifyReceiptError")));
   }
   return { id: confirmed.id, filename: confirmed.filename };
 }
@@ -103,7 +102,6 @@ export default function AdminExpensesPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
   const { locale, t, formatBilingualName, localizeStatus } = useI18n();
-  const ex = t.modules.expenses;
   const { pushToast } = useToast();
 
   const canWriteExpenses = hasPermission("expenses.write");
@@ -168,7 +166,7 @@ export default function AdminExpensesPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, ex.loadBranchesError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadBranches")));
       }
       return data.data;
     },
@@ -189,7 +187,7 @@ export default function AdminExpensesPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, ex.loadCategoriesError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadExpenseCategories")));
       }
       return data.data;
     },
@@ -227,7 +225,7 @@ export default function AdminExpensesPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, ex.loadExpensesError));
+        throw new Error(extractApiErrorMessage(error, t("expenses.loadExpensesError")));
       }
       return data;
     },
@@ -242,31 +240,31 @@ export default function AdminExpensesPage() {
   const effectiveCategoryId = categoryId || activeCategories[0]?.id || "";
 
   const uploadNewReceiptMutation = useMutation({
-    mutationFn: (file: File) => uploadAndVerifyExpenseReceipt(file, ex),
+    mutationFn: (file: File) => uploadAndVerifyExpenseReceipt(file, t),
     onSuccess: (verified) => {
       setVerifiedAttachment(verified);
       setFeedbackError(null);
-      const message = formatMessage(ex.verifiedReceiptToast, { filename: verified.filename });
+      const message = t("expenses.verifiedReceiptToast", { filename: verified.filename });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : ex.uploadReceiptError);
+      setFeedbackError(err instanceof Error ? err.message : t("expenses.uploadReceiptError"));
     },
   });
 
   const createExpenseMutation = useMutation({
     mutationFn: async () => {
       if (!effectiveBranchId) {
-        throw new Error(ex.selectBranchError);
+        throw new Error(t("expenses.selectBranchError"));
       }
       if (!effectiveCategoryId) {
-        throw new Error(ex.selectCategoryError);
+        throw new Error(t("expenses.selectCategoryError"));
       }
       const parsedDate = new Date(incurredAt);
       if (Number.isNaN(parsedDate.getTime())) {
-        throw new Error(ex.invalidIncurredAtError);
+        throw new Error(t("expenses.invalidIncurredAtError"));
       }
       const { data, error } = await apiClient.POST("/api/v1/expenses", {
         params: {
@@ -283,7 +281,7 @@ export default function AdminExpensesPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, ex.recordExpenseApiError));
+        throw new Error(extractApiErrorMessage(error, t("expenses.recordExpenseApiError")));
       }
       return data;
     },
@@ -294,7 +292,7 @@ export default function AdminExpensesPage() {
       setVerifiedAttachment(null);
       setRecordDrawerOpen(false);
       setFeedbackError(null);
-      const message = formatMessage(ex.recordedExpenseToast, {
+      const message = t("expenses.recordedExpenseToast", {
         expenseNumber: created.expenseNumber,
         amount: formatMoneyDisplay(created.amount, currencyScale, currency),
       });
@@ -307,7 +305,7 @@ export default function AdminExpensesPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : ex.recordExpenseError);
+      setFeedbackError(err instanceof Error ? err.message : t("expenses.recordExpenseError"));
     },
   });
 
@@ -321,7 +319,7 @@ export default function AdminExpensesPage() {
         body: { reason: reason.trim() },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, ex.voidExpenseApiError));
+        throw new Error(extractApiErrorMessage(error, t("expenses.voidExpenseApiError")));
       }
       return data;
     },
@@ -329,7 +327,7 @@ export default function AdminExpensesPage() {
       setVoidTarget(null);
       setVoidReason("");
       setFeedbackError(null);
-      const message = formatMessage(ex.voidedExpenseToast, {
+      const message = t("expenses.voidedExpenseToast", {
         expenseNumber: voided.expenseNumber,
       });
       setFeedbackSuccess(message);
@@ -340,7 +338,7 @@ export default function AdminExpensesPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : ex.voidExpenseError);
+      setFeedbackError(err instanceof Error ? err.message : t("expenses.voidExpenseError"));
     },
   });
 
@@ -352,13 +350,13 @@ export default function AdminExpensesPage() {
       readonly expenseId: string;
       readonly file: File;
     }) => {
-      const verified = await uploadAndVerifyExpenseReceipt(file, ex);
+      const verified = await uploadAndVerifyExpenseReceipt(file, t);
       const { data, error } = await apiClient.POST("/api/v1/expenses/{id}/attachment", {
         params: { path: { id: expenseId } },
         body: { attachmentId: verified.id },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, ex.attachReceiptApiError));
+        throw new Error(extractApiErrorMessage(error, t("expenses.attachReceiptApiError")));
       }
       return data;
     },
@@ -366,7 +364,7 @@ export default function AdminExpensesPage() {
       setAttachTarget(null);
       setAttachModalFile(null);
       setFeedbackError(null);
-      const message = formatMessage(ex.attachedReceiptToast, {
+      const message = t("expenses.attachedReceiptToast", {
         filename: updated.attachmentFilename ?? "",
         expenseNumber: updated.expenseNumber,
       });
@@ -376,7 +374,7 @@ export default function AdminExpensesPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : ex.attachReceiptError);
+      setFeedbackError(err instanceof Error ? err.message : t("expenses.attachReceiptError"));
     },
   });
 
@@ -390,7 +388,7 @@ export default function AdminExpensesPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, ex.createCategoryApiError));
+        throw new Error(extractApiErrorMessage(error, t("expenses.createCategoryApiError")));
       }
       return data;
     },
@@ -399,14 +397,14 @@ export default function AdminExpensesPage() {
       setNewCategoryNameSecondary("");
       setNewCategoryActive(true);
       setFeedbackError(null);
-      const message = formatMessage(ex.createdCategoryToast, { name: created.name });
+      const message = t("expenses.createdCategoryToast", { name: created.name });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["expense-categories"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : ex.createCategoryApiError);
+      setFeedbackError(err instanceof Error ? err.message : t("expenses.createCategoryApiError"));
     },
   });
 
@@ -426,7 +424,7 @@ export default function AdminExpensesPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, ex.updateCategoryApiError));
+        throw new Error(extractApiErrorMessage(error, t("expenses.updateCategoryApiError")));
       }
       return data;
     },
@@ -434,14 +432,14 @@ export default function AdminExpensesPage() {
       setEditingCategory(null);
       setEditingCategoryName("");
       setFeedbackError(null);
-      const message = formatMessage(ex.updatedCategoryToast, { name: updated.name });
+      const message = t("expenses.updatedCategoryToast", { name: updated.name });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["expense-categories"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : ex.updateCategoryError);
+      setFeedbackError(err instanceof Error ? err.message : t("expenses.updateCategoryError"));
     },
   });
 
@@ -451,7 +449,7 @@ export default function AdminExpensesPage() {
       params: { path: { id: attachmentId } },
     });
     if (error || !data) {
-      setFeedbackError(extractApiErrorMessage(error, ex.downloadReceiptError));
+      setFeedbackError(extractApiErrorMessage(error, t("expenses.downloadReceiptError")));
       return;
     }
     const url = data.downloadUrl.startsWith("/")
@@ -468,7 +466,7 @@ export default function AdminExpensesPage() {
   if (!canViewExpenses) {
     return (
       <div className="space-y-4">
-        <PageHeader compact title={t.pages.expenses.title} />
+        <PageHeader compact title={t("pages.expenses.title")} />
         <PermissionDeniedAlert permission="expenses.write or reports.read" />
       </div>
     );
@@ -497,8 +495,8 @@ export default function AdminExpensesPage() {
     <div className="space-y-2.5">
       <PageHeader
         compact
-        title={t.pages.expenses.title}
-        subtitle={t.pages.expenses.subtitle}
+        title={t("pages.expenses.title")}
+        subtitle={t("pages.expenses.subtitle")}
         actions={
           canWriteExpenses ? (
             <Button
@@ -509,7 +507,7 @@ export default function AdminExpensesPage() {
               className="gap-1.5"
             >
               <Plus className="size-3.5" aria-hidden="true" />
-              <span>{t.actions.recordExpense}</span>
+              <span>{t("actions.recordExpense")}</span>
             </Button>
           ) : null
         }
@@ -517,26 +515,26 @@ export default function AdminExpensesPage() {
 
       {feedbackError ? (
         <Alert variant="destructive">
-          <AlertTitle>{ex.errorAlertTitle}</AlertTitle>
+          <AlertTitle>{t("expenses.errorAlertTitle")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
         </Alert>
       ) : null}
 
       {feedbackSuccess ? (
         <Alert>
-          <AlertTitle>{ex.successAlertTitle}</AlertTitle>
+          <AlertTitle>{t("expenses.successAlertTitle")}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 
       <MetricStrip
-        ariaLabel={ex.summaryAria}
+        ariaLabel={t("expenses.summaryAria")}
         items={[
           {
             id: "exp-posted-spend",
-            label: ex.kpiPostedSpend,
+            label: t("expenses.kpiPostedSpend"),
             value: formatMoneyDisplay(visiblePostedSpend, currencyScale, currency),
-            detail: formatMessage(ex.kpiPostedSpendDetail, { count: postedExpenses.length }),
+            detail: t("expenses.kpiPostedSpendDetail", { count: postedExpenses.length }),
             tone: "accent",
             icon: <Wallet className="size-4" />,
             active: activeTab === "expenses" && !missingReceiptOnly && filterStatus === "",
@@ -548,9 +546,9 @@ export default function AdminExpensesPage() {
           },
           {
             id: "exp-posted-count",
-            label: ex.kpiPostedEntries,
+            label: t("expenses.kpiPostedEntries"),
             value: postedExpenses.length,
-            detail: ex.kpiPostedEntriesDetail,
+            detail: t("expenses.kpiPostedEntriesDetail"),
             tone: "success",
             icon: <CheckCircle2 className="size-4" />,
             active: activeTab === "expenses" && filterStatus === "POSTED" && !missingReceiptOnly,
@@ -563,9 +561,11 @@ export default function AdminExpensesPage() {
           },
           {
             id: "exp-missing-proof",
-            label: ex.kpiMissingProof,
+            label: t("expenses.kpiMissingProof"),
             value: missingReceiptCount,
-            detail: missingReceiptOnly ? ex.kpiMissingProofActive : ex.kpiMissingProofDetail,
+            detail: missingReceiptOnly
+              ? t("expenses.kpiMissingProofActive")
+              : t("expenses.kpiMissingProofDetail"),
             tone: missingReceiptCount > 0 ? "warning" : "neutral",
             icon: <AlertCircle className="size-4" />,
             active: activeTab === "expenses" && missingReceiptOnly,
@@ -576,9 +576,9 @@ export default function AdminExpensesPage() {
           },
           {
             id: "exp-categories-count",
-            label: ex.kpiActiveCategories,
+            label: t("expenses.kpiActiveCategories"),
             value: activeCategories.length,
-            detail: formatMessage(ex.kpiActiveCategoriesDetail, { count: categories.length }),
+            detail: t("expenses.kpiActiveCategoriesDetail", { count: categories.length }),
             icon: <FolderTree className="size-4" />,
             active: activeTab === "categories",
             onClick: () => setActiveTab("categories"),
@@ -588,7 +588,7 @@ export default function AdminExpensesPage() {
 
       <Card variant="worklist">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
-          <div role="tablist" aria-label={ex.tabsAria} className="erp-tablist">
+          <div role="tablist" aria-label={t("expenses.tabsAria")} className="erp-tablist">
             <button
               type="button"
               role="tab"
@@ -597,7 +597,7 @@ export default function AdminExpensesPage() {
               className="erp-tab inline-flex items-center gap-1.5"
             >
               <Receipt className="size-3.5" aria-hidden="true" />
-              <span>{ex.tabOperatingExpenses}</span>
+              <span>{t("table.operatingExpenses")}</span>
             </button>
             <button
               type="button"
@@ -607,7 +607,7 @@ export default function AdminExpensesPage() {
               className="erp-tab inline-flex items-center gap-1.5"
             >
               <FolderTree className="size-3.5" aria-hidden="true" />
-              <span>{ex.tabExpenseCategories}</span>
+              <span>{t("expenses.tabExpenseCategories")}</span>
             </button>
           </div>
 
@@ -615,7 +615,7 @@ export default function AdminExpensesPage() {
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
-                  { value: "", label: ex.filterAllStatuses },
+                  { value: "", label: t("filters.allStatuses") },
                   { value: "POSTED", label: localizeStatus("POSTED") },
                   { value: "VOIDED", label: localizeStatus("VOIDED") },
                 ] as const
@@ -640,7 +640,7 @@ export default function AdminExpensesPage() {
                 onClick={() => setMissingReceiptOnly((prev) => !prev)}
                 className="erp-chip"
               >
-                {formatMessage(ex.filterMissingReceipt, { count: missingReceiptCount })}
+                {t("expenses.filterMissingReceipt", { count: missingReceiptCount })}
               </button>
             </div>
           ) : (
@@ -649,7 +649,7 @@ export default function AdminExpensesPage() {
                 checked={includeArchivedCats}
                 onChange={(event) => setIncludeArchivedCats(event.target.checked)}
               />
-              <span>{ex.includeArchived}</span>
+              <span>{t("filters.includeArchived")}</span>
             </label>
           )}
         </div>
@@ -664,9 +664,9 @@ export default function AdminExpensesPage() {
                 setPage(1);
               }}
               searchInputId="filter-exp-search"
-              searchLabel={t.actions.search}
-              searchPlaceholder={ex.searchPlaceholder}
-              summaryText={formatMessage(ex.entriesSummary, {
+              searchLabel={t("actions.search")}
+              searchPlaceholder={t("expenses.searchPlaceholder")}
+              summaryText={t("expenses.entriesSummary", {
                 count: meta?.totalItems ?? expenses.length,
               })}
               filters={
@@ -674,11 +674,11 @@ export default function AdminExpensesPage() {
                   {showBranchSelector ? (
                     <>
                       <Label htmlFor="filter-exp-branch" className="sr-only">
-                        {t.table.branch}
+                        {t("table.branch")}
                       </Label>
                       <Select
                         id="filter-exp-branch"
-                        aria-label={t.table.branch}
+                        aria-label={t("table.branch")}
                         className="w-36"
                         value={filterBranchId}
                         onChange={(event) => {
@@ -686,7 +686,7 @@ export default function AdminExpensesPage() {
                           setPage(1);
                         }}
                       >
-                        <option value="">{t.common.allBranches}</option>
+                        <option value="">{t("common.allBranches")}</option>
                         {branches.map((b) => (
                           <option key={b.id} value={b.id}>
                             {b.code} — {b.name}
@@ -697,11 +697,11 @@ export default function AdminExpensesPage() {
                   ) : null}
 
                   <Label htmlFor="filter-exp-category" className="sr-only">
-                    {t.table.category}
+                    {t("table.category")}
                   </Label>
                   <Select
                     id="filter-exp-category"
-                    aria-label={t.table.category}
+                    aria-label={t("table.category")}
                     className="w-40"
                     value={filterCategoryId}
                     onChange={(event) => {
@@ -709,7 +709,7 @@ export default function AdminExpensesPage() {
                       setPage(1);
                     }}
                   >
-                    <option value="">{ex.allCategoriesOption}</option>
+                    <option value="">{t("filters.allCategories")}</option>
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {formatBilingualName(c.name, c.nameSecondary).combined}
@@ -718,12 +718,12 @@ export default function AdminExpensesPage() {
                   </Select>
 
                   <Label htmlFor="filter-exp-from" className="sr-only">
-                    {ex.fromDateLabel}
+                    {t("filters.fromDate")}
                   </Label>
                   <Input
                     id="filter-exp-from"
                     type="date"
-                    aria-label={ex.fromDateLabel}
+                    aria-label={t("filters.fromDate")}
                     className="w-36"
                     value={filterFromDate}
                     onChange={(event) => {
@@ -733,12 +733,12 @@ export default function AdminExpensesPage() {
                   />
 
                   <Label htmlFor="filter-exp-to" className="sr-only">
-                    {ex.toDateLabel}
+                    {t("filters.toDate")}
                   </Label>
                   <Input
                     id="filter-exp-to"
                     type="date"
-                    aria-label={ex.toDateLabel}
+                    aria-label={t("filters.toDate")}
                     className="w-36"
                     value={filterToDate}
                     onChange={(event) => {
@@ -752,25 +752,25 @@ export default function AdminExpensesPage() {
 
             <CardContent className="p-0">
               <h2 id="expenses-ledger-heading" className="sr-only">
-                {ex.ledgerHeading}
+                {t("expenses.ledgerHeading")}
               </h2>
               {expensesQuery.isLoading ? (
                 <div className="p-4">
-                  <TableSkeleton rows={6} columns={8} label={t.actions.loading} />
+                  <TableSkeleton rows={6} columns={8} label={t("actions.loading")} />
                 </div>
               ) : expensesQuery.isError ? (
                 <div className="p-4">
                   <Alert variant="destructive" role="alert">
-                    <AlertTitle>{ex.loadFailedTitle}</AlertTitle>
+                    <AlertTitle>{t("expenses.loadFailedTitle")}</AlertTitle>
                     <AlertDescription>{expensesQuery.error.message}</AlertDescription>
                   </Alert>
                 </div>
               ) : visibleExpenses.length === 0 ? (
                 <div className="p-4">
                   <EmptyState
-                    title={t.emptyStates.noRecords}
-                    description={t.emptyStates.tryDifferentFilter}
-                    actionLabel={canWriteExpenses ? t.actions.recordExpense : undefined}
+                    title={t("emptyStates.noRecords")}
+                    description={t("emptyStates.tryDifferentFilter")}
+                    actionLabel={canWriteExpenses ? t("actions.recordExpense") : undefined}
                     onAction={canWriteExpenses ? () => setRecordDrawerOpen(true) : undefined}
                   />
                 </div>
@@ -784,15 +784,15 @@ export default function AdminExpensesPage() {
                   <table className="responsive-table">
                     <thead>
                       <tr>
-                        <th className="min-w-[140px]">{ex.colExpenseNumber}</th>
-                        <th>{t.table.branch}</th>
-                        <th className="min-w-[120px]">{t.table.category}</th>
-                        <th>{ex.colIncurredAt}</th>
-                        <th className="text-end">{t.table.amount}</th>
-                        <th>{t.table.status}</th>
-                        <th>{ex.colReceipt}</th>
+                        <th className="min-w-[140px]">{t("expenses.colExpenseNumber")}</th>
+                        <th>{t("table.branch")}</th>
+                        <th className="min-w-[120px]">{t("table.category")}</th>
+                        <th>{t("expenses.colIncurredAt")}</th>
+                        <th className="text-end">{t("table.amount")}</th>
+                        <th>{t("table.status")}</th>
+                        <th>{t("common.receipt")}</th>
                         <th className="w-8 text-end">
-                          <span className="sr-only">{t.actions.viewDetails}</span>
+                          <span className="sr-only">{t("actions.viewDetails")}</span>
                         </th>
                       </tr>
                     </thead>
@@ -808,7 +808,7 @@ export default function AdminExpensesPage() {
                           }}
                         >
                           <td
-                            data-label={ex.colExpenseNumber}
+                            data-label={t("expenses.colExpenseNumber")}
                             data-stack-primary
                             className="min-w-[140px] max-w-[240px]"
                           >
@@ -827,13 +827,13 @@ export default function AdminExpensesPage() {
                             </div>
                           </td>
                           <td
-                            data-label={t.table.branch}
+                            data-label={t("table.branch")}
                             className="font-mono text-xs whitespace-nowrap"
                           >
                             {exp.branchCode}
                           </td>
                           <td
-                            data-label={t.table.category}
+                            data-label={t("table.category")}
                             className="font-myanmar min-w-[120px] max-w-[200px]"
                           >
                             <span className="erp-cell-clamp" title={exp.categoryName}>
@@ -841,32 +841,32 @@ export default function AdminExpensesPage() {
                             </span>
                           </td>
                           <td
-                            data-label={ex.colIncurredAt}
+                            data-label={t("expenses.colIncurredAt")}
                             className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
                           >
                             {formatDisplayDate(exp.incurredAt, locale)}
                           </td>
                           <td
-                            data-label={t.table.amount}
+                            data-label={t("table.amount")}
                             className="text-end font-mono font-semibold whitespace-nowrap tabular-nums"
                           >
                             {formatMoneyDisplay(exp.amount, currencyScale, currency)}
                           </td>
-                          <td data-label={t.table.status}>
+                          <td data-label={t("table.status")}>
                             <StatusBadge status={exp.status} label={localizeStatus(exp.status)} />
                           </td>
-                          <td data-label={ex.colReceipt} className="whitespace-nowrap">
+                          <td data-label={t("common.receipt")} className="whitespace-nowrap">
                             {exp.attachmentId ? (
-                              <StatusBadge status="ACTIVE" label={t.common.attached} />
+                              <StatusBadge status="ACTIVE" label={t("common.attached")} />
                             ) : exp.status === "POSTED" ? (
-                              <StatusBadge status="PENDING" label={t.common.missing} />
+                              <StatusBadge status="PENDING" label={t("common.missing")} />
                             ) : (
                               <span className="text-xs text-[var(--text-muted)]">—</span>
                             )}
                           </td>
                           <RowChevronCell
-                            label={`${t.actions.viewDetails}: ${exp.expenseNumber}`}
-                            dataLabel={t.actions.viewDetails}
+                            label={`${t("actions.viewDetails")}: ${exp.expenseNumber}`}
+                            dataLabel={t("actions.viewDetails")}
                             onOpen={() => setSelectedExpenseId(exp.id)}
                           />
                         </tr>
@@ -879,7 +879,7 @@ export default function AdminExpensesPage() {
               {meta && meta.totalPages > 1 ? (
                 <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
                   <span>
-                    {formatMessage(ex.paginationSummary, {
+                    {t("expenses.paginationSummary", {
                       page: meta.page,
                       totalPages: meta.totalPages,
                       totalItems: meta.totalItems,
@@ -893,7 +893,7 @@ export default function AdminExpensesPage() {
                       disabled={page <= 1}
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
                     >
-                      {ex.previousPage}
+                      {t("pagination.previous")}
                     </Button>
                     <Button
                       type="button"
@@ -902,7 +902,7 @@ export default function AdminExpensesPage() {
                       disabled={page >= meta.totalPages}
                       onClick={() => setPage((p) => p + 1)}
                     >
-                      {ex.nextPage}
+                      {t("pagination.next")}
                     </Button>
                   </div>
                 </div>
@@ -915,10 +915,10 @@ export default function AdminExpensesPage() {
               {canWriteExpenses ? (
                 <div className="erp-surface-subtle rounded-[var(--radius-md)] p-3.5 lg:col-span-4">
                   <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                    {ex.addCategoryTitle}
+                    {t("expenses.addCategoryTitle")}
                   </h2>
                   <p className="mt-0.5 mb-3 text-xs text-[var(--text-secondary)]">
-                    {ex.addCategoryDesc}
+                    {t("expenses.addCategoryDesc")}
                   </p>
                   <form
                     className="space-y-3"
@@ -928,23 +928,23 @@ export default function AdminExpensesPage() {
                     }}
                   >
                     <div className="space-y-1">
-                      <Label htmlFor="cat-name">{ex.categoryNameLabel}</Label>
+                      <Label htmlFor="cat-name">{t("expenses.categoryNameLabel")}</Label>
                       <Input
                         id="cat-name"
                         value={newCategoryName}
                         onChange={(event) => setNewCategoryName(event.target.value)}
-                        placeholder={ex.categoryNamePlaceholder}
+                        placeholder={t("expenses.categoryNamePlaceholder")}
                         required
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label htmlFor="cat-name-secondary">{t.common.secondaryNameLabel}</Label>
+                      <Label htmlFor="cat-name-secondary">{t("common.secondaryNameLabel")}</Label>
                       <Input
                         id="cat-name-secondary"
                         name="nameSecondary"
                         value={newCategoryNameSecondary}
                         onChange={(event) => setNewCategoryNameSecondary(event.target.value)}
-                        placeholder={t.common.secondaryNamePlaceholder}
+                        placeholder={t("common.secondaryNamePlaceholder")}
                       />
                     </div>
                     <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
@@ -952,10 +952,12 @@ export default function AdminExpensesPage() {
                         checked={newCategoryActive}
                         onChange={(event) => setNewCategoryActive(event.target.checked)}
                       />
-                      <span>{ex.activeCategoryCheckbox}</span>
+                      <span>{t("expenses.activeCategoryCheckbox")}</span>
                     </label>
                     <Button type="submit" size="sm" disabled={createCategoryMutation.isPending}>
-                      {createCategoryMutation.isPending ? ex.addingCategory : ex.addCategoryButton}
+                      {createCategoryMutation.isPending
+                        ? t("expenses.addingCategory")
+                        : t("actions.addCategory")}
                     </Button>
                   </form>
                 </div>
@@ -963,17 +965,17 @@ export default function AdminExpensesPage() {
 
               <div className={canWriteExpenses ? "lg:col-span-8" : "lg:col-span-12"}>
                 <h2 id="exp-categories-heading" className="sr-only">
-                  {ex.tabExpenseCategories}
+                  {t("expenses.tabExpenseCategories")}
                 </h2>
                 <ResponsiveTableWrapper headingId="exp-categories-heading" mode="stack" flush>
                   <table className="responsive-table">
                     <thead>
                       <tr>
-                        <th>{t.table.name}</th>
-                        <th>{t.table.status}</th>
-                        <th>{t.table.date}</th>
+                        <th>{t("table.name")}</th>
+                        <th>{t("table.status")}</th>
+                        <th>{t("table.date")}</th>
                         <th className="w-8 text-end">
-                          <span className="sr-only">{t.actions.viewDetails}</span>
+                          <span className="sr-only">{t("actions.viewDetails")}</span>
                         </th>
                       </tr>
                     </thead>
@@ -991,7 +993,7 @@ export default function AdminExpensesPage() {
                               setEditingCategory(null);
                             }}
                           >
-                            <td data-label={t.table.name} data-stack-primary>
+                            <td data-label={t("table.name")} data-stack-primary>
                               <div className="min-w-0">
                                 <div className="erp-cell-clamp font-medium text-[var(--text-primary)]">
                                   {catLabel.primary}
@@ -1003,29 +1005,29 @@ export default function AdminExpensesPage() {
                                 ) : null}
                               </div>
                             </td>
-                            <td data-label={t.table.status}>
+                            <td data-label={t("table.status")}>
                               <StatusBadge
                                 status={
                                   cat.archivedAt ? "ARCHIVED" : cat.isActive ? "ACTIVE" : "INACTIVE"
                                 }
                                 label={
                                   cat.archivedAt
-                                    ? ex.archivedStatus
+                                    ? t("common.archived")
                                     : cat.isActive
-                                      ? t.common.active
-                                      : t.common.inactive
+                                      ? t("status.ACTIVE")
+                                      : t("status.INACTIVE")
                                 }
                               />
                             </td>
                             <td
-                              data-label={t.table.date}
+                              data-label={t("table.date")}
                               className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
                             >
                               {formatDisplayDate(cat.createdAt, locale)}
                             </td>
                             <RowChevronCell
-                              label={`${t.actions.viewDetails}: ${catLabel.primary}`}
-                              dataLabel={t.actions.viewDetails}
+                              label={`${t("actions.viewDetails")}: ${catLabel.primary}`}
+                              dataLabel={t("actions.viewDetails")}
                               onOpen={() => {
                                 setSelectedCategoryId(cat.id);
                                 setEditingCategory(null);
@@ -1047,21 +1049,23 @@ export default function AdminExpensesPage() {
       <SlideOverDrawer
         open={recordDrawerOpen}
         onClose={() => setRecordDrawerOpen(false)}
-        title={ex.recordDrawerTitle}
-        description={ex.recordDrawerDesc}
+        title={t("expenses.recordDrawerTitle")}
+        description={t("expenses.recordDrawerDesc")}
         testId="expenses-record-drawer"
         size="lg"
         footer={
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setRecordDrawerOpen(false)}>
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button
               type="submit"
               form="expenses-record-form"
               disabled={createExpenseMutation.isPending}
             >
-              {createExpenseMutation.isPending ? ex.recordingExpense : t.actions.recordExpense}
+              {createExpenseMutation.isPending
+                ? t("actions.recording")
+                : t("actions.recordExpense")}
             </Button>
           </div>
         }
@@ -1073,13 +1077,13 @@ export default function AdminExpensesPage() {
         >
           {feedbackError ? (
             <Alert variant="destructive" className="sm:col-span-2">
-              <AlertTitle>{ex.errorAlertTitle}</AlertTitle>
+              <AlertTitle>{t("expenses.errorAlertTitle")}</AlertTitle>
               <AlertDescription>{feedbackError}</AlertDescription>
             </Alert>
           ) : null}
           {showBranchSelector ? (
             <div className="min-w-0 space-y-1.5">
-              <Label htmlFor="exp-branch">{t.table.branch}</Label>
+              <Label htmlFor="exp-branch">{t("table.branch")}</Label>
               <Select
                 id="exp-branch"
                 value={effectiveBranchId}
@@ -1096,7 +1100,7 @@ export default function AdminExpensesPage() {
           ) : null}
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="exp-category">{ex.expenseCategoryLabel}</Label>
+            <Label htmlFor="exp-category">{t("expenses.expenseCategoryLabel")}</Label>
             <Select
               id="exp-category"
               name="categoryId"
@@ -1112,13 +1116,13 @@ export default function AdminExpensesPage() {
             </Select>
             {activeCategories.length === 0 ? (
               <p className="text-[11px] text-[var(--status-warning-fg)]">
-                {ex.noActiveCategoryHint}
+                {t("expenses.noActiveCategoryHint")}
               </p>
             ) : null}
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="exp-payment-method">{t.table.method}</Label>
+            <Label htmlFor="exp-payment-method">{t("table.method")}</Label>
             <Select
               id="exp-payment-method"
               name="paymentMethod"
@@ -1132,24 +1136,26 @@ export default function AdminExpensesPage() {
               <option value="OTHER">{localizeStatus("OTHER")}</option>
             </Select>
             {paymentMethod === "CASH" ? (
-              <p className="text-[11px] text-[var(--text-muted)]">{ex.cashDrawerDeductHint}</p>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                {t("expenses.cashDrawerDeductHint")}
+              </p>
             ) : null}
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="exp-amount">{formatMessage(ex.amountLabel, { currency })}</Label>
+            <Label htmlFor="exp-amount">{t("expenses.amountLabel", { currency })}</Label>
             <Input
               id="exp-amount"
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
-              placeholder={ex.amountPlaceholder}
+              placeholder={t("expenses.amountPlaceholder")}
               className="font-mono tabular-nums"
               required
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="exp-incurred-at">{ex.incurredAtLabel}</Label>
+            <Label htmlFor="exp-incurred-at">{t("expenses.incurredAtLabel")}</Label>
             <Input
               id="exp-incurred-at"
               type="datetime-local"
@@ -1160,17 +1166,17 @@ export default function AdminExpensesPage() {
           </div>
 
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="exp-description">{ex.descriptionLabel}</Label>
+            <Label htmlFor="exp-description">{t("common.descriptionOptional")}</Label>
             <Input
               id="exp-description"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              placeholder={ex.descriptionPlaceholder}
+              placeholder={t("expenses.descriptionPlaceholder")}
             />
           </div>
 
           <div className="erp-surface-subtle space-y-2 rounded-[var(--radius-md)] p-3 sm:col-span-2">
-            <Label htmlFor="exp-receipt-file">{ex.receiptFileOptionalLabel}</Label>
+            <Label htmlFor="exp-receipt-file">{t("expenses.receiptFileOptionalLabel")}</Label>
             <div className="flex flex-wrap items-center gap-2">
               <Input
                 id="exp-receipt-file"
@@ -1191,13 +1197,13 @@ export default function AdminExpensesPage() {
                 }}
               >
                 {uploadNewReceiptMutation.isPending
-                  ? ex.verifyingReceipt
-                  : ex.uploadVerifyReceiptButton}
+                  ? t("actions.verifying")
+                  : t("actions.uploadVerifyReceipt")}
               </Button>
             </div>
             {verifiedAttachment ? (
               <p className="text-xs font-medium text-[var(--status-success-fg)]">
-                {formatMessage(ex.verifiedReceiptToast, { filename: verifiedAttachment.filename })}
+                {t("expenses.verifiedReceiptToast", { filename: verifiedAttachment.filename })}
               </p>
             ) : null}
           </div>
@@ -1208,7 +1214,7 @@ export default function AdminExpensesPage() {
       <SlideOverDrawer
         open={Boolean(selectedExpense)}
         onClose={() => setSelectedExpenseId(null)}
-        title={selectedExpense?.expenseNumber ?? t.common.recordDetails}
+        title={selectedExpense?.expenseNumber ?? t("common.recordDetails")}
         description={selectedExpense?.categoryName}
         testId="expense-detail-drawer"
       >
@@ -1225,34 +1231,38 @@ export default function AdminExpensesPage() {
             </div>
 
             <DetailSummaryGrid>
-              <DetailField label={ex.colExpenseNumber} value={selectedExpense.expenseNumber} mono />
-              <DetailField label={t.table.branch} value={selectedExpense.branchCode} mono />
-              <DetailField label={t.table.category} value={selectedExpense.categoryName} />
               <DetailField
-                label={t.table.method}
+                label={t("expenses.colExpenseNumber")}
+                value={selectedExpense.expenseNumber}
+                mono
+              />
+              <DetailField label={t("table.branch")} value={selectedExpense.branchCode} mono />
+              <DetailField label={t("table.category")} value={selectedExpense.categoryName} />
+              <DetailField
+                label={t("table.method")}
                 value={localizeStatus(selectedExpense.paymentMethod ?? "CASH")}
               />
               <DetailField
-                label={ex.colIncurredAt}
+                label={t("expenses.colIncurredAt")}
                 value={formatDisplayDateTime(selectedExpense.incurredAt, locale)}
                 mono
               />
               <DetailField
-                label={ex.colReceipt}
+                label={t("common.receipt")}
                 value={
                   selectedExpense.attachmentId
-                    ? (selectedExpense.attachmentFilename ?? t.common.attached)
-                    : t.common.missing
+                    ? (selectedExpense.attachmentFilename ?? t("common.attached"))
+                    : t("common.missing")
                 }
               />
               <DetailField
-                label={ex.descriptionLabel}
+                label={t("common.descriptionOptional")}
                 value={selectedExpense.description || "—"}
                 fullWidth
               />
               {selectedExpense.voidReason ? (
                 <DetailField
-                  label={ex.voidReasonLabel}
+                  label={t("expenses.voidReasonLabel")}
                   value={
                     <span className="font-medium text-[var(--status-danger-fg)]">
                       {selectedExpense.voidReason}
@@ -1265,7 +1275,7 @@ export default function AdminExpensesPage() {
 
             {selectedExpense.attachmentId ||
             (canWriteExpenses && selectedExpense.status === "POSTED") ? (
-              <DetailActionSection title={t.common.availableActions}>
+              <DetailActionSection title={t("table.actions")}>
                 {selectedExpense.attachmentId ? (
                   <Button
                     type="button"
@@ -1277,8 +1287,9 @@ export default function AdminExpensesPage() {
                       }
                     }}
                   >
-                    {formatMessage(ex.downloadReceiptButton, {
-                      filename: selectedExpense.attachmentFilename ?? ex.receiptFallbackName,
+                    {t("expenses.downloadReceiptButton", {
+                      filename:
+                        selectedExpense.attachmentFilename ?? t("expenses.receiptFallbackName"),
                     })}
                   </Button>
                 ) : canWriteExpenses && selectedExpense.status === "POSTED" ? (
@@ -1291,7 +1302,7 @@ export default function AdminExpensesPage() {
                       setAttachModalFile(null);
                     }}
                   >
-                    {ex.missingAttachReceipt}
+                    {t("expenses.missingAttachReceipt")}
                   </Button>
                 ) : null}
 
@@ -1305,7 +1316,7 @@ export default function AdminExpensesPage() {
                       setVoidReason("");
                     }}
                   >
-                    {t.actions.voidAction}
+                    {t("actions.voidAction")}
                   </Button>
                 ) : null}
               </DetailActionSection>
@@ -1324,24 +1335,24 @@ export default function AdminExpensesPage() {
         title={
           selectedCategory
             ? formatBilingualName(selectedCategory.name, selectedCategory.nameSecondary).primary
-            : t.common.recordDetails
+            : t("common.recordDetails")
         }
-        description={ex.tabExpenseCategories}
+        description={t("expenses.tabExpenseCategories")}
         testId="expense-category-detail-drawer"
       >
         {selectedCategory ? (
           <div className="space-y-3.5">
             <DetailSummaryGrid>
-              <DetailField label={t.table.name} value={selectedCategory.name} fullWidth />
+              <DetailField label={t("table.name")} value={selectedCategory.name} fullWidth />
               {selectedCategory.nameSecondary ? (
                 <DetailField
-                  label={t.common.secondaryNameLabel}
+                  label={t("common.secondaryNameLabel")}
                   value={selectedCategory.nameSecondary}
                   fullWidth
                 />
               ) : null}
               <DetailField
-                label={t.table.status}
+                label={t("table.status")}
                 value={
                   <StatusBadge
                     status={
@@ -1353,16 +1364,16 @@ export default function AdminExpensesPage() {
                     }
                     label={
                       selectedCategory.archivedAt
-                        ? ex.archivedStatus
+                        ? t("common.archived")
                         : selectedCategory.isActive
-                          ? t.common.active
-                          : t.common.inactive
+                          ? t("status.ACTIVE")
+                          : t("status.INACTIVE")
                     }
                   />
                 }
               />
               <DetailField
-                label={t.table.date}
+                label={t("table.date")}
                 value={formatDisplayDate(selectedCategory.createdAt, locale)}
                 mono
               />
@@ -1382,7 +1393,9 @@ export default function AdminExpensesPage() {
                     }}
                   >
                     <div className="space-y-1">
-                      <Label htmlFor="edit-cat-drawer-name">{ex.categoryNameLabel}</Label>
+                      <Label htmlFor="edit-cat-drawer-name">
+                        {t("expenses.categoryNameLabel")}
+                      </Label>
                       <Input
                         id="edit-cat-drawer-name"
                         value={editingCategoryName}
@@ -1397,16 +1410,16 @@ export default function AdminExpensesPage() {
                         variant="ghost"
                         onClick={() => setEditingCategory(null)}
                       >
-                        {t.common.cancel}
+                        {t("common.cancel")}
                       </Button>
                       <Button type="submit" size="sm" disabled={updateCategoryMutation.isPending}>
-                        {t.actions.save}
+                        {t("actions.save")}
                       </Button>
                     </div>
                   </form>
                 ) : null}
 
-                <DetailActionSection title={t.common.availableActions}>
+                <DetailActionSection title={t("table.actions")}>
                   <Button
                     type="button"
                     size="sm"
@@ -1416,7 +1429,7 @@ export default function AdminExpensesPage() {
                       setEditingCategoryName(selectedCategory.name);
                     }}
                   >
-                    {ex.renameButton}
+                    {t("expenses.renameButton")}
                   </Button>
                   <Button
                     type="button"
@@ -1430,7 +1443,7 @@ export default function AdminExpensesPage() {
                       })
                     }
                   >
-                    {selectedCategory.isActive ? ex.deactivateButton : ex.activateButton}
+                    {selectedCategory.isActive ? t("actions.deactivate") : t("actions.activate")}
                   </Button>
                   <Button
                     type="button"
@@ -1441,7 +1454,7 @@ export default function AdminExpensesPage() {
                       updateCategoryMutation.mutate({ id: selectedCategory.id, archive: true })
                     }
                   >
-                    {ex.archiveButton}
+                    {t("actions.archive")}
                   </Button>
                 </DetailActionSection>
               </>
@@ -1454,10 +1467,10 @@ export default function AdminExpensesPage() {
       <ModalDialog
         open={Boolean(voidTarget)}
         onClose={() => setVoidTarget(null)}
-        title={formatMessage(ex.voidModalTitle, {
+        title={t("expenses.voidModalTitle", {
           expenseNumber: voidTarget?.expenseNumber ?? "",
         })}
-        description={ex.voidModalDesc}
+        description={t("expenses.voidModalDesc")}
       >
         <form
           className="space-y-3"
@@ -1470,27 +1483,27 @@ export default function AdminExpensesPage() {
         >
           {feedbackError ? (
             <Alert variant="destructive">
-              <AlertTitle>{ex.voidFailedTitle}</AlertTitle>
+              <AlertTitle>{t("errors.voidFailed")}</AlertTitle>
               <AlertDescription>{feedbackError}</AlertDescription>
             </Alert>
           ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="void-reason">{ex.voidReasonLabel}</Label>
+            <Label htmlFor="void-reason">{t("expenses.voidReasonLabel")}</Label>
             <Input
               id="void-reason"
               value={voidReason}
               onChange={(event) => setVoidReason(event.target.value)}
-              placeholder={ex.voidReasonPlaceholder}
+              placeholder={t("expenses.voidReasonPlaceholder")}
               required
               minLength={3}
             />
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setVoidTarget(null)}>
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button type="submit" variant="destructive" disabled={voidExpenseMutation.isPending}>
-              {voidExpenseMutation.isPending ? ex.voiding : ex.confirmVoidButton}
+              {voidExpenseMutation.isPending ? t("actions.voiding") : t("actions.confirmVoid")}
             </Button>
           </div>
         </form>
@@ -1500,10 +1513,10 @@ export default function AdminExpensesPage() {
       <ModalDialog
         open={Boolean(attachTarget)}
         onClose={() => setAttachTarget(null)}
-        title={formatMessage(ex.attachModalTitle, {
+        title={t("expenses.attachModalTitle", {
           expenseNumber: attachTarget?.expenseNumber ?? "",
         })}
-        description={ex.attachModalDesc}
+        description={t("expenses.attachModalDesc")}
       >
         <form
           className="space-y-3"
@@ -1516,12 +1529,12 @@ export default function AdminExpensesPage() {
         >
           {feedbackError ? (
             <Alert variant="destructive">
-              <AlertTitle>{ex.attachFailedTitle}</AlertTitle>
+              <AlertTitle>{t("expenses.attachFailedTitle")}</AlertTitle>
               <AlertDescription>{feedbackError}</AlertDescription>
             </Alert>
           ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="attach-existing-file">{ex.receiptFileLabel}</Label>
+            <Label htmlFor="attach-existing-file">{t("expenses.receiptFileLabel")}</Label>
             <Input
               id="attach-existing-file"
               type="file"
@@ -1532,10 +1545,12 @@ export default function AdminExpensesPage() {
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setAttachTarget(null)}>
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={!attachModalFile || attachExistingMutation.isPending}>
-              {attachExistingMutation.isPending ? ex.attaching : ex.uploadAttachButton}
+              {attachExistingMutation.isPending
+                ? t("expenses.attaching")
+                : t("expenses.uploadAttachButton")}
             </Button>
           </div>
         </form>

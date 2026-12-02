@@ -4,12 +4,16 @@ import {
   classifyAgingBucket,
   computeApAgingReport,
   computeArAgingReport,
+  computeCashFlowReport,
   computeDashboardSummary,
   computeExpensesReport,
   computeInventoryValuationSummary,
   computeLoyaltyReport,
   computeOwnerDashboard,
+  computeProfitLossReport,
+  computePurchasesSummaryReport,
   computeSalesSummaryReport,
+  computeStockMovementsReport,
   computeSupplierDuesReport,
   parseReportAsOfDate,
   resolveReportDateRange,
@@ -608,5 +612,433 @@ describe("report-calculator", () => {
 
     const explicitAsOf = parseReportAsOfDate("2026-11-20", yangonMidnightCross, "Asia/Yangon");
     expect(explicitAsOf.asOf.toISOString()).toBe("2026-11-20T17:29:59.999Z");
+  });
+
+  it("computes profit & loss statement including negative net profit and zero revenue edge case", () => {
+    const positivePnl = computeProfitLossReport({
+      fromDate: "2026-10-01",
+      toDate: "2026-11-30",
+      salesData: {
+        currency: "MMK",
+        currencyScale: 0,
+        liveInvoices: {
+          invoiceCount: 3,
+          subtotal: "110000.00",
+          discountTotal: "5000.00",
+          taxTotal: "5000.00",
+          grandTotal: "110000.00",
+        },
+        historicalMigrated: { invoiceCount: 0, grandTotal: "0.00", outstandingAmount: "0.00" },
+        returnsSummary: {
+          returnCount: 1,
+          totalRefundAmount: "10500.00",
+          taxRefundAmount: "500.00",
+        },
+        grossCogs: "60000.00",
+        returnedCogs: "5000.00",
+        paymentsByMethod: [],
+        dailySalesRows: [],
+        dailyReturnRows: [],
+        productSalesRows: [],
+      },
+      expensesData: {
+        currency: "MMK",
+        currencyScale: 0,
+        postedCount: 2,
+        totalAmount: "20000.00",
+        voidedCount: 0,
+        voidedTotal: "0.00",
+        byCategory: [
+          { categoryId: "c1", categoryName: "Rent", expenseCount: 1, totalAmount: "15000.00" },
+          { categoryId: "c2", categoryName: "Power", expenseCount: 1, totalAmount: "5000.00" },
+        ],
+        byBranch: [],
+        byMonth: [
+          { month: "2026-10", expenseCount: 1, totalAmount: "5000.00" },
+          { month: "2026-11", expenseCount: 1, totalAmount: "15000.00" },
+        ],
+      },
+      monthlyRows: [
+        {
+          month: "2026-11",
+          revenueExTax: "105000.00",
+          returnsExTax: "10000.00",
+          grossCogs: "60000.00",
+          returnedCogs: "5000.00",
+        },
+      ],
+    });
+
+    expect(positivePnl.summary).toEqual({
+      grossSalesTotal: "110000.00",
+      discountTotal: "5000.00",
+      returnsTotal: "10500.00",
+      netTaxTotal: "4500.00",
+      netSalesTotal: "99500.00",
+      netRevenueExTax: "95000.00",
+      netCogs: "55000.00",
+      grossProfit: "40000.00",
+      grossMarginPercent: "42.11",
+      operatingExpensesTotal: "20000.00",
+      netOperatingProfit: "20000.00",
+      netMarginPercent: "21.05",
+      expenseRatioPercent: "21.05",
+    });
+    expect(positivePnl.monthlySeries).toEqual([
+      {
+        month: "2026-10",
+        netRevenueExTax: "0.00",
+        netCogs: "0.00",
+        grossProfit: "0.00",
+        operatingExpenses: "5000.00",
+        netOperatingProfit: "-5000.00",
+        netMarginPercent: "0.00",
+      },
+      {
+        month: "2026-11",
+        netRevenueExTax: "95000.00",
+        netCogs: "55000.00",
+        grossProfit: "40000.00",
+        operatingExpenses: "15000.00",
+        netOperatingProfit: "25000.00",
+        netMarginPercent: "26.32",
+      },
+    ]);
+    expect(positivePnl.expenseByCategory[0]?.sharePercent).toBe("75.00");
+
+    // Negative operating profit when expenses exceed gross profit
+    const negativePnl = computeProfitLossReport({
+      fromDate: "2026-11-01",
+      toDate: "2026-11-30",
+      salesData: {
+        currency: "MMK",
+        currencyScale: 0,
+        liveInvoices: {
+          invoiceCount: 1,
+          subtotal: "10000.00",
+          discountTotal: "0.00",
+          taxTotal: "0.00",
+          grandTotal: "10000.00",
+        },
+        historicalMigrated: { invoiceCount: 0, grandTotal: "0.00", outstandingAmount: "0.00" },
+        returnsSummary: { returnCount: 0, totalRefundAmount: "0.00", taxRefundAmount: "0.00" },
+        grossCogs: "6000.00",
+        returnedCogs: "0.00",
+        paymentsByMethod: [],
+        dailySalesRows: [],
+        dailyReturnRows: [],
+        productSalesRows: [],
+      },
+      expensesData: {
+        currency: "MMK",
+        currencyScale: 0,
+        postedCount: 1,
+        totalAmount: "9000.00",
+        voidedCount: 0,
+        voidedTotal: "0.00",
+        byCategory: [],
+        byBranch: [],
+        byMonth: [],
+      },
+      monthlyRows: [],
+    });
+    expect(negativePnl.summary.grossProfit).toBe("4000.00");
+    expect(negativePnl.summary.netOperatingProfit).toBe("-5000.00");
+    expect(negativePnl.summary.netMarginPercent).toBe("-50.00");
+    expect(negativePnl.summary.expenseRatioPercent).toBe("90.00");
+
+    // Zero / negative revenue edge case returns safe "0.00" ratios
+    const zeroRevPnl = computeProfitLossReport({
+      fromDate: "2026-11-01",
+      toDate: "2026-11-30",
+      salesData: {
+        currency: "MMK",
+        currencyScale: 0,
+        liveInvoices: {
+          invoiceCount: 0,
+          subtotal: "0.00",
+          discountTotal: "0.00",
+          taxTotal: "0.00",
+          grandTotal: "0.00",
+        },
+        historicalMigrated: { invoiceCount: 0, grandTotal: "0.00", outstandingAmount: "0.00" },
+        returnsSummary: { returnCount: 1, totalRefundAmount: "2000.00", taxRefundAmount: "0.00" },
+        grossCogs: "0.00",
+        returnedCogs: "0.00",
+        paymentsByMethod: [],
+        dailySalesRows: [],
+        dailyReturnRows: [],
+        productSalesRows: [],
+      },
+      expensesData: {
+        currency: "MMK",
+        currencyScale: 0,
+        postedCount: 1,
+        totalAmount: "5000.00",
+        voidedCount: 0,
+        voidedTotal: "0.00",
+        byCategory: [],
+        byBranch: [],
+        byMonth: [],
+      },
+      monthlyRows: [],
+    });
+    expect(zeroRevPnl.summary.netRevenueExTax).toBe("-2000.00");
+    expect(zeroRevPnl.summary.grossMarginPercent).toBe("0.00");
+    expect(zeroRevPnl.summary.netMarginPercent).toBe("0.00");
+    expect(zeroRevPnl.summary.expenseRatioPercent).toBe("0.00");
+  });
+
+  it("computes purchases summary report, supplier net ranking, and top 20 upcoming dues", () => {
+    const duesRows = Array.from({ length: 22 }, (_, i) => ({
+      documentType: "SUPPLIER_INVOICE" as const,
+      documentId: `sinv-${i}`,
+      documentNumber: `SINV-${i}`,
+      supplierReferenceNo: null,
+      purchaseId: `po-${i}`,
+      purchaseNumber: `PO-${i}`,
+      branchId: "b1",
+      branchCode: "MAIN",
+      branchName: "Main",
+      supplierId: "s1",
+      supplierCode: "SUP-1",
+      supplierName: "Alpha Supply",
+      paymentTermsDays: 14,
+      creditTermDays: 14,
+      documentDate: new Date("2026-11-01T00:00:00Z"),
+      dueDate: new Date(`2026-11-${String((i % 28) + 1).padStart(2, "0")}T00:00:00Z`),
+      totalAmount: "1000.00",
+      outstandingAmount: "1000.00",
+    }));
+
+    const supplierDues = computeSupplierDuesReport({
+      currency: "MMK",
+      currencyScale: 0,
+      asOfDateStr: "2026-11-26",
+      asOf: new Date("2026-11-26T23:59:59.999Z"),
+      horizonDays: 30,
+      rows: duesRows,
+    });
+
+    const report = computePurchasesSummaryReport({
+      fromDate: "2026-11-01",
+      toDate: "2026-11-26",
+      supplierDues,
+      data: {
+        currency: "MMK",
+        currencyScale: 0,
+        purchaseCount: 4,
+        receivedGrnCount: 3,
+        purchaseReturnCount: 1,
+        grossPurchasesTotal: "150000.00",
+        receivedValueTotal: "120000.00",
+        purchaseReturnsTotal: "10000.00",
+        supplierPaymentsTotal: "60000.00",
+        currentOutstandingAp: "80000.00",
+        bySupplierRows: [
+          {
+            supplierId: "s2",
+            supplierCode: "SUP-2",
+            supplierName: "Beta Supply",
+            purchaseCount: 1,
+            grnCount: 1,
+            grossPurchasesTotal: "30000.00",
+            returnsTotal: "0.00",
+            paidInPeriodTotal: "10000.00",
+            currentOutstandingAp: "20000.00",
+          },
+          {
+            supplierId: "s1",
+            supplierCode: "SUP-1",
+            supplierName: "Alpha Supply",
+            purchaseCount: 3,
+            grnCount: 2,
+            grossPurchasesTotal: "120000.00",
+            returnsTotal: "10000.00",
+            paidInPeriodTotal: "50000.00",
+            currentOutstandingAp: "60000.00",
+          },
+        ],
+        topProductRows: [
+          {
+            productId: "p1",
+            sku: "WIRE-1",
+            productName: "Copper Wire",
+            baseUnitCode: "ROLL",
+            quantityReceived: "20.0000",
+            totalSpend: "100000.00",
+          },
+        ],
+        paymentsByMethod: [{ paymentMethod: "BANK_TRANSFER", count: 2, totalAmount: "60000.00" }],
+      },
+    });
+
+    expect(report.summary.netPurchasesTotal).toBe("140000.00");
+    expect(report.bySupplier.map((s) => s.supplierId)).toEqual(["s1", "s2"]);
+    expect(report.bySupplier[0]?.netPurchasesTotal).toBe("110000.00");
+    expect(report.upcomingDues.items).toHaveLength(20);
+  });
+
+  it("computes cash flow report keeping CASH_DROP out of totalOutflows and tracking variance", () => {
+    const report = computeCashFlowReport({
+      fromDate: "2026-11-01",
+      toDate: "2026-11-26",
+      data: {
+        currency: "MMK",
+        currencyScale: 0,
+        // Note: repository already excludes CREDIT_NOTE & LOYALTY
+        inflowsByMethod: [
+          { paymentMethod: "CASH", count: 5, totalAmount: "100000.00" },
+          { paymentMethod: "MMQR", count: 2, totalAmount: "50000.00" },
+        ],
+        otherCashInTotal: "10000.00",
+        cashDropsTotal: "40000.00",
+        expensesOutflowByMethod: [{ paymentMethod: "CASH", count: 1, totalAmount: "15000.00" }],
+        supplierPaymentsOutflowByMethod: [
+          { paymentMethod: "BANK_TRANSFER", count: 1, totalAmount: "30000.00" },
+        ],
+        cashRefundsOutflowByMethod: [{ paymentMethod: "CASH", count: 1, totalAmount: "5000.00" }],
+        drawerMovementsByType: [
+          { movementType: "CASH_SALE", direction: "IN", count: 5, totalAmount: "100000.00" },
+          { movementType: "OTHER_CASH_IN", direction: "IN", count: 1, totalAmount: "10000.00" },
+          { movementType: "CASH_DROP", direction: "OUT", count: 1, totalAmount: "40000.00" },
+        ],
+        openSessionCount: 1,
+        closedSessionCount: 2,
+        totalCashVariance: "-1500.00",
+        sessions: [
+          {
+            sessionId: "sess-1",
+            sessionNumber: "CS-001",
+            businessDate: "2026-11-26",
+            branchName: "Main",
+            drawerCode: "CTR-1",
+            drawerName: "Counter 1",
+            cashierName: "Aung",
+            status: "CLOSED",
+            openingFloat: "50000.00",
+            expectedClosingCash: "95000.00",
+            actualClosingCash: "93500.00",
+            cashVariance: "-1500.00",
+            openedAt: new Date("2026-11-26T02:00:00Z"),
+            closedAt: new Date("2026-11-26T11:00:00Z"),
+          },
+        ],
+        dailyClosings: [],
+      },
+    });
+
+    expect(report.summary).toEqual({
+      customerCollectionsTotal: "150000.00",
+      otherCashInTotal: "10000.00",
+      totalInflows: "160000.00",
+      expensesOutflow: "15000.00",
+      supplierPaymentsOutflow: "30000.00",
+      cashRefundsOutflow: "5000.00",
+      totalOutflows: "50000.00",
+      netCashFlow: "110000.00",
+      cashDropsTotal: "40000.00",
+      openSessionCount: 1,
+      closedSessionCount: 2,
+      totalCashVariance: "-1500.00",
+    });
+    expect(report.outflowsByCategory.map((o) => `${o.category}:${o.paymentMethod}`)).toEqual([
+      "SUPPLIER_PAYMENTS:BANK_TRANSFER",
+      "EXPENSES:CASH",
+      "CASH_REFUNDS:CASH",
+    ]);
+  });
+
+  it("computes stock movements summary, top moved products, and dead stock valuation", () => {
+    const report = computeStockMovementsReport({
+      fromDate: "2026-11-01",
+      toDate: "2026-11-26",
+      data: {
+        currency: "MMK",
+        currencyScale: 0,
+        byMovementType: [
+          {
+            movementType: "PURCHASE_IN",
+            movementCount: 2,
+            quantityIn: "20.0000",
+            quantityOut: "0.0000",
+            netQuantityDelta: "20.0000",
+            inCostValue: "20000.00",
+            outCostValue: "0.00",
+          },
+          {
+            movementType: "SALE_OUT",
+            movementCount: 3,
+            quantityIn: "0.0000",
+            quantityOut: "7.5000",
+            netQuantityDelta: "-7.5000",
+            inCostValue: "0.00",
+            outCostValue: "7500.00",
+          },
+        ],
+        topMovedProducts: [
+          {
+            productId: "p-slow",
+            sku: "SLOW-1",
+            productName: "Slow Item",
+            baseUnitCode: "PCS",
+            quantityIn: "10.0000",
+            quantityOut: "1.0000",
+            netQuantityDelta: "9.0000",
+            currentOnHand: "9.0000",
+          },
+          {
+            productId: "p-fast",
+            sku: "FAST-1",
+            productName: "Fast Item",
+            baseUnitCode: "PCS",
+            quantityIn: "10.0000",
+            quantityOut: "6.5000",
+            netQuantityDelta: "3.5000",
+            currentOnHand: "3.5000",
+          },
+        ],
+        deadStockSkuCount: 2,
+        deadStockWacValue: "15000.00",
+        deadStockItems: [
+          {
+            productId: "p-dead-1",
+            sku: "DEAD-1",
+            productName: "Dead Cable",
+            categoryName: "Wires",
+            baseUnitCode: "ROLL",
+            quantityOnHand: "5.0000",
+            averageCost: "2000.0000",
+            wacValue: "10000.00",
+            lastSoldAt: null,
+          },
+          {
+            productId: "p-dead-2",
+            sku: "DEAD-2",
+            productName: "Dead Switch",
+            categoryName: null,
+            baseUnitCode: "PCS",
+            quantityOnHand: "10.0000",
+            averageCost: "500.0000",
+            wacValue: "5000.00",
+            lastSoldAt: new Date("2026-09-15T10:00:00Z"),
+          },
+        ],
+      },
+    });
+
+    expect(report.summary).toEqual({
+      totalMovements: 5,
+      totalUnitsIn: "20.0000",
+      totalUnitsOut: "7.5000",
+      netUnitsDelta: "12.5000",
+      totalInCostValue: "20000.00",
+      totalOutCostValue: "7500.00",
+      deadStockSkuCount: 2,
+      deadStockWacValue: "15000.00",
+    });
+    expect(report.topMovedProducts.map((p) => p.productId)).toEqual(["p-fast", "p-slow"]);
+    expect(report.deadStockItems[0]?.lastSoldAt).toBeNull();
+    expect(report.deadStockItems[1]?.lastSoldAt).toBe("2026-09-15T10:00:00.000Z");
   });
 });

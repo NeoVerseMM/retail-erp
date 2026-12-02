@@ -56,7 +56,6 @@ import { Label } from "@/components/ui/label";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
@@ -88,15 +87,14 @@ export default function PurchasesPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
   const { t, locale, localizeStatus, formatBilingualName } = useI18n();
-  const m = t.modules.purchases;
   const { pushToast } = useToast();
 
   const poStatusChips: readonly { readonly value: PoStatusFilter; readonly label: string }[] = [
-    { value: "", label: m.statusAll },
-    { value: "DRAFT", label: m.statusDraft },
-    { value: "PARTIALLY_RECEIVED", label: m.statusPartial },
-    { value: "RECEIVED", label: m.statusReceived },
-    { value: "CANCELLED", label: m.statusCancelled },
+    { value: "", label: t("filters.allStatuses") },
+    { value: "DRAFT", label: t("status.DRAFT") },
+    { value: "PARTIALLY_RECEIVED", label: t("purchases.statusPartial") },
+    { value: "RECEIVED", label: t("status.RECEIVED") },
+    { value: "CANCELLED", label: t("status.CANCELLED") },
   ];
 
   const canRead = hasPermission("purchases.read");
@@ -199,7 +197,7 @@ export default function PurchasesPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.loadBranches));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadBranches")));
       }
       return data.data;
     },
@@ -213,7 +211,7 @@ export default function PurchasesPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.loadProducts));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadProducts")));
       }
       return data.data;
     },
@@ -227,7 +225,7 @@ export default function PurchasesPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.loadSuppliers));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadSuppliers")));
       }
       return data;
     },
@@ -249,7 +247,7 @@ export default function PurchasesPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.loadPurchases));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.loadPurchases")));
       }
       return data;
     },
@@ -263,7 +261,7 @@ export default function PurchasesPage() {
         params: { path: { id: selectedPurchaseId! } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.loadPurchaseDetail));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.loadPurchaseDetail")));
       }
       return data;
     },
@@ -277,7 +275,7 @@ export default function PurchasesPage() {
         params: { query: { horizonDays: 60 } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.loadSupplierDues));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.loadSupplierDues")));
       }
       return data;
     },
@@ -298,7 +296,7 @@ export default function PurchasesPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.loadSupplierPayments));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.loadSupplierPayments")));
       }
       return data;
     },
@@ -312,7 +310,7 @@ export default function PurchasesPage() {
         params: { path: { id: selectedSupplierForProducts!.id } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.loadSupplierProducts));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.loadSupplierProducts")));
       }
       return data;
     },
@@ -378,7 +376,7 @@ export default function PurchasesPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.createSupplier));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.createSupplier")));
       }
       return data;
     },
@@ -391,7 +389,7 @@ export default function PurchasesPage() {
       setSupAddress("");
       setSupplierDrawerOpen(false);
       setFeedbackError(null);
-      const message = formatMessage(m.toasts.supplierCreated, {
+      const message = t("purchases.toasts.supplierCreated", {
         code: created.code,
         name: created.name,
       });
@@ -401,7 +399,7 @@ export default function PurchasesPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : m.errors.createSupplier);
+      setFeedbackError(err instanceof Error ? err.message : t("purchases.errors.createSupplier"));
     },
   });
 
@@ -426,7 +424,7 @@ export default function PurchasesPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.createPurchase));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.createPurchase")));
       }
       return data;
     },
@@ -439,7 +437,7 @@ export default function PurchasesPage() {
       setPoDrawerOpen(false);
       setSelectedPurchaseId(created.id);
       setFeedbackError(null);
-      const message = formatMessage(m.toasts.poDraftCreated, {
+      const message = t("purchases.toasts.poDraftCreated", {
         purchaseNumber: created.purchaseNumber,
       });
       setFeedbackSuccess(message);
@@ -448,7 +446,7 @@ export default function PurchasesPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : m.errors.createPurchase);
+      setFeedbackError(err instanceof Error ? err.message : t("purchases.errors.createPurchase"));
     },
   });
 
@@ -456,7 +454,7 @@ export default function PurchasesPage() {
     mutationFn: async () => {
       const detail = purchaseDetailQuery.data;
       if (!detail) {
-        throw new Error(m.errors.selectPurchaseFirst);
+        throw new Error(t("purchases.errors.selectPurchaseFirst"));
       }
 
       const itemsToReceive = detail.items
@@ -487,7 +485,7 @@ export default function PurchasesPage() {
         body,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.receiveGoods));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.receiveGoods")));
       }
       return data;
     },
@@ -496,7 +494,7 @@ export default function PurchasesPage() {
       setReceiveInputs({});
       setReceiveNotes("");
       setFeedbackError(null);
-      const message = formatMessage(m.toasts.poStatusUpdated, {
+      const message = t("purchases.toasts.poStatusUpdated", {
         purchaseNumber: updated.purchaseNumber,
         status: locale === "MY" ? localizeStatus(updated.status) : updated.status,
       });
@@ -510,7 +508,7 @@ export default function PurchasesPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : m.errors.receiveGoods);
+      setFeedbackError(err instanceof Error ? err.message : t("purchases.errors.receiveGoods"));
     },
   });
 
@@ -520,13 +518,13 @@ export default function PurchasesPage() {
         params: { path: { id: purchaseId } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.cancelPurchase));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.cancelPurchase")));
       }
       return data;
     },
     onSuccess: (cancelled) => {
       setFeedbackError(null);
-      const message = formatMessage(m.toasts.poCancelled, {
+      const message = t("purchases.toasts.poCancelled", {
         purchaseNumber: cancelled.purchaseNumber,
       });
       setFeedbackSuccess(message);
@@ -537,7 +535,7 @@ export default function PurchasesPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : m.errors.cancelPurchase);
+      setFeedbackError(err instanceof Error ? err.message : t("purchases.errors.cancelPurchase"));
     },
   });
 
@@ -545,7 +543,7 @@ export default function PurchasesPage() {
     mutationFn: async () => {
       const detail = purchaseDetailQuery.data;
       if (!detail || !payAmount.trim()) {
-        throw new Error(m.errors.enterPaymentAmount);
+        throw new Error(t("purchases.errors.enterPaymentAmount"));
       }
       const body = {
         paymentMethod: payMethod,
@@ -561,7 +559,7 @@ export default function PurchasesPage() {
         body,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.recordSupplierPayment));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.recordSupplierPayment")));
       }
       return data;
     },
@@ -571,7 +569,7 @@ export default function PurchasesPage() {
       setPayRef("");
       setPaySupplierInvoiceId("");
       setFeedbackError(null);
-      const message = formatMessage(m.toasts.poPaymentRecorded, {
+      const message = t("purchases.toasts.poPaymentRecorded", {
         purchaseNumber: updated.purchaseNumber,
         outstanding: formatMoneyDisplay(updated.outstandingAmount, currencyScale, currency),
       });
@@ -589,7 +587,7 @@ export default function PurchasesPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : m.errors.recordPayment);
+      setFeedbackError(err instanceof Error ? err.message : t("errors.recordPayment"));
     },
   });
 
@@ -599,13 +597,13 @@ export default function PurchasesPage() {
         params: { path: { id: purchaseId } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.approvePurchase));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.approvePurchase")));
       }
       return data;
     },
     onSuccess: (approved) => {
       setFeedbackError(null);
-      const message = formatMessage(m.toasts.poApproved, {
+      const message = t("purchases.toasts.poApproved", {
         purchaseNumber: approved.purchaseNumber,
       });
       setFeedbackSuccess(message);
@@ -615,7 +613,7 @@ export default function PurchasesPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : m.errors.approvePurchase);
+      setFeedbackError(err instanceof Error ? err.message : t("purchases.errors.approvePurchase"));
     },
   });
 
@@ -623,7 +621,7 @@ export default function PurchasesPage() {
     mutationFn: async () => {
       const detail = purchaseDetailQuery.data;
       if (!detail || !sinvSubtotal.trim()) {
-        throw new Error(m.errors.enterInvoiceSubtotal);
+        throw new Error(t("purchases.errors.enterInvoiceSubtotal"));
       }
       const parsedCreditDays = sinvCreditTermDays.trim()
         ? Number.parseInt(sinvCreditTermDays.trim(), 10)
@@ -632,7 +630,7 @@ export default function PurchasesPage() {
         parsedCreditDays !== undefined &&
         (!Number.isFinite(parsedCreditDays) || parsedCreditDays < 0 || parsedCreditDays > 3650)
       ) {
-        throw new Error(m.errors.invalidCreditTermDays);
+        throw new Error(t("purchases.errors.invalidCreditTermDays"));
       }
       const body = {
         goodsReceiptId: sinvGrnId || null,
@@ -650,7 +648,7 @@ export default function PurchasesPage() {
         body,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.createSupplierInvoice));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.createSupplierInvoice")));
       }
       return data;
     },
@@ -663,7 +661,7 @@ export default function PurchasesPage() {
       setSinvDiscount("0.00");
       setSinvTax("0.00");
       setFeedbackError(null);
-      const message = formatMessage(m.toasts.supplierInvoiceRecorded, {
+      const message = t("purchases.toasts.supplierInvoiceRecorded", {
         invoiceNumber: created.invoiceNumber,
       });
       setFeedbackSuccess(message);
@@ -676,7 +674,9 @@ export default function PurchasesPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : m.errors.createSupplierInvoice);
+      setFeedbackError(
+        err instanceof Error ? err.message : t("purchases.errors.createSupplierInvoice"),
+      );
     },
   });
 
@@ -686,13 +686,13 @@ export default function PurchasesPage() {
         params: { path: { id: invoiceId } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.voidSupplierInvoice));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.voidSupplierInvoice")));
       }
       return data;
     },
     onSuccess: (voided) => {
       setFeedbackError(null);
-      const message = formatMessage(m.toasts.supplierInvoiceVoided, {
+      const message = t("purchases.toasts.supplierInvoiceVoided", {
         invoiceNumber: voided.invoiceNumber,
       });
       setFeedbackSuccess(message);
@@ -703,7 +703,9 @@ export default function PurchasesPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : m.errors.voidSupplierInvoice);
+      setFeedbackError(
+        err instanceof Error ? err.message : t("purchases.errors.voidSupplierInvoice"),
+      );
     },
   });
 
@@ -711,7 +713,7 @@ export default function PurchasesPage() {
     mutationFn: async () => {
       const detail = purchaseDetailQuery.data;
       if (!detail || !returnReason.trim()) {
-        throw new Error(m.errors.enterReturnReason);
+        throw new Error(t("purchases.errors.enterReturnReason"));
       }
       const items = detail.items
         .map((item) => {
@@ -724,7 +726,7 @@ export default function PurchasesPage() {
               return null;
             }
           } catch {
-            throw new Error(formatMessage(m.errors.invalidReturnQty, { sku: item.sku }));
+            throw new Error(t("purchases.errors.invalidReturnQty", { sku: item.sku }));
           }
           return {
             purchaseItemId: item.id,
@@ -736,7 +738,7 @@ export default function PurchasesPage() {
         );
 
       if (items.length === 0) {
-        throw new Error(m.errors.enterReturnQty);
+        throw new Error(t("purchases.errors.enterReturnQty"));
       }
 
       const body = {
@@ -752,7 +754,7 @@ export default function PurchasesPage() {
         body,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.createPurchaseReturn));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.createPurchaseReturn")));
       }
       return data;
     },
@@ -762,7 +764,7 @@ export default function PurchasesPage() {
       setReturnInvoiceId("");
       setReturnInputs({});
       setFeedbackError(null);
-      const message = formatMessage(m.toasts.purchaseReturnRecorded, {
+      const message = t("purchases.toasts.purchaseReturnRecorded", {
         returnNumber: created.returnNumber,
       });
       setFeedbackSuccess(message);
@@ -776,20 +778,22 @@ export default function PurchasesPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : m.errors.createPurchaseReturn);
+      setFeedbackError(
+        err instanceof Error ? err.message : t("purchases.errors.createPurchaseReturn"),
+      );
     },
   });
 
   const linkSupplierProductMutation = useMutation({
     mutationFn: async () => {
       if (!selectedSupplierForProducts || !supLinkProductId) {
-        throw new Error(m.errors.selectProductToLink);
+        throw new Error(t("purchases.errors.selectProductToLink"));
       }
       const parsedLead = supLinkLeadDays.trim()
         ? Number.parseInt(supLinkLeadDays.trim(), 10)
         : null;
       if (parsedLead !== null && (Number.isNaN(parsedLead) || parsedLead < 0)) {
-        throw new Error(m.errors.invalidLeadTimeDays);
+        throw new Error(t("errors.invalidLeadTimeDays"));
       }
       const { data, error } = await apiClient.POST("/api/v1/suppliers/{id}/products", {
         params: { path: { id: selectedSupplierForProducts.id } },
@@ -803,7 +807,7 @@ export default function PurchasesPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.linkSupplierProduct));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.linkSupplierProduct")));
       }
       return data;
     },
@@ -814,7 +818,7 @@ export default function PurchasesPage() {
       setSupLinkLeadDays("");
       setSupLinkPreferred(false);
       setFeedbackError(null);
-      const message = formatMessage(m.toasts.supplierProductLinked, {
+      const message = t("purchases.toasts.supplierProductLinked", {
         sku: linked.sku,
         supplierCode: linked.supplierCode,
       });
@@ -826,7 +830,9 @@ export default function PurchasesPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : m.errors.linkSupplierProduct);
+      setFeedbackError(
+        err instanceof Error ? err.message : t("purchases.errors.linkSupplierProduct"),
+      );
     },
   });
 
@@ -841,18 +847,18 @@ export default function PurchasesPage() {
         body: { isPreferred: input.nextPreferred },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.updateSupplierProduct));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.updateSupplierProduct")));
       }
       return data;
     },
     onSuccess: (updated) => {
       setFeedbackError(null);
       const message = updated.isPreferred
-        ? formatMessage(m.toasts.supplierProductPreferred, {
+        ? t("purchases.toasts.supplierProductPreferred", {
             supplierCode: updated.supplierCode,
             sku: updated.sku,
           })
-        : formatMessage(m.toasts.supplierProductUnpreferred, { sku: updated.sku });
+        : t("purchases.toasts.supplierProductUnpreferred", { sku: updated.sku });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({
@@ -861,7 +867,9 @@ export default function PurchasesPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : m.errors.updateSupplierProduct);
+      setFeedbackError(
+        err instanceof Error ? err.message : t("purchases.errors.updateSupplierProduct"),
+      );
     },
   });
 
@@ -871,12 +879,12 @@ export default function PurchasesPage() {
         params: { path: { id: input.supplierId, productId: input.productId } },
       });
       if (error) {
-        throw new Error(extractApiErrorMessage(error, m.errors.unlinkSupplierProduct));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.unlinkSupplierProduct")));
       }
     },
     onSuccess: () => {
       setFeedbackError(null);
-      const message = m.toasts.supplierProductUnlinked;
+      const message = t("purchases.toasts.supplierProductUnlinked");
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "info" });
       void queryClient.invalidateQueries({
@@ -885,7 +893,9 @@ export default function PurchasesPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : m.errors.unlinkSupplierProduct);
+      setFeedbackError(
+        err instanceof Error ? err.message : t("purchases.errors.unlinkSupplierProduct"),
+      );
     },
   });
 
@@ -906,7 +916,7 @@ export default function PurchasesPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, m.errors.updateSupplierProduct));
+        throw new Error(extractApiErrorMessage(error, t("purchases.errors.updateSupplierProduct")));
       }
       return data;
     },
@@ -920,7 +930,9 @@ export default function PurchasesPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : m.errors.updateSupplierProduct);
+      setFeedbackError(
+        err instanceof Error ? err.message : t("purchases.errors.updateSupplierProduct"),
+      );
     },
   });
 
@@ -940,7 +952,7 @@ export default function PurchasesPage() {
     setFeedbackError(null);
     setFeedbackSuccess(null);
     if (!effectiveBranchId || !effectiveSupplierId) {
-      setFeedbackError(m.errors.selectBranchAndSupplier);
+      setFeedbackError(t("purchases.errors.selectBranchAndSupplier"));
       return;
     }
     if (
@@ -948,7 +960,7 @@ export default function PurchasesPage() {
         (line) => !(line.productId || defaultProductId) || !line.orderedQuantity || !line.unitCost,
       )
     ) {
-      setFeedbackError(m.errors.poLinesRequired);
+      setFeedbackError(t("purchases.errors.poLinesRequired"));
       return;
     }
     createPurchaseMutation.mutate();
@@ -1031,8 +1043,8 @@ export default function PurchasesPage() {
       <PageHeader
         compact
         headerBreakpoint="lg"
-        title={t.pages.purchases.title}
-        subtitle={t.pages.purchases.subtitle}
+        title={t("pages.purchases.title")}
+        subtitle={t("pages.purchases.subtitle")}
         actions={
           <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5">
             <Button
@@ -1045,17 +1057,21 @@ export default function PurchasesPage() {
               className="gap-1.5 text-xs text-[var(--text-secondary)]"
             >
               <HelpCircle className="size-3.5" aria-hidden="true" />
-              <span>{showFlowGuide ? m.workflowHideGuide : m.workflowGuideToggle}</span>
+              <span>
+                {showFlowGuide
+                  ? t("purchases.workflowHideGuide")
+                  : t("purchases.workflowGuideToggle")}
+              </span>
             </Button>
             <SegmentedControl<PurchasesTab>
-              ariaLabel={m.viewsAriaLabel}
+              ariaLabel={t("purchases.viewsAriaLabel")}
               size="sm"
               value={activeTab}
               onChange={setActiveTab}
               options={[
-                { value: "orders", label: m.tabOrders },
-                { value: "suppliers", label: m.tabSuppliers },
-                { value: "payments", label: m.tabPayments },
+                { value: "orders", label: t("purchases.ordersTitle") },
+                { value: "suppliers", label: t("purchases.tabSuppliers") },
+                { value: "payments", label: t("purchases.supplierPaymentsTitle") },
               ]}
             />
 
@@ -1072,7 +1088,7 @@ export default function PurchasesPage() {
                   className="gap-1.5"
                 >
                   <Wallet className="size-4" aria-hidden="true" />
-                  <span>{m.paySupplierButton}</span>
+                  <span>{t("purchases.paySupplierButton")}</span>
                 </Button>
               ) : null
             ) : canWrite ? (
@@ -1085,7 +1101,7 @@ export default function PurchasesPage() {
                   className="gap-1.5"
                 >
                   <Plus className="size-4" aria-hidden="true" />
-                  <span>{t.actions.createPo}</span>
+                  <span>{t("actions.createPo")}</span>
                 </Button>
               ) : (
                 <Button
@@ -1096,7 +1112,7 @@ export default function PurchasesPage() {
                   className="gap-1.5"
                 >
                   <Plus className="size-4" aria-hidden="true" />
-                  <span>{m.newSupplierButton}</span>
+                  <span>{t("purchases.newSupplierButton")}</span>
                 </Button>
               )
             ) : null}
@@ -1106,14 +1122,14 @@ export default function PurchasesPage() {
 
       {feedbackError ? (
         <Alert variant="destructive">
-          <AlertTitle>{m.feedbackErrorTitle}</AlertTitle>
+          <AlertTitle>{t("purchases.feedbackErrorTitle")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
         </Alert>
       ) : null}
 
       {feedbackSuccess ? (
         <Alert>
-          <AlertTitle>{m.feedbackSuccessTitle}</AlertTitle>
+          <AlertTitle>{t("purchases.feedbackSuccessTitle")}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
@@ -1122,21 +1138,27 @@ export default function PurchasesPage() {
         <Card variant="worklist" data-testid="purchases-flow-guide-card">
           <div className="grid gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="erp-surface-subtle space-y-1 rounded-[var(--radius-sm)] p-2.5">
-              <p className="text-xs font-semibold text-[var(--text-primary)]">{m.step1Title}</p>
+              <p className="text-xs font-semibold text-[var(--text-primary)]">
+                {t("purchases.step1Title")}
+              </p>
               <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                {m.step1Desc}
+                {t("purchases.step1Desc")}
               </p>
             </div>
             <div className="erp-surface-subtle space-y-1 rounded-[var(--radius-sm)] p-2.5">
-              <p className="text-xs font-semibold text-[var(--text-primary)]">{m.step2Title}</p>
+              <p className="text-xs font-semibold text-[var(--text-primary)]">
+                {t("purchases.step2Title")}
+              </p>
               <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                {m.step2Desc}
+                {t("purchases.step2Desc")}
               </p>
             </div>
             <div className="erp-surface-subtle space-y-1 rounded-[var(--radius-sm)] p-2.5">
-              <p className="text-xs font-semibold text-[var(--text-primary)]">{m.step3Title}</p>
+              <p className="text-xs font-semibold text-[var(--text-primary)]">
+                {t("purchases.step3Title")}
+              </p>
               <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                {m.step3Desc}
+                {t("purchases.step3Desc")}
               </p>
             </div>
             <button
@@ -1145,10 +1167,10 @@ export default function PurchasesPage() {
               className="erp-surface-subtle space-y-1 rounded-[var(--radius-sm)] p-2.5 text-left transition-colors hover:border-[var(--accent-soft-border)] hover:bg-[var(--accent-soft-bg)]"
             >
               <p className="text-xs font-semibold text-[var(--accent-interactive)]">
-                {m.step4Title}
+                {t("purchases.step4Title")}
               </p>
               <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                {m.step4Desc}
+                {t("purchases.step4Desc")}
               </p>
             </button>
           </div>
@@ -1156,13 +1178,13 @@ export default function PurchasesPage() {
       ) : null}
 
       <MetricStrip
-        ariaLabel={m.kpiAriaLabel}
+        ariaLabel={t("purchases.kpiAriaLabel")}
         items={[
           {
             id: "po-total-count",
-            label: m.kpiTotalPosLabel,
+            label: t("purchases.kpiTotalPosLabel"),
             value: purchasesQuery.data?.meta.totalItems ?? purchases.length,
-            detail: m.kpiTotalPosDetail,
+            detail: t("purchases.kpiTotalPosDetail"),
             tone: "accent",
             icon: <ClipboardList className="size-4" />,
             active: activeTab === "orders" && !statusFilter,
@@ -1173,9 +1195,9 @@ export default function PurchasesPage() {
           },
           {
             id: "po-awaiting-receiving",
-            label: m.kpiAwaitingLabel,
+            label: t("purchases.kpiAwaitingLabel"),
             value: awaitingReceivingCount,
-            detail: m.kpiAwaitingDetail,
+            detail: t("purchases.kpiAwaitingDetail"),
             tone: awaitingReceivingCount > 0 ? "warning" : "neutral",
             icon: <Clock className="size-4" />,
             active: activeTab === "orders" && statusFilter === "DRAFT",
@@ -1186,17 +1208,17 @@ export default function PurchasesPage() {
           },
           {
             id: "po-visible-ap",
-            label: m.kpiVisibleApLabel,
+            label: t("purchases.kpiVisibleApLabel"),
             value: formatMoneyDisplay(visiblePoOutstandingAp, currencyScale, currency),
-            detail: m.kpiVisibleApDetail,
+            detail: t("purchases.kpiVisibleApDetail"),
             tone: compareDecimal(visiblePoOutstandingAp, "0") > 0 ? "warning" : "neutral",
             icon: <Truck className="size-4" />,
           },
           {
             id: "suppliers-ap-total",
-            label: m.kpiSupplierApLabel,
+            label: t("purchases.kpiSupplierApLabel"),
             value: formatMoneyDisplay(totalSupplierAp, currencyScale, currency),
-            detail: formatMessage(m.kpiSupplierApDetail, { count: suppliers.length }),
+            detail: t("purchases.kpiSupplierApDetail", { count: suppliers.length }),
             icon: <Wallet className="size-4" />,
             active: activeTab === "suppliers",
             onClick: () => setActiveTab("suppliers"),
@@ -1211,10 +1233,10 @@ export default function PurchasesPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <CardTitle className="text-xs font-semibold sm:text-sm">
-                {m.upcomingDuesTitle}
+                {t("purchases.upcomingDuesTitle")}
               </CardTitle>
               <CardDescription className="text-[11px]">
-                {formatMessage(m.upcomingDuesSummary, {
+                {t("purchases.upcomingDuesSummary", {
                   overdueCount: supplierDuesQuery.data.summary.overdueCount,
                   upcomingCount: supplierDuesQuery.data.summary.upcomingWithinHorizonCount,
                 })}
@@ -1232,18 +1254,18 @@ export default function PurchasesPage() {
                 className="gap-1.5"
               >
                 <Wallet className="size-3.5" aria-hidden="true" />
-                <span>{m.paySupplierBillsButton}</span>
+                <span>{t("purchases.paySupplierBillsButton")}</span>
               </Button>
             ) : null}
           </div>
           <MetricStrip
             bare
-            ariaLabel={m.upcomingDuesTitle}
+            ariaLabel={t("purchases.upcomingDuesTitle")}
             columnsClassName="grid-cols-2 lg:grid-cols-4"
             items={[
               {
                 id: "dues-overdue",
-                label: m.duesOverdueLabel,
+                label: t("status.OVERDUE"),
                 value: formatMoneyDisplay(
                   supplierDuesQuery.data.summary.overdueTotal,
                   currencyScale,
@@ -1256,7 +1278,7 @@ export default function PurchasesPage() {
               },
               {
                 id: "dues-7d",
-                label: m.dues7DaysLabel,
+                label: t("purchases.dues7DaysLabel"),
                 value: formatMoneyDisplay(
                   supplierDuesQuery.data.summary.dueIn7DaysTotal,
                   currencyScale,
@@ -1269,7 +1291,7 @@ export default function PurchasesPage() {
               },
               {
                 id: "dues-30d",
-                label: m.dues30DaysLabel,
+                label: t("purchases.dues30DaysLabel"),
                 value: formatMoneyDisplay(
                   supplierDuesQuery.data.summary.dueIn30DaysTotal,
                   currencyScale,
@@ -1278,7 +1300,7 @@ export default function PurchasesPage() {
               },
               {
                 id: "dues-60d",
-                label: m.dues60DaysLabel,
+                label: t("purchases.dues60DaysLabel"),
                 value: formatMoneyDisplay(
                   supplierDuesQuery.data.summary.dueIn60DaysTotal,
                   currencyScale,
@@ -1298,9 +1320,11 @@ export default function PurchasesPage() {
                 id="supplier-payments-heading"
                 className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
               >
-                {m.paymentsHeading}
+                {t("purchases.paymentsHeading")}
               </h2>
-              <p className="text-xs text-[var(--text-secondary)]">{m.paymentsSubtitle}</p>
+              <p className="text-xs text-[var(--text-secondary)]">
+                {t("purchases.paymentsSubtitle")}
+              </p>
             </div>
           </div>
 
@@ -1309,9 +1333,9 @@ export default function PurchasesPage() {
             searchValue={searchTerm}
             onSearchChange={setSearchTerm}
             searchInputId="supplier-payments-search"
-            searchLabel={m.paymentsSearchLabel}
-            searchPlaceholder={m.paymentsSearchPlaceholder}
-            summaryText={formatMessage(m.paymentsSummaryCount, {
+            searchLabel={t("purchases.paymentsSearchLabel")}
+            searchPlaceholder={t("purchases.paymentsSearchPlaceholder")}
+            summaryText={t("common.paymentsCount", {
               count: supplierPaymentsQuery.data?.data.length ?? 0,
             })}
           />
@@ -1319,13 +1343,13 @@ export default function PurchasesPage() {
           <CardContent className="p-0">
             {supplierPaymentsQuery.isLoading ? (
               <div className="p-4">
-                <TableSkeleton rows={5} columns={7} label={t.actions.loading} />
+                <TableSkeleton rows={5} columns={7} label={t("actions.loading")} />
               </div>
             ) : (supplierPaymentsQuery.data?.data.length ?? 0) === 0 ? (
               <div className="p-4">
                 <EmptyState
-                  title={t.emptyStates.noRecords}
-                  actionLabel={canPaySupplier ? m.paySupplierButton : undefined}
+                  title={t("emptyStates.noRecords")}
+                  actionLabel={canPaySupplier ? t("purchases.paySupplierButton") : undefined}
                   onAction={
                     canPaySupplier
                       ? () => {
@@ -1346,14 +1370,14 @@ export default function PurchasesPage() {
                 <table className="responsive-table">
                   <thead>
                     <tr>
-                      <th>{m.colPaymentNumber}</th>
-                      <th>{t.table.date}</th>
-                      <th className="min-w-[130px]">{t.table.supplier}</th>
-                      <th>{t.table.method}</th>
-                      <th>{m.colAllocations}</th>
-                      <th>{m.colRefNumber}</th>
-                      <th className="text-end">{t.table.amount}</th>
-                      <th className="w-8" aria-label={t.actions.viewDetails} />
+                      <th>{t("table.paymentNumber")}</th>
+                      <th>{t("table.date")}</th>
+                      <th className="min-w-[130px]">{t("table.supplier")}</th>
+                      <th>{t("table.method")}</th>
+                      <th>{t("purchases.colAllocations")}</th>
+                      <th>{t("purchases.colRefNumber")}</th>
+                      <th className="text-end">{t("table.amount")}</th>
+                      <th className="w-8" aria-label={t("actions.viewDetails")} />
                     </tr>
                   </thead>
                   <tbody>
@@ -1369,20 +1393,20 @@ export default function PurchasesPage() {
                         }}
                       >
                         <td
-                          data-label={m.colPaymentNumber}
+                          data-label={t("table.paymentNumber")}
                           data-stack-primary
                           className="font-mono text-xs font-semibold whitespace-nowrap"
                         >
                           {spay.paymentNumber}
                         </td>
                         <td
-                          data-label={t.table.date}
+                          data-label={t("table.date")}
                           className="font-mono text-xs whitespace-nowrap"
                         >
                           {formatDisplayDate(spay.paidAt, locale)}
                         </td>
                         <td
-                          data-label={t.table.supplier}
+                          data-label={t("table.supplier")}
                           className="min-w-[130px] max-w-[220px] text-xs"
                         >
                           <span
@@ -1393,10 +1417,13 @@ export default function PurchasesPage() {
                             {spay.supplierName}
                           </span>
                         </td>
-                        <td data-label={t.table.method} className="text-xs whitespace-nowrap">
+                        <td data-label={t("table.method")} className="text-xs whitespace-nowrap">
                           {localizeStatus(spay.paymentMethod)}
                         </td>
-                        <td data-label={m.colAllocations} className="font-mono text-xs">
+                        <td
+                          data-label={t("purchases.colAllocations")}
+                          className="font-mono text-xs"
+                        >
                           <span className="erp-cell-clamp">
                             {spay.allocations
                               .map((alloc) => alloc.supplierInvoiceNumber ?? alloc.purchaseNumber)
@@ -1404,21 +1431,21 @@ export default function PurchasesPage() {
                           </span>
                         </td>
                         <td
-                          data-label={m.colRefNumber}
+                          data-label={t("purchases.colRefNumber")}
                           className="font-mono text-xs whitespace-nowrap"
                         >
                           {spay.referenceNo ?? "—"}
                         </td>
                         <td
-                          data-label={t.table.amount}
+                          data-label={t("table.amount")}
                           className="text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums"
                         >
                           {formatMoneyDisplay(spay.totalAmount, currencyScale, currency)}
                         </td>
                         <RowChevronCell
-                          label={`${t.actions.viewDetails}: ${spay.paymentNumber}`}
+                          label={`${t("actions.viewDetails")}: ${spay.paymentNumber}`}
                           onOpen={() => setSelectedSupplierPaymentId(spay.id)}
-                          dataLabel={t.actions.viewDetails}
+                          dataLabel={t("actions.viewDetails")}
                         />
                       </tr>
                     ))}
@@ -1436,12 +1463,14 @@ export default function PurchasesPage() {
                 id="suppliers-heading"
                 className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
               >
-                {m.suppliersHeading}
+                {t("purchases.suppliersHeading")}
               </h2>
-              <p className="text-xs text-[var(--text-secondary)]">{m.suppliersSubtitle}</p>
+              <p className="text-xs text-[var(--text-secondary)]">
+                {t("purchases.suppliersSubtitle")}
+              </p>
             </div>
             <span className="font-mono text-xs font-semibold text-[var(--status-warning-fg)] tabular-nums">
-              {formatMessage(m.suppliersTotalPayableSummary, {
+              {t("purchases.suppliersTotalPayableSummary", {
                 amount: formatMoneyDisplay(visibleSuppliersTotalAp, currencyScale, currency),
               })}
             </span>
@@ -1452,9 +1481,9 @@ export default function PurchasesPage() {
             searchValue={supplierSearch}
             onSearchChange={setSupplierSearch}
             searchInputId="suppliers-search"
-            searchLabel={m.suppliersSearchLabel}
-            searchPlaceholder={m.suppliersSearchPlaceholder}
-            summaryText={formatMessage(m.suppliersSummaryCount, {
+            searchLabel={t("purchases.suppliersSearchLabel")}
+            searchPlaceholder={t("purchases.suppliersSearchPlaceholder")}
+            summaryText={t("purchases.suppliersSummaryCount", {
               visible: visibleSuppliers.length,
               total: suppliers.length,
             })}
@@ -1465,7 +1494,7 @@ export default function PurchasesPage() {
                 onClick={() => setSuppliersApOnly((prev) => !prev)}
                 className="erp-chip"
               >
-                {m.openApOnlyChip}
+                {t("purchases.openApOnlyChip")}
               </button>
             }
           />
@@ -1473,13 +1502,13 @@ export default function PurchasesPage() {
           <CardContent className="p-0">
             {suppliersQuery.isLoading ? (
               <div className="p-4">
-                <TableSkeleton rows={5} columns={5} label={t.actions.loading} />
+                <TableSkeleton rows={5} columns={5} label={t("actions.loading")} />
               </div>
             ) : visibleSuppliers.length === 0 ? (
               <div className="p-4">
                 <EmptyState
-                  title={t.emptyStates.noRecords}
-                  actionLabel={canWrite ? m.newSupplierButton : undefined}
+                  title={t("emptyStates.noRecords")}
+                  actionLabel={canWrite ? t("purchases.newSupplierButton") : undefined}
                   onAction={canWrite ? () => setSupplierDrawerOpen(true) : undefined}
                 />
               </div>
@@ -1488,12 +1517,12 @@ export default function PurchasesPage() {
                 <table className="responsive-table">
                   <thead>
                     <tr>
-                      <th>{t.table.code}</th>
-                      <th className="min-w-[140px]">{t.table.name}</th>
-                      <th>{t.table.phone}</th>
-                      <th className="text-end">{m.colTerms}</th>
-                      <th className="text-end">{m.colOutstandingAp}</th>
-                      <th className="text-end">{t.table.actions}</th>
+                      <th>{t("table.code")}</th>
+                      <th className="min-w-[140px]">{t("table.name")}</th>
+                      <th>{t("table.phone")}</th>
+                      <th className="text-end">{t("table.terms")}</th>
+                      <th className="text-end">{t("table.outstandingAp")}</th>
+                      <th className="text-end">{t("table.actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1518,13 +1547,13 @@ export default function PurchasesPage() {
                           }}
                         >
                           <td
-                            data-label={t.table.code}
+                            data-label={t("table.code")}
                             className="font-mono text-xs font-semibold whitespace-nowrap"
                           >
                             {sup.code}
                           </td>
                           <td
-                            data-label={t.table.name}
+                            data-label={t("table.name")}
                             data-stack-primary
                             className="min-w-[130px] max-w-[260px]"
                           >
@@ -1546,26 +1575,29 @@ export default function PurchasesPage() {
                             </div>
                           </td>
                           <td
-                            data-label={t.table.phone}
+                            data-label={t("table.phone")}
                             className="font-mono text-xs whitespace-nowrap tabular-nums"
                           >
                             {sup.phone ?? "—"}
                           </td>
                           <td
-                            data-label={m.colTerms}
+                            data-label={t("table.terms")}
                             className="text-end text-xs whitespace-nowrap tabular-nums"
                           >
-                            {formatMessage(m.termsDaysValue, { days: sup.paymentTermsDays })}
+                            {t("purchases.termsDaysValue", { days: sup.paymentTermsDays })}
                           </td>
                           <td
-                            data-label={m.colOutstandingAp}
+                            data-label={t("table.outstandingAp")}
                             className={`text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
                               hasAp ? "text-[var(--status-warning-fg)]" : "text-[var(--text-muted)]"
                             }`}
                           >
                             {formatMoneyDisplay(sup.outstandingApBalance, currencyScale, currency)}
                           </td>
-                          <td data-label={t.table.actions} className="whitespace-nowrap text-end">
+                          <td
+                            data-label={t("table.actions")}
+                            className="whitespace-nowrap text-end"
+                          >
                             <div className="inline-flex items-center justify-end gap-1">
                               <Button
                                 type="button"
@@ -1579,7 +1611,7 @@ export default function PurchasesPage() {
                                   })
                                 }
                               >
-                                {m.statementButton}
+                                {t("common.statement")}
                               </Button>
                               {canPaySupplier && hasAp ? (
                                 <Button
@@ -1592,7 +1624,7 @@ export default function PurchasesPage() {
                                     setPaymentDrawerOpen(true);
                                   }}
                                 >
-                                  {m.payButton}
+                                  {t("actions.pay")}
                                 </Button>
                               ) : null}
                             </div>
@@ -1609,16 +1641,16 @@ export default function PurchasesPage() {
       ) : (
         <Card variant="worklist">
           <h2 id="po-list-heading" className="sr-only">
-            {m.poListHeading}
+            {t("purchases.ordersTitle")}
           </h2>
           <FilterToolbar
             embedded
             searchValue={searchTerm}
             onSearchChange={setSearchTerm}
             searchInputId="po-search"
-            searchLabel={m.poSearchLabel}
-            searchPlaceholder={m.poSearchPlaceholder}
-            summaryText={formatMessage(m.poSummaryCount, { count: purchases.length })}
+            searchLabel={t("purchases.poSearchLabel")}
+            searchPlaceholder={t("purchases.poSearchPlaceholder")}
+            summaryText={t("purchases.poSummaryCount", { count: purchases.length })}
             filters={
               <div className="flex flex-wrap items-center gap-1">
                 {poStatusChips.map((opt) => (
@@ -1639,14 +1671,14 @@ export default function PurchasesPage() {
           <CardContent className="p-0">
             {purchasesQuery.isLoading ? (
               <div className="p-4">
-                <TableSkeleton rows={6} columns={8} label={t.actions.loading} />
+                <TableSkeleton rows={6} columns={8} label={t("actions.loading")} />
               </div>
             ) : purchases.length === 0 ? (
               <div className="p-4">
                 <EmptyState
-                  title={t.emptyStates.noRecords}
-                  description={t.emptyStates.tryDifferentFilter}
-                  actionLabel={canWrite ? t.actions.createPo : undefined}
+                  title={t("emptyStates.noRecords")}
+                  description={t("emptyStates.tryDifferentFilter")}
+                  actionLabel={canWrite ? t("actions.createPo") : undefined}
                   onAction={canWrite ? () => setPoDrawerOpen(true) : undefined}
                 />
               </div>
@@ -1655,14 +1687,14 @@ export default function PurchasesPage() {
                 <table className="responsive-table">
                   <thead>
                     <tr>
-                      <th>{m.colPoNumber}</th>
-                      <th>{t.table.branch}</th>
-                      <th className="min-w-[105px]">{t.table.supplier}</th>
-                      <th>{t.table.status}</th>
-                      <th className="text-end">{t.table.total}</th>
-                      <th className="text-end">{m.colPaid}</th>
-                      <th className="text-end">{t.table.balance}</th>
-                      <th className="text-end">{m.colNextStep}</th>
+                      <th>{t("table.poNumber")}</th>
+                      <th>{t("table.branch")}</th>
+                      <th className="min-w-[105px]">{t("table.supplier")}</th>
+                      <th>{t("table.status")}</th>
+                      <th className="text-end">{t("table.total")}</th>
+                      <th className="text-end">{t("status.PAID")}</th>
+                      <th className="text-end">{t("table.balance")}</th>
+                      <th className="text-end">{t("purchases.colNextStep")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1681,12 +1713,12 @@ export default function PurchasesPage() {
                         (po.status === "DRAFT" || po.status === "PARTIALLY_RECEIVED") &&
                         Boolean(po.approvedAt);
                       const rowActionLabel = needsApproval
-                        ? m.rowActionApprove
+                        ? t("actions.approve")
                         : needsReceiving
-                          ? m.rowActionReceiveGrn
+                          ? t("purchases.rowActionReceiveGrn")
                           : po.status === "RECEIVED" && hasAp
-                            ? m.rowActionPay
-                            : m.rowActionView;
+                            ? t("actions.pay")
+                            : t("purchases.rowActionView");
                       return (
                         <tr
                           key={po.id}
@@ -1700,19 +1732,22 @@ export default function PurchasesPage() {
                           }}
                         >
                           <td
-                            data-label={m.colPoNumber}
+                            data-label={t("table.poNumber")}
                             data-stack-primary
                             className="font-mono text-xs font-semibold whitespace-nowrap"
                           >
                             {po.purchaseNumber}
                           </td>
                           <td
-                            data-label={t.table.branch}
+                            data-label={t("table.branch")}
                             className="font-mono text-xs whitespace-nowrap"
                           >
                             {po.branchCode}
                           </td>
-                          <td data-label={t.table.supplier} className="min-w-[105px] max-w-[220px]">
+                          <td
+                            data-label={t("table.supplier")}
+                            className="min-w-[105px] max-w-[220px]"
+                          >
                             <span
                               className="erp-cell-clamp"
                               title={`${po.supplierCode} — ${po.supplierName}`}
@@ -1721,7 +1756,7 @@ export default function PurchasesPage() {
                               {po.supplierName}
                             </span>
                           </td>
-                          <td data-label={t.table.status}>
+                          <td data-label={t("table.status")}>
                             <StatusBadge
                               status={
                                 po.status === "DRAFT" && !po.approvedAt
@@ -1736,26 +1771,29 @@ export default function PurchasesPage() {
                             />
                           </td>
                           <td
-                            data-label={t.table.total}
+                            data-label={t("table.total")}
                             className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
                           >
                             {formatMoneyDisplay(po.totalAmount, currencyScale, currency)}
                           </td>
                           <td
-                            data-label={m.colPaid}
+                            data-label={t("status.PAID")}
                             className="text-end font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                           >
                             {formatMoneyDisplay(po.paidAmount, currencyScale, currency)}
                           </td>
                           <td
-                            data-label={t.table.balance}
+                            data-label={t("table.balance")}
                             className={`text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
                               hasAp ? "text-[var(--status-warning-fg)]" : "text-[var(--text-muted)]"
                             }`}
                           >
                             {formatMoneyDisplay(po.outstandingAmount, currencyScale, currency)}
                           </td>
-                          <td data-label={m.colNextStep} className="whitespace-nowrap text-end">
+                          <td
+                            data-label={t("purchases.colNextStep")}
+                            className="whitespace-nowrap text-end"
+                          >
                             <Button
                               type="button"
                               size="sm"
@@ -1790,20 +1828,22 @@ export default function PurchasesPage() {
       <SlideOverDrawer
         open={supplierDrawerOpen}
         onClose={() => setSupplierDrawerOpen(false)}
-        title={m.createSupplierTitle}
-        description={m.createSupplierDesc}
+        title={t("purchases.createSupplierTitle")}
+        description={t("purchases.createSupplierDesc")}
         testId="purchases-create-supplier-drawer"
         footer={
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setSupplierDrawerOpen(false)}>
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button
               type="submit"
               form="purchases-create-supplier-form"
               disabled={createSupplierMutation.isPending}
             >
-              {createSupplierMutation.isPending ? m.savingButton : m.createSupplierButton}
+              {createSupplierMutation.isPending
+                ? t("actions.saving")
+                : t("purchases.createSupplierButton")}
             </Button>
           </div>
         }
@@ -1818,12 +1858,12 @@ export default function PurchasesPage() {
         >
           {feedbackError ? (
             <Alert variant="destructive" className="sm:col-span-2">
-              <AlertTitle>{m.supplierErrorTitle}</AlertTitle>
+              <AlertTitle>{t("purchases.supplierErrorTitle")}</AlertTitle>
               <AlertDescription>{feedbackError}</AlertDescription>
             </Alert>
           ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="sup-code">{m.supplierCodeLabel}</Label>
+            <Label htmlFor="sup-code">{t("purchases.supplierCodeLabel")}</Label>
             <Input
               id="sup-code"
               value={supCode}
@@ -1833,26 +1873,26 @@ export default function PurchasesPage() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="sup-name">{m.supplierNameLabel}</Label>
+            <Label htmlFor="sup-name">{t("purchases.supplierNameLabel")}</Label>
             <Input
               id="sup-name"
               value={supName}
               onChange={(event) => setSupName(event.target.value)}
-              placeholder={m.supplierNamePlaceholder}
+              placeholder={t("purchases.supplierNamePlaceholder")}
               required
             />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="sup-name-secondary">{t.common.secondaryNameLabel}</Label>
+            <Label htmlFor="sup-name-secondary">{t("common.secondaryNameLabel")}</Label>
             <Input
               id="sup-name-secondary"
               value={supNameSecondary}
               onChange={(event) => setSupNameSecondary(event.target.value)}
-              placeholder={t.common.secondaryNamePlaceholder}
+              placeholder={t("common.secondaryNamePlaceholder")}
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="sup-phone">{m.supplierPhoneLabel}</Label>
+            <Label htmlFor="sup-phone">{t("common.phoneOptional")}</Label>
             <Input
               id="sup-phone"
               value={supPhone}
@@ -1861,7 +1901,7 @@ export default function PurchasesPage() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="sup-email">{m.supplierEmailLabel}</Label>
+            <Label htmlFor="sup-email">{t("common.emailOptional")}</Label>
             <Input
               id="sup-email"
               type="email"
@@ -1871,7 +1911,7 @@ export default function PurchasesPage() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="sup-terms">{m.supplierTermsLabel}</Label>
+            <Label htmlFor="sup-terms">{t("purchases.supplierTermsLabel")}</Label>
             <Input
               id="sup-terms"
               type="number"
@@ -1880,12 +1920,12 @@ export default function PurchasesPage() {
             />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="sup-address">{m.supplierAddressLabel}</Label>
+            <Label htmlFor="sup-address">{t("common.addressOptional")}</Label>
             <Input
               id="sup-address"
               value={supAddress}
               onChange={(event) => setSupAddress(event.target.value)}
-              placeholder={m.supplierAddressPlaceholder}
+              placeholder={t("purchases.supplierAddressPlaceholder")}
             />
           </div>
         </form>
@@ -1895,21 +1935,23 @@ export default function PurchasesPage() {
       <SlideOverDrawer
         open={poDrawerOpen}
         onClose={() => setPoDrawerOpen(false)}
-        title={m.createPoTitle}
-        description={m.createPoDesc}
+        title={t("purchases.createPoTitle")}
+        description={t("purchases.createPoDesc")}
         testId="purchases-create-po-drawer"
         size="lg"
         footer={
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setPoDrawerOpen(false)}>
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button
               type="submit"
               form="purchases-create-po-form"
               disabled={createPurchaseMutation.isPending}
             >
-              {createPurchaseMutation.isPending ? m.creatingButton : m.createDraftPoButton}
+              {createPurchaseMutation.isPending
+                ? t("actions.creating")
+                : t("purchases.createDraftPoButton")}
             </Button>
           </div>
         }
@@ -1917,14 +1959,14 @@ export default function PurchasesPage() {
         <form id="purchases-create-po-form" onSubmit={handleCreatePoSubmit} className="space-y-3">
           {feedbackError ? (
             <Alert variant="destructive">
-              <AlertTitle>{m.poErrorTitle}</AlertTitle>
+              <AlertTitle>{t("purchases.poErrorTitle")}</AlertTitle>
               <AlertDescription>{feedbackError}</AlertDescription>
             </Alert>
           ) : null}
           <div className="grid gap-2.5 sm:grid-cols-2">
             {showBranchSelector ? (
               <div className="min-w-0 space-y-1.5">
-                <Label htmlFor="po-branch">{m.receivingBranchLabel}</Label>
+                <Label htmlFor="po-branch">{t("purchases.receivingBranchLabel")}</Label>
                 <Select
                   id="po-branch"
                   value={effectiveBranchId}
@@ -1944,7 +1986,7 @@ export default function PurchasesPage() {
                 showBranchSelector ? "min-w-0 space-y-1.5" : "min-w-0 space-y-1.5 sm:col-span-2"
               }
             >
-              <Label htmlFor="po-supplier">{t.table.supplier}</Label>
+              <Label htmlFor="po-supplier">{t("table.supplier")}</Label>
               <Select
                 id="po-supplier"
                 value={effectiveSupplierId}
@@ -1960,7 +2002,7 @@ export default function PurchasesPage() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="po-discount">
-                {formatMessage(m.poHeaderDiscountLabel, { currency })}
+                {t("purchases.poHeaderDiscountLabel", { currency })}
               </Label>
               <Input
                 id="po-discount"
@@ -1970,12 +2012,12 @@ export default function PurchasesPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="po-notes">{t.table.notes}</Label>
+              <Label htmlFor="po-notes">{t("table.notes")}</Label>
               <Input
                 id="po-notes"
                 value={poNotes}
                 onChange={(event) => setPoNotes(event.target.value)}
-                placeholder={m.poNotesPlaceholder}
+                placeholder={t("purchases.poNotesPlaceholder")}
               />
             </div>
           </div>
@@ -1983,7 +2025,7 @@ export default function PurchasesPage() {
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[var(--text-secondary)]">
-                {m.orderLineItemsHeading}
+                {t("purchases.orderLineItemsHeading")}
               </span>
               <Button
                 type="button"
@@ -2002,7 +2044,7 @@ export default function PurchasesPage() {
                   ])
                 }
               >
-                + {t.actions.addLine}
+                + {t("actions.addLine")}
               </Button>
             </div>
 
@@ -2018,7 +2060,7 @@ export default function PurchasesPage() {
                 >
                   <div className="min-w-0 space-y-1 sm:col-span-5">
                     <Label htmlFor={`po-line-prod-${line.key}`}>
-                      {formatMessage(m.productLineLabel, { index: idx + 1 })}
+                      {t("common.productLineLabel", { index: idx + 1 })}
                     </Label>
                     <Select
                       id={`po-line-prod-${line.key}`}
@@ -2043,7 +2085,9 @@ export default function PurchasesPage() {
                   </div>
 
                   <div className="min-w-0 space-y-1 sm:col-span-2">
-                    <Label htmlFor={`po-line-unit-${line.key}`}>{m.unitOptionalLabel}</Label>
+                    <Label htmlFor={`po-line-unit-${line.key}`}>
+                      {t("purchases.unitOptionalLabel")}
+                    </Label>
                     <Select
                       id={`po-line-unit-${line.key}`}
                       value={line.unitId}
@@ -2059,8 +2103,8 @@ export default function PurchasesPage() {
                     >
                       <option value="">
                         {baseProd
-                          ? formatMessage(m.baseUnitOptionWithCode, { code: baseProd.baseUnitCode })
-                          : m.baseUnitOptionFallback}
+                          ? t("purchases.baseUnitOptionWithCode", { code: baseProd.baseUnitCode })
+                          : t("common.baseUnit")}
                       </option>
                       {configuredConversions.map((conv) => (
                         <option key={conv.unitId} value={conv.unitId}>
@@ -2071,7 +2115,9 @@ export default function PurchasesPage() {
                   </div>
 
                   <div className="space-y-1 sm:col-span-2">
-                    <Label htmlFor={`po-line-qty-${line.key}`}>{m.orderedQtyLabel}</Label>
+                    <Label htmlFor={`po-line-qty-${line.key}`}>
+                      {t("purchases.orderedQtyLabel")}
+                    </Label>
                     <Input
                       id={`po-line-qty-${line.key}`}
                       value={line.orderedQuantity}
@@ -2091,7 +2137,7 @@ export default function PurchasesPage() {
 
                   <div className="space-y-1 sm:col-span-3">
                     <Label htmlFor={`po-line-cost-${line.key}`}>
-                      {formatMessage(m.unitCostLabel, { currency })}
+                      {t("purchases.unitCostLabel", { currency })}
                     </Label>
                     <div className="flex items-center gap-1.5">
                       <Input
@@ -2114,7 +2160,7 @@ export default function PurchasesPage() {
                           type="button"
                           variant="ghost"
                           size="icon"
-                          aria-label={formatMessage(m.removeLineAriaLabel, { index: idx + 1 })}
+                          aria-label={t("actions.removeLine", { index: idx + 1 })}
                           onClick={() =>
                             setDraftLines((prev) => prev.filter((entry) => entry.key !== line.key))
                           }
@@ -2138,14 +2184,14 @@ export default function PurchasesPage() {
         onClose={() => setSelectedPurchaseId(null)}
         title={
           detail
-            ? formatMessage(m.poInspectorTitleWithNumber, {
+            ? t("purchases.poInspectorTitleWithNumber", {
                 purchaseNumber: detail.purchaseNumber,
               })
-            : m.poInspectorTitleFallback
+            : t("purchases.poInspectorTitleFallback")
         }
         description={
           detail
-            ? formatMessage(m.poInspectorDesc, {
+            ? t("purchases.poInspectorDesc", {
                 supplierCode: detail.supplierCode,
                 supplierName: detail.supplierName,
                 branchCode: detail.branchCode,
@@ -2157,7 +2203,7 @@ export default function PurchasesPage() {
       >
         {purchaseDetailQuery.isError ? (
           <Alert variant="destructive" role="alert">
-            <AlertTitle>{m.poLoadErrorTitle}</AlertTitle>
+            <AlertTitle>{t("purchases.poLoadErrorTitle")}</AlertTitle>
             <AlertDescription>{purchaseDetailQuery.error.message}</AlertDescription>
           </Alert>
         ) : detail ? (
@@ -2181,25 +2227,25 @@ export default function PurchasesPage() {
             );
             const nextStepGuidance =
               workflow.nextAction === "APPROVE_PO"
-                ? m.nextStepApprove
+                ? t("purchases.nextStepApprove")
                 : workflow.nextAction === "RECEIVE_GOODS"
-                  ? m.nextStepReceive
+                  ? t("purchases.nextStepReceive")
                   : workflow.nextAction === "RECEIVE_REMAINING"
-                    ? formatMessage(m.nextStepReceiveRemaining, {
+                    ? t("purchases.nextStepReceiveRemaining", {
                         grnCount: detail.goodsReceipts.length,
                       })
                     : workflow.nextAction === "RECORD_BILL_OR_PAY"
-                      ? m.nextStepRecordBillOrPay
+                      ? t("purchases.nextStepRecordBillOrPay")
                       : workflow.nextAction === "PAY_SUPPLIER"
-                        ? m.nextStepPaySupplier
+                        ? t("purchases.nextStepPaySupplier")
                         : workflow.nextAction === "COMPLETED"
-                          ? m.nextStepCompleted
-                          : m.nextStepCancelled;
+                          ? t("purchases.nextStepCompleted")
+                          : t("purchases.nextStepCancelled");
             return (
               <div className="space-y-4">
                 {feedbackError ? (
                   <Alert variant="destructive" role="alert">
-                    <AlertTitle>{m.actionFailedTitle}</AlertTitle>
+                    <AlertTitle>{t("errors.actionFailed")}</AlertTitle>
                     <AlertDescription>{feedbackError}</AlertDescription>
                   </Alert>
                 ) : null}
@@ -2207,14 +2253,14 @@ export default function PurchasesPage() {
                 {/* 4-Step Lifecycle Progress & Next Recommended Action */}
                 <div className="space-y-2" data-testid="po-workflow-stepper">
                   <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-                    {renderWorkflowStepChip(m.progressPoLabel, workflow.poStep)}
-                    {renderWorkflowStepChip(m.progressGrnLabel, workflow.grnStep)}
-                    {renderWorkflowStepChip(m.progressBillLabel, workflow.billStep)}
-                    {renderWorkflowStepChip(m.progressPayLabel, workflow.payStep)}
+                    {renderWorkflowStepChip(t("purchases.progressPoLabel"), workflow.poStep)}
+                    {renderWorkflowStepChip(t("purchases.progressGrnLabel"), workflow.grnStep)}
+                    {renderWorkflowStepChip(t("purchases.progressBillLabel"), workflow.billStep)}
+                    {renderWorkflowStepChip(t("purchases.progressPayLabel"), workflow.payStep)}
                   </div>
                   <p className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs leading-relaxed text-[var(--text-secondary)]">
                     <span className="font-semibold text-[var(--text-primary)]">
-                      {m.nextStepPrefix}
+                      {t("purchases.nextStepPrefix")}
                     </span>{" "}
                     {nextStepGuidance}
                   </p>
@@ -2223,7 +2269,7 @@ export default function PurchasesPage() {
                 <div className="erp-surface-subtle grid gap-3 rounded-[var(--radius-md)] p-3 sm:grid-cols-5">
                   <div className="space-y-1">
                     <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                      {m.orderStatusLabel}
+                      {t("purchases.orderStatusLabel")}
                     </p>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <StatusBadge
@@ -2241,14 +2287,14 @@ export default function PurchasesPage() {
                       {detail.approvedAt ? (
                         <span className="inline-flex items-center gap-1 text-[11px] text-[var(--status-success-fg)]">
                           <CheckCircle2 className="size-3" aria-hidden="true" />
-                          <span>{m.approvedTag}</span>
+                          <span>{t("status.APPROVED")}</span>
                         </span>
                       ) : null}
                     </div>
                   </div>
                   <div className="space-y-0.5">
                     <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                      {m.orderTotalLabel}
+                      {t("purchases.orderTotalLabel")}
                     </p>
                     <p className="font-mono text-sm font-semibold tabular-nums">
                       {formatMoneyDisplay(detail.totalAmount, currencyScale, currency)}
@@ -2256,7 +2302,7 @@ export default function PurchasesPage() {
                   </div>
                   <div className="space-y-0.5">
                     <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                      {m.paidToDateLabel}
+                      {t("purchases.paidToDateLabel")}
                     </p>
                     <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
                       {formatMoneyDisplay(detail.paidAmount, currencyScale, currency)}
@@ -2264,7 +2310,7 @@ export default function PurchasesPage() {
                   </div>
                   <div className="space-y-0.5">
                     <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                      {m.returnedCreditedLabel}
+                      {t("purchases.returnedCreditedLabel")}
                     </p>
                     <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
                       {formatMoneyDisplay(detail.returnedAmount, currencyScale, currency)} /{" "}
@@ -2273,7 +2319,7 @@ export default function PurchasesPage() {
                   </div>
                   <div className="space-y-0.5">
                     <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                      {m.outstandingApLabel}
+                      {t("table.outstandingAp")}
                     </p>
                     <p className="font-mono text-sm font-bold text-[var(--accent-interactive)] tabular-nums">
                       {formatMoneyDisplay(detail.outstandingAmount, currencyScale, currency)}
@@ -2288,9 +2334,11 @@ export default function PurchasesPage() {
                         id="po-detail-lines-heading"
                         className="text-sm font-semibold text-[var(--text-primary)]"
                       >
-                        {formatMessage(m.stage1GrnHeading, { count: detail.items.length })}
+                        {t("purchases.stage1GrnHeading", { count: detail.items.length })}
                       </h3>
-                      <p className="text-xs text-[var(--text-muted)]">{m.stage1GrnSubtitle}</p>
+                      <p className="text-xs text-[var(--text-muted)]">
+                        {t("purchases.stage1GrnSubtitle")}
+                      </p>
                     </div>
                     {canWrite &&
                     Boolean(detail.approvedAt) &&
@@ -2303,7 +2351,7 @@ export default function PurchasesPage() {
                         className="h-7 px-2 text-xs"
                         onClick={() => setReceiveInputs({})}
                       >
-                        {m.resetToFullReceiveButton}
+                        {t("purchases.resetToFullReceiveButton")}
                       </Button>
                     ) : null}
                   </div>
@@ -2311,13 +2359,13 @@ export default function PurchasesPage() {
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th>{t.table.name}</th>
-                          <th>{t.table.unit}</th>
-                          <th className="text-right">{m.colOrdered}</th>
-                          <th className="text-right">{m.colReceived}</th>
-                          <th className="text-right">{m.colRemaining}</th>
-                          <th className="text-right">{m.colUnitCost}</th>
-                          <th>{m.colReceiveNow}</th>
+                          <th>{t("table.name")}</th>
+                          <th>{t("table.unit")}</th>
+                          <th className="text-right">{t("status.ORDERED")}</th>
+                          <th className="text-right">{t("status.RECEIVED")}</th>
+                          <th className="text-right">{t("purchases.colRemaining")}</th>
+                          <th className="text-right">{t("table.unitCost")}</th>
+                          <th>{t("purchases.colReceiveNow")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2329,18 +2377,21 @@ export default function PurchasesPage() {
                           const isDone = compareDecimal(remainingQty, "0") <= 0;
                           return (
                             <tr key={item.id}>
-                              <td data-label={t.table.name}>
+                              <td data-label={t("table.name")}>
                                 <span className="font-mono text-xs whitespace-nowrap">
                                   {item.sku}
                                 </span>{" "}
                                 — {item.productName}
                               </td>
-                              <td data-label={t.table.unit} className="text-xs whitespace-nowrap">
+                              <td
+                                data-label={t("table.unit")}
+                                className="text-xs whitespace-nowrap"
+                              >
                                 {item.unitCode} (×{" "}
                                 {formatConversionFactorDisplay(item.conversionFactor)})
                               </td>
                               <td
-                                data-label={m.colOrdered}
+                                data-label={t("status.ORDERED")}
                                 className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                               >
                                 <QuantityDisplay
@@ -2349,7 +2400,7 @@ export default function PurchasesPage() {
                                 />
                               </td>
                               <td
-                                data-label={m.colReceived}
+                                data-label={t("status.RECEIVED")}
                                 className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                               >
                                 <QuantityDisplay
@@ -2358,7 +2409,7 @@ export default function PurchasesPage() {
                                 />
                               </td>
                               <td
-                                data-label={m.colRemaining}
+                                data-label={t("purchases.colRemaining")}
                                 className={`text-right font-mono text-xs whitespace-nowrap tabular-nums ${
                                   isDone
                                     ? "text-[var(--text-muted)]"
@@ -2368,17 +2419,17 @@ export default function PurchasesPage() {
                                 <QuantityDisplay value={remainingQty} scale={quantityScale} />
                               </td>
                               <td
-                                data-label={m.colUnitCost}
+                                data-label={t("table.unitCost")}
                                 className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                               >
                                 {formatMoneyDisplay(item.unitCost, currencyScale, currency)}
                               </td>
-                              <td data-label={m.colReceiveNow}>
+                              <td data-label={t("purchases.colReceiveNow")}>
                                 {isDone ? (
-                                  <StatusBadge status="RECEIVED" label={m.completedBadge} />
+                                  <StatusBadge status="RECEIVED" label={t("status.COMPLETED")} />
                                 ) : (
                                   <Input
-                                    aria-label={formatMessage(m.receiveQtyAriaLabel, {
+                                    aria-label={t("purchases.receiveQtyAriaLabel", {
                                       sku: item.sku,
                                     })}
                                     placeholder={formatQuantityDisplay(remainingQty, quantityScale)}
@@ -2403,9 +2454,9 @@ export default function PurchasesPage() {
                   {(detail.status === "DRAFT" || detail.status === "PARTIALLY_RECEIVED") &&
                   !detail.approvedAt ? (
                     <Alert>
-                      <AlertTitle>{m.approvalRequiredTitle}</AlertTitle>
+                      <AlertTitle>{t("purchases.approvalRequiredTitle")}</AlertTitle>
                       <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                        <span>{m.approvalRequiredDesc}</span>
+                        <span>{t("purchases.approvalRequiredDesc")}</span>
                         {canApprove ? (
                           <Button
                             type="button"
@@ -2414,8 +2465,8 @@ export default function PurchasesPage() {
                             onClick={() => approvePurchaseMutation.mutate(detail.id)}
                           >
                             {approvePurchaseMutation.isPending
-                              ? m.approvingButton
-                              : m.approvePoButton}
+                              ? t("purchases.approvingButton")
+                              : t("purchases.approvePoButton")}
                           </Button>
                         ) : null}
                       </AlertDescription>
@@ -2436,23 +2487,23 @@ export default function PurchasesPage() {
                           }`}
                         >
                           {receivePlan.mode === "INVALID"
-                            ? m.receiveModeInvalidHint
+                            ? t("purchases.receiveModeInvalidHint")
                             : receivePlan.mode === "PARTIAL"
-                              ? formatMessage(m.receiveModePartialHint, {
+                              ? t("purchases.receiveModePartialHint", {
                                   purchaseNumber: detail.purchaseNumber,
                                 })
-                              : formatMessage(m.receiveModeFullHint, {
+                              : t("purchases.receiveModeFullHint", {
                                   purchaseNumber: detail.purchaseNumber,
                                 })}
                         </p>
                       ) : null}
                       <div className="space-y-1">
-                        <Label htmlFor="po-grn-notes">{m.grnNotesLabel}</Label>
+                        <Label htmlFor="po-grn-notes">{t("purchases.grnNotesLabel")}</Label>
                         <Input
                           id="po-grn-notes"
                           value={receiveNotes}
                           onChange={(event) => setReceiveNotes(event.target.value)}
-                          placeholder={m.grnNotesPlaceholder}
+                          placeholder={t("purchases.grnNotesPlaceholder")}
                         />
                       </div>
                       <div className="flex flex-wrap justify-between gap-2">
@@ -2464,7 +2515,9 @@ export default function PurchasesPage() {
                             disabled={cancelMutation.isPending}
                             onClick={() => cancelMutation.mutate(detail.id)}
                           >
-                            {cancelMutation.isPending ? m.cancellingButton : m.cancelPoButton}
+                            {cancelMutation.isPending
+                              ? t("actions.cancelling")
+                              : t("purchases.cancelPoButton")}
                           </Button>
                         ) : (
                           <span />
@@ -2480,10 +2533,10 @@ export default function PurchasesPage() {
                           onClick={() => receiveMutation.mutate()}
                         >
                           {receiveMutation.isPending
-                            ? m.receivingButton
+                            ? t("purchases.receivingButton")
                             : receivePlan.mode === "PARTIAL"
-                              ? m.postPartialReceiveButton
-                              : m.postFullReceiveButton}
+                              ? t("purchases.postPartialReceiveButton")
+                              : t("purchases.postFullReceiveButton")}
                         </Button>
                       </div>
                     </div>
@@ -2493,12 +2546,12 @@ export default function PurchasesPage() {
                     <div className="erp-surface-subtle space-y-2 rounded-[var(--radius-md)] p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h4 className="text-xs font-semibold text-[var(--text-secondary)]">
-                          {formatMessage(m.goodsReceiptsHeading, {
+                          {t("purchases.goodsReceiptsHeading", {
                             count: detail.goodsReceipts.length,
                           })}
                         </h4>
                         <span className="rounded-[var(--radius-pill)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
-                          {formatMessage(m.grnLinkedToPoBadge, {
+                          {t("purchases.grnLinkedToPoBadge", {
                             purchaseNumber: detail.purchaseNumber,
                           })}
                         </span>
@@ -2536,7 +2589,7 @@ export default function PurchasesPage() {
                                 </span>
                                 <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                                   (
-                                  {formatMessage(m.grnValueLabel, {
+                                  {t("purchases.grnValueLabel", {
                                     amount: formatMoneyDisplay(grnTotal, currencyScale, currency),
                                   })}
                                   )
@@ -2559,11 +2612,11 @@ export default function PurchasesPage() {
                     >
                       <Receipt className="size-4" aria-hidden="true" />
                       <span>
-                        {formatMessage(m.stage2Heading, { count: detail.supplierInvoices.length })}
+                        {t("purchases.stage2Heading", { count: detail.supplierInvoices.length })}
                       </span>
                     </h3>
                     <span className="text-xs text-[var(--text-muted)]">
-                      {m.stage2CreditSubtitle}
+                      {t("purchases.stage2CreditSubtitle")}
                     </span>
                   </div>
 
@@ -2576,16 +2629,16 @@ export default function PurchasesPage() {
                       <table className="responsive-table">
                         <thead>
                           <tr>
-                            <th>{m.colInvoiceNumber}</th>
-                            <th>{m.colLinkedGrn}</th>
-                            <th>{m.colVendorRef}</th>
-                            <th>{m.colDueDate}</th>
-                            <th>{t.table.status}</th>
-                            <th className="text-right">{t.table.total}</th>
-                            <th className="text-right">{m.colPaid}</th>
-                            <th className="text-right">{m.colCredited}</th>
-                            <th className="text-right">{m.colOutstanding}</th>
-                            {canWrite ? <th className="text-end">{m.colAction}</th> : null}
+                            <th>{t("table.invoiceNumber")}</th>
+                            <th>{t("purchases.colLinkedGrn")}</th>
+                            <th>{t("purchases.colVendorRef")}</th>
+                            <th>{t("table.dueDate")}</th>
+                            <th>{t("table.status")}</th>
+                            <th className="text-right">{t("table.total")}</th>
+                            <th className="text-right">{t("status.PAID")}</th>
+                            <th className="text-right">{t("table.credited")}</th>
+                            <th className="text-right">{t("table.outstanding")}</th>
+                            {canWrite ? <th className="text-end">{t("table.action")}</th> : null}
                           </tr>
                         </thead>
                         <tbody>
@@ -2597,59 +2650,62 @@ export default function PurchasesPage() {
                               compareDecimal(inv.creditedAmount, "0") === 0;
                             const linkedGrnNo = inv.goodsReceiptId
                               ? (grnNumberById.get(inv.goodsReceiptId) ?? "GRN")
-                              : m.poLevelBillOption;
+                              : t("purchases.poLevelBillOption");
                             return (
                               <tr key={inv.id}>
                                 <td
-                                  data-label={m.colInvoiceNumber}
+                                  data-label={t("table.invoiceNumber")}
                                   className="font-mono text-xs font-semibold"
                                 >
                                   {inv.invoiceNumber}
                                 </td>
                                 <td
-                                  data-label={m.colLinkedGrn}
+                                  data-label={t("purchases.colLinkedGrn")}
                                   className="font-mono text-xs whitespace-nowrap text-[var(--text-secondary)]"
                                 >
                                   {linkedGrnNo}
                                 </td>
-                                <td data-label={m.colVendorRef} className="font-mono text-xs">
+                                <td
+                                  data-label={t("purchases.colVendorRef")}
+                                  className="font-mono text-xs"
+                                >
                                   {inv.supplierReferenceNo ?? "—"}
                                 </td>
                                 <td
-                                  data-label={m.colDueDate}
+                                  data-label={t("table.dueDate")}
                                   className="font-mono text-xs whitespace-nowrap"
                                 >
                                   {inv.dueDate ? formatDisplayDate(inv.dueDate, locale) : "—"}
                                   {inv.creditTermDays !== null && inv.creditTermDays !== undefined
-                                    ? ` (${formatMessage(m.daysShort, { days: inv.creditTermDays })})`
+                                    ? ` (${t("common.daysShort", { days: inv.creditTermDays })})`
                                     : ""}
                                 </td>
-                                <td data-label={t.table.status}>
+                                <td data-label={t("table.status")}>
                                   <StatusBadge
                                     status={inv.status}
                                     label={localizeStatus(inv.status)}
                                   />
                                 </td>
                                 <td
-                                  data-label={t.table.total}
+                                  data-label={t("table.total")}
                                   className="text-right font-mono text-xs tabular-nums"
                                 >
                                   {formatMoneyDisplay(inv.totalAmount, currencyScale, currency)}
                                 </td>
                                 <td
-                                  data-label={m.colPaid}
+                                  data-label={t("status.PAID")}
                                   className="text-right font-mono text-xs tabular-nums"
                                 >
                                   {formatMoneyDisplay(inv.paidAmount, currencyScale, currency)}
                                 </td>
                                 <td
-                                  data-label={m.colCredited}
+                                  data-label={t("table.credited")}
                                   className="text-right font-mono text-xs tabular-nums"
                                 >
                                   {formatMoneyDisplay(inv.creditedAmount, currencyScale, currency)}
                                 </td>
                                 <td
-                                  data-label={m.colOutstanding}
+                                  data-label={t("table.outstanding")}
                                   className="text-right font-mono text-xs font-semibold tabular-nums"
                                 >
                                   {formatMoneyDisplay(
@@ -2660,7 +2716,7 @@ export default function PurchasesPage() {
                                 </td>
                                 {canWrite ? (
                                   <td
-                                    data-label={m.colAction}
+                                    data-label={t("table.action")}
                                     className="whitespace-nowrap text-end"
                                   >
                                     {canVoid ? (
@@ -2671,7 +2727,7 @@ export default function PurchasesPage() {
                                         disabled={voidSupplierInvoiceMutation.isPending}
                                         onClick={() => voidSupplierInvoiceMutation.mutate(inv.id)}
                                       >
-                                        {t.actions.voidAction}
+                                        {t("actions.voidAction")}
                                       </Button>
                                     ) : (
                                       <span className="text-xs text-[var(--text-muted)]">—</span>
@@ -2685,7 +2741,9 @@ export default function PurchasesPage() {
                       </table>
                     </ResponsiveTableWrapper>
                   ) : (
-                    <p className="text-xs text-[var(--text-muted)]">{m.noSupplierInvoices}</p>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      {t("purchases.noSupplierInvoices")}
+                    </p>
                   )}
 
                   {canWrite && detail.status !== "CANCELLED" ? (
@@ -2697,7 +2755,7 @@ export default function PurchasesPage() {
                       className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-3"
                     >
                       <div className="min-w-0 space-y-1">
-                        <Label htmlFor="sinv-grn">{m.linkedGrnLabel}</Label>
+                        <Label htmlFor="sinv-grn">{t("purchases.linkedGrnLabel")}</Label>
                         <Select
                           id="sinv-grn"
                           value={sinvGrnId}
@@ -2718,12 +2776,12 @@ export default function PurchasesPage() {
                             }
                           }}
                         >
-                          <option value="">{m.poLevelBillOption}</option>
+                          <option value="">{t("purchases.poLevelBillOption")}</option>
                           {detail.goodsReceipts.map((grn) => {
                             const grnTotal = computeGrnItemsTotal(grn.items, currencyScale);
                             return (
                               <option key={grn.id} value={grn.id}>
-                                {formatMessage(m.grnOptionWithTotal, {
+                                {t("purchases.grnOptionWithTotal", {
                                   receiptNumber: grn.receiptNumber,
                                   amount: formatMoneyDisplay(grnTotal, currencyScale, currency),
                                 })}
@@ -2733,7 +2791,7 @@ export default function PurchasesPage() {
                         </Select>
                       </div>
                       <div className="space-y-1">
-                        <Label htmlFor="sinv-ref">{m.vendorBillNoLabel}</Label>
+                        <Label htmlFor="sinv-ref">{t("purchases.vendorBillNoLabel")}</Label>
                         <Input
                           id="sinv-ref"
                           value={sinvRefNo}
@@ -2744,7 +2802,7 @@ export default function PurchasesPage() {
                       <div className="space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <Label htmlFor="sinv-subtotal">
-                            {formatMessage(m.subtotalCurrencyLabel, { currency })}
+                            {t("purchases.subtotalCurrencyLabel", { currency })}
                           </Label>
                           {compareDecimal(workflow.unbilledAmount, "0") > 0 ? (
                             <button
@@ -2752,7 +2810,7 @@ export default function PurchasesPage() {
                               onClick={() => setSinvSubtotal(workflow.unbilledAmount)}
                               className="text-[11px] font-semibold text-[var(--accent-interactive)] hover:underline"
                             >
-                              {formatMessage(m.fillUnbilledAmountButton, {
+                              {t("purchases.fillUnbilledAmountButton", {
                                 amount: formatMoneyDisplay(
                                   workflow.unbilledAmount,
                                   currencyScale,
@@ -2773,7 +2831,7 @@ export default function PurchasesPage() {
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor="sinv-discount">
-                          {formatMessage(m.discountCurrencyLabel, { currency })}
+                          {t("purchases.discountCurrencyLabel", { currency })}
                         </Label>
                         <Input
                           id="sinv-discount"
@@ -2784,7 +2842,7 @@ export default function PurchasesPage() {
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor="sinv-tax">
-                          {formatMessage(m.taxTotalCurrencyLabel, { currency })}
+                          {t("purchases.taxTotalCurrencyLabel", { currency })}
                         </Label>
                         <Input
                           id="sinv-tax"
@@ -2794,7 +2852,9 @@ export default function PurchasesPage() {
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label htmlFor="sinv-credit-days">{m.creditTermDaysLabel}</Label>
+                        <Label htmlFor="sinv-credit-days">
+                          {t("purchases.creditTermDaysLabel")}
+                        </Label>
                         <Input
                           id="sinv-credit-days"
                           type="number"
@@ -2823,7 +2883,7 @@ export default function PurchasesPage() {
                           );
                           return derived ? (
                             <p className="font-mono text-[11px] text-[var(--text-muted)]">
-                              {formatMessage(m.derivedDueText, {
+                              {t("purchases.derivedDueText", {
                                 date: formatDisplayDate(derived, locale),
                               })}
                             </p>
@@ -2837,8 +2897,8 @@ export default function PurchasesPage() {
                           disabled={createSupplierInvoiceMutation.isPending}
                         >
                           {createSupplierInvoiceMutation.isPending
-                            ? m.recordingButton
-                            : m.recordSupplierInvoiceButton}
+                            ? t("actions.recording")
+                            : t("purchases.recordSupplierInvoiceButton")}
                         </Button>
                       </div>
                     </form>
@@ -2849,7 +2909,7 @@ export default function PurchasesPage() {
                 {detail.payments.length > 0 ? (
                   <div className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-3 text-xs">
                     <h4 className="font-semibold text-[var(--text-secondary)]">
-                      {formatMessage(m.recordedPaymentsHeading, { count: detail.payments.length })}
+                      {t("purchases.recordedPaymentsHeading", { count: detail.payments.length })}
                     </h4>
                     <ul className="space-y-1">
                       {detail.payments.map((pay) => (
@@ -2863,7 +2923,7 @@ export default function PurchasesPage() {
                             </span>{" "}
                             · {formatDisplayDate(pay.paidAt, locale)}
                             {pay.referenceNo
-                              ? ` · ${formatMessage(m.refPrefix, { ref: pay.referenceNo })}`
+                              ? ` · ${t("common.refPrefix", { ref: pay.referenceNo })}`
                               : ""}
                           </span>
                           <span className="font-mono font-semibold tabular-nums">
@@ -2887,19 +2947,19 @@ export default function PurchasesPage() {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                        {m.stage3Heading}
+                        {t("purchases.stage3Heading")}
                       </h3>
                       <button
                         type="button"
                         onClick={() => setPayAmount(detail.outstandingAmount)}
                         className="text-xs font-semibold text-[var(--accent-interactive)] hover:underline"
                       >
-                        {m.fillFullApButton}
+                        {t("purchases.fillFullApButton")}
                       </button>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="min-w-0 space-y-1">
-                        <Label htmlFor="pay-method">{m.paymentMethodLabel}</Label>
+                        <Label htmlFor="pay-method">{t("table.paymentMethod")}</Label>
                         <Select
                           id="pay-method"
                           value={payMethod}
@@ -2916,7 +2976,9 @@ export default function PurchasesPage() {
                         </Select>
                       </div>
                       <div className="min-w-0 space-y-1">
-                        <Label htmlFor="pay-sinv">{m.supplierInvoiceOptionalLabel}</Label>
+                        <Label htmlFor="pay-sinv">
+                          {t("purchases.supplierInvoiceOptionalLabel")}
+                        </Label>
                         <Select
                           id="pay-sinv"
                           value={paySupplierInvoiceId}
@@ -2933,14 +2995,14 @@ export default function PurchasesPage() {
                             }
                           }}
                         >
-                          <option value="">{m.generalPoSettlementOption}</option>
+                          <option value="">{t("purchases.generalPoSettlementOption")}</option>
                           {detail.supplierInvoices
                             .filter(
                               (inv) => inv.status === "OPEN" || inv.status === "PARTIALLY_PAID",
                             )
                             .map((inv) => (
                               <option key={inv.id} value={inv.id}>
-                                {formatMessage(m.dueLabelWithAmount, {
+                                {t("purchases.dueLabelWithAmount", {
                                   invoiceNumber: inv.invoiceNumber,
                                   amount: formatMoneyDisplay(
                                     inv.outstandingAmount,
@@ -2954,7 +3016,7 @@ export default function PurchasesPage() {
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor="pay-amount">
-                          {formatMessage(m.paymentAmountLabel, { currency })}
+                          {t("common.paymentAmountLabel", { currency })}
                         </Label>
                         <Input
                           id="pay-amount"
@@ -2966,7 +3028,7 @@ export default function PurchasesPage() {
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label htmlFor="pay-ref">{m.referenceNoOptionalLabel}</Label>
+                        <Label htmlFor="pay-ref">{t("common.referenceNoOptional")}</Label>
                         <Input
                           id="pay-ref"
                           value={payRef}
@@ -2977,12 +3039,12 @@ export default function PurchasesPage() {
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-[11px] text-[var(--text-secondary)]">
-                        {m.stage3CashDrawerNote}
+                        {t("purchases.stage3CashDrawerNote")}
                       </p>
                       <Button type="submit" size="sm" disabled={paymentMutation.isPending}>
                         {paymentMutation.isPending
-                          ? m.recordingButton
-                          : m.recordSupplierPaymentButton}
+                          ? t("actions.recording")
+                          : t("purchases.recordSupplierPaymentButton")}
                       </Button>
                     </div>
                   </form>
@@ -2996,9 +3058,7 @@ export default function PurchasesPage() {
                   <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3">
                     <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
                       <PackageMinus className="size-4" aria-hidden="true" />
-                      <span>
-                        {formatMessage(m.stage4Heading, { count: detail.returns.length })}
-                      </span>
+                      <span>{t("purchases.stage4Heading", { count: detail.returns.length })}</span>
                     </h3>
 
                     {detail.returns.length > 0 ? (
@@ -3016,7 +3076,7 @@ export default function PurchasesPage() {
                             </div>
                             <span className="font-mono font-semibold tabular-nums">
                               {formatMoneyDisplay(ret.totalReturnAmount, currencyScale, currency)} (
-                              {formatMessage(m.apCreditText, {
+                              {t("purchases.apCreditText", {
                                 amount: formatMoneyDisplay(
                                   ret.apCreditApplied,
                                   currencyScale,
@@ -3043,23 +3103,25 @@ export default function PurchasesPage() {
                       >
                         <div className="grid gap-2.5 sm:grid-cols-2">
                           <div className="space-y-1">
-                            <Label htmlFor="pret-reason">{m.returnReasonLabel}</Label>
+                            <Label htmlFor="pret-reason">{t("common.returnReason")}</Label>
                             <Input
                               id="pret-reason"
                               value={returnReason}
                               onChange={(event) => setReturnReason(event.target.value)}
-                              placeholder={m.returnReasonPlaceholder}
+                              placeholder={t("purchases.returnReasonPlaceholder")}
                               required
                             />
                           </div>
                           <div className="min-w-0 space-y-1">
-                            <Label htmlFor="pret-sinv">{m.applyCreditToInvoiceLabel}</Label>
+                            <Label htmlFor="pret-sinv">
+                              {t("purchases.applyCreditToInvoiceLabel")}
+                            </Label>
                             <Select
                               id="pret-sinv"
                               value={returnInvoiceId}
                               onChange={(event) => setReturnInvoiceId(event.target.value)}
                             >
-                              <option value="">{m.poLevelApCreditOption}</option>
+                              <option value="">{t("purchases.poLevelApCreditOption")}</option>
                               {detail.supplierInvoices
                                 .filter(
                                   (inv) => inv.status === "OPEN" || inv.status === "PARTIALLY_PAID",
@@ -3096,7 +3158,7 @@ export default function PurchasesPage() {
                                       {item.productName}
                                     </p>
                                     <p className="text-[var(--text-muted)]">
-                                      {m.returnablePrefix}{" "}
+                                      {t("purchases.returnablePrefix")}{" "}
                                       <QuantityDisplay
                                         value={remaining}
                                         scale={quantityScale}
@@ -3105,7 +3167,7 @@ export default function PurchasesPage() {
                                     </p>
                                   </div>
                                   <Input
-                                    aria-label={formatMessage(m.returnQtyAriaLabel, {
+                                    aria-label={t("purchases.returnQtyAriaLabel", {
                                       sku: item.sku,
                                     })}
                                     placeholder="0"
@@ -3131,8 +3193,8 @@ export default function PurchasesPage() {
                             disabled={createPurchaseReturnMutation.isPending}
                           >
                             {createPurchaseReturnMutation.isPending
-                              ? m.returningButton
-                              : m.recordPurchaseReturnButton}
+                              ? t("purchases.returningButton")
+                              : t("purchases.recordPurchaseReturnButton")}
                           </Button>
                         </div>
                       </form>
@@ -3143,7 +3205,7 @@ export default function PurchasesPage() {
             );
           })()
         ) : (
-          <TableSkeleton rows={4} columns={4} label={t.actions.loading} />
+          <TableSkeleton rows={4} columns={4} label={t("actions.loading")} />
         )}
       </SlideOverDrawer>
 
@@ -3153,10 +3215,10 @@ export default function PurchasesPage() {
         onClose={() => setSelectedSupplierForProducts(null)}
         title={
           selectedSupplierForProducts
-            ? formatMessage(m.supplierCatalogTitleWithCode, {
+            ? t("purchases.supplierCatalogTitleWithCode", {
                 code: selectedSupplierForProducts.code,
               })
-            : m.supplierCatalogTitleFallback
+            : t("purchases.supplierCatalogTitleFallback")
         }
         description={selectedSupplierForProducts?.name}
         testId="purchases-supplier-products-drawer"
@@ -3165,44 +3227,44 @@ export default function PurchasesPage() {
         <div className="space-y-4">
           {feedbackError ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>{m.supplierCatalogErrorTitle}</AlertTitle>
+              <AlertTitle>{t("purchases.supplierCatalogErrorTitle")}</AlertTitle>
               <AlertDescription>{feedbackError}</AlertDescription>
             </Alert>
           ) : null}
           <ResponsiveTableWrapper headingId="supplier-products-drawer-heading" mode="scroll" flush>
             <h3 id="supplier-products-drawer-heading" className="sr-only">
-              {m.supplierLinkedProductsHeading}
+              {t("purchases.supplierLinkedProductsHeading")}
             </h3>
             <table className="responsive-table">
               <thead>
                 <tr>
-                  <th>{m.colProduct}</th>
-                  <th>{m.colVendorSku}</th>
-                  <th className="text-right">{m.colLastCost}</th>
-                  <th className="text-right">{m.colLead}</th>
-                  <th>{m.colPreferred}</th>
-                  {canWrite ? <th className="text-end">{t.table.actions}</th> : null}
+                  <th>{t("table.product")}</th>
+                  <th>{t("table.vendorSku")}</th>
+                  <th className="text-right">{t("table.lastCost")}</th>
+                  <th className="text-right">{t("table.lead")}</th>
+                  <th>{t("table.preferred")}</th>
+                  {canWrite ? <th className="text-end">{t("table.actions")}</th> : null}
                 </tr>
               </thead>
               <tbody>
                 {(supplierProductsQuery.data ?? []).length === 0 ? (
                   <tr>
                     <td colSpan={canWrite ? 6 : 5} className="text-[var(--text-secondary)]">
-                      {m.noLinkedProducts}
+                      {t("purchases.noLinkedProducts")}
                     </td>
                   </tr>
                 ) : (
                   (supplierProductsQuery.data ?? []).map((link) => (
                     <tr key={link.id}>
-                      <td data-label={m.colProduct}>
+                      <td data-label={t("table.product")}>
                         <span className="font-mono text-xs font-semibold">{link.sku}</span> —{" "}
                         {link.productName}
                       </td>
-                      <td data-label={m.colVendorSku} className="font-mono text-xs">
+                      <td data-label={t("table.vendorSku")} className="font-mono text-xs">
                         {link.supplierProductCode ?? "—"}
                       </td>
                       <td
-                        data-label={m.colLastCost}
+                        data-label={t("table.lastCost")}
                         className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                       >
                         {link.lastPurchasePrice
@@ -3210,24 +3272,22 @@ export default function PurchasesPage() {
                           : "—"}
                       </td>
                       <td
-                        data-label={m.colLead}
+                        data-label={t("table.lead")}
                         className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                       >
                         {link.leadTimeDays !== null && link.leadTimeDays !== undefined
-                          ? formatMessage(m.daysShort, { days: link.leadTimeDays })
+                          ? t("common.daysShort", { days: link.leadTimeDays })
                           : "—"}
                       </td>
-                      <td data-label={m.colPreferred}>
+                      <td data-label={t("table.preferred")}>
                         {link.isPreferred ? (
-                          <StatusBadge status="ACTIVE" label={m.preferredBadge} />
+                          <StatusBadge status="ACTIVE" label={t("table.preferred")} />
                         ) : (
-                          <span className="text-xs text-[var(--text-muted)]">
-                            {m.notPreferredText}
-                          </span>
+                          <span className="text-xs text-[var(--text-muted)]">{t("common.no")}</span>
                         )}
                       </td>
                       {canWrite ? (
-                        <td data-label={t.table.actions} className="whitespace-nowrap text-end">
+                        <td data-label={t("table.actions")} className="whitespace-nowrap text-end">
                           <div className="inline-flex items-center gap-1">
                             <Button
                               type="button"
@@ -3241,8 +3301,8 @@ export default function PurchasesPage() {
                                   nextPreferred: !link.isPreferred,
                                 })
                               }
-                              title={m.togglePreferredTitle}
-                              aria-label={m.togglePreferredTitle}
+                              title={t("purchases.togglePreferredTitle")}
+                              aria-label={t("purchases.togglePreferredTitle")}
                             >
                               <Star className="size-3.5" aria-hidden="true" />
                             </Button>
@@ -3257,8 +3317,8 @@ export default function PurchasesPage() {
                                   productId: link.productId,
                                 })
                               }
-                              title={m.unlinkProductTitle}
-                              aria-label={m.unlinkProductTitle}
+                              title={t("purchases.unlinkProductTitle")}
+                              aria-label={t("purchases.unlinkProductTitle")}
                             >
                               <Trash2 className="size-3.5" aria-hidden="true" />
                             </Button>
@@ -3281,14 +3341,14 @@ export default function PurchasesPage() {
               className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-2"
             >
               <div className="min-w-0 space-y-1 sm:col-span-2">
-                <Label htmlFor="sup-link-product">{m.linkProductLabel}</Label>
+                <Label htmlFor="sup-link-product">{t("actions.linkProduct")}</Label>
                 <Select
                   id="sup-link-product"
                   value={supLinkProductId}
                   onChange={(event) => setSupLinkProductId(event.target.value)}
                   required
                 >
-                  <option value="">{m.selectProductOption}</option>
+                  <option value="">{t("actions.selectProduct")}</option>
                   {(productsQuery.data ?? []).map((prod) => (
                     <option key={prod.id} value={prod.id}>
                       {prod.sku} — {prod.name}
@@ -3297,7 +3357,7 @@ export default function PurchasesPage() {
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label htmlFor="sup-link-sku">{m.vendorSkuOptionalLabel}</Label>
+                <Label htmlFor="sup-link-sku">{t("common.vendorSkuOptional")}</Label>
                 <Input
                   id="sup-link-sku"
                   value={supLinkVendorSku}
@@ -3306,7 +3366,7 @@ export default function PurchasesPage() {
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="sup-link-price">{m.lastPurchaseCostLabel}</Label>
+                <Label htmlFor="sup-link-price">{t("catalog.lastPurchaseCostLabel")}</Label>
                 <Input
                   id="sup-link-price"
                   value={supLinkLastPrice}
@@ -3316,7 +3376,7 @@ export default function PurchasesPage() {
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="sup-link-lead">{m.leadTimeDaysOptionalLabel}</Label>
+                <Label htmlFor="sup-link-lead">{t("catalog.leadTimeDaysOptionalLabel")}</Label>
                 <Input
                   id="sup-link-lead"
                   value={supLinkLeadDays}
@@ -3331,11 +3391,13 @@ export default function PurchasesPage() {
                   checked={supLinkPreferred}
                   onChange={(event) => setSupLinkPreferred(event.target.checked)}
                 />
-                <Label htmlFor="sup-link-preferred">{m.setPreferredLabel}</Label>
+                <Label htmlFor="sup-link-preferred">{t("actions.setPreferredSupplier")}</Label>
               </div>
               <div className="flex justify-end sm:col-span-2">
                 <Button type="submit" size="sm" disabled={linkSupplierProductMutation.isPending}>
-                  {linkSupplierProductMutation.isPending ? m.linkingButton : m.linkProductButton}
+                  {linkSupplierProductMutation.isPending
+                    ? t("actions.linking")
+                    : t("actions.linkProduct")}
                 </Button>
               </div>
             </form>
@@ -3360,7 +3422,7 @@ export default function PurchasesPage() {
         onRecorded={(recorded) => {
           setPaymentDrawerOpen(false);
           setFeedbackError(null);
-          const message = formatMessage(m.toasts.supplierPaymentRecorded, {
+          const message = t("purchases.toasts.supplierPaymentRecorded", {
             paymentNumber: recorded.paymentNumber,
             amount: formatMoneyDisplay(recorded.totalAmount, currencyScale, currency),
           });
@@ -3390,7 +3452,7 @@ export default function PurchasesPage() {
       <SlideOverDrawer
         open={Boolean(inspectedSupplier)}
         onClose={() => setSelectedSupplierId(null)}
-        title={inspectedSupplier ? `${inspectedSupplier.code}` : t.common.recordDetails}
+        title={inspectedSupplier ? `${inspectedSupplier.code}` : t("common.recordDetails")}
         description={
           inspectedSupplier
             ? formatBilingualName(inspectedSupplier.name, inspectedSupplier.nameSecondary).primary
@@ -3406,7 +3468,7 @@ export default function PurchasesPage() {
               size="sm"
               onClick={() => setSelectedSupplierId(null)}
             >
-              {t.common.close}
+              {t("common.close")}
             </Button>
             {canWrite && inspectedSupplier ? (
               <Button
@@ -3415,7 +3477,7 @@ export default function PurchasesPage() {
                 form="supplier-detail-edit-form"
                 disabled={updateSupplierMutation.isPending}
               >
-                {updateSupplierMutation.isPending ? m.savingButton : t.actions.save}
+                {updateSupplierMutation.isPending ? t("actions.saving") : t("actions.save")}
               </Button>
             ) : null}
           </div>
@@ -3424,9 +3486,9 @@ export default function PurchasesPage() {
         {inspectedSupplier ? (
           <div className="space-y-4">
             <DetailSummaryGrid>
-              <DetailField label={t.table.code} value={inspectedSupplier.code} mono />
+              <DetailField label={t("table.code")} value={inspectedSupplier.code} mono />
               <DetailField
-                label={m.colOutstandingAp}
+                label={t("table.outstandingAp")}
                 mono
                 value={formatMoneyDisplay(
                   inspectedSupplier.outstandingApBalance,
@@ -3435,25 +3497,25 @@ export default function PurchasesPage() {
                 )}
               />
               <DetailField
-                label={m.colTerms}
-                value={formatMessage(m.termsDaysValue, {
+                label={t("table.terms")}
+                value={t("purchases.termsDaysValue", {
                   days: inspectedSupplier.paymentTermsDays,
                 })}
               />
-              <DetailField label={t.table.phone} value={inspectedSupplier.phone ?? "—"} mono />
+              <DetailField label={t("table.phone")} value={inspectedSupplier.phone ?? "—"} mono />
               {inspectedSupplier.email ? (
-                <DetailField label={m.supplierEmailLabel} value={inspectedSupplier.email} />
+                <DetailField label={t("common.emailOptional")} value={inspectedSupplier.email} />
               ) : null}
               {inspectedSupplier.address ? (
                 <DetailField
-                  label={m.supplierAddressLabel}
+                  label={t("common.addressOptional")}
                   value={inspectedSupplier.address}
                   fullWidth
                 />
               ) : null}
             </DetailSummaryGrid>
 
-            <DetailActionSection title={t.common.availableActions}>
+            <DetailActionSection title={t("table.actions")}>
               <Button
                 type="button"
                 size="sm"
@@ -3467,7 +3529,7 @@ export default function PurchasesPage() {
                   });
                 }}
               >
-                {m.statementButton}
+                {t("common.statement")}
               </Button>
               {canPaySupplier && compareDecimal(inspectedSupplier.outstandingApBalance, "0") > 0 ? (
                 <Button
@@ -3480,7 +3542,7 @@ export default function PurchasesPage() {
                     setPaymentDrawerOpen(true);
                   }}
                 >
-                  {m.payButton}
+                  {t("actions.pay")}
                 </Button>
               ) : null}
               <Button
@@ -3495,7 +3557,7 @@ export default function PurchasesPage() {
                   setSearchTerm(target.code);
                 }}
               >
-                {m.viewSupplierPosButton}
+                {t("purchases.viewSupplierPosButton")}
               </Button>
               <Button
                 type="button"
@@ -3511,7 +3573,7 @@ export default function PurchasesPage() {
                   });
                 }}
               >
-                {m.productsButton}
+                {t("common.products")}
               </Button>
             </DetailActionSection>
 
@@ -3525,7 +3587,7 @@ export default function PurchasesPage() {
                 }}
               >
                 <div className="space-y-1.5">
-                  <Label htmlFor="edit-sup-name">{m.supplierNameLabel}</Label>
+                  <Label htmlFor="edit-sup-name">{t("purchases.supplierNameLabel")}</Label>
                   <Input
                     id="edit-sup-name"
                     value={editSupName}
@@ -3534,7 +3596,7 @@ export default function PurchasesPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="edit-sup-name-secondary">{t.common.secondaryNameLabel}</Label>
+                  <Label htmlFor="edit-sup-name-secondary">{t("common.secondaryNameLabel")}</Label>
                   <Input
                     id="edit-sup-name-secondary"
                     value={editSupNameSecondary}
@@ -3542,7 +3604,7 @@ export default function PurchasesPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="edit-sup-phone">{m.supplierPhoneLabel}</Label>
+                  <Label htmlFor="edit-sup-phone">{t("common.phoneOptional")}</Label>
                   <Input
                     id="edit-sup-phone"
                     value={editSupPhone}
@@ -3550,7 +3612,7 @@ export default function PurchasesPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="edit-sup-email">{m.supplierEmailLabel}</Label>
+                  <Label htmlFor="edit-sup-email">{t("common.emailOptional")}</Label>
                   <Input
                     id="edit-sup-email"
                     type="email"
@@ -3559,7 +3621,7 @@ export default function PurchasesPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="edit-sup-terms">{m.supplierTermsLabel}</Label>
+                  <Label htmlFor="edit-sup-terms">{t("purchases.supplierTermsLabel")}</Label>
                   <Input
                     id="edit-sup-terms"
                     type="number"
@@ -3569,7 +3631,7 @@ export default function PurchasesPage() {
                   />
                 </div>
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="edit-sup-address">{m.supplierAddressLabel}</Label>
+                  <Label htmlFor="edit-sup-address">{t("common.addressOptional")}</Label>
                   <Input
                     id="edit-sup-address"
                     value={editSupAddress}
@@ -3587,7 +3649,9 @@ export default function PurchasesPage() {
         open={Boolean(inspectedSupplierPayment)}
         onClose={() => setSelectedSupplierPaymentId(null)}
         title={
-          inspectedSupplierPayment ? inspectedSupplierPayment.paymentNumber : t.common.recordDetails
+          inspectedSupplierPayment
+            ? inspectedSupplierPayment.paymentNumber
+            : t("common.recordDetails")
         }
         description={
           inspectedSupplierPayment
@@ -3604,7 +3668,7 @@ export default function PurchasesPage() {
               size="sm"
               onClick={() => setSelectedSupplierPaymentId(null)}
             >
-              {t.common.close}
+              {t("common.close")}
             </Button>
           </div>
         }
@@ -3613,30 +3677,30 @@ export default function PurchasesPage() {
           <div className="space-y-4">
             <DetailSummaryGrid>
               <DetailField
-                label={m.colPaymentNumber}
+                label={t("table.paymentNumber")}
                 value={inspectedSupplierPayment.paymentNumber}
                 mono
               />
               <DetailField
-                label={t.table.date}
+                label={t("table.date")}
                 value={formatDisplayDateTime(inspectedSupplierPayment.paidAt, locale)}
               />
               <DetailField
-                label={t.table.supplier}
+                label={t("table.supplier")}
                 fullWidth
                 value={`${inspectedSupplierPayment.supplierCode} — ${inspectedSupplierPayment.supplierName}`}
               />
               <DetailField
-                label={t.table.method}
+                label={t("table.method")}
                 value={localizeStatus(inspectedSupplierPayment.paymentMethod)}
               />
               <DetailField
-                label={m.colRefNumber}
+                label={t("purchases.colRefNumber")}
                 value={inspectedSupplierPayment.referenceNo ?? "—"}
                 mono
               />
               <DetailField
-                label={t.table.amount}
+                label={t("table.amount")}
                 mono
                 value={formatMoneyDisplay(
                   inspectedSupplierPayment.totalAmount,
@@ -3645,7 +3709,7 @@ export default function PurchasesPage() {
                 )}
               />
               <DetailField
-                label={m.colAllocations}
+                label={t("purchases.colAllocations")}
                 fullWidth
                 value={
                   inspectedSupplierPayment.allocations.length > 0 ? (

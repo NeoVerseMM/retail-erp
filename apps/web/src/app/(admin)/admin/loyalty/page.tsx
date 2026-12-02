@@ -27,7 +27,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/date-format";
@@ -41,7 +40,6 @@ export default function AdminLoyaltyPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
   const { t, locale, formatBilingualName } = useI18n();
-  const loy = t.modules.loyalty;
   const { pushToast } = useToast();
 
   const canReadCustomers = hasPermission("customers.read");
@@ -79,7 +77,7 @@ export default function AdminLoyaltyPage() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/loyalty/program");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, loy.loadProgramError));
+        throw new Error(extractApiErrorMessage(error, t("loyalty.loadProgramError")));
       }
       if (data.program) {
         setProgramName(data.program.name);
@@ -100,7 +98,7 @@ export default function AdminLoyaltyPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc", includeArchived: false } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, loy.loadCustomersError));
+        throw new Error(extractApiErrorMessage(error, t("errors.loadCustomers")));
       }
       return data.data.filter((c) => !c.isWalkIn);
     },
@@ -117,7 +115,7 @@ export default function AdminLoyaltyPage() {
         params: { path: { customerId: effectiveCustomerId }, query: { page: 1, limit: 25 } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, loy.loadLedgerError));
+        throw new Error(extractApiErrorMessage(error, t("loyalty.loadLedgerError")));
       }
       return data;
     },
@@ -136,20 +134,20 @@ export default function AdminLoyaltyPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, loy.saveProgramError));
+        throw new Error(extractApiErrorMessage(error, t("loyalty.saveProgramError")));
       }
       return data;
     },
     onSuccess: (saved) => {
       setFeedbackError(null);
-      const message = formatMessage(loy.savedProgramToast, { name: saved.name });
+      const message = t("loyalty.savedProgramToast", { name: saved.name });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["loyalty-program"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : loy.saveProgramError);
+      setFeedbackError(err instanceof Error ? err.message : t("loyalty.saveProgramError"));
     },
   });
 
@@ -165,20 +163,20 @@ export default function AdminLoyaltyPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, loy.createRuleError));
+        throw new Error(extractApiErrorMessage(error, t("loyalty.createRuleError")));
       }
       return data;
     },
     onSuccess: (created) => {
       setFeedbackError(null);
-      const message = formatMessage(loy.createdRuleToast, { ruleType: created.ruleType });
+      const message = t("loyalty.createdRuleToast", { ruleType: created.ruleType });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["loyalty-program"] });
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : loy.createRuleError);
+      setFeedbackError(err instanceof Error ? err.message : t("loyalty.createRuleError"));
     },
   });
 
@@ -189,15 +187,15 @@ export default function AdminLoyaltyPage() {
         body: { isActive: input.isActive },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, loy.updateRuleError));
+        throw new Error(extractApiErrorMessage(error, t("loyalty.updateRuleError")));
       }
       return data;
     },
     onSuccess: (updated) => {
       setFeedbackError(null);
-      const message = formatMessage(loy.ruleToggledToast, {
+      const message = t("loyalty.ruleToggledToast", {
         ruleType: updated.ruleType,
-        status: updated.isActive ? t.common.active : t.common.inactive,
+        status: updated.isActive ? t("status.ACTIVE") : t("status.INACTIVE"),
       });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "info" });
@@ -205,7 +203,7 @@ export default function AdminLoyaltyPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : loy.updateRuleError);
+      setFeedbackError(err instanceof Error ? err.message : t("loyalty.updateRuleError"));
     },
   });
 
@@ -222,13 +220,13 @@ export default function AdminLoyaltyPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, loy.adjustPointsError));
+        throw new Error(extractApiErrorMessage(error, t("loyalty.adjustPointsError")));
       }
       return data;
     },
     onSuccess: (tx) => {
       setFeedbackError(null);
-      const message = formatMessage(loy.adjustedBalanceToast, {
+      const message = t("loyalty.adjustedBalanceToast", {
         delta: tx.pointsDelta,
         balance: tx.balanceAfter,
       });
@@ -240,7 +238,7 @@ export default function AdminLoyaltyPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : loy.adjustPointsError);
+      setFeedbackError(err instanceof Error ? err.message : t("loyalty.adjustPointsError"));
     },
   });
 
@@ -248,13 +246,13 @@ export default function AdminLoyaltyPage() {
     mutationFn: async () => {
       const { data, error } = await apiClient.POST("/api/v1/loyalty/expire-sweep");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, loy.expireSweepError));
+        throw new Error(extractApiErrorMessage(error, t("loyalty.expireSweepError")));
       }
       return data;
     },
     onSuccess: (result) => {
       setFeedbackError(null);
-      const message = formatMessage(loy.expireSweepToast, {
+      const message = t("loyalty.expireSweepToast", {
         accounts: result.accountsSwept,
         points: result.pointsExpired,
       });
@@ -264,7 +262,7 @@ export default function AdminLoyaltyPage() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : loy.expireSweepError);
+      setFeedbackError(err instanceof Error ? err.message : t("loyalty.expireSweepError"));
     },
   });
 
@@ -326,9 +324,9 @@ export default function AdminLoyaltyPage() {
     <div className="space-y-2.5">
       <PageHeader
         compact
-        eyebrow={t.domains.crm}
-        title={t.pages.loyalty.title}
-        subtitle={t.pages.loyalty.subtitle}
+        eyebrow={t("domains.crm")}
+        title={t("pages.loyalty.title")}
+        subtitle={t("pages.loyalty.subtitle")}
         actions={
           canManageLoyalty ? (
             <Button
@@ -341,7 +339,9 @@ export default function AdminLoyaltyPage() {
             >
               <Clock className="size-4" aria-hidden="true" />
               <span>
-                {expireSweepMutation.isPending ? loy.sweepingButton : loy.runExpirySweepButton}
+                {expireSweepMutation.isPending
+                  ? t("loyalty.sweepingButton")
+                  : t("loyalty.runExpirySweepButton")}
               </span>
             </Button>
           ) : null
@@ -350,60 +350,60 @@ export default function AdminLoyaltyPage() {
 
       {feedbackError ? (
         <Alert variant="destructive">
-          <AlertTitle>{loy.errorTitle}</AlertTitle>
+          <AlertTitle>{t("loyalty.errorTitle")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
         </Alert>
       ) : null}
 
       {feedbackSuccess ? (
         <Alert>
-          <AlertTitle>{loy.successTitle}</AlertTitle>
+          <AlertTitle>{t("common.success")}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 
       <MetricStrip
-        ariaLabel={loy.metricStripAria}
+        ariaLabel={t("loyalty.metricStripAria")}
         items={[
           {
             id: "loyalty-status",
-            label: loy.metricStatusLabel,
-            value: programActive ? t.common.active : loy.pausedStatus,
+            label: t("loyalty.metricStatusLabel"),
+            value: programActive ? t("status.ACTIVE") : t("loyalty.pausedStatus"),
             detail: programName,
             tone: programActive ? "success" : "warning",
             icon: <Award className="size-4" />,
           },
           {
             id: "loyalty-ratio",
-            label: loy.metricRateLabel,
-            value: formatMessage(loy.rateValue, {
+            label: t("loyalty.metricRateLabel"),
+            value: t("loyalty.rateValue", {
               ratio: pointsCurrencyRatio || "0",
               currency,
             }),
             detail: sample100PtsValue
-              ? formatMessage(loy.sample100Pts, { value: sample100PtsValue })
+              ? t("loyalty.sample100Pts", { value: sample100PtsValue })
               : undefined,
             tone: "accent",
             icon: <Coins className="size-4" />,
           },
           {
             id: "loyalty-selected-balance",
-            label: loy.metricBalanceLabel,
-            value: formatMessage(loy.pointsValue, {
+            label: t("loyalty.metricBalanceLabel"),
+            value: t("common.pointsValue", {
               points: account?.currentBalance ?? "0.0000",
             }),
             detail: balanceRedemptionValue
-              ? formatMessage(loy.worthValue, { value: balanceRedemptionValue })
-              : loy.selectMemberHint,
+              ? t("loyalty.worthValue", { value: balanceRedemptionValue })
+              : t("loyalty.selectMemberHint"),
             icon: <Sparkles className="size-4" />,
           },
           {
             id: "loyalty-rules-count",
-            label: loy.metricRulesLabel,
-            value: formatMessage(loy.activeRulesCount, {
+            label: t("loyalty.metricRulesLabel"),
+            value: t("loyalty.activeRulesCount", {
               count: rules.filter((r) => r.isActive).length,
             }),
-            detail: formatMessage(loy.totalRulesCount, { count: rules.length }),
+            detail: t("loyalty.totalRulesCount", { count: rules.length }),
             icon: <Gift className="size-4" />,
           },
         ]}
@@ -414,13 +414,13 @@ export default function AdminLoyaltyPage() {
         <Card variant="worklist" className="xl:col-span-5">
           <CardHeader className="border-b border-[var(--border-subtle)] pb-2.5">
             <CardTitle id="loyalty-ledger-heading" className="text-sm sm:text-base">
-              {loy.ledgerCardTitle}
+              {t("loyalty.ledgerCardTitle")}
             </CardTitle>
-            <CardDescription>{loy.ledgerCardDesc}</CardDescription>
+            <CardDescription>{t("loyalty.ledgerCardDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3.5 pt-3.5">
             <div className="min-w-0 space-y-1.5">
-              <Label htmlFor="loyalty-customer">{loy.selectCustomerLabel}</Label>
+              <Label htmlFor="loyalty-customer">{t("actions.selectCustomer")}</Label>
               <Select
                 id="loyalty-customer"
                 value={effectiveCustomerId}
@@ -437,10 +437,10 @@ export default function AdminLoyaltyPage() {
             <div className="erp-surface-subtle grid grid-cols-2 gap-3 rounded-[var(--radius-md)] p-3">
               <div>
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {loy.currentBalanceLabel}
+                  {t("table.currentBalance")}
                 </p>
                 <p className="font-mono text-base font-bold text-[var(--accent-interactive)] tabular-nums">
-                  {formatMessage(loy.pointsValue, {
+                  {t("common.pointsValue", {
                     points: account?.currentBalance ?? "0.0000",
                   })}
                 </p>
@@ -452,7 +452,7 @@ export default function AdminLoyaltyPage() {
               </div>
               <div>
                 <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {loy.lifetimeLabel}
+                  {t("loyalty.lifetimeLabel")}
                 </p>
                 <p className="font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums">
                   +{account?.lifetimeEarned ?? "0.0000"} / -{account?.lifetimeRedeemed ?? "0.0000"}
@@ -467,7 +467,7 @@ export default function AdminLoyaltyPage() {
               >
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <Label htmlFor="adjust-delta">{loy.pointsDeltaLabel}</Label>
+                    <Label htmlFor="adjust-delta">{t("loyalty.pointsDeltaLabel")}</Label>
                     <Input
                       id="adjust-delta"
                       value={adjustDelta}
@@ -478,12 +478,12 @@ export default function AdminLoyaltyPage() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="adjust-notes">{loy.adjustmentReasonLabel}</Label>
+                    <Label htmlFor="adjust-notes">{t("loyalty.adjustmentReasonLabel")}</Label>
                     <Input
                       id="adjust-notes"
                       value={adjustNotes}
                       onChange={(event) => setAdjustNotes(event.target.value)}
-                      placeholder={loy.adjustmentReasonPlaceholder}
+                      placeholder={t("loyalty.adjustmentReasonPlaceholder")}
                       required
                     />
                   </div>
@@ -494,25 +494,27 @@ export default function AdminLoyaltyPage() {
                   className="w-full"
                   disabled={adjustPointsMutation.isPending}
                 >
-                  {adjustPointsMutation.isPending ? loy.applyingButton : loy.applyAdjustmentButton}
+                  {adjustPointsMutation.isPending
+                    ? t("loyalty.applyingButton")
+                    : t("loyalty.applyAdjustmentButton")}
                 </Button>
               </form>
             ) : null}
 
             {accountQuery.isLoading ? (
-              <TableSkeleton rows={4} columns={4} label={t.actions.loading} />
+              <TableSkeleton rows={4} columns={4} label={t("actions.loading")} />
             ) : !account || account.transactions.length === 0 ? (
-              <EmptyState title={loy.noTransactions} />
+              <EmptyState title={t("loyalty.noTransactions")} />
             ) : (
               <ResponsiveTableWrapper headingId="loyalty-ledger-heading" mode="scroll" flush>
                 <table className="responsive-table">
                   <thead>
                     <tr>
-                      <th>{loy.colType}</th>
-                      <th className="text-right">{loy.colDelta}</th>
-                      <th className="text-right">{t.table.balance}</th>
-                      <th>{t.table.notes}</th>
-                      <th className="w-8" aria-label={t.actions.viewDetails} />
+                      <th>{t("table.type")}</th>
+                      <th className="text-right">{t("table.delta")}</th>
+                      <th className="text-right">{t("table.balance")}</th>
+                      <th>{t("table.notes")}</th>
+                      <th className="w-8" aria-label={t("actions.viewDetails")} />
                     </tr>
                   </thead>
                   <tbody>
@@ -536,7 +538,7 @@ export default function AdminLoyaltyPage() {
                           }}
                         >
                           <td
-                            data-label={loy.colType}
+                            data-label={t("table.type")}
                             className="text-xs font-medium whitespace-nowrap"
                           >
                             <div>{tx.txType}</div>
@@ -545,7 +547,7 @@ export default function AdminLoyaltyPage() {
                             </div>
                           </td>
                           <td
-                            data-label={loy.colDelta}
+                            data-label={t("table.delta")}
                             className={`text-right font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
                               deltaSign > 0
                                 ? "text-[var(--status-success-fg)]"
@@ -558,18 +560,18 @@ export default function AdminLoyaltyPage() {
                             {tx.pointsDelta}
                           </td>
                           <td
-                            data-label={loy.colBalanceAfter}
+                            data-label={t("table.balanceAfter")}
                             className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                           >
                             {tx.balanceAfter}
                           </td>
-                          <td data-label={t.table.notes} className="max-w-[160px] text-xs">
+                          <td data-label={t("table.notes")} className="max-w-[160px] text-xs">
                             <span className="erp-cell-clamp">{tx.notes ?? tx.referenceType}</span>
                           </td>
                           <RowChevronCell
-                            label={`${t.actions.viewDetails}: ${tx.txType}`}
+                            label={`${t("actions.viewDetails")}: ${tx.txType}`}
                             onOpen={() => setSelectedTxId(tx.id)}
-                            dataLabel={t.actions.viewDetails}
+                            dataLabel={t("actions.viewDetails")}
                           />
                         </tr>
                       );
@@ -588,16 +590,14 @@ export default function AdminLoyaltyPage() {
               <CardHeader className="pb-2">
                 <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
                   <Award className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
-                  <span>{loy.programCardTitle}</span>
+                  <span>{t("loyalty.programCardTitle")}</span>
                 </CardTitle>
-                <CardDescription>
-                  {formatMessage(loy.programCardDesc, { currency })}
-                </CardDescription>
+                <CardDescription>{t("loyalty.programCardDesc", { currency })}</CardDescription>
               </CardHeader>
               <CardContent className="pt-3.5">
                 <form onSubmit={handleSaveProgram} className="space-y-3">
                   <div className="space-y-1">
-                    <Label htmlFor="program-name">{loy.programNameLabel}</Label>
+                    <Label htmlFor="program-name">{t("loyalty.programNameLabel")}</Label>
                     <Input
                       id="program-name"
                       name="programName"
@@ -611,7 +611,7 @@ export default function AdminLoyaltyPage() {
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="program-ratio">
-                        {formatMessage(loy.pointValueLabel, { currency })}
+                        {t("loyalty.pointValueLabel", { currency })}
                       </Label>
                       <Input
                         id="program-ratio"
@@ -622,7 +622,7 @@ export default function AdminLoyaltyPage() {
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="program-expiry">{loy.expiryDaysLabel}</Label>
+                      <Label htmlFor="program-expiry">{t("loyalty.expiryDaysLabel")}</Label>
                       <Input
                         id="program-expiry"
                         type="number"
@@ -636,7 +636,7 @@ export default function AdminLoyaltyPage() {
 
                   {sample100PtsValue ? (
                     <p className="erp-surface-subtle rounded-[var(--radius-sm)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
-                      {formatMessage(loy.conversionPreview, {
+                      {t("loyalty.conversionPreview", {
                         ratio: pointsCurrencyRatio,
                         currency,
                       })}{" "}
@@ -651,7 +651,7 @@ export default function AdminLoyaltyPage() {
                         disabled={!canManageLoyalty}
                         onChange={(event) => setProgramActive(event.target.checked)}
                       />
-                      <span>{loy.programActiveLabel}</span>
+                      <span>{t("loyalty.programActiveLabel")}</span>
                     </label>
 
                     <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
@@ -660,15 +660,15 @@ export default function AdminLoyaltyPage() {
                         disabled={!canManageLoyalty}
                         onChange={(event) => setAllowNegativeClawback(event.target.checked)}
                       />
-                      <span>{loy.allowNegativeClawbackLabel}</span>
+                      <span>{t("loyalty.allowNegativeClawbackLabel")}</span>
                     </label>
                   </div>
 
                   {canManageLoyalty ? (
                     <Button type="submit" size="sm" disabled={saveProgramMutation.isPending}>
                       {saveProgramMutation.isPending
-                        ? loy.savingProgramButton
-                        : loy.saveProgramButton}
+                        ? t("actions.saving")
+                        : t("loyalty.saveProgramButton")}
                     </Button>
                   ) : null}
                 </form>
@@ -679,16 +679,16 @@ export default function AdminLoyaltyPage() {
               <CardHeader className="pb-2">
                 <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
                   <Gift className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
-                  <span>{loy.addRuleCardTitle}</span>
+                  <span>{t("loyalty.addRuleCardTitle")}</span>
                 </CardTitle>
-                <CardDescription>{loy.addRuleCardDesc}</CardDescription>
+                <CardDescription>{t("loyalty.addRuleCardDesc")}</CardDescription>
               </CardHeader>
               <CardContent className="pt-3.5">
                 {canManageLoyalty ? (
                   <form onSubmit={handleCreateRule} className="space-y-3">
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="min-w-0 space-y-1.5">
-                        <Label htmlFor="rule-type">{loy.ruleTypeLabel}</Label>
+                        <Label htmlFor="rule-type">{t("loyalty.ruleTypeLabel")}</Label>
                         <Select
                           id="rule-type"
                           name="ruleType"
@@ -696,15 +696,15 @@ export default function AdminLoyaltyPage() {
                           onChange={(event) => setRuleType(event.target.value as LoyaltyRuleType)}
                         >
                           <option value="EARN_ON_PAID">
-                            {formatMessage(loy.ruleEarnOnPaidOption, { currency })}
+                            {t("loyalty.ruleEarnOnPaidOption", { currency })}
                           </option>
-                          <option value="REDEEM_VALUE">{loy.ruleRedeemValueOption}</option>
+                          <option value="REDEEM_VALUE">{t("loyalty.ruleRedeemValueOption")}</option>
                         </Select>
                       </div>
 
                       <div className="space-y-1.5">
                         <Label htmlFor="rule-min-amount">
-                          {formatMessage(loy.minEligibleLabel, { currency })}
+                          {t("loyalty.minEligibleLabel", { currency })}
                         </Label>
                         <Input
                           id="rule-min-amount"
@@ -715,7 +715,7 @@ export default function AdminLoyaltyPage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label htmlFor="rule-points-unit">{loy.pointsPerUnitLabel}</Label>
+                        <Label htmlFor="rule-points-unit">{t("loyalty.pointsPerUnitLabel")}</Label>
                         <Input
                           id="rule-points-unit"
                           value={pointsPerUnit}
@@ -725,7 +725,7 @@ export default function AdminLoyaltyPage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label htmlFor="rule-max-redeem">{loy.maxRedeemLabel}</Label>
+                        <Label htmlFor="rule-max-redeem">{t("loyalty.maxRedeemLabel")}</Label>
                         <Input
                           id="rule-max-redeem"
                           value={maxRedeemPercent}
@@ -740,11 +740,13 @@ export default function AdminLoyaltyPage() {
                         checked={ruleActive}
                         onChange={(event) => setRuleActive(event.target.checked)}
                       />
-                      <span>{loy.activeRuleLabel}</span>
+                      <span>{t("loyalty.activeRuleLabel")}</span>
                     </label>
 
                     <Button type="submit" size="sm" disabled={createRuleMutation.isPending}>
-                      {createRuleMutation.isPending ? loy.creatingRuleButton : loy.createRuleButton}
+                      {createRuleMutation.isPending
+                        ? t("actions.creating")
+                        : t("loyalty.createRuleButton")}
                     </Button>
                   </form>
                 ) : (
@@ -757,17 +759,17 @@ export default function AdminLoyaltyPage() {
           <Card variant="worklist">
             <CardHeader className="pb-2">
               <CardTitle id="loyalty-rules-heading" className="text-sm sm:text-base">
-                {loy.rulesTableTitle}
+                {t("loyalty.rulesTableTitle")}
               </CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               {programQuery.isLoading ? (
                 <div className="p-4">
-                  <TableSkeleton rows={3} columns={6} label={t.actions.loading} />
+                  <TableSkeleton rows={3} columns={6} label={t("actions.loading")} />
                 </div>
               ) : rules.length === 0 ? (
                 <div className="p-4">
-                  <EmptyState title={loy.noRules} />
+                  <EmptyState title={t("loyalty.noRules")} />
                 </div>
               ) : (
                 <ResponsiveTableWrapper
@@ -779,12 +781,12 @@ export default function AdminLoyaltyPage() {
                   <table className="responsive-table">
                     <thead>
                       <tr>
-                        <th>{loy.colRuleType}</th>
-                        <th className="text-end">{loy.colMinEligible}</th>
-                        <th className="text-end">{loy.colPointsUnit}</th>
-                        <th className="text-end">{loy.colMaxRedeem}</th>
-                        <th>{t.table.status}</th>
-                        <th className="w-8" aria-label={t.actions.viewDetails} />
+                        <th>{t("loyalty.colRuleType")}</th>
+                        <th className="text-end">{t("loyalty.colMinEligible")}</th>
+                        <th className="text-end">{t("loyalty.colPointsUnit")}</th>
+                        <th className="text-end">{t("loyalty.colMaxRedeem")}</th>
+                        <th>{t("table.status")}</th>
+                        <th className="w-8" aria-label={t("actions.viewDetails")} />
                       </tr>
                     </thead>
                     <tbody>
@@ -801,39 +803,39 @@ export default function AdminLoyaltyPage() {
                         >
                           <th
                             scope="row"
-                            data-label={loy.colRuleType}
+                            data-label={t("loyalty.colRuleType")}
                             className="font-medium text-[var(--text-primary)]"
                           >
                             {r.ruleType}
                           </th>
                           <td
-                            data-label={loy.colMinEligible}
+                            data-label={t("loyalty.colMinEligible")}
                             className="text-end font-mono tabular-nums"
                           >
                             {r.minEligibleAmount}
                           </td>
                           <td
-                            data-label={loy.colPointsUnit}
+                            data-label={t("loyalty.colPointsUnit")}
                             className="text-end font-mono tabular-nums"
                           >
                             {r.pointsPerUnit}
                           </td>
                           <td
-                            data-label={loy.colMaxRedeem}
+                            data-label={t("loyalty.colMaxRedeem")}
                             className="text-end font-mono tabular-nums"
                           >
                             {r.maxRedeemPercent}%
                           </td>
-                          <td data-label={t.table.status}>
+                          <td data-label={t("table.status")}>
                             <StatusBadge
                               status={r.isActive ? "ACTIVE" : "INACTIVE"}
-                              label={r.isActive ? t.common.active : t.common.inactive}
+                              label={r.isActive ? t("status.ACTIVE") : t("status.INACTIVE")}
                             />
                           </td>
                           <RowChevronCell
-                            label={`${t.actions.viewDetails}: ${r.ruleType}`}
+                            label={`${t("actions.viewDetails")}: ${r.ruleType}`}
                             onOpen={() => setSelectedRuleId(r.id)}
-                            dataLabel={t.actions.viewDetails}
+                            dataLabel={t("actions.viewDetails")}
                           />
                         </tr>
                       ))}
@@ -850,8 +852,8 @@ export default function AdminLoyaltyPage() {
       <SlideOverDrawer
         open={Boolean(inspectedRule)}
         onClose={() => setSelectedRuleId(null)}
-        title={inspectedRule ? inspectedRule.ruleType : t.common.recordDetails}
-        description={loy.rulesTableTitle}
+        title={inspectedRule ? inspectedRule.ruleType : t("common.recordDetails")}
+        description={t("loyalty.rulesTableTitle")}
         testId="loyalty-rule-detail-drawer"
         size="md"
         footer={
@@ -862,7 +864,7 @@ export default function AdminLoyaltyPage() {
               size="sm"
               onClick={() => setSelectedRuleId(null)}
             >
-              {t.common.close}
+              {t("common.close")}
             </Button>
           </div>
         }
@@ -870,30 +872,34 @@ export default function AdminLoyaltyPage() {
         {inspectedRule ? (
           <div className="space-y-4">
             <DetailSummaryGrid>
-              <DetailField label={loy.colRuleType} value={inspectedRule.ruleType} mono />
+              <DetailField label={t("loyalty.colRuleType")} value={inspectedRule.ruleType} mono />
               <DetailField
-                label={t.table.status}
+                label={t("table.status")}
                 value={
                   <StatusBadge
                     status={inspectedRule.isActive ? "ACTIVE" : "INACTIVE"}
-                    label={inspectedRule.isActive ? t.common.active : t.common.inactive}
+                    label={inspectedRule.isActive ? t("status.ACTIVE") : t("status.INACTIVE")}
                   />
                 }
               />
               <DetailField
-                label={loy.colMinEligible}
+                label={t("loyalty.colMinEligible")}
                 value={inspectedRule.minEligibleAmount}
                 mono
               />
-              <DetailField label={loy.colPointsUnit} value={inspectedRule.pointsPerUnit} mono />
               <DetailField
-                label={loy.colMaxRedeem}
+                label={t("loyalty.colPointsUnit")}
+                value={inspectedRule.pointsPerUnit}
+                mono
+              />
+              <DetailField
+                label={t("loyalty.colMaxRedeem")}
                 value={`${inspectedRule.maxRedeemPercent}%`}
                 mono
               />
             </DetailSummaryGrid>
             {canManageLoyalty ? (
-              <DetailActionSection title={t.common.availableActions}>
+              <DetailActionSection title={t("table.actions")}>
                 <Button
                   type="button"
                   size="sm"
@@ -906,7 +912,9 @@ export default function AdminLoyaltyPage() {
                     })
                   }
                 >
-                  {inspectedRule.isActive ? loy.disableRuleButton : loy.enableRuleButton}
+                  {inspectedRule.isActive
+                    ? t("loyalty.disableRuleButton")
+                    : t("loyalty.enableRuleButton")}
                 </Button>
               </DetailActionSection>
             ) : null}
@@ -918,30 +926,30 @@ export default function AdminLoyaltyPage() {
       <SlideOverDrawer
         open={Boolean(inspectedTx)}
         onClose={() => setSelectedTxId(null)}
-        title={inspectedTx ? inspectedTx.txType : t.common.recordDetails}
+        title={inspectedTx ? inspectedTx.txType : t("common.recordDetails")}
         description={inspectedTx ? formatDisplayDateTime(inspectedTx.createdAt, locale) : undefined}
         testId="loyalty-tx-detail-drawer"
         size="md"
         footer={
           <div className="flex justify-end">
             <Button type="button" variant="outline" size="sm" onClick={() => setSelectedTxId(null)}>
-              {t.common.close}
+              {t("common.close")}
             </Button>
           </div>
         }
       >
         {inspectedTx ? (
           <DetailSummaryGrid>
-            <DetailField label={loy.colType} value={inspectedTx.txType} mono />
+            <DetailField label={t("table.type")} value={inspectedTx.txType} mono />
             <DetailField
-              label={t.table.date}
+              label={t("table.date")}
               value={formatDisplayDateTime(inspectedTx.createdAt, locale)}
             />
-            <DetailField label={loy.colDelta} value={inspectedTx.pointsDelta} mono />
-            <DetailField label={loy.colBalanceAfter} value={inspectedTx.balanceAfter} mono />
-            <DetailField label={t.table.reference} value={inspectedTx.referenceType} mono />
+            <DetailField label={t("table.delta")} value={inspectedTx.pointsDelta} mono />
+            <DetailField label={t("table.balanceAfter")} value={inspectedTx.balanceAfter} mono />
+            <DetailField label={t("table.reference")} value={inspectedTx.referenceType} mono />
             {inspectedTx.notes ? (
-              <DetailField label={t.table.notes} value={inspectedTx.notes} fullWidth />
+              <DetailField label={t("table.notes")} value={inspectedTx.notes} fullWidth />
             ) : null}
           </DetailSummaryGrid>
         ) : null}

@@ -10,7 +10,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { PayloadIdempotencyTracker } from "@/lib/idempotency";
@@ -36,8 +35,6 @@ export function CashMovementDialog({
 }: CashMovementDialogProps) {
   const { session, hasPermission } = useAuth();
   const { t, localizeStatus } = useI18n();
-  const c = t.cash;
-  const cm = t.modules.cash.movement;
 
   const canDirectCashDrop = hasPermission("cash.session.review");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
@@ -57,7 +54,7 @@ export function CashMovementDialog({
       readonly approvalToken?: string;
     }) => {
       if (!sessionId) {
-        throw new Error(cm.noOpenSessionError);
+        throw new Error(t("cash.movement.noOpenSessionError"));
       }
       const body = {
         type: movementType,
@@ -75,7 +72,7 @@ export function CashMovementDialog({
         body,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, cm.unableRecordError));
+        throw new Error(extractApiErrorMessage(error, t("cash.movement.unableRecordError")));
       }
       return data;
     },
@@ -88,7 +85,7 @@ export function CashMovementDialog({
       onRecorded(updatedSummary);
     },
     onError: (err) => {
-      setSubmitError(err instanceof Error ? err.message : cm.unableRecordError);
+      setSubmitError(err instanceof Error ? err.message : t("cash.movement.unableRecordError"));
     },
   });
 
@@ -97,16 +94,16 @@ export function CashMovementDialog({
       const dec = toDecimal(amount.trim());
       const rounded = roundMoney(dec, currencyScale);
       if (!dec.isFinite() || compareDecimal(dec, "0") <= 0 || !dec.equals(rounded)) {
-        setSubmitError(formatMessage(cm.positiveAmountError, { scale: currencyScale }));
+        setSubmitError(t("cash.movement.positiveAmountError", { scale: currencyScale }));
         return null;
       }
       if (reason.trim().length < 3) {
-        setSubmitError(cm.reasonMinLengthError);
+        setSubmitError(t("errors.reasonMinLength"));
         return null;
       }
       return rounded;
     } catch {
-      setSubmitError(cm.validNumericAmountError);
+      setSubmitError(t("cash.movement.validNumericAmountError"));
       return null;
     }
   }
@@ -139,20 +136,20 @@ export function CashMovementDialog({
         }}
         closeOnBackdropClick={!recordMutation.isPending}
         maxWidthClassName="max-w-md"
-        title={c.cashMovementButton}
-        description={cm.dialogDesc}
+        title={t("cash.cashMovementButton")}
+        description={t("cash.movement.dialogDesc")}
         testId="cash-movement-dialog"
       >
         <form onSubmit={handleSubmit} className="space-y-3.5">
           {submitError ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>{cm.failedTitle}</AlertTitle>
+              <AlertTitle>{t("cash.movement.failedTitle")}</AlertTitle>
               <AlertDescription>{submitError}</AlertDescription>
             </Alert>
           ) : null}
 
           <div className="space-y-1.5">
-            <Label htmlFor="cash-mov-type">{cm.typeLabel}</Label>
+            <Label htmlFor="cash-mov-type">{t("table.movementType")}</Label>
             <Select
               id="cash-mov-type"
               value={movementType}
@@ -167,28 +164,28 @@ export function CashMovementDialog({
 
           {movementType === "CASH_DROP" && !canDirectCashDrop ? (
             <Alert>
-              <AlertTitle>{c.managerApprovalTitle}</AlertTitle>
-              <AlertDescription>{cm.pinRequiredNote}</AlertDescription>
+              <AlertTitle>{t("cash.managerApprovalTitle")}</AlertTitle>
+              <AlertDescription>{t("cash.movement.pinRequiredNote")}</AlertDescription>
             </Alert>
           ) : null}
 
           <div className="space-y-1.5">
             <Label htmlFor="cash-mov-amount">
-              {t.table.amount} ({currency})
+              {t("table.amount")} ({currency})
             </Label>
             <Input
               id="cash-mov-amount"
               inputMode="decimal"
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
-              placeholder={cm.amountPlaceholder}
+              placeholder={t("cash.movement.amountPlaceholder")}
               className="font-mono tabular-nums"
               required
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="cash-mov-reason">{c.approvalReasonLabel}</Label>
+            <Label htmlFor="cash-mov-reason">{t("cash.approvalReasonLabel")}</Label>
             <Input
               id="cash-mov-reason"
               minLength={3}
@@ -196,7 +193,9 @@ export function CashMovementDialog({
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               placeholder={
-                movementType === "CASH_DROP" ? cm.cashDropPlaceholder : cm.otherCashInPlaceholder
+                movementType === "CASH_DROP"
+                  ? t("cash.movement.cashDropPlaceholder")
+                  : t("cash.movement.otherCashInPlaceholder")
               }
               required
             />
@@ -209,14 +208,14 @@ export function CashMovementDialog({
               disabled={recordMutation.isPending}
               onClick={onClose}
             >
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button
               type="submit"
               data-testid="cash-movement-submit"
               disabled={recordMutation.isPending || !sessionId}
             >
-              {recordMutation.isPending ? cm.recordingButton : t.actions.submit}
+              {recordMutation.isPending ? t("actions.recording") : t("actions.submit")}
             </Button>
           </div>
         </form>
@@ -230,7 +229,7 @@ export function CashMovementDialog({
           action="CASH_DROP"
           branchId={branchId}
           binding={{ cashierSessionId: sessionId, amount: pendingNormalizedAmount }}
-          description={formatMessage(cm.authorizeDropDesc, {
+          description={t("cash.movement.authorizeDropDesc", {
             amount: pendingNormalizedAmount,
             currency,
           })}

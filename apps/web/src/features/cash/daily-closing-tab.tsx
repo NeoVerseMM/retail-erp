@@ -36,7 +36,6 @@ import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { Textarea } from "@/components/ui/textarea";
-import { formatMessage } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches, type BranchSelectorCandidate } from "@/lib/branch-helpers";
@@ -65,10 +64,6 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
   const { session: authSession, hasPermission } = useAuth();
   const { t, localizeStatus } = useI18n();
   const { pushToast } = useToast();
-  const c = t.cash;
-  const cm = t.modules.cash;
-  const dc = c.dailyClosing;
-  const dcu = cm.dailyClosingUi;
 
   const currency = authSession?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = authSession?.tenant?.currencyScale ?? 0;
@@ -120,7 +115,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, dcu.loadPreviewError));
+        throw new Error(extractApiErrorMessage(error, t("cash.dailyClosingUi.loadPreviewError")));
       }
       return data;
     },
@@ -141,7 +136,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, dcu.loadHistoryError));
+        throw new Error(extractApiErrorMessage(error, t("cash.dailyClosingUi.loadHistoryError")));
       }
       return data;
     },
@@ -157,7 +152,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
   const confirmMutation = useMutation({
     mutationFn: async () => {
       if (!effectiveBranchId) {
-        throw new Error(cm.openDialog.branchRequiredError);
+        throw new Error(t("cash.openDialog.branchRequiredError"));
       }
       const body = {
         branchId: effectiveBranchId,
@@ -169,7 +164,9 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
         body,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, dcu.confirmClosingError));
+        throw new Error(
+          extractApiErrorMessage(error, t("cash.dailyClosingUi.confirmClosingError")),
+        );
       }
       return data;
     },
@@ -179,7 +176,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
       setConfirmNotes("");
       setConfirmError(null);
       pushToast({
-        title: formatMessage(dcu.toastConfirmedClosing, {
+        title: t("cash.dailyClosingUi.toastConfirmedClosing", {
           closingNumber: confirmed.closingNumber,
           businessDate: confirmed.businessDate,
         }),
@@ -188,7 +185,9 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
       invalidateDailyClosingQueries();
     },
     onError: (err) => {
-      setConfirmError(err instanceof Error ? err.message : dcu.confirmClosingError);
+      setConfirmError(
+        err instanceof Error ? err.message : t("cash.dailyClosingUi.confirmClosingError"),
+      );
     },
   });
 
@@ -196,11 +195,11 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
     mutationFn: async () => {
       const targetId = previewQuery.data?.closingId;
       if (!targetId) {
-        throw new Error(dcu.noConfirmedClosingError);
+        throw new Error(t("cash.dailyClosingUi.noConfirmedClosingError"));
       }
       const trimmed = reopenReason.trim();
       if (trimmed.length < 5) {
-        throw new Error(dcu.reopenReasonMinError);
+        throw new Error(t("cash.dailyClosingUi.reopenReasonMinError"));
       }
       const body = { reason: trimmed };
       const { data, error } = await apiClient.POST("/api/v1/daily-closings/{id}/reopen", {
@@ -211,7 +210,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
         body,
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, dcu.reopenClosingError));
+        throw new Error(extractApiErrorMessage(error, t("cash.dailyClosingUi.reopenClosingError")));
       }
       return data;
     },
@@ -221,7 +220,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
       setReopenReason("");
       setReopenError(null);
       pushToast({
-        title: formatMessage(dcu.toastReopenedClosing, {
+        title: t("cash.dailyClosingUi.toastReopenedClosing", {
           closingNumber: reopened.closingNumber,
         }),
         variant: "info",
@@ -229,7 +228,9 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
       invalidateDailyClosingQueries();
     },
     onError: (err) => {
-      setReopenError(err instanceof Error ? err.message : dcu.reopenClosingError);
+      setReopenError(
+        err instanceof Error ? err.message : t("cash.dailyClosingUi.reopenClosingError"),
+      );
     },
   });
 
@@ -264,7 +265,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
               {activeBranches.length > 1 ? (
                 <div className="space-y-1">
                   <Label htmlFor="dc-branch-select" className="text-[11px]">
-                    {cm.branchFilterLabel}
+                    {t("table.branch")}
                   </Label>
                   <Select
                     id="dc-branch-select"
@@ -283,7 +284,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
 
               <div className="space-y-1">
                 <Label htmlFor="dc-business-date" className="text-[11px]">
-                  {dc.businessDateLabel}
+                  {t("table.businessDate")}
                 </Label>
                 <Input
                   id="dc-business-date"
@@ -299,7 +300,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                   <StatusBadge status={preview.status} label={localizeStatus(preview.status)} />
                   <StatusBadge
                     status={preview.metrics.managerReviewStatus}
-                    label={`${dc.managerReviewStatusLabel}: ${localizeStatus(preview.metrics.managerReviewStatus)}`}
+                    label={`${t("cash.dailyClosing.managerReviewStatusLabel")}: ${localizeStatus(preview.metrics.managerReviewStatus)}`}
                   />
                   {preview.closingNumber ? (
                     <span className="font-mono text-xs font-semibold text-[var(--text-secondary)]">
@@ -324,7 +325,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                   className={`size-3.5 ${previewQuery.isFetching ? "animate-spin" : ""}`}
                   aria-hidden="true"
                 />
-                <span>{dc.refreshButton}</span>
+                <span>{t("cash.dailyClosing.refreshButton")}</span>
               </Button>
 
               <Button
@@ -335,7 +336,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                 className="gap-1.5"
               >
                 <Printer className="size-3.5" aria-hidden="true" />
-                <span>{dc.printButton}</span>
+                <span>{t("cash.dailyClosing.printButton")}</span>
               </Button>
 
               {preview?.status !== "CONFIRMED" && canConfirm ? (
@@ -352,7 +353,9 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                 >
                   <CheckCircle2 className="size-3.5" aria-hidden="true" />
                   <span>
-                    {preview?.status === "REOPENED" ? dc.reconfirmButton : dc.confirmButton}
+                    {preview?.status === "REOPENED"
+                      ? t("cash.dailyClosing.reconfirmButton")
+                      : t("cash.dailyClosing.confirmButton")}
                   </span>
                 </Button>
               ) : null}
@@ -370,7 +373,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                   className="gap-1.5"
                 >
                   <RotateCcw className="size-3.5" aria-hidden="true" />
-                  <span>{dc.reopenButton}</span>
+                  <span>{t("cash.dailyClosing.reopenButton")}</span>
                 </Button>
               ) : null}
             </div>
@@ -381,8 +384,8 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
         {isPinSession ? (
           <Alert className="print:hidden">
             <Lock className="size-4" aria-hidden="true" />
-            <AlertTitle>{t.counter.posPinBadge}</AlertTitle>
-            <AlertDescription>{dc.passwordSessionOnlyNote}</AlertDescription>
+            <AlertTitle>{t("status.POS_PIN")}</AlertTitle>
+            <AlertDescription>{t("cash.dailyClosing.passwordSessionOnlyNote")}</AlertDescription>
           </Alert>
         ) : null}
 
@@ -390,31 +393,35 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
           <Alert data-testid="daily-closing-locked-alert">
             <Lock className="size-4" aria-hidden="true" />
             <AlertTitle>{localizeStatus("CONFIRMED")}</AlertTitle>
-            <AlertDescription>{dc.blockedAlreadyConfirmedDesc}</AlertDescription>
+            <AlertDescription>
+              {t("cash.dailyClosing.blockedAlreadyConfirmedDesc")}
+            </AlertDescription>
           </Alert>
         ) : null}
 
         {preview && preview.blockingReasons.includes("OPEN_CASHIER_SESSIONS_EXIST") ? (
           <Alert variant="destructive" data-testid="daily-closing-open-sessions-alert">
             <AlertTriangle className="size-4" aria-hidden="true" />
-            <AlertTitle>{dc.blockedOpenSessionsTitle}</AlertTitle>
-            <AlertDescription>{dc.blockedOpenSessionsDesc}</AlertDescription>
+            <AlertTitle>{t("cash.dailyClosing.blockedOpenSessionsTitle")}</AlertTitle>
+            <AlertDescription>{t("cash.dailyClosing.blockedOpenSessionsDesc")}</AlertDescription>
           </Alert>
         ) : null}
 
         {preview && preview.blockingReasons.includes("REJECTED_CASHIER_SESSIONS_EXIST") ? (
           <Alert variant="destructive" data-testid="daily-closing-rejected-sessions-alert">
             <AlertTriangle className="size-4" aria-hidden="true" />
-            <AlertTitle>{dc.blockedRejectedSessionsTitle}</AlertTitle>
-            <AlertDescription>{dc.blockedRejectedSessionsDesc}</AlertDescription>
+            <AlertTitle>{t("cash.dailyClosing.blockedRejectedSessionsTitle")}</AlertTitle>
+            <AlertDescription>
+              {t("cash.dailyClosing.blockedRejectedSessionsDesc")}
+            </AlertDescription>
           </Alert>
         ) : null}
 
         {preview && preview.blockingReasons.includes("UNAPPROVED_VARIANCE_SESSIONS_EXIST") ? (
           <Alert variant="destructive" data-testid="daily-closing-variance-review-alert">
             <AlertTriangle className="size-4" aria-hidden="true" />
-            <AlertTitle>{dcu.unapprovedVariancesTitle}</AlertTitle>
-            <AlertDescription>{dc.warningUnreviewedSessions}</AlertDescription>
+            <AlertTitle>{t("cash.dailyClosingUi.unapprovedVariancesTitle")}</AlertTitle>
+            <AlertDescription>{t("cash.dailyClosing.warningUnreviewedSessions")}</AlertDescription>
           </Alert>
         ) : null}
 
@@ -423,7 +430,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
         preview.warnings.includes("UNREVIEWED_SESSIONS_EXIST") ? (
           <Alert>
             <AlertTriangle className="size-4" aria-hidden="true" />
-            <AlertDescription>{dc.warningUnreviewedSessions}</AlertDescription>
+            <AlertDescription>{t("cash.dailyClosing.warningUnreviewedSessions")}</AlertDescription>
           </Alert>
         ) : null}
 
@@ -432,68 +439,72 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
         preview.warnings.includes("VARIANCE_REQUIRES_NOTES") ? (
           <Alert>
             <AlertTriangle className="size-4" aria-hidden="true" />
-            <AlertDescription>{dc.warningVarianceNotes}</AlertDescription>
+            <AlertDescription>{t("cash.dailyClosing.warningVarianceNotes")}</AlertDescription>
           </Alert>
         ) : null}
 
         {previewQuery.isLoading ? (
-          <TableSkeleton rows={6} columns={4} label={t.actions.loading} />
+          <TableSkeleton rows={6} columns={4} label={t("actions.loading")} />
         ) : previewQuery.isError ? (
           <Alert variant="destructive" role="alert">
-            <AlertTitle>{dcu.errorLoadingReportTitle}</AlertTitle>
+            <AlertTitle>{t("cash.dailyClosingUi.errorLoadingReportTitle")}</AlertTitle>
             <AlertDescription>
-              {previewQuery.error instanceof Error ? previewQuery.error.message : dcu.unknownError}
+              {previewQuery.error instanceof Error
+                ? previewQuery.error.message
+                : t("cash.dailyClosingUi.unknownError")}
             </AlertDescription>
           </Alert>
         ) : !preview || !metrics ? null : (
           <div className="space-y-4">
             {/* Top Metric Strip */}
             <MetricStrip
-              ariaLabel={dc.title}
+              ariaLabel={t("cash.dailyClosing.title")}
               items={[
                 {
                   id: "dc-total-sales",
-                  label: dc.totalSalesLabel,
+                  label: t("cash.dailyClosing.totalSalesLabel"),
                   value: formatMoneyDisplay(metrics.totalSales, currencyScale, currency),
-                  detail: formatMessage(dcu.invoicesCountDetail, { count: metrics.salesCount }),
+                  detail: t("common.invoicesCount", { count: metrics.salesCount }),
                   tone: "accent",
                   icon: <Banknote className="size-4" />,
                 },
                 {
                   id: "dc-expected-cash",
-                  label: c.expectedCashLabel,
+                  label: t("cash.expectedCashLabel"),
                   value: formatMoneyDisplay(metrics.expectedClosingCash, currencyScale, currency),
-                  detail: formatMessage(dcu.sessionsCountDetail, { count: metrics.sessionCount }),
+                  detail: t("common.sessionsCount", { count: metrics.sessionCount }),
                   icon: <Wallet className="size-4" />,
                 },
                 {
                   id: "dc-actual-cash",
-                  label: c.actualCashLabel,
+                  label: t("cash.actualCashLabel"),
                   value:
                     actualClosing != null
                       ? formatMoneyDisplay(actualClosing, currencyScale, currency)
-                      : cm.detailDrawer.pendingCloseLabel,
+                      : t("cash.detailDrawer.pendingCloseLabel"),
                   detail:
                     metrics.openSessionCount > 0
-                      ? formatMessage(dcu.openShiftsDetail, { count: metrics.openSessionCount })
-                      : dcu.countedDrawerTotalDetail,
+                      ? t("cash.dailyClosingUi.openShiftsDetail", {
+                          count: metrics.openSessionCount,
+                        })
+                      : t("cash.dailyClosingUi.countedDrawerTotalDetail"),
                   icon: <Banknote className="size-4" />,
                 },
                 {
                   id: "dc-variance",
-                  label: c.varianceLabel,
+                  label: t("cash.varianceLabel"),
                   value:
                     cashVariance != null
                       ? formatMoneyDisplay(cashVariance, currencyScale, currency)
                       : "—",
                   detail:
                     cashVariance == null
-                      ? dcu.closeAllShiftsDetail
+                      ? t("cash.dailyClosingUi.closeAllShiftsDetail")
                       : hasNonZeroVariance
                         ? compareDecimal(cashVariance, "0") < 0
-                          ? c.varianceShort
-                          : c.varianceOver
-                        : c.varianceBalanced,
+                          ? t("cash.varianceShort")
+                          : t("cash.varianceOver")
+                        : t("cash.varianceBalanced"),
                   tone:
                     cashVariance == null
                       ? "neutral"
@@ -511,26 +522,38 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
             <div className="grid gap-4 lg:grid-cols-12">
               <Card className="lg:col-span-6">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-semibold">{dc.salesSectionTitle}</CardTitle>
-                  <CardDescription>{dc.subtitle}</CardDescription>
+                  <CardTitle className="text-sm font-semibold">
+                    {t("cash.dailyClosing.salesSectionTitle")}
+                  </CardTitle>
+                  <CardDescription>{t("cash.dailyClosing.subtitle")}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2 text-xs">
                   {[
-                    { label: dc.totalSalesLabel, value: metrics.totalSales, bold: true },
-                    { label: dc.cashSalesLabel, value: metrics.cashSales },
-                    { label: dc.mmqrSalesLabel, value: metrics.mmqrSales },
-                    { label: dc.kpaySalesLabel, value: metrics.kpaySales },
-                    { label: dc.bankCardSalesLabel, value: metrics.bankCardSales },
-                    { label: dc.otherSalesLabel, value: metrics.otherSales },
-                    { label: dc.creditSalesLabel, value: metrics.creditSales },
-                    { label: dc.discountsLabel, value: metrics.discountsTotal },
                     {
-                      label: `${dc.refundsLabel} (${metrics.refundsCount})`,
+                      label: t("cash.dailyClosing.totalSalesLabel"),
+                      value: metrics.totalSales,
+                      bold: true,
+                    },
+                    { label: t("dashboard.cashSales"), value: metrics.cashSales },
+                    { label: t("cash.dailyClosing.mmqrSalesLabel"), value: metrics.mmqrSales },
+                    { label: t("cash.dailyClosing.kpaySalesLabel"), value: metrics.kpaySales },
+                    {
+                      label: t("cash.dailyClosing.bankCardSalesLabel"),
+                      value: metrics.bankCardSales,
+                    },
+                    { label: t("cash.dailyClosing.otherSalesLabel"), value: metrics.otherSales },
+                    { label: t("cash.dailyClosing.creditSalesLabel"), value: metrics.creditSales },
+                    { label: t("cash.dailyClosing.discountsLabel"), value: metrics.discountsTotal },
+                    {
+                      label: `${t("cash.dailyClosing.refundsLabel")} (${metrics.refundsCount})`,
                       value: metrics.refundsTotal,
                     },
-                    { label: dc.customerCollectionsLabel, value: metrics.customerCollections },
                     {
-                      label: dc.customerCashCollectionsLabel,
+                      label: t("cash.dailyClosing.customerCollectionsLabel"),
+                      value: metrics.customerCollections,
+                    },
+                    {
+                      label: t("cash.dailyClosing.customerCashCollectionsLabel"),
                       value: metrics.customerCashCollections,
                     },
                   ].map((row) => (
@@ -564,17 +587,31 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
               <div className="space-y-4 lg:col-span-6">
                 <Card>
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-semibold">{dc.cashEquationTitle}</CardTitle>
+                    <CardTitle className="text-sm font-semibold">
+                      {t("cash.dailyClosing.cashEquationTitle")}
+                    </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-2 text-xs">
                     {[
-                      { label: dc.openingCashLabel, value: metrics.openingCashTotal },
-                      { label: dc.drawerCashInLabel, value: metrics.drawerCashInTotal },
-                      { label: dc.drawerCashOutLabel, value: metrics.drawerCashOutTotal },
-                      { label: dc.cashDropsLabel, value: metrics.cashDropsTotal },
-                      { label: dc.otherCashInLabel, value: metrics.otherCashInTotal },
                       {
-                        label: c.expectedCashLabel,
+                        label: t("cash.dailyClosing.openingCashLabel"),
+                        value: metrics.openingCashTotal,
+                      },
+                      {
+                        label: t("cash.dailyClosing.drawerCashInLabel"),
+                        value: metrics.drawerCashInTotal,
+                      },
+                      {
+                        label: t("cash.dailyClosing.drawerCashOutLabel"),
+                        value: metrics.drawerCashOutTotal,
+                      },
+                      {
+                        label: t("cash.dailyClosing.cashDropsLabel"),
+                        value: metrics.cashDropsTotal,
+                      },
+                      { label: t("status.OTHER_CASH_IN"), value: metrics.otherCashInTotal },
+                      {
+                        label: t("cash.expectedCashLabel"),
                         value: metrics.expectedClosingCash,
                         bold: true,
                       },
@@ -607,13 +644,15 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                 <Card>
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm font-semibold">
-                      {dc.nonCashSectionTitle}
+                      {t("cash.dailyClosing.nonCashSectionTitle")}
                     </CardTitle>
-                    <CardDescription>{dc.nonCashSectionDesc}</CardDescription>
+                    <CardDescription>{t("cash.dailyClosing.nonCashSectionDesc")}</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-2 text-xs">
                     {metrics.nonCashReconciliation.length === 0 ? (
-                      <p className="text-[var(--text-muted)]">{dc.noNonCashTenders}</p>
+                      <p className="text-[var(--text-muted)]">
+                        {t("cash.dailyClosing.noNonCashTenders")}
+                      </p>
                     ) : (
                       metrics.nonCashReconciliation.map((pm) => (
                         <div
@@ -625,7 +664,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                               {localizeStatus(pm.paymentMethod)}
                             </p>
                             <p className="text-[11px] text-[var(--text-muted)]">
-                              {formatMessage(dcu.txCountDetail, { count: pm.count })}
+                              {t("cash.dailyClosingUi.txCountDetail", { count: pm.count })}
                             </p>
                           </div>
                           <span className="font-mono text-sm font-bold tabular-nums">
@@ -638,22 +677,23 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                     <div className="mt-2 space-y-1 border-t border-[var(--border-subtle)] pt-2">
                       <div className="flex justify-between">
                         <span className="text-[var(--text-secondary)]">
-                          {dc.expensesLabel} ({metrics.expensesCount})
+                          {t("cash.dailyClosing.expensesLabel")} ({metrics.expensesCount})
                         </span>
                         <span className="font-mono font-semibold tabular-nums">
                           {formatMoneyDisplay(metrics.expensesTotal, currencyScale, currency)}
                         </span>
                       </div>
                       <p className="text-[11px] text-[var(--text-muted)]">
-                        {dc.drawerCashExpensesNote}{" "}
+                        {t("cash.dailyClosing.drawerCashExpensesNote")}{" "}
                         {formatMoneyDisplay(metrics.cashExpensesDrawer, currencyScale, currency)} ·{" "}
-                        {dc.offDrawerCashNote}{" "}
+                        {t("cash.dailyClosing.offDrawerCashNote")}{" "}
                         {formatMoneyDisplay(metrics.cashExpensesOffDrawer, currencyScale, currency)}
                       </p>
 
                       <div className="flex justify-between pt-1">
                         <span className="text-[var(--text-secondary)]">
-                          {dc.supplierPaymentsLabel} ({metrics.supplierPaymentsCount})
+                          {t("cash.dailyClosing.supplierPaymentsLabel")} (
+                          {metrics.supplierPaymentsCount})
                         </span>
                         <span className="font-mono font-semibold tabular-nums">
                           {formatMoneyDisplay(
@@ -664,13 +704,13 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                         </span>
                       </div>
                       <p className="text-[11px] text-[var(--text-muted)]">
-                        {dc.drawerCashExpensesNote}{" "}
+                        {t("cash.dailyClosing.drawerCashExpensesNote")}{" "}
                         {formatMoneyDisplay(
                           metrics.cashSupplierPaymentsDrawer,
                           currencyScale,
                           currency,
                         )}{" "}
-                        · {dc.offDrawerCashNote}{" "}
+                        · {t("cash.dailyClosing.offDrawerCashNote")}{" "}
                         {formatMoneyDisplay(
                           metrics.cashSupplierPaymentsOffDrawer,
                           currencyScale,
@@ -687,13 +727,13 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
             <Card variant="worklist">
               <CardHeader className="pb-2">
                 <CardTitle id="dc-cashier-summary-heading" className="text-sm font-semibold">
-                  {dc.cashierSummaryTitle}
+                  {t("cash.dailyClosing.cashierSummaryTitle")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
                 {preview.cashierSummaries.length === 0 ? (
                   <div className="p-4">
-                    <EmptyState title={t.emptyStates.noRecords} />
+                    <EmptyState title={t("emptyStates.noRecords")} />
                   </div>
                 ) : (
                   <ResponsiveTableWrapper
@@ -704,15 +744,15 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th>{cm.colCashier}</th>
-                          <th>{dcu.colShifts}</th>
-                          <th className="text-end">{dcu.colSales}</th>
-                          <th className="text-end">{dcu.colCash}</th>
-                          <th className="text-end">{dcu.colMmqrKpay}</th>
-                          <th className="text-end">{c.expectedCashLabel}</th>
-                          <th className="text-end">{c.actualCashLabel}</th>
-                          <th className="text-end">{c.varianceLabel}</th>
-                          <th className="w-8" aria-label={t.actions.viewDetails} />
+                          <th>{t("table.cashier")}</th>
+                          <th>{t("cash.dailyClosingUi.colShifts")}</th>
+                          <th className="text-end">{t("cash.dailyClosingUi.colSales")}</th>
+                          <th className="text-end">{t("status.CASH")}</th>
+                          <th className="text-end">{t("common.mmqrKpayShort")}</th>
+                          <th className="text-end">{t("cash.expectedCashLabel")}</th>
+                          <th className="text-end">{t("cash.actualCashLabel")}</th>
+                          <th className="text-end">{t("cash.varianceLabel")}</th>
+                          <th className="w-8" aria-label={t("actions.viewDetails")} />
                         </tr>
                       </thead>
                       <tbody>
@@ -776,9 +816,9 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                                   : "—"}
                               </td>
                               <RowChevronCell
-                                label={`${t.actions.viewDetails}: ${cs.cashierName}`}
+                                label={`${t("actions.viewDetails")}: ${cs.cashierName}`}
                                 onOpen={() => setSelectedCashierUserId(cs.cashierUserId)}
-                                dataLabel={t.actions.viewDetails}
+                                dataLabel={t("actions.viewDetails")}
                               />
                             </tr>
                           );
@@ -794,28 +834,28 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
             <Card variant="worklist" className="print:hidden">
               <CardHeader className="pb-2">
                 <CardTitle id="dc-sessions-date-heading" className="text-sm font-semibold">
-                  {dc.sessionsListTitle}
+                  {t("cash.dailyClosing.sessionsListTitle")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
                 {preview.sessions.length === 0 ? (
                   <div className="p-4">
-                    <EmptyState title={t.emptyStates.noRecords} />
+                    <EmptyState title={t("emptyStates.noRecords")} />
                   </div>
                 ) : (
                   <ResponsiveTableWrapper headingId="dc-sessions-date-heading" mode="scroll" flush>
                     <table className="responsive-table">
                       <thead>
                         <tr>
-                          <th>{cm.colSessionNumber}</th>
-                          <th>{cm.colCashier}</th>
-                          <th>{cm.colDrawer}</th>
-                          <th>{t.table.status}</th>
-                          <th className="text-end">{c.openingFloatLabel}</th>
-                          <th className="text-end">{c.expectedCashLabel}</th>
-                          <th className="text-end">{c.actualCashLabel}</th>
-                          <th className="text-end">{c.varianceLabel}</th>
-                          <th className="w-8" aria-label={t.actions.viewDetails} />
+                          <th>{t("table.sessionNumber")}</th>
+                          <th>{t("table.cashier")}</th>
+                          <th>{t("table.drawer")}</th>
+                          <th>{t("table.status")}</th>
+                          <th className="text-end">{t("table.openingFloat")}</th>
+                          <th className="text-end">{t("cash.expectedCashLabel")}</th>
+                          <th className="text-end">{t("cash.actualCashLabel")}</th>
+                          <th className="text-end">{t("cash.varianceLabel")}</th>
+                          <th className="w-8" aria-label={t("actions.viewDetails")} />
                         </tr>
                       </thead>
                       <tbody>
@@ -858,9 +898,9 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                                 : "—"}
                             </td>
                             <RowChevronCell
-                              label={`${t.actions.viewDetails}: ${row.sessionNumber}`}
+                              label={`${t("actions.viewDetails")}: ${row.sessionNumber}`}
                               onOpen={() => onInspectSession(row.id)}
-                              dataLabel={t.actions.viewDetails}
+                              dataLabel={t("actions.viewDetails")}
                             />
                           </tr>
                         ))}
@@ -877,19 +917,19 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
         <Card variant="worklist" className="print:hidden">
           <CardHeader className="pb-2">
             <CardTitle id="dc-history-heading" className="text-sm font-semibold">
-              {dc.historyTitle}
+              {t("cash.dailyClosing.historyTitle")}
             </CardTitle>
           </CardHeader>
           <FilterToolbar
             embedded
-            summaryText={formatMessage(dcu.closingsCountSummary, {
+            summaryText={t("cash.dailyClosingUi.closingsCountSummary", {
               count: historyMeta?.totalItems ?? historyRows.length,
             })}
             filters={
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
-                    { value: "", label: dcu.allFilterLabel },
+                    { value: "", label: t("filters.all") },
                     { value: "CONFIRMED", label: localizeStatus("CONFIRMED") },
                     { value: "REOPENED", label: localizeStatus("REOPENED") },
                   ] as const
@@ -913,11 +953,11 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
           <CardContent className="p-0">
             {historyQuery.isLoading ? (
               <div className="p-4">
-                <TableSkeleton rows={4} columns={7} label={t.actions.loading} />
+                <TableSkeleton rows={4} columns={7} label={t("actions.loading")} />
               </div>
             ) : historyRows.length === 0 ? (
               <div className="p-4">
-                <EmptyState title={t.emptyStates.noRecords} />
+                <EmptyState title={t("emptyStates.noRecords")} />
               </div>
             ) : (
               <>
@@ -925,15 +965,18 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                   <table className="responsive-table">
                     <thead>
                       <tr>
-                        <th>{dc.closingNumberLabel}</th>
-                        <th>{dc.businessDateLabel}</th>
-                        <th>{t.table.status}</th>
-                        <th>{dc.confirmedByLabel}</th>
-                        <th className="text-end">{dc.totalSalesLabel}</th>
-                        <th className="text-end">{c.actualCashLabel}</th>
-                        <th className="text-end">{c.varianceLabel}</th>
-                        <th className="text-end">{dc.reopenCountLabel}</th>
-                        <th className="w-8" aria-label={dc.viewSnapshotButton} />
+                        <th>{t("table.closingNumber")}</th>
+                        <th>{t("table.businessDate")}</th>
+                        <th>{t("table.status")}</th>
+                        <th>{t("cash.dailyClosing.confirmedByLabel")}</th>
+                        <th className="text-end">{t("cash.dailyClosing.totalSalesLabel")}</th>
+                        <th className="text-end">{t("cash.actualCashLabel")}</th>
+                        <th className="text-end">{t("cash.varianceLabel")}</th>
+                        <th className="text-end">{t("cash.dailyClosing.reopenCountLabel")}</th>
+                        <th
+                          className="w-8"
+                          aria-label={t("cash.dailyClosing.viewSnapshotButton")}
+                        />
                       </tr>
                     </thead>
                     <tbody>
@@ -968,9 +1011,9 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                           </td>
                           <RowChevronCell
                             testId={`inspect-daily-closing-${row.id}`}
-                            label={`${dc.viewSnapshotButton}: ${row.closingNumber}`}
+                            label={`${t("cash.dailyClosing.viewSnapshotButton")}: ${row.closingNumber}`}
                             onOpen={() => setInspectClosingId(row.id)}
-                            dataLabel={dc.viewSnapshotButton}
+                            dataLabel={t("cash.dailyClosing.viewSnapshotButton")}
                           />
                         </tr>
                       ))}
@@ -981,7 +1024,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                 {historyMeta && historyMeta.totalPages > 1 ? (
                   <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
                     <span>
-                      {formatMessage(cm.paginationPageOf, {
+                      {t("pagination.pageOfTotal", {
                         page: historyMeta.page,
                         totalPages: historyMeta.totalPages,
                       })}
@@ -994,7 +1037,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                         disabled={!historyMeta.hasPreviousPage}
                         onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
                       >
-                        {cm.previousButton}
+                        {t("pagination.previous")}
                       </Button>
                       <Button
                         type="button"
@@ -1003,7 +1046,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                         disabled={!historyMeta.hasNextPage}
                         onClick={() => setHistoryPage((p) => p + 1)}
                       >
-                        {cm.nextButton}
+                        {t("pagination.next")}
                       </Button>
                     </div>
                   </div>
@@ -1018,14 +1061,14 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
       <ModalDialog
         open={confirmModalOpen}
         onClose={() => setConfirmModalOpen(false)}
-        title={dc.confirmModalTitle}
-        description={dc.confirmModalDesc}
+        title={t("cash.dailyClosing.confirmModalTitle")}
+        description={t("cash.dailyClosing.confirmModalDesc")}
         testId="confirm-daily-closing-modal"
       >
         <form onSubmit={handleConfirmSubmit} className="space-y-4 text-xs">
           {confirmError ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>{dcu.cannotConfirmTitle}</AlertTitle>
+              <AlertTitle>{t("cash.dailyClosingUi.cannotConfirmTitle")}</AlertTitle>
               <AlertDescription>{confirmError}</AlertDescription>
             </Alert>
           ) : null}
@@ -1033,11 +1076,11 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
           {metrics ? (
             <div className="erp-surface-subtle grid grid-cols-2 gap-2 rounded-[var(--radius-md)] p-3">
               <div>
-                <p className="text-[11px] text-[var(--text-muted)]">{dc.businessDateLabel}</p>
+                <p className="text-[11px] text-[var(--text-muted)]">{t("table.businessDate")}</p>
                 <p className="font-mono font-semibold">{businessDate}</p>
               </div>
               <div>
-                <p className="text-[11px] text-[var(--text-muted)]">{c.varianceLabel}</p>
+                <p className="text-[11px] text-[var(--text-muted)]">{t("cash.varianceLabel")}</p>
                 <p className="font-mono font-bold">
                   {cashVariance != null
                     ? formatMoneyDisplay(cashVariance, currencyScale, currency)
@@ -1048,10 +1091,10 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
           ) : null}
 
           <div className="space-y-1.5">
-            <Label htmlFor="dc-confirm-notes">{dc.closingNotesLabel}</Label>
+            <Label htmlFor="dc-confirm-notes">{t("cash.dailyClosing.closingNotesLabel")}</Label>
             {hasNonZeroVariance ? (
               <p className="text-[11px] font-medium text-[var(--status-warning-fg)]">
-                {dc.closingNotesRequiredHint}
+                {t("cash.dailyClosing.closingNotesRequiredHint")}
               </p>
             ) : null}
             <Textarea
@@ -1066,7 +1109,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
 
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setConfirmModalOpen(false)}>
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button
               type="submit"
@@ -1075,7 +1118,9 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
               }
               data-testid="submit-confirm-daily-closing"
             >
-              {confirmMutation.isPending ? dc.confirming : dc.confirmButton}
+              {confirmMutation.isPending
+                ? t("cash.dailyClosing.confirming")
+                : t("cash.dailyClosing.confirmButton")}
             </Button>
           </div>
         </form>
@@ -1085,20 +1130,20 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
       <ModalDialog
         open={reopenModalOpen}
         onClose={() => setReopenModalOpen(false)}
-        title={dc.reopenModalTitle}
-        description={dc.reopenModalDesc}
+        title={t("cash.dailyClosing.reopenModalTitle")}
+        description={t("cash.dailyClosing.reopenModalDesc")}
         testId="reopen-daily-closing-modal"
       >
         <form onSubmit={handleReopenSubmit} className="space-y-4 text-xs">
           {reopenError ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>{dcu.cannotReopenTitle}</AlertTitle>
+              <AlertTitle>{t("cash.dailyClosingUi.cannotReopenTitle")}</AlertTitle>
               <AlertDescription>{reopenError}</AlertDescription>
             </Alert>
           ) : null}
 
           <div className="space-y-1.5">
-            <Label htmlFor="dc-reopen-reason">{dc.reopenReasonLabel}</Label>
+            <Label htmlFor="dc-reopen-reason">{t("cash.dailyClosing.reopenReasonLabel")}</Label>
             <Textarea
               id="dc-reopen-reason"
               required
@@ -1106,20 +1151,22 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
               rows={3}
               value={reopenReason}
               onChange={(event) => setReopenReason(event.target.value)}
-              placeholder={dc.reopenReasonPlaceholder}
+              placeholder={t("cash.dailyClosing.reopenReasonPlaceholder")}
             />
           </div>
 
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setReopenModalOpen(false)}>
-              {t.common.cancel}
+              {t("common.cancel")}
             </Button>
             <Button
               type="submit"
               disabled={reopenMutation.isPending || reopenReason.trim().length < 5}
               data-testid="submit-reopen-daily-closing"
             >
-              {reopenMutation.isPending ? dc.reopening : dc.reopenButton}
+              {reopenMutation.isPending
+                ? t("cash.dailyClosing.reopening")
+                : t("cash.dailyClosing.reopenButton")}
             </Button>
           </div>
         </form>
@@ -1141,7 +1188,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
           <SlideOverDrawer
             open={Boolean(inspectedCashier)}
             onClose={() => setSelectedCashierUserId(null)}
-            title={inspectedCashier ? inspectedCashier.cashierName : t.common.recordDetails}
+            title={inspectedCashier ? inspectedCashier.cashierName : t("common.recordDetails")}
             description={businessDate}
             testId="daily-closing-cashier-detail-drawer"
             size="md"
@@ -1153,36 +1200,36 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                   size="sm"
                   onClick={() => setSelectedCashierUserId(null)}
                 >
-                  {t.common.close}
+                  {t("common.close")}
                 </Button>
               </div>
             }
           >
             {inspectedCashier ? (
               <DetailSummaryGrid>
-                <DetailField label={cm.colCashier} value={inspectedCashier.cashierName} />
+                <DetailField label={t("table.cashier")} value={inspectedCashier.cashierName} />
                 <DetailField
-                  label={dcu.colShifts}
+                  label={t("cash.dailyClosingUi.colShifts")}
                   value={inspectedCashier.sessionNumbers.join(", ")}
                   mono
                 />
                 <DetailField
-                  label={dcu.colSales}
+                  label={t("cash.dailyClosingUi.colSales")}
                   mono
                   value={`${formatMoneyDisplay(inspectedCashier.salesTotal, currencyScale, currency)} (${inspectedCashier.salesCount})`}
                 />
                 <DetailField
-                  label={dcu.colCash}
+                  label={t("status.CASH")}
                   mono
                   value={formatMoneyDisplay(inspectedCashier.cashSales, currencyScale, currency)}
                 />
                 <DetailField
-                  label={dcu.colMmqrKpay}
+                  label={t("common.mmqrKpayShort")}
                   mono
                   value={`${formatMoneyDisplay(inspectedCashier.mmqrSales, currencyScale, currency)} / ${formatMoneyDisplay(inspectedCashier.kpaySales, currencyScale, currency)}`}
                 />
                 <DetailField
-                  label={c.expectedCashLabel}
+                  label={t("cash.expectedCashLabel")}
                   mono
                   value={formatMoneyDisplay(
                     inspectedCashier.expectedClosingCash,
@@ -1191,7 +1238,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                   )}
                 />
                 <DetailField
-                  label={c.actualCashLabel}
+                  label={t("cash.actualCashLabel")}
                   mono
                   value={
                     inspectedCashier.actualClosingCash != null
@@ -1204,7 +1251,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                   }
                 />
                 <DetailField
-                  label={c.varianceLabel}
+                  label={t("cash.varianceLabel")}
                   mono
                   value={
                     inspectedCashier.cashVariance != null

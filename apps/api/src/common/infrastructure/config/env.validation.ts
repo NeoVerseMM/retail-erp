@@ -97,14 +97,24 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
   }
 
   if (nodeEnv === "production" || nodeEnv === "staging") {
-    const storageDriver = String(config["STORAGE_DRIVER"] ?? "s3");
-    if (storageDriver !== "s3") {
-      throw new Error("STORAGE_DRIVER must be 's3' in staging and production.");
+    const rawDriver =
+      typeof config["STORAGE_DRIVER"] === "string"
+        ? config["STORAGE_DRIVER"].trim().toLowerCase()
+        : "";
+    const hasAnyS3Var = ["S3_BUCKET", "S3_REGION", "S3_ACCESS_KEY", "S3_SECRET_KEY"].some(
+      (s3Key) => typeof config[s3Key] === "string" && (config[s3Key] as string).trim().length > 0,
+    );
+    const storageDriver = rawDriver.length > 0 ? rawDriver : hasAnyS3Var ? "s3" : "disabled";
+
+    if (storageDriver !== "s3" && storageDriver !== "disabled") {
+      throw new Error("STORAGE_DRIVER must be 's3' or 'disabled' in staging and production.");
     }
-    for (const s3Key of ["S3_BUCKET", "S3_REGION", "S3_ACCESS_KEY", "S3_SECRET_KEY"]) {
-      const value = config[s3Key];
-      if (typeof value !== "string" || value.trim().length === 0) {
-        throw new Error(`Missing required S3 environment variable: ${s3Key}`);
+    if (storageDriver === "s3") {
+      for (const s3Key of ["S3_BUCKET", "S3_REGION", "S3_ACCESS_KEY", "S3_SECRET_KEY"]) {
+        const value = config[s3Key];
+        if (typeof value !== "string" || value.trim().length === 0) {
+          throw new Error(`Missing required S3 environment variable: ${s3Key}`);
+        }
       }
     }
   }

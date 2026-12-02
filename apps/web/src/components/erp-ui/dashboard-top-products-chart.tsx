@@ -26,6 +26,8 @@ interface DashboardTopProductsChartProps {
   readonly revenueLabel: string;
   readonly quantityLabel: string;
   readonly emptyLabel: string;
+  readonly metric?: TopProductMetric;
+  readonly onMetricChange?: (next: TopProductMetric) => void;
 }
 
 function computeLeaderBarPercent(rawVal: string, maxDec: ReturnType<typeof toDecimal>): string {
@@ -59,8 +61,13 @@ export function DashboardTopProductsChart({
   revenueLabel,
   quantityLabel,
   emptyLabel,
+  metric: controlledMetric,
+  onMetricChange,
 }: DashboardTopProductsChartProps) {
-  const [metric, setMetric] = useState<TopProductMetric>("revenue");
+  const [internalMetric, setInternalMetric] = useState<TopProductMetric>("revenue");
+  const metric = controlledMetric ?? internalMetric;
+  const setMetric = onMetricChange ?? setInternalMetric;
+  const hideInlineToolbar = controlledMetric !== undefined && onMetricChange !== undefined;
 
   const sortedProducts = useMemo(() => sortTopProducts(products, metric), [products, metric]);
 
@@ -86,29 +93,31 @@ export function DashboardTopProductsChart({
 
   return (
     <div className="space-y-0">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-2">
-        <span className="text-[11px] font-medium text-[var(--text-muted)]">
-          {metric === "revenue" ? revenueLabel : quantityLabel}
-        </span>
-        <SegmentedControl<TopProductMetric>
-          ariaLabel={metricColumnLabel}
-          size="sm"
-          value={metric}
-          onChange={setMetric}
-          options={[
-            {
-              value: "revenue",
-              label: revenueLabel,
-              testId: "top-products-metric-revenue",
-            },
-            {
-              value: "quantity",
-              label: quantityLabel,
-              testId: "top-products-metric-quantity",
-            },
-          ]}
-        />
-      </div>
+      {!hideInlineToolbar ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-2">
+          <span className="text-[11px] font-medium text-[var(--text-muted)]">
+            {metric === "revenue" ? revenueLabel : quantityLabel}
+          </span>
+          <SegmentedControl<TopProductMetric>
+            ariaLabel={metricColumnLabel}
+            size="sm"
+            value={metric}
+            onChange={setMetric}
+            options={[
+              {
+                value: "revenue",
+                label: revenueLabel,
+                testId: "top-products-metric-revenue",
+              },
+              {
+                value: "quantity",
+                label: quantityLabel,
+                testId: "top-products-metric-quantity",
+              },
+            ]}
+          />
+        </div>
+      ) : null}
 
       <ResponsiveTableWrapper headingId={headingId} mode="scroll" flush>
         <table className="responsive-table dashboard-compact-table">
@@ -117,7 +126,7 @@ export function DashboardTopProductsChart({
               <th scope="col" className="min-w-[160px]">
                 {productLabel}
               </th>
-              <th scope="col" className="min-w-[120px]">
+              <th scope="col" className="min-w-[110px]">
                 {metric === "revenue" ? revenueLabel : quantityLabel}
               </th>
               <th scope="col" className="text-right">
@@ -141,19 +150,17 @@ export function DashboardTopProductsChart({
                 <tr key={prod.productId}>
                   <td data-label={productLabel} className="min-w-[160px]">
                     <div className="font-medium text-[var(--text-primary)]">{label.primary}</div>
-                    {label.secondary ? (
-                      <div className="text-xs text-[var(--text-muted)]">{label.secondary}</div>
-                    ) : null}
-                    <div className="erp-surface-subtle mt-0.5 inline-block rounded-[var(--radius-xs)] px-1.5 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap text-[var(--text-secondary)]">
-                      {prod.sku}
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
+                      <span className="font-mono">{prod.sku}</span>
+                      {label.secondary ? <span className="truncate">{label.secondary}</span> : null}
                     </div>
                   </td>
 
                   <td
                     data-label={metric === "revenue" ? revenueLabel : quantityLabel}
-                    className="min-w-[120px]"
+                    className="min-w-[110px]"
                   >
-                    <div className="h-2.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]">
+                    <div className="h-1.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]">
                       <div
                         style={{ width: `${widthPct}%` }}
                         className={`h-full rounded-[var(--radius-pill)] ${
@@ -167,12 +174,12 @@ export function DashboardTopProductsChart({
 
                   <td
                     data-label={metricColumnLabel}
-                    className="text-right whitespace-nowrap tabular-nums"
+                    className="text-right font-sans whitespace-nowrap tabular-nums"
                   >
-                    <div className="font-mono text-xs font-semibold text-[var(--text-primary)]">
+                    <div className="text-xs font-semibold text-[var(--text-primary)]">
                       {metric === "revenue" ? revenueDisplay : qtyDisplay}
                     </div>
-                    <div className="font-mono text-[11px] text-[var(--text-muted)]">
+                    <div className="text-[11px] text-[var(--text-muted)]">
                       {metric === "revenue" ? qtyDisplay : revenueDisplay}
                     </div>
                   </td>
