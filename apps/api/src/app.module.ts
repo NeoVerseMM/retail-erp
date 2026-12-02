@@ -2,7 +2,6 @@ import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
 import { JwtModule } from "@nestjs/jwt";
-import { ThrottlerModule } from "@nestjs/throttler";
 import { validateEnv } from "./common/infrastructure/config/env.validation.js";
 import { DatabaseModule } from "./common/infrastructure/database/database.module.js";
 import { CsrfOriginGuard } from "./common/presentation/guards/csrf-origin.guard.js";
@@ -44,18 +43,6 @@ import { UsersModule } from "./modules/users/users.module.js";
       envFilePath: ["../../.env", ".env"],
       validate: validateEnv,
     }),
-    ThrottlerModule.forRoot([
-      {
-        name: "default",
-        ttl: 60_000,
-        limit: 120,
-      },
-      {
-        name: "identity",
-        ttl: 60_000,
-        limit: 15,
-      },
-    ]),
     JwtModule.registerAsync({
       global: true,
       inject: [ConfigService],

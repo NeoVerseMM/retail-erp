@@ -6,7 +6,7 @@ import {
   HttpStatus,
   Logger,
 } from "@nestjs/common";
-import { ThrottlerException } from "@nestjs/throttler";
+import { RateLimitExceededException } from "../guards/throttle.decorator.js";
 import type { ApiErrorDetail, ApiErrorEnvelope } from "@retail-erp/shared-utils";
 import type { Response } from "express";
 import { DomainError } from "../../domain/domain-error.js";
@@ -66,7 +66,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return;
     }
 
-    if (exception instanceof ThrottlerException) {
+    if (exception instanceof RateLimitExceededException) {
       const envelope: ApiErrorEnvelope = {
         statusCode: HttpStatus.TOO_MANY_REQUESTS,
         code: "RATE_LIMIT_EXCEEDED",

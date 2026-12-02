@@ -1,7 +1,13 @@
 import { createHash } from "node:crypto";
-import { Injectable } from "@nestjs/common";
-import { ThrottlerGuard, type ThrottlerRequest } from "@nestjs/throttler";
-import type { Request } from "express";
+import { type CanActivate, type ExecutionContext, Injectable } from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import type { Request, Response } from "express";
+import {
+  RateLimitExceededException,
+  THROTTLE_METADATA_KEY,
+  type ThrottleOverrides,
+  type ThrottleRule,
+} from "./throttle.decorator.js";
 
 function normalizeThrottlePhone(rawPhone: string): string {
   return rawPhone.trim().replace(/[\s()-]/g, "");
@@ -145,22 +151,87 @@ export function extractIdentityTracker(req: Request): string | undefined {
   return undefined;
 }
 
-@Injectable()
-export class IdentityThrottlerGuard extends ThrottlerGuard {
-  protected override async handleRequest(requestProps: ThrottlerRequest): Promise<boolean> {
-    if (requestProps.throttler.name !== "identity") {
-      return super.handleRequest(requestProps);
-    }
+interface RateLimitBucket {
+  count: number;
+  expiresAt: number;
+}
 
-    const req = requestProps.context.switchToHttp().getRequest<Request>();
-    const identityKey = extractIdentityTracker(req);
-    if (!identityKey) {
+const DEFAULT_THROTTLE_RULE: ThrottleRule = { ttl: 60_000, limit: 120 };
+const IDENTITY_THROTTLE_RULE: ThrottleRule = { ttl: 60_000, limit: 15 };
+const MAX_TRACKED_BUCKETS = 10_000;
+
+@Injectable()
+export class IdentityThrottlerGuard implements CanActivate {
+  private readonly buckets = new Map<string, RateLimitBucket>();
+
+  constructor(private readonly reflector: Reflector) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    if (context.getType() !== "http") {
       return true;
     }
 
-    return super.handleRequest({
-      ...requestProps,
-      getTracker: async () => identityKey,
-    });
+    const http = context.switchToHttp();
+    const req = http.getRequest<Request>();
+    const res = http.getResponse<Response>();
+
+    const overrides = this.reflector.getAllAndOverride<ThrottleOverrides>(THROTTLE_METADATA_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+
+    const defaultRule = overrides?.default ?? DEFAULT_THROTTLE_RULE;
+    const identityRule = overrides?.identity ?? IDENTITY_THROTTLE_RULE;
+    const scope = `${context.getClass().name}:${context.getHandler().name}`;
+    const now = Date.now();
+
+    const ipTracker = req.ip ?? req.socket?.remoteAddress ?? "unknown";
+    this.consumeHit(`default:${scope}:${ipTracker}`, defaultRule, now, res);
+
+    const identityKey = extractIdentityTracker(req);
+    if (identityKey) {
+      this.consumeHit(`identity:${scope}:${identityKey}`, identityRule, now, res);
+    }
+
+    return true;
+  }
+
+  private consumeHit(key: string, rule: ThrottleRule, now: number, res: Response): void {
+    if (this.buckets.size >= MAX_TRACKED_BUCKETS) {
+      for (const [bucketKey, bucket] of this.buckets) {
+        if (bucket.expiresAt <= now) {
+          this.buckets.delete(bucketKey);
+        }
+      }
+      if (this.buckets.size >= MAX_TRACKED_BUCKETS) {
+        const oldestKey = this.buckets.keys().next().value;
+        if (oldestKey !== undefined) {
+          this.buckets.delete(oldestKey);
+        }
+      }
+    }
+
+    const existing = this.buckets.get(key);
+    const bucket: RateLimitBucket =
+      existing && existing.expiresAt > now ? existing : { count: 0, expiresAt: now + rule.ttl };
+
+    bucket.count += 1;
+    this.buckets.set(key, bucket);
+
+    const resetSeconds = Math.max(1, Math.ceil((bucket.expiresAt - now) / 1000));
+    const remaining = Math.max(0, rule.limit - bucket.count);
+
+    if (typeof res?.setHeader === "function") {
+      res.setHeader("X-RateLimit-Limit", String(rule.limit));
+      res.setHeader("X-RateLimit-Remaining", String(remaining));
+      res.setHeader("X-RateLimit-Reset", String(resetSeconds));
+    }
+
+    if (bucket.count > rule.limit) {
+      if (typeof res?.setHeader === "function") {
+        res.setHeader("Retry-After", String(resetSeconds));
+      }
+      throw new RateLimitExceededException();
+    }
   }
 }

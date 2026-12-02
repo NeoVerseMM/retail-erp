@@ -9,7 +9,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
-import { Throttle } from "@nestjs/throttler";
+import { Throttle } from "../../../common/presentation/guards/throttle.decorator.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { getAuthCookieNames } from "../../../common/presentation/cookie.config.js";
 import {

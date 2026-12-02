@@ -25,7 +25,7 @@ import {
   ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
 } from "@nestjs/swagger";
-import { Throttle } from "@nestjs/throttler";
+import { Throttle } from "../../../common/presentation/guards/throttle.decorator.js";
 import type { Response } from "express";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import {

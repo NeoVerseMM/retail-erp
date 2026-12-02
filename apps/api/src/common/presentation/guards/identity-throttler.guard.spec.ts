@@ -1,6 +1,9 @@
+import type { ExecutionContext } from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
 import type { Request } from "express";
 import { describe, expect, it } from "vitest";
-import { extractIdentityTracker } from "./identity-throttler.guard.js";
+import { extractIdentityTracker, IdentityThrottlerGuard } from "./identity-throttler.guard.js";
+import { RateLimitExceededException, type ThrottleOverrides } from "./throttle.decorator.js";
 
 function makeFakeJwt(payload: Record<string, unknown>): string {
   const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
@@ -170,5 +173,56 @@ describe("extractIdentityTracker", () => {
     } as unknown as Request;
 
     expect(extractIdentityTracker(req)).toBeUndefined();
+  });
+});
+
+describe("IdentityThrottlerGuard", () => {
+  function createHttpContext(req: Partial<Request>, headers: Record<string, string>) {
+    class TestController {
+      handle(): void {}
+    }
+    const res = {
+      setHeader(name: string, value: string): void {
+        headers[name] = value;
+      },
+    };
+    return {
+      getType: () => "http",
+      getClass: () => TestController,
+      getHandler: () => TestController.prototype.handle,
+      switchToHttp: () => ({
+        getRequest: () => req,
+        getResponse: () => res,
+      }),
+    } as unknown as ExecutionContext;
+  }
+
+  it("enforces per-route default and identity throttle limits and throws RateLimitExceededException", () => {
+    const overrides: ThrottleOverrides = {
+      default: { limit: 10, ttl: 60_000 },
+      identity: { limit: 2, ttl: 60_000 },
+    };
+    const reflector = {
+      getAllAndOverride: () => overrides,
+    } as unknown as Reflector;
+
+    const guard = new IdentityThrottlerGuard(reflector);
+    const headers: Record<string, string> = {};
+
+    const makeCtx = (ip: string) =>
+      createHttpContext(
+        {
+          originalUrl: "/api/v1/auth/staff/login",
+          ip,
+          headers: {},
+          body: { domainCode: "DUWUNSTAR", email: "owner@duwunstar.local" },
+        },
+        headers,
+      );
+
+    expect(guard.canActivate(makeCtx("10.0.0.1"))).toBe(true);
+    expect(guard.canActivate(makeCtx("10.0.0.2"))).toBe(true);
+    expect(() => guard.canActivate(makeCtx("10.0.0.3"))).toThrow(RateLimitExceededException);
+    expect(headers["Retry-After"]).toBeDefined();
   });
 });
