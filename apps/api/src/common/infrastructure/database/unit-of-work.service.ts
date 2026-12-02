@@ -12,6 +12,9 @@ import type { TenantContext } from "../../domain/tenant-context.js";
 import { PlatformPrismaService } from "./platform-prisma.service.js";
 import { TenantConnectionManager } from "./tenant-connection-manager.service.js";
 
+const DEFAULT_TX_TIMEOUT_MS = 20_000;
+const DEFAULT_TX_MAX_WAIT_MS = 10_000;
+
 @Injectable()
 export class PrismaUnitOfWork implements UnitOfWorkPort, PlatformUnitOfWorkPort {
   private readonly businessTxStorage = new AsyncLocalStorage<BusinessPrisma.TransactionClient>();
@@ -53,8 +56,8 @@ export class PrismaUnitOfWork implements UnitOfWorkPort, PlatformUnitOfWorkPort 
         return this.businessTxStorage.run(tx, () => work(token));
       },
       {
-        ...(options?.timeoutMs ? { timeout: options.timeoutMs } : {}),
-        ...(options?.maxWaitMs ? { maxWait: options.maxWaitMs } : {}),
+        timeout: options?.timeoutMs ?? DEFAULT_TX_TIMEOUT_MS,
+        maxWait: options?.maxWaitMs ?? DEFAULT_TX_MAX_WAIT_MS,
       },
     );
   }
@@ -64,9 +67,15 @@ export class PrismaUnitOfWork implements UnitOfWorkPort, PlatformUnitOfWorkPort 
    * separated Platform Database (`duwunstar_platform_*`).
    */
   async runInPlatformTransaction<T>(work: () => Promise<T>): Promise<T> {
-    return this.platformPrisma.$transaction(async (tx) => {
-      return this.platformTxStorage.run(tx, work);
-    });
+    return this.platformPrisma.$transaction(
+      async (tx) => {
+        return this.platformTxStorage.run(tx, work);
+      },
+      {
+        timeout: DEFAULT_TX_TIMEOUT_MS,
+        maxWait: DEFAULT_TX_MAX_WAIT_MS,
+      },
+    );
   }
 
   /**

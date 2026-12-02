@@ -4,6 +4,7 @@
   "installCommand": "cd ../.. && pnpm install --frozen-lockfile",
   "buildCommand": "cd ../.. && pnpm turbo run build --filter=@retail-erp/api... && mkdir -p apps/api/public && printf 'User-agent: *\\nDisallow: /\\n' > apps/api/public/robots.txt",
   "outputDirectory": "public",
+  "regions": ["sin1"],
   "functions": {
     "api/index.mjs": {
       "includeFiles": "dist/**",

@@ -802,7 +802,7 @@ async function seedDuwunStarWorkspaceBase(
         expenseCategoryIds,
       };
     },
-    { timeout: 30000, maxWait: 10000 },
+    { timeout: 180000, maxWait: 30000 },
   );
 }
 
@@ -1864,7 +1864,7 @@ async function seedDuwunStarDemoTransactions(
         }
       }
     },
-    { timeout: 30000, maxWait: 10000 },
+    { timeout: 180000, maxWait: 30000 },
   );
 }
 
@@ -2397,7 +2397,7 @@ async function main(): Promise<void> {
             `Seeded Retail ERP dev baseline: tenant=${pilotTenant.slug}, branch=${mainBranch.code}, owner=${ownerUser.email}`,
           );
         },
-        { timeout: 30000, maxWait: 10000 },
+        { timeout: 180000, maxWait: 30000 },
       );
     }
 
