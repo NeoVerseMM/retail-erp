@@ -1595,20 +1595,17 @@ export default function PosPage() {
           )}
         </span>
         {withStatus ? (
-          <span
+          <StatusBadge
             data-testid="pos-totals-status"
-            className={`erp-type-label rounded-[var(--radius-pill)] border px-2 py-0.5 ${
+            tone={totalsState === "calculating" ? "neutral" : "warning"}
+            label={
               totalsState === "calculating"
-                ? "border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]"
-                : "border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]"
-            }`}
-          >
-            {totalsState === "calculating"
-              ? t("pos.calculating")
-              : totalsState === "stale"
-                ? t("pos.totalsOutdated")
-                : t("pos.totalsNotCalculated")}
-          </span>
+                ? t("pos.calculating")
+                : totalsState === "stale"
+                  ? t("pos.totalsOutdated")
+                  : t("pos.totalsNotCalculated")
+            }
+          />
         ) : null}
       </span>
     );
@@ -2855,64 +2852,49 @@ export default function PosPage() {
               ) : null}
 
               {activeCashSession ? (
-                <span className="erp-type-label inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-2 py-0.5 text-[var(--status-success-fg)]">
-                  <span
-                    className="size-1.5 shrink-0 rounded-full bg-[var(--status-success-fg)]"
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">
-                    <span className="font-mono">{activeCashSession.sessionNumber}</span> ·{" "}
-                    {activeCashSession.cashDrawerName}
-                  </span>
-                </span>
+                <StatusBadge
+                  tone="success"
+                  label={`${activeCashSession.sessionNumber} · ${activeCashSession.cashDrawerName}`}
+                  title={`${activeCashSession.sessionNumber} · ${activeCashSession.cashDrawerName}`}
+                  className="max-w-full min-w-0 [&>span:last-child]:min-w-0 [&>span:last-child]:truncate"
+                />
               ) : occupancy.state === "OCCUPIED_NO_FREE_DRAWER" && primaryOther ? (
-                <span
+                <StatusBadge
                   data-testid="pos-drawer-occupied-badge"
+                  tone="danger"
                   title={t("pos.askCashierToHandover", {
                     cashierName: primaryOther.cashierName,
                   })}
-                  className="erp-type-label inline-flex max-w-full min-w-0 items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-2 py-0.5 text-[var(--status-danger-fg)]"
-                >
-                  <span className="shrink-0 font-mono">{primaryOther.cashDrawerCode}</span>
-                  <span className="min-w-0 truncate">
-                    {t("pos.drawerOpenBy", {
-                      cashierName: primaryOther.cashierName,
-                    })}{" "}
-                    <span className="font-mono">({primaryOther.sessionNumber})</span>
-                  </span>
-                </span>
+                  label={`${primaryOther.cashDrawerCode} ${t("pos.drawerOpenBy", {
+                    cashierName: primaryOther.cashierName,
+                  })} (${primaryOther.sessionNumber})`}
+                  className="max-w-full min-w-0 [&>span:last-child]:min-w-0 [&>span:last-child]:truncate"
+                />
               ) : occupancy.state === "PARTIALLY_OCCUPIED_HAS_FREE_DRAWER" && primaryOther ? (
-                <span
+                <StatusBadge
                   data-testid="pos-drawer-partial-badge"
+                  tone="info"
                   title={`${primaryOther.cashDrawerCode} ${t("pos.drawerOpenBy", { cashierName: primaryOther.cashierName })}`}
-                  className="erp-type-label inline-flex max-w-full min-w-0 items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-2 py-0.5 text-[var(--status-info-fg)]"
-                >
-                  <span className="shrink-0 font-mono">{primaryOther.cashDrawerCode}</span>
-                  <span className="truncate">
-                    ·{" "}
-                    {t(
-                      occupancy.freeDrawerCount === 1
-                        ? "pos.freeDrawerSingular"
-                        : "pos.freeDrawerPlural",
-                      { count: occupancy.freeDrawerCount },
-                    )}
-                  </span>
-                </span>
+                  label={`${primaryOther.cashDrawerCode} · ${t(
+                    occupancy.freeDrawerCount === 1
+                      ? "pos.freeDrawerSingular"
+                      : "pos.freeDrawerPlural",
+                    { count: occupancy.freeDrawerCount },
+                  )}`}
+                  className="max-w-full min-w-0 [&>span:last-child]:min-w-0 [&>span:last-child]:truncate"
+                />
               ) : (
-                <span
+                <StatusBadge
+                  tone="warning"
                   title={
                     pendingHandover
                       ? `${t("cash.pendingHandoverTitle")} (${pendingHandover.sessionNumber} · ${pendingHandover.cashierName})`
                       : t("cash.drawerClosedBanner")
                   }
-                  className="erp-type-label inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2 py-0.5 text-[var(--status-warning-fg)]"
-                >
-                  <span
-                    className="size-1.5 shrink-0 rounded-full bg-[var(--status-warning-fg)]"
-                    aria-hidden="true"
-                  />
-                  {pendingHandover ? t("cash.pendingHandoverTitle") : t("pos.drawerClosedShort")}
-                </span>
+                  label={
+                    pendingHandover ? t("cash.pendingHandoverTitle") : t("pos.drawerClosedShort")
+                  }
+                />
               )}
 
               {activeCashSession && canOperateCashSession ? (
@@ -3299,12 +3281,12 @@ export default function PosPage() {
                               : `${prod.sku} — ${label.combined}`
                           }
                           onClick={() => handleQuickPickProduct(prod)}
-                          className={`@container/tile group flex min-h-[78px] max-w-full min-w-0 flex-col justify-between rounded-[var(--radius-md)] border px-2.5 py-2 text-start transition-[border-color,background-color,box-shadow,transform] duration-150 ease-out motion-reduce:transition-none @[185px]/tile:min-h-[84px] @[185px]/tile:px-3 @[185px]/tile:py-2.5 ${
+                          className={`@container/tile group flex min-h-[78px] max-w-full min-w-0 flex-col justify-between rounded-[var(--radius-md)] border px-2.5 py-2 text-start transition-[border-color,background-color,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] motion-reduce:transition-none @[185px]/tile:min-h-[84px] @[185px]/tile:px-3 @[185px]/tile:py-2.5 ${
                             isOutOfStock
                               ? "cursor-not-allowed border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/60"
                               : isInCart
-                                ? "border-[var(--accent-primary)] bg-[var(--accent-soft-bg)]/55 shadow-[0_0_0_1px_var(--accent-primary)] active:scale-[0.985]"
-                                : "border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xs hover:border-[var(--border-strong)] hover:shadow-sm active:scale-[0.985]"
+                                ? "border-[var(--accent-primary)] bg-[var(--accent-soft-bg)]/55 shadow-[0_0_0_1px_var(--accent-primary)] active:scale-[var(--motion-scale-press)] motion-reduce:active:scale-100"
+                                : "border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xs hover:border-[var(--border-strong)] active:scale-[var(--motion-scale-press)] motion-reduce:active:scale-100"
                           }`}
                         >
                           <div className="flex min-w-0 items-start justify-between gap-1.5 @[185px]/tile:gap-2">
@@ -3406,7 +3388,7 @@ export default function PosPage() {
                 type="button"
                 data-testid="pos-mobile-checkout-pill"
                 onClick={() => setCartSheetOpen(true)}
-                className="erp-mist-floating erp-type-table-cell pointer-events-auto flex min-h-[48px] w-full max-w-md items-center justify-between gap-3 rounded-[var(--radius-pill)] px-4 py-2.5 active:scale-[0.99]"
+                className="erp-mist-floating erp-type-table-cell pointer-events-auto flex min-h-[48px] w-full max-w-md items-center justify-between gap-3 rounded-[var(--radius-pill)] px-4 py-2.5 transition-transform duration-[var(--motion-micro)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] motion-reduce:transition-none motion-reduce:active:scale-100"
               >
                 <span className="flex items-center gap-2 font-semibold text-[var(--text-primary)] tabular-nums">
                   <ShoppingCart

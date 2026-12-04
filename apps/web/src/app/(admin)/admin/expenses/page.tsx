@@ -1,11 +1,12 @@
 "use client";
 
 import type { components } from "@retail-erp/api-client";
-import { IDEMPOTENCY_KEY_HEADER } from "@retail-erp/api-client";
-import { generateSafeUuid, sumMoney } from "@retail-erp/shared-utils";
+import { sumMoney } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, CheckCircle2, FolderTree, Plus, Receipt, Wallet } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import {
   DetailActionSection,
   DetailField,
@@ -28,77 +29,34 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
-import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
-import type { TranslateFn } from "@/i18n/types";
-import { API_BASE_URL, apiClient, extractApiErrorMessage } from "@/lib/api";
+import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
-import { formatDisplayDate, formatDisplayDateTime } from "@/lib/date-format";
+import { formatDisplayDate } from "@/lib/date-format";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
+import { appendReturnTo, buildReturnTo } from "@/lib/navigation-context";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
-type ExpenseDto = components["schemas"]["ExpenseDto"];
 type ExpenseCategoryDto = components["schemas"]["ExpenseCategoryDto"];
-type ExpensePayMethod = "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "OTHER";
 type TabId = "expenses" | "categories";
 
-function currentLocalDateTimeInputValue(): string {
-  const now = new Date();
-  const offsetMs = now.getTimezoneOffset() * 60_000;
-  return new Date(now.getTime() - offsetMs).toISOString().slice(0, 16);
-}
-
-async function uploadAndVerifyExpenseReceipt(
-  file: File,
-  t: TranslateFn,
-): Promise<{ id: string; filename: string }> {
-  const { data: presigned, error: presignErr } = await apiClient.POST(
-    "/api/v1/attachments/presign",
-    {
-      body: {
-        purpose: "EXPENSE",
-        filename: file.name,
-        mimeType: file.type || "image/png",
-        byteSize: file.size,
-      },
-    },
-  );
-  if (presignErr || !presigned) {
-    throw new Error(extractApiErrorMessage(presignErr, t("expenses.presignReceiptError")));
-  }
-
-  const formData = new FormData();
-  for (const [key, value] of Object.entries(presigned.upload.fields)) {
-    formData.append(key, value);
-  }
-  formData.append("file", file);
-
-  const uploadTarget = presigned.upload.uploadUrl.startsWith("/")
-    ? `${API_BASE_URL}${presigned.upload.uploadUrl}`
-    : presigned.upload.uploadUrl;
-
-  const uploadRes = await fetch(uploadTarget, {
-    method: presigned.upload.method,
-    body: formData,
-  });
-  if (!uploadRes.ok) {
-    throw new Error(t("expenses.storageUploadError", { status: uploadRes.status }));
-  }
-
-  const { data: confirmed, error: confirmErr } = await apiClient.POST(
-    "/api/v1/attachments/confirm",
-    {
-      body: { attachmentId: presigned.attachment.id },
-    },
-  );
-  if (confirmErr || !confirmed) {
-    throw new Error(extractApiErrorMessage(confirmErr, t("expenses.verifyReceiptError")));
-  }
-  return { id: confirmed.id, filename: confirmed.filename };
+function ExpensesPageFallback() {
+  const { t } = useI18n();
+  return <TableSkeleton rows={6} columns={6} label={t("actions.loading")} />;
 }
 
 export default function AdminExpensesPage() {
+  return (
+    <Suspense fallback={<ExpensesPageFallback />}>
+      <AdminExpensesPageContent />
+    </Suspense>
+  );
+}
+
+function AdminExpensesPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
   const { locale, t, formatBilingualName, localizeStatus } = useI18n();
@@ -112,51 +70,62 @@ export default function AdminExpensesPage() {
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? DEFAULT_MONEY_DISPLAY_SCALE;
 
-  const [activeTab, setActiveTab] = useState<TabId>("expenses");
-  const [recordDrawerOpen, setRecordDrawerOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<TabId>(() =>
+    searchParams.get("tab") === "categories" ? "categories" : "expenses",
+  );
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
 
-  // Filters
-  const [page, setPage] = useState(1);
-  const [filterBranchId, setFilterBranchId] = useState("");
-  const [filterCategoryId, setFilterCategoryId] = useState("");
-  const [filterStatus, setFilterStatus] = useState<"" | "POSTED" | "VOIDED">("");
-  const [missingReceiptOnly, setMissingReceiptOnly] = useState(false);
-  const [filterFromDate, setFilterFromDate] = useState("");
-  const [filterToDate, setFilterToDate] = useState("");
-  const [filterSearch, setFilterSearch] = useState("");
+  // Filters (initialized from URL search params)
+  const [page, setPage] = useState(() => {
+    const parsed = Number.parseInt(searchParams.get("page") ?? "1", 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+  });
+  const [filterBranchId, setFilterBranchId] = useState(() => searchParams.get("branchId") ?? "");
+  const [filterCategoryId, setFilterCategoryId] = useState(
+    () => searchParams.get("categoryId") ?? "",
+  );
+  const rawStatus = searchParams.get("status");
+  const [filterStatus, setFilterStatus] = useState<"" | "POSTED" | "VOIDED">(() =>
+    rawStatus === "POSTED" || rawStatus === "VOIDED" ? rawStatus : "",
+  );
+  const [missingReceiptOnly, setMissingReceiptOnly] = useState(
+    () => searchParams.get("missingReceipt") === "1",
+  );
+  const [filterFromDate, setFilterFromDate] = useState(() => searchParams.get("fromDate") ?? "");
+  const [filterToDate, setFilterToDate] = useState(() => searchParams.get("toDate") ?? "");
+  const [filterSearch, setFilterSearch] = useState(() => searchParams.get("search") ?? "");
 
-  // Create expense form state
-  const [branchId, setBranchId] = useState("");
-  const [categoryId, setCategoryId] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<ExpensePayMethod>("CASH");
-  const [amount, setAmount] = useState("");
-  const [incurredAt, setIncurredAt] = useState<string>(() => currentLocalDateTimeInputValue());
-  const [description, setDescription] = useState("");
-  const [receiptFile, setReceiptFile] = useState<File | null>(null);
-  const [verifiedAttachment, setVerifiedAttachment] = useState<{
-    readonly id: string;
-    readonly filename: string;
-  } | null>(null);
-
-  // Detail drawers
-  const [selectedExpenseId, setSelectedExpenseId] = useState<string | null>(null);
+  // Category modal & tab state
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
-
-  // Void & Late attach dialogs
-  const [voidTarget, setVoidTarget] = useState<ExpenseDto | null>(null);
-  const [voidReason, setVoidReason] = useState("");
-  const [attachTarget, setAttachTarget] = useState<ExpenseDto | null>(null);
-  const [attachModalFile, setAttachModalFile] = useState<File | null>(null);
-
-  // Categories tab state
   const [includeArchivedCats, setIncludeArchivedCats] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryNameSecondary, setNewCategoryNameSecondary] = useState("");
   const [newCategoryActive, setNewCategoryActive] = useState(true);
   const [editingCategory, setEditingCategory] = useState<ExpenseCategoryDto | null>(null);
   const [editingCategoryName, setEditingCategoryName] = useState("");
+
+  const listParams = new URLSearchParams();
+  if (activeTab === "categories") listParams.set("tab", "categories");
+  if (filterBranchId) listParams.set("branchId", filterBranchId);
+  if (filterCategoryId) listParams.set("categoryId", filterCategoryId);
+  if (filterStatus) listParams.set("status", filterStatus);
+  if (missingReceiptOnly) listParams.set("missingReceipt", "1");
+  if (filterFromDate) listParams.set("fromDate", filterFromDate);
+  if (filterToDate) listParams.set("toDate", filterToDate);
+  if (filterSearch.trim()) listParams.set("search", filterSearch.trim());
+  if (page > 1) listParams.set("page", String(page));
+  const currentQueryString = listParams.toString();
+  const currentReturnTo = buildReturnTo("/admin/expenses", currentQueryString);
+  const newExpenseHref = appendReturnTo("/admin/expenses/new", currentReturnTo);
+  const prevQueryRef = useRef(currentQueryString);
+
+  useEffect(() => {
+    if (prevQueryRef.current !== currentQueryString) {
+      prevQueryRef.current = currentQueryString;
+      router.replace(currentReturnTo, { scroll: false });
+    }
+  }, [currentQueryString, currentReturnTo, router]);
 
   const branchesQuery = useQuery({
     queryKey: ["branches-options"],
@@ -235,148 +204,6 @@ export default function AdminExpensesPage() {
   const showBranchSelector = branches.length > 1;
   const categories = categoriesQuery.data ?? [];
   const activeCategories = categories.filter((c) => !c.archivedAt && c.isActive);
-  const effectiveBranchId =
-    branchId || session?.branchId || branches.find((b) => b.isDefault)?.id || branches[0]?.id || "";
-  const effectiveCategoryId = categoryId || activeCategories[0]?.id || "";
-
-  const uploadNewReceiptMutation = useMutation({
-    mutationFn: (file: File) => uploadAndVerifyExpenseReceipt(file, t),
-    onSuccess: (verified) => {
-      setVerifiedAttachment(verified);
-      setFeedbackError(null);
-      const message = t("expenses.verifiedReceiptToast", { filename: verified.filename });
-      setFeedbackSuccess(message);
-      pushToast({ title: message, variant: "success" });
-    },
-    onError: (err) => {
-      setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : t("expenses.uploadReceiptError"));
-    },
-  });
-
-  const createExpenseMutation = useMutation({
-    mutationFn: async () => {
-      if (!effectiveBranchId) {
-        throw new Error(t("expenses.selectBranchError"));
-      }
-      if (!effectiveCategoryId) {
-        throw new Error(t("expenses.selectCategoryError"));
-      }
-      const parsedDate = new Date(incurredAt);
-      if (Number.isNaN(parsedDate.getTime())) {
-        throw new Error(t("expenses.invalidIncurredAtError"));
-      }
-      const { data, error } = await apiClient.POST("/api/v1/expenses", {
-        params: {
-          header: { [IDEMPOTENCY_KEY_HEADER]: generateSafeUuid() },
-        },
-        body: {
-          branchId: effectiveBranchId,
-          categoryId: effectiveCategoryId,
-          paymentMethod,
-          amount: amount.trim(),
-          incurredAt: parsedDate.toISOString(),
-          description: description.trim() || undefined,
-          attachmentId: verifiedAttachment?.id,
-        },
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("expenses.recordExpenseApiError")));
-      }
-      return data;
-    },
-    onSuccess: (created) => {
-      setAmount("");
-      setDescription("");
-      setReceiptFile(null);
-      setVerifiedAttachment(null);
-      setRecordDrawerOpen(false);
-      setFeedbackError(null);
-      const message = t("expenses.recordedExpenseToast", {
-        expenseNumber: created.expenseNumber,
-        amount: formatMoneyDisplay(created.amount, currencyScale, currency),
-      });
-      setFeedbackSuccess(message);
-      pushToast({ title: message, variant: "success" });
-      void queryClient.invalidateQueries({ queryKey: ["expenses-list"] });
-      void queryClient.invalidateQueries({ queryKey: ["executive-dashboard"] });
-      void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
-      void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
-    },
-    onError: (err) => {
-      setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : t("expenses.recordExpenseError"));
-    },
-  });
-
-  const voidExpenseMutation = useMutation({
-    mutationFn: async ({ id, reason }: { readonly id: string; readonly reason: string }) => {
-      const { data, error } = await apiClient.POST("/api/v1/expenses/{id}/void", {
-        params: {
-          path: { id },
-          header: { [IDEMPOTENCY_KEY_HEADER]: generateSafeUuid() },
-        },
-        body: { reason: reason.trim() },
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("expenses.voidExpenseApiError")));
-      }
-      return data;
-    },
-    onSuccess: (voided) => {
-      setVoidTarget(null);
-      setVoidReason("");
-      setFeedbackError(null);
-      const message = t("expenses.voidedExpenseToast", {
-        expenseNumber: voided.expenseNumber,
-      });
-      setFeedbackSuccess(message);
-      pushToast({ title: message, variant: "info" });
-      void queryClient.invalidateQueries({ queryKey: ["expenses-list"] });
-      void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
-      void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
-    },
-    onError: (err) => {
-      setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : t("expenses.voidExpenseError"));
-    },
-  });
-
-  const attachExistingMutation = useMutation({
-    mutationFn: async ({
-      expenseId,
-      file,
-    }: {
-      readonly expenseId: string;
-      readonly file: File;
-    }) => {
-      const verified = await uploadAndVerifyExpenseReceipt(file, t);
-      const { data, error } = await apiClient.POST("/api/v1/expenses/{id}/attachment", {
-        params: { path: { id: expenseId } },
-        body: { attachmentId: verified.id },
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("expenses.attachReceiptApiError")));
-      }
-      return data;
-    },
-    onSuccess: (updated) => {
-      setAttachTarget(null);
-      setAttachModalFile(null);
-      setFeedbackError(null);
-      const message = t("expenses.attachedReceiptToast", {
-        filename: updated.attachmentFilename ?? "",
-        expenseNumber: updated.expenseNumber,
-      });
-      setFeedbackSuccess(message);
-      pushToast({ title: message, variant: "success" });
-      void queryClient.invalidateQueries({ queryKey: ["expenses-list"] });
-    },
-    onError: (err) => {
-      setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : t("expenses.attachReceiptError"));
-    },
-  });
 
   const createCategoryMutation = useMutation({
     mutationFn: async () => {
@@ -443,26 +270,6 @@ export default function AdminExpensesPage() {
     },
   });
 
-  async function handleDownloadReceipt(attachmentId: string): Promise<void> {
-    setFeedbackError(null);
-    const { data, error } = await apiClient.GET("/api/v1/attachments/{id}/download", {
-      params: { path: { id: attachmentId } },
-    });
-    if (error || !data) {
-      setFeedbackError(extractApiErrorMessage(error, t("expenses.downloadReceiptError")));
-      return;
-    }
-    const url = data.downloadUrl.startsWith("/")
-      ? `${API_BASE_URL}${data.downloadUrl}`
-      : data.downloadUrl;
-    window.open(url, "_blank", "noopener,noreferrer");
-  }
-
-  function handleCreateExpenseSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    createExpenseMutation.mutate();
-  }
-
   if (!canViewExpenses) {
     return (
       <div className="space-y-4">
@@ -489,9 +296,6 @@ export default function AdminExpensesPage() {
   const visibleExpenses = missingReceiptOnly
     ? expenses.filter((e) => e.status === "POSTED" && !e.attachmentId)
     : expenses;
-  const selectedExpense = selectedExpenseId
-    ? (expenses.find((item) => item.id === selectedExpenseId) ?? null)
-    : null;
   const selectedCategory = selectedCategoryId
     ? (categories.find((item) => item.id === selectedCategoryId) ?? null)
     : null;
@@ -505,15 +309,11 @@ export default function AdminExpensesPage() {
         subtitle={t("pages.expenses.subtitle")}
         actions={
           canWriteExpenses ? (
-            <Button
-              type="button"
-              size="sm"
-              data-testid="expenses-record-button"
-              onClick={() => setRecordDrawerOpen(true)}
-              className="gap-1.5"
-            >
-              <Plus className="size-3.5" aria-hidden="true" />
-              <span>{t("actions.recordExpense")}</span>
+            <Button asChild size="sm" data-testid="expenses-record-button" className="gap-1.5">
+              <Link href={newExpenseHref}>
+                <Plus className="size-3.5" aria-hidden="true" />
+                <span>{t("actions.recordExpense")}</span>
+              </Link>
             </Button>
           ) : null
         }
@@ -781,7 +581,7 @@ export default function AdminExpensesPage() {
                     title={t("emptyStates.noRecords")}
                     description={t("emptyStates.tryDifferentFilter")}
                     actionLabel={canWriteExpenses ? t("actions.recordExpense") : undefined}
-                    onAction={canWriteExpenses ? () => setRecordDrawerOpen(true) : undefined}
+                    onAction={canWriteExpenses ? () => router.push(newExpenseHref) : undefined}
                   />
                 </div>
               ) : (
@@ -807,80 +607,85 @@ export default function AdminExpensesPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {visibleExpenses.map((exp) => (
-                        <tr
-                          key={exp.id}
-                          className="erp-row-clickable"
-                          data-selected={selectedExpenseId === exp.id ? "true" : "false"}
-                          onClick={(event) => {
-                            if (isInteractiveRowTarget(event.target)) return;
-                            setSelectedExpenseId(exp.id);
-                          }}
-                        >
-                          <td
-                            data-label={t("expenses.colExpenseNumber")}
-                            data-stack-primary
-                            className="min-w-[140px] max-w-[240px]"
+                      {visibleExpenses.map((exp) => {
+                        const detailHref = appendReturnTo(
+                          `/admin/expenses/${exp.id}`,
+                          currentReturnTo,
+                        );
+                        return (
+                          <tr
+                            key={exp.id}
+                            className="erp-row-clickable"
+                            onClick={(event) => {
+                              if (isInteractiveRowTarget(event.target)) return;
+                              router.push(detailHref);
+                            }}
                           >
-                            <div className="min-w-0">
-                              <div className="erp-type-table-cell font-mono font-semibold leading-tight whitespace-nowrap">
-                                {exp.expenseNumber}
-                              </div>
-                              {exp.description ? (
-                                <div
-                                  className="font-myanmar erp-cell-clamp erp-type-caption text-[var(--text-secondary)]"
-                                  title={exp.description}
-                                >
-                                  {exp.description}
+                            <td
+                              data-label={t("expenses.colExpenseNumber")}
+                              data-stack-primary
+                              className="min-w-[140px] max-w-[240px]"
+                            >
+                              <div className="min-w-0">
+                                <div className="erp-type-table-cell font-mono font-semibold leading-tight whitespace-nowrap">
+                                  {exp.expenseNumber}
                                 </div>
-                              ) : null}
-                            </div>
-                          </td>
-                          <td
-                            data-label={t("table.branch")}
-                            className="erp-type-table-cell font-mono whitespace-nowrap"
-                          >
-                            {exp.branchCode}
-                          </td>
-                          <td
-                            data-label={t("table.category")}
-                            className="font-myanmar min-w-[120px] max-w-[200px]"
-                          >
-                            <span className="erp-cell-clamp" title={exp.categoryName}>
-                              {exp.categoryName}
-                            </span>
-                          </td>
-                          <td
-                            data-label={t("expenses.colIncurredAt")}
-                            className="erp-type-table-cell whitespace-nowrap text-[var(--text-secondary)]"
-                          >
-                            {formatDisplayDate(exp.incurredAt, locale)}
-                          </td>
-                          <td
-                            data-label={t("table.amount")}
-                            className="erp-type-table-cell text-end font-semibold whitespace-nowrap"
-                          >
-                            {formatMoneyDisplay(exp.amount, currencyScale, currency)}
-                          </td>
-                          <td data-label={t("table.status")}>
-                            <StatusBadge status={exp.status} label={localizeStatus(exp.status)} />
-                          </td>
-                          <td data-label={t("common.receipt")} className="whitespace-nowrap">
-                            {exp.attachmentId ? (
-                              <StatusBadge status="ACTIVE" label={t("common.attached")} />
-                            ) : exp.status === "POSTED" ? (
-                              <StatusBadge status="PENDING" label={t("common.missing")} />
-                            ) : (
-                              <span className="erp-type-caption">—</span>
-                            )}
-                          </td>
-                          <RowChevronCell
-                            label={`${t("actions.viewDetails")}: ${exp.expenseNumber}`}
-                            dataLabel={t("actions.viewDetails")}
-                            onOpen={() => setSelectedExpenseId(exp.id)}
-                          />
-                        </tr>
-                      ))}
+                                {exp.description ? (
+                                  <div
+                                    className="font-myanmar erp-cell-clamp erp-type-caption text-[var(--text-secondary)]"
+                                    title={exp.description}
+                                  >
+                                    {exp.description}
+                                  </div>
+                                ) : null}
+                              </div>
+                            </td>
+                            <td
+                              data-label={t("table.branch")}
+                              className="erp-type-table-cell font-mono whitespace-nowrap"
+                            >
+                              {exp.branchCode}
+                            </td>
+                            <td
+                              data-label={t("table.category")}
+                              className="font-myanmar min-w-[120px] max-w-[200px]"
+                            >
+                              <span className="erp-cell-clamp" title={exp.categoryName}>
+                                {exp.categoryName}
+                              </span>
+                            </td>
+                            <td
+                              data-label={t("expenses.colIncurredAt")}
+                              className="erp-type-table-cell whitespace-nowrap text-[var(--text-secondary)]"
+                            >
+                              {formatDisplayDate(exp.incurredAt, locale)}
+                            </td>
+                            <td
+                              data-label={t("table.amount")}
+                              className="erp-type-table-cell text-end font-semibold whitespace-nowrap"
+                            >
+                              {formatMoneyDisplay(exp.amount, currencyScale, currency)}
+                            </td>
+                            <td data-label={t("table.status")}>
+                              <StatusBadge status={exp.status} />
+                            </td>
+                            <td data-label={t("common.receipt")} className="whitespace-nowrap">
+                              {exp.attachmentId ? (
+                                <StatusBadge status="ACTIVE" label={t("common.attached")} />
+                              ) : exp.status === "POSTED" ? (
+                                <StatusBadge status="PENDING" label={t("common.missing")} />
+                              ) : (
+                                <span className="erp-type-caption">—</span>
+                              )}
+                            </td>
+                            <RowChevronCell
+                              label={`${t("actions.viewDetails")}: ${exp.expenseNumber}`}
+                              dataLabel={t("actions.viewDetails")}
+                              href={detailHref}
+                            />
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </ResponsiveTableWrapper>
@@ -1018,13 +823,6 @@ export default function AdminExpensesPage() {
                                 status={
                                   cat.archivedAt ? "ARCHIVED" : cat.isActive ? "ACTIVE" : "INACTIVE"
                                 }
-                                label={
-                                  cat.archivedAt
-                                    ? t("common.archived")
-                                    : cat.isActive
-                                      ? t("status.ACTIVE")
-                                      : t("status.INACTIVE")
-                                }
                               />
                             </td>
                             <td
@@ -1053,285 +851,8 @@ export default function AdminExpensesPage() {
         )}
       </Card>
 
-      {/* Record Expense Slide-Over Drawer */}
-      <SlideOverDrawer
-        open={recordDrawerOpen}
-        onClose={() => setRecordDrawerOpen(false)}
-        title={t("expenses.recordDrawerTitle")}
-        description={t("expenses.recordDrawerDesc")}
-        testId="expenses-record-drawer"
-        size="lg"
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setRecordDrawerOpen(false)}>
-              {t("common.cancel")}
-            </Button>
-            <Button
-              type="submit"
-              form="expenses-record-form"
-              disabled={createExpenseMutation.isPending}
-            >
-              {createExpenseMutation.isPending
-                ? t("actions.recording")
-                : t("actions.recordExpense")}
-            </Button>
-          </div>
-        }
-      >
-        <form
-          id="expenses-record-form"
-          onSubmit={handleCreateExpenseSubmit}
-          className="grid gap-3 sm:grid-cols-2"
-        >
-          {feedbackError ? (
-            <Alert variant="destructive" className="sm:col-span-2">
-              <AlertTitle>{t("expenses.errorAlertTitle")}</AlertTitle>
-              <AlertDescription>{feedbackError}</AlertDescription>
-            </Alert>
-          ) : null}
-          {showBranchSelector ? (
-            <div className="min-w-0 space-y-1.5">
-              <Label htmlFor="exp-branch">{t("table.branch")}</Label>
-              <Select
-                id="exp-branch"
-                value={effectiveBranchId}
-                onChange={(event) => setBranchId(event.target.value)}
-                required
-              >
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.code} — {b.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          ) : null}
-
-          <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="exp-category">{t("expenses.expenseCategoryLabel")}</Label>
-            <Select
-              id="exp-category"
-              name="categoryId"
-              required
-              value={effectiveCategoryId}
-              onChange={(event) => setCategoryId(event.target.value)}
-            >
-              {activeCategories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {formatBilingualName(c.name, c.nameSecondary).combined}
-                </option>
-              ))}
-            </Select>
-            {activeCategories.length === 0 ? (
-              <p className="erp-type-helper-text text-[var(--status-warning-fg)]">
-                {t("expenses.noActiveCategoryHint")}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="exp-payment-method">{t("table.method")}</Label>
-            <Select
-              id="exp-payment-method"
-              name="paymentMethod"
-              value={paymentMethod}
-              onChange={(event) => setPaymentMethod(event.target.value as ExpensePayMethod)}
-            >
-              <option value="CASH">{localizeStatus("CASH")}</option>
-              <option value="MMQR">{localizeStatus("MMQR")}</option>
-              <option value="KPAY">{localizeStatus("KPAY")}</option>
-              <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
-              <option value="OTHER">{localizeStatus("OTHER")}</option>
-            </Select>
-            {paymentMethod === "CASH" ? (
-              <p className="erp-type-helper-text">{t("expenses.cashDrawerDeductHint")}</p>
-            ) : null}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="exp-amount">{t("expenses.amountLabel", { currency })}</Label>
-            <Input
-              id="exp-amount"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              placeholder={t("expenses.amountPlaceholder")}
-              className="tabular-nums"
-              required
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="exp-incurred-at">{t("expenses.incurredAtLabel")}</Label>
-            <Input
-              id="exp-incurred-at"
-              type="datetime-local"
-              value={incurredAt}
-              onChange={(event) => setIncurredAt(event.target.value)}
-              required
-            />
-          </div>
-
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="exp-description">{t("common.descriptionOptional")}</Label>
-            <Input
-              id="exp-description"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              placeholder={t("expenses.descriptionPlaceholder")}
-            />
-          </div>
-
-          <div className="erp-surface-subtle space-y-2 rounded-[var(--radius-md)] p-3 sm:col-span-2">
-            <Label htmlFor="exp-receipt-file">{t("expenses.receiptFileOptionalLabel")}</Label>
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                id="exp-receipt-file"
-                type="file"
-                accept="image/*,application/pdf"
-                onChange={(event) => setReceiptFile(event.target.files?.[0] ?? null)}
-                className="flex-1"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!receiptFile || uploadNewReceiptMutation.isPending}
-                onClick={() => {
-                  if (receiptFile) {
-                    uploadNewReceiptMutation.mutate(receiptFile);
-                  }
-                }}
-              >
-                {uploadNewReceiptMutation.isPending
-                  ? t("actions.verifying")
-                  : t("actions.uploadVerifyReceipt")}
-              </Button>
-            </div>
-            {verifiedAttachment ? (
-              <p className="erp-type-helper-text font-medium text-[var(--status-success-fg)]">
-                {t("expenses.verifiedReceiptToast", { filename: verifiedAttachment.filename })}
-              </p>
-            ) : null}
-          </div>
-        </form>
-      </SlideOverDrawer>
-
-      {/* Expense Detail Slide-Over Drawer */}
-      <SlideOverDrawer
-        open={Boolean(selectedExpense)}
-        onClose={() => setSelectedExpenseId(null)}
-        title={selectedExpense?.expenseNumber ?? t("common.recordDetails")}
-        description={selectedExpense?.categoryName}
-        testId="expense-detail-drawer"
-      >
-        {selectedExpense ? (
-          <div className="space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <StatusBadge
-                status={selectedExpense.status}
-                label={localizeStatus(selectedExpense.status)}
-              />
-              <span className="erp-type-financial-amount">
-                {formatMoneyDisplay(selectedExpense.amount, currencyScale, currency)}
-              </span>
-            </div>
-
-            <DetailSummaryGrid>
-              <DetailField
-                label={t("expenses.colExpenseNumber")}
-                value={selectedExpense.expenseNumber}
-                mono
-              />
-              <DetailField label={t("table.branch")} value={selectedExpense.branchCode} mono />
-              <DetailField label={t("table.category")} value={selectedExpense.categoryName} />
-              <DetailField
-                label={t("table.method")}
-                value={localizeStatus(selectedExpense.paymentMethod ?? "CASH")}
-              />
-              <DetailField
-                label={t("expenses.colIncurredAt")}
-                value={formatDisplayDateTime(selectedExpense.incurredAt, locale)}
-              />
-              <DetailField
-                label={t("common.receipt")}
-                value={
-                  selectedExpense.attachmentId
-                    ? (selectedExpense.attachmentFilename ?? t("common.attached"))
-                    : t("common.missing")
-                }
-              />
-              <DetailField
-                label={t("common.descriptionOptional")}
-                value={selectedExpense.description || "—"}
-                fullWidth
-              />
-              {selectedExpense.voidReason ? (
-                <DetailField
-                  label={t("expenses.voidReasonLabel")}
-                  value={
-                    <span className="font-medium text-[var(--status-danger-fg)]">
-                      {selectedExpense.voidReason}
-                    </span>
-                  }
-                  fullWidth
-                />
-              ) : null}
-            </DetailSummaryGrid>
-
-            {selectedExpense.attachmentId ||
-            (canWriteExpenses && selectedExpense.status === "POSTED") ? (
-              <DetailActionSection title={t("table.actions")}>
-                {selectedExpense.attachmentId ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      if (selectedExpense.attachmentId) {
-                        void handleDownloadReceipt(selectedExpense.attachmentId);
-                      }
-                    }}
-                  >
-                    {t("expenses.downloadReceiptButton", {
-                      filename:
-                        selectedExpense.attachmentFilename ?? t("expenses.receiptFallbackName"),
-                    })}
-                  </Button>
-                ) : canWriteExpenses && selectedExpense.status === "POSTED" ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setAttachTarget(selectedExpense);
-                      setAttachModalFile(null);
-                    }}
-                  >
-                    {t("expenses.missingAttachReceipt")}
-                  </Button>
-                ) : null}
-
-                {canWriteExpenses && selectedExpense.status === "POSTED" ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="destructive"
-                    onClick={() => {
-                      setVoidTarget(selectedExpense);
-                      setVoidReason("");
-                    }}
-                  >
-                    {t("actions.voidAction")}
-                  </Button>
-                ) : null}
-              </DetailActionSection>
-            ) : null}
-          </div>
-        ) : null}
-      </SlideOverDrawer>
-
-      {/* Expense Category Detail & Edit Slide-Over Drawer */}
-      <SlideOverDrawer
+      {/* Expense Category Detail & Inline Edit Modal */}
+      <ModalDialog
         open={Boolean(selectedCategory)}
         onClose={() => {
           setSelectedCategoryId(null);
@@ -1343,7 +864,8 @@ export default function AdminExpensesPage() {
             : t("common.recordDetails")
         }
         description={t("expenses.tabExpenseCategories")}
-        testId="expense-category-detail-drawer"
+        testId="expense-category-detail-modal"
+        maxWidthClassName="max-w-lg"
       >
         {selectedCategory ? (
           <div className="space-y-3.5">
@@ -1366,13 +888,6 @@ export default function AdminExpensesPage() {
                         : selectedCategory.isActive
                           ? "ACTIVE"
                           : "INACTIVE"
-                    }
-                    label={
-                      selectedCategory.archivedAt
-                        ? t("common.archived")
-                        : selectedCategory.isActive
-                          ? t("status.ACTIVE")
-                          : t("status.INACTIVE")
                     }
                   />
                 }
@@ -1397,11 +912,9 @@ export default function AdminExpensesPage() {
                     }}
                   >
                     <div className="space-y-1">
-                      <Label htmlFor="edit-cat-drawer-name">
-                        {t("expenses.categoryNameLabel")}
-                      </Label>
+                      <Label htmlFor="edit-cat-modal-name">{t("expenses.categoryNameLabel")}</Label>
                       <Input
-                        id="edit-cat-drawer-name"
+                        id="edit-cat-modal-name"
                         value={editingCategoryName}
                         onChange={(event) => setEditingCategoryName(event.target.value)}
                         required
@@ -1463,101 +976,22 @@ export default function AdminExpensesPage() {
                 </DetailActionSection>
               </>
             ) : null}
+
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSelectedCategoryId(null);
+                  setEditingCategory(null);
+                }}
+              >
+                {t("common.close")}
+              </Button>
+            </div>
           </div>
         ) : null}
-      </SlideOverDrawer>
-
-      {/* Void Expense Modal */}
-      <ModalDialog
-        open={Boolean(voidTarget)}
-        onClose={() => setVoidTarget(null)}
-        title={t("expenses.voidModalTitle", {
-          expenseNumber: voidTarget?.expenseNumber ?? "",
-        })}
-        description={t("expenses.voidModalDesc")}
-      >
-        <form
-          className="space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (voidTarget) {
-              voidExpenseMutation.mutate({ id: voidTarget.id, reason: voidReason });
-            }
-          }}
-        >
-          {feedbackError ? (
-            <Alert variant="destructive">
-              <AlertTitle>{t("errors.voidFailed")}</AlertTitle>
-              <AlertDescription>{feedbackError}</AlertDescription>
-            </Alert>
-          ) : null}
-          <div className="space-y-1.5">
-            <Label htmlFor="void-reason">{t("expenses.voidReasonLabel")}</Label>
-            <Input
-              id="void-reason"
-              value={voidReason}
-              onChange={(event) => setVoidReason(event.target.value)}
-              placeholder={t("expenses.voidReasonPlaceholder")}
-              required
-              minLength={3}
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setVoidTarget(null)}>
-              {t("common.cancel")}
-            </Button>
-            <Button type="submit" variant="destructive" disabled={voidExpenseMutation.isPending}>
-              {voidExpenseMutation.isPending ? t("actions.voiding") : t("actions.confirmVoid")}
-            </Button>
-          </div>
-        </form>
-      </ModalDialog>
-
-      {/* Late Receipt Attachment Modal */}
-      <ModalDialog
-        open={Boolean(attachTarget)}
-        onClose={() => setAttachTarget(null)}
-        title={t("expenses.attachModalTitle", {
-          expenseNumber: attachTarget?.expenseNumber ?? "",
-        })}
-        description={t("expenses.attachModalDesc")}
-      >
-        <form
-          className="space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (attachTarget && attachModalFile) {
-              attachExistingMutation.mutate({ expenseId: attachTarget.id, file: attachModalFile });
-            }
-          }}
-        >
-          {feedbackError ? (
-            <Alert variant="destructive">
-              <AlertTitle>{t("expenses.attachFailedTitle")}</AlertTitle>
-              <AlertDescription>{feedbackError}</AlertDescription>
-            </Alert>
-          ) : null}
-          <div className="space-y-1.5">
-            <Label htmlFor="attach-existing-file">{t("expenses.receiptFileLabel")}</Label>
-            <Input
-              id="attach-existing-file"
-              type="file"
-              accept="image/*,application/pdf"
-              onChange={(event) => setAttachModalFile(event.target.files?.[0] ?? null)}
-              required
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setAttachTarget(null)}>
-              {t("common.cancel")}
-            </Button>
-            <Button type="submit" disabled={!attachModalFile || attachExistingMutation.isPending}>
-              {attachExistingMutation.isPending
-                ? t("expenses.attaching")
-                : t("expenses.uploadAttachButton")}
-            </Button>
-          </div>
-        </form>
       </ModalDialog>
     </div>
   );

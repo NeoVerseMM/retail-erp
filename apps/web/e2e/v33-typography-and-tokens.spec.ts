@@ -221,16 +221,47 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Typography, Dual-Script Fonts & 
       ).toBeLessThanOrEqual(headerTitleMetrics.clientHeight + 2);
 
       if (route === "/admin/inventory") {
+        // Verify full-page adjustment form h2 non-clipping in Myanmar locale
         await page.getByTestId("inventory-adjust-stock-button").click();
+        await page.waitForURL("**/admin/inventory/adjustments/new*");
+        const adjustPage = page.getByTestId("inventory-adjust-form-page");
+        await expect(adjustPage).toBeVisible();
+        const adjustHeadingClipped = await findClippedTextNodes(
+          page,
+          '[data-testid="page-header-detail-title"]',
+        );
+        expect(
+          adjustHeadingClipped,
+          `Clipped Myanmar full-page detail h2 on /admin/inventory/adjustments/new: ${JSON.stringify(adjustHeadingClipped)}`,
+        ).toEqual([]);
+        const pageH2Metrics = await page
+          .getByTestId("page-header-detail-title")
+          .first()
+          .evaluate((el) => ({
+            scrollHeight: el.scrollHeight,
+            clientHeight: el.clientHeight,
+          }));
+        expect(
+          pageH2Metrics.scrollHeight,
+          `Myanmar full-page detail h2 vertically clipped: ${pageH2Metrics.scrollHeight} vs ${pageH2Metrics.clientHeight}`,
+        ).toBeLessThanOrEqual(pageH2Metrics.clientHeight + 2);
+
+        await page.getByTestId("page-header-back-link").click();
+        await page.waitForURL(/\/admin\/inventory(?:\?.*)?$/);
+
+        // Also verify lightweight ModalDialog h2 non-clipping in Myanmar locale
+        const firstBalanceRow = page.locator("tbody tr.erp-row-clickable").first();
+        await expect(firstBalanceRow).toBeVisible({ timeout: 15_000 });
+        await firstBalanceRow.click();
         try {
-          const drawer = page.getByTestId("inventory-adjust-drawer");
-          await expect(drawer).toBeVisible();
-          const drawerHeadingClipped = await findClippedTextNodes(page, "dialog[open] h2");
+          const balanceModal = page.getByTestId("inventory-balance-detail-drawer");
+          await expect(balanceModal).toBeVisible();
+          const modalHeadingClipped = await findClippedTextNodes(page, "dialog[open] h2");
           expect(
-            drawerHeadingClipped,
-            `Clipped Myanmar dialog h2 on ${route}: ${JSON.stringify(drawerHeadingClipped)}`,
+            modalHeadingClipped,
+            `Clipped Myanmar ModalDialog h2 on ${route}: ${JSON.stringify(modalHeadingClipped)}`,
           ).toEqual([]);
-          const h2Metrics = await drawer
+          const h2Metrics = await balanceModal
             .locator("h2")
             .first()
             .evaluate((el) => ({
@@ -239,11 +270,11 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Typography, Dual-Script Fonts & 
             }));
           expect(
             h2Metrics.scrollHeight,
-            `Myanmar SlideOverDrawer h2 vertically clipped: ${h2Metrics.scrollHeight} vs ${h2Metrics.clientHeight}`,
+            `Myanmar ModalDialog h2 vertically clipped: ${h2Metrics.scrollHeight} vs ${h2Metrics.clientHeight}`,
           ).toBeLessThanOrEqual(h2Metrics.clientHeight + 2);
         } finally {
           await page.keyboard.press("Escape").catch(() => undefined);
-          await expect(page.getByTestId("inventory-adjust-drawer")).toBeHidden();
+          await expect(page.getByTestId("inventory-balance-detail-drawer")).toBeHidden();
         }
       }
     }

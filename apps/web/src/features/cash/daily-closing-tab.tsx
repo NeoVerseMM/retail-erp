@@ -13,7 +13,8 @@ import {
   RotateCcw,
   Wallet,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   DetailField,
   DetailSummaryGrid,
@@ -34,17 +35,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
-import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches, type BranchSelectorCandidate } from "@/lib/branch-helpers";
 import { formatMoneyDisplay } from "@/lib/money";
+import { appendReturnTo, buildReturnTo } from "@/lib/navigation-context";
 import { useAuth } from "@/providers/auth-provider";
 import { isPosPinSession } from "@/providers/auth-session-helpers";
 import { useToast } from "@/providers/toast-provider";
 import { getCurrentBusinessDateInTimezone } from "./cash-helpers";
-import { DailyClosingDetailDrawer } from "./daily-closing-detail-drawer";
 
 type DailyClosingStatusFilter = "" | "CONFIRMED" | "REOPENED";
 interface BranchOption extends BranchSelectorCandidate {
@@ -56,10 +56,11 @@ interface BranchOption extends BranchSelectorCandidate {
 
 interface DailyClosingTabProps {
   readonly branches: readonly BranchOption[];
-  readonly onInspectSession: (sessionId: string) => void;
 }
 
-export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabProps) {
+export function DailyClosingTab({ branches }: DailyClosingTabProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { session: authSession, hasPermission } = useAuth();
   const { t, localizeStatus } = useI18n();
@@ -75,7 +76,9 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
   const canReopen = hasPermission("cash.closing.reopen") && !isPinSession;
 
   const activeBranches = filterActiveBranches(branches);
-  const [selectedBranchId, setSelectedBranchId] = useState("");
+  const [selectedBranchId, setSelectedBranchId] = useState(
+    () => searchParams.get("dcBranchId") ?? "",
+  );
   const effectiveBranchId =
     selectedBranchId ||
     authSession?.branchId ||
@@ -83,15 +86,37 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
     activeBranches[0]?.id ||
     "";
 
-  const [businessDate, setBusinessDate] = useState(() =>
-    getCurrentBusinessDateInTimezone(tenantTimezone),
+  const [businessDate, setBusinessDate] = useState(
+    () => searchParams.get("dcDate") || getCurrentBusinessDateInTimezone(tenantTimezone),
   );
 
   // History filters
-  const [historyStatus, setHistoryStatus] = useState<DailyClosingStatusFilter>("");
-  const [historyPage, setHistoryPage] = useState(1);
+  const rawHistoryStatus = searchParams.get("dcStatus");
+  const [historyStatus, setHistoryStatus] = useState<DailyClosingStatusFilter>(() =>
+    rawHistoryStatus === "CONFIRMED" || rawHistoryStatus === "REOPENED" ? rawHistoryStatus : "",
+  );
+  const [historyPage, setHistoryPage] = useState(() => {
+    const parsed = Number.parseInt(searchParams.get("dcPage") ?? "1", 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+  });
   const [selectedCashierUserId, setSelectedCashierUserId] = useState<string | null>(null);
-  const [inspectClosingId, setInspectClosingId] = useState<string | null>(null);
+
+  const tabParams = new URLSearchParams();
+  tabParams.set("tab", "daily-closing");
+  if (selectedBranchId) tabParams.set("dcBranchId", selectedBranchId);
+  if (businessDate) tabParams.set("dcDate", businessDate);
+  if (historyStatus) tabParams.set("dcStatus", historyStatus);
+  if (historyPage > 1) tabParams.set("dcPage", String(historyPage));
+  const currentTabQuery = tabParams.toString();
+  const currentReturnTo = buildReturnTo("/admin/cash", currentTabQuery);
+  const prevQueryRef = useRef(searchParams.toString());
+
+  useEffect(() => {
+    if (prevQueryRef.current !== currentTabQuery) {
+      prevQueryRef.current = currentTabQuery;
+      router.replace(currentReturnTo, { scroll: false });
+    }
+  }, [currentReturnTo, currentTabQuery, router]);
 
   // Confirm & Reopen modals
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
@@ -318,7 +343,7 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                 className="min-h-[max(1.75rem,var(--target-size))] gap-1.5"
               >
                 <RefreshCw
-                  className={`size-3.5 ${previewQuery.isFetching ? "animate-spin" : ""}`}
+                  className={`size-3.5 ${previewQuery.isFetching ? "animate-spin motion-reduce:animate-none" : ""}`}
                   aria-hidden="true"
                 />
                 <span>{t("cash.dailyClosing.refreshButton")}</span>
@@ -858,60 +883,73 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                         </tr>
                       </thead>
                       <tbody>
-                        {preview.sessions.map((row) => (
-                          <tr
-                            key={row.id}
-                            className="erp-row-clickable"
-                            onClick={(event) => {
-                              if (!isInteractiveRowTarget(event.target)) {
-                                onInspectSession(row.id);
-                              }
-                            }}
-                          >
-                            <td
-                              data-label={t("table.sessionNumber")}
-                              data-stack-primary
-                              className="font-mono font-semibold"
+                        {preview.sessions.map((row) => {
+                          const sessionDetailHref = appendReturnTo(
+                            `/admin/cash/sessions/${row.id}`,
+                            currentReturnTo,
+                          );
+                          return (
+                            <tr
+                              key={row.id}
+                              className="erp-row-clickable"
+                              onClick={(event) => {
+                                if (!isInteractiveRowTarget(event.target)) {
+                                  router.push(sessionDetailHref);
+                                }
+                              }}
                             >
-                              {row.sessionNumber}
-                            </td>
-                            <td data-label={t("table.cashier")}>{row.cashierName}</td>
-                            <td data-label={t("table.drawer")}>{row.cashDrawerName}</td>
-                            <td data-label={t("table.status")}>
-                              <StatusBadge status={row.status} label={localizeStatus(row.status)} />
-                            </td>
-                            <td data-label={t("table.openingFloat")} className="text-end">
-                              {formatMoneyDisplay(row.openingFloat, currencyScale, currency)}
-                            </td>
-                            <td data-label={t("cash.expectedCashLabel")} className="text-end">
-                              {row.expectedClosingCash != null
-                                ? formatMoneyDisplay(
-                                    row.expectedClosingCash,
-                                    currencyScale,
-                                    currency,
-                                  )
-                                : "—"}
-                            </td>
-                            <td data-label={t("cash.actualCashLabel")} className="text-end">
-                              {row.actualClosingCash != null
-                                ? formatMoneyDisplay(row.actualClosingCash, currencyScale, currency)
-                                : "—"}
-                            </td>
-                            <td
-                              data-label={t("cash.varianceLabel")}
-                              className="text-end font-semibold"
-                            >
-                              {row.cashVariance != null
-                                ? formatMoneyDisplay(row.cashVariance, currencyScale, currency)
-                                : "—"}
-                            </td>
-                            <RowChevronCell
-                              label={`${t("actions.viewDetails")}: ${row.sessionNumber}`}
-                              onOpen={() => onInspectSession(row.id)}
-                              dataLabel={t("actions.viewDetails")}
-                            />
-                          </tr>
-                        ))}
+                              <td
+                                data-label={t("table.sessionNumber")}
+                                data-stack-primary
+                                className="font-mono font-semibold"
+                              >
+                                {row.sessionNumber}
+                              </td>
+                              <td data-label={t("table.cashier")}>{row.cashierName}</td>
+                              <td data-label={t("table.drawer")}>{row.cashDrawerName}</td>
+                              <td data-label={t("table.status")}>
+                                <StatusBadge
+                                  status={row.status}
+                                  label={localizeStatus(row.status)}
+                                />
+                              </td>
+                              <td data-label={t("table.openingFloat")} className="text-end">
+                                {formatMoneyDisplay(row.openingFloat, currencyScale, currency)}
+                              </td>
+                              <td data-label={t("cash.expectedCashLabel")} className="text-end">
+                                {row.expectedClosingCash != null
+                                  ? formatMoneyDisplay(
+                                      row.expectedClosingCash,
+                                      currencyScale,
+                                      currency,
+                                    )
+                                  : "—"}
+                              </td>
+                              <td data-label={t("cash.actualCashLabel")} className="text-end">
+                                {row.actualClosingCash != null
+                                  ? formatMoneyDisplay(
+                                      row.actualClosingCash,
+                                      currencyScale,
+                                      currency,
+                                    )
+                                  : "—"}
+                              </td>
+                              <td
+                                data-label={t("cash.varianceLabel")}
+                                className="text-end font-semibold"
+                              >
+                                {row.cashVariance != null
+                                  ? formatMoneyDisplay(row.cashVariance, currencyScale, currency)
+                                  : "—"}
+                              </td>
+                              <RowChevronCell
+                                label={`${t("actions.viewDetails")}: ${row.sessionNumber}`}
+                                href={sessionDetailHref}
+                                dataLabel={t("actions.viewDetails")}
+                              />
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </ResponsiveTableWrapper>
@@ -986,60 +1024,65 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
                       </tr>
                     </thead>
                     <tbody>
-                      {historyRows.map((row) => (
-                        <tr
-                          key={row.id}
-                          className="erp-row-clickable"
-                          data-selected={inspectClosingId === row.id ? "true" : undefined}
-                          onClick={(event) => {
-                            if (!isInteractiveRowTarget(event.target)) {
-                              setInspectClosingId(row.id);
-                            }
-                          }}
-                        >
-                          <td
-                            data-label={t("table.closingNumber")}
-                            data-stack-primary
-                            className="font-mono font-semibold"
+                      {historyRows.map((row) => {
+                        const closingDetailHref = appendReturnTo(
+                          `/admin/cash/closings/${row.id}`,
+                          currentReturnTo,
+                        );
+                        return (
+                          <tr
+                            key={row.id}
+                            className="erp-row-clickable"
+                            onClick={(event) => {
+                              if (!isInteractiveRowTarget(event.target)) {
+                                router.push(closingDetailHref);
+                              }
+                            }}
                           >
-                            {row.closingNumber}
-                          </td>
-                          <td data-label={t("table.businessDate")}>{row.businessDate}</td>
-                          <td data-label={t("table.status")}>
-                            <StatusBadge status={row.status} label={localizeStatus(row.status)} />
-                          </td>
-                          <td data-label={t("cash.dailyClosing.confirmedByLabel")}>
-                            {row.confirmedByName}
-                          </td>
-                          <td
-                            data-label={t("cash.dailyClosing.totalSalesLabel")}
-                            className="text-end"
-                          >
-                            {formatMoneyDisplay(row.totalSales, currencyScale, currency)}
-                          </td>
-                          <td data-label={t("cash.actualCashLabel")} className="text-end">
-                            {formatMoneyDisplay(row.actualClosingCash, currencyScale, currency)}
-                          </td>
-                          <td
-                            data-label={t("cash.varianceLabel")}
-                            className="text-end font-semibold"
-                          >
-                            {formatMoneyDisplay(row.cashVariance, currencyScale, currency)}
-                          </td>
-                          <td
-                            data-label={t("cash.dailyClosing.reopenCountLabel")}
-                            className="text-end"
-                          >
-                            {row.reopenCount}
-                          </td>
-                          <RowChevronCell
-                            testId={`inspect-daily-closing-${row.id}`}
-                            label={`${t("cash.dailyClosing.viewSnapshotButton")}: ${row.closingNumber}`}
-                            onOpen={() => setInspectClosingId(row.id)}
-                            dataLabel={t("cash.dailyClosing.viewSnapshotButton")}
-                          />
-                        </tr>
-                      ))}
+                            <td
+                              data-label={t("table.closingNumber")}
+                              data-stack-primary
+                              className="font-mono font-semibold"
+                            >
+                              {row.closingNumber}
+                            </td>
+                            <td data-label={t("table.businessDate")}>{row.businessDate}</td>
+                            <td data-label={t("table.status")}>
+                              <StatusBadge status={row.status} label={localizeStatus(row.status)} />
+                            </td>
+                            <td data-label={t("cash.dailyClosing.confirmedByLabel")}>
+                              {row.confirmedByName}
+                            </td>
+                            <td
+                              data-label={t("cash.dailyClosing.totalSalesLabel")}
+                              className="text-end"
+                            >
+                              {formatMoneyDisplay(row.totalSales, currencyScale, currency)}
+                            </td>
+                            <td data-label={t("cash.actualCashLabel")} className="text-end">
+                              {formatMoneyDisplay(row.actualClosingCash, currencyScale, currency)}
+                            </td>
+                            <td
+                              data-label={t("cash.varianceLabel")}
+                              className="text-end font-semibold"
+                            >
+                              {formatMoneyDisplay(row.cashVariance, currencyScale, currency)}
+                            </td>
+                            <td
+                              data-label={t("cash.dailyClosing.reopenCountLabel")}
+                              className="text-end"
+                            >
+                              {row.reopenCount}
+                            </td>
+                            <RowChevronCell
+                              testId={`inspect-daily-closing-${row.id}`}
+                              label={`${t("cash.dailyClosing.viewSnapshotButton")}: ${row.closingNumber}`}
+                              href={closingDetailHref}
+                              dataLabel={t("cash.dailyClosing.viewSnapshotButton")}
+                            />
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </ResponsiveTableWrapper>
@@ -1209,91 +1252,84 @@ export function DailyClosingTab({ branches, onInspectSession }: DailyClosingTabP
         </form>
       </ModalDialog>
 
-      <DailyClosingDetailDrawer
-        open={Boolean(inspectClosingId)}
-        closingId={inspectClosingId}
-        onClose={() => setInspectClosingId(null)}
-        onUpdated={() => invalidateDailyClosingQueries()}
-      />
-
       {(() => {
         const inspectedCashier = selectedCashierUserId
           ? (preview?.cashierSummaries.find((cs) => cs.cashierUserId === selectedCashierUserId) ??
             null)
           : null;
         return (
-          <SlideOverDrawer
+          <ModalDialog
             open={Boolean(inspectedCashier)}
             onClose={() => setSelectedCashierUserId(null)}
             title={inspectedCashier ? inspectedCashier.cashierName : t("common.recordDetails")}
             description={businessDate}
-            testId="daily-closing-cashier-detail-drawer"
-            size="md"
-            footer={
-              <div className="flex justify-end">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setSelectedCashierUserId(null)}
-                  className="min-h-[max(1.75rem,var(--target-size))]"
-                >
-                  {t("common.close")}
-                </Button>
-              </div>
-            }
+            testId="daily-closing-cashier-detail-modal"
+            maxWidthClassName="max-w-lg"
           >
             {inspectedCashier ? (
-              <DetailSummaryGrid>
-                <DetailField label={t("table.cashier")} value={inspectedCashier.cashierName} />
-                <DetailField
-                  label={t("cash.dailyClosingUi.colShifts")}
-                  value={inspectedCashier.sessionNumbers.join(", ")}
-                  mono
-                />
-                <DetailField
-                  label={t("cash.dailyClosingUi.colSales")}
-                  value={`${formatMoneyDisplay(inspectedCashier.salesTotal, currencyScale, currency)} (${inspectedCashier.salesCount})`}
-                />
-                <DetailField
-                  label={t("status.CASH")}
-                  value={formatMoneyDisplay(inspectedCashier.cashSales, currencyScale, currency)}
-                />
-                <DetailField
-                  label={t("common.mmqrKpayShort")}
-                  value={`${formatMoneyDisplay(inspectedCashier.mmqrSales, currencyScale, currency)} / ${formatMoneyDisplay(inspectedCashier.kpaySales, currencyScale, currency)}`}
-                />
-                <DetailField
-                  label={t("cash.expectedCashLabel")}
-                  value={formatMoneyDisplay(
-                    inspectedCashier.expectedClosingCash,
-                    currencyScale,
-                    currency,
-                  )}
-                />
-                <DetailField
-                  label={t("cash.actualCashLabel")}
-                  value={
-                    inspectedCashier.actualClosingCash != null
-                      ? formatMoneyDisplay(
-                          inspectedCashier.actualClosingCash,
-                          currencyScale,
-                          currency,
-                        )
-                      : "—"
-                  }
-                />
-                <DetailField
-                  label={t("cash.varianceLabel")}
-                  value={
-                    inspectedCashier.cashVariance != null
-                      ? formatMoneyDisplay(inspectedCashier.cashVariance, currencyScale, currency)
-                      : "—"
-                  }
-                />
-              </DetailSummaryGrid>
+              <div className="space-y-4">
+                <DetailSummaryGrid>
+                  <DetailField label={t("table.cashier")} value={inspectedCashier.cashierName} />
+                  <DetailField
+                    label={t("cash.dailyClosingUi.colShifts")}
+                    value={inspectedCashier.sessionNumbers.join(", ")}
+                    mono
+                  />
+                  <DetailField
+                    label={t("cash.dailyClosingUi.colSales")}
+                    value={`${formatMoneyDisplay(inspectedCashier.salesTotal, currencyScale, currency)} (${inspectedCashier.salesCount})`}
+                  />
+                  <DetailField
+                    label={t("status.CASH")}
+                    value={formatMoneyDisplay(inspectedCashier.cashSales, currencyScale, currency)}
+                  />
+                  <DetailField
+                    label={t("common.mmqrKpayShort")}
+                    value={`${formatMoneyDisplay(inspectedCashier.mmqrSales, currencyScale, currency)} / ${formatMoneyDisplay(inspectedCashier.kpaySales, currencyScale, currency)}`}
+                  />
+                  <DetailField
+                    label={t("cash.expectedCashLabel")}
+                    value={formatMoneyDisplay(
+                      inspectedCashier.expectedClosingCash,
+                      currencyScale,
+                      currency,
+                    )}
+                  />
+                  <DetailField
+                    label={t("cash.actualCashLabel")}
+                    value={
+                      inspectedCashier.actualClosingCash != null
+                        ? formatMoneyDisplay(
+                            inspectedCashier.actualClosingCash,
+                            currencyScale,
+                            currency,
+                          )
+                        : "—"
+                    }
+                  />
+                  <DetailField
+                    label={t("cash.varianceLabel")}
+                    value={
+                      inspectedCashier.cashVariance != null
+                        ? formatMoneyDisplay(inspectedCashier.cashVariance, currencyScale, currency)
+                        : "—"
+                    }
+                  />
+                </DetailSummaryGrid>
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSelectedCashierUserId(null)}
+                    className="min-h-[max(1.75rem,var(--target-size))]"
+                  >
+                    {t("common.close")}
+                  </Button>
+                </div>
+              </div>
             ) : null}
-          </SlideOverDrawer>
+          </ModalDialog>
         );
       })()}
     </>

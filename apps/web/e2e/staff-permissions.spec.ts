@@ -47,13 +47,14 @@ test("Staff & Role Permissions customization across /admin/users and /admin/sett
     // Ensure a non-owner staff member exists for access assignment verification
     if ((await staffPanel.locator("tr", { hasText: testStaffEmail }).count()) === 0) {
       await page.getByTestId("users-add-button").click();
-      const addDrawer = page.getByTestId("users-add-drawer");
-      await expect(addDrawer).toBeVisible();
-      await addDrawer.getByLabel("Work email").fill(testStaffEmail);
-      await addDrawer.getByLabel("Full name").fill(testStaffName);
-      await addDrawer.getByLabel("Initial password").fill("StaffPassword#2026!");
+      await page.waitForURL("**/admin/users/new*");
+      const addPage = page.getByTestId("users-add-page");
+      await expect(addPage).toBeVisible();
+      await addPage.getByLabel("Work email").fill(testStaffEmail);
+      await addPage.getByLabel("Full name").fill(testStaffName);
+      await addPage.getByLabel("Initial password").fill("StaffPassword#2026!");
 
-      const roleSelect = addDrawer.getByLabel("Role", { exact: true });
+      const roleSelect = addPage.getByLabel("Role", { exact: true });
       await expect(roleSelect.locator("option", { hasText: "Cashier" })).toBeAttached();
       const cashierVal = await roleSelect.evaluate((el) => {
         const select = el as HTMLSelectElement;
@@ -62,8 +63,8 @@ test("Staff & Role Permissions customization across /admin/users and /admin/sett
       expect(cashierVal).not.toBe("");
       await roleSelect.selectOption(cashierVal);
 
-      await addDrawer.getByRole("button", { name: "Add Staff Member", exact: true }).click();
-      await expect(addDrawer).not.toBeVisible();
+      await addPage.getByTestId("users-add-submit").click();
+      await page.waitForURL(/\/admin\/users(?:\?.*)?$/);
     }
 
     const staffRow = staffPanel.locator("tr", { hasText: testStaffEmail }).first();
@@ -87,32 +88,31 @@ test("Staff & Role Permissions customization across /admin/users and /admin/sett
     await expect(rolesTab).toBeFocused();
     await expect(rolesTab).toHaveAttribute("aria-selected", "true");
 
-    // 4. Verify Owner role is protected / read-only
+    // 4. Verify Owner role is protected / read-only on full-page /admin/users/roles/[id]
     const ownerRoleRow = rolesPanel.locator("tr", { hasText: "Owner" }).first();
     await expect(ownerRoleRow).toContainText("Protected");
-    await ownerRoleRow.getByRole("button", { name: /View Permissions for Owner/i }).click();
+    await ownerRoleRow.getByRole("link", { name: /View Permissions: Owner/i }).click();
+    await page.waitForURL(/\/admin\/users\/roles\/(?!new)[^/?#]+/);
 
-    const roleDrawer = page.getByTestId("role-editor-drawer");
-    await expect(roleDrawer).toBeVisible();
-    await expect(roleDrawer.getByTestId("role-editor-owner-notice")).toBeVisible();
-    await expect(roleDrawer.locator("#role-editor-max-discount")).toBeDisabled();
-    await expect(roleDrawer.getByTestId("role-editor-submit")).toHaveCount(0);
-    await roleDrawer
-      .getByRole("button", { name: /^Close/i })
-      .first()
-      .click();
-    await expect(roleDrawer).not.toBeVisible();
+    const roleEditorPage = page.getByTestId("role-editor-page");
+    await expect(roleEditorPage).toBeVisible();
+    await expect(roleEditorPage.getByTestId("role-editor-owner-notice")).toBeVisible();
+    await expect(roleEditorPage.locator("#role-editor-max-discount")).toBeDisabled();
+    await expect(roleEditorPage.getByTestId("role-editor-submit")).toHaveCount(0);
+    await roleEditorPage.getByTestId("page-header-back-link").click();
+    await page.waitForURL(/\/admin\/users(?:\?.*)?$/);
 
-    // 5. Create custom role with group toggle & discount limit
+    // 5. Create custom role with group toggle & discount limit on /admin/users/roles/new
     await page.getByTestId("roles-create-button").click();
-    await expect(roleDrawer).toBeVisible();
-    await roleDrawer.locator("#role-editor-name").fill(customRoleName);
-    await roleDrawer.locator("#role-editor-max-discount").fill("12.50");
-    await roleDrawer.locator("#role-editor-description").fill("E2E shift auditor role");
-    await roleDrawer.locator("#perm-group-finance").check();
-    await roleDrawer.locator("#perm-invoices\\.read").check();
-    await roleDrawer.getByTestId("role-editor-submit").click();
-    await expect(roleDrawer).not.toBeVisible();
+    await page.waitForURL("**/admin/users/roles/new*");
+    await expect(roleEditorPage).toBeVisible();
+    await roleEditorPage.locator("#role-editor-name").fill(customRoleName);
+    await roleEditorPage.locator("#role-editor-max-discount").fill("12.50");
+    await roleEditorPage.locator("#role-editor-description").fill("E2E shift auditor role");
+    await roleEditorPage.locator("#perm-group-finance").check();
+    await roleEditorPage.locator("#perm-invoices\\.read").check();
+    await roleEditorPage.getByTestId("role-editor-submit").click();
+    await page.waitForURL(/\/admin\/users(?:\?.*)?$/);
 
     const customRoleRow = rolesPanel.locator("tr", { hasText: customRoleName });
     await expect(customRoleRow).toBeVisible();
@@ -120,13 +120,14 @@ test("Staff & Role Permissions customization across /admin/users and /admin/sett
 
     // 6. Edit custom role & verify persistence after reload
     await customRoleRow
-      .getByRole("button", { name: new RegExp(`Edit Permissions for ${customRoleName}`, "i") })
+      .getByRole("link", { name: new RegExp(`Edit Permissions: ${customRoleName}`, "i") })
       .click();
-    await expect(roleDrawer).toBeVisible();
-    await roleDrawer.locator("#role-editor-max-discount").fill("15.00");
-    await roleDrawer.locator("#perm-branches\\.read").check();
-    await roleDrawer.getByTestId("role-editor-submit").click();
-    await expect(roleDrawer).not.toBeVisible();
+    await page.waitForURL(/\/admin\/users\/roles\/(?!new)[^/?#]+/);
+    await expect(roleEditorPage).toBeVisible();
+    await roleEditorPage.locator("#role-editor-max-discount").fill("15.00");
+    await roleEditorPage.locator("#perm-branches\\.read").check();
+    await roleEditorPage.getByTestId("role-editor-submit").click();
+    await page.waitForURL(/\/admin\/users(?:\?.*)?$/);
     await expect(customRoleRow).toContainText("15.00%");
 
     await page.goto("/admin/users?tab=roles");
@@ -161,17 +162,18 @@ test("Staff & Role Permissions customization across /admin/users and /admin/sett
 
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    // 7. Assign custom role to non-owner staff member & verify live Effective Access Preview
+    // 7. Assign custom role to non-owner staff member & verify live Effective Access Preview on /admin/users/[id]
     await staffPanel
       .locator("tr", { hasText: testStaffEmail })
       .first()
-      .getByRole("button", { name: new RegExp(`Edit Access for ${testStaffName}`, "i") })
+      .getByRole("link", { name: new RegExp(`Edit Access: ${testStaffName}`, "i") })
       .click();
+    await page.waitForURL(/\/admin\/users\/(?!new|roles)[^/?#]+/);
 
-    const accessDrawer = page.getByTestId("staff-access-drawer");
-    await expect(accessDrawer).toBeVisible();
+    const accessPage = page.getByTestId("staff-access-page");
+    await expect(accessPage).toBeVisible();
 
-    const accessRoleSelect = accessDrawer.locator("#staff-access-role-0");
+    const accessRoleSelect = accessPage.locator("#staff-access-role-0");
     await expect(accessRoleSelect.locator("option", { hasText: customRoleName })).toBeAttached();
     const customRoleVal = await accessRoleSelect.evaluate((el, targetName) => {
       const select = el as HTMLSelectElement;
@@ -180,15 +182,17 @@ test("Staff & Role Permissions customization across /admin/users and /admin/sett
     expect(customRoleVal).not.toBe("");
     await accessRoleSelect.selectOption(customRoleVal);
 
-    await expect(accessDrawer.getByTestId("staff-effective-access-preview")).toContainText(
+    await expect(accessPage.getByTestId("staff-effective-access-preview")).toContainText(
       "Max 15.00%",
     );
-    await expect(accessDrawer.getByTestId("staff-effective-access-preview")).toContainText(
+    await expect(accessPage.getByTestId("staff-effective-access-preview")).toContainText(
       "reports.read",
     );
 
-    await accessDrawer.getByTestId("staff-access-submit").click();
-    await expect(accessDrawer).not.toBeVisible();
+    await accessPage.getByTestId("staff-access-submit").click();
+    await expect(page.getByText(/Updated access/i).first()).toBeVisible();
+    await accessPage.getByTestId("page-header-back-link").click();
+    await page.waitForURL(/\/admin\/users(?:\?.*)?$/);
     await expect(staffPanel.locator("tr", { hasText: testStaffEmail }).first()).toContainText(
       customRoleName,
     );
@@ -196,10 +200,9 @@ test("Staff & Role Permissions customization across /admin/users and /admin/sett
     // 8. Attempting to delete an assigned role is blocked (ROLE_IN_USE)
     await page.getByTestId("tab-roles-permissions").click();
     await rolesPanel.locator("tr", { hasText: customRoleName }).click();
-    await expect(roleDrawer).toBeVisible();
-    await roleDrawer
-      .getByRole("button", { name: new RegExp(`Delete ${customRoleName}`, "i") })
-      .click();
+    await page.waitForURL(/\/admin\/users\/roles\/(?!new)[^/?#]+/);
+    await expect(roleEditorPage).toBeVisible();
+    await roleEditorPage.getByTestId("role-detail-delete-button").click();
 
     const deleteDialog = page.getByTestId("role-delete-dialog");
     await expect(deleteDialog).toBeVisible();
@@ -207,38 +210,43 @@ test("Staff & Role Permissions customization across /admin/users and /admin/sett
     await expect(deleteDialog.getByRole("alert")).toContainText(/assigned/i);
     await deleteDialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(deleteDialog).not.toBeVisible();
+    await roleEditorPage.getByTestId("page-header-back-link").click();
+    await page.waitForURL(/\/admin\/users(?:\?.*)?$/);
 
     // 9. Reassign staff member back to Cashier, then delete the custom role cleanly
     await page.getByTestId("tab-staff-members").click();
     await staffPanel
       .locator("tr", { hasText: testStaffEmail })
       .first()
-      .getByRole("button", { name: new RegExp(`Edit Access for ${testStaffName}`, "i") })
+      .getByRole("link", { name: new RegExp(`Edit Access: ${testStaffName}`, "i") })
       .click();
-    await expect(accessDrawer).toBeVisible();
+    await page.waitForURL(/\/admin\/users\/(?!new|roles)[^/?#]+/);
+    await expect(accessPage).toBeVisible();
 
-    const cashierSelect = accessDrawer.locator("#staff-access-role-0");
+    const cashierSelect = accessPage.locator("#staff-access-role-0");
     await expect(cashierSelect.locator("option", { hasText: "Cashier" })).toBeAttached();
     const cashierRoleVal = await cashierSelect.evaluate((el) => {
       const select = el as HTMLSelectElement;
       return Array.from(select.options).find((o) => o.text.startsWith("Cashier"))?.value ?? "";
     });
-    await accessDrawer.locator("#staff-access-role-0").selectOption(cashierRoleVal);
-    await accessDrawer.getByTestId("staff-access-submit").click();
-    await expect(accessDrawer).not.toBeVisible();
+    await accessPage.locator("#staff-access-role-0").selectOption(cashierRoleVal);
+    await accessPage.getByTestId("staff-access-submit").click();
+    await expect(page.getByText(/Updated access/i).first()).toBeVisible();
+    await accessPage.getByTestId("page-header-back-link").click();
+    await page.waitForURL(/\/admin\/users(?:\?.*)?$/);
 
     await page.getByTestId("tab-roles-permissions").click();
     await rolesPanel.locator("tr", { hasText: customRoleName }).click();
-    await expect(roleDrawer).toBeVisible();
-    await roleDrawer
-      .getByRole("button", { name: new RegExp(`Delete ${customRoleName}`, "i") })
-      .click();
+    await page.waitForURL(/\/admin\/users\/roles\/(?!new)[^/?#]+/);
+    await expect(roleEditorPage).toBeVisible();
+    await roleEditorPage.getByTestId("role-detail-delete-button").click();
     await expect(deleteDialog).toBeVisible();
     await deleteDialog.getByTestId("role-delete-confirm").click();
     await expect(deleteDialog).not.toBeVisible();
+    await page.waitForURL(/\/admin\/users(?:\?.*)?$/);
     await expect(rolesPanel.locator("tr", { hasText: customRoleName })).toHaveCount(0);
 
-    // 10. Verify /admin/settings#settings-roles exposes Edit Permissions & Manage link
+    // 10. Verify /admin/settings#settings-roles exposes full-page role links & Manage link
     await page.goto("/admin/settings");
     const rolesCard = page.locator("#settings-roles");
     await expect(rolesCard).toBeVisible();
@@ -246,8 +254,11 @@ test("Staff & Role Permissions customization across /admin/users and /admin/sett
       rolesCard.getByRole("link", { name: "Manage in Staff & Permissions" }),
     ).toBeVisible();
     await expect(rolesCard.getByTestId("settings-create-role-button")).toBeVisible();
-    await rolesCard.getByRole("button", { name: /Edit Permissions for Cashier/i }).click();
-    await expect(page.getByTestId("role-editor-drawer")).toBeVisible();
+    await rolesCard.getByRole("link", { name: /Edit Permissions for Cashier/i }).click();
+    await page.waitForURL(/\/admin\/users\/roles\/(?!new)[^/?#]+\?returnTo=%2Fadmin%2Fsettings/);
+    await expect(page.getByTestId("role-editor-page")).toBeVisible();
+    await page.getByTestId("page-header-back-link").click();
+    await page.waitForURL(/\/admin\/settings$/);
   } finally {
     // Idempotent cleanup if an assertion aborted before step 9
     try {

@@ -195,6 +195,7 @@ class PortalShellScreen extends ConsumerWidget {
               child: MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.3,
                 child: NavigationBar(
+                  animationDuration: AppMotion.duration(context, AppMotion.normal),
                   selectedIndex: navigationShell.currentIndex,
                   onDestinationSelected: (index) {
                     navigationShell.goBranch(

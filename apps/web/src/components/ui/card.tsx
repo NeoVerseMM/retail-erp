@@ -5,12 +5,13 @@ type CardVariant = "surface" | "metric" | "worklist" | "form" | "inspector" | "w
 
 interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly variant?: CardVariant;
+  /** Enables calm hover surface/border transition for clickable cards; static cards stay un-animated. */
+  readonly interactive?: boolean;
 }
 
 const cardVariantClasses: Record<CardVariant, string> = {
   surface: "erp-surface-card rounded-[var(--radius-card)] text-[var(--text-primary)]",
-  metric:
-    "erp-surface-card rounded-[var(--radius-card)] text-[var(--text-primary)] transition-colors",
+  metric: "erp-surface-card rounded-[var(--radius-card)] text-[var(--text-primary)]",
   worklist:
     "erp-surface-card overflow-hidden rounded-[var(--radius-card)] text-[var(--text-primary)]",
   form: "erp-surface-card rounded-[var(--radius-card)] text-[var(--text-primary)]",
@@ -20,11 +21,18 @@ const cardVariantClasses: Record<CardVariant, string> = {
 };
 
 /** Semantic ERP surfaces distinguish worklists, KPI summaries, forms, and warnings cleanly. */
-export function Card({ className, variant = "surface", ...props }: CardProps) {
+export function Card({ className, variant = "surface", interactive = false, ...props }: CardProps) {
   return (
     <div
-      className={cn("min-w-0", cardVariantClasses[variant], className)}
+      className={cn(
+        "min-w-0",
+        cardVariantClasses[variant],
+        interactive &&
+          "erp-card-interactive hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-elevated)]",
+        className,
+      )}
       data-variant={variant}
+      data-interactive={interactive ? "true" : undefined}
       {...props}
     />
   );

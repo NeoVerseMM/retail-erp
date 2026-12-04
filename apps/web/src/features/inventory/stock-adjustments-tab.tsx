@@ -1,14 +1,11 @@
 "use client";
 
-import type { components } from "@retail-erp/api-client";
 import { compareDecimal } from "@retail-erp/shared-utils";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, X } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
-  DetailActionSection,
-  DetailField,
-  DetailSummaryGrid,
   EmptyState,
   isInteractiveRowTarget,
   QuantityDisplay,
@@ -19,19 +16,12 @@ import {
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { ModalDialog } from "@/components/ui/modal-dialog";
-import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import type { TranslateFn } from "@/i18n/types";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDateTime } from "@/lib/date-format";
-import { PayloadIdempotencyTracker } from "@/lib/idempotency";
-import { formatMoneyDisplay } from "@/lib/money";
-import { useToast } from "@/providers/toast-provider";
+import { appendReturnTo } from "@/lib/navigation-context";
 
-type AdjustmentRow = components["schemas"]["StockAdjustmentItemDto"];
 type StatusFilter = "" | "PENDING_APPROVAL" | "APPROVED" | "REJECTED";
 
 function getStatusFilters(
@@ -47,30 +37,20 @@ function getStatusFilters(
 
 export interface StockAdjustmentsTabProps {
   readonly branchFilter: string;
-  readonly canApprove: boolean;
+  readonly returnTo: string;
   readonly quantityScale: number;
-  readonly currencyScale: number;
-  readonly currency: string;
 }
 
 export function StockAdjustmentsTab({
   branchFilter,
-  canApprove,
+  returnTo,
   quantityScale,
-  currencyScale,
-  currency,
 }: StockAdjustmentsTabProps) {
-  const queryClient = useQueryClient();
-  const { locale, t, localizeStatus, formatBilingualName } = useI18n();
-  const { pushToast } = useToast();
+  const router = useRouter();
+  const { locale, t, formatBilingualName } = useI18n();
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("");
   const [page, setPage] = useState(1);
-  const [selectedAdjustmentId, setSelectedAdjustmentId] = useState<string | null>(null);
-  const [rejectTarget, setRejectTarget] = useState<AdjustmentRow | null>(null);
-  const [rejectReason, setRejectReason] = useState("");
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [idempotency] = useState(() => new PayloadIdempotencyTracker());
 
   const adjustmentsQuery = useQuery({
     queryKey: ["stock-adjustments", branchFilter, statusFilter, page],
@@ -93,94 +73,9 @@ export function StockAdjustmentsTab({
     },
   });
 
-  function invalidateAdjustmentQueries(): void {
-    void queryClient.invalidateQueries({ queryKey: ["stock-adjustments"] });
-    void queryClient.invalidateQueries({ queryKey: ["stock-adjustments-pending-count"] });
-    void queryClient.invalidateQueries({ queryKey: ["inventory-balances"] });
-    void queryClient.invalidateQueries({ queryKey: ["inventory-movements"] });
-    void queryClient.invalidateQueries({ queryKey: ["products"] });
-  }
-
-  const approveMutation = useMutation({
-    mutationFn: async (adjustmentId: string) => {
-      const { data, error } = await apiClient.POST("/api/v1/stock-adjustments/{id}/approve", {
-        params: {
-          path: { id: adjustmentId },
-          header: {
-            "Idempotency-Key": idempotency.getKey("approve-adjustment", { adjustmentId }),
-          },
-        },
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("inventory.adjustmentsTab.approveError")));
-      }
-      return data;
-    },
-    onSuccess: (approved) => {
-      idempotency.clear("approve-adjustment");
-      setActionError(null);
-      pushToast({
-        title: t("inventory.adjustmentsTab.approvedToast", {
-          number: approved.adjustmentNumber,
-          sku: approved.sku,
-        }),
-        variant: "success",
-      });
-      invalidateAdjustmentQueries();
-    },
-    onError: (err) => {
-      setActionError(err instanceof Error ? err.message : t("errors.approvalFailed"));
-    },
-  });
-
-  const [rejectError, setRejectError] = useState<string | null>(null);
-  const rejectMutation = useMutation({
-    mutationFn: async (input: { readonly id: string; readonly reason: string }) => {
-      const { data, error } = await apiClient.POST("/api/v1/stock-adjustments/{id}/reject", {
-        params: { path: { id: input.id } },
-        body: { reason: input.reason },
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("inventory.adjustmentsTab.rejectError")));
-      }
-      return data;
-    },
-    onSuccess: (rejected) => {
-      setActionError(null);
-      setRejectTarget(null);
-      setRejectReason("");
-      pushToast({
-        title: t("inventory.adjustmentsTab.rejectedToast", { number: rejected.adjustmentNumber }),
-        variant: "info",
-      });
-      invalidateAdjustmentQueries();
-    },
-    onError: (err) => {
-      setRejectError(
-        err instanceof Error ? err.message : t("inventory.adjustmentsTab.rejectionFailedFallback"),
-      );
-    },
-  });
-
-  function handleRejectSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    if (!rejectTarget) {
-      return;
-    }
-    if (!rejectReason.trim()) {
-      setRejectError(t("inventory.adjustmentsTab.rejectReasonRequired"));
-      return;
-    }
-    setRejectError(null);
-    rejectMutation.mutate({ id: rejectTarget.id, reason: rejectReason.trim() });
-  }
-
   const rows = adjustmentsQuery.data?.data ?? [];
   const meta = adjustmentsQuery.data?.meta;
   const statusFilters = getStatusFilters(t);
-  const inspectedAdjustment = selectedAdjustmentId
-    ? (rows.find((row) => row.id === selectedAdjustmentId) ?? null)
-    : null;
 
   return (
     <div>
@@ -205,15 +100,6 @@ export function StockAdjustmentsTab({
           {t("inventory.adjustmentsTab.recordsCount", { count: meta?.totalItems ?? rows.length })}
         </p>
       </div>
-
-      {actionError ? (
-        <div className="px-4 pt-3">
-          <Alert variant="destructive">
-            <AlertTitle>{t("inventory.adjustmentsTab.actionFailedTitle")}</AlertTitle>
-            <AlertDescription>{actionError}</AlertDescription>
-          </Alert>
-        </div>
-      ) : null}
 
       {adjustmentsQuery.isLoading ? (
         <div className="p-4">
@@ -269,15 +155,18 @@ export function StockAdjustmentsTab({
                       return 0;
                     }
                   })();
+                  const detailHref = appendReturnTo(
+                    `/admin/inventory/adjustments/${encodeURIComponent(adj.id)}?branchId=${encodeURIComponent(adj.branchId)}&productId=${encodeURIComponent(adj.productId)}&status=${encodeURIComponent(adj.status)}`,
+                    returnTo,
+                  );
 
                   return (
                     <tr
                       key={adj.id}
                       className="erp-row-clickable"
-                      data-selected={selectedAdjustmentId === adj.id ? "true" : undefined}
                       onClick={(event) => {
                         if (!isInteractiveRowTarget(event.target)) {
-                          setSelectedAdjustmentId(adj.id);
+                          router.push(detailHref);
                         }
                       }}
                     >
@@ -286,9 +175,12 @@ export function StockAdjustmentsTab({
                         className="whitespace-nowrap"
                       >
                         <div className="min-w-0">
-                          <div className="erp-type-table-cell font-mono font-semibold text-[var(--text-primary)]">
+                          <Link
+                            href={detailHref}
+                            className="erp-type-table-cell font-mono font-semibold text-[var(--text-primary)] hover:text-[var(--accent-interactive)] hover:underline"
+                          >
                             {adj.adjustmentNumber}
-                          </div>
+                          </Link>
                           <div className="erp-type-caption text-[var(--text-muted)] tabular-nums">
                             {formatDisplayDateTime(adj.createdAt, locale)}
                           </div>
@@ -306,10 +198,13 @@ export function StockAdjustmentsTab({
                         className="min-w-[170px] max-w-[260px]"
                       >
                         <div className="min-w-0">
-                          <p className="erp-cell-clamp font-medium text-[var(--text-primary)]">
+                          <Link
+                            href={detailHref}
+                            className="erp-cell-clamp block font-medium text-[var(--text-primary)] hover:text-[var(--accent-interactive)] hover:underline"
+                          >
                             <span className="erp-type-table-cell font-mono">{adj.sku}</span> —{" "}
                             {bilingual.primary}
-                          </p>
+                          </Link>
                           {bilingual.secondary ? (
                             <p className="erp-type-caption erp-cell-clamp font-myanmar text-[var(--text-muted)]">
                               {bilingual.secondary}
@@ -318,10 +213,7 @@ export function StockAdjustmentsTab({
                         </div>
                       </td>
                       <td data-label={t("table.reason")}>
-                        <StatusBadge
-                          status={adj.reasonCode}
-                          label={localizeStatus(adj.reasonCode)}
-                        />
+                        <StatusBadge status={adj.reasonCode} />
                       </td>
                       <td
                         data-label={t("table.delta")}
@@ -340,7 +232,7 @@ export function StockAdjustmentsTab({
                         />
                       </td>
                       <td data-label={t("table.status")}>
-                        <StatusBadge status={adj.status} label={localizeStatus(adj.status)} />
+                        <StatusBadge status={adj.status} />
                       </td>
                       <td
                         data-label={t("inventory.adjustmentsTab.submittedByHeader")}
@@ -351,8 +243,9 @@ export function StockAdjustmentsTab({
                         </span>
                       </td>
                       <RowChevronCell
+                        href={detailHref}
+                        testId={`open-stock-adjustment-${adj.adjustmentNumber}`}
                         label={`${t("actions.viewDetails")}: ${adj.adjustmentNumber}`}
-                        onOpen={() => setSelectedAdjustmentId(adj.id)}
                         dataLabel={t("actions.viewDetails")}
                       />
                     </tr>
@@ -395,244 +288,6 @@ export function StockAdjustmentsTab({
           ) : null}
         </>
       )}
-
-      <SlideOverDrawer
-        open={Boolean(inspectedAdjustment)}
-        onClose={() => setSelectedAdjustmentId(null)}
-        title={
-          inspectedAdjustment ? inspectedAdjustment.adjustmentNumber : t("common.recordDetails")
-        }
-        description={
-          inspectedAdjustment
-            ? formatDisplayDateTime(inspectedAdjustment.createdAt, locale)
-            : undefined
-        }
-        testId="stock-adjustment-detail-drawer"
-        size="md"
-        footer={
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setSelectedAdjustmentId(null)}
-            >
-              {t("common.close")}
-            </Button>
-          </div>
-        }
-      >
-        {inspectedAdjustment ? (
-          <div className="space-y-4">
-            <DetailSummaryGrid>
-              <DetailField
-                label={t("inventory.adjustmentsTab.numberHeader")}
-                value={inspectedAdjustment.adjustmentNumber}
-                mono
-              />
-              <DetailField label={t("table.branch")} value={inspectedAdjustment.branchCode} mono />
-              <DetailField
-                label={t("table.name")}
-                fullWidth
-                value={
-                  <div className="space-y-0.5">
-                    <p className="font-medium text-[var(--text-primary)]">
-                      <span className="erp-type-table-cell font-mono">
-                        {inspectedAdjustment.sku}
-                      </span>{" "}
-                      —{" "}
-                      {
-                        formatBilingualName(
-                          inspectedAdjustment.productName,
-                          inspectedAdjustment.productNameSecondary,
-                        ).primary
-                      }
-                    </p>
-                    {formatBilingualName(
-                      inspectedAdjustment.productName,
-                      inspectedAdjustment.productNameSecondary,
-                    ).secondary ? (
-                      <p className="erp-type-caption font-myanmar text-[var(--text-muted)]">
-                        {
-                          formatBilingualName(
-                            inspectedAdjustment.productName,
-                            inspectedAdjustment.productNameSecondary,
-                          ).secondary
-                        }
-                      </p>
-                    ) : null}
-                  </div>
-                }
-              />
-              <DetailField
-                label={t("table.reason")}
-                value={
-                  <StatusBadge
-                    status={inspectedAdjustment.reasonCode}
-                    label={localizeStatus(inspectedAdjustment.reasonCode)}
-                  />
-                }
-              />
-              <DetailField
-                label={t("table.status")}
-                value={
-                  <StatusBadge
-                    status={inspectedAdjustment.status}
-                    label={localizeStatus(inspectedAdjustment.status)}
-                  />
-                }
-              />
-              <DetailField
-                label={t("table.delta")}
-                value={
-                  <div>
-                    <QuantityDisplay
-                      value={inspectedAdjustment.quantityDelta}
-                      scale={quantityScale}
-                      showPositiveSign
-                    />
-                    {inspectedAdjustment.enteredQuantity && inspectedAdjustment.unitCode ? (
-                      <div className="erp-type-caption text-[var(--text-muted)] tabular-nums">
-                        ({inspectedAdjustment.enteredQuantity} {inspectedAdjustment.unitCode})
-                      </div>
-                    ) : null}
-                  </div>
-                }
-              />
-              <DetailField
-                label={t("table.unitCost")}
-                value={
-                  inspectedAdjustment.unitCost
-                    ? formatMoneyDisplay(inspectedAdjustment.unitCost, currencyScale, currency)
-                    : "—"
-                }
-              />
-              <DetailField
-                label={t("inventory.adjustmentsTab.submittedByHeader")}
-                fullWidth
-                value={
-                  <div className="space-y-0.5">
-                    <div>
-                      {t("inventory.adjustmentsTab.byStaff", {
-                        name:
-                          inspectedAdjustment.createdByName ?? t("inventory.common.staffFallback"),
-                      })}
-                    </div>
-                    {inspectedAdjustment.approvedByName ? (
-                      <div className="erp-type-caption text-[var(--status-success-fg)]">
-                        {t("inventory.adjustmentsTab.approvedBy", {
-                          name: inspectedAdjustment.approvedByName,
-                        })}
-                      </div>
-                    ) : null}
-                    {inspectedAdjustment.rejectedByName ? (
-                      <div className="erp-type-caption text-[var(--status-danger-fg)]">
-                        {t("inventory.adjustmentsTab.rejectedBy", {
-                          name: inspectedAdjustment.rejectedByName,
-                        })}
-                      </div>
-                    ) : null}
-                  </div>
-                }
-              />
-              {inspectedAdjustment.notes ? (
-                <DetailField
-                  label={t("common.notesOptional")}
-                  fullWidth
-                  value={inspectedAdjustment.notes}
-                />
-              ) : null}
-              {inspectedAdjustment.rejectionReason ? (
-                <DetailField
-                  label={t("inventory.adjustmentsTab.rejectReasonLabel")}
-                  fullWidth
-                  value={
-                    <span className="text-[var(--status-danger-fg)]">
-                      {inspectedAdjustment.rejectionReason}
-                    </span>
-                  }
-                />
-              ) : null}
-            </DetailSummaryGrid>
-
-            {canApprove && inspectedAdjustment.status === "PENDING_APPROVAL" ? (
-              <DetailActionSection title={t("table.actions")}>
-                <Button
-                  type="button"
-                  size="sm"
-                  data-testid={`approve-adj-${inspectedAdjustment.adjustmentNumber}`}
-                  disabled={approveMutation.isPending}
-                  onClick={() => approveMutation.mutate(inspectedAdjustment.id)}
-                  className="gap-1"
-                >
-                  <Check className="size-3.5" aria-hidden="true" />
-                  <span>{t("inventoryOps.adjustApprove")}</span>
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  data-testid={`reject-adj-${inspectedAdjustment.adjustmentNumber}`}
-                  disabled={rejectMutation.isPending}
-                  onClick={() => {
-                    setActionError(null);
-                    setRejectTarget(inspectedAdjustment);
-                    setRejectReason("");
-                  }}
-                  className="gap-1"
-                >
-                  <X className="size-3.5" aria-hidden="true" />
-                  <span>{t("inventoryOps.adjustReject")}</span>
-                </Button>
-              </DetailActionSection>
-            ) : null}
-          </div>
-        ) : null}
-      </SlideOverDrawer>
-
-      <ModalDialog
-        open={Boolean(rejectTarget)}
-        onClose={() => {
-          setRejectTarget(null);
-          setRejectError(null);
-        }}
-        title={t("inventory.adjustmentsTab.rejectDialogTitle", {
-          number: rejectTarget?.adjustmentNumber ?? t("common.adjustment"),
-        })}
-        description={t("inventory.adjustmentsTab.rejectDialogDesc")}
-        testId="reject-adjustment-dialog"
-      >
-        <form onSubmit={handleRejectSubmit} className="space-y-3">
-          {rejectError ? (
-            <Alert variant="destructive" role="alert">
-              <AlertTitle>{t("inventory.adjustmentsTab.rejectErrorTitle")}</AlertTitle>
-              <AlertDescription>{rejectError}</AlertDescription>
-            </Alert>
-          ) : null}
-          <div className="space-y-1.5">
-            <Label htmlFor="reject-adj-reason">
-              {t("inventory.adjustmentsTab.rejectReasonLabel")}
-            </Label>
-            <Input
-              id="reject-adj-reason"
-              value={rejectReason}
-              onChange={(event) => setRejectReason(event.target.value)}
-              placeholder={t("inventory.adjustmentsTab.rejectReasonPlaceholder")}
-              required
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setRejectTarget(null)}>
-              {t("common.cancel")}
-            </Button>
-            <Button type="submit" variant="destructive" disabled={rejectMutation.isPending}>
-              {rejectMutation.isPending
-                ? t("inventory.adjustmentsTab.rejectingButton")
-                : t("inventoryOps.adjustReject")}
-            </Button>
-          </div>
-        </form>
-      </ModalDialog>
     </div>
   );
 }

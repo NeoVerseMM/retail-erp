@@ -23,7 +23,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
-import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
@@ -860,32 +859,19 @@ export function CashSetupTab() {
         ) : null}
       </ModalDialog>
 
-      {/* Revoke Terminal Confirmation Modal */}
+      {/* POS Terminal Detail Modal */}
       {(() => {
         const inspectedTerminal = selectedTerminalId
           ? ((terminalsQuery.data ?? []).find((term) => term.id === selectedTerminalId) ?? null)
           : null;
         return (
-          <SlideOverDrawer
+          <ModalDialog
             open={Boolean(inspectedTerminal)}
             onClose={() => setSelectedTerminalId(null)}
             title={inspectedTerminal ? inspectedTerminal.name : t("common.recordDetails")}
             description={t("cash.setup.registeredTerminalsHeading")}
-            testId="pos-terminal-detail-drawer"
-            size="md"
-            footer={
-              <div className="flex justify-end">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setSelectedTerminalId(null)}
-                  className="min-h-[max(1.75rem,var(--target-size))]"
-                >
-                  {t("common.close")}
-                </Button>
-              </div>
-            }
+            testId="pos-terminal-detail-modal"
+            maxWidthClassName="max-w-lg"
           >
             {inspectedTerminal ? (
               <div className="space-y-4">
@@ -928,6 +914,7 @@ export function CashSetupTab() {
                       size="sm"
                       variant="destructive"
                       onClick={() => {
+                        setSelectedTerminalId(null);
                         setRevokeError(null);
                         setRevokeTarget(inspectedTerminal);
                         setRevokeReason("");
@@ -938,9 +925,21 @@ export function CashSetupTab() {
                     </Button>
                   </DetailActionSection>
                 ) : null}
+
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSelectedTerminalId(null)}
+                    className="min-h-[max(1.75rem,var(--target-size))]"
+                  >
+                    {t("common.close")}
+                  </Button>
+                </div>
               </div>
             ) : null}
-          </SlideOverDrawer>
+          </ModalDialog>
         );
       })()}
 

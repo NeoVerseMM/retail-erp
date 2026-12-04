@@ -152,3 +152,13 @@ No feature screen may invent bespoke card shells, custom buttons, unstyled text 
   - `PreferencesController` applies theme (`LIGHT` | `DARK` | `SYSTEM`) and locale (`EN` | `MY`) optimistically and binds directly to `MaterialApp.router` (`themeMode`, `locale`, `AppTheme.light(locale:)`, `AppTheme.dark(locale:)`).
   - Customer updates call `PATCH /api/v1/portal/me/preferences`.
   - On network or API failure, `PreferencesController` rolls back cleanly to the last confirmed server state and exposes `errorMessage` via `AppErrorBanner`.
+
+---
+
+## 8. Motion System & Reduced Motion (`MOTION.md`)
+
+Canonical Flutter motion constants are generated into `lib/core/theme/app_tokens.g.dart` and surfaced through `AppMotion` (`lib/core/theme/app_tokens.dart`) and `lib/core/theme/app_motion.dart` ([`docs/design-system/MOTION.md`](../../docs/design-system/MOTION.md)):
+
+- **Tokens & Helpers**: `AppMotion` provides durations (`instant` `0ms`, `micro` `120ms`, `fast` `160ms`, `feedback` `180ms`, `normal` `200ms`, `moderate` `240ms`, `page` `260ms`), 4 non-redundant curves (`curveStandard`, `curveEnter`, `curveExit`, `curveLinear`), distances (`2`/`4`/`8dp`), subtle scales (`0.985`/`0.98`), and reduced-motion-aware helpers (`shouldReduceMotion`, `duration`, `curve`, `sheetAnimationStyle`).
+- **Route & Sheet Choreography**: `AppTheme` wires `LiquidMistPageTransitionsBuilder` for iOS and Android, and `app_router.dart` uses `buildLiquidMistPage` on invoice and receipt detail routes (`260ms` enter / `160ms` exit, subtle `4%` horizontal settle + opacity fade, preserving native iOS swipe-back via `route.popGestureInProgress`). `showAppGlassModalBottomSheet` passes `sheetAnimationStyle: AppMotion.sheetAnimationStyle(context)` (`240ms` enter / `160ms` exit) without animating `BackdropFilter` sigma. `MaterialApp.router` uses `themeAnimationDuration: AppMotion.normal` (`200ms`).
+- **Component Feedback & Reduced Motion**: `AppStatusBadge` animates tone colors calmly (`AppMotion.feedback`), `AppButton` uses `AppMotion.micro` + `AnimatedSwitcher`, `AppSearchField` smoothly swaps its clear affordance via `AnimatedSwitcher` (`AppMotion.micro`), and `PortalShellScreen` binds `NavigationBar.animationDuration` (`AppMotion.fast`). When `MediaQuery.disableAnimationsOf(context)` is `true`, durations collapse to `Duration.zero`, sheets use `AnimationStyle.noAnimation`, `AppGlassSurface` falls back to opaque surfaces, and `AppLoadingState` / `AppButton` loading indicators render as static progress rings (`value: 0.72`).

@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
+import { ModalDialog } from "@/components/ui/modal-dialog";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDateTime } from "@/lib/date-format";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -430,7 +430,7 @@ export default function AdminAuditLogsPage() {
         </CardContent>
       </Card>
 
-      <SlideOverDrawer
+      <ModalDialog
         open={Boolean(inspectedEntry)}
         onClose={() => {
           setShowRawJson(false);
@@ -440,8 +440,8 @@ export default function AdminAuditLogsPage() {
         description={
           inspectedEntry ? `${inspectedEntry.entityType} · ${inspectedEntry.entityId}` : undefined
         }
-        size="lg"
-        testId="audit-diff-drawer"
+        maxWidthClassName="max-w-3xl"
+        testId="audit-diff-modal"
       >
         {inspectedEntry ? (
           <div className="space-y-4">
@@ -570,9 +570,23 @@ export default function AdminAuditLogsPage() {
                 </div>
               ) : null}
             </details>
+
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setShowRawJson(false);
+                  setInspectedEntry(null);
+                }}
+              >
+                {t("common.close")}
+              </Button>
+            </div>
           </div>
         ) : null}
-      </SlideOverDrawer>
+      </ModalDialog>
     </div>
   );
 }

@@ -11,6 +11,7 @@ import '../../features/portal/presentation/portal_overview_screen.dart';
 import '../../features/portal/presentation/portal_receipts_screen.dart';
 import '../../features/portal/presentation/portal_shell_screen.dart';
 import '../l10n/app_l10n.dart';
+import '../theme/app_motion.dart';
 import '../widgets/app_widgets.dart';
 
 class _RouterRefreshNotifier extends ChangeNotifier {
@@ -70,8 +71,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: ':id',
                     parentNavigatorKey: rootKey,
-                    builder: (context, state) =>
-                        PortalInvoiceDetailScreen(invoiceId: state.pathParameters['id'] ?? ''),
+                    pageBuilder: (context, state) => buildLiquidMistPage<void>(
+                      context: context,
+                      key: state.pageKey,
+                      child: PortalInvoiceDetailScreen(invoiceId: state.pathParameters['id'] ?? ''),
+                    ),
                   ),
                 ],
               ),
@@ -86,8 +90,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: ':id',
                     parentNavigatorKey: rootKey,
-                    builder: (context, state) =>
-                        PortalReceiptDetailScreen(receiptId: state.pathParameters['id'] ?? ''),
+                    pageBuilder: (context, state) => buildLiquidMistPage<void>(
+                      context: context,
+                      key: state.pageKey,
+                      child: PortalReceiptDetailScreen(receiptId: state.pathParameters['id'] ?? ''),
+                    ),
                   ),
                 ],
               ),

@@ -2,13 +2,10 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { compareDecimal, subtractMoney, sumMoney } from "@retail-erp/shared-utils";
-import type { components } from "@retail-erp/api-client";
 import { Banknote, CheckCircle2, CreditCard, Receipt, Wallet } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState, type FormEvent } from "react";
 import {
-  DetailActionSection,
-  DetailField,
-  DetailSummaryGrid,
   EmptyState,
   FilterToolbar,
   isInteractiveRowTarget,
@@ -26,10 +23,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
-import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
-import { ManagerApprovalModal } from "@/features/cash/manager-approval-modal";
 import { previewOldestFirstAllocations } from "@/features/purchases/credit-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
@@ -37,13 +31,25 @@ import { filterActiveBranches } from "@/lib/branch-helpers";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/date-format";
 import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
+import { appendReturnTo, buildReturnTo } from "@/lib/navigation-context";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
-type PaymentItem = components["schemas"]["PaymentItemDto"];
 type PayMethod =
   "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
 type TabMode = "payments" | "receipts";
+type PaymentStatusFilter = "" | "POSTED" | "REVERSED";
+
+function parseTabMode(raw: string | null): TabMode {
+  return raw === "receipts" ? "receipts" : "payments";
+}
+
+function parsePaymentStatus(raw: string | null): PaymentStatusFilter {
+  if (raw === "POSTED" || raw === "REVERSED") {
+    return raw;
+  }
+  return "";
+}
 
 function isPositiveAmount(raw: string): boolean {
   const trimmed = raw.trim();
@@ -57,7 +63,22 @@ function isPositiveAmount(raw: string): boolean {
   }
 }
 
+function PaymentsLoadingFallback() {
+  const { t } = useI18n();
+  return <TableSkeleton rows={6} columns={7} label={t("actions.loading")} />;
+}
+
 export default function PaymentsPage() {
+  return (
+    <Suspense fallback={<PaymentsLoadingFallback />}>
+      <PaymentsPageContent />
+    </Suspense>
+  );
+}
+
+function PaymentsPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
   const { locale, t, formatBilingualName, localizeStatus } = useI18n();
@@ -65,15 +86,55 @@ export default function PaymentsPage() {
 
   const canReadReceipts = hasPermission("receipts.read");
   const canWritePayment = hasPermission("payments.write");
-  const canReversePayment = hasPermission("payments.reverse");
   const canReadBranches = hasPermission("branches.read");
   const canReadCustomers = hasPermission("customers.read");
   const canReadInvoices = hasPermission("invoices.read");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? DEFAULT_MONEY_DISPLAY_SCALE;
 
-  const [activeTab, setActiveTab] = useState<TabMode>("payments");
-  const [searchTerm, setSearchTerm] = useState("");
+  const activeTab = parseTabMode(searchParams.get("tab"));
+  const statusFilter = parsePaymentStatus(searchParams.get("status"));
+  const urlSearch = searchParams.get("search") ?? "";
+
+  const [searchOverride, setSearchOverride] = useState<{
+    readonly param: string;
+    readonly value: string;
+  } | null>(null);
+  const searchTerm =
+    searchOverride && searchOverride.param === urlSearch ? searchOverride.value : urlSearch;
+
+  function buildUrlParams(overrides: {
+    readonly tab?: TabMode;
+    readonly search?: string;
+    readonly status?: PaymentStatusFilter;
+  }): URLSearchParams {
+    const nextTab = overrides.tab !== undefined ? overrides.tab : activeTab;
+    const nextSearch = overrides.search !== undefined ? overrides.search : searchTerm;
+    const nextStatus = overrides.status !== undefined ? overrides.status : statusFilter;
+
+    const params = new URLSearchParams();
+    if (nextTab === "receipts") {
+      params.set("tab", "receipts");
+    }
+    if (nextSearch.trim()) {
+      params.set("search", nextSearch.trim());
+    }
+    if (nextTab === "payments" && nextStatus) {
+      params.set("status", nextStatus);
+    }
+    return params;
+  }
+
+  function syncUrl(overrides: {
+    readonly tab?: TabMode;
+    readonly search?: string;
+    readonly status?: PaymentStatusFilter;
+  }): void {
+    const next = buildReturnTo("/admin/payments", buildUrlParams(overrides));
+    router.replace(next, { scroll: false });
+  }
+
+  const currentReturnTo = buildReturnTo("/admin/payments", buildUrlParams({}));
 
   // Record Payment form
   const [payBranchId, setPayBranchId] = useState("");
@@ -85,21 +146,9 @@ export default function PaymentsPage() {
   const [autoAllocate, setAutoAllocate] = useState(false);
   const [allocByInvoice, setAllocByInvoice] = useState<Record<string, string>>({});
 
-  // Allocate unallocated payment dialog
-  const [allocateTarget, setAllocateTarget] = useState<PaymentItem | null>(null);
-  const [extraAllocByInvoice, setExtraAllocByInvoice] = useState<Record<string, string>>({});
-
-  // Reverse confirmation dialog
-  const [reverseTarget, setReverseTarget] = useState<PaymentItem | null>(null);
-  const [reverseReason, setReverseReason] = useState("");
-  const [reverseApprovalOpen, setReverseApprovalOpen] = useState(false);
-
-  // Detail drawers
-  const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
-  const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(null);
   const [idempotency] = useState(() => new PayloadIdempotencyTracker());
 
-  // Printable Receipt dialog
+  // Printable Receipt dialog (auto-opens after recording a payment)
   const [printReceiptId, setPrintReceiptId] = useState<string | null>(null);
 
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
@@ -186,30 +235,8 @@ export default function PaymentsPage() {
     },
   });
 
-  const allocateInvoicesQuery = useQuery({
-    queryKey: ["allocate-target-invoices", allocateTarget?.customerId],
-    enabled: canReadReceipts && canReadInvoices && Boolean(allocateTarget),
-    queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/invoices", {
-        params: {
-          query: {
-            page: 1,
-            limit: 50,
-            sortOrder: "asc",
-            customerId: allocateTarget!.customerId,
-            unpaidOnly: true,
-          },
-        },
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("payments.loadOpenInvoicesError")));
-      }
-      return data.data;
-    },
-  });
-
   const paymentsQuery = useQuery({
-    queryKey: ["payments", searchTerm],
+    queryKey: ["payments", searchTerm, statusFilter],
     enabled: canReadReceipts,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/payments", {
@@ -219,6 +246,7 @@ export default function PaymentsPage() {
             limit: 50,
             sortOrder: "desc",
             ...(searchTerm.trim() ? { search: searchTerm.trim() } : {}),
+            ...(statusFilter ? { status: statusFilter } : {}),
           },
         },
       });
@@ -309,125 +337,6 @@ export default function PaymentsPage() {
     },
   });
 
-  const allocateMutation = useMutation({
-    mutationFn: async () => {
-      if (!allocateTarget) {
-        throw new Error(t("payments.noPaymentSelectedError"));
-      }
-      const allocations = Object.entries(extraAllocByInvoice)
-        .map(([invoiceId, amount]) => ({ invoiceId, amount: amount.trim() }))
-        .filter((entry) => isPositiveAmount(entry.amount));
-
-      if (allocations.length === 0) {
-        throw new Error(t("payments.allocateAmountRequiredError"));
-      }
-
-      const body = { allocations };
-      const { data, error } = await apiClient.POST("/api/v1/payments/{id}/allocate", {
-        params: {
-          path: { id: allocateTarget.id },
-          header: {
-            "Idempotency-Key": idempotency.getKey("allocate", { id: allocateTarget.id, ...body }),
-          },
-        },
-        body,
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("payments.allocateApiError")));
-      }
-      return data;
-    },
-    onSuccess: (updated) => {
-      idempotency.clear("allocate");
-      setAllocateTarget(null);
-      setExtraAllocByInvoice({});
-      setFeedbackError(null);
-      const message = t("payments.allocatedToast", {
-        paymentNumber: updated.paymentNumber,
-        amount: formatMoneyDisplay(updated.unallocatedAmount, currencyScale, currency),
-      });
-      setFeedbackSuccess(message);
-      pushToast({ title: message, variant: "success" });
-      void queryClient.invalidateQueries({ queryKey: ["payments"] });
-      void queryClient.invalidateQueries({ queryKey: ["invoices"] });
-      void queryClient.invalidateQueries({ queryKey: ["customers"] });
-      void queryClient.invalidateQueries({ queryKey: ["customer-open-invoices"] });
-      void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
-      void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
-    },
-    onError: (err) => {
-      setFeedbackError(err instanceof Error ? err.message : t("payments.allocationFailedError"));
-    },
-  });
-
-  const reverseMutation = useMutation({
-    mutationFn: async (approvalToken?: string) => {
-      if (!reverseTarget) {
-        throw new Error(t("payments.noPaymentSelectedError"));
-      }
-      const body = { reason: reverseReason.trim() };
-      const { data, error } = await apiClient.POST("/api/v1/payments/{id}/reverse", {
-        params: {
-          path: { id: reverseTarget.id },
-          header: {
-            "Idempotency-Key": idempotency.getKey("reverse", {
-              id: reverseTarget.id,
-              approvalToken: approvalToken ?? null,
-              ...body,
-            }),
-            ...(approvalToken ? { "x-approval-token": approvalToken } : {}),
-          },
-        },
-        body,
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("payments.reverseApiError")));
-      }
-      return data;
-    },
-    onSuccess: (reversed) => {
-      idempotency.clear("reverse");
-      setReverseTarget(null);
-      setReverseReason("");
-      setReverseApprovalOpen(false);
-      setFeedbackError(null);
-      const message = t("payments.reversedToast", {
-        paymentNumber: reversed.paymentNumber,
-      });
-      setFeedbackSuccess(message);
-      pushToast({ title: message, variant: "info" });
-      void queryClient.invalidateQueries({ queryKey: ["payments"] });
-      void queryClient.invalidateQueries({ queryKey: ["receipts"] });
-      void queryClient.invalidateQueries({ queryKey: ["invoices"] });
-      void queryClient.invalidateQueries({ queryKey: ["customers"] });
-      void queryClient.invalidateQueries({ queryKey: ["customer-open-invoices"] });
-      void queryClient.invalidateQueries({ queryKey: ["customer-statement"] });
-      void queryClient.invalidateQueries({ queryKey: ["loyalty-account"] });
-      void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
-      void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
-      void queryClient.invalidateQueries({ queryKey: ["daily-closing-preview"] });
-    },
-    onError: (err) => {
-      setFeedbackError(err instanceof Error ? err.message : t("payments.reversalFailedError"));
-    },
-  });
-
-  function handleReverseSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    if (!reverseTarget) {
-      return;
-    }
-    if (!canReversePayment) {
-      if (reverseReason.trim().length < 3) {
-        setFeedbackError(t("payments.reversalReasonMinError"));
-        return;
-      }
-      setReverseApprovalOpen(true);
-      return;
-    }
-    reverseMutation.mutate(undefined);
-  }
-
   function handleRecordPaymentSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setFeedbackError(null);
@@ -454,7 +363,6 @@ export default function PaymentsPage() {
   }
 
   const openInvoices = openInvoicesQuery.data ?? [];
-  const allocateInvoices = allocateInvoicesQuery.data ?? [];
   const payments = paymentsQuery.data?.data ?? [];
   const receipts = receiptsQuery.data?.data ?? [];
 
@@ -521,7 +429,7 @@ export default function PaymentsPage() {
               type="button"
               role="tab"
               aria-selected={activeTab === "payments"}
-              onClick={() => setActiveTab("payments")}
+              onClick={() => syncUrl({ tab: "payments" })}
               className="erp-tab"
             >
               <CreditCard className="size-3.5" aria-hidden="true" />
@@ -531,7 +439,7 @@ export default function PaymentsPage() {
               type="button"
               role="tab"
               aria-selected={activeTab === "receipts"}
-              onClick={() => setActiveTab("receipts")}
+              onClick={() => syncUrl({ tab: "receipts" })}
               className="erp-tab"
             >
               <Receipt className="size-3.5" aria-hidden="true" />
@@ -581,7 +489,7 @@ export default function PaymentsPage() {
             detail: t("payments.kpiPaymentEntriesDetail"),
             icon: <CheckCircle2 className="size-4" />,
             active: activeTab === "payments",
-            onClick: () => setActiveTab("payments"),
+            onClick: () => syncUrl({ tab: "payments" }),
           },
           {
             id: "pay-receipts-count",
@@ -591,7 +499,7 @@ export default function PaymentsPage() {
             tone: "accent",
             icon: <Receipt className="size-4" />,
             active: activeTab === "receipts",
-            onClick: () => setActiveTab("receipts"),
+            onClick: () => syncUrl({ tab: "receipts" }),
           },
         ]}
       />
@@ -845,11 +753,35 @@ export default function PaymentsPage() {
             <FilterToolbar
               embedded
               searchValue={searchTerm}
-              onSearchChange={setSearchTerm}
+              onSearchChange={(val) => {
+                setSearchOverride({ param: urlSearch, value: val });
+                syncUrl({ search: val });
+              }}
               searchInputId="payments-search"
               searchLabel={t("payments.searchPaymentsAria")}
               searchPlaceholder={t("payments.searchPaymentsPlaceholder")}
               summaryText={t("common.paymentsCount", { count: payments.length })}
+              filters={
+                <div className="flex flex-wrap items-center gap-1">
+                  {(
+                    [
+                      { value: "", label: t("filters.allStatuses") },
+                      { value: "POSTED", label: localizeStatus("POSTED") },
+                      { value: "REVERSED", label: localizeStatus("REVERSED") },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.value || "ALL"}
+                      type="button"
+                      aria-pressed={statusFilter === opt.value}
+                      onClick={() => syncUrl({ status: opt.value })}
+                      className="erp-chip"
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              }
             />
 
             <CardContent className="p-0">
@@ -884,6 +816,10 @@ export default function PaymentsPage() {
                     </thead>
                     <tbody>
                       {payments.map((p) => {
+                        const detailHref = appendReturnTo(
+                          `/admin/payments/${p.id}`,
+                          currentReturnTo,
+                        );
                         const hasUnallocated = (() => {
                           try {
                             return compareDecimal(p.unallocatedAmount, "0") > 0;
@@ -895,10 +831,9 @@ export default function PaymentsPage() {
                           <tr
                             key={p.id}
                             className="erp-row-clickable"
-                            data-selected={selectedPaymentId === p.id ? "true" : "false"}
                             onClick={(event) => {
                               if (isInteractiveRowTarget(event.target)) return;
-                              setSelectedPaymentId(p.id);
+                              router.push(detailHref);
                             }}
                           >
                             <td
@@ -917,7 +852,7 @@ export default function PaymentsPage() {
                               </span>
                             </td>
                             <td data-label={t("table.method")} className="whitespace-nowrap">
-                              {localizeStatus(p.paymentMethod)}
+                              <StatusBadge status={p.paymentMethod} />
                             </td>
                             <td
                               data-label={t("table.amount")}
@@ -936,12 +871,12 @@ export default function PaymentsPage() {
                               {formatMoneyDisplay(p.unallocatedAmount, currencyScale, currency)}
                             </td>
                             <td data-label={t("table.status")}>
-                              <StatusBadge status={p.status} label={localizeStatus(p.status)} />
+                              <StatusBadge status={p.status} />
                             </td>
                             <RowChevronCell
                               label={`${t("actions.viewDetails")}: ${p.paymentNumber}`}
                               dataLabel={t("actions.viewDetails")}
-                              onOpen={() => setSelectedPaymentId(p.id)}
+                              href={detailHref}
                             />
                           </tr>
                         );
@@ -967,7 +902,10 @@ export default function PaymentsPage() {
           <FilterToolbar
             embedded
             searchValue={searchTerm}
-            onSearchChange={setSearchTerm}
+            onSearchChange={(val) => {
+              setSearchOverride({ param: urlSearch, value: val });
+              syncUrl({ search: val });
+            }}
             searchInputId="receipts-search"
             searchLabel={t("payments.searchReceiptsAria")}
             searchPlaceholder={t("payments.searchReceiptsPlaceholder")}
@@ -1005,59 +943,64 @@ export default function PaymentsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {receipts.map((rcp) => (
-                      <tr
-                        key={rcp.id}
-                        className="erp-row-clickable"
-                        data-selected={selectedReceiptId === rcp.id ? "true" : "false"}
-                        onClick={(event) => {
-                          if (isInteractiveRowTarget(event.target)) return;
-                          setSelectedReceiptId(rcp.id);
-                        }}
-                      >
-                        <td
-                          data-label={t("payments.colReceiptNumber")}
-                          data-stack-primary
-                          className="font-mono font-semibold whitespace-nowrap"
+                    {receipts.map((rcp) => {
+                      const detailHref = appendReturnTo(
+                        `/admin/payments/receipts/${rcp.id}`,
+                        currentReturnTo,
+                      );
+                      return (
+                        <tr
+                          key={rcp.id}
+                          className="erp-row-clickable"
+                          onClick={(event) => {
+                            if (isInteractiveRowTarget(event.target)) return;
+                            router.push(detailHref);
+                          }}
                         >
-                          {rcp.receiptNumber}
-                        </td>
-                        <td
-                          data-label={t("table.paymentNumber")}
-                          className="font-mono whitespace-nowrap"
-                        >
-                          {rcp.paymentNumber}
-                        </td>
-                        <td
-                          data-label={t("table.customer")}
-                          className="min-w-[130px] max-w-[220px]"
-                        >
-                          <span className="erp-cell-clamp" title={rcp.customerName}>
-                            {rcp.customerName}
-                          </span>
-                        </td>
-                        <td data-label={t("table.method")} className="whitespace-nowrap">
-                          {localizeStatus(rcp.paymentMethod)}
-                        </td>
-                        <td
-                          data-label={t("table.amount")}
-                          className="text-end whitespace-nowrap tabular-nums"
-                        >
-                          {formatMoneyDisplay(rcp.amount, currencyScale, currency)}
-                        </td>
-                        <td
-                          data-label={t("table.issuedAt")}
-                          className="whitespace-nowrap text-[var(--text-secondary)]"
-                        >
-                          {formatDisplayDateTime(rcp.issuedAt, locale)}
-                        </td>
-                        <RowChevronCell
-                          label={`${t("actions.viewDetails")}: ${rcp.receiptNumber}`}
-                          dataLabel={t("actions.viewDetails")}
-                          onOpen={() => setSelectedReceiptId(rcp.id)}
-                        />
-                      </tr>
-                    ))}
+                          <td
+                            data-label={t("payments.colReceiptNumber")}
+                            data-stack-primary
+                            className="font-mono font-semibold whitespace-nowrap"
+                          >
+                            {rcp.receiptNumber}
+                          </td>
+                          <td
+                            data-label={t("table.paymentNumber")}
+                            className="font-mono whitespace-nowrap"
+                          >
+                            {rcp.paymentNumber}
+                          </td>
+                          <td
+                            data-label={t("table.customer")}
+                            className="min-w-[130px] max-w-[220px]"
+                          >
+                            <span className="erp-cell-clamp" title={rcp.customerName}>
+                              {rcp.customerName}
+                            </span>
+                          </td>
+                          <td data-label={t("table.method")} className="whitespace-nowrap">
+                            <StatusBadge status={rcp.paymentMethod} />
+                          </td>
+                          <td
+                            data-label={t("table.amount")}
+                            className="text-end whitespace-nowrap tabular-nums"
+                          >
+                            {formatMoneyDisplay(rcp.amount, currencyScale, currency)}
+                          </td>
+                          <td
+                            data-label={t("table.issuedAt")}
+                            className="whitespace-nowrap text-[var(--text-secondary)]"
+                          >
+                            {formatDisplayDateTime(rcp.issuedAt, locale)}
+                          </td>
+                          <RowChevronCell
+                            label={`${t("actions.viewDetails")}: ${rcp.receiptNumber}`}
+                            dataLabel={t("actions.viewDetails")}
+                            href={detailHref}
+                          />
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </ResponsiveTableWrapper>
@@ -1065,378 +1008,6 @@ export default function PaymentsPage() {
           </CardContent>
         </Card>
       )}
-
-      {/* Payment Detail Slide-Over Drawer */}
-      {(() => {
-        const selectedPayment = selectedPaymentId
-          ? (payments.find((item) => item.id === selectedPaymentId) ?? null)
-          : null;
-        const selectedHasUnallocated = selectedPayment
-          ? (() => {
-              try {
-                return compareDecimal(selectedPayment.unallocatedAmount, "0") > 0;
-              } catch {
-                return false;
-              }
-            })()
-          : false;
-        return (
-          <SlideOverDrawer
-            open={Boolean(selectedPayment)}
-            onClose={() => setSelectedPaymentId(null)}
-            title={selectedPayment?.paymentNumber ?? t("common.recordDetails")}
-            description={selectedPayment?.customerName}
-            testId="payment-detail-drawer"
-          >
-            {selectedPayment ? (
-              <div className="space-y-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <StatusBadge
-                    status={selectedPayment.status}
-                    label={localizeStatus(selectedPayment.status)}
-                  />
-                  <span className="erp-type-financial-amount">
-                    {formatMoneyDisplay(selectedPayment.amount, currencyScale, currency)}
-                  </span>
-                </div>
-
-                <DetailSummaryGrid>
-                  <DetailField
-                    label={t("table.paymentNumber")}
-                    value={selectedPayment.paymentNumber}
-                    mono
-                  />
-                  <DetailField label={t("table.customer")} value={selectedPayment.customerName} />
-                  <DetailField
-                    label={t("table.method")}
-                    value={localizeStatus(selectedPayment.paymentMethod)}
-                  />
-                  <DetailField
-                    label={t("payments.colUnallocated")}
-                    value={formatMoneyDisplay(
-                      selectedPayment.unallocatedAmount,
-                      currencyScale,
-                      currency,
-                    )}
-                  />
-                  <DetailField
-                    label={t("table.date")}
-                    value={formatDisplayDateTime(selectedPayment.paidAt, locale)}
-                  />
-                  <DetailField
-                    label={t("table.reference")}
-                    value={selectedPayment.referenceNo ?? "—"}
-                    mono
-                  />
-                  {selectedPayment.notes ? (
-                    <DetailField label={t("table.notes")} value={selectedPayment.notes} fullWidth />
-                  ) : null}
-                </DetailSummaryGrid>
-
-                {selectedPayment.receiptId ||
-                (selectedPayment.status === "POSTED" && (canReversePayment || canWritePayment)) ? (
-                  <DetailActionSection title={t("table.actions")}>
-                    {selectedPayment.receiptId ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setPrintReceiptId(selectedPayment.receiptId ?? null)}
-                        className="min-h-[max(1.75rem,var(--target-size))]"
-                      >
-                        {t("common.receipt")}
-                      </Button>
-                    ) : null}
-                    {selectedPayment.status === "POSTED" &&
-                    selectedHasUnallocated &&
-                    canWritePayment ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => {
-                          setAllocateTarget(selectedPayment);
-                          setExtraAllocByInvoice({});
-                        }}
-                        className="min-h-[max(1.75rem,var(--target-size))]"
-                      >
-                        {t("payments.allocateActionButton")}
-                      </Button>
-                    ) : null}
-                    {selectedPayment.status === "POSTED" &&
-                    (canReversePayment || canWritePayment) ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => {
-                          setReverseTarget(selectedPayment);
-                          setReverseReason("");
-                        }}
-                        className="min-h-[max(1.75rem,var(--target-size))]"
-                      >
-                        {t("payments.reverseActionButton")}
-                      </Button>
-                    ) : null}
-                  </DetailActionSection>
-                ) : null}
-              </div>
-            ) : null}
-          </SlideOverDrawer>
-        );
-      })()}
-
-      {/* Receipt Detail Slide-Over Drawer */}
-      {(() => {
-        const selectedReceipt = selectedReceiptId
-          ? (receipts.find((item) => item.id === selectedReceiptId) ?? null)
-          : null;
-        return (
-          <SlideOverDrawer
-            open={Boolean(selectedReceipt)}
-            onClose={() => setSelectedReceiptId(null)}
-            title={selectedReceipt?.receiptNumber ?? t("common.recordDetails")}
-            description={selectedReceipt?.customerName}
-            testId="receipt-detail-drawer"
-          >
-            {selectedReceipt ? (
-              <div className="space-y-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <StatusBadge status="ACTIVE" label={t("payments.tabReceipts")} />
-                  <span className="erp-type-financial-amount">
-                    {formatMoneyDisplay(selectedReceipt.amount, currencyScale, currency)}
-                  </span>
-                </div>
-
-                <DetailSummaryGrid>
-                  <DetailField
-                    label={t("payments.colReceiptNumber")}
-                    value={selectedReceipt.receiptNumber}
-                    mono
-                  />
-                  <DetailField
-                    label={t("table.paymentNumber")}
-                    value={selectedReceipt.paymentNumber}
-                    mono
-                  />
-                  <DetailField label={t("table.customer")} value={selectedReceipt.customerName} />
-                  <DetailField
-                    label={t("table.method")}
-                    value={localizeStatus(selectedReceipt.paymentMethod)}
-                  />
-                  <DetailField
-                    label={t("table.issuedAt")}
-                    value={formatDisplayDateTime(selectedReceipt.issuedAt, locale)}
-                    fullWidth
-                  />
-                </DetailSummaryGrid>
-
-                <DetailActionSection title={t("table.actions")}>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="default"
-                    onClick={() => setPrintReceiptId(selectedReceipt.id)}
-                    className="min-h-[max(1.75rem,var(--target-size))]"
-                  >
-                    {t("payments.printViewButton")}
-                  </Button>
-                </DetailActionSection>
-              </div>
-            ) : null}
-          </SlideOverDrawer>
-        );
-      })()}
-
-      {/* Allocate Unallocated Payment Modal */}
-      <ModalDialog
-        open={Boolean(allocateTarget)}
-        onClose={() => setAllocateTarget(null)}
-        title={t("payments.allocateModalTitle", {
-          paymentNumber: allocateTarget?.paymentNumber ?? "",
-        })}
-        description={
-          allocateTarget
-            ? t("payments.allocateModalDesc", {
-                amount: formatMoneyDisplay(
-                  allocateTarget.unallocatedAmount,
-                  currencyScale,
-                  currency,
-                ),
-              })
-            : undefined
-        }
-      >
-        {allocateInvoicesQuery.isLoading ? (
-          <div className="space-y-3">
-            <TableSkeleton rows={3} columns={2} label={t("actions.loading")} />
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setAllocateTarget(null)}
-                className="min-h-[max(2rem,var(--target-size))]"
-              >
-                {t("common.close")}
-              </Button>
-            </div>
-          </div>
-        ) : allocateInvoices.length === 0 ? (
-          <div className="space-y-3">
-            <EmptyState title={t("payments.noOpenInvoicesForCustomer")} />
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setAllocateTarget(null)}
-                className="min-h-[max(2rem,var(--target-size))]"
-              >
-                {t("common.close")}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <form
-            className="space-y-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              allocateMutation.mutate();
-            }}
-          >
-            {feedbackError ? (
-              <Alert variant="destructive">
-                <AlertTitle>{t("payments.allocationFailedTitle")}</AlertTitle>
-                <AlertDescription>{feedbackError}</AlertDescription>
-              </Alert>
-            ) : null}
-            <div className="space-y-2">
-              {allocateInvoices.map((inv) => (
-                <div
-                  key={inv.id}
-                  className="erp-surface-subtle erp-type-body grid items-center gap-2 rounded-[var(--radius-md)] p-2.5 sm:grid-cols-3"
-                >
-                  <div className="sm:col-span-2">
-                    <span className="font-mono font-semibold text-[var(--text-primary)]">
-                      {inv.invoiceNumber ?? inv.id}
-                    </span>{" "}
-                    {t("payments.openInlineParen", {
-                      amount: formatMoneyDisplay(inv.outstandingAmount, currencyScale, currency),
-                    })}
-                  </div>
-                  <Input
-                    aria-label={t("payments.applyAmountAria", {
-                      invoice: inv.invoiceNumber ?? inv.id,
-                    })}
-                    inputMode="decimal"
-                    placeholder="0"
-                    value={extraAllocByInvoice[inv.id] ?? ""}
-                    onChange={(event) =>
-                      setExtraAllocByInvoice((prev) => ({
-                        ...prev,
-                        [inv.id]: event.target.value,
-                      }))
-                    }
-                    className="min-h-[max(2rem,var(--target-size))] tabular-nums"
-                  />
-                </div>
-              ))}
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setAllocateTarget(null)}
-                className="min-h-[max(2rem,var(--target-size))]"
-              >
-                {t("common.cancel")}
-              </Button>
-              <Button
-                type="submit"
-                disabled={allocateMutation.isPending}
-                className="min-h-[max(2rem,var(--target-size))]"
-              >
-                {allocateMutation.isPending
-                  ? t("payments.allocating")
-                  : t("payments.applyAllocationButton")}
-              </Button>
-            </div>
-          </form>
-        )}
-      </ModalDialog>
-
-      {/* Reverse Payment Modal */}
-      <ModalDialog
-        open={Boolean(reverseTarget)}
-        onClose={() => setReverseTarget(null)}
-        title={t("payments.reverseModalTitle", {
-          paymentNumber: reverseTarget?.paymentNumber ?? "",
-        })}
-        description={
-          canReversePayment
-            ? t("payments.reverseModalDescAdmin")
-            : t("payments.reverseModalDescApproval")
-        }
-      >
-        <form className="space-y-4" onSubmit={handleReverseSubmit}>
-          {feedbackError ? (
-            <Alert variant="destructive">
-              <AlertTitle>{t("payments.reversalFailedTitle")}</AlertTitle>
-              <AlertDescription>{feedbackError}</AlertDescription>
-            </Alert>
-          ) : null}
-          <div className="space-y-1.5">
-            <Label htmlFor="reverse-payment-reason">{t("payments.reversalReasonLabel")}</Label>
-            <Input
-              id="reverse-payment-reason"
-              placeholder={t("payments.reversalReasonPlaceholder")}
-              value={reverseReason}
-              onChange={(event) => setReverseReason(event.target.value)}
-              className="min-h-[max(2rem,var(--target-size))]"
-              required
-              minLength={3}
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setReverseTarget(null)}
-              className="min-h-[max(2rem,var(--target-size))]"
-            >
-              {t("common.cancel")}
-            </Button>
-            <Button
-              type="submit"
-              variant="destructive"
-              disabled={reverseMutation.isPending}
-              className="min-h-[max(2rem,var(--target-size))]"
-            >
-              {reverseMutation.isPending
-                ? t("payments.reversing")
-                : canReversePayment
-                  ? t("payments.confirmReverseButton")
-                  : t("payments.authorizeReverseButton")}
-            </Button>
-          </div>
-        </form>
-      </ModalDialog>
-
-      {reverseTarget ? (
-        <ManagerApprovalModal
-          open={reverseApprovalOpen}
-          onClose={() => setReverseApprovalOpen(false)}
-          action="PAYMENT_REVERSAL"
-          branchId={reverseTarget.branchId}
-          binding={{ paymentId: reverseTarget.id }}
-          description={t("payments.reverseApprovalDesc", {
-            paymentNumber: reverseTarget.paymentNumber,
-          })}
-          defaultReason={reverseReason}
-          onApproved={(approval) => {
-            reverseMutation.mutate(approval.approvalToken);
-          }}
-        />
-      ) : null}
 
       <ReceiptPrintDialog
         receiptId={printReceiptId}

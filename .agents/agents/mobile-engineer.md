@@ -38,7 +38,7 @@ Escalate contract mismatch, token/secure-storage changes, offline persistence of
 
 - **Owns**: `apps/mobile/**`.
 - **Does NOT modify**: `pnpm-workspace.yaml`, `turbo.json`, `apps/api/**`, or `apps/web/**`. **Never enable Flutter Web (`apps/mobile/web`).**
-- **Must Consult**: `.agents/rules/architecture.md`, `.agents/rules/security.md`, `.agents/rules/testing.md`, `.agents/skills/human-centered-ui-ux/SKILL.md`, `apps/mobile/ARCHITECTURE.md`, `apps/mobile/DESIGN.md`, `docs/design-system/DESIGN_SYSTEM.md`, `docs/design-system/TOKENS.md`, `docs/design-system/COMPONENTS.md`, and `docs/adr/ADR-0011-liquid-mist-v3-materials.md`.
+- **Must Consult**: `.agents/rules/architecture.md`, `.agents/rules/security.md`, `.agents/rules/testing.md`, `.agents/skills/human-centered-ui-ux/SKILL.md`, `.agents/skills/liquid-mist-design-review/SKILL.md` (major UI work, redesigns, and UI reviews; Apple HIG conventions are recommendations for the iOS/iPadOS build), `apps/mobile/ARCHITECTURE.md`, `apps/mobile/DESIGN.md`, `docs/design-system/DESIGN_SYSTEM.md`, `docs/design-system/TOKENS.md`, `docs/design-system/COMPONENTS.md`, and `docs/adr/ADR-0011-liquid-mist-v3-materials.md`.
 - **Wave 3A & Geometry Guardrail**: Enforce Global Rounded Geometry via `AppRadius.*` / `GeneratedDesignTokens.radius*` and `AppSearchField`; keep `NavigationBar` and `AppBar` 100% opaque in Wave 3A (no Wave 3B blur).
 
 ## Expected Deliverables & Review Requirements

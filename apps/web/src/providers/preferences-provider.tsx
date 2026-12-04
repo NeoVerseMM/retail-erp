@@ -15,8 +15,12 @@ import { useAuth } from "@/providers/auth-provider";
 import {
   buildOptimisticPreferences,
   DEFAULT_USER_PREFERENCES,
+  MOTION_PREFERENCE_STORAGE_KEY,
+  parseMotionPreference,
   resolveColorSchemeMetaValue,
   resolveIsDarkTheme,
+  resolveIsReducedMotion,
+  type MotionPreference,
   type UpdateUserPreferencesDto,
   type UserPreferencesDto,
 } from "@/providers/preferences-helpers";
@@ -36,6 +40,10 @@ interface PreferencesContextValue {
   readonly isDark: boolean;
   readonly systemTheme: "LIGHT" | "DARK";
   readonly resolvedTheme: "LIGHT" | "DARK";
+  readonly motionPreference: MotionPreference;
+  readonly systemPrefersReducedMotion: boolean;
+  readonly isReducedMotion: boolean;
+  readonly setMotionPreference: (next: MotionPreference) => void;
   readonly isSaving: boolean;
   readonly errorMessage: string | null;
   readonly clearError: () => void;
@@ -68,6 +76,58 @@ function getSystemDarkServerSnapshot(): boolean {
   return false;
 }
 
+const MOTION_PREF_CHANGE_EVENT = "retail-erp-motion-pref-change";
+
+function subscribeToSystemReducedMotion(callback: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
+  }
+  const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mediaQuery.addEventListener("change", callback);
+  return () => {
+    mediaQuery.removeEventListener("change", callback);
+  };
+}
+
+function getSystemReducedMotionSnapshot(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function subscribeToStoredMotionPreference(callback: () => void): () => void {
+  if (typeof window === "undefined") {
+    return () => {};
+  }
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === MOTION_PREFERENCE_STORAGE_KEY) {
+      callback();
+    }
+  };
+  window.addEventListener("storage", handleStorage);
+  window.addEventListener(MOTION_PREF_CHANGE_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", handleStorage);
+    window.removeEventListener(MOTION_PREF_CHANGE_EVENT, callback);
+  };
+}
+
+function getStoredMotionPreferenceSnapshot(): MotionPreference {
+  if (typeof window === "undefined") {
+    return "SYSTEM";
+  }
+  try {
+    return parseMotionPreference(window.localStorage.getItem(MOTION_PREFERENCE_STORAGE_KEY));
+  } catch {
+    return "SYSTEM";
+  }
+}
+
+function getStoredMotionPreferenceServerSnapshot(): MotionPreference {
+  return "SYSTEM";
+}
+
 export function PreferencesProvider({ children }: { readonly children: ReactNode }) {
   const { session, applySessionPreferences } = useAuth();
   const currentUserId = session?.user?.id ?? null;
@@ -82,6 +142,18 @@ export function PreferencesProvider({ children }: { readonly children: ReactNode
     subscribeToSystemDark,
     getSystemDarkSnapshot,
     getSystemDarkServerSnapshot,
+  );
+
+  const systemPrefersReducedMotion = useSyncExternalStore(
+    subscribeToSystemReducedMotion,
+    getSystemReducedMotionSnapshot,
+    getSystemDarkServerSnapshot,
+  );
+
+  const motionPreference = useSyncExternalStore(
+    subscribeToStoredMotionPreference,
+    getStoredMotionPreferenceSnapshot,
+    getStoredMotionPreferenceServerSnapshot,
   );
 
   // If an authenticated session exists without embedded preferences, hydrate from server endpoint.
@@ -119,6 +191,23 @@ export function PreferencesProvider({ children }: { readonly children: ReactNode
     optimisticOverride ?? session?.preferences ?? fetchedPreferences ?? DEFAULT_USER_PREFERENCES;
 
   const isDark = resolveIsDarkTheme(preferences.themeMode, systemPrefersDark);
+  const isReducedMotion = resolveIsReducedMotion(motionPreference, systemPrefersReducedMotion);
+
+  const setMotionPreference = useCallback((next: MotionPreference) => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    try {
+      if (next === "SYSTEM") {
+        window.localStorage.removeItem(MOTION_PREFERENCE_STORAGE_KEY);
+      } else {
+        window.localStorage.setItem(MOTION_PREFERENCE_STORAGE_KEY, next);
+      }
+    } catch {
+      // Ignore storage quota or private browsing errors.
+    }
+    window.dispatchEvent(new Event(MOTION_PREF_CHANGE_EVENT));
+  }, []);
 
   useEffect(() => {
     if (typeof document === "undefined") {
@@ -130,6 +219,7 @@ export function PreferencesProvider({ children }: { readonly children: ReactNode
     root.dataset.locale = preferences.locale;
     root.lang = preferences.locale === "MY" ? "my" : "en";
     root.dataset.density = preferences.tableDensity;
+    root.dataset.reducedMotion = isReducedMotion ? "true" : "false";
 
     const metaContent = resolveColorSchemeMetaValue(preferences.themeMode);
     let colorSchemeMeta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
@@ -139,7 +229,13 @@ export function PreferencesProvider({ children }: { readonly children: ReactNode
       document.head.appendChild(colorSchemeMeta);
     }
     colorSchemeMeta.content = metaContent;
-  }, [isDark, preferences.locale, preferences.tableDensity, preferences.themeMode]);
+  }, [
+    isDark,
+    isReducedMotion,
+    preferences.locale,
+    preferences.tableDensity,
+    preferences.themeMode,
+  ]);
 
   const updatePreferences = useCallback(
     async (patch: UpdateUserPreferencesDto): Promise<UserPreferencesDto | null> => {
@@ -213,6 +309,10 @@ export function PreferencesProvider({ children }: { readonly children: ReactNode
         isDark,
         systemTheme: systemPrefersDark ? "DARK" : "LIGHT",
         resolvedTheme: isDark ? "DARK" : "LIGHT",
+        motionPreference,
+        systemPrefersReducedMotion,
+        isReducedMotion,
+        setMotionPreference,
         isSaving,
         errorMessage,
         clearError,

@@ -141,15 +141,23 @@ class _AppSearchFieldState extends State<AppSearchField> {
             minWidth: AppTouchTarget.minSize,
             minHeight: AppTouchTarget.minSize,
           ),
-          suffixIcon: widget.showClearButton && widget.onClear != null
-              ? IconButton(
-                  tooltip: effectiveClearTooltip,
-                  onPressed: widget.onClear,
-                  constraints: const BoxConstraints(
-                    minWidth: AppTouchTarget.minSize,
-                    minHeight: AppTouchTarget.minSize,
-                  ),
-                  icon: Icon(Icons.clear, size: 18, color: colors.textMuted),
+          suffixIcon: widget.onClear != null
+              ? AnimatedSwitcher(
+                  duration: AppMotion.duration(context, AppMotion.micro),
+                  switchInCurve: AppMotion.curve(context, AppMotion.curveEnter),
+                  switchOutCurve: AppMotion.curve(context, AppMotion.curveExit),
+                  child: widget.showClearButton
+                      ? IconButton(
+                          key: const ValueKey<String>('clear-button'),
+                          tooltip: effectiveClearTooltip,
+                          onPressed: widget.onClear,
+                          constraints: const BoxConstraints(
+                            minWidth: AppTouchTarget.minSize,
+                            minHeight: AppTouchTarget.minSize,
+                          ),
+                          icon: Icon(Icons.clear, size: 18, color: colors.textMuted),
+                        )
+                      : const SizedBox.shrink(key: ValueKey<String>('clear-empty')),
                 )
               : null,
           border: outline,

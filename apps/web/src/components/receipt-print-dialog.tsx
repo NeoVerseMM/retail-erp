@@ -4,6 +4,7 @@ import type { components } from "@retail-erp/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Printer, Smartphone } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { StatusBadge } from "@/components/erp-ui";
 import { formatMoneyDisplay } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -322,9 +323,11 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
                       {formatDisplayDateTime(detail.issuedAt, locale)}
                     </p>
                     {detail.paymentStatus === "REVERSED" ? (
-                      <span className="erp-type-label mt-1 inline-block rounded-[var(--radius-pill)] bg-[var(--status-danger-bg)] px-2.5 py-0.5 text-[var(--status-danger-fg)]">
-                        {t("receipt.reversedTag")}
-                      </span>
+                      <StatusBadge
+                        status="REVERSED"
+                        label={t("receipt.reversedTag")}
+                        className="mt-1"
+                      />
                     ) : null}
                   </div>
                 </div>

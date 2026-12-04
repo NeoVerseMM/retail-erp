@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
+import Link from "next/link";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -13,34 +14,46 @@ export function isInteractiveRowTarget(target: EventTarget | null): boolean {
   return Boolean(target.closest("a, button, input, select, textarea, label, [role='button']"));
 }
 
-interface RowChevronCellProps {
+export interface RowChevronCellProps {
   readonly label: string;
-  readonly onOpen: () => void;
+  readonly href?: string;
+  readonly onOpen?: () => void;
   readonly testId?: string;
   readonly dataLabel?: string;
 }
 
+const CHEVRON_CONTROL_CLASS =
+  "inline-flex size-6.5 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-colors duration-[var(--motion-fast)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--accent-interactive)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] motion-reduce:transition-none";
+
 /**
- * Compact right-edge accessible button cell providing keyboard & screen-reader
+ * Compact right-edge accessible link/button cell providing keyboard & screen-reader
  * activation for clickable summary rows without duplicating bulky pill buttons.
+ * Pass `href` for full-page navigation (native Cmd+Click / new-tab support) or
+ * `onOpen` for lightweight ModalDialog rows.
  */
-export function RowChevronCell({ label, onOpen, testId, dataLabel }: RowChevronCellProps) {
+export function RowChevronCell({ label, href, onOpen, testId, dataLabel }: RowChevronCellProps) {
   return (
     <td
       data-label={dataLabel}
       className="w-8 whitespace-nowrap text-end"
       onClick={(event) => event.stopPropagation()}
     >
-      <button
-        type="button"
-        data-testid={testId}
-        aria-label={label}
-        aria-haspopup="dialog"
-        onClick={onOpen}
-        className="inline-flex size-6.5 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-colors duration-[var(--motion-fast)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--accent-interactive)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] motion-reduce:transition-none"
-      >
-        <ChevronRight className="erp-row-chevron size-3.5 shrink-0" aria-hidden="true" />
-      </button>
+      {href ? (
+        <Link href={href} data-testid={testId} aria-label={label} className={CHEVRON_CONTROL_CLASS}>
+          <ChevronRight className="erp-row-chevron size-3.5 shrink-0" aria-hidden="true" />
+        </Link>
+      ) : (
+        <button
+          type="button"
+          data-testid={testId}
+          aria-label={label}
+          aria-haspopup="dialog"
+          onClick={onOpen}
+          className={CHEVRON_CONTROL_CLASS}
+        >
+          <ChevronRight className="erp-row-chevron size-3.5 shrink-0" aria-hidden="true" />
+        </button>
+      )}
     </td>
   );
 }
@@ -50,7 +63,7 @@ interface DetailSummaryGridProps {
   readonly className?: string;
 }
 
-/** Crisp definition-list card summarizing record metadata inside a detail SlideOverDrawer. */
+/** Crisp definition-list card summarizing record metadata on detail pages and modal previews. */
 export function DetailSummaryGrid({ children, className }: DetailSummaryGridProps) {
   return (
     <dl

@@ -39,10 +39,11 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
 
   await page.getByRole("tab", { name: "Operating Expenses" }).click();
   await page.getByTestId("expenses-record-button").click();
-  const recordExpenseDrawer = page.getByTestId("expenses-record-drawer");
-  await expect(recordExpenseDrawer).toBeVisible();
+  await page.waitForURL("**/admin/expenses/new*");
+  const recordExpensePage = page.getByTestId("expenses-record-page");
+  await expect(recordExpensePage).toBeVisible();
 
-  const catSelect = recordExpenseDrawer.locator("#exp-category");
+  const catSelect = recordExpensePage.locator("#exp-category");
   await expect(catSelect.locator("option", { hasText: categoryName })).toBeAttached();
   const targetCatVal = await catSelect.evaluate((el, name) => {
     const select = el as HTMLSelectElement;
@@ -50,38 +51,40 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   }, categoryName);
   await catSelect.selectOption(targetCatVal);
 
-  await recordExpenseDrawer.locator("#exp-receipt-file").setInputFiles({
+  await recordExpensePage.locator("#exp-receipt-file").setInputFiles({
     name: `bill-${uniqueSuffix}.png`,
     mimeType: "image/png",
     buffer: minimalPngBuffer,
   });
-  await recordExpenseDrawer.getByRole("button", { name: "Upload & Verify Receipt" }).click();
-  await expect(recordExpenseDrawer.getByText(/Verified receipt attached: bill-/)).toBeVisible();
+  await recordExpensePage.getByRole("button", { name: "Upload & Verify Receipt" }).click();
+  await expect(recordExpensePage.getByText(/Verified receipt attached: bill-/)).toBeVisible();
 
-  await recordExpenseDrawer.getByLabel(/Amount \(/).fill("45000");
-  await recordExpenseDrawer.getByLabel(/Description/).fill(`Van delivery ${uniqueSuffix}`);
-  await recordExpenseDrawer.getByRole("button", { name: "Record Expense", exact: true }).click();
+  await recordExpensePage.getByLabel(/Amount \(/).fill("45000");
+  await recordExpensePage.getByLabel(/Description/).fill(`Van delivery ${uniqueSuffix}`);
+  await recordExpensePage.getByRole("button", { name: "Record Expense", exact: true }).click();
+  await page.waitForURL(/\/admin\/expenses(?:\?.*)?$/);
   await expect(page.getByText(/Recorded expense EXP-.*\(45,000\.00 MMK\)/).first()).toBeVisible();
-  await expect(recordExpenseDrawer).not.toBeVisible();
 
   const postedRow = page.locator("tr", { hasText: `Van delivery ${uniqueSuffix}` });
   await expect(postedRow).toContainText(/Posted/i);
   await postedRow.click();
-  const expenseDetailDrawer = page.getByTestId("expense-detail-drawer");
-  await expect(expenseDetailDrawer).toBeVisible();
-  await expect(expenseDetailDrawer).toContainText(`bill-${uniqueSuffix}.png`);
-  await expenseDetailDrawer.getByRole("button", { name: /^Close/i }).click();
-  await expect(expenseDetailDrawer).not.toBeVisible();
+  await page.waitForURL(/\/admin\/expenses\/(?!new)[^/?#]+/);
+  const expenseDetailPage = page.getByTestId("expense-detail-page");
+  await expect(expenseDetailPage).toBeVisible();
+  await expect(expenseDetailPage).toContainText(`bill-${uniqueSuffix}.png`);
+  await expenseDetailPage.getByTestId("page-header-back-link").click();
+  await page.waitForURL(/\/admin\/expenses(?:\?.*)?$/);
 
-  // Record second expense via slide-over drawer and void it auditably
+  // Record second expense via dedicated full-page form and void it auditably
   await page.getByTestId("expenses-record-button").click();
-  await expect(recordExpenseDrawer).toBeVisible();
-  await recordExpenseDrawer.locator("#exp-category").selectOption(targetCatVal);
-  await recordExpenseDrawer.getByLabel(/Amount \(/).fill("12000");
-  await recordExpenseDrawer.getByLabel(/Description/).fill(`Voidable charge ${uniqueSuffix}`);
-  await recordExpenseDrawer.getByRole("button", { name: "Record Expense", exact: true }).click();
+  await page.waitForURL("**/admin/expenses/new*");
+  await expect(recordExpensePage).toBeVisible();
+  await recordExpensePage.locator("#exp-category").selectOption(targetCatVal);
+  await recordExpensePage.getByLabel(/Amount \(/).fill("12000");
+  await recordExpensePage.getByLabel(/Description/).fill(`Voidable charge ${uniqueSuffix}`);
+  await recordExpensePage.getByRole("button", { name: "Record Expense", exact: true }).click();
+  await page.waitForURL(/\/admin\/expenses(?:\?.*)?$/);
   await expect(page.getByText(/Recorded expense EXP-.*\(12,000\.00 MMK\)/).first()).toBeVisible();
-  await expect(recordExpenseDrawer).not.toBeVisible();
 
   const dismissToastButtons = page.locator('[data-testid="erp-toast-region"] button');
   while ((await dismissToastButtons.count()) > 0) {
@@ -90,12 +93,14 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
 
   const voidableRow = page.locator("tr", { hasText: `Voidable charge ${uniqueSuffix}` });
   await voidableRow.click();
-  await expect(expenseDetailDrawer).toBeVisible();
-  await expenseDetailDrawer.getByRole("button", { name: "Void", exact: true }).click();
+  await page.waitForURL(/\/admin\/expenses\/(?!new)[^/?#]+/);
+  await expect(expenseDetailPage).toBeVisible();
+  await expenseDetailPage.getByTestId("expense-detail-void-button").click();
   await page.getByLabel(/Void Reason/).fill(`Duplicate entry test ${uniqueSuffix}`);
   await page.getByRole("button", { name: "Confirm Void" }).click();
   await expect(page.getByText(/Voided expense EXP-/).first()).toBeVisible();
-  await expenseDetailDrawer.getByRole("button", { name: /^Close/i }).click();
+  await expenseDetailPage.getByTestId("page-header-back-link").click();
+  await page.waitForURL(/\/admin\/expenses(?:\?.*)?$/);
   await expect(voidableRow).toContainText(/Voided/i);
 
   // 3. /admin/reports -> Verify all 10 report tabs render, Export CSV is enabled & Expenses report reflects posted spend

@@ -2,6 +2,7 @@
 
 import type { components } from "@retail-erp/api-client";
 import { compareDecimal } from "@retail-erp/shared-utils";
+import { StatusBadge } from "@/components/erp-ui";
 import { formatMoneyDisplay } from "@/components/responsive-table";
 import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
@@ -81,11 +82,7 @@ export function PosBarcodePickerModal({
                       #{item.barcode}
                     </span>
                   ) : null}
-                  {isOutOfStock ? (
-                    <span className="erp-type-label rounded-[var(--radius-pill)] bg-[var(--status-danger-bg)] px-1.5 py-0.5 text-[var(--status-danger-fg)]">
-                      {t("common.outOfStockLower")}
-                    </span>
-                  ) : null}
+                  {isOutOfStock ? <StatusBadge status="OUT_OF_STOCK" /> : null}
                 </div>
                 <p className="erp-type-body-strong text-[var(--text-primary)]">
                   {bilingual.primary}

@@ -5,6 +5,7 @@ import 'core/l10n/app_l10n.dart';
 import 'core/preferences/preferences_controller.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/app_tokens.dart';
 
 class RetailErpApp extends ConsumerWidget {
   const RetailErpApp({super.key});
@@ -22,6 +23,8 @@ class RetailErpApp extends ConsumerWidget {
       highContrastTheme: AppTheme.highContrastLight(locale: prefs.locale),
       highContrastDarkTheme: AppTheme.highContrastDark(locale: prefs.locale),
       themeMode: prefs.themeMode.toThemeMode(),
+      themeAnimationDuration: AppMotion.normal,
+      themeAnimationCurve: AppMotion.curveStandard,
       locale: prefs.locale.toLocale(),
       supportedLocales: const <Locale>[Locale('en'), Locale('my')],
       localizationsDelegates: const <LocalizationsDelegate<dynamic>>[

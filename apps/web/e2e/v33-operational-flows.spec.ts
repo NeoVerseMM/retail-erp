@@ -390,7 +390,7 @@ test.describe("Liquid Mist v3.3 — Tier 4: Real-World Operational Flows & POS v
     expect(srTableCount).toBeGreaterThanOrEqual(1);
   });
 
-  test("Scenario 4: Inventory & Invoices filter chips, tabs, and guaranteed seeded row inspector drawer workflows", async () => {
+  test("Scenario 4: Inventory & Invoices filter chips, tabs, and guaranteed seeded full-page detail/form workflows", async () => {
     // Inventory workflow
     await page.setViewportSize({ width: 1280, height: 800 });
     await navigateAdminRoute(page, "/admin/inventory");
@@ -408,12 +408,10 @@ test.describe("Liquid Mist v3.3 — Tier 4: Real-World Operational Flows & POS v
     await expect(page.getByTestId("inv-tab-adjustments")).toHaveAttribute("aria-selected", "true");
 
     await page.getByTestId("inventory-adjust-stock-button").click();
-    try {
-      await expect(page.getByTestId("inventory-adjust-drawer")).toBeVisible();
-    } finally {
-      await page.keyboard.press("Escape").catch(() => undefined);
-      await expect(page.getByTestId("inventory-adjust-drawer")).toBeHidden();
-    }
+    await page.waitForURL("**/admin/inventory/adjustments/new*");
+    await expect(page.getByTestId("inventory-adjust-form-page")).toBeVisible();
+    await page.getByTestId("page-header-back-link").click();
+    await page.waitForURL(/\/admin\/inventory(?:\?.*)?$/);
 
     // Invoices workflow (guaranteed seeded finalized invoices in DUWUNSTAR — zero silent skips)
     await navigateAdminRoute(page, "/admin/invoices");
@@ -426,22 +424,18 @@ test.describe("Liquid Mist v3.3 — Tier 4: Real-World Operational Flows & POS v
     await expect(finalizedChip).toHaveAttribute("aria-pressed", "true");
 
     await page.getByTestId("invoices-new-draft-button").click();
-    try {
-      await expect(page.getByTestId("invoices-create-draft-drawer")).toBeVisible();
-    } finally {
-      await page.keyboard.press("Escape").catch(() => undefined);
-      await expect(page.getByTestId("invoices-create-draft-drawer")).toBeHidden();
-    }
+    await page.waitForURL("**/admin/invoices/new*");
+    await expect(page.getByTestId("invoice-create-page")).toBeVisible();
+    await page.getByTestId("page-header-back-link").click();
+    await page.waitForURL(/\/admin\/invoices(?:\?.*)?$/);
 
     const firstRow = page.locator("tr.erp-row-clickable").first();
     await expect(firstRow).toBeVisible({ timeout: 10_000 });
     await firstRow.click();
-    try {
-      await expect(page.getByTestId("invoices-inspector-drawer")).toBeVisible();
-    } finally {
-      await page.keyboard.press("Escape").catch(() => undefined);
-      await expect(page.getByTestId("invoices-inspector-drawer")).toBeHidden();
-    }
+    await page.waitForURL(/\/admin\/invoices\/(?!new)[^/?#]+/);
+    await expect(page.getByTestId("invoice-detail-page")).toBeVisible();
+    await page.getByTestId("page-header-back-link").click();
+    await page.waitForURL(/\/admin\/invoices(?:\?.*)?$/);
   });
 
   test("Scenario 5: Public / -> /login/admin EN/MY switching & responsive portal continuity", async ({

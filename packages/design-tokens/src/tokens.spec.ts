@@ -12,6 +12,10 @@ import {
   designPrinciples,
   foundationSwatches,
   materials,
+  motion,
+  motionDistanceCatalog,
+  motionDurationCatalog,
+  motionEasingCatalog,
   radii,
   radiusTokenCatalog,
   semanticColors,
@@ -215,6 +219,32 @@ describe("@retail-erp/design-tokens", () => {
     expect(dart).toContain("static const double typePageTitleSize = 20;");
     expect(dart).toContain("static const FontWeight typeNavigationLabelWeight = FontWeight.w500;");
     expect(dart).toContain("static const bool typeFinancialAmountTabular = true;");
+    expect(css).toContain("--motion-instant: 0ms;");
+    expect(css).toContain("--motion-micro: 120ms;");
+    expect(css).toContain("--motion-fast: 160ms;");
+    expect(css).toContain("--motion-feedback: 180ms;");
+    expect(css).toContain("--motion-normal: 200ms;");
+    expect(css).toContain("--motion-moderate: 240ms;");
+    expect(css).toContain("--motion-page: 260ms;");
+    expect(css).toContain("--ease-standard: cubic-bezier(0.2, 0, 0, 1);");
+    expect(css).toContain("--ease-enter: cubic-bezier(0, 0, 0.2, 1);");
+    expect(css).toContain("--ease-exit: cubic-bezier(0.4, 0, 1, 1);");
+    expect(css).toContain("--ease-linear: linear;");
+    expect(css).toContain("--motion-distance-micro: 2px;");
+    expect(css).toContain("--motion-distance-sm: 4px;");
+    expect(css).toContain("--motion-distance-md: 8px;");
+    expect(css).toContain("--motion-scale-press: 0.985;");
+    expect(dart).toContain("static const Duration motionInstant = Duration.zero;");
+    expect(dart).toContain("static const Duration motionMicro = Duration(milliseconds: 120);");
+    expect(dart).toContain("static const Duration motionFast = Duration(milliseconds: 160);");
+    expect(dart).toContain("static const Duration motionFeedback = Duration(milliseconds: 180);");
+    expect(dart).toContain("static const Duration motionNormal = Duration(milliseconds: 200);");
+    expect(dart).toContain("static const Duration motionModerate = Duration(milliseconds: 240);");
+    expect(dart).toContain("static const Duration motionPage = Duration(milliseconds: 260);");
+    expect(dart).toContain("static const Curve easeStandard = Cubic(0.2, 0, 0, 1);");
+    expect(dart).toContain("static const Curve easeEnter = Cubic(0, 0, 0.2, 1);");
+    expect(dart).toContain("static const Curve easeExit = Cubic(0.4, 0, 1, 1);");
+    expect(dart).toContain("static const double motionDistanceSm = 4;");
     for (const line of dart.split("\n")) {
       expect(line.length, `Dart line exceeds 80 chars: ${line}`).toBeLessThanOrEqual(80);
     }
@@ -266,6 +296,37 @@ describe("@retail-erp/design-tokens", () => {
         }
       }
     }
+  });
+
+  it("defines the canonical Liquid Mist motion durations, consolidated non-redundant easings, distances, and subtle scales", () => {
+    expect(motion.instantMs).toBe(0);
+    expect(motion.microMs).toBe(120);
+    expect(motion.fastMs).toBe(160);
+    expect(motion.feedbackMs).toBe(180);
+    expect(motion.normalMs).toBe(200);
+    expect(motion.moderateMs).toBe(240);
+    expect(motion.pageMs).toBe(260);
+    expect(motion.slowMs).toBe(motion.moderateMs);
+
+    expect(motion.instantMs).toBeLessThan(motion.microMs);
+    expect(motion.microMs).toBeLessThan(motion.fastMs);
+    expect(motion.fastMs).toBeLessThan(motion.feedbackMs);
+    expect(motion.feedbackMs).toBeLessThan(motion.normalMs);
+    expect(motion.normalMs).toBeLessThan(motion.moderateMs);
+    expect(motion.moderateMs).toBeLessThan(motion.pageMs);
+    expect(motion.pageMs).toBeLessThanOrEqual(300);
+
+    const uniqueEasingCss = new Set(motionEasingCatalog.map((item) => item.cssValue));
+    expect(motionEasingCatalog).toHaveLength(4);
+    expect(uniqueEasingCss.size).toBe(motionEasingCatalog.length);
+
+    expect(motionDurationCatalog).toHaveLength(7);
+    expect(motionDistanceCatalog).toHaveLength(3);
+    expect(motion.distances).toEqual({ microPx: 2, smPx: 4, mdPx: 8 });
+    expect(motion.scales.press).toBeGreaterThanOrEqual(0.97);
+    expect(motion.scales.press).toBeLessThan(1);
+    expect(motion.scales.subtleEnter).toBeGreaterThanOrEqual(0.96);
+    expect(motion.scales.subtleEnter).toBeLessThan(1);
   });
 
   it("keeps generated Web CSS and Flutter Dart token artifacts synchronized with zero drift", () => {

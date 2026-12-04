@@ -3,6 +3,8 @@
 import type { components } from "@retail-erp/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { ClipboardCheck, EyeOff, Plus, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   DetailActionSection,
@@ -18,13 +20,13 @@ import {
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
+import { ModalDialog } from "@/components/ui/modal-dialog";
 import { useI18n } from "@/i18n/i18n-provider";
 import type { TranslateFn, TranslationKey } from "@/i18n/types";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatMoneyDisplay } from "@/lib/money";
+import { appendReturnTo } from "@/lib/navigation-context";
 import { CreateStockCountDialog } from "./create-stock-count-dialog";
-import { StockCountDetailDrawer } from "./stock-count-detail-drawer";
 import { computeSessionProgressPercent, type PriorityReason } from "./stock-count-helpers";
 
 type BranchRow = components["schemas"]["BranchItemDto"];
@@ -45,11 +47,10 @@ function localizePriorityReason(reason: string, t: TranslateFn): string {
 
 export interface StockCountsTabProps {
   readonly branchFilter: string;
+  readonly returnTo: string;
   readonly activeBranches: readonly BranchRow[];
   readonly defaultBranchId: string;
-  readonly canCount: boolean;
   readonly canManage: boolean;
-  readonly canApprove: boolean;
   readonly quantityScale: number;
   readonly currencyScale: number;
   readonly currency: string;
@@ -57,16 +58,16 @@ export interface StockCountsTabProps {
 
 export function StockCountsTab({
   branchFilter,
+  returnTo,
   activeBranches,
   defaultBranchId,
-  canCount,
   canManage,
-  canApprove,
   quantityScale,
   currencyScale,
   currency,
 }: StockCountsTabProps) {
-  const { t, localizeStatus } = useI18n();
+  const router = useRouter();
+  const { t } = useI18n();
 
   const [page, setPage] = useState(1);
   const [selectedSuggestionIds, setSelectedSuggestionIds] = useState<ReadonlySet<string>>(
@@ -74,7 +75,6 @@ export function StockCountsTab({
   );
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [dialogSeedProducts, setDialogSeedProducts] = useState<readonly string[]>([]);
-  const [activeCountId, setActiveCountId] = useState<string | null>(null);
   const [selectedSuggestionId, setSelectedSuggestionId] = useState<string | null>(null);
 
   const effectiveSuggestionBranchId = branchFilter || defaultBranchId;
@@ -337,14 +337,17 @@ export function StockCountsTab({
                 <tbody>
                   {sessions.map((session) => {
                     const pct = computeSessionProgressPercent(session);
+                    const countHref = appendReturnTo(
+                      `/admin/inventory/counts/${encodeURIComponent(session.id)}`,
+                      returnTo,
+                    );
                     return (
                       <tr
                         key={session.id}
                         className="erp-row-clickable"
-                        data-selected={activeCountId === session.id ? "true" : undefined}
                         onClick={(event) => {
                           if (!isInteractiveRowTarget(event.target)) {
-                            setActiveCountId(session.id);
+                            router.push(countHref);
                           }
                         }}
                       >
@@ -353,9 +356,12 @@ export function StockCountsTab({
                           data-stack-primary
                         >
                           <div className="min-w-0">
-                            <div className="erp-type-table-cell font-mono font-semibold text-[var(--text-primary)]">
+                            <Link
+                              href={countHref}
+                              className="erp-type-table-cell font-mono font-semibold text-[var(--text-primary)] hover:text-[var(--accent-interactive)] hover:underline"
+                            >
                               {session.countNumber}
-                            </div>
+                            </Link>
                             {session.title ? (
                               <div className="erp-type-caption text-[var(--text-secondary)]">
                                 {session.title}
@@ -371,23 +377,18 @@ export function StockCountsTab({
                         </td>
                         <td data-label={t("table.method")}>
                           <div className="flex flex-wrap items-center justify-end gap-1 sm:justify-start">
-                            <StatusBadge
-                              status={session.countType}
-                              label={localizeStatus(session.countType)}
-                            />
+                            <StatusBadge status={session.countType} />
                             {session.isBlind ? (
-                              <span className="erp-type-caption inline-flex items-center gap-0.5 text-[var(--text-muted)]">
-                                <EyeOff className="size-3" aria-hidden="true" />
-                                {t("inventory.countsTab.blindShort")}
-                              </span>
+                              <StatusBadge
+                                status="BLIND_COUNT"
+                                tone="neutral"
+                                icon={<EyeOff className="size-3.5" aria-hidden="true" />}
+                              />
                             ) : null}
                           </div>
                         </td>
                         <td data-label={t("table.status")}>
-                          <StatusBadge
-                            status={session.status}
-                            label={localizeStatus(session.status)}
-                          />
+                          <StatusBadge status={session.status} />
                         </td>
                         <td
                           data-label={t("inventory.countsTab.progressHeader")}
@@ -416,9 +417,9 @@ export function StockCountsTab({
                               })}
                         </td>
                         <RowChevronCell
+                          href={countHref}
                           testId={`open-stock-count-${session.countNumber}`}
                           label={`${t("actions.viewDetails")}: ${session.countNumber}`}
-                          onOpen={() => setActiveCountId(session.id)}
                           dataLabel={t("actions.viewDetails")}
                         />
                       </tr>
@@ -462,25 +463,13 @@ export function StockCountsTab({
         ) : null}
       </section>
 
-      <SlideOverDrawer
+      <ModalDialog
         open={Boolean(inspectedSuggestion)}
         onClose={() => setSelectedSuggestionId(null)}
         title={inspectedSuggestion ? inspectedSuggestion.sku : t("common.recordDetails")}
         description={inspectedSuggestion ? inspectedSuggestion.name : undefined}
         testId="stock-count-suggestion-detail-drawer"
-        size="md"
-        footer={
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setSelectedSuggestionId(null)}
-            >
-              {t("common.close")}
-            </Button>
-          </div>
-        }
+        maxWidthClassName="max-w-lg"
       >
         {inspectedSuggestion ? (
           <div className="space-y-4">
@@ -537,9 +526,19 @@ export function StockCountsTab({
                 </Button>
               </DetailActionSection>
             ) : null}
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSelectedSuggestionId(null)}
+              >
+                {t("common.close")}
+              </Button>
+            </div>
           </div>
         ) : null}
-      </SlideOverDrawer>
+      </ModalDialog>
 
       <CreateStockCountDialog
         open={createDialogOpen}
@@ -547,19 +546,9 @@ export function StockCountsTab({
         branches={activeBranches}
         defaultBranchId={defaultBranchId}
         preselectedProductIds={dialogSeedProducts}
-        onCreated={(id) => setActiveCountId(id)}
-      />
-
-      <StockCountDetailDrawer
-        stockCountId={activeCountId}
-        open={Boolean(activeCountId)}
-        onClose={() => setActiveCountId(null)}
-        canCount={canCount}
-        canManage={canManage}
-        canApprove={canApprove}
-        quantityScale={quantityScale}
-        currencyScale={currencyScale}
-        currency={currency}
+        onCreated={(id) =>
+          router.push(appendReturnTo(`/admin/inventory/counts/${encodeURIComponent(id)}`, returnTo))
+        }
       />
     </div>
   );

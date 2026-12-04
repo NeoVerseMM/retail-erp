@@ -38,27 +38,42 @@ class AppButton extends StatelessWidget {
     final effectivePressed = isLoading ? null : onPressed;
     final iconSize = compact ? 16.0 : 18.0;
     final iconGap = compact ? 6.0 : AppSpacing.sm;
+    final reducedMotion = AppMotion.shouldReduceMotion(context);
+    final microDuration = AppMotion.duration(context, AppMotion.micro);
 
     TextStyle buttonTextStyle(Color fg) => AppTypography.withMyanmarSafety(
       AppTypography.buttonLabel(fg, myanmar: hasMyanmar),
       forceLineHeight: hasMyanmar,
     );
 
-    final Widget content = Row(
-      mainAxisSize: fullWidth ? MainAxisSize.max : MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: <Widget>[
-        if (isLoading) ...<Widget>[
-          SizedBox(
+    final Widget? leadingWidget = isLoading
+        ? SizedBox(
+            key: const ValueKey<String>('loading'),
             width: iconSize,
             height: iconSize,
             child: CircularProgressIndicator(
               strokeWidth: 2,
+              value: reducedMotion ? 0.75 : null,
               valueColor: AlwaysStoppedAnimation<Color>(_foregroundFor(colors)),
             ),
+          )
+        : icon != null
+        ? Icon(icon, key: ValueKey<IconData>(icon!), size: iconSize)
+        : null;
+
+    final Widget content = Row(
+      mainAxisSize: fullWidth ? MainAxisSize.max : MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: <Widget>[
+        if (leadingWidget != null) ...<Widget>[
+          AnimatedSwitcher(
+            duration: microDuration,
+            switchInCurve: AppMotion.curve(context, AppMotion.curveEnter),
+            switchOutCurve: AppMotion.curve(context, AppMotion.curveExit),
+            child: leadingWidget,
           ),
           SizedBox(width: iconGap),
-        ] else if (icon != null) ...<Widget>[Icon(icon, size: iconSize), SizedBox(width: iconGap)],
+        ],
         Flexible(child: Text(label, textAlign: TextAlign.center, softWrap: true)),
       ],
     );
@@ -90,6 +105,7 @@ class AppButton extends StatelessWidget {
           tapTargetSize: MaterialTapTargetSize.padded,
           padding: buttonPadding,
           shape: shape,
+          animationDuration: microDuration,
           textStyle: buttonTextStyle(colors.onPrimary),
         ),
         child: buttonChild,
@@ -104,6 +120,7 @@ class AppButton extends StatelessWidget {
           tapTargetSize: MaterialTapTargetSize.padded,
           padding: buttonPadding,
           shape: shape,
+          animationDuration: microDuration,
           textStyle: buttonTextStyle(colors.textPrimary),
         ),
         child: buttonChild,
@@ -118,6 +135,7 @@ class AppButton extends StatelessWidget {
           tapTargetSize: MaterialTapTargetSize.padded,
           padding: buttonPadding,
           shape: shape,
+          animationDuration: microDuration,
           textStyle: buttonTextStyle(colors.accent),
         ),
         child: buttonChild,
@@ -131,6 +149,7 @@ class AppButton extends StatelessWidget {
           tapTargetSize: MaterialTapTargetSize.padded,
           padding: buttonPadding,
           shape: shape,
+          animationDuration: microDuration,
           textStyle: buttonTextStyle(colors.onDanger),
         ),
         child: buttonChild,
@@ -145,6 +164,7 @@ class AppButton extends StatelessWidget {
               ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
               : const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
           shape: shape,
+          animationDuration: microDuration,
           textStyle: buttonTextStyle(colors.accent),
         ),
         child: buttonChild,

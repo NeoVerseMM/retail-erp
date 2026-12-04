@@ -5,15 +5,14 @@ import { IDEMPOTENCY_KEY_HEADER } from "@retail-erp/api-client";
 import { multiplyMoney, subtractMoney, toDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, FileSpreadsheet, History, Info, ShieldCheck, Upload } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  DetailActionSection,
-  DetailField,
-  DetailSummaryGrid,
   isInteractiveRowTarget,
   PageHeader,
   RowChevronCell,
   StatusBadge,
+  TableSkeleton,
 } from "@/components/erp-ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -21,13 +20,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { API_BASE_URL, apiClient, extractApiErrorMessage, getInMemoryAccessToken } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
 import { formatDisplayDateTime } from "@/lib/date-format";
 import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
+import { appendReturnTo, buildReturnTo } from "@/lib/navigation-context";
 import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
@@ -96,7 +95,22 @@ function computeHistoricalVoucherPreview(
   }
 }
 
+function ImportsPageFallback() {
+  const { t } = useI18n();
+  return <TableSkeleton rows={5} columns={4} label={t("actions.loading")} />;
+}
+
 export default function AdminImportsPage() {
+  return (
+    <Suspense fallback={<ImportsPageFallback />}>
+      <AdminImportsPageContent />
+    </Suspense>
+  );
+}
+
+function AdminImportsPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
   const { t, formatBilingualName, locale, localizeStatus } = useI18n();
@@ -108,10 +122,25 @@ export default function AdminImportsPage() {
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? DEFAULT_MONEY_DISPLAY_SCALE;
 
-  const [activeTab, setActiveTab] = useState<TabId>("excel");
+  const [activeTab, setActiveTab] = useState<TabId>(() =>
+    searchParams.get("tab") === "historical" ? "historical" : "excel",
+  );
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
   const [idempotency] = useState(() => new PayloadIdempotencyTracker());
+
+  const listParams = new URLSearchParams();
+  if (activeTab === "historical") listParams.set("tab", "historical");
+  const currentQueryString = listParams.toString();
+  const currentReturnTo = buildReturnTo("/admin/imports", currentQueryString);
+  const prevQueryRef = useRef(currentQueryString);
+
+  useEffect(() => {
+    if (prevQueryRef.current !== currentQueryString) {
+      prevQueryRef.current = currentQueryString;
+      router.replace(currentReturnTo, { scroll: false });
+    }
+  }, [currentQueryString, currentReturnTo, router]);
 
   // Excel/CSV import state
   const [importType, setImportType] = useState<ImportBatchType>("CUSTOMERS");
@@ -207,10 +236,6 @@ export default function AdminImportsPage() {
   const products = productsQuery.data ?? [];
   const units = unitsQuery.data ?? [];
   const batches = batchesQuery.data?.data ?? [];
-  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
-  const inspectedBatch = selectedBatchId
-    ? (batches.find((b) => b.id === selectedBatchId) ?? null)
-    : null;
 
   const effectiveBranchId =
     histBranchId ||
@@ -395,7 +420,7 @@ export default function AdminImportsPage() {
         t("imports.migrateInvoiceSuccess", {
           originalNumber: inv.originalInvoiceNumber ?? "",
           invoiceNumber: inv.invoiceNumber ?? "",
-          status: inv.status,
+          status: localizeStatus(inv.status),
         }),
       );
       setOrigInvNo("");
@@ -624,14 +649,7 @@ export default function AdminImportsPage() {
                         <p className="erp-type-subsection-title">
                           {t("imports.previewBatchTitle", { filename: previewBatch.filename })}
                         </p>
-                        <StatusBadge
-                          status={previewBatch.status}
-                          label={
-                            locale === "MY"
-                              ? localizeStatus(previewBatch.status)
-                              : previewBatch.status
-                          }
-                        />
+                        <StatusBadge status={previewBatch.status} />
                       </div>
                       <p className="erp-type-caption text-[var(--text-secondary)]">
                         {t("imports.previewSummary", {
@@ -790,54 +808,56 @@ export default function AdminImportsPage() {
                         </td>
                       </tr>
                     ) : (
-                      batches.map((b) => (
-                        <tr
-                          key={b.id}
-                          className="erp-row-clickable"
-                          data-selected={selectedBatchId === b.id ? "true" : undefined}
-                          onClick={(event) => {
-                            if (!isInteractiveRowTarget(event.target)) {
-                              setSelectedBatchId(b.id);
-                            }
-                          }}
-                        >
-                          <td
-                            data-label={t("imports.colFilename")}
-                            data-stack-primary
-                            className="erp-type-body-strong"
+                      batches.map((b) => {
+                        const batchDetailHref = appendReturnTo(
+                          `/admin/imports/${b.id}`,
+                          currentReturnTo,
+                        );
+                        return (
+                          <tr
+                            key={b.id}
+                            className="erp-row-clickable"
+                            onClick={(event) => {
+                              if (!isInteractiveRowTarget(event.target)) {
+                                router.push(batchDetailHref);
+                              }
+                            }}
                           >
-                            {b.filename}
-                          </td>
-                          <td data-label={t("imports.colDataset")}>
-                            <span className="erp-type-caption rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[var(--text-secondary)]">
-                              {b.importType}
-                            </span>
-                          </td>
-                          <td data-label={t("table.status")}>
-                            <StatusBadge
-                              status={b.status}
-                              label={locale === "MY" ? localizeStatus(b.status) : b.status}
+                            <td
+                              data-label={t("imports.colFilename")}
+                              data-stack-primary
+                              className="erp-type-body-strong"
+                            >
+                              {b.filename}
+                            </td>
+                            <td data-label={t("imports.colDataset")}>
+                              <span className="erp-type-caption rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[var(--text-secondary)]">
+                                {localizeStatus(b.importType)}
+                              </span>
+                            </td>
+                            <td data-label={t("table.status")}>
+                              <StatusBadge status={b.status} />
+                            </td>
+                            <td
+                              data-label={t("imports.colRows")}
+                              className="erp-type-table-cell text-end"
+                            >
+                              {b.validRows} / {b.totalRows}
+                            </td>
+                            <td
+                              data-label={t("imports.colCreated")}
+                              className="erp-type-table-cell text-[var(--text-secondary)]"
+                            >
+                              {formatDisplayDateTime(b.createdAt, locale)}
+                            </td>
+                            <RowChevronCell
+                              label={`${t("actions.viewDetails")}: ${b.filename}`}
+                              href={batchDetailHref}
+                              dataLabel={t("actions.viewDetails")}
                             />
-                          </td>
-                          <td
-                            data-label={t("imports.colRows")}
-                            className="erp-type-table-cell text-end"
-                          >
-                            {b.validRows} / {b.totalRows}
-                          </td>
-                          <td
-                            data-label={t("imports.colCreated")}
-                            className="erp-type-table-cell text-[var(--text-secondary)]"
-                          >
-                            {formatDisplayDateTime(b.createdAt, locale)}
-                          </td>
-                          <RowChevronCell
-                            label={`${t("actions.viewDetails")}: ${b.filename}`}
-                            onOpen={() => setSelectedBatchId(b.id)}
-                            dataLabel={t("actions.viewDetails")}
-                          />
-                        </tr>
-                      ))
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
@@ -1158,102 +1178,6 @@ export default function AdminImportsPage() {
           </Card>
         </div>
       </div>
-      <SlideOverDrawer
-        open={Boolean(inspectedBatch)}
-        onClose={() => setSelectedBatchId(null)}
-        title={inspectedBatch ? inspectedBatch.filename : t("common.recordDetails")}
-        description={
-          inspectedBatch ? formatDisplayDateTime(inspectedBatch.createdAt, locale) : undefined
-        }
-        testId="import-batch-detail-drawer"
-        size="md"
-        footer={
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setSelectedBatchId(null)}
-            >
-              {t("common.close")}
-            </Button>
-          </div>
-        }
-      >
-        {inspectedBatch ? (
-          <div className="space-y-4">
-            <DetailSummaryGrid>
-              <DetailField
-                label={t("imports.colFilename")}
-                value={inspectedBatch.filename}
-                fullWidth
-              />
-              <DetailField label={t("imports.colDataset")} value={inspectedBatch.importType} mono />
-              <DetailField
-                label={t("table.status")}
-                value={
-                  <StatusBadge
-                    status={inspectedBatch.status}
-                    label={
-                      locale === "MY"
-                        ? localizeStatus(inspectedBatch.status)
-                        : inspectedBatch.status
-                    }
-                  />
-                }
-              />
-              <DetailField
-                label={t("imports.colRows")}
-                value={`${inspectedBatch.validRows} / ${inspectedBatch.totalRows}`}
-              />
-              <DetailField
-                label={t("imports.colCreated")}
-                value={formatDisplayDateTime(inspectedBatch.createdAt, locale)}
-              />
-            </DetailSummaryGrid>
-
-            {inspectedBatch.status === "PREVIEWED" &&
-            (inspectedBatch.errorSummary?.length ?? 0) === 0 ? (
-              <DetailActionSection title={t("table.actions")}>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={commitMutation.isPending}
-                  onClick={() => commitMutation.mutate(inspectedBatch.id)}
-                >
-                  {commitMutation.isPending
-                    ? t("imports.committingButton")
-                    : t("imports.commitBatchButton")}
-                </Button>
-              </DetailActionSection>
-            ) : null}
-
-            {(inspectedBatch.errorSummary?.length ?? 0) > 0 ? (
-              <div className="space-y-2">
-                <p className="erp-type-label text-[var(--status-danger-fg)]">
-                  {t("imports.previewSummary", {
-                    validRows: inspectedBatch.validRows,
-                    totalRows: inspectedBatch.totalRows,
-                    errorCount: inspectedBatch.errorSummary.length,
-                  })}
-                </p>
-                <ul className="erp-type-caption space-y-1.5">
-                  {inspectedBatch.errorSummary.slice(0, 20).map((err, idx) => (
-                    <li
-                      key={`${err.rowNumber}-${err.field}-${idx}`}
-                      className="erp-surface-subtle rounded-[var(--radius-sm)] px-2.5 py-1.5"
-                    >
-                      <span className="font-semibold tabular-nums">#{err.rowNumber}</span>{" "}
-                      <span className="font-mono text-[var(--text-muted)]">({err.field})</span>:{" "}
-                      <span className="text-[var(--status-danger-fg)]">{err.message}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-      </SlideOverDrawer>
     </div>
   );
 }

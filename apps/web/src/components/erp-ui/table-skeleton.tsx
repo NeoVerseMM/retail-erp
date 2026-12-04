@@ -23,7 +23,7 @@ export function TableSkeleton({
           {Array.from({ length: columns }, (_, colIdx) => (
             <div
               key={`head-${colIdx}`}
-              className="h-3 motion-safe:animate-pulse rounded-[var(--radius-xs)] bg-[var(--border-subtle)]"
+              className="erp-skeleton-pulse h-3 rounded-[var(--radius-xs)] bg-[var(--border-subtle)]"
             />
           ))}
         </div>
@@ -38,7 +38,7 @@ export function TableSkeleton({
             {Array.from({ length: columns }, (_, colIdx) => (
               <div
                 key={`cell-${rowIdx}-${colIdx}`}
-                className="h-3.5 motion-safe:animate-pulse rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)]"
+                className="erp-skeleton-pulse h-3.5 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)]"
               />
             ))}
           </div>

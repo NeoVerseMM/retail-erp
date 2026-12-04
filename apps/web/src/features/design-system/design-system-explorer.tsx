@@ -39,9 +39,9 @@ import { Radio } from "@/components/ui/radio";
 import { SearchInput } from "@/components/ui/search-input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
-import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { localizeStatus } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -59,9 +59,11 @@ import {
   type PaletteSchemeMode,
   type StageSchemeState,
 } from "./design-system-helpers";
+import { MotionShowcase } from "./motion-showcase";
 import { RoundedGeometryShowcase } from "./rounded-geometry-showcase";
 
-type ExplorerTabId = "foundations" | "geometry" | "components" | "patterns" | "governance";
+type ExplorerTabId =
+  "foundations" | "geometry" | "motion" | "components" | "patterns" | "governance";
 type MistFallbackSimulationMode = "standard" | "reduced-transparency" | "high-contrast";
 type AnchorButtonStyle = CSSProperties & { anchorName?: string };
 type AnchorPopoverStyle = CSSProperties & { positionAnchor?: string };
@@ -79,7 +81,7 @@ const MIST_TIER_META: Record<
     id: "chrome",
     label: "Chrome Bar",
     className: "erp-mist-bar relative isolate border",
-    summary: "Sticky utility bar & SlideOverDrawer header",
+    summary: "Sticky AdminUtilityBar & floating top chrome",
   },
   floating: {
     id: "floating",
@@ -108,6 +110,7 @@ const TAB_ITEMS: ReadonlyArray<{
 }> = [
   { id: "foundations", labelEn: "Foundations & Tokens", labelMy: "အခြေခံတိုကင်များ" },
   { id: "geometry", labelEn: "Rounded Geometry", labelMy: "ထောင့်ဝိုင်း ဒီဇိုင်းစနစ်" },
+  { id: "motion", labelEn: "Motion", labelMy: "လှုပ်ရှားမှုစနစ်" },
   { id: "components", labelEn: "Live Components", labelMy: "UI အစိတ်အပိုင်းများ" },
   { id: "patterns", labelEn: "Patterns & Cross-Platform", labelMy: "Web နှင့် Mobile တွဲဖက်ပုံစံ" },
   { id: "governance", labelEn: "Guidelines & Governance", labelMy: "စံနှုန်းနှင့် ထိန်းသိမ်းမှု" },
@@ -229,7 +232,8 @@ export function DesignSystemExplorer() {
   const [previewTableMode, setPreviewTableMode] = useState<"stack" | "scroll">("stack");
   const [previewShowSkeleton, setPreviewShowSkeleton] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+  const [previewNavMode, setPreviewNavMode] = useState<"detail" | "edit">("detail");
   const mistPopoverTriggerRef = useRef<HTMLButtonElement>(null);
   const mistPopoverRef = useRef<HTMLDivElement>(null);
   const mistPopoverAnchorName = "--ds-preview-mist-trigger";
@@ -841,7 +845,8 @@ export function DesignSystemExplorer() {
                       Motion &amp; Targets
                     </p>
                     <p className="erp-type-caption mt-1 font-mono text-[var(--text-secondary)]">
-                      {motion.fastMs}ms / {motion.normalMs}ms / {motion.slowMs}ms
+                      {motion.instantMs}/{motion.microMs}/{motion.fastMs}/{motion.feedbackMs}/
+                      {motion.normalMs}/{motion.moderateMs}/{motion.pageMs}ms · 4 curves
                       <br />
                       Mobile min: {touchTargets.mobileMinDp}dp
                     </p>
@@ -998,11 +1003,12 @@ export function DesignSystemExplorer() {
                   Reduced Motion, Reduced Transparency &amp; Forced Colors
                 </p>
                 <p className="erp-type-helper-text text-[var(--text-secondary)]">
-                  Calm transitions ({motion.fastMs}ms / {motion.normalMs}ms / {motion.slowMs}ms)
-                  collapse cleanly under <code className="font-mono">prefers-reduced-motion</code>;
-                  mist surfaces switch to solid{" "}
-                  <code className="font-mono">--bg-surface-solid</code> under{" "}
-                  <code className="font-mono">prefers-reduced-transparency</code>,{" "}
+                  Calm motion tokens ({motion.microMs}ms–{motion.pageMs}ms) collapse to{" "}
+                  <code className="font-mono">{motion.instantMs}ms</code> under{" "}
+                  <code className="font-mono">prefers-reduced-motion</code> or{" "}
+                  <code className="font-mono">data-reduced-motion=&quot;true&quot;</code>; mist
+                  surfaces switch to solid <code className="font-mono">--bg-surface-solid</code>{" "}
+                  under <code className="font-mono">prefers-reduced-transparency</code>,{" "}
                   <code className="font-mono">prefers-contrast: more</code>, and{" "}
                   <code className="font-mono">forced-colors: active</code>.
                 </p>
@@ -1052,6 +1058,20 @@ export function DesignSystemExplorer() {
           data-testid="ds-panel-geometry"
         >
           <RoundedGeometryShowcase isMy={isMy} onOpenModal={() => setModalOpen(true)} />
+        </section>
+      ) : null}
+
+      {/* TAB 1C: Motion System */}
+      {activeTab === "motion" ? (
+        <section
+          id="ds-panel-motion"
+          role="tabpanel"
+          aria-labelledby="ds-tab-motion"
+          data-theme-preview={schemeMode}
+          className="space-y-3.5 rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-[var(--text-primary)] sm:p-4"
+          data-testid="ds-panel-motion"
+        >
+          <MotionShowcase isMy={isMy} />
         </section>
       ) : null}
 
@@ -1129,15 +1149,6 @@ export function DesignSystemExplorer() {
                     Open ModalDialog
                   </Button>
                   <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    data-testid="ds-open-drawer-btn"
-                    onClick={() => setDrawerOpen(true)}
-                  >
-                    Open SlideOverDrawer
-                  </Button>
-                  <Button
                     ref={mistPopoverTriggerRef}
                     type="button"
                     variant="outline"
@@ -1188,31 +1199,337 @@ export function DesignSystemExplorer() {
               </CardContent>
             </Card>
 
-            <Card variant="surface">
+            <Card variant="surface" data-testid="ds-status-badge-showcase">
               <CardHeader>
-                <CardTitle>StatusBadge Semantic Tones</CardTitle>
-                <CardDescription>
-                  Every status pairs semantic icon + readable label + AA border/fill contrast.
-                </CardDescription>
+                <CardTitle>{t("designSystem.statusSectionTitle")}</CardTitle>
+                <CardDescription>{t("designSystem.statusSectionDesc")}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge status="FINALIZED" />
-                  <StatusBadge status="LIVE" />
-                  <StatusBadge status="LOW_STOCK" />
-                  <StatusBadge status="VOIDED" />
-                  <StatusBadge status="DRAFT" />
+                {/* 1. All 5 Semantic Tones (sm) with realistic Duwun Star statuses */}
+                <div className="space-y-2">
+                  <p className="erp-type-label text-[var(--text-secondary)]">
+                    {t("designSystem.statusTonesHeading")}
+                  </p>
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge status="FINALIZED" />
+                      <StatusBadge status="POSTED" />
+                      <StatusBadge status="ACTIVE" />
+                      <StatusBadge status="LIVE" />
+                      <StatusBadge status="UAT" />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge status="LOW_STOCK" />
+                      <StatusBadge status="PENDING" />
+                      <StatusBadge status="DEMO" />
+                      <StatusBadge status="VOIDED" />
+                      <StatusBadge status="OVERDUE" />
+                      <StatusBadge status="FAILED" />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge status="DRAFT" />
+                      <StatusBadge status="ARCHIVED" />
+                      <StatusBadge status="INACTIVE" />
+                    </div>
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-2.5">
-                  <StatusBadge status="POSTED" />
-                  <StatusBadge status="UAT" />
-                  <StatusBadge status="DEMO" />
-                  <StatusBadge status="OVERDUE" />
-                  <StatusBadge status="ARCHIVED" />
+
+                {/* 2. Size Comparison (sm vs md) & Light / Dark Border Parity */}
+                <div
+                  data-testid="ds-status-badge-sizes"
+                  className="space-y-2 border-t border-[var(--border-subtle)] pt-2.5"
+                >
+                  <p className="erp-type-label text-[var(--text-secondary)]">
+                    {t("designSystem.statusSizesHeading")}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge status="FINALIZED" size="sm" />
+                    <StatusBadge status="FINALIZED" size="md" />
+                    <StatusBadge status="LOW_STOCK" size="sm" />
+                    <StatusBadge status="LOW_STOCK" size="md" />
+                    <StatusBadge status="OVERDUE" size="sm" />
+                    <StatusBadge status="OVERDUE" size="md" />
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <div
+                      data-theme-preview="light"
+                      className="rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2"
+                    >
+                      <p className="erp-type-caption mb-1.5 font-mono text-[var(--text-muted)]">
+                        Light · 1px token border
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <StatusBadge status="ACTIVE" />
+                        <StatusBadge status="UAT" />
+                        <StatusBadge status="PENDING" />
+                        <StatusBadge status="FAILED" />
+                        <StatusBadge status="DRAFT" />
+                      </div>
+                    </div>
+                    <div
+                      data-theme-preview="dark"
+                      className="rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2"
+                    >
+                      <p className="erp-type-caption mb-1.5 font-mono text-[var(--text-muted)]">
+                        Dark · 1px token border
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <StatusBadge status="ACTIVE" />
+                        <StatusBadge status="UAT" />
+                        <StatusBadge status="PENDING" />
+                        <StatusBadge status="FAILED" />
+                        <StatusBadge status="DRAFT" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Bilingual EN / MY Comparison & Long-Label Responsive Wrapping */}
+                <div
+                  data-testid="ds-status-badge-bilingual"
+                  className="grid gap-2 border-t border-[var(--border-subtle)] pt-2.5 sm:grid-cols-2"
+                >
+                  <div className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-control-web)] p-2.5">
+                    <p className="erp-type-label text-[var(--text-secondary)]">
+                      {t("designSystem.statusBilingualHeading")}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge status="FINALIZED" label={localizeStatus("FINALIZED", "EN")} />
+                      <StatusBadge
+                        status="FINALIZED"
+                        label={localizeStatus("FINALIZED", "MY")}
+                        lang="my"
+                        className="font-myanmar"
+                      />
+                      <StatusBadge
+                        status="LOW_STOCK"
+                        label={localizeStatus("LOW_STOCK", "MY")}
+                        lang="my"
+                        className="font-myanmar"
+                      />
+                      <StatusBadge
+                        status="ARCHIVED"
+                        label={localizeStatus("ARCHIVED", "MY")}
+                        lang="my"
+                        className="font-myanmar"
+                      />
+                    </div>
+                  </div>
+                  <div
+                    data-testid="ds-status-badge-wrapping"
+                    className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-control-web)] p-2.5"
+                  >
+                    <p className="erp-type-label text-[var(--text-secondary)]">
+                      {t("designSystem.statusWrappingHeading")}
+                    </p>
+                    <div className="flex max-w-full flex-wrap items-center gap-1.5">
+                      <StatusBadge
+                        status="PENDING_VARIANCE_REVIEW"
+                        className="max-w-full whitespace-normal"
+                      />
+                      <StatusBadge
+                        status="BANK_TRANSFER"
+                        className="max-w-full whitespace-normal"
+                      />
+                    </div>
+                  </div>
                 </div>
               </CardContent>
             </Card>
           </div>
+
+          {/* Full-Page Navigation, Breadcrumbs, Create/Edit & Lightweight Overlays */}
+          <Card variant="surface" data-testid="ds-full-page-navigation-showcase">
+            <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle>{t("designSystem.navSectionTitle")}</CardTitle>
+                <CardDescription>{t("designSystem.navSectionDesc")}</CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <SegmentedControl
+                  size="sm"
+                  ariaLabel="Full-page navigation pattern preview"
+                  value={previewNavMode}
+                  onChange={setPreviewNavMode}
+                  options={[
+                    {
+                      value: "detail",
+                      label: t("detailNav.productDetails"),
+                      testId: "ds-nav-mode-detail",
+                    },
+                    {
+                      value: "edit",
+                      label: t("detailNav.editRecord"),
+                      testId: "ds-nav-mode-edit",
+                    },
+                  ]}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="ds-open-confirm-dialog-btn"
+                  onClick={() => setConfirmDialogOpen(true)}
+                >
+                  {t("designSystem.navConfirmTrigger")}
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="grid gap-3 lg:grid-cols-12">
+                {/* Live Full-Page Detail / Create-Edit Preview */}
+                <div className="erp-surface-subtle space-y-3 rounded-[var(--radius-card)] border border-[var(--border-subtle)] p-3 lg:col-span-8">
+                  <p className="erp-type-label text-[var(--accent-interactive)]">
+                    {previewNavMode === "detail"
+                      ? t("designSystem.navDetailPreviewHeading")
+                      : t("designSystem.navFormPreviewHeading")}
+                  </p>
+                  <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+                    <PageHeader
+                      compact
+                      headerBreakpoint="none"
+                      backHref="/admin/catalog"
+                      backLabel={t("detailNav.backToList")}
+                      breadcrumbs={
+                        previewNavMode === "detail"
+                          ? [
+                              { label: t("nav.catalog"), href: "/admin/catalog" },
+                              { label: "DW-CBL-25" },
+                            ]
+                          : [
+                              { label: t("nav.catalog"), href: "/admin/catalog" },
+                              { label: "DW-CBL-25", href: "/admin/catalog" },
+                              { label: t("actions.edit") },
+                            ]
+                      }
+                      title={
+                        previewNavMode === "detail"
+                          ? "2.5mm Pure Copper Cable"
+                          : `${t("actions.edit")} — DW-CBL-25`
+                      }
+                      subtitle={
+                        previewNavMode === "detail"
+                          ? "SKU DW-CBL-25 · ၂.၅ မီလီမီတာ ကြေးနီဝါယာကြိုး · Base unit: MTR"
+                          : t("detailNav.unsavedChangesWarning")
+                      }
+                      badge={
+                        previewNavMode === "detail" ? (
+                          <StatusBadge status="ACTIVE" size="md" />
+                        ) : (
+                          <StatusBadge status="DRAFT" size="sm" />
+                        )
+                      }
+                      actions={
+                        previewNavMode === "detail" ? (
+                          <Button type="button" size="sm" onClick={() => setPreviewNavMode("edit")}>
+                            {t("detailNav.editRecord")}
+                          </Button>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setPreviewNavMode("detail")}
+                            >
+                              {t("common.cancel")}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => {
+                                setPreviewNavMode("detail");
+                                pushToast({
+                                  title: t("settings.savedTitle"),
+                                  description: "Returned cleanly to record detail view.",
+                                  variant: "success",
+                                });
+                              }}
+                            >
+                              {t("actions.saveChanges")}
+                            </Button>
+                          </div>
+                        )
+                      }
+                    />
+                    {previewNavMode === "detail" ? (
+                      <div className="mt-2.5 grid gap-2 border-t border-[var(--border-subtle)] pt-2.5 sm:grid-cols-3">
+                        <div className="erp-surface-subtle rounded-[var(--radius-control-web)] p-2">
+                          <p className="erp-type-label text-[var(--text-muted)]">
+                            {t("detailNav.pricingSummary")}
+                          </p>
+                          <p className="erp-type-body-strong mt-0.5 tabular-nums">1,200.00 MMK</p>
+                        </div>
+                        <div className="erp-surface-subtle rounded-[var(--radius-control-web)] p-2">
+                          <p className="erp-type-label text-[var(--text-muted)]">
+                            {t("detailNav.inventoryAvailability")}
+                          </p>
+                          <p className="erp-type-body-strong mt-0.5 tabular-nums">148.0 MTR</p>
+                        </div>
+                        <div className="erp-surface-subtle rounded-[var(--radius-control-web)] p-2">
+                          <p className="erp-type-label text-[var(--text-muted)]">
+                            {t("detailNav.linkedSuppliers")}
+                          </p>
+                          <p className="erp-type-body-strong mt-0.5">2 Preferred</p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5">
+                        <p className="erp-type-helper-text text-[var(--text-secondary)]">
+                          Full-page forms preserve browser Back/Forward history, deep-link URLs, and
+                          unconstrained multi-column editing without drawer crowding.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Valid Remaining Overlays Contract */}
+                <div className="erp-surface-subtle flex flex-col justify-between gap-2.5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] p-3 lg:col-span-4">
+                  <div className="space-y-2">
+                    <p className="erp-type-subsection-title text-[var(--text-primary)]">
+                      {t("designSystem.navAllowedOverlaysHeading")}
+                    </p>
+                    <p className="erp-type-helper-text text-[var(--text-secondary)]">
+                      {t("designSystem.navAllowedOverlaysSummary")}
+                    </p>
+                    <ul className="erp-type-caption space-y-1 text-[var(--text-secondary)]">
+                      <li className="flex items-start gap-1.5">
+                        <CheckCircle2
+                          className="mt-0.5 size-3.5 shrink-0 text-[var(--status-success-fg)]"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          <strong className="text-[var(--text-primary)]">ModalDialog</strong>:
+                          Confirmations, void/reverse prompts, 2-field quick actions
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-1.5">
+                        <CheckCircle2
+                          className="mt-0.5 size-3.5 shrink-0 text-[var(--status-success-fg)]"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          <strong className="text-[var(--text-primary)]">Popovers</strong>: User
+                          menu, quick filters, command palette (⌘K)
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-1.5">
+                        <CheckCircle2
+                          className="mt-0.5 size-3.5 shrink-0 text-[var(--status-success-fg)]"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          <strong className="text-[var(--text-primary)]">Specialized Sheets</strong>
+                          : BarcodeScannerModal, PosCartSheet, MobileNavDrawer
+                        </span>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
 
           {/* Navigation, SegmentedControl, FilterChips & MetricStrip */}
           <div className="grid gap-3.5 lg:grid-cols-12">
@@ -1964,65 +2281,44 @@ export function DesignSystemExplorer() {
         </div>
       </ModalDialog>
 
-      <SlideOverDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        title="SlideOverDrawer Liquid Mist Chrome"
-        description="Sticky erp-mist-bar header and opaque erp-surface-bar footer framing 100% opaque form fields."
-        testId="ds-preview-drawer"
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => setDrawerOpen(false)}>
-              {t("common.close")}
-            </Button>
-          </div>
-        }
+      <ModalDialog
+        open={confirmDialogOpen}
+        onClose={() => setConfirmDialogOpen(false)}
+        title={t("designSystem.navConfirmTitle")}
+        description={t("designSystem.navConfirmDesc")}
+        maxWidthClassName="max-w-md"
+        testId="ds-preview-confirm-dialog"
       >
         <div className="space-y-3">
-          <Alert>
-            <AlertTitle>Scoped Material Separation</AlertTitle>
-            <AlertDescription>
-              The drawer header uses <code>.erp-mist-bar</code> and its footer uses opaque{" "}
-              <code>.erp-surface-bar</code> (keeping active blur regions &le; 2), while all inputs,
-              selects, and branch details inside the scrollable body stay 100% solid.
-            </AlertDescription>
-          </Alert>
-          <div className="space-y-1.5">
-            <Label htmlFor="ds-drawer-sku">Opaque Drawer Input</Label>
-            <Input
-              id="ds-drawer-sku"
-              value={previewInputValue}
-              onChange={(event) => setPreviewInputValue(event.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ds-drawer-branch">Opaque Drawer Select</Label>
-            <Select
-              id="ds-drawer-branch"
-              value={previewBranch}
-              onChange={(event) =>
-                setPreviewBranch(event.target.value as "YGN-MAIN" | "MDY-01" | "NPT-02")
-              }
-              className="w-full"
+          <p className="erp-type-body text-[var(--text-secondary)]">
+            {t("designSystem.navConfirmBody")}
+          </p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setConfirmDialogOpen(false)}
             >
-              <option value="YGN-MAIN">Yangon Main Branch</option>
-              <option value="MDY-01">Mandalay Branch</option>
-              <option value="NPT-02">Naypyidaw Depot</option>
-            </Select>
-          </div>
-          <div className="erp-surface-subtle space-y-2 rounded-[var(--radius-control)] p-3">
-            <p className="erp-type-body-strong text-[var(--text-primary)]">
-              Scroll Containment &amp; Accessibility Verification Notes
-            </p>
-            <p className="erp-type-helper-text text-[var(--text-secondary)]">
-              Backdrop scrim uses <code>--mist-scrim-bg</code> and subtle{" "}
-              <code>--mist-blur-scrim</code> ({materials.light.scrim.webBlurPx}px), automatically
-              disabling blur under <code>prefers-reduced-transparency: reduce</code> and{" "}
-              <code>prefers-contrast: more</code>.
-            </p>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setConfirmDialogOpen(false);
+                pushToast({
+                  title: t("designSystem.navConfirmTitle"),
+                  description: t("settings.savedTitle"),
+                  variant: "success",
+                });
+              }}
+            >
+              {t("actions.confirm")}
+            </Button>
           </div>
         </div>
-      </SlideOverDrawer>
+      </ModalDialog>
     </div>
   );
 }

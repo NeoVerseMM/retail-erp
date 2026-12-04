@@ -1,14 +1,7 @@
 "use client";
 
-import {
-  compareDecimal,
-  convertToExactBaseQuantity,
-  formatBaseQuantity,
-  multiplyMoney,
-  sumMoney,
-  toDecimal,
-} from "@retail-erp/shared-utils";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { compareDecimal, multiplyMoney, sumMoney } from "@retail-erp/shared-utils";
+import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowUpDown,
@@ -19,8 +12,8 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
 import {
   DetailActionSection,
   DetailField,
@@ -36,13 +29,11 @@ import {
   TableSkeleton,
 } from "@/components/erp-ui";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
-import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { StockAdjustmentsTab } from "@/features/inventory/stock-adjustments-tab";
 import { StockCountsTab } from "@/features/inventory/stock-counts-tab";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -50,28 +41,13 @@ import type { TranslateFn } from "@/i18n/types";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
 import { formatDisplayDateTime } from "@/lib/date-format";
-import { PayloadIdempotencyTracker } from "@/lib/idempotency";
-import {
-  DEFAULT_MONEY_DISPLAY_SCALE,
-  formatConversionFactorDisplay,
-  formatMoneyDisplay,
-  formatQuantityDisplay,
-  isValidSignedQuantityInput,
-} from "@/lib/money";
+import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
+import { appendReturnTo, buildReturnTo } from "@/lib/navigation-context";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
-import { useToast } from "@/providers/toast-provider";
 
-type AdjustmentReason = "OPENING" | "COUNT_CORRECTION" | "DAMAGE" | "SHRINKAGE";
 type InventoryTab = "balances" | "movements" | "adjustments" | "counts";
 type StockBandFilter = "all" | "normal" | "low" | "out";
-
-function parseStockBandParam(raw: string | null): StockBandFilter {
-  if (raw === "normal" || raw === "low" || raw === "out") {
-    return raw;
-  }
-  return "all";
-}
 type MovementTypeFilter =
   | ""
   | "PURCHASE_IN"
@@ -82,6 +58,57 @@ type MovementTypeFilter =
   | "OPENING_BALANCE"
   | "TRANSFER_IN"
   | "TRANSFER_OUT";
+
+function parseInventoryTab(raw: string | null): InventoryTab {
+  if (raw === "movements" || raw === "adjustments" || raw === "counts") {
+    return raw;
+  }
+  return "balances";
+}
+
+function parseStockBandParam(raw: string | null): StockBandFilter {
+  if (raw === "normal" || raw === "low" || raw === "out") {
+    return raw;
+  }
+  return "all";
+}
+
+function parsePositivePage(raw: string | null): number {
+  const parsed = Number.parseInt(raw ?? "", 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+}
+
+function buildInventoryListUrl(state: {
+  readonly tab: InventoryTab;
+  readonly branchId: string;
+  readonly search: string;
+  readonly stock: StockBandFilter;
+  readonly page: number;
+}): string {
+  const params = new URLSearchParams();
+  if (state.tab !== "balances") {
+    params.set("tab", state.tab);
+  }
+  if (state.branchId) {
+    params.set("branchId", state.branchId);
+  }
+  if (state.search.trim()) {
+    params.set("search", state.search.trim());
+  }
+  if (state.stock !== "all") {
+    params.set("stock", state.stock);
+  }
+  if (state.page > 1) {
+    params.set("page", String(state.page));
+  }
+  return buildReturnTo("/admin/inventory", params);
+}
+
+function syncBrowserUrl(url: string): void {
+  if (typeof window !== "undefined") {
+    window.history.replaceState(null, "", url);
+  }
+}
 
 function getMovementTypeFilters(t: TranslateFn): readonly {
   readonly value: MovementTypeFilter;
@@ -130,34 +157,37 @@ export default function AdminInventoryPage() {
 
 function AdminInventoryRoute() {
   const searchParams = useSearchParams();
-  const initialStock = parseStockBandParam(searchParams.get("stock"));
-  const initialBranch = searchParams.get("branchId") ?? "";
 
   return (
     <AdminInventoryContent
-      key={`${initialStock}:${initialBranch}`}
-      initialStockBand={initialStock}
-      initialBranchId={initialBranch}
+      initialTab={parseInventoryTab(searchParams.get("tab"))}
+      initialStockBand={parseStockBandParam(searchParams.get("stock"))}
+      initialBranchId={searchParams.get("branchId") ?? ""}
+      initialSearch={searchParams.get("search") ?? ""}
+      initialPage={parsePositivePage(searchParams.get("page"))}
     />
   );
 }
 
 function AdminInventoryContent({
+  initialTab,
   initialStockBand,
   initialBranchId,
+  initialSearch,
+  initialPage,
 }: {
+  readonly initialTab: InventoryTab;
   readonly initialStockBand: StockBandFilter;
   readonly initialBranchId: string;
+  readonly initialSearch: string;
+  readonly initialPage: number;
 }) {
-  const queryClient = useQueryClient();
+  const router = useRouter();
   const { session, hasPermission } = useAuth();
-  const { locale, t, localizeStatus, formatBilingualName } = useI18n();
-  const { pushToast } = useToast();
+  const { locale, t, formatBilingualName } = useI18n();
 
   const canRead = hasPermission("inventory.read");
   const canAdjust = hasPermission("inventory.adjust");
-  const canApproveAdjust = hasPermission("inventory.adjust.approve");
-  const canCount = hasPermission("inventory.count");
   const canManageCounts = hasPermission("inventory.count.manage");
   const canReadBranches = hasPermission("branches.read");
   const canReadProducts = hasPermission("products.read");
@@ -166,11 +196,11 @@ function AdminInventoryContent({
   const currencyScale = session?.tenant?.currencyScale ?? DEFAULT_MONEY_DISPLAY_SCALE;
   const quantityScale = useTenantQuantityScale();
 
-  const [activeTab, setActiveTab] = useState<InventoryTab>("balances");
+  const [activeTab, setActiveTab] = useState<InventoryTab>(initialTab);
   const [branchFilter, setBranchFilter] = useState(initialBranchId);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchTerm, setSearchTerm] = useState(initialSearch);
   const [stockBand, setStockBand] = useState<StockBandFilter>(initialStockBand);
-  const [balancesPage, setBalancesPage] = useState(1);
+  const [balancesPage, setBalancesPage] = useState(initialPage);
 
   const lowStockOnly = stockBand === "low";
   const outOfStockOnly = stockBand === "out";
@@ -183,21 +213,89 @@ function AdminInventoryContent({
   } | null>(null);
   const [movementsPage, setMovementsPage] = useState(1);
 
-  const [adjustDrawerOpen, setAdjustDrawerOpen] = useState(false);
   const [selectedBalanceId, setSelectedBalanceId] = useState<string | null>(null);
   const [selectedMovementId, setSelectedMovementId] = useState<string | null>(null);
 
-  const [adjBranchId, setAdjBranchId] = useState("");
-  const [adjProductId, setAdjProductId] = useState("");
-  const [adjUnitId, setAdjUnitId] = useState("");
-  const [reasonCode, setReasonCode] = useState<AdjustmentReason>("OPENING");
-  const [quantityDelta, setQuantityDelta] = useState("");
-  const [unitCost, setUnitCost] = useState("");
-  const [notes, setNotes] = useState("");
+  const currentListUrl = buildInventoryListUrl({
+    tab: activeTab,
+    branchId: branchFilter,
+    search: searchTerm,
+    stock: stockBand,
+    page: balancesPage,
+  });
 
-  const [feedbackError, setFeedbackError] = useState<string | null>(null);
-  const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
-  const [idempotency] = useState(() => new PayloadIdempotencyTracker());
+  function updateTab(nextTab: InventoryTab): void {
+    setActiveTab(nextTab);
+    syncBrowserUrl(
+      buildInventoryListUrl({
+        tab: nextTab,
+        branchId: branchFilter,
+        search: searchTerm,
+        stock: stockBand,
+        page: balancesPage,
+      }),
+    );
+  }
+
+  function updateBranch(nextBranch: string): void {
+    setBranchFilter(nextBranch);
+    setBalancesPage(1);
+    setMovementsPage(1);
+    syncBrowserUrl(
+      buildInventoryListUrl({
+        tab: activeTab,
+        branchId: nextBranch,
+        search: searchTerm,
+        stock: stockBand,
+        page: 1,
+      }),
+    );
+  }
+
+  function updateSearch(nextSearch: string): void {
+    setSearchTerm(nextSearch);
+    setBalancesPage(1);
+    syncBrowserUrl(
+      buildInventoryListUrl({
+        tab: activeTab,
+        branchId: branchFilter,
+        search: nextSearch,
+        stock: stockBand,
+        page: 1,
+      }),
+    );
+  }
+
+  function updateStockBand(nextBand: StockBandFilter, switchToBalances = false): void {
+    const nextTab = switchToBalances ? "balances" : activeTab;
+    if (switchToBalances) {
+      setActiveTab("balances");
+    }
+    setStockBand(nextBand);
+    setBalancesPage(1);
+    syncBrowserUrl(
+      buildInventoryListUrl({
+        tab: nextTab,
+        branchId: branchFilter,
+        search: searchTerm,
+        stock: nextBand,
+        page: 1,
+      }),
+    );
+  }
+
+  function updateBalancesPage(nextPage: number): void {
+    setBalancesPage(nextPage);
+    syncBrowserUrl(
+      buildInventoryListUrl({
+        tab: activeTab,
+        branchId: branchFilter,
+        search: searchTerm,
+        stock: stockBand,
+        page: nextPage,
+      }),
+    );
+  }
 
   const branchesQuery = useQuery({
     queryKey: ["branches-options"],
@@ -213,46 +311,13 @@ function AdminInventoryContent({
     },
   });
 
-  const productsQuery = useQuery({
-    queryKey: ["products-options"],
-    enabled: canRead && canReadProducts,
-    queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/products", {
-        params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("errors.loadProducts")));
-      }
-      return data.data;
-    },
-  });
-
   const activeBranches = useMemo(
     () => filterActiveBranches(branchesQuery.data),
     [branchesQuery.data],
   );
   const showBranchSelector = activeBranches.length > 1;
-  const effectiveAdjBranchId =
-    adjBranchId ||
-    session?.branchId ||
-    activeBranches.find((b) => b.isDefault)?.id ||
-    activeBranches[0]?.id ||
-    "";
-  const effectiveAdjProductId = adjProductId || productsQuery.data?.[0]?.id || "";
-
-  const selectedProductDetailQuery = useQuery({
-    queryKey: ["inventory-product-units", effectiveAdjProductId],
-    enabled: canRead && canReadProducts && Boolean(effectiveAdjProductId),
-    queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/products/{id}", {
-        params: { path: { id: effectiveAdjProductId } },
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("inventory.errors.loadProductUnits")));
-      }
-      return data;
-    },
-  });
+  const defaultBranchId =
+    session?.branchId || activeBranches.find((b) => b.isDefault)?.id || activeBranches[0]?.id || "";
 
   const queryLowStockFlag = lowStockOnly || outOfStockOnly;
   const inventoryQuery = useQuery({
@@ -329,98 +394,6 @@ function AdminInventoryContent({
     },
   });
 
-  const adjustMutation = useMutation({
-    mutationFn: async () => {
-      const trimmedDelta = quantityDelta.trim();
-      if (!isValidSignedQuantityInput(trimmedDelta)) {
-        throw new Error(t("inventory.errors.invalidDelta"));
-      }
-      const body = {
-        branchId: effectiveAdjBranchId,
-        productId: effectiveAdjProductId,
-        ...(adjUnitId ? { unitId: adjUnitId } : {}),
-        reasonCode,
-        quantityDelta: trimmedDelta,
-        ...(unitCost.trim() ? { unitCost: unitCost.trim() } : {}),
-        ...(notes.trim() ? { notes: notes.trim() } : {}),
-        submitForApproval: !canApproveAdjust,
-      };
-      const { data, error } = await apiClient.POST("/api/v1/stock-adjustments", {
-        params: {
-          header: {
-            "Idempotency-Key": idempotency.getKey("adjust", body),
-          },
-        },
-        body,
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("inventory.errors.submitAdjustment")));
-      }
-      return data;
-    },
-    onSuccess: (created) => {
-      idempotency.clear("adjust");
-      setQuantityDelta("");
-      setUnitCost("");
-      setNotes("");
-      setAdjustDrawerOpen(false);
-      setFeedbackError(null);
-      const formattedQty = formatQuantityDisplay(created.quantityDelta, quantityScale);
-      const message =
-        created.status === "PENDING_APPROVAL"
-          ? t("inventory.messages.submittedAdjustmentForApproval", {
-              number: created.adjustmentNumber,
-              qty: formattedQty,
-              sku: created.sku,
-            })
-          : t("inventory.messages.recordedAdjustment", {
-              number: created.adjustmentNumber,
-              qty: formattedQty,
-              sku: created.sku,
-            });
-      setFeedbackSuccess(message);
-      pushToast({
-        title: message,
-        variant: created.status === "PENDING_APPROVAL" ? "info" : "success",
-      });
-      void queryClient.invalidateQueries({ queryKey: ["inventory-balances"] });
-      void queryClient.invalidateQueries({ queryKey: ["inventory-movements"] });
-      void queryClient.invalidateQueries({ queryKey: ["stock-adjustments"] });
-      void queryClient.invalidateQueries({ queryKey: ["stock-adjustments-pending-count"] });
-      void queryClient.invalidateQueries({ queryKey: ["products"] });
-    },
-    onError: (err) => {
-      setFeedbackSuccess(null);
-      setFeedbackError(
-        err instanceof Error ? err.message : t("inventory.errors.adjustmentFailedFallback"),
-      );
-    },
-  });
-
-  function openHeaderAdjustmentDrawer(): void {
-    setReasonCode("OPENING");
-    setAdjUnitId("");
-    setAdjustDrawerOpen(true);
-  }
-
-  function openRowAdjustmentDrawer(branchId: string, productId: string): void {
-    setAdjBranchId(branchId);
-    setAdjProductId(productId);
-    setAdjUnitId("");
-    setReasonCode("COUNT_CORRECTION");
-    setQuantityDelta("");
-    setUnitCost("");
-    setNotes("");
-    setAdjustDrawerOpen(true);
-  }
-
-  function handleAdjustmentSubmit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    setFeedbackError(null);
-    setFeedbackSuccess(null);
-    adjustMutation.mutate();
-  }
-
   if (!canRead) {
     return (
       <div className="space-y-3">
@@ -477,38 +450,16 @@ function AdminInventoryContent({
     currencyScale,
   );
 
-  // Lookup live balance inside drawer so operators see current stock & projected post-adjustment balance
-  const selectedBalance = allBalances.find(
-    (bal) => bal.branchId === effectiveAdjBranchId && bal.productId === effectiveAdjProductId,
-  );
-  const selectedConversion = selectedProductDetailQuery.data?.unitConversions?.find(
-    (conv) => conv.unitId === adjUnitId,
-  );
-  const conversionFactor = selectedConversion?.factorToBase ?? "1";
-  const baseUnitCode =
-    selectedProductDetailQuery.data?.baseUnitCode ?? selectedBalance?.baseUnitCode ?? "";
-
-  let convertedDeltaRaw: string | null = null;
-  let projectedBalanceRaw: string | null = null;
-  if (quantityDelta.trim()) {
-    try {
-      convertedDeltaRaw = formatBaseQuantity(
-        convertToExactBaseQuantity(quantityDelta.trim(), conversionFactor),
-      );
-      if (selectedBalance) {
-        projectedBalanceRaw = formatBaseQuantity(
-          toDecimal(selectedBalance.quantityOnHand).plus(toDecimal(convertedDeltaRaw)),
-        );
-      }
-    } catch {
-      convertedDeltaRaw = null;
-      projectedBalanceRaw = null;
-    }
-  }
-
   const balancesMeta = inventoryQuery.data?.meta;
   const movementsMeta = movementsQuery.data?.meta;
   const movementTypeFilters = getMovementTypeFilters(t);
+
+  const newAdjustmentHref = appendReturnTo(
+    branchFilter
+      ? `/admin/inventory/adjustments/new?branchId=${encodeURIComponent(branchFilter)}`
+      : "/admin/inventory/adjustments/new",
+    currentListUrl,
+  );
 
   return (
     <div className="space-y-2.5">
@@ -520,32 +471,19 @@ function AdminInventoryContent({
         actions={
           canAdjust ? (
             <Button
-              type="button"
+              asChild
               size="sm"
               data-testid="inventory-adjust-stock-button"
-              onClick={openHeaderAdjustmentDrawer}
               className="gap-1.5"
             >
-              <Sliders className="size-3.5" aria-hidden="true" />
-              <span>{t("actions.adjustStock")}</span>
+              <Link href={newAdjustmentHref}>
+                <Sliders className="size-3.5" aria-hidden="true" />
+                <span>{t("actions.adjustStock")}</span>
+              </Link>
             </Button>
           ) : null
         }
       />
-
-      {feedbackError ? (
-        <Alert variant="destructive">
-          <AlertTitle>{t("inventory.alerts.adjustmentFailed")}</AlertTitle>
-          <AlertDescription>{feedbackError}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {feedbackSuccess ? (
-        <Alert>
-          <AlertTitle>{t("inventory.alerts.stockUpdated")}</AlertTitle>
-          <AlertDescription>{feedbackSuccess}</AlertDescription>
-        </Alert>
-      ) : null}
 
       <MetricStrip
         ariaLabel={t("inventory.metrics.ariaLabel")}
@@ -559,11 +497,7 @@ function AdminInventoryContent({
               : t("inventory.metrics.acrossBranches"),
             icon: <Boxes className="size-4" />,
             active: activeTab === "balances" && stockBand === "all",
-            onClick: () => {
-              setActiveTab("balances");
-              setStockBand("all");
-              setBalancesPage(1);
-            },
+            onClick: () => updateStockBand("all", true),
           },
           {
             id: "low-stock",
@@ -575,11 +509,7 @@ function AdminInventoryContent({
             tone: lowStockCount > 0 ? "warning" : "neutral",
             icon: <AlertTriangle className="size-4" />,
             active: lowStockOnly,
-            onClick: () => {
-              setActiveTab("balances");
-              setStockBand((prev) => (prev === "low" ? "all" : "low"));
-              setBalancesPage(1);
-            },
+            onClick: () => updateStockBand(stockBand === "low" ? "all" : "low", true),
           },
           {
             id: "out-of-stock",
@@ -591,11 +521,7 @@ function AdminInventoryContent({
             tone: outOfStockCount > 0 ? "danger" : "neutral",
             icon: <PackageX className="size-4" />,
             active: outOfStockOnly,
-            onClick: () => {
-              setActiveTab("balances");
-              setStockBand((prev) => (prev === "out" ? "all" : "out"));
-              setBalancesPage(1);
-            },
+            onClick: () => updateStockBand(stockBand === "out" ? "all" : "out", true),
           },
           {
             id: "visible-wac-value",
@@ -619,7 +545,7 @@ function AdminInventoryContent({
               type="button"
               role="tab"
               aria-selected={activeTab === "balances"}
-              onClick={() => setActiveTab("balances")}
+              onClick={() => updateTab("balances")}
               className="erp-tab"
             >
               <span>{t("inventoryOps.tabBalances")}</span>
@@ -631,7 +557,7 @@ function AdminInventoryContent({
               type="button"
               role="tab"
               aria-selected={activeTab === "movements"}
-              onClick={() => setActiveTab("movements")}
+              onClick={() => updateTab("movements")}
               className="erp-tab flex items-center gap-1.5"
             >
               <ArrowUpDown className="size-3.5" aria-hidden="true" />
@@ -647,7 +573,7 @@ function AdminInventoryContent({
               role="tab"
               data-testid="inv-tab-adjustments"
               aria-selected={activeTab === "adjustments"}
-              onClick={() => setActiveTab("adjustments")}
+              onClick={() => updateTab("adjustments")}
               className="erp-tab flex items-center gap-1.5"
             >
               <Sliders className="size-3.5" aria-hidden="true" />
@@ -663,7 +589,7 @@ function AdminInventoryContent({
               role="tab"
               data-testid="inv-tab-counts"
               aria-selected={activeTab === "counts"}
-              onClick={() => setActiveTab("counts")}
+              onClick={() => updateTab("counts")}
               className="erp-tab flex items-center gap-1.5"
             >
               <ClipboardCheck className="size-3.5" aria-hidden="true" />
@@ -681,11 +607,7 @@ function AdminInventoryContent({
                 aria-label={t("table.branch")}
                 className="w-full sm:w-52"
                 value={branchFilter}
-                onChange={(event) => {
-                  setBranchFilter(event.target.value);
-                  setBalancesPage(1);
-                  setMovementsPage(1);
-                }}
+                onChange={(event) => updateBranch(event.target.value)}
               >
                 <option value="">{t("common.allBranches")}</option>
                 {activeBranches.map((branch) => (
@@ -702,10 +624,7 @@ function AdminInventoryContent({
           <FilterToolbar
             embedded
             searchValue={searchTerm}
-            onSearchChange={(val) => {
-              setSearchTerm(val);
-              setBalancesPage(1);
-            }}
+            onSearchChange={updateSearch}
             searchInputId="inv-search"
             searchLabel={t("inventory.balances.searchLabel")}
             searchPlaceholder={t("inventory.balances.searchPlaceholder")}
@@ -719,10 +638,7 @@ function AdminInventoryContent({
                   type="button"
                   data-testid="inv-filter-normal"
                   aria-pressed={normalStockOnly}
-                  onClick={() => {
-                    setStockBand((prev) => (prev === "normal" ? "all" : "normal"));
-                    setBalancesPage(1);
-                  }}
+                  onClick={() => updateStockBand(stockBand === "normal" ? "all" : "normal")}
                   className="erp-chip"
                 >
                   {t("inventory.balances.normalStock")}
@@ -731,10 +647,7 @@ function AdminInventoryContent({
                   type="button"
                   data-testid="inv-filter-low"
                   aria-pressed={lowStockOnly}
-                  onClick={() => {
-                    setStockBand((prev) => (prev === "low" ? "all" : "low"));
-                    setBalancesPage(1);
-                  }}
+                  onClick={() => updateStockBand(stockBand === "low" ? "all" : "low")}
                   className="erp-chip"
                 >
                   {t("filters.lowStockOnly")}
@@ -743,10 +656,7 @@ function AdminInventoryContent({
                   type="button"
                   data-testid="inv-filter-out"
                   aria-pressed={outOfStockOnly}
-                  onClick={() => {
-                    setStockBand((prev) => (prev === "out" ? "all" : "out"));
-                    setBalancesPage(1);
-                  }}
+                  onClick={() => updateStockBand(stockBand === "out" ? "all" : "out")}
                   className="erp-chip"
                 >
                   {t("common.outOfStockLower")}
@@ -797,19 +707,16 @@ function AdminInventoryContent({
           {activeTab === "adjustments" ? (
             <StockAdjustmentsTab
               branchFilter={branchFilter}
-              canApprove={canApproveAdjust}
+              returnTo={currentListUrl}
               quantityScale={quantityScale}
-              currencyScale={currencyScale}
-              currency={currency}
             />
           ) : activeTab === "counts" ? (
             <StockCountsTab
               branchFilter={branchFilter}
+              returnTo={currentListUrl}
               activeBranches={activeBranches}
-              defaultBranchId={effectiveAdjBranchId}
-              canCount={canCount}
+              defaultBranchId={defaultBranchId}
               canManage={canManageCounts}
-              canApprove={canApproveAdjust}
               quantityScale={quantityScale}
               currencyScale={currencyScale}
               currency={currency}
@@ -829,7 +736,7 @@ function AdminInventoryContent({
                     title={t("emptyStates.noRecords")}
                     description={t("emptyStates.tryDifferentFilter")}
                     actionLabel={canAdjust ? t("actions.adjustStock") : undefined}
-                    onAction={canAdjust ? openHeaderAdjustmentDrawer : undefined}
+                    onAction={canAdjust ? () => router.push(newAdjustmentHref) : undefined}
                   />
                 </div>
               ) : (
@@ -938,11 +845,10 @@ function AdminInventoryContent({
                                       unitCode={bal.baseUnitCode}
                                     />
                                   </span>
-                                  {bal.isLowStock ? (
-                                    <StatusBadge
-                                      status="LOW_STOCK"
-                                      label={localizeStatus("LOW_STOCK")}
-                                    />
+                                  {isOut ? (
+                                    <StatusBadge status="OUT_OF_STOCK" />
+                                  ) : bal.isLowStock ? (
+                                    <StatusBadge status="LOW_STOCK" />
                                   ) : null}
                                 </div>
                               </td>
@@ -995,7 +901,7 @@ function AdminInventoryContent({
                           variant="outline"
                           size="sm"
                           disabled={!balancesMeta.hasPreviousPage}
-                          onClick={() => setBalancesPage((p) => Math.max(1, p - 1))}
+                          onClick={() => updateBalancesPage(Math.max(1, balancesPage - 1))}
                         >
                           {t("pagination.previous")}
                         </Button>
@@ -1004,7 +910,7 @@ function AdminInventoryContent({
                           variant="outline"
                           size="sm"
                           disabled={!balancesMeta.hasNextPage}
-                          onClick={() => setBalancesPage((p) => p + 1)}
+                          onClick={() => updateBalancesPage(balancesPage + 1)}
                         >
                           {t("pagination.next")}
                         </Button>
@@ -1104,10 +1010,7 @@ function AdminInventoryContent({
                                 </div>
                               </td>
                               <td data-label={t("table.type")}>
-                                <StatusBadge
-                                  status={mov.movementType}
-                                  label={localizeStatus(mov.movementType)}
-                                />
+                                <StatusBadge status={mov.movementType} />
                               </td>
                               <td
                                 data-label={t("table.delta")}
@@ -1193,221 +1096,7 @@ function AdminInventoryContent({
         </CardContent>
       </Card>
 
-      <SlideOverDrawer
-        open={adjustDrawerOpen}
-        onClose={() => setAdjustDrawerOpen(false)}
-        title={t("inventory.adjustDrawer.title")}
-        description={t("inventory.adjustDrawer.description")}
-        testId="inventory-adjust-drawer"
-        size="lg"
-        footer={
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="erp-type-helper-text text-[var(--text-muted)]">
-              {canApproveAdjust
-                ? t("inventory.adjustDrawer.footerHint")
-                : t("inventoryOps.submitForApprovalNote")}
-            </span>
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="ghost" onClick={() => setAdjustDrawerOpen(false)}>
-                {t("common.cancel")}
-              </Button>
-              <Button
-                type="submit"
-                form="inventory-adjust-form"
-                disabled={adjustMutation.isPending}
-              >
-                {adjustMutation.isPending
-                  ? t("inventory.adjustDrawer.postingButton")
-                  : canApproveAdjust
-                    ? t("inventory.adjustDrawer.submitButton")
-                    : t("inventory.adjustDrawer.submitForApprovalButton")}
-              </Button>
-            </div>
-          </div>
-        }
-      >
-        <form
-          id="inventory-adjust-form"
-          onSubmit={handleAdjustmentSubmit}
-          className="grid gap-3.5 sm:grid-cols-2"
-        >
-          {feedbackError ? (
-            <Alert variant="destructive" className="sm:col-span-2">
-              <AlertTitle>{t("inventory.adjustDrawer.errorTitle")}</AlertTitle>
-              <AlertDescription>{feedbackError}</AlertDescription>
-            </Alert>
-          ) : null}
-          <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] px-3.5 py-2.5 sm:col-span-2">
-            <div className="space-y-0.5">
-              <p className="erp-type-label text-[var(--text-muted)]">
-                {t("inventory.adjustDrawer.currentOnHand")}
-              </p>
-              <p className="erp-type-body-strong text-[var(--text-primary)] tabular-nums">
-                {selectedBalance ? (
-                  <QuantityDisplay
-                    value={selectedBalance.quantityOnHand}
-                    scale={quantityScale}
-                    unitCode={selectedBalance.baseUnitCode}
-                  />
-                ) : (
-                  t("inventory.adjustDrawer.noLedgerRow")
-                )}
-              </p>
-            </div>
-            <div className="space-y-0.5">
-              <p className="erp-type-label text-[var(--text-muted)]">
-                {t("inventory.adjustDrawer.currentWac")}
-              </p>
-              <p className="erp-type-body-strong font-medium text-[var(--text-secondary)] tabular-nums">
-                {selectedBalance
-                  ? formatMoneyDisplay(selectedBalance.averageCost, currencyScale, currency)
-                  : "—"}
-              </p>
-            </div>
-            <div className="space-y-0.5">
-              <p className="erp-type-label text-[var(--text-muted)]">
-                {t("inventory.adjustDrawer.baseDeltaProjected")}
-              </p>
-              <div className="erp-type-body-strong text-[var(--accent-interactive)] tabular-nums">
-                {convertedDeltaRaw ? (
-                  <span className="inline-flex flex-wrap items-center gap-1">
-                    <QuantityDisplay
-                      value={convertedDeltaRaw}
-                      scale={quantityScale}
-                      unitCode={baseUnitCode || undefined}
-                      showPositiveSign
-                    />
-                    {projectedBalanceRaw ? (
-                      <>
-                        <span>→</span>
-                        <QuantityDisplay
-                          value={projectedBalanceRaw}
-                          scale={quantityScale}
-                          unitCode={baseUnitCode || undefined}
-                        />
-                      </>
-                    ) : null}
-                  </span>
-                ) : (
-                  t("inventory.adjustDrawer.enterDelta")
-                )}
-              </div>
-            </div>
-          </div>
-
-          {showBranchSelector ? (
-            <div className="space-y-1.5">
-              <Label htmlFor="adj-branch">{t("table.branch")}</Label>
-              <Select
-                id="adj-branch"
-                value={effectiveAdjBranchId}
-                onChange={(event) => setAdjBranchId(event.target.value)}
-                required
-              >
-                {activeBranches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.code} — {branch.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          ) : null}
-
-          <div className="space-y-1.5">
-            <Label htmlFor="adj-product">{t("table.product")}</Label>
-            <Select
-              id="adj-product"
-              value={effectiveAdjProductId}
-              onChange={(event) => {
-                setAdjProductId(event.target.value);
-                setAdjUnitId("");
-              }}
-              required
-            >
-              {(productsQuery.data ?? []).map((product) => (
-                <option key={product.id} value={product.id}>
-                  {product.sku} —{" "}
-                  {formatBilingualName(product.name, product.nameSecondary).combined} (
-                  {product.baseUnitCode})
-                </option>
-              ))}
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="adj-unit">{t("inventory.adjustDrawer.unitLabel")}</Label>
-            <Select
-              id="adj-unit"
-              value={adjUnitId}
-              onChange={(event) => setAdjUnitId(event.target.value)}
-            >
-              <option value="">
-                {selectedProductDetailQuery.data
-                  ? t("inventory.adjustDrawer.baseUnitOption", {
-                      code: selectedProductDetailQuery.data.baseUnitCode,
-                    })
-                  : t("common.baseUnit")}
-              </option>
-              {(selectedProductDetailQuery.data?.unitConversions ?? []).map((conv) => (
-                <option key={conv.unitId} value={conv.unitId}>
-                  {conv.unitCode} (× {formatConversionFactorDisplay(conv.factorToBase)})
-                </option>
-              ))}
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="adj-reason">{t("table.reason")}</Label>
-            <Select
-              id="adj-reason"
-              value={reasonCode}
-              onChange={(event) => setReasonCode(event.target.value as AdjustmentReason)}
-            >
-              <option value="OPENING">{t("inventory.adjustDrawer.reasons.opening")}</option>
-              <option value="COUNT_CORRECTION">{t("status.COUNT_CORRECTION")}</option>
-              <option value="DAMAGE">{t("inventory.adjustDrawer.reasons.damage")}</option>
-              <option value="SHRINKAGE">{t("status.SHRINKAGE")}</option>
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="adj-qty">{t("inventory.adjustDrawer.quantityDeltaLabel")}</Label>
-            <Input
-              id="adj-qty"
-              value={quantityDelta}
-              onChange={(event) => setQuantityDelta(event.target.value)}
-              placeholder={t("inventory.adjustDrawer.quantityDeltaPlaceholder")}
-              className="font-sans tabular-nums"
-              required
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="adj-cost">
-              {t("inventory.adjustDrawer.unitCostLabel", { currency })}
-            </Label>
-            <Input
-              id="adj-cost"
-              value={unitCost}
-              onChange={(event) => setUnitCost(event.target.value)}
-              placeholder={t("inventory.adjustDrawer.unitCostPlaceholder")}
-              className="font-sans tabular-nums"
-            />
-          </div>
-
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="adj-notes">{t("common.notesOptional")}</Label>
-            <Input
-              id="adj-notes"
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              placeholder={t("inventory.adjustDrawer.notesPlaceholder")}
-            />
-          </div>
-        </form>
-      </SlideOverDrawer>
-
-      <SlideOverDrawer
+      <ModalDialog
         open={Boolean(inspectedBalance)}
         onClose={() => setSelectedBalanceId(null)}
         title={inspectedBalance ? inspectedBalance.sku : t("common.recordDetails")}
@@ -1420,19 +1109,7 @@ function AdminInventoryContent({
             : undefined
         }
         testId="inventory-balance-detail-drawer"
-        size="md"
-        footer={
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setSelectedBalanceId(null)}
-            >
-              {t("common.close")}
-            </Button>
-          </div>
-        }
+        maxWidthClassName="max-w-lg"
       >
         {inspectedBalance ? (
           <div className="space-y-4">
@@ -1477,9 +1154,7 @@ function AdminInventoryContent({
                       scale={quantityScale}
                       unitCode={inspectedBalance.baseUnitCode}
                     />
-                    {inspectedBalance.isLowStock ? (
-                      <StatusBadge status="LOW_STOCK" label={localizeStatus("LOW_STOCK")} />
-                    ) : null}
+                    {inspectedBalance.isLowStock ? <StatusBadge status="LOW_STOCK" /> : null}
                   </div>
                 }
               />
@@ -1517,7 +1192,8 @@ function AdminInventoryContent({
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  setBranchFilter(inspectedBalance.branchId);
+                  const nextBranchId = inspectedBalance.branchId;
+                  setBranchFilter(nextBranchId);
                   setLedgerProductFilter({
                     id: inspectedBalance.productId,
                     label: inspectedBalance.sku,
@@ -1525,40 +1201,64 @@ function AdminInventoryContent({
                   setMovementsPage(1);
                   setSelectedBalanceId(null);
                   setActiveTab("movements");
+                  syncBrowserUrl(
+                    buildInventoryListUrl({
+                      tab: "movements",
+                      branchId: nextBranchId,
+                      search: searchTerm,
+                      stock: stockBand,
+                      page: balancesPage,
+                    }),
+                  );
                 }}
               >
                 {t("inventory.balances.ledgerButton")}
               </Button>
               {canAdjust ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    const { branchId, productId } = inspectedBalance;
-                    setSelectedBalanceId(null);
-                    openRowAdjustmentDrawer(branchId, productId);
-                  }}
-                >
-                  {t("inventory.balances.adjustButton")}
+                <Button asChild size="sm">
+                  <Link
+                    href={appendReturnTo(
+                      `/admin/inventory/adjustments/new?branchId=${encodeURIComponent(inspectedBalance.branchId)}&productId=${encodeURIComponent(inspectedBalance.productId)}`,
+                      currentListUrl,
+                    )}
+                  >
+                    {t("inventory.balances.adjustButton")}
+                  </Link>
                 </Button>
               ) : null}
-              {canWriteProducts ? (
+              {canReadProducts || canWriteProducts ? (
                 <Button asChild variant="outline" size="sm">
                   <Link
-                    href={`/admin/catalog?editProductId=${inspectedBalance.productId}`}
+                    href={appendReturnTo(
+                      `/admin/catalog/${encodeURIComponent(inspectedBalance.productId)}`,
+                      currentListUrl,
+                    )}
                     className="hover:bg-[var(--bg-surface-muted)]"
                     data-testid="inventory-edit-product-link"
                   >
-                    {t("inventory.balances.editProductButton")}
+                    {canWriteProducts
+                      ? t("inventory.balances.editProductButton")
+                      : t("detailNav.productDetails")}
                   </Link>
                 </Button>
               ) : null}
             </DetailActionSection>
+
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSelectedBalanceId(null)}
+              >
+                {t("common.close")}
+              </Button>
+            </div>
           </div>
         ) : null}
-      </SlideOverDrawer>
+      </ModalDialog>
 
-      <SlideOverDrawer
+      <ModalDialog
         open={Boolean(inspectedMovement)}
         onClose={() => setSelectedMovementId(null)}
         title={inspectedMovement ? inspectedMovement.sku : t("common.recordDetails")}
@@ -1566,19 +1266,7 @@ function AdminInventoryContent({
           inspectedMovement ? formatDisplayDateTime(inspectedMovement.createdAt, locale) : undefined
         }
         testId="inventory-movement-detail-drawer"
-        size="md"
-        footer={
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setSelectedMovementId(null)}
-            >
-              {t("common.close")}
-            </Button>
-          </div>
-        }
+        maxWidthClassName="max-w-lg"
       >
         {inspectedMovement ? (
           <div className="space-y-4">
@@ -1616,12 +1304,7 @@ function AdminInventoryContent({
               />
               <DetailField
                 label={t("table.type")}
-                value={
-                  <StatusBadge
-                    status={inspectedMovement.movementType}
-                    label={localizeStatus(inspectedMovement.movementType)}
-                  />
-                }
+                value={<StatusBadge status={inspectedMovement.movementType} />}
               />
               <DetailField
                 label={t("table.date")}
@@ -1653,9 +1336,19 @@ function AdminInventoryContent({
                 mono
               />
             </DetailSummaryGrid>
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSelectedMovementId(null)}
+              >
+                {t("common.close")}
+              </Button>
+            </div>
           </div>
         ) : null}
-      </SlideOverDrawer>
+      </ModalDialog>
     </div>
   );
 }

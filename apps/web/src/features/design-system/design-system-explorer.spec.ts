@@ -2,6 +2,10 @@ import {
   DESIGN_SYSTEM_VERSION,
   breakpoints,
   breakpointTiers,
+  motion,
+  motionDistanceCatalog,
+  motionDurationCatalog,
+  motionEasingCatalog,
   radii,
   radiusTokenCatalog,
   typography,
@@ -111,6 +115,30 @@ describe("design system explorer helpers", () => {
     expect(radii.card).toBe(radii.lg);
     expect(radii.dialog).toBe(radii.xl);
     expect(radii.sheet).toBe(radii["2xl"]);
+  });
+
+  it("verifies the canonical Liquid Mist Motion duration, easing, distance, and scale catalogs", () => {
+    expect(motionDurationCatalog).toHaveLength(7);
+    expect(motionDurationCatalog.map((token) => token.id)).toEqual([
+      "instant",
+      "micro",
+      "fast",
+      "feedback",
+      "normal",
+      "moderate",
+      "page",
+    ]);
+    expect(motion.instantMs).toBe(0);
+    expect(motion.microMs).toBe(120);
+    expect(motion.fastMs).toBe(160);
+    expect(motion.feedbackMs).toBe(180);
+    expect(motion.normalMs).toBe(200);
+    expect(motion.moderateMs).toBe(240);
+    expect(motion.pageMs).toBe(260);
+    expect(motionEasingCatalog).toHaveLength(4);
+    expect(new Set(motionEasingCatalog.map((spec) => spec.cssValue)).size).toBe(4);
+    expect(motionDistanceCatalog).toHaveLength(3);
+    expect(motionDistanceCatalog.map((spec) => spec.px)).toEqual([2, 4, 8]);
   });
 
   it("clears prior manual schemeOverride on global theme round-trip (LIGHT -> ds-scheme-dark -> global DARK -> global LIGHT)", () => {

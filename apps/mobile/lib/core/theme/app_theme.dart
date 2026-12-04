@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../preferences/preferences_models.dart';
+import 'app_motion.dart';
 import 'app_tokens.dart';
 
 extension AppThemeBuildContext on BuildContext {
@@ -67,6 +68,13 @@ abstract final class AppTheme {
       fontFamily: AppTypography.latinFontFamily,
       fontFamilyFallback: AppTypography.myanmarFontFallback,
       materialTapTargetSize: MaterialTapTargetSize.padded,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: <TargetPlatform, PageTransitionsBuilder>{
+          TargetPlatform.iOS: LiquidMistPageTransitionsBuilder(),
+          TargetPlatform.android: LiquidMistPageTransitionsBuilder(),
+          TargetPlatform.macOS: LiquidMistPageTransitionsBuilder(),
+        },
+      ),
       colorScheme: colorScheme,
       scaffoldBackgroundColor: colors.canvas,
       extensions: <ThemeExtension<dynamic>>[colors, materials],

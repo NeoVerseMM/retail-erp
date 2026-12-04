@@ -329,8 +329,8 @@ export function NeedsAttentionCard({
           <div className="divide-y divide-[var(--border-subtle)]">
             {Array.from({ length: 3 }, (_, idx) => (
               <div key={`alert-skel-${idx}`} className="space-y-1.5 px-4 py-3">
-                <div className="h-3.5 w-4/5 animate-pulse rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
-                <div className="h-3 w-24 animate-pulse rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+                <div className="erp-skeleton-pulse h-3.5 w-4/5 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)]" />
+                <div className="erp-skeleton-pulse h-3 w-24 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)]" />
               </div>
             ))}
           </div>

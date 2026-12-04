@@ -152,46 +152,24 @@ html[data-locale="MY"],
   padding-block: 0.25rem;
 }
 
-:is([data-locale="MY"], [lang="my"]) dialog.drawer-dialog header p.erp-type-caption {
+/* Give tall stacked Myanmar diacritics clean vertical clearance inside pill StatusBadges & detail titles */
+:is([data-locale="MY"], [lang="my"]) .erp-status-badge > span:last-child,
+.erp-status-badge:is([lang="my"], .font-myanmar) > span:last-child {
+  line-height: 1.95;
+  padding-block: 0.0625rem;
+}
+
+:is([data-locale="MY"], [lang="my"]) [data-testid="page-header-detail-title"],
+:is([data-locale="MY"], [lang="my"]) dialog.erp-modal h2 {
+  line-height: var(--line-height-myanmar);
+}
+
+:is([data-locale="MY"], [lang="my"]) [data-testid="page-header-subbar"] .erp-type-caption {
   padding-block: 0.125rem;
 }
 
 /* Liquid Mist v3.3 Semantic Typography Roles (1:1 mapped to @retail-erp/design-tokens) */
 @layer components {
-  /* Compact SlideOverDrawer typography defaults (zero-specificity :where so .font-myanmar & .erp-type-* win) */
-  :where(dialog.drawer-dialog)
-    :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
-    font-size: var(--type-table-cell-size);
-    line-height: var(--type-table-cell-line);
-  }
-
-  :where(dialog.drawer-dialog) :where(input[type="file"], label) {
-    font-size: var(--type-label-size);
-    line-height: var(--type-label-line);
-  }
-
-  :is([data-locale="MY"], [lang="my"])
-    :where(dialog.drawer-dialog)
-    :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
-    font-family: var(--font-myanmar-ui);
-    line-height: var(--type-table-cell-my-line);
-  }
-
-  :is([data-locale="MY"], [lang="my"])
-    :where(dialog.drawer-dialog)
-    :where(input[type="file"], label) {
-    font-family: var(--font-myanmar-ui);
-    line-height: var(--type-label-my-line);
-  }
-
-  :where(dialog.drawer-dialog) :where(.responsive-table th) {
-    font-size: var(--type-table-header-size);
-  }
-
-  :where(dialog.drawer-dialog) :where(.responsive-table td) {
-    font-size: var(--type-table-cell-size);
-  }
-
   .font-myanmar {
     font-family: var(--font-myanmar-ui);
     line-height: var(--line-height-myanmar);
@@ -684,6 +662,10 @@ main:has(~ dialog:modal[open]) dialog:modal[open]:not([data-modal-top="true"])::
   .erp-search-input {
     border: 1px solid var(--border-default);
   }
+
+  .erp-status-badge {
+    border-color: currentColor;
+  }
 }
 
 /* Form factor & touch target sizing (Pointer coarse = 44px, fine = 24px) */
@@ -902,7 +884,7 @@ dialog:modal {
 }
 
 .responsive-table tbody tr {
-  transition: background-color var(--motion-fast) ease;
+  transition: background-color var(--motion-fast) var(--ease-standard);
 }
 
 .responsive-table tbody tr:not(:last-child) td {
@@ -924,13 +906,13 @@ dialog:modal {
 .responsive-table tbody tr.erp-row-clickable:hover .erp-row-chevron,
 .responsive-table tbody tr.erp-row-clickable[data-selected="true"] .erp-row-chevron {
   color: var(--accent-interactive);
-  transform: translateX(2px);
+  transform: translateX(var(--motion-distance-micro));
 }
 
 .erp-row-chevron {
   transition:
-    color var(--motion-fast) ease,
-    transform var(--motion-fast) ease;
+    color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
 }
 
 /* Single-line cell truncation with Myanmar vowel/descender clearance */
@@ -1043,6 +1025,10 @@ dialog:modal {
   dialog:modal:not(.nav-drawer-dialog)::backdrop {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+
+  .erp-status-badge {
+    border: 1px solid CanvasText;
   }
 }
 
@@ -1245,14 +1231,14 @@ dialog:modal {
   }
 }
 
-/* Native top-layer modal dialogs (centered & slide-over drawers) */
+/* Native top-layer modal dialogs */
 dialog:not(.nav-drawer-dialog) {
   background-color: var(--bg-surface-elevated);
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
 }
 
-dialog:modal:not(.nav-drawer-dialog):not(.drawer-dialog):not(.pos-cart-sheet-dialog) {
+dialog:modal:not(.nav-drawer-dialog):not(.pos-cart-sheet-dialog) {
   margin: auto;
   width: min(94vw, 42rem);
   max-height: 90dvh;
@@ -1262,67 +1248,8 @@ dialog:modal:not(.nav-drawer-dialog):not(.drawer-dialog):not(.pos-cart-sheet-dia
   box-shadow: var(--elevation-overlay);
 }
 
-dialog.drawer-dialog:modal {
-  position: fixed;
-  inset-block: 0;
-  inset-inline-start: auto;
-  inset-inline-end: 0;
-  margin: 0;
-  height: 100dvh;
-  max-height: 100dvh;
-  width: min(100vw, 32rem);
-  overflow-y: auto;
-  overflow-x: hidden;
-  border-radius: 0;
-  border-start-start-radius: var(--radius-dialog);
-  border-end-start-radius: var(--radius-dialog);
-  border-inline-start: 1px solid var(--border-subtle);
-  border-inline-end: 0;
-  border-block: 0;
-  padding: 0;
-  box-shadow: var(--elevation-overlay);
-}
-
-@media (max-width: 32rem) {
-  dialog.drawer-dialog:modal {
-    border-start-start-radius: 0;
-    border-end-start-radius: 0;
-  }
-}
-
-dialog.drawer-dialog.drawer-dialog-wide:modal {
-  width: min(100vw, 42rem);
-}
-
-dialog.drawer-dialog:modal[open][data-modal-underlay="true"],
 dialog:modal[open][data-modal-underlay="true"] {
   overflow: hidden;
-}
-
-/* Compact high-density control geometry inside SlideOverDrawers while preserving coarse-pointer touch targets */
-dialog.drawer-dialog input:not([type="checkbox"]):not([type="radio"]),
-dialog.drawer-dialog select {
-  min-block-size: max(1.875rem, var(--target-size));
-  height: auto;
-  padding-block: 0.25rem;
-  padding-inline: 0.625rem;
-}
-
-dialog.drawer-dialog select {
-  padding-inline-end: 2.25rem;
-}
-
-dialog.drawer-dialog input[type="file"] {
-  padding-block: 0.1875rem;
-}
-
-dialog.drawer-dialog textarea {
-  padding: 0.375rem 0.625rem;
-}
-
-dialog.drawer-dialog .responsive-table th,
-dialog.drawer-dialog .responsive-table td {
-  padding: 0.3125rem 0.5rem;
 }
 
 dialog.pos-cart-sheet-dialog:modal {
@@ -1412,44 +1339,66 @@ dialog:modal:not(.nav-drawer-dialog)::backdrop {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  dialog:not(.nav-drawer-dialog) {
+  :root:not([data-reduced-motion="true"]) dialog:not(.nav-drawer-dialog) {
     transition:
-      opacity var(--motion-normal) ease,
-      transform var(--motion-normal) ease,
-      overlay var(--motion-normal) ease allow-discrete,
-      display var(--motion-normal) ease allow-discrete;
+      opacity var(--motion-fast) var(--ease-exit),
+      transform var(--motion-fast) var(--ease-exit),
+      overlay var(--motion-fast) var(--ease-exit) allow-discrete,
+      display var(--motion-fast) var(--ease-exit) allow-discrete;
+    opacity: 0;
+    transform: translateY(var(--motion-distance-md)) scale(var(--motion-scale-enter));
+  }
+
+  :root:not([data-reduced-motion="true"]) dialog[open]:not(.nav-drawer-dialog) {
+    transition:
+      opacity var(--motion-normal) var(--ease-enter),
+      transform var(--motion-normal) var(--ease-enter),
+      overlay var(--motion-normal) var(--ease-enter) allow-discrete,
+      display var(--motion-normal) var(--ease-enter) allow-discrete;
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  :root:not([data-reduced-motion="true"]) dialog:not(.nav-drawer-dialog)::backdrop {
+    transition:
+      opacity var(--motion-fast) var(--ease-exit),
+      overlay var(--motion-fast) var(--ease-exit) allow-discrete,
+      display var(--motion-fast) var(--ease-exit) allow-discrete;
     opacity: 0;
   }
 
-  dialog[open]:not(.nav-drawer-dialog) {
+  :root:not([data-reduced-motion="true"]) dialog[open]:not(.nav-drawer-dialog)::backdrop {
+    transition:
+      opacity var(--motion-normal) var(--ease-enter),
+      overlay var(--motion-normal) var(--ease-enter) allow-discrete,
+      display var(--motion-normal) var(--ease-enter) allow-discrete;
     opacity: 1;
   }
 
-  dialog.drawer-dialog {
-    transform: translateX(1.5rem);
+  :root:not([data-reduced-motion="true"]) dialog.pos-cart-sheet-dialog {
+    transform: translateY(var(--motion-distance-md));
   }
 
-  dialog.drawer-dialog[open] {
-    transform: translateX(0);
-  }
-
-  dialog.pos-cart-sheet-dialog {
-    transform: translateY(2rem);
-  }
-
-  dialog.pos-cart-sheet-dialog[open] {
+  :root:not([data-reduced-motion="true"]) dialog.pos-cart-sheet-dialog[open] {
+    transition:
+      opacity var(--motion-moderate) var(--ease-enter),
+      transform var(--motion-moderate) var(--ease-enter),
+      overlay var(--motion-moderate) var(--ease-enter) allow-discrete,
+      display var(--motion-moderate) var(--ease-enter) allow-discrete;
     transform: translateY(0);
   }
 
   @starting-style {
-    dialog[open]:not(.nav-drawer-dialog) {
+    :root:not([data-reduced-motion="true"]) dialog[open]:not(.nav-drawer-dialog) {
+      opacity: 0;
+      transform: translateY(var(--motion-distance-md)) scale(var(--motion-scale-enter));
+    }
+    :root:not([data-reduced-motion="true"]) dialog[open]:not(.nav-drawer-dialog)::backdrop {
       opacity: 0;
     }
-    dialog.drawer-dialog[open] {
-      transform: translateX(1.5rem);
-    }
-    dialog.pos-cart-sheet-dialog[open] {
-      transform: translateY(2rem);
+    :root:not([data-reduced-motion="true"]) dialog.pos-cart-sheet-dialog[open] {
+      opacity: 0;
+      transform: translateY(var(--motion-distance-md));
     }
   }
 }
@@ -1551,6 +1500,35 @@ dialog.nav-drawer-dialog::backdrop {
   padding: 0.5rem;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduced-motion="true"]) [data-erp-popover][popover="auto"] {
+    transition:
+      opacity var(--motion-fast) var(--ease-exit),
+      transform var(--motion-fast) var(--ease-exit),
+      overlay var(--motion-fast) var(--ease-exit) allow-discrete,
+      display var(--motion-fast) var(--ease-exit) allow-discrete;
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--motion-distance-sm)));
+  }
+
+  :root:not([data-reduced-motion="true"]) [data-erp-popover][popover="auto"]:popover-open {
+    transition:
+      opacity var(--motion-moderate) var(--ease-enter),
+      transform var(--motion-moderate) var(--ease-enter),
+      overlay var(--motion-moderate) var(--ease-enter) allow-discrete,
+      display var(--motion-moderate) var(--ease-enter) allow-discrete;
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  @starting-style {
+    :root:not([data-reduced-motion="true"]) [data-erp-popover][popover="auto"]:popover-open {
+      opacity: 0;
+      transform: translateY(calc(-1 * var(--motion-distance-sm)));
+    }
+  }
+}
+
 @supports (position-area: block-end) {
   [data-erp-popover][popover="auto"] {
     inset: auto;
@@ -1593,15 +1571,15 @@ dialog.nav-drawer-dialog::backdrop {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .erp-toast-card {
+  :root:not([data-reduced-motion="true"]) .erp-toast-card {
     transition:
-      opacity var(--motion-normal) ease,
-      transform var(--motion-normal) ease;
+      opacity var(--motion-feedback) var(--ease-enter),
+      transform var(--motion-feedback) var(--ease-enter);
   }
   @starting-style {
-    .erp-toast-card {
+    :root:not([data-reduced-motion="true"]) .erp-toast-card {
       opacity: 0;
-      transform: translateY(0.5rem);
+      transform: translateY(var(--motion-distance-md));
     }
   }
 }
@@ -1756,9 +1734,9 @@ dialog.nav-drawer-dialog::backdrop {
     letter-spacing: var(--type-label-tracking);
     cursor: pointer;
     transition:
-      color var(--motion-fast) ease,
-      background-color var(--motion-fast) ease,
-      border-color var(--motion-fast) ease;
+      color var(--motion-fast) var(--ease-standard),
+      background-color var(--motion-fast) var(--ease-standard),
+      border-color var(--motion-fast) var(--ease-standard);
   }
 
   :is([data-locale="MY"], [lang="my"]) .erp-chip {
@@ -1816,9 +1794,9 @@ dialog.nav-drawer-dialog::backdrop {
     border-radius: var(--radius-pill);
     cursor: pointer;
     transition:
-      color var(--motion-fast) ease,
-      background-color var(--motion-fast) ease,
-      border-color var(--motion-fast) ease;
+      color var(--motion-fast) var(--ease-standard),
+      background-color var(--motion-fast) var(--ease-standard),
+      border-color var(--motion-fast) var(--ease-standard);
   }
 
   @media (min-width: 640px) {
@@ -1862,9 +1840,8 @@ dialog.nav-drawer-dialog::backdrop {
   background-color: var(--bg-input);
   cursor: pointer;
   transition:
-    background-color var(--motion-fast) ease,
-    border-color var(--motion-fast) ease,
-    box-shadow var(--motion-fast) ease;
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
 }
 
 .erp-checkbox {
@@ -1882,6 +1859,10 @@ dialog.nav-drawer-dialog::backdrop {
 
 .erp-radio {
   border-radius: var(--radius-circle);
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .erp-radio:checked {
@@ -2044,13 +2025,119 @@ html.dark .erp-radio:checked,
   color: var(--text-primary);
 }
 
+/* Liquid Mist Motion primitives: StatusBadge, interactive cards, route settle & calm skeletons */
+.erp-status-badge {
+  transition:
+    background-color var(--motion-feedback) var(--ease-standard),
+    border-color var(--motion-feedback) var(--ease-standard),
+    color var(--motion-feedback) var(--ease-standard);
+}
+
+.erp-card-interactive {
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
+}
+
+@keyframes erp-route-enter {
+  from {
+    opacity: 0.4;
+    transform: translateY(var(--motion-distance-sm));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes erp-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.62;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduced-motion="true"]) .erp-route-enter {
+    animation: erp-route-enter var(--motion-page) var(--ease-enter);
+  }
+
+  :root:not([data-reduced-motion="true"]) .erp-skeleton-pulse {
+    animation: erp-skeleton-pulse 1.6s var(--ease-linear) infinite;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-micro: var(--motion-instant);
+    --motion-fast: var(--motion-instant);
+    --motion-feedback: var(--motion-instant);
+    --motion-normal: var(--motion-instant);
+    --motion-moderate: var(--motion-instant);
+    --motion-page: var(--motion-instant);
+    --motion-slow: var(--motion-instant);
+    --motion-distance-micro: 0px;
+    --motion-distance-sm: 0px;
+    --motion-distance-md: 0px;
+    --motion-scale-press: 1;
+    --motion-scale-enter: 1;
+    scroll-behavior: auto;
+  }
+
   .responsive-table tbody tr,
   .erp-row-chevron,
+  .erp-status-badge,
+  .erp-card-interactive,
   .erp-tab,
   .erp-chip,
   .erp-checkbox,
   .erp-radio {
     transition: none;
   }
+
+  .responsive-table tbody tr.erp-row-clickable:hover .erp-row-chevron,
+  .responsive-table tbody tr.erp-row-clickable[data-selected="true"] .erp-row-chevron {
+    transform: none;
+  }
+}
+
+[data-reduced-motion="true"] {
+  --motion-micro: var(--motion-instant);
+  --motion-fast: var(--motion-instant);
+  --motion-feedback: var(--motion-instant);
+  --motion-normal: var(--motion-instant);
+  --motion-moderate: var(--motion-instant);
+  --motion-page: var(--motion-instant);
+  --motion-slow: var(--motion-instant);
+  --motion-distance-micro: 0px;
+  --motion-distance-sm: 0px;
+  --motion-distance-md: 0px;
+  --motion-scale-press: 1;
+  --motion-scale-enter: 1;
+  scroll-behavior: auto;
+}
+
+[data-reduced-motion="true"] .erp-route-enter,
+[data-reduced-motion="true"] .erp-skeleton-pulse,
+[data-reduced-motion="true"] .animate-pulse,
+[data-reduced-motion="true"] .animate-spin {
+  animation: none !important;
+}
+
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  transition-duration: 0ms !important;
+}
+
+[data-reduced-motion="true"] .responsive-table tbody tr.erp-row-clickable:hover .erp-row-chevron,
+[data-reduced-motion="true"]
+  .responsive-table
+  tbody
+  tr.erp-row-clickable[data-selected="true"]
+  .erp-row-chevron {
+  transform: none;
 }

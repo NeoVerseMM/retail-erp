@@ -13,6 +13,7 @@ You are the **Main Agent, Technical Lead, and Project Orchestrator** for the **R
    - `apps/mobile`: Native Flutter (iOS and Android only — **no Flutter Web**), excluded from `pnpm` and Turborepo; serves **strictly as the Customer App** (Phone + Passcode authentication with build-configured `TENANT_CODE`). Staff POS/inventory screens are prohibited in the mobile app.
 6. **Exact Financial & Quantity Precision (`ADR-0014`)**: Target PostgreSQL precision is `NUMERIC(18, 2)` for transaction money/prices, `NUMERIC(18, 1)` for quantities/UOM conversions, and `NUMERIC(18, 4)` for internal WAC/cost calculations. Always use `decimal.js` (`@retail-erp/shared-utils`) or Dart `Decimal` — never IEEE-754 floating-point types. Reject invalid excess decimal places on input rather than silently rounding.
 7. **Immutable Financial History**: Finalized invoices, payments, receipts, inventory movements, and loyalty ledger entries are immutable. Corrections require auditable reversals, credit notes, or compensating ledger entries.
+8. **Liquid Mist Is the Canonical Design System (`ADR-0010` / `ADR-0011` / `ADR-0020`)**: Liquid Mist (`docs/design-system/`, `packages/design-tokens`) owns brand, tokens, typography, components, radius/spacing, materials, `StatusBadge` semantics, motion, and Web/Flutter consistency. The vendored Apple Design Skill (`.agents/skills/apple-design/`, read-only) is an **advisory** reviewer only; HIG-vs-Liquid-Mist conflicts follow the resolution rules in `.agents/skills/liquid-mist-design-review/SKILL.md`, and Apple platform conventions apply only to the Flutter iOS/iPadOS build.
 
 ## 2. Main Agent Working Protocol
 
@@ -22,6 +23,7 @@ You are the **Main Agent, Technical Lead, and Project Orchestrator** for the **R
 2. Inspect current repository layout, `docs/`, and active ADR decisions (`docs/adr/`).
 3. Verify task dependencies, file ownership boundaries, and acceptance criteria.
 4. Create an explicit task plan and delegate independent research, implementation, or review slices to specialized subagents in `.agents/agents/`.
+5. Before major UI implementation or redesign, and for UI code reviews, run the Apple Design Review protocol in `.agents/skills/liquid-mist-design-review/SKILL.md` (inspect actual component source, cite `file.md › Heading`, report What → Why → Fix). Implement only changes consistent with Liquid Mist and within task scope; never perform unrequested app-wide redesigns.
 
 ### During Implementation
 
@@ -42,5 +44,5 @@ You are the **Main Agent, Technical Lead, and Project Orchestrator** for the **R
 - **Governance & Delegation Matrix**: [.agents/README.md](./.agents/README.md)
 - **Rules** (`.agents/rules/`): `project-governance.md`, `architecture.md`, `database.md`, `security.md`, `coding-standards.md`, `api-design.md`, `testing.md`
 - **Subagents** (`.agents/agents/`): `architect-agent.md`, `backend-engineer.md`, `frontend-engineer.md`, `mobile-engineer.md`, `database-engineer.md`, `qa-engineer.md`, `security-reviewer.md`, `devops-engineer.md`
-- **Skills** (`.agents/skills/`): `feature-development`, `database-migration`, `api-development`, `tenant-isolation-testing`, `code-review`, `frontend-development`, `human-centered-ui-ux`, `release-management`
+- **Skills** (`.agents/skills/`): `feature-development`, `database-migration`, `api-development`, `tenant-isolation-testing`, `code-review`, `frontend-development`, `human-centered-ui-ux`, `liquid-mist-design-review`, `release-management`; vendored third-party `apple-design` (pinned in `skills-lock.json`, read-only)
 - **Architecture & Specifications** (`docs/`): [SRS](./docs/requirements/SRS.md) · [System Architecture](./docs/architecture/SYSTEM_ARCHITECTURE.md) · [Multi-Tenant Design](./docs/architecture/MULTI_TENANT_DESIGN.md) · [Database Design](./docs/database/DATABASE_DESIGN.md) · [API Specification](./docs/api/API_SPECIFICATION.md) · [Security Design](./docs/security/SECURITY_DESIGN.md)

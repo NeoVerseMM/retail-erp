@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "@retail-erp/design-tokens";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { UserCircle, X } from "lucide-react";
@@ -123,17 +124,16 @@ export function MobileNavDrawer({
     if (!dialog?.open) {
       return;
     }
-    if (
-      scroller &&
-      window.matchMedia &&
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
+    const reducedMotion =
+      document.documentElement.dataset.reducedMotion === "true" ||
+      Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+    if (scroller && !reducedMotion) {
       scroller.scrollTo({ left: scroller.scrollWidth, behavior: "smooth" });
       window.setTimeout(() => {
         if (dialog.open) {
           dialog.close("dismiss");
         }
-      }, 220);
+      }, motion.moderateMs);
       return;
     }
     dialog.close("dismiss");
@@ -193,7 +193,7 @@ export function MobileNavDrawer({
                               data-erp-control="true"
                               aria-current={active ? "page" : undefined}
                               onClick={() => dialogRef.current?.close("navigate")}
-                              className={`erp-type-body relative flex min-h-10 items-center gap-2.5 rounded-[var(--radius-control-web)] px-2.5 py-2 transition-colors ${
+                              className={`erp-type-body relative flex min-h-10 items-center gap-2.5 rounded-[var(--radius-control-web)] px-2.5 py-2 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
                                 active
                                   ? "bg-[var(--bg-surface-muted)] font-semibold text-[var(--text-primary)]"
                                   : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -218,7 +218,7 @@ export function MobileNavDrawer({
                   href="/admin/profile"
                   data-testid="mobile-user-profile-link"
                   onClick={() => dialogRef.current?.close("navigate")}
-                  className="flex min-h-[44px] items-center gap-2.5 rounded-[var(--radius-control-web)] px-2.5 py-1.5 text-left transition-colors hover:bg-[var(--bg-surface-muted)]"
+                  className="flex min-h-[44px] items-center gap-2.5 rounded-[var(--radius-control-web)] px-2.5 py-1.5 text-left transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
                 >
                   <UserCircle
                     className="size-5 shrink-0 text-[var(--accent-interactive)]"

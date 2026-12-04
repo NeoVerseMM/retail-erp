@@ -16,7 +16,7 @@ For every changed screen or flow, establish:
 - the permissions and authoritative API data that determine the UI; and
 - a compact state matrix: loading, empty, partial data, permission denied, error/retry, success, and offline/retry where mobile supports it.
 
-Prefer evidence from the current product, APIs, and user tasks over visual-fashion assumptions. Use external galleries such as Dribbble only to study composition, density, or visual tone—never as a specification or a screen to reproduce. The repository design systems (`apps/web/DESIGN.md`, `apps/mobile/DESIGN.md`) are the source of truth.
+Prefer evidence from the current product, APIs, and user tasks over visual-fashion assumptions. Use external galleries such as Dribbble only to study composition, density, or visual tone—never as a specification or a screen to reproduce. The repository design systems (`apps/web/DESIGN.md`, `apps/mobile/DESIGN.md`) are the source of truth. For an independent Apple HIG-backed review (accessibility, interaction, motion, craft), use `.agents/skills/liquid-mist-design-review/SKILL.md`; its findings are advisory and never override Liquid Mist without an explicit, approved update.
 
 ## Product-Design Rules
 

@@ -41,7 +41,7 @@ test.describe("Liquid Mist v3.3.1 — Stabilization Regressions (Myanmar Typogra
     }
   });
 
-  test("Phase 2: Myanmar diacritic non-clipping across SlideOverDrawer and audited text roles (EN, MY, and mixed EN/MY)", async () => {
+  test("Phase 2: Myanmar diacritic non-clipping across full-page detail/form routes and audited text roles (EN, MY, and mixed EN/MY)", async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await switchAdminPreferencesUi(page, { themeMode: "LIGHT", locale: "EN" });
 
@@ -78,153 +78,154 @@ test.describe("Liquid Mist v3.3.1 — Stabilization Regressions (Myanmar Typogra
     }
     expect(enBaseline.h1LineHeight).toBe("20px");
 
-    // 2. Mixed EN/MY customer name in SlideOverDrawer description while UI locale is EN must not clip
+    // 2. Mixed EN/MY customer name on full-page /admin/customers/[id] header while UI locale is EN must not clip
     await navigateAdminRoute(page, "/admin/customers");
     const customerRows = page.locator("tbody tr");
     await expect(customerRows.first()).toBeVisible({ timeout: 15_000 });
     const customerCount = await customerRows.count();
-    let openedMixedDrawer = false;
+    let openedMixedCustomer = false;
     for (let i = 0; i < customerCount; i += 1) {
       const rowText = await customerRows.nth(i).innerText();
       if (/walk[\s-]?in/i.test(rowText)) {
         continue;
       }
       await customerRows.nth(i).click();
-      openedMixedDrawer = true;
+      openedMixedCustomer = true;
       break;
     }
-    expect(openedMixedDrawer).toBe(true);
-    const custDrawer = page.getByTestId("customer-detail-drawer");
-    await expect(custDrawer).toBeVisible();
-    try {
-      const mixedDescAudit = await custDrawer.evaluate((dialog) => {
-        const desc = dialog.querySelector('[data-slot="drawer-description"]');
-        if (!desc) {
-          return null;
-        }
-        const cs = getComputedStyle(desc);
-        return {
-          text: (desc.textContent ?? "").trim(),
-          overflowY: cs.overflowY,
-          textOverflow: cs.textOverflow,
-          whiteSpace: cs.whiteSpace,
-        };
-      });
-      expect(mixedDescAudit).not.toBeNull();
-      expect(mixedDescAudit!.overflowY).toBe("visible");
-      expect(mixedDescAudit!.textOverflow).not.toBe("ellipsis");
-      expect(mixedDescAudit!.whiteSpace).not.toBe("nowrap");
-    } finally {
-      await page.keyboard.press("Escape");
-      await expect(custDrawer).toBeHidden();
-    }
+    expect(openedMixedCustomer).toBe(true);
+    await page.waitForURL(/\/admin\/customers\/(?!new)[^/?#]+/);
+    const custDetailPage = page.getByTestId("customer-detail-page");
+    await expect(custDetailPage).toBeVisible();
+    const mixedHeaderAudit = await custDetailPage.evaluate((root) => {
+      const titleEl = root.querySelector('[data-testid="page-header-detail-title"]');
+      const subEl = root.querySelector('[data-testid="page-header-subbar"] .erp-type-caption');
+      if (!titleEl) {
+        return null;
+      }
+      const titleCs = getComputedStyle(titleEl);
+      const subCs = subEl ? getComputedStyle(subEl) : null;
+      return {
+        titleOverflowY: titleCs.overflowY,
+        titleTextOverflow: titleCs.textOverflow,
+        titleWhiteSpace: titleCs.whiteSpace,
+        titleClipped: titleEl.scrollHeight > titleEl.clientHeight + 2,
+        subOverflowY: subCs?.overflowY ?? "visible",
+        subTextOverflow: subCs?.textOverflow ?? "clip",
+        subWhiteSpace: subCs?.whiteSpace ?? "normal",
+      };
+    });
+    expect(mixedHeaderAudit).not.toBeNull();
+    expect(mixedHeaderAudit!.titleOverflowY).toBe("visible");
+    expect(mixedHeaderAudit!.titleTextOverflow).not.toBe("ellipsis");
+    expect(mixedHeaderAudit!.titleWhiteSpace).not.toBe("nowrap");
+    expect(mixedHeaderAudit!.titleClipped).toBe(false);
+    expect(mixedHeaderAudit!.subOverflowY).toBe("visible");
+    expect(mixedHeaderAudit!.subTextOverflow).not.toBe("ellipsis");
+    expect(mixedHeaderAudit!.subWhiteSpace).not.toBe("nowrap");
 
-    // 3. Switch to Myanmar (MY) and audit SlideOverDrawer (inventory-adjust-drawer) + all text roles
+    // 3. Switch to Myanmar (MY) and audit full-page /admin/inventory/adjustments/new + all text roles
     await switchAdminPreferencesUi(page, { locale: "MY" });
     await navigateAdminRoute(page, "/admin/inventory");
     await page.getByTestId("inventory-adjust-stock-button").click();
+    await page.waitForURL("**/admin/inventory/adjustments/new*");
 
-    const adjustDrawer = page.getByTestId("inventory-adjust-drawer");
-    await expect(adjustDrawer).toBeVisible();
-    try {
-      const drawerAudit = await adjustDrawer.evaluate(() => {
-        const dialog = document.querySelector('[data-testid="inventory-adjust-drawer"]');
-        if (!dialog) {
-          return null;
+    const adjustFormPage = page.getByTestId("inventory-adjust-form-page");
+    await expect(adjustFormPage).toBeVisible();
+    const adjustFormAudit = await adjustFormPage.evaluate((root) => {
+      const h2 = root.querySelector('[data-testid="page-header-detail-title"]');
+      const subbar = root.querySelector('[data-testid="page-header-subbar"]');
+      const desc = subbar
+        ? (Array.from(subbar.querySelectorAll("div.erp-type-caption")).at(-1) ?? null)
+        : null;
+      const labels = Array.from(root.querySelectorAll("label, .erp-type-label"));
+      const helpers = Array.from(root.querySelectorAll(".erp-type-helper-text"));
+      const h2Cs = h2 ? getComputedStyle(h2) : null;
+      const descCs = desc ? getComputedStyle(desc) : null;
+
+      const clippedItems: string[] = [];
+      for (const el of root.querySelectorAll("h2, p, label, span, button")) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 2 || rect.height <= 2 || el.classList.contains("sr-only")) {
+          continue;
         }
-        const h2 = dialog.querySelector("h2");
-        const desc = dialog.querySelector('[data-slot="drawer-description"]');
-        const labels = Array.from(dialog.querySelectorAll("label, .erp-type-label"));
-        const helpers = Array.from(dialog.querySelectorAll(".erp-type-helper-text"));
-        const h2Cs = h2 ? getComputedStyle(h2) : null;
-        const descCs = desc ? getComputedStyle(desc) : null;
-
-        const clippedItems: string[] = [];
-        for (const el of dialog.querySelectorAll("h2, p, label, span, button")) {
-          const rect = el.getBoundingClientRect();
-          if (rect.width <= 2 || rect.height <= 2 || el.classList.contains("sr-only")) {
-            continue;
-          }
-          const cs = getComputedStyle(el);
-          if (cs.display === "none" || cs.visibility === "hidden" || cs.display === "inline") {
-            continue;
-          }
-          if (
-            cs.overflowY !== "visible" &&
-            el.clientHeight > 0 &&
-            el.scrollHeight > el.clientHeight + 1
-          ) {
-            clippedItems.push(
-              `${el.tagName.toLowerCase()}(sh=${el.scrollHeight},ch=${el.clientHeight}):${(el.textContent ?? "").slice(0, 30)}`,
-            );
-          }
+        const cs = getComputedStyle(el);
+        if (cs.display === "none" || cs.visibility === "hidden" || cs.display === "inline") {
+          continue;
         }
+        if (
+          cs.overflowY !== "visible" &&
+          el.clientHeight > 0 &&
+          el.scrollHeight > el.clientHeight + 1
+        ) {
+          clippedItems.push(
+            `${el.tagName.toLowerCase()}(sh=${el.scrollHeight},ch=${el.clientHeight}):${(el.textContent ?? "").slice(0, 30)}`,
+          );
+        }
+      }
 
-        const labelMinRatio = labels.reduce((min, el) => {
-          const cs = getComputedStyle(el);
-          const fs = Number.parseFloat(cs.fontSize);
-          const lh = Number.parseFloat(cs.lineHeight);
-          return fs > 0 && lh > 0 ? Math.min(min, lh / fs) : min;
-        }, 99);
+      const labelMinRatio = labels.reduce((min, el) => {
+        const cs = getComputedStyle(el);
+        const fs = Number.parseFloat(cs.fontSize);
+        const lh = Number.parseFloat(cs.lineHeight);
+        return fs > 0 && lh > 0 ? Math.min(min, lh / fs) : min;
+      }, 99);
 
-        const helperMinRatio = helpers.reduce((min, el) => {
-          const cs = getComputedStyle(el);
-          const fs = Number.parseFloat(cs.fontSize);
-          const lh = Number.parseFloat(cs.lineHeight);
-          return fs > 0 && lh > 0 ? Math.min(min, lh / fs) : min;
-        }, 99);
+      const helperMinRatio = helpers.reduce((min, el) => {
+        const cs = getComputedStyle(el);
+        const fs = Number.parseFloat(cs.fontSize);
+        const lh = Number.parseFloat(cs.lineHeight);
+        return fs > 0 && lh > 0 ? Math.min(min, lh / fs) : min;
+      }, 99);
 
-        return {
-          h2:
-            h2 && h2Cs
-              ? {
-                  scrollHeight: h2.scrollHeight,
-                  clientHeight: h2.clientHeight,
-                  overflowY: h2Cs.overflowY,
-                  ratio: Number.parseFloat(h2Cs.lineHeight) / Number.parseFloat(h2Cs.fontSize),
-                }
-              : null,
-          desc:
-            desc && descCs
-              ? {
-                  scrollHeight: desc.scrollHeight,
-                  clientHeight: desc.clientHeight,
-                  overflowY: descCs.overflowY,
-                  textOverflow: descCs.textOverflow,
-                  ratio: Number.parseFloat(descCs.lineHeight) / Number.parseFloat(descCs.fontSize),
-                }
-              : null,
-          labelCount: labels.length,
-          labelMinRatio,
-          helperCount: helpers.length,
-          helperMinRatio,
-          clippedItems,
-        };
-      });
+      return {
+        h2:
+          h2 && h2Cs
+            ? {
+                scrollHeight: h2.scrollHeight,
+                clientHeight: h2.clientHeight,
+                overflowY: h2Cs.overflowY,
+                ratio: Number.parseFloat(h2Cs.lineHeight) / Number.parseFloat(h2Cs.fontSize),
+              }
+            : null,
+        desc:
+          desc && descCs
+            ? {
+                scrollHeight: desc.scrollHeight,
+                clientHeight: desc.clientHeight,
+                overflowY: descCs.overflowY,
+                textOverflow: descCs.textOverflow,
+                ratio: Number.parseFloat(descCs.lineHeight) / Number.parseFloat(descCs.fontSize),
+              }
+            : null,
+        labelCount: labels.length,
+        labelMinRatio,
+        helperCount: helpers.length,
+        helperMinRatio,
+        clippedItems,
+      };
+    });
 
-      expect(drawerAudit).not.toBeNull();
-      expect(drawerAudit!.h2).not.toBeNull();
-      expect(drawerAudit!.h2!.overflowY).toBe("visible");
-      expect(drawerAudit!.h2!.ratio).toBeGreaterThanOrEqual(1.44);
-      expect(drawerAudit!.h2!.scrollHeight).toBeLessThanOrEqual(drawerAudit!.h2!.clientHeight + 2);
+    expect(adjustFormAudit.h2).not.toBeNull();
+    expect(adjustFormAudit.h2!.overflowY).toBe("visible");
+    expect(adjustFormAudit.h2!.ratio).toBeGreaterThanOrEqual(1.44);
+    expect(adjustFormAudit.h2!.scrollHeight).toBeLessThanOrEqual(
+      adjustFormAudit.h2!.clientHeight + 2,
+    );
 
-      expect(drawerAudit!.desc).not.toBeNull();
-      expect(drawerAudit!.desc!.overflowY).toBe("visible");
-      expect(drawerAudit!.desc!.textOverflow).not.toBe("ellipsis");
-      expect(drawerAudit!.desc!.ratio).toBeGreaterThanOrEqual(1.55);
-      expect(drawerAudit!.desc!.scrollHeight).toBeLessThanOrEqual(
-        drawerAudit!.desc!.clientHeight + 1,
-      );
+    expect(adjustFormAudit.desc).not.toBeNull();
+    expect(adjustFormAudit.desc!.overflowY).toBe("visible");
+    expect(adjustFormAudit.desc!.textOverflow).not.toBe("ellipsis");
+    expect(adjustFormAudit.desc!.ratio).toBeGreaterThanOrEqual(1.55);
+    expect(adjustFormAudit.desc!.scrollHeight).toBeLessThanOrEqual(
+      adjustFormAudit.desc!.clientHeight + 1,
+    );
 
-      expect(drawerAudit!.labelCount).toBeGreaterThan(0);
-      expect(drawerAudit!.labelMinRatio).toBeGreaterThanOrEqual(1.55);
-      expect(drawerAudit!.helperCount).toBeGreaterThan(0);
-      expect(drawerAudit!.helperMinRatio).toBeGreaterThanOrEqual(1.55);
-      expect(drawerAudit!.clippedItems).toEqual([]);
-    } finally {
-      await page.keyboard.press("Escape");
-      await expect(adjustDrawer).toBeHidden();
-    }
+    expect(adjustFormAudit.labelCount).toBeGreaterThan(0);
+    expect(adjustFormAudit.labelMinRatio).toBeGreaterThanOrEqual(1.55);
+    expect(adjustFormAudit.helperCount).toBeGreaterThan(0);
+    expect(adjustFormAudit.helperMinRatio).toBeGreaterThanOrEqual(1.55);
+    expect(adjustFormAudit.clippedItems).toEqual([]);
 
     // 4. Audit headings, labels, captions, helper text, error messages & financial amounts on /admin/design-system (Components tab) in MY
     await navigateAdminRoute(page, "/admin/design-system");
@@ -314,7 +315,7 @@ test.describe("Liquid Mist v3.3.1 — Stabilization Regressions (Myanmar Typogra
     }
   });
 
-  test("Phase 4: /admin/customers stacked drawer -> Store Credits -> Manage Portal stacking, blur, focus trap, Escape, focus restore, and scroll lock", async () => {
+  test("Phase 4: /admin/customers/[id] full-page detail -> Store Credits & Manage Portal ModalDialog blur, focus trap, Escape, focus restore, and scroll lock", async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await switchAdminPreferencesUi(page, { themeMode: "LIGHT", locale: "EN" });
     await navigateAdminRoute(page, "/admin/customers");
@@ -333,11 +334,10 @@ test.describe("Liquid Mist v3.3.1 — Stabilization Regressions (Myanmar Typogra
     );
     expect(initialOverflowY).not.toBe("hidden");
 
-    // Open a non-walk-in customer via its row chevron trigger button
+    // Open a non-walk-in customer full-page detail route via its row chevron link
     const rows = page.locator("tbody tr");
     await expect(rows.first()).toBeVisible({ timeout: 15_000 });
     const rowCount = await rows.count();
-    let openerButton = page.locator("tbody tr button[aria-haspopup='dialog']").first();
     let foundNonWalkIn = false;
     for (let i = 0; i < rowCount; i += 1) {
       const row = rows.nth(i);
@@ -345,53 +345,38 @@ test.describe("Liquid Mist v3.3.1 — Stabilization Regressions (Myanmar Typogra
       if (/walk[\s-]?in/i.test(text)) {
         continue;
       }
-      openerButton = row.locator('button[aria-haspopup="dialog"]').first();
-      await openerButton.focus();
-      await openerButton.click();
+      await row.locator("a[href*='/admin/customers/']").first().click();
       foundNonWalkIn = true;
       break;
     }
     expect(foundNonWalkIn).toBe(true);
+    await page.waitForURL(/\/admin\/customers\/(?!new)[^/?#]+/);
 
-    const drawer = page.getByTestId("customer-detail-drawer");
+    const detailPage = page.getByTestId("customer-detail-page");
     const creditsModal = page.getByTestId("customer-credits-modal");
     const portalModal = page.getByTestId("customer-portal-modal");
     const creditsBtn = page.getByTestId("customer-detail-credits-button");
     const portalBtn = page.getByTestId("customer-detail-portal-button");
 
+    await expect(detailPage).toBeVisible();
+    expect(
+      await page.evaluate(() => getComputedStyle(document.documentElement).overflowY),
+    ).not.toBe("hidden");
+
     try {
-      // Step 1: Drawer open alone
-      await waitSettled(drawer);
-      await expect(drawer).toHaveAttribute("data-modal-top", "true");
-      await expect(drawer).not.toHaveAttribute("data-modal-underlay", "true");
-      expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).toBe(
-        "hidden",
-      );
-
-      const drawerOnlyBlurs = await auditBackdropBlurs(page);
-      expect(drawerOnlyBlurs.count).toBeGreaterThanOrEqual(1);
-      expect(drawerOnlyBlurs.count).toBeLessThanOrEqual(2);
-      expect(drawerOnlyBlurs.maxBlurPx).toBeLessThanOrEqual(16);
-
-      // Step 2: Open Store Credits modal from inside customer-detail-drawer
+      // Step 1: Open Store Credits ModalDialog from full-page customer detail
       await creditsBtn.click();
       await waitSettled(creditsModal);
 
       const openCountCredits = await page.evaluate(
         () => document.querySelectorAll("dialog:modal[open]").length,
       );
-      expect(openCountCredits).toBe(2);
+      expect(openCountCredits).toBe(1);
       await expect(creditsModal).toHaveAttribute("data-modal-top", "true");
-      await expect(drawer).toHaveAttribute("data-modal-underlay", "true");
 
-      // Topmost Store Credits modal owns the backdrop blur; underlying drawer backdrop & mist header are suppressed
-      const creditsStackAudit = await page.evaluate(() => {
-        const d = document.querySelector('[data-testid="customer-detail-drawer"]');
+      const creditsModalAudit = await page.evaluate(() => {
         const m = document.querySelector('[data-testid="customer-credits-modal"]');
-        const header = d?.querySelector("header.erp-mist-bar") ?? null;
         return {
-          drawerBackdropBlur: d ? getComputedStyle(d, "::backdrop").backdropFilter : "",
-          drawerHeaderBlur: header ? getComputedStyle(header, "::before").backdropFilter : "",
           modalBackdropBlur: m ? getComputedStyle(m, "::backdrop").backdropFilter : "",
           htmlOverflowY: getComputedStyle(document.documentElement).overflowY,
           focusInCredits: Boolean(
@@ -399,11 +384,9 @@ test.describe("Liquid Mist v3.3.1 — Stabilization Regressions (Myanmar Typogra
           ),
         };
       });
-      expect(creditsStackAudit.modalBackdropBlur).toMatch(/blur\(/i);
-      expect(creditsStackAudit.drawerBackdropBlur).toBe("none");
-      expect(creditsStackAudit.drawerHeaderBlur).toBe("none");
-      expect(creditsStackAudit.htmlOverflowY).toBe("hidden");
-      expect(creditsStackAudit.focusInCredits).toBe(true);
+      expect(creditsModalAudit.modalBackdropBlur).toMatch(/blur\(/i);
+      expect(creditsModalAudit.htmlOverflowY).toBe("hidden");
+      expect(creditsModalAudit.focusInCredits).toBe(true);
 
       const creditsBlurs = await auditBackdropBlurs(page);
       expect(creditsBlurs.count).toBe(1);
@@ -422,41 +405,34 @@ test.describe("Liquid Mist v3.3.1 — Stabilization Regressions (Myanmar Typogra
         ),
       ).toBe(true);
 
-      // Step 3: Escape closes ONLY Store Credits, restores focus to Credits button inside drawer, and preserves scroll lock
+      // Step 2: Escape closes Store Credits, restores focus to Credits button, and releases scroll lock
       await page.keyboard.press("Escape");
       await expect(creditsModal).toBeHidden();
-      await expect(drawer).toBeVisible();
-      await expect(drawer).toHaveAttribute("data-modal-top", "true");
-      await expect(drawer).not.toHaveAttribute("data-modal-underlay", "true");
       await expect(creditsBtn).toBeFocused();
-      expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).toBe(
-        "hidden",
-      );
+      expect(
+        await page.evaluate(() => getComputedStyle(document.documentElement).overflowY),
+      ).not.toBe("hidden");
 
-      // Step 4: Open Manage/Enable Portal modal from inside customer-detail-drawer
+      // Step 3: Open Manage/Enable Portal ModalDialog from full-page customer detail
       await portalBtn.click();
       await waitSettled(portalModal);
 
       const openCountPortal = await page.evaluate(
         () => document.querySelectorAll("dialog:modal[open]").length,
       );
-      expect(openCountPortal).toBe(2);
+      expect(openCountPortal).toBe(1);
       await expect(portalModal).toHaveAttribute("data-modal-top", "true");
-      await expect(drawer).toHaveAttribute("data-modal-underlay", "true");
       await expect(page.locator("#portal-phone")).toBeFocused();
 
-      const portalStackAudit = await page.evaluate(() => {
-        const d = document.querySelector('[data-testid="customer-detail-drawer"]');
+      const portalModalAudit = await page.evaluate(() => {
         const m = document.querySelector('[data-testid="customer-portal-modal"]');
         return {
-          drawerBackdropBlur: d ? getComputedStyle(d, "::backdrop").backdropFilter : "",
           modalBackdropBlur: m ? getComputedStyle(m, "::backdrop").backdropFilter : "",
           htmlOverflowY: getComputedStyle(document.documentElement).overflowY,
         };
       });
-      expect(portalStackAudit.modalBackdropBlur).toMatch(/blur\(/i);
-      expect(portalStackAudit.drawerBackdropBlur).toBe("none");
-      expect(portalStackAudit.htmlOverflowY).toBe("hidden");
+      expect(portalModalAudit.modalBackdropBlur).toMatch(/blur\(/i);
+      expect(portalModalAudit.htmlOverflowY).toBe("hidden");
 
       const portalBlurs = await auditBackdropBlurs(page);
       expect(portalBlurs.count).toBe(1);
@@ -487,25 +463,19 @@ test.describe("Liquid Mist v3.3.1 — Stabilization Regressions (Myanmar Typogra
         expect(inPortal, `Reverse Shift+Tab #${i + 1} escaped Manage Portal modal`).toBe(true);
       }
 
-      // Step 5: Escape closes ONLY Manage Portal, restores focus to Portal button inside drawer, and preserves scroll lock
+      // Step 4: Escape closes Manage Portal, restores focus to Portal button, and releases scroll lock
       await page.keyboard.press("Escape");
       await expect(portalModal).toBeHidden();
-      await expect(drawer).toBeVisible();
-      await expect(drawer).toHaveAttribute("data-modal-top", "true");
       await expect(portalBtn).toBeFocused();
-      expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).toBe(
-        "hidden",
-      );
-
-      // Step 6: Escape closes customer-detail-drawer, restores focus to table row opener, and releases scroll lock
-      await page.keyboard.press("Escape");
-      await expect(drawer).toBeHidden();
-      await expect(openerButton).toBeFocused();
       expect(
         await page.evaluate(() => getComputedStyle(document.documentElement).overflowY),
       ).not.toBe("hidden");
+
+      // Step 5: Back link returns cleanly to /admin/customers listing
+      await detailPage.getByTestId("page-header-back-link").click();
+      await page.waitForURL(/\/admin\/customers(?:\?.*)?$/);
     } finally {
-      for (const dlg of [portalModal, creditsModal, drawer]) {
+      for (const dlg of [portalModal, creditsModal]) {
         if (await dlg.isVisible().catch(() => false)) {
           await page.keyboard.press("Escape").catch(() => undefined);
         }

@@ -2,7 +2,7 @@
 
 > **"Crisp Cool Mist operational ledgers paired with bounded Liquid Mist floating chrome across Royal Indigo, Periwinkle Sky, Ocean Teal, Cool Mist, and Deep Slate—uniting daylight-legible retail workflows across Staff Admin Web ERP and the Customer-Only Flutter App."**
 
-This document is the canonical specification for **Retail ERP SaaS** across the **Staff Admin ERP Web Portal (`apps/web`)** and the **Customer-Only Flutter Mobile App (`apps/mobile`, iOS & Android)**, backed programmatically by [`packages/design-tokens`](../../packages/design-tokens/package.json), [`TOKENS.md`](./TOKENS.md), [`COMPONENTS.md`](./COMPONENTS.md), and governed by [`ADR-0010`](../adr/ADR-0010-unified-cross-platform-design-system-and-tokens.md), [`ADR-0011`](../adr/ADR-0011-liquid-mist-v3-materials.md), [`ADR-0013`](../adr/ADR-0013-domain-code-web-auth-no-switching-and-customer-only-mobile.md), [`ADR-0016`](../adr/ADR-0016-liquid-mist-v3-1-visual-refinement.md), and [`ADR-0019`](../adr/ADR-0019-liquid-mist-v3-2-product-ux-refinement.md).
+This document is the canonical specification for **Retail ERP SaaS** across the **Staff Admin ERP Web Portal (`apps/web`)** and the **Customer-Only Flutter Mobile App (`apps/mobile`, iOS & Android)**, backed programmatically by [`packages/design-tokens`](../../packages/design-tokens/package.json), [`TOKENS.md`](./TOKENS.md), [`COMPONENTS.md`](./COMPONENTS.md), [`MOTION.md`](./MOTION.md), and governed by [`ADR-0010`](../adr/ADR-0010-unified-cross-platform-design-system-and-tokens.md), [`ADR-0011`](../adr/ADR-0011-liquid-mist-v3-materials.md), [`ADR-0013`](../adr/ADR-0013-domain-code-web-auth-no-switching-and-customer-only-mobile.md), [`ADR-0016`](../adr/ADR-0016-liquid-mist-v3-1-visual-refinement.md), [`ADR-0019`](../adr/ADR-0019-liquid-mist-v3-2-product-ux-refinement.md), and [`ADR-0020`](../adr/ADR-0020-apple-hig-advisory-design-review.md).
 
 ---
 
@@ -81,7 +81,7 @@ Operational data surfaces (`Card`, `.responsive-table`, POS tiles/totals, inputs
 
 - **Spacing (4 px Grid)**: `xs = 4`, `sm = 8`, `md = 12`, `lg = 16`, `xl = 20`, `xxl = 24`, `xxxl = 32`.
 - **Global Rounded Geometry Radii**: Zero sharp square corners; canonical 8-step scale `xs = 6px` (`--radius-xs`), `sm = 10px` (`--radius-sm` / Web controls), `md = 14px` (`--radius-md` / textarea & mobile inputs), `lg = 18px` (`--radius-lg` / cards, tables, menus, toasts), `xl = 24px` (`--radius-xl` / dialogs & exposed drawer edge), `2xl = 28px` (`--radius-2xl` / bottom sheet top corners), `pill = 9999px`, `circle = 50%`. See [`TOKENS.md`](./TOKENS.md) and [`COMPONENTS.md`](./COMPONENTS.md).
-- **Calm Motion**: `fast = 120 ms`, `normal = 160 ms`, `slow = 220 ms` (`cubic-bezier(0.2, 0, 0, 1)`), respecting `prefers-reduced-motion: reduce`; no bouncy `active:scale` button toys.
+- **Calm Motion ([`MOTION.md`](./MOTION.md))**: 7 canonical duration tokens (`instant = 0ms`, `micro = 120ms`, `fast = 160ms`, `feedback = 180ms`, `normal = 200ms`, `moderate = 240ms`, `page = 260ms`; compatibility alias `slow = 240ms`), 4 consolidated non-redundant easing curves (`--ease-standard` `cubic-bezier(0.2, 0, 0, 1)`, `--ease-enter` `cubic-bezier(0, 0, 0.2, 1)`, `--ease-exit` `cubic-bezier(0.4, 0, 1, 1)`, `--ease-linear`), restrained distances (`2px` / `4px` / `8px`), and subtle tactile scales (`--motion-scale-press: 0.985`, `--motion-scale-enter: 0.98`) — zero bounce, zero animated blur or layout-thrashing width/shadow transitions, and unconditional collapse to `0ms` / `0px` / `1` under OS `prefers-reduced-motion: reduce`, Web `[data-reduced-motion="true"]`, and Flutter `MediaQuery.disableAnimationsOf(context)`.
 - **5-Tier Responsive Breakpoints (`breakpoints` / `breakpointTiers`)**:
   - **Phone (`xs`)**: `< 640px` (`0–639px`) — single-column forms, bottom sheets, stacked worklist cards.
   - **Large Phone (`sm`)**: `640–767px` (`breakpoints.sm = 640`) — 2-column compact cards, inline toolbar filters, landscape phone views.
@@ -132,6 +132,10 @@ Consult the interactive catalog at **`/admin/design-system`** (Staff Admin Web) 
    - **Visual Inspection**: Verify `/admin/design-system` and primary screens across Light/Dark × EN/MY and all 5 responsive tiers (`390×844`..`1920×1080`) plus Flutter goldens (`apps/mobile/test/golden/goldens/`).
 5. **Measure Outcomes (Not Outputs)**: Track zero custom hex/palette leaks, zero arbitrary `text-[...px]` font sizes, zero contrast/a11y regressions, zero `check:sync` drift failures, zero horizontal overflow across all 24 Web routes, and consistent cross-platform UX across Staff Admin Web and Customer Mobile.
 
+### Independent Apple HIG Review (`ADR-0020`)
+
+Major UI work and UI reviews may cite Apple's Human Interface Guidelines through the vendored, read-only Apple Design Skill, using the protocol, review modes, and conflict register in [`.agents/skills/liquid-mist-design-review/`](../../.agents/skills/liquid-mist-design-review/SKILL.md). HIG findings are **advisory**: this document, `TOKENS.md`, `COMPONENTS.md`, and the Liquid Mist ADRs remain canonical. A HIG-derived change to any token or component enters through steps 1–5 above as an explicit proposal, only when backed by a demonstrated accessibility, usability, security, or platform-compliance issue.
+
 ---
 
 ## 6. Anti-Slop, Global Rounded Geometry & Scoped Material Review Gate
@@ -144,6 +148,7 @@ Before merging any UI PR across Web or Mobile:
 - [ ] All typography uses the 15 semantic roles (`.erp-type-*` on Web, `AppTypography.*` on Flutter) with `Inter` + `Noto Sans Myanmar`, zero arbitrary `text-[...px]` literals, and zero `uppercase` transforms on eyebrows or Myanmar copy.
 - [ ] Operational data surfaces (`Card`, tables, POS tiles/totals, inputs, receipts, banners, `SlideOverDrawer` footers) are **100% opaque**; Liquid Mist (`-webkit-backdrop-filter` + `backdrop-filter` / `BackdropFilter`) stays `<= 2` active blur regions/viewport (including stacked modals, popovers, and toasts), Web `<= 16px`, Flutter `sigma <= 14`, with zero animated blurs.
 - [ ] Reduced-transparency, high-contrast, `forced-colors: active`, and `@media print` fallbacks degrade all translucent surfaces cleanly to opaque solids.
+- [ ] All transitions use canonical Liquid Mist motion tokens (`--motion-*` / `--ease-*` on Web, `AppMotion.*` on Flutter), animate only compositor-safe properties (`transform`, `opacity`, lightweight color/border), never animate `backdrop-filter` or `width`/`box-shadow`, and collapse cleanly under Reduced Motion ([`MOTION.md`](./MOTION.md)).
 - [ ] Status color appears only where real operational attention or exception state exists (e.g., overdue AR, low stock, voided/error state), paired with icon + text.
 - [ ] Every changed screen handles Loading, Empty, Partial, Permission Denied, Error/Retry, and Success.
 - [ ] Myanmar text renders at `1.45` (headings) / `1.6` (body/controls; `1.6` floor on Flutter) without clipped stacked diacritics; monetary/quantity figures use `tabular-nums` / `FontFeature.tabularFigures()` (never `font-mono` for MMK/quantities).

@@ -166,12 +166,15 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: /admin/design-system Explorer v3
       await expect(page.getByTestId("ds-preview-modal")).toBeHidden();
     }
 
-    await page.getByTestId("ds-open-drawer-btn").click();
+    await expect(page.getByTestId("ds-status-badge-showcase")).toBeVisible();
+    await expect(page.getByTestId("ds-full-page-navigation-showcase")).toBeVisible();
+
+    await page.getByTestId("ds-open-confirm-dialog-btn").click();
     try {
-      await expect(page.getByTestId("ds-preview-drawer")).toBeVisible();
+      await expect(page.getByTestId("ds-preview-confirm-dialog")).toBeVisible();
     } finally {
       await page.keyboard.press("Escape").catch(() => undefined);
-      await expect(page.getByTestId("ds-preview-drawer")).toBeHidden();
+      await expect(page.getByTestId("ds-preview-confirm-dialog")).toBeHidden();
     }
 
     await page.getByTestId("ds-mist-popover-trigger").click();

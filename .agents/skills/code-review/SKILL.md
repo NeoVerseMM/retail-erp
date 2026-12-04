@@ -18,6 +18,7 @@ Use this skill when reviewing pull requests, subagent deliverables, or architect
 7. **Performance**: Inspect N+1 queries, unbounded list endpoints (must enforce `limit <= 100`), missing `tenant_id`-prefixed indexes, and unnecessary React re-renders.
 8. **Test Coverage**: Verify real execution of unit, integration, API, financial, E2E, and cross-tenant isolation tests.
 9. **Maintainability**: Check TypeScript strictness (no unexplained `any`), small single-purpose functions, zero dead code or placeholder stubs, and synced documentation/OpenAPI contracts.
+10. **UI & Design System**: For diffs touching `apps/web` or `apps/mobile` UI, run `liquid-mist-design-review` modes E (Liquid Mist Compliance) and F (Code Audit) against the changed component source, adding B (Accessibility) for new interactive surfaces.
 
 ## Output Format
 

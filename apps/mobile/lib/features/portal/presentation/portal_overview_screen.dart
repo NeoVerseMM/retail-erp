@@ -96,6 +96,7 @@ class PortalOverviewScreen extends ConsumerWidget {
                                 ? Icons.account_balance_wallet_outlined
                                 : Icons.check_circle_outline,
                             tone: hasBalance ? AppStatusTone.danger : AppStatusTone.success,
+                            size: AppStatusBadgeSize.md,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -245,12 +246,9 @@ class PortalOverviewScreen extends ConsumerWidget {
                               ),
                             ],
                           ),
-                          trailing: AppStatusBadge(
-                            label: profile.isActive ? l10n.statusActive : l10n.statusInactive,
-                            icon: profile.isActive
-                                ? Icons.check_circle_outline
-                                : Icons.pause_circle_outline,
-                            tone: profile.isActive ? AppStatusTone.success : AppStatusTone.neutral,
+                          trailing: AppStatusBadge.fromStatus(
+                            profile.isActive ? 'ACTIVE' : 'INACTIVE',
+                            l10n: l10n,
                           ),
                         ),
                         if (profile.tenantNameSecondary != null &&

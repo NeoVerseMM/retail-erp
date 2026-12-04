@@ -810,5 +810,216 @@ void main() {
         }
       },
     );
+
+    testWidgets(
+      'AppStatusBadge supports sm/md sizes, fromStatus semantic resolution, Title Case EN+MY labels, and zero raw-enum leaks',
+      (WidgetTester tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          Future<void> pumpBadges({required Locale locale, required ThemeData theme}) {
+            return tester.pumpWidget(
+              MaterialApp(
+                theme: theme,
+                locale: locale,
+                localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                  AppL10n.delegate,
+                  ...GlobalMaterialLocalizations.delegates,
+                ],
+                supportedLocales: const <Locale>[Locale('en'), Locale('my')],
+                home: Scaffold(
+                  body: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Builder(
+                      builder: (BuildContext context) {
+                        final l10n = context.l10n;
+                        return Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: <Widget>[
+                            AppStatusBadge.invoiceStatus('FINALIZED'),
+                            AppStatusBadge.invoiceStatus('MIGRATED', size: AppStatusBadgeSize.md),
+                            AppStatusBadge.paymentStatus('POSTED'),
+                            AppStatusBadge.paymentStatus('REVERSED', size: AppStatusBadgeSize.md),
+                            AppStatusBadge.lowStock(),
+                            AppStatusBadge.fromStatus('LIVE_SALE', l10n: l10n),
+                            AppStatusBadge.fromStatus(
+                              'REVERSE',
+                              l10n: l10n,
+                              size: AppStatusBadgeSize.md,
+                            ),
+                            AppStatusBadge.fromStatus('PARTIALLY_REFUNDED', l10n: l10n),
+                            AppStatusBadge.fromStatus(
+                              'CUSTOM_REVIEW',
+                              l10n: l10n,
+                              label: 'Reviewed',
+                              tone: AppStatusTone.success,
+                              icon: Icons.task_alt_outlined,
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }
+
+          // EN Light checks: Title Case, sm/md geometry, token borders, zero raw enums.
+          await pumpBadges(locale: const Locale('en'), theme: AppTheme.light());
+          await tester.pumpAndSettle();
+
+          expect(find.text('Finalized'), findsOneWidget);
+          expect(find.text('Migrated'), findsOneWidget);
+          expect(find.text('Posted'), findsOneWidget);
+          expect(find.text('Reversed'), findsOneWidget);
+          expect(find.text('Low Stock'), findsOneWidget);
+          expect(find.text('Live Sale'), findsOneWidget);
+          expect(find.text('Reversal'), findsOneWidget);
+          expect(find.text('Partially Refunded'), findsOneWidget);
+          expect(find.text('Reviewed'), findsOneWidget);
+
+          expect(find.text('FINALIZED'), findsNothing);
+          expect(find.text('POSTED'), findsNothing);
+          expect(find.text('LOW STOCK'), findsNothing);
+          expect(find.text('LIVE_SALE'), findsNothing);
+          expect(find.text('REVERSE'), findsNothing);
+          expect(find.text('PARTIALLY_REFUNDED'), findsNothing);
+
+          final Finder smBadgeFinder = find.ancestor(
+            of: find.text('Finalized'),
+            matching: find.byType(AppStatusBadge),
+          );
+          final Container smContainer = tester.widget<Container>(
+            find.descendant(of: smBadgeFinder, matching: find.byType(Container)),
+          );
+          expect(smContainer.padding, const EdgeInsets.symmetric(horizontal: 10, vertical: 3));
+          final BoxDecoration smDecoration = smContainer.decoration! as BoxDecoration;
+          expect(smDecoration.borderRadius, BorderRadius.circular(AppRadius.badge));
+          expect(smDecoration.boxShadow, isNull);
+          expect(smDecoration.gradient, isNull);
+          expect(
+            smDecoration.border,
+            Border.all(color: AppSemanticColors.light.successBorder, width: 1),
+          );
+          final Icon smIcon = tester.widget<Icon>(
+            find.descendant(of: smBadgeFinder, matching: find.byType(Icon)),
+          );
+          expect(smIcon.size, 14);
+          final Row smRow = tester.widget<Row>(
+            find.descendant(of: smBadgeFinder, matching: find.byType(Row)),
+          );
+          expect(smRow.crossAxisAlignment, CrossAxisAlignment.center);
+          expect((smRow.children[1] as SizedBox).width, 6);
+
+          final Finder mdBadgeFinder = find.ancestor(
+            of: find.text('Migrated'),
+            matching: find.byType(AppStatusBadge),
+          );
+          final Container mdContainer = tester.widget<Container>(
+            find.descendant(of: mdBadgeFinder, matching: find.byType(Container)),
+          );
+          expect(mdContainer.padding, const EdgeInsets.symmetric(horizontal: 12, vertical: 4.5));
+          final Icon mdIcon = tester.widget<Icon>(
+            find.descendant(of: mdBadgeFinder, matching: find.byType(Icon)),
+          );
+          expect(mdIcon.size, 16);
+          await expectAccessible(tester);
+
+          // MY Dark checks: Myanmar vertical padding safety + localized labels.
+          await pumpBadges(
+            locale: const Locale('my'),
+            theme: AppTheme.dark(locale: AppLocaleCode.my),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text(AppL10n.my.statusFinalized), findsOneWidget);
+          expect(find.text(AppL10n.my.statusMigrated), findsOneWidget);
+          expect(find.text(AppL10n.my.statusPosted), findsOneWidget);
+          expect(find.text(AppL10n.my.statusReversed), findsOneWidget);
+          expect(find.text(AppL10n.my.statusLowStock), findsOneWidget);
+          expect(find.text(AppL10n.my.invoiceSourceTypeLabel('LIVE_SALE')), findsOneWidget);
+          expect(find.text(AppL10n.my.loyaltyTxTypeLabel('REVERSE')), findsOneWidget);
+
+          final Finder mySmBadgeFinder = find.ancestor(
+            of: find.text(AppL10n.my.statusFinalized),
+            matching: find.byType(AppStatusBadge),
+          );
+          final Container mySmContainer = tester.widget<Container>(
+            find.descendant(of: mySmBadgeFinder, matching: find.byType(Container)),
+          );
+          expect(mySmContainer.padding, const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5));
+
+          final Finder myMdBadgeFinder = find.ancestor(
+            of: find.text(AppL10n.my.statusMigrated),
+            matching: find.byType(AppStatusBadge),
+          );
+          final Container myMdContainer = tester.widget<Container>(
+            find.descendant(of: myMdBadgeFinder, matching: find.byType(Container)),
+          );
+          expect(myMdContainer.padding, const EdgeInsets.symmetric(horizontal: 12, vertical: 5));
+          final Text myMdText = tester.widget<Text>(find.text(AppL10n.my.statusMigrated));
+          expect(myMdText.style?.height, greaterThanOrEqualTo(1.6));
+          await expectAccessible(tester);
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    test('AppL10n localizes payment methods, invoice sources, and loyalty enums without leaks', () {
+      // EN Title Case status defaults
+      expect(AppL10n.en.statusFinalized, 'Finalized');
+      expect(AppL10n.en.statusMigrated, 'Migrated');
+      expect(AppL10n.en.statusVoided, 'Voided');
+      expect(AppL10n.en.statusDraft, 'Draft');
+      expect(AppL10n.en.statusPosted, 'Posted');
+      expect(AppL10n.en.statusReversed, 'Reversed');
+      expect(AppL10n.en.statusLowStock, 'Low Stock');
+      expect(AppL10n.en.customUrlBadge, 'Custom');
+      expect(AppL10n.en.defaultUrlBadge, 'Default');
+
+      // paymentOptionLabel normalization + new methods + Title Case fallback
+      expect(AppL10n.en.paymentOptionLabel(' loyalty '), 'Loyalty Points');
+      expect(AppL10n.my.paymentOptionLabel('LOYALTY'), 'ဖောက်သည်အမှတ်');
+      expect(AppL10n.en.paymentOptionLabel('bank_transfer'), 'KBZPay / WavePay / Bank');
+      expect(AppL10n.en.paymentOptionLabel('mmqr'), 'MMQR');
+      expect(AppL10n.my.paymentOptionLabel('MMQR'), 'MMQR');
+      expect(AppL10n.en.paymentOptionLabel('kpay'), 'KBZPay (KPay)');
+      expect(AppL10n.en.paymentOptionLabel('CREDIT_NOTE'), 'Shop Credit');
+      expect(AppL10n.my.paymentOptionLabel('CREDIT_NOTE'), 'ဆိုင်ခရက်ဒစ်');
+      expect(AppL10n.en.paymentOptionLabel('UNKNOWN_RAIL'), 'Unknown Rail');
+
+      // invoiceSourceTypeLabel EN + MY + fallback
+      expect(AppL10n.en.invoiceSourceTypeLabel('LIVE_SALE'), 'Live Sale');
+      expect(AppL10n.my.invoiceSourceTypeLabel('LIVE_SALE'), 'တိုက်ရိုက်အရောင်း');
+      expect(AppL10n.en.invoiceSourceTypeLabel('HISTORICAL_MANUAL'), 'Historical Manual');
+      expect(AppL10n.my.invoiceSourceTypeLabel('HISTORICAL_MANUAL'), 'ယခင်စာရင်း (လက်ဖြင့်)');
+      expect(AppL10n.en.invoiceSourceTypeLabel('HISTORICAL_IMPORT'), 'Historical Import');
+      expect(AppL10n.my.invoiceSourceTypeLabel('HISTORICAL_IMPORT'), 'ယခင်စာရင်း (သွင်းယူ)');
+      expect(AppL10n.en.invoiceSourceTypeLabel('POS_TERMINAL'), 'Pos Terminal');
+
+      // loyaltyTxTypeLabel handles Prisma REVERSE + REVERSAL + fallback
+      expect(AppL10n.en.loyaltyTxTypeLabel('REVERSE'), 'Reversal');
+      expect(AppL10n.my.loyaltyTxTypeLabel('REVERSE'), 'ပယ်ဖျက်ချက်');
+      expect(AppL10n.en.loyaltyTxTypeLabel('REVERSAL'), 'Reversal');
+      expect(AppL10n.en.loyaltyTxTypeLabel('EARN'), 'Earned');
+      expect(AppL10n.en.loyaltyTxTypeLabel('REDEEM'), 'Redeemed');
+      expect(AppL10n.en.loyaltyTxTypeLabel('ADJUST'), 'Adjustment');
+      expect(AppL10n.en.loyaltyTxTypeLabel('EXPIRE'), 'Expired');
+      expect(AppL10n.en.loyaltyTxTypeLabel('BONUS_GRANT'), 'Bonus Grant');
+
+      // loyaltyReferenceTypeLabel covers all backend reference types + fallback
+      expect(AppL10n.en.loyaltyReferenceTypeLabel('PAYMENT_ALLOCATION'), 'Payment Allocation');
+      expect(
+        AppL10n.my.loyaltyReferenceTypeLabel('PAYMENT_ALLOCATION'),
+        'ငွေပေးချေမှု ချိတ်ဆက်ခြင်း',
+      );
+      expect(AppL10n.en.loyaltyReferenceTypeLabel('PAYMENT_REVERSAL'), 'Payment Reversal');
+      expect(AppL10n.en.loyaltyReferenceTypeLabel('SALES_RETURN_INVOICE'), 'Sales Return');
+      expect(AppL10n.en.loyaltyReferenceTypeLabel('EXPIRY_SWEEP'), 'Points Expiry');
+      expect(AppL10n.en.loyaltyReferenceTypeLabel('MANUAL_ADJUSTMENT'), 'Manual Adjustment');
+      expect(AppL10n.en.loyaltyReferenceTypeLabel('CAMPAIGN_BONUS'), 'Campaign Bonus');
+    });
   });
 }

@@ -17,8 +17,8 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import {
   DetailField,
   DetailSummaryGrid,
@@ -37,8 +37,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
-import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { CashMovementDialog } from "@/features/cash/cash-movement-dialog";
 import { CashSessionCloseDialog } from "@/features/cash/cash-session-close-dialog";
 import { CashSessionOpenDialog } from "@/features/cash/cash-session-open-dialog";
@@ -50,12 +50,12 @@ import {
   sumNetCashMovements,
   sumNonCashPaymentsTotal,
 } from "@/features/cash/cash-helpers";
-import { SessionDetailDrawer } from "@/features/cash/session-detail-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
 import { formatDisplayDateTime } from "@/lib/date-format";
 import { formatMoneyDisplay } from "@/lib/money";
+import { appendReturnTo, buildReturnTo } from "@/lib/navigation-context";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
@@ -75,6 +75,7 @@ export default function CashManagementPage() {
 }
 
 function CashManagementPageContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
@@ -95,7 +96,10 @@ function CashManagementPageContent() {
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? 0;
 
-  const [tabOverride, setTabOverride] = useState<CashTab | null>(null);
+  const [tabOverride, setTabOverride] = useState<{
+    readonly param: string | null;
+    readonly tab: CashTab;
+  } | null>(null);
   const rawTabParam = searchParams.get("tab");
   const requestedTab: CashTab | null =
     rawTabParam === "my-session" && canOperate
@@ -114,21 +118,66 @@ function CashManagementPageContent() {
       : canDailyClosingRead
         ? "daily-closing"
         : "setup";
-  const activeTab = tabOverride ?? requestedTab ?? defaultTab;
+  const activeTab =
+    tabOverride && tabOverride.param === rawTabParam
+      ? tabOverride.tab
+      : (requestedTab ?? defaultTab);
+
+  function selectCashTab(nextTab: CashTab): void {
+    setTabOverride({ param: rawTabParam, tab: nextTab });
+  }
 
   const [selectedBranchId, setSelectedBranchId] = useState("");
   const [openDialogOpen, setOpenDialogOpen] = useState(false);
   const [closeDialogOpen, setCloseDialogOpen] = useState(false);
   const [movementDialogOpen, setMovementDialogOpen] = useState(false);
 
-  // Sessions & Review filters
-  const [listBranchId, setListBranchId] = useState("");
-  const [statusFilter, setStatusFilter] = useState<SessionStatusFilter>("");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
-  const [page, setPage] = useState(1);
-  const [inspectSessionId, setInspectSessionId] = useState<string | null>(null);
+  // Sessions & Review filters (initialized from URL search params)
+  const [listBranchId, setListBranchId] = useState(() => searchParams.get("branchId") ?? "");
+  const rawStatusParam = searchParams.get("status");
+  const [statusFilter, setStatusFilter] = useState<SessionStatusFilter>(() =>
+    rawStatusParam === "OPEN" ||
+    rawStatusParam === "CLOSED" ||
+    rawStatusParam === "REVIEWED" ||
+    rawStatusParam === "REJECTED"
+      ? rawStatusParam
+      : "",
+  );
+  const [fromDate, setFromDate] = useState(() => searchParams.get("fromDate") ?? "");
+  const [toDate, setToDate] = useState(() => searchParams.get("toDate") ?? "");
+  const [page, setPage] = useState(() => {
+    const parsed = Number.parseInt(searchParams.get("page") ?? "1", 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+  });
   const [selectedCashMovementId, setSelectedCashMovementId] = useState<string | null>(null);
+
+  const listParams = new URLSearchParams();
+  if (activeTab !== defaultTab || rawTabParam) {
+    listParams.set("tab", activeTab);
+  }
+  if (activeTab === "sessions") {
+    listParams.set("tab", "sessions");
+    if (listBranchId) listParams.set("branchId", listBranchId);
+    if (statusFilter) listParams.set("status", statusFilter);
+    if (fromDate) listParams.set("fromDate", fromDate);
+    if (toDate) listParams.set("toDate", toDate);
+    if (page > 1) listParams.set("page", String(page));
+  }
+  const currentQueryString = listParams.toString();
+  const currentReturnTo = buildReturnTo("/admin/cash", currentQueryString);
+  const prevQueryRef = useRef(currentQueryString);
+
+  useEffect(() => {
+    // DailyClosingTab manages its own query params when active
+    if (activeTab === "daily-closing") {
+      prevQueryRef.current = currentQueryString;
+      return;
+    }
+    if (prevQueryRef.current !== currentQueryString) {
+      prevQueryRef.current = currentQueryString;
+      router.replace(currentReturnTo, { scroll: false });
+    }
+  }, [activeTab, currentQueryString, currentReturnTo, router]);
 
   const branchesQuery = useQuery({
     queryKey: ["branches-options"],
@@ -312,7 +361,7 @@ function CashManagementPageContent() {
             role="tab"
             data-testid="cash-tab-my-session"
             aria-selected={activeTab === "my-session"}
-            onClick={() => setTabOverride("my-session")}
+            onClick={() => selectCashTab("my-session")}
             className="erp-tab inline-flex items-center gap-1.5"
           >
             <Wallet className="size-3.5" aria-hidden="true" />
@@ -326,7 +375,7 @@ function CashManagementPageContent() {
             role="tab"
             data-testid="cash-tab-sessions"
             aria-selected={activeTab === "sessions"}
-            onClick={() => setTabOverride("sessions")}
+            onClick={() => selectCashTab("sessions")}
             className="erp-tab inline-flex items-center gap-1.5"
           >
             <ClipboardCheck className="size-3.5" aria-hidden="true" />
@@ -340,7 +389,7 @@ function CashManagementPageContent() {
             role="tab"
             data-testid="cash-tab-daily-closing"
             aria-selected={activeTab === "daily-closing"}
-            onClick={() => setTabOverride("daily-closing")}
+            onClick={() => selectCashTab("daily-closing")}
             className="erp-tab inline-flex items-center gap-1.5"
           >
             <CalendarCheck2 className="size-3.5" aria-hidden="true" />
@@ -354,7 +403,7 @@ function CashManagementPageContent() {
             role="tab"
             data-testid="cash-tab-setup"
             aria-selected={activeTab === "setup"}
-            onClick={() => setTabOverride("setup")}
+            onClick={() => selectCashTab("setup")}
             className="erp-tab inline-flex items-center gap-1.5"
           >
             <Settings2 className="size-3.5" aria-hidden="true" />
@@ -417,9 +466,7 @@ function CashManagementPageContent() {
                     actionLabel={
                       canViewAll || canReview ? t("cash.manageOpenSessionsButton") : undefined
                     }
-                    onAction={
-                      canViewAll || canReview ? () => setTabOverride("sessions") : undefined
-                    }
+                    onAction={canViewAll || canReview ? () => selectCashTab("sessions") : undefined}
                   />
                 ) : (
                   <EmptyState
@@ -591,7 +638,7 @@ function CashManagementPageContent() {
                                   className="max-w-[180px] text-[var(--text-secondary)]"
                                 >
                                   <span className="erp-cell-clamp">
-                                    {mov.reason ?? mov.sourceType}
+                                    {mov.reason ?? localizeStatus(mov.sourceType)}
                                   </span>
                                 </td>
                                 <td
@@ -787,14 +834,17 @@ function CashManagementPageContent() {
                         const actualClosingCash = row.actualClosingCash ?? null;
                         const hasVar =
                           cashVariance !== null && compareDecimal(cashVariance, "0") !== 0;
+                        const sessionDetailHref = appendReturnTo(
+                          `/admin/cash/sessions/${row.id}`,
+                          currentReturnTo,
+                        );
                         return (
                           <tr
                             key={row.id}
                             className="erp-row-clickable"
-                            data-selected={inspectSessionId === row.id ? "true" : undefined}
                             onClick={(event) => {
                               if (!isInteractiveRowTarget(event.target)) {
-                                setInspectSessionId(row.id);
+                                router.push(sessionDetailHref);
                               }
                             }}
                           >
@@ -854,7 +904,7 @@ function CashManagementPageContent() {
                             <RowChevronCell
                               testId={`inspect-session-${row.id}`}
                               label={`${t("actions.viewDetails")}: ${row.sessionNumber}`}
-                              onOpen={() => setInspectSessionId(row.id)}
+                              href={sessionDetailHref}
                               dataLabel={t("actions.viewDetails")}
                             />
                           </tr>
@@ -903,9 +953,7 @@ function CashManagementPageContent() {
       ) : null}
 
       {/* Tab 3: Daily Closing */}
-      {activeTab === "daily-closing" ? (
-        <DailyClosingTab branches={branches} onInspectSession={setInspectSessionId} />
-      ) : null}
+      {activeTab === "daily-closing" ? <DailyClosingTab branches={branches} /> : null}
 
       {/* Tab 4: Counter Setup */}
       {activeTab === "setup" ? <CashSetupTab /> : null}
@@ -963,16 +1011,7 @@ function CashManagementPageContent() {
         }}
       />
 
-      <SessionDetailDrawer
-        open={Boolean(inspectSessionId)}
-        sessionId={inspectSessionId}
-        onClose={() => setInspectSessionId(null)}
-        onUpdated={() => {
-          invalidateCashQueries();
-        }}
-      />
-
-      <SlideOverDrawer
+      <ModalDialog
         open={Boolean(inspectedCashMovement)}
         onClose={() => setSelectedCashMovementId(null)}
         title={
@@ -985,60 +1024,54 @@ function CashManagementPageContent() {
             ? formatDisplayDateTime(inspectedCashMovement.occurredAt, locale)
             : undefined
         }
-        testId="cash-movement-detail-drawer"
-        size="md"
-        footer={
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setSelectedCashMovementId(null)}
-              className="min-h-[max(1.75rem,var(--target-size))]"
-            >
-              {t("common.close")}
-            </Button>
-          </div>
-        }
+        testId="cash-movement-detail-modal"
+        maxWidthClassName="max-w-lg"
       >
         {inspectedCashMovement ? (
-          <DetailSummaryGrid>
-            <DetailField
-              label={t("table.type")}
-              value={
-                <StatusBadge
-                  status={inspectedCashMovement.movementType}
-                  label={localizeStatus(inspectedCashMovement.movementType)}
-                />
-              }
-            />
-            <DetailField
-              label={t("cash.colTime")}
-              value={formatDisplayDateTime(inspectedCashMovement.occurredAt, locale)}
-            />
-            <DetailField
-              label={t("table.amount")}
-              value={`${inspectedCashMovement.direction === "IN" ? "+" : "-"}${formatMoneyDisplay(
-                inspectedCashMovement.amount,
-                currencyScale,
-                currency,
-              )}`}
-            />
-            <DetailField
-              label={t("table.reference")}
-              value={inspectedCashMovement.sourceType}
-              mono
-            />
-            {inspectedCashMovement.reason ? (
+          <div className="space-y-4">
+            <DetailSummaryGrid>
               <DetailField
-                label={t("cash.colReasonSource")}
-                value={inspectedCashMovement.reason}
-                fullWidth
+                label={t("table.type")}
+                value={<StatusBadge status={inspectedCashMovement.movementType} />}
               />
-            ) : null}
-          </DetailSummaryGrid>
+              <DetailField
+                label={t("cash.colTime")}
+                value={formatDisplayDateTime(inspectedCashMovement.occurredAt, locale)}
+              />
+              <DetailField
+                label={t("table.amount")}
+                value={`${inspectedCashMovement.direction === "IN" ? "+" : "-"}${formatMoneyDisplay(
+                  inspectedCashMovement.amount,
+                  currencyScale,
+                  currency,
+                )}`}
+              />
+              <DetailField
+                label={t("table.reference")}
+                value={localizeStatus(inspectedCashMovement.sourceType)}
+              />
+              {inspectedCashMovement.reason ? (
+                <DetailField
+                  label={t("cash.colReasonSource")}
+                  value={inspectedCashMovement.reason}
+                  fullWidth
+                />
+              ) : null}
+            </DetailSummaryGrid>
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSelectedCashMovementId(null)}
+                className="min-h-[max(1.75rem,var(--target-size))]"
+              >
+                {t("common.close")}
+              </Button>
+            </div>
+          </div>
         ) : null}
-      </SlideOverDrawer>
+      </ModalDialog>
     </div>
   );
 }

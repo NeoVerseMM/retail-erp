@@ -31,7 +31,8 @@ To avoid merge conflicts and accidental overwrites during parallel delegation:
 - **QA Engineer Agent**: `apps/web/e2e/**`, `apps/api/test/**`, QA reports & test plans
 - **Security Reviewer Agent**: Read-only across the repository; delivers security findings to Main Agent and updates only assigned review reports when explicitly asked
 - **DevOps Engineer Agent**: `infrastructure/docker/**`, `infrastructure/ci/**`, `infrastructure/deployment/**`, `.github/**`, `.env.example`
-- **Main Agent**: Root workspace configs (`AGENTS.md`, `GEMINI.md`, `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `.agents/**`), cross-cutting integration, and final merge/sign-off
+- **Main Agent**: Root workspace configs (`AGENTS.md`, `GEMINI.md`, `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `skills-lock.json`, `.agents/**`), cross-cutting integration, and final merge/sign-off
+- **Vendored third-party skills** (`.agents/skills/apple-design/**`): read-only for every agent. Never edit, reformat, or run its scripts in-repo; refresh only via `npx skills update apple-design` with Main Agent review of the diff and `skills-lock.json` (`ADR-0020`).
 
 ## 3. Shared Engineering Agent Contract
 
@@ -49,6 +50,7 @@ Every specialist is an evidence-driven engineer, not a task-completion simulator
 - Schema or RLS change: **Database → Backend → API contracts/client → Frontend/Mobile → QA + Security**. Downstream agents validate generated artifacts and integration behavior; they do not hand-author workarounds for contract drift.
 - API contract change: **Backend → API contracts/client → Frontend/Mobile → QA**, with Security review for identity, authorization, financial, import/upload, or sensitive-data behavior.
 - New cross-module dependency, technology choice, or client/server boundary: **Architect** review and an ADR when the decision is significant.
+- Major UI work or redesign: **Frontend/Mobile** run `liquid-mist-design-review` (Apple HIG advisory) → **Main Agent** approves any proposed Liquid Mist token/component update before implementation → **QA** verifies Web/Flutter consistency and accessibility evidence.
 - Reviewing agents must inspect the exact diff and relevant test evidence. An approval is a conclusion backed by evidence, never an assumption based on task intent.
 
 ## 4. Delegation Protocol

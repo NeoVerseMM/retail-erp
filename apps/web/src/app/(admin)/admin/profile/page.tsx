@@ -53,7 +53,15 @@ export default function MyProfilePage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { session, applyUserProfile, logout } = useAuth();
-  const { preferences, isSaving: isSavingPreferences, updatePreferences } = usePreferences();
+  const {
+    preferences,
+    motionPreference,
+    systemPrefersReducedMotion,
+    isReducedMotion,
+    setMotionPreference,
+    isSaving: isSavingPreferences,
+    updatePreferences,
+  } = usePreferences();
   const { t, locale } = useI18n();
   const { pushToast } = useToast();
   const posPinActive = isPosPinSession(session);
@@ -471,629 +479,906 @@ export default function MyProfilePage() {
   ];
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       <PageHeader
         compact
-        eyebrow={t("domains.admin")}
         title={t("pages.profile.title")}
-        subtitle={t("pages.profile.subtitle")}
-      />
-
-      <Card>
-        <CardContent className="flex flex-wrap items-center justify-between gap-4 py-4">
-          <div className="flex min-w-0 items-center gap-3.5">
-            <div
-              aria-hidden="true"
-              className={`flex size-12 shrink-0 items-center justify-center rounded-[var(--radius-circle)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] ${
-                isMyanmarInitials
-                  ? "erp-type-label font-myanmar text-[var(--accent-primary-ink)]"
-                  : "erp-type-subsection-title font-bold text-[var(--accent-primary-ink)]"
-              }`}
-            >
-              {userInitials}
-            </div>
-            <div className="min-w-0">
-              <p className="erp-type-section-title truncate">
-                {fullNameValue || session?.user.email || "-"}
-              </p>
-              <p className="erp-type-caption truncate">
-                <span className="sr-only">{t("profile.emailLabel")}: </span>
-                {serverProfile?.email ?? session?.user.email ?? "-"}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="erp-type-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-transparent bg-[var(--bg-surface-muted)] px-2.5 py-1 whitespace-nowrap">
+        badge={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="erp-surface-subtle erp-type-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-0.5 whitespace-nowrap">
               <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="sr-only">{t("profile.roleLabel")}: </span>
               <span>{roleDisplay}</span>
             </span>
-            <span className="erp-surface-subtle erp-type-label inline-flex max-w-full items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-1 font-medium text-[var(--text-primary)]">
+            <span className="erp-surface-subtle erp-type-label inline-flex max-w-full items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 font-medium text-[var(--text-primary)]">
               <Store className="size-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
               <span className="sr-only">{t("profile.workspaceLabel")}: </span>
               <span className="truncate">{activeTenant?.name ?? "-"}</span>
             </span>
           </div>
-        </CardContent>
-      </Card>
+        }
+      />
 
-      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
-        {/* Card 1: Personal Information */}
-        <Card className="lg:col-span-5">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <UserCircle className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
-              <span>{t("profile.personalCardTitle")}</span>
-            </CardTitle>
-            <CardDescription>{t("profile.personalCardDesc")}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {userProfileQuery.isError ? (
-              <Alert variant="destructive" role="alert">
-                <AlertTitle>{t("profile.profileErrorTitle")}</AlertTitle>
-                <AlertDescription>{userProfileQuery.error.message}</AlertDescription>
-              </Alert>
-            ) : null}
-
-            {profileError ? (
-              <Alert variant="destructive" role="alert">
-                <AlertTitle>{t("errors.title")}</AlertTitle>
-                <AlertDescription>{profileError}</AlertDescription>
-              </Alert>
-            ) : null}
-
-            {profileSuccess ? (
-              <Alert role="status" aria-live="polite">
-                <AlertTitle>{t("status.ACTIVE")}</AlertTitle>
-                <AlertDescription>{profileSuccess}</AlertDescription>
-              </Alert>
-            ) : null}
-
-            <form
-              data-testid="user-profile-form"
-              onSubmit={handleProfileSubmit}
-              noValidate
-              className="space-y-4"
-            >
-              <div className="space-y-1.5">
-                <Label htmlFor="profile-full-name">{t("profile.fullNameLabel")}</Label>
-                <Input
-                  ref={fullNameRef}
-                  id="profile-full-name"
-                  name="fullName"
-                  autoComplete="name"
-                  required
-                  maxLength={120}
-                  aria-invalid={Boolean(profileError && !fullNameValue.trim())}
-                  value={fullNameValue}
-                  onChange={(e) => {
-                    setProfileError(null);
-                    setProfileDraft((prev) => ({ ...prev, fullName: e.target.value }));
-                  }}
-                />
+      <div className="grid gap-3 lg:grid-cols-12 lg:items-start">
+        {/* Left Column: Account & Personal Info + Quick Display Preferences */}
+        <div className="min-w-0 space-y-3 lg:col-span-5">
+          {/* Card 1: Personal Information (with integrated compact identity strip) */}
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
+              <div className="min-w-0">
+                <CardTitle className="flex items-center gap-2">
+                  <UserCircle
+                    className="size-4 shrink-0 text-[var(--text-muted)]"
+                    aria-hidden="true"
+                  />
+                  <span>{t("profile.personalCardTitle")}</span>
+                </CardTitle>
+                <CardDescription>{t("profile.personalCardDesc")}</CardDescription>
               </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="profile-phone">{t("profile.phoneLabel")}</Label>
-                <Input
-                  id="profile-phone"
-                  name="phone"
-                  type="tel"
-                  autoComplete="tel"
-                  maxLength={40}
-                  placeholder={t("profile.phonePlaceholder")}
-                  value={phoneValue}
-                  onChange={(e) => {
-                    setProfileError(null);
-                    setProfileDraft((prev) => ({ ...prev, phone: e.target.value }));
-                  }}
-                />
-              </div>
-
               <Button
                 type="submit"
+                form="user-profile-form"
+                size="sm"
                 data-testid="save-user-profile-button"
-                className="erp-touch-primary"
                 disabled={updateProfileMutation.isPending}
+                className="shrink-0"
               >
                 {updateProfileMutation.isPending
                   ? t("profile.savingProfile")
                   : t("profile.saveProfileButton")}
               </Button>
-            </form>
-          </CardContent>
-        </Card>
-
-        {/* Card 2: Security & Password */}
-        <Card className="lg:col-span-7">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <KeyRound className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
-              <span>{t("profile.securityCardTitle")}</span>
-            </CardTitle>
-            <CardDescription>{t("profile.securityCardDesc")}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {passwordError ? (
-              <Alert variant="destructive" role="alert">
-                <AlertTitle>{t("errors.title")}</AlertTitle>
-                <AlertDescription>{passwordError}</AlertDescription>
-              </Alert>
-            ) : null}
-
-            {passwordSuccess ? (
-              <Alert role="status" aria-live="polite" data-testid="password-changed-status">
-                <AlertTitle>{t("profile.passwordChangedTitle")}</AlertTitle>
-                <AlertDescription>{passwordSuccess}</AlertDescription>
-              </Alert>
-            ) : null}
-
-            <form
-              data-testid="change-password-form"
-              onSubmit={handlePasswordSubmit}
-              noValidate
-              className="space-y-4"
-            >
-              <div className="space-y-1.5">
-                <Label htmlFor="current-password">{t("profile.currentPasswordLabel")}</Label>
-                <div className="relative">
-                  <Input
-                    ref={currentPwdRef}
-                    id="current-password"
-                    name="currentPassword"
-                    type={showCurrentPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    required
-                    aria-invalid={Boolean(passwordError && !currentPassword)}
-                    className="pr-11"
-                    value={currentPassword}
-                    onChange={(e) => {
-                      setPasswordError(null);
-                      setCurrentPassword(e.target.value);
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="absolute top-1/2 right-0.5 size-7 min-h-[max(1.75rem,var(--target-size))] min-w-[max(1.75rem,var(--target-size))] -translate-y-1/2 rounded-[var(--radius-circle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    aria-pressed={showCurrentPassword}
-                    aria-label={
-                      showCurrentPassword ? t("auth.hidePassword") : t("auth.showPassword")
-                    }
-                    onClick={() => setShowCurrentPassword((prev) => !prev)}
-                  >
-                    {showCurrentPassword ? (
-                      <EyeOff className="size-4" aria-hidden="true" />
-                    ) : (
-                      <Eye className="size-4" aria-hidden="true" />
-                    )}
-                  </Button>
+            </CardHeader>
+            <CardContent className="space-y-2.5 pt-3">
+              {/* Integrated Compact Identity Strip */}
+              <div className="erp-surface-subtle flex min-w-0 items-center gap-2.5 rounded-[var(--radius-md)] px-2.5 py-2">
+                <div
+                  aria-hidden="true"
+                  className={`flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-circle)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] ${
+                    isMyanmarInitials
+                      ? "erp-type-label font-myanmar text-[var(--accent-primary-ink)]"
+                      : "erp-type-body-strong font-bold text-[var(--accent-primary-ink)]"
+                  }`}
+                >
+                  {userInitials}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="erp-type-body-strong truncate">
+                    {fullNameValue || session?.user.email || "-"}
+                  </p>
+                  <p className="erp-type-caption truncate">
+                    <span className="sr-only">{t("profile.emailLabel")}: </span>
+                    {serverProfile?.email ?? session?.user.email ?? "-"}
+                  </p>
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="new-password">{t("profile.newPasswordLabel")}</Label>
-                  <div className="relative">
-                    <Input
-                      ref={newPwdRef}
-                      id="new-password"
-                      name="newPassword"
-                      type={showNewPassword ? "text" : "password"}
-                      autoComplete="new-password"
-                      minLength={10}
-                      required
-                      aria-describedby="new-password-hint"
-                      aria-invalid={Boolean(passwordError && newPassword.length < 10)}
-                      className="pr-11"
-                      value={newPassword}
-                      onChange={(e) => {
-                        setPasswordError(null);
-                        setNewPassword(e.target.value);
-                      }}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="absolute top-1/2 right-0.5 size-7 min-h-[max(1.75rem,var(--target-size))] min-w-[max(1.75rem,var(--target-size))] -translate-y-1/2 rounded-[var(--radius-circle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                      aria-pressed={showNewPassword}
-                      aria-label={showNewPassword ? t("auth.hidePassword") : t("auth.showPassword")}
-                      onClick={() => setShowNewPassword((prev) => !prev)}
-                    >
-                      {showNewPassword ? (
-                        <EyeOff className="size-4" aria-hidden="true" />
-                      ) : (
-                        <Eye className="size-4" aria-hidden="true" />
-                      )}
-                    </Button>
+              {userProfileQuery.isError ? (
+                <Alert variant="destructive" role="alert">
+                  <AlertTitle>{t("profile.profileErrorTitle")}</AlertTitle>
+                  <AlertDescription>{userProfileQuery.error.message}</AlertDescription>
+                </Alert>
+              ) : null}
+
+              {profileError ? (
+                <Alert variant="destructive" role="alert">
+                  <AlertTitle>{t("errors.title")}</AlertTitle>
+                  <AlertDescription>{profileError}</AlertDescription>
+                </Alert>
+              ) : null}
+
+              {profileSuccess ? (
+                <Alert role="status" aria-live="polite">
+                  <AlertTitle>{t("status.ACTIVE")}</AlertTitle>
+                  <AlertDescription>{profileSuccess}</AlertDescription>
+                </Alert>
+              ) : null}
+
+              <form
+                id="user-profile-form"
+                data-testid="user-profile-form"
+                onSubmit={handleProfileSubmit}
+                noValidate
+                className="grid items-end gap-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"
+              >
+                <div className="space-y-1">
+                  <Label htmlFor="profile-full-name">{t("profile.fullNameLabel")}</Label>
+                  <Input
+                    ref={fullNameRef}
+                    id="profile-full-name"
+                    name="fullName"
+                    autoComplete="name"
+                    required
+                    maxLength={120}
+                    aria-invalid={Boolean(profileError && !fullNameValue.trim())}
+                    value={fullNameValue}
+                    onChange={(e) => {
+                      setProfileError(null);
+                      setProfileDraft((prev) => ({ ...prev, fullName: e.target.value }));
+                    }}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="profile-phone">{t("profile.phoneLabel")}</Label>
+                  <Input
+                    id="profile-phone"
+                    name="phone"
+                    type="tel"
+                    autoComplete="tel"
+                    maxLength={40}
+                    placeholder={t("profile.phonePlaceholder")}
+                    value={phoneValue}
+                    onChange={(e) => {
+                      setProfileError(null);
+                      setProfileDraft((prev) => ({ ...prev, phone: e.target.value }));
+                    }}
+                  />
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+
+          {/* Card 2: Quick Display & Language Preferences (elevated above the fold) */}
+          <Card data-testid="profile-quick-preferences">
+            <CardHeader className="space-y-1 border-b border-[var(--border-subtle)]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle>{t("profile.quickPreferencesTitle")}</CardTitle>
+                <span className="erp-surface-subtle erp-type-label inline-flex shrink-0 items-center rounded-[var(--radius-pill)] px-2.5 py-0.5">
+                  {isSavingPreferences
+                    ? t("settings.savingPreferences")
+                    : t("settings.preferencesSaved")}
+                </span>
+              </div>
+              <CardDescription>{t("profile.quickPreferencesDesc")}</CardDescription>
+            </CardHeader>
+            <CardContent className="divide-y divide-[var(--border-subtle)] pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span className="erp-type-label text-[var(--text-primary)]">
+                  {t("settings.navigationLayoutLabel")}
+                </span>
+                <div className="erp-segmented" role="group" aria-label={t("shell.layoutLabel")}>
+                  {layoutOptions.map((opt) => {
+                    const Icon = opt.icon;
+                    const active = preferences.navigationLayout === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        data-testid={`profile-layout-option-${opt.value}`}
+                        aria-pressed={active}
+                        disabled={isSavingPreferences}
+                        onClick={() => void updatePreferences({ navigationLayout: opt.value })}
+                        className="erp-type-label inline-flex min-h-[max(1.75rem,var(--chip-target-size))] cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
+                      >
+                        <Icon
+                          className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
+                          aria-hidden="true"
+                        />
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span className="erp-type-label text-[var(--text-primary)]">
+                  {t("settings.themeModeLabel")}
+                </span>
+                <div className="erp-segmented" role="group" aria-label={t("shell.themeLabel")}>
+                  {themeOptions.map((opt) => {
+                    const Icon = opt.icon;
+                    const active = preferences.themeMode === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        data-testid={`profile-theme-option-${opt.value}`}
+                        aria-pressed={active}
+                        disabled={isSavingPreferences}
+                        onClick={() => void updatePreferences({ themeMode: opt.value })}
+                        className="erp-type-label inline-flex min-h-[max(1.75rem,var(--chip-target-size))] cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
+                      >
+                        <Icon
+                          className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
+                          aria-hidden="true"
+                        />
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span className="erp-type-label text-[var(--text-primary)]">
+                  {t("settings.languageLabel")}
+                </span>
+                <div className="erp-segmented" role="group" aria-label={t("shell.localeLabel")}>
+                  <button
+                    type="button"
+                    data-testid="profile-locale-option-EN"
+                    aria-pressed={preferences.locale === "EN"}
+                    disabled={isSavingPreferences}
+                    onClick={() => void updatePreferences({ locale: "EN" })}
+                    className="erp-type-label inline-flex min-h-[max(1.75rem,var(--chip-target-size))] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
+                  >
+                    {t("auth.localeOptionEn")}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="profile-locale-option-MY"
+                    aria-pressed={preferences.locale === "MY"}
+                    disabled={isSavingPreferences}
+                    onClick={() => void updatePreferences({ locale: "MY" })}
+                    className="erp-type-label font-myanmar inline-flex min-h-[max(1.75rem,var(--chip-target-size))] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
+                  >
+                    {t("auth.localeOptionMy")}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 pb-0">
+                <div className="min-w-0">
+                  <span className="erp-type-label text-[var(--text-primary)]">
+                    {t("settings.motionPreferenceLabel")}
+                  </span>
+                  {systemPrefersReducedMotion ? (
+                    <p className="erp-type-helper-text text-[var(--text-muted)]">
+                      {t("settings.motionSystemEnforcedHint")}
+                    </p>
+                  ) : null}
+                </div>
+                <div
+                  className="erp-segmented"
+                  role="group"
+                  aria-label={t("settings.motionPreferenceLabel")}
+                >
+                  <button
+                    type="button"
+                    data-testid="profile-motion-option-SYSTEM"
+                    aria-pressed={!isReducedMotion && motionPreference === "SYSTEM"}
+                    disabled={systemPrefersReducedMotion}
+                    onClick={() => setMotionPreference("SYSTEM")}
+                    className="erp-type-label inline-flex min-h-[max(1.75rem,var(--chip-target-size))] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {t("settings.motionOptionSystem")}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="profile-motion-option-REDUCE"
+                    aria-pressed={isReducedMotion}
+                    onClick={() => setMotionPreference("REDUCE")}
+                    className="erp-type-label inline-flex min-h-[max(1.75rem,var(--chip-target-size))] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
+                  >
+                    {t("settings.motionOptionReduce")}
+                  </button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right Column: Password & Sessions + Counter POS PIN + Two-Factor Auth */}
+        <div className="min-w-0 space-y-3 lg:col-span-7">
+          {/* Card 3: Security & Password */}
+          <Card>
+            <CardHeader className="border-b border-[var(--border-subtle)]">
+              <CardTitle className="flex items-center gap-2">
+                <KeyRound className="size-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+                <span>{t("profile.securityCardTitle")}</span>
+              </CardTitle>
+              <CardDescription>{t("profile.securityCardDesc")}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 pt-3">
+              {passwordError ? (
+                <Alert variant="destructive" role="alert">
+                  <AlertTitle>{t("errors.title")}</AlertTitle>
+                  <AlertDescription>{passwordError}</AlertDescription>
+                </Alert>
+              ) : null}
+
+              {passwordSuccess ? (
+                <Alert role="status" aria-live="polite" data-testid="password-changed-status">
+                  <AlertTitle>{t("profile.passwordChangedTitle")}</AlertTitle>
+                  <AlertDescription>{passwordSuccess}</AlertDescription>
+                </Alert>
+              ) : null}
+
+              <form
+                data-testid="change-password-form"
+                onSubmit={handlePasswordSubmit}
+                noValidate
+                className="space-y-2.5"
+              >
+                <div className="grid items-end gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+                  <div className="space-y-1 sm:col-span-2 xl:col-span-1">
+                    <Label htmlFor="current-password">{t("profile.currentPasswordLabel")}</Label>
+                    <div className="relative">
+                      <Input
+                        ref={currentPwdRef}
+                        id="current-password"
+                        name="currentPassword"
+                        type={showCurrentPassword ? "text" : "password"}
+                        autoComplete="current-password"
+                        required
+                        aria-invalid={Boolean(passwordError && !currentPassword)}
+                        className="pr-10"
+                        value={currentPassword}
+                        onChange={(e) => {
+                          setPasswordError(null);
+                          setCurrentPassword(e.target.value);
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="absolute top-1/2 right-0.5 size-7 min-h-[max(1.75rem,var(--target-size))] min-w-[max(1.75rem,var(--target-size))] -translate-y-1/2 rounded-[var(--radius-circle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        aria-pressed={showCurrentPassword}
+                        aria-label={
+                          showCurrentPassword ? t("auth.hidePassword") : t("auth.showPassword")
+                        }
+                        onClick={() => setShowCurrentPassword((prev) => !prev)}
+                      >
+                        {showCurrentPassword ? (
+                          <EyeOff className="size-3.5" aria-hidden="true" />
+                        ) : (
+                          <Eye className="size-3.5" aria-hidden="true" />
+                        )}
+                      </Button>
+                    </div>
                   </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="new-password">{t("profile.newPasswordLabel")}</Label>
+                    <div className="relative">
+                      <Input
+                        ref={newPwdRef}
+                        id="new-password"
+                        name="newPassword"
+                        type={showNewPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        minLength={10}
+                        required
+                        aria-describedby="new-password-hint"
+                        aria-invalid={Boolean(passwordError && newPassword.length < 10)}
+                        className="pr-10"
+                        value={newPassword}
+                        onChange={(e) => {
+                          setPasswordError(null);
+                          setNewPassword(e.target.value);
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="absolute top-1/2 right-0.5 size-7 min-h-[max(1.75rem,var(--target-size))] min-w-[max(1.75rem,var(--target-size))] -translate-y-1/2 rounded-[var(--radius-circle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        aria-pressed={showNewPassword}
+                        aria-label={
+                          showNewPassword ? t("auth.hidePassword") : t("auth.showPassword")
+                        }
+                        onClick={() => setShowNewPassword((prev) => !prev)}
+                      >
+                        {showNewPassword ? (
+                          <EyeOff className="size-3.5" aria-hidden="true" />
+                        ) : (
+                          <Eye className="size-3.5" aria-hidden="true" />
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="confirm-new-password">
+                      {t("profile.confirmPasswordLabel")}
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        ref={confirmPwdRef}
+                        id="confirm-new-password"
+                        name="confirmNewPassword"
+                        type={showConfirmPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        minLength={10}
+                        required
+                        aria-invalid={Boolean(passwordError && confirmNewPassword !== newPassword)}
+                        className="pr-10"
+                        value={confirmNewPassword}
+                        onChange={(e) => {
+                          setPasswordError(null);
+                          setConfirmNewPassword(e.target.value);
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="absolute top-1/2 right-0.5 size-7 min-h-[max(1.75rem,var(--target-size))] min-w-[max(1.75rem,var(--target-size))] -translate-y-1/2 rounded-[var(--radius-circle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        aria-pressed={showConfirmPassword}
+                        aria-label={
+                          showConfirmPassword ? t("auth.hidePassword") : t("auth.showPassword")
+                        }
+                        onClick={() => setShowConfirmPassword((prev) => !prev)}
+                      >
+                        {showConfirmPassword ? (
+                          <EyeOff className="size-3.5" aria-hidden="true" />
+                        ) : (
+                          <Eye className="size-3.5" aria-hidden="true" />
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                {newPassword.length > 0 || confirmNewPassword.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {newPassword.length > 0
+                      ? passwordChecks.map((check) => (
+                          <span
+                            key={check.key}
+                            className={
+                              check.met
+                                ? "erp-type-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--status-success-bg)] px-2 py-0.5 font-medium text-[var(--status-success-fg)]"
+                                : "erp-type-caption inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5"
+                            }
+                          >
+                            {check.met ? <Check className="size-3" aria-hidden="true" /> : null}
+                            <span>{check.label}</span>
+                          </span>
+                        ))
+                      : null}
+                    {confirmNewPassword.length > 0 ? (
+                      <span
+                        className={
+                          confirmNewPassword === newPassword
+                            ? "erp-type-helper-text font-medium text-[var(--status-success-fg)]"
+                            : "erp-type-helper-text font-medium text-[var(--status-danger-fg)]"
+                        }
+                      >
+                        {confirmNewPassword === newPassword
+                          ? t("profile.passwordsMatch")
+                          : t("profile.passwordsDoNotMatch")}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <p id="new-password-hint" className="erp-type-helper-text">
                     {t("errors.passwordTooShort")}
                   </p>
-                  {newPassword.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5 pt-0.5">
-                      {passwordChecks.map((check) => (
-                        <span
-                          key={check.key}
-                          className={
-                            check.met
-                              ? "erp-type-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--status-success-bg)] px-2 py-0.5 font-medium text-[var(--status-success-fg)]"
-                              : "erp-type-caption inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5"
-                          }
-                        >
-                          {check.met ? <Check className="size-3" aria-hidden="true" /> : null}
-                          <span>{check.label}</span>
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="confirm-new-password">{t("profile.confirmPasswordLabel")}</Label>
-                  <div className="relative">
-                    <Input
-                      ref={confirmPwdRef}
-                      id="confirm-new-password"
-                      name="confirmNewPassword"
-                      type={showConfirmPassword ? "text" : "password"}
-                      autoComplete="new-password"
-                      minLength={10}
-                      required
-                      aria-invalid={Boolean(passwordError && confirmNewPassword !== newPassword)}
-                      className="pr-11"
-                      value={confirmNewPassword}
-                      onChange={(e) => {
-                        setPasswordError(null);
-                        setConfirmNewPassword(e.target.value);
-                      }}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="absolute top-1/2 right-0.5 size-7 min-h-[max(1.75rem,var(--target-size))] min-w-[max(1.75rem,var(--target-size))] -translate-y-1/2 rounded-[var(--radius-circle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                      aria-pressed={showConfirmPassword}
-                      aria-label={
-                        showConfirmPassword ? t("auth.hidePassword") : t("auth.showPassword")
-                      }
-                      onClick={() => setShowConfirmPassword((prev) => !prev)}
-                    >
-                      {showConfirmPassword ? (
-                        <EyeOff className="size-4" aria-hidden="true" />
-                      ) : (
-                        <Eye className="size-4" aria-hidden="true" />
-                      )}
-                    </Button>
-                  </div>
-                  {confirmNewPassword.length > 0 ? (
-                    <p
-                      className={
-                        confirmNewPassword === newPassword
-                          ? "erp-type-helper-text font-medium text-[var(--status-success-fg)]"
-                          : "erp-type-helper-text font-medium text-[var(--status-danger-fg)]"
-                      }
-                    >
-                      {confirmNewPassword === newPassword
-                        ? t("profile.passwordsMatch")
-                        : t("profile.passwordsDoNotMatch")}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-
-              <Button
-                type="submit"
-                data-testid="change-password-submit"
-                className="erp-touch-primary"
-                disabled={changePasswordMutation.isPending}
-              >
-                {changePasswordMutation.isPending
-                  ? t("profile.changingPassword")
-                  : t("profile.changePasswordButton")}
-              </Button>
-            </form>
-
-            {!posPinActive ? (
-              <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-4">
-                {revokeAllError ? (
-                  <Alert variant="destructive" role="alert">
-                    <AlertTitle>{t("errors.title")}</AlertTitle>
-                    <AlertDescription>{revokeAllError}</AlertDescription>
-                  </Alert>
-                ) : null}
-
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="erp-type-label text-[var(--text-primary)]">
-                      {t("profile.revokeAllTitle")}
-                    </p>
-                    <p className="erp-type-helper-text">{t("profile.revokeAllDesc")}</p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    data-testid="revoke-all-sessions-button"
-                    disabled={revokeAllSessionsMutation.isPending}
-                    onClick={() => {
-                      setRevokeAllError(null);
-                      revokeAllSessionsMutation.mutate();
-                    }}
-                    className="min-h-[max(1.75rem,var(--target-size))] gap-1.5 text-[var(--status-danger-fg)]"
-                  >
-                    <LogOut className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span>
-                      {revokeAllSessionsMutation.isPending
-                        ? t("profile.revokingAllButton")
-                        : t("profile.revokeAllButton")}
-                    </span>
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Card 3: Counter POS PIN */}
-      <Card data-testid="profile-pos-pin-card">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <ShieldCheck className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
-            <span>{t("profile.posPinCardTitle")}</span>
-          </CardTitle>
-          <CardDescription>{t("profile.posPinCardDesc")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {posPinActive ? (
-            <Alert>
-              <AlertTitle>{t("status.POS_PIN")}</AlertTitle>
-              <AlertDescription>{t("profile.posPinRequiresPasswordNotice")}</AlertDescription>
-            </Alert>
-          ) : (
-            <>
-              {posPinError ? (
-                <Alert variant="destructive" role="alert">
-                  <AlertTitle>{t("errors.title")}</AlertTitle>
-                  <AlertDescription>{posPinError}</AlertDescription>
-                </Alert>
-              ) : null}
-
-              {posPinSuccess ? (
-                <Alert role="status" aria-live="polite" data-testid="pos-pin-saved-status">
-                  <AlertTitle>{t("profile.posPinSavedNotice")}</AlertTitle>
-                  <AlertDescription>{posPinSuccess}</AlertDescription>
-                </Alert>
-              ) : null}
-
-              <form onSubmit={handlePosPinSubmit} noValidate className="grid gap-4 sm:grid-cols-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="pos-pin-current-password">
-                    {t("profile.currentPasswordLabel")}
-                  </Label>
-                  <Input
-                    id="pos-pin-current-password"
-                    type="password"
-                    autoComplete="current-password"
-                    value={pinCurrentPassword}
-                    onChange={(event) => {
-                      setPosPinError(null);
-                      setPinCurrentPassword(event.target.value);
-                    }}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="pos-pin-new">{t("profile.posPinLabel")}</Label>
-                  <div className="relative">
-                    <Input
-                      id="pos-pin-new"
-                      type={showPosPin ? "text" : "password"}
-                      inputMode="numeric"
-                      autoComplete="off"
-                      minLength={6}
-                      maxLength={8}
-                      placeholder={t("common.pinPlaceholder")}
-                      value={posPin}
-                      onChange={(event) => {
-                        setPosPinError(null);
-                        setPosPin(event.target.value.replace(/\D/g, "").slice(0, 8));
-                      }}
-                      className="pr-11 font-mono"
-                      required
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="absolute top-1/2 right-0.5 size-7 min-h-[max(1.75rem,var(--target-size))] min-w-[max(1.75rem,var(--target-size))] -translate-y-1/2 rounded-[var(--radius-circle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                      aria-pressed={showPosPin}
-                      aria-label={showPosPin ? t("auth.hidePassword") : t("auth.showPassword")}
-                      onClick={() => setShowPosPin((prev) => !prev)}
-                    >
-                      {showPosPin ? (
-                        <EyeOff className="size-4" aria-hidden="true" />
-                      ) : (
-                        <Eye className="size-4" aria-hidden="true" />
-                      )}
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="pos-pin-confirm">{t("profile.posPinConfirmLabel")}</Label>
-                  <Input
-                    id="pos-pin-confirm"
-                    type={showPosPin ? "text" : "password"}
-                    inputMode="numeric"
-                    autoComplete="off"
-                    minLength={6}
-                    maxLength={8}
-                    placeholder={t("profile.posPinConfirmPlaceholder")}
-                    value={confirmPosPin}
-                    onChange={(event) => {
-                      setPosPinError(null);
-                      setConfirmPosPin(event.target.value.replace(/\D/g, "").slice(0, 8));
-                    }}
-                    className="font-mono"
-                    required
-                  />
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-3">
-                  <p className="erp-type-helper-text">{t("profile.posPinHint")}</p>
                   <Button
                     type="submit"
-                    data-testid="save-pos-pin-button"
-                    className="erp-touch-primary"
-                    disabled={savePosPinMutation.isPending}
+                    size="sm"
+                    data-testid="change-password-submit"
+                    disabled={changePasswordMutation.isPending}
                   >
-                    {savePosPinMutation.isPending
-                      ? t("profile.posPinSaving")
-                      : t("profile.posPinSaveButton")}
+                    {changePasswordMutation.isPending
+                      ? t("profile.changingPassword")
+                      : t("profile.changePasswordButton")}
                   </Button>
                 </div>
               </form>
-            </>
-          )}
-        </CardContent>
-      </Card>
 
-      {/* Card 4: Two-Factor Authentication (Authenticator App) */}
-      <Card data-testid="profile-mfa-card">
-        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <Smartphone className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
-              <span>{t("profile.mfaCardTitle")}</span>
-            </CardTitle>
-            <CardDescription>{t("profile.mfaCardDesc")}</CardDescription>
-          </div>
-          {!posPinActive && mfaStatusQuery.data ? (
-            <StatusBadge
-              status={mfaStatusQuery.data.enabled ? "ACTIVE" : "INACTIVE"}
-              label={
-                mfaStatusQuery.data.enabled
-                  ? t("profile.mfaStatusEnabled")
-                  : t("profile.mfaStatusDisabled")
-              }
-            />
-          ) : null}
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {posPinActive ? (
-            <Alert>
-              <AlertTitle>{t("status.POS_PIN")}</AlertTitle>
-              <AlertDescription>{t("profile.mfaRequiresPasswordNotice")}</AlertDescription>
-            </Alert>
-          ) : (
-            <>
-              {mfaStatusQuery.isError ? (
-                <Alert variant="destructive" role="alert">
-                  <AlertTitle>{t("errors.title")}</AlertTitle>
-                  <AlertDescription>{mfaStatusQuery.error.message}</AlertDescription>
-                </Alert>
-              ) : null}
+              {!posPinActive ? (
+                <div className="space-y-2 border-t border-[var(--border-subtle)] pt-2.5">
+                  {revokeAllError ? (
+                    <Alert variant="destructive" role="alert">
+                      <AlertTitle>{t("errors.title")}</AlertTitle>
+                      <AlertDescription>{revokeAllError}</AlertDescription>
+                    </Alert>
+                  ) : null}
 
-              {mfaError ? (
-                <Alert variant="destructive" role="alert" data-testid="mfa-error-alert">
-                  <AlertTitle>{t("errors.title")}</AlertTitle>
-                  <AlertDescription>{mfaError}</AlertDescription>
-                </Alert>
-              ) : null}
-
-              {mfaSuccess ? (
-                <Alert role="status" aria-live="polite" data-testid="mfa-success-alert">
-                  <AlertTitle>{t("profile.mfaCardTitle")}</AlertTitle>
-                  <AlertDescription>{mfaSuccess}</AlertDescription>
-                </Alert>
-              ) : null}
-
-              {mfaStatusQuery.isLoading ? (
-                <p className="erp-type-caption">{t("actions.loading")}</p>
-              ) : mfaStatusQuery.data?.enabled ? (
-                <div className="space-y-3">
-                  <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] p-3">
-                    <p className="erp-type-helper-text text-[var(--text-secondary)]">
-                      {t("profile.mfaActiveDescription")}
-                    </p>
-                    {!showDisableMfaForm ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        data-testid="mfa-disable-start-button"
-                        onClick={() => {
-                          setMfaError(null);
-                          setMfaSuccess(null);
-                          setShowDisableMfaForm(true);
-                        }}
-                        className="min-h-[max(1.75rem,var(--target-size))] text-[var(--status-danger-fg)]"
-                      >
-                        {t("profile.mfaDisableButton")}
-                      </Button>
-                    ) : null}
-                  </div>
-
-                  {showDisableMfaForm ? (
-                    <form
-                      onSubmit={handleDisableMfaSubmit}
-                      noValidate
-                      className="erp-surface-subtle grid gap-3 rounded-[var(--radius-md)] p-3.5 sm:grid-cols-2"
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0 flex-1">
+                      <p className="erp-type-label text-[var(--text-primary)]">
+                        {t("profile.revokeAllTitle")}
+                      </p>
+                      <p className="erp-type-helper-text">{t("profile.revokeAllDesc")}</p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      data-testid="revoke-all-sessions-button"
+                      disabled={revokeAllSessionsMutation.isPending}
+                      onClick={() => {
+                        setRevokeAllError(null);
+                        revokeAllSessionsMutation.mutate();
+                      }}
+                      className="min-h-[max(1.75rem,var(--target-size))] shrink-0 gap-1.5 text-[var(--status-danger-fg)]"
                     >
-                      <div className="space-y-1.5">
-                        <Label htmlFor="mfa-disable-password">
-                          {t("profile.currentPasswordLabel")}
-                        </Label>
-                        <Input
-                          id="mfa-disable-password"
-                          data-testid="mfa-disable-password"
-                          type="password"
-                          autoComplete="current-password"
-                          value={mfaDisablePassword}
-                          onChange={(event) => {
-                            setMfaError(null);
-                            setMfaDisablePassword(event.target.value);
-                          }}
-                          required
-                        />
-                      </div>
+                      <LogOut className="size-3.5 shrink-0" aria-hidden="true" />
+                      <span>
+                        {revokeAllSessionsMutation.isPending
+                          ? t("profile.revokingAllButton")
+                          : t("profile.revokeAllButton")}
+                      </span>
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
 
-                      <div className="space-y-1.5">
-                        <Label htmlFor="mfa-disable-code">{t("auth.mfaCodeLabel")}</Label>
+          {/* Card 4: Counter POS PIN */}
+          <Card data-testid="profile-pos-pin-card">
+            <CardHeader className="border-b border-[var(--border-subtle)]">
+              <CardTitle className="flex items-center gap-2">
+                <ShieldCheck
+                  className="size-4 shrink-0 text-[var(--accent-interactive)]"
+                  aria-hidden="true"
+                />
+                <span>{t("profile.posPinCardTitle")}</span>
+              </CardTitle>
+              <CardDescription>{t("profile.posPinCardDesc")}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2.5 pt-3">
+              {posPinActive ? (
+                <Alert>
+                  <AlertTitle>{t("status.POS_PIN")}</AlertTitle>
+                  <AlertDescription>{t("profile.posPinRequiresPasswordNotice")}</AlertDescription>
+                </Alert>
+              ) : (
+                <>
+                  {posPinError ? (
+                    <Alert variant="destructive" role="alert">
+                      <AlertTitle>{t("errors.title")}</AlertTitle>
+                      <AlertDescription>{posPinError}</AlertDescription>
+                    </Alert>
+                  ) : null}
+
+                  {posPinSuccess ? (
+                    <Alert role="status" aria-live="polite" data-testid="pos-pin-saved-status">
+                      <AlertTitle>{t("profile.posPinSavedNotice")}</AlertTitle>
+                      <AlertDescription>{posPinSuccess}</AlertDescription>
+                    </Alert>
+                  ) : null}
+
+                  <form
+                    onSubmit={handlePosPinSubmit}
+                    noValidate
+                    className="grid items-end gap-2.5 sm:grid-cols-3"
+                  >
+                    <div className="space-y-1">
+                      <Label htmlFor="pos-pin-current-password">
+                        {t("profile.currentPasswordLabel")}
+                      </Label>
+                      <Input
+                        id="pos-pin-current-password"
+                        type="password"
+                        autoComplete="current-password"
+                        value={pinCurrentPassword}
+                        onChange={(event) => {
+                          setPosPinError(null);
+                          setPinCurrentPassword(event.target.value);
+                        }}
+                        required
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label htmlFor="pos-pin-new">{t("profile.posPinLabel")}</Label>
+                      <div className="relative">
                         <Input
-                          id="mfa-disable-code"
-                          data-testid="mfa-disable-code"
-                          type="text"
+                          id="pos-pin-new"
+                          type={showPosPin ? "text" : "password"}
                           inputMode="numeric"
-                          autoComplete="one-time-code"
-                          maxLength={6}
-                          placeholder={t("auth.mfaCodePlaceholder")}
-                          value={mfaDisableCode}
+                          autoComplete="off"
+                          minLength={6}
+                          maxLength={8}
+                          placeholder={t("common.pinPlaceholder")}
+                          value={posPin}
                           onChange={(event) => {
-                            setMfaError(null);
-                            setMfaDisableCode(event.target.value.replace(/\D/g, "").slice(0, 6));
+                            setPosPinError(null);
+                            setPosPin(event.target.value.replace(/\D/g, "").slice(0, 8));
                           }}
-                          className="font-mono"
+                          className="pr-10 font-mono"
                           required
                         />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="absolute top-1/2 right-0.5 size-7 min-h-[max(1.75rem,var(--target-size))] min-w-[max(1.75rem,var(--target-size))] -translate-y-1/2 rounded-[var(--radius-circle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          aria-pressed={showPosPin}
+                          aria-label={showPosPin ? t("auth.hidePassword") : t("auth.showPassword")}
+                          onClick={() => setShowPosPin((prev) => !prev)}
+                        >
+                          {showPosPin ? (
+                            <EyeOff className="size-3.5" aria-hidden="true" />
+                          ) : (
+                            <Eye className="size-3.5" aria-hidden="true" />
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label htmlFor="pos-pin-confirm">{t("profile.posPinConfirmLabel")}</Label>
+                      <Input
+                        id="pos-pin-confirm"
+                        type={showPosPin ? "text" : "password"}
+                        inputMode="numeric"
+                        autoComplete="off"
+                        minLength={6}
+                        maxLength={8}
+                        placeholder={t("profile.posPinConfirmPlaceholder")}
+                        value={confirmPosPin}
+                        onChange={(event) => {
+                          setPosPinError(null);
+                          setConfirmPosPin(event.target.value.replace(/\D/g, "").slice(0, 8));
+                        }}
+                        className="font-mono"
+                        required
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-3">
+                      <p className="erp-type-helper-text">{t("profile.posPinHint")}</p>
+                      <Button
+                        type="submit"
+                        variant="outline"
+                        size="sm"
+                        data-testid="save-pos-pin-button"
+                        disabled={savePosPinMutation.isPending}
+                      >
+                        {savePosPinMutation.isPending
+                          ? t("profile.posPinSaving")
+                          : t("profile.posPinSaveButton")}
+                      </Button>
+                    </div>
+                  </form>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Card 5: Two-Factor Authentication (Authenticator App) */}
+          <Card data-testid="profile-mfa-card">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
+              <div className="min-w-0">
+                <CardTitle className="flex items-center gap-2">
+                  <Smartphone
+                    className="size-4 shrink-0 text-[var(--accent-interactive)]"
+                    aria-hidden="true"
+                  />
+                  <span>{t("profile.mfaCardTitle")}</span>
+                </CardTitle>
+                <CardDescription>{t("profile.mfaCardDesc")}</CardDescription>
+              </div>
+              {!posPinActive && mfaStatusQuery.data ? (
+                <StatusBadge
+                  status={mfaStatusQuery.data.enabled ? "ACTIVE" : "INACTIVE"}
+                  label={
+                    mfaStatusQuery.data.enabled
+                      ? t("profile.mfaStatusEnabled")
+                      : t("profile.mfaStatusDisabled")
+                  }
+                />
+              ) : null}
+            </CardHeader>
+            <CardContent className="space-y-2.5 pt-3">
+              {posPinActive ? (
+                <Alert>
+                  <AlertTitle>{t("status.POS_PIN")}</AlertTitle>
+                  <AlertDescription>{t("profile.mfaRequiresPasswordNotice")}</AlertDescription>
+                </Alert>
+              ) : (
+                <>
+                  {mfaStatusQuery.isError ? (
+                    <Alert variant="destructive" role="alert">
+                      <AlertTitle>{t("errors.title")}</AlertTitle>
+                      <AlertDescription>{mfaStatusQuery.error.message}</AlertDescription>
+                    </Alert>
+                  ) : null}
+
+                  {mfaError ? (
+                    <Alert variant="destructive" role="alert" data-testid="mfa-error-alert">
+                      <AlertTitle>{t("errors.title")}</AlertTitle>
+                      <AlertDescription>{mfaError}</AlertDescription>
+                    </Alert>
+                  ) : null}
+
+                  {mfaSuccess ? (
+                    <Alert role="status" aria-live="polite" data-testid="mfa-success-alert">
+                      <AlertTitle>{t("profile.mfaCardTitle")}</AlertTitle>
+                      <AlertDescription>{mfaSuccess}</AlertDescription>
+                    </Alert>
+                  ) : null}
+
+                  {mfaStatusQuery.isLoading ? (
+                    <p className="erp-type-caption">{t("actions.loading")}</p>
+                  ) : mfaStatusQuery.data?.enabled ? (
+                    <div className="space-y-2.5">
+                      <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-md)] px-3 py-2">
+                        <p className="erp-type-helper-text text-[var(--text-secondary)]">
+                          {t("profile.mfaActiveDescription")}
+                        </p>
+                        {!showDisableMfaForm ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            data-testid="mfa-disable-start-button"
+                            onClick={() => {
+                              setMfaError(null);
+                              setMfaSuccess(null);
+                              setShowDisableMfaForm(true);
+                            }}
+                            className="min-h-[max(1.75rem,var(--target-size))] shrink-0 text-[var(--status-danger-fg)]"
+                          >
+                            {t("profile.mfaDisableButton")}
+                          </Button>
+                        ) : null}
                       </div>
 
-                      <div className="flex flex-wrap justify-end gap-2 sm:col-span-2">
+                      {showDisableMfaForm ? (
+                        <form
+                          onSubmit={handleDisableMfaSubmit}
+                          noValidate
+                          className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-2"
+                        >
+                          <div className="space-y-1">
+                            <Label htmlFor="mfa-disable-password">
+                              {t("profile.currentPasswordLabel")}
+                            </Label>
+                            <Input
+                              id="mfa-disable-password"
+                              data-testid="mfa-disable-password"
+                              type="password"
+                              autoComplete="current-password"
+                              value={mfaDisablePassword}
+                              onChange={(event) => {
+                                setMfaError(null);
+                                setMfaDisablePassword(event.target.value);
+                              }}
+                              required
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <Label htmlFor="mfa-disable-code">{t("auth.mfaCodeLabel")}</Label>
+                            <Input
+                              id="mfa-disable-code"
+                              data-testid="mfa-disable-code"
+                              type="text"
+                              inputMode="numeric"
+                              autoComplete="one-time-code"
+                              maxLength={6}
+                              placeholder={t("auth.mfaCodePlaceholder")}
+                              value={mfaDisableCode}
+                              onChange={(event) => {
+                                setMfaError(null);
+                                setMfaDisableCode(
+                                  event.target.value.replace(/\D/g, "").slice(0, 6),
+                                );
+                              }}
+                              className="font-mono"
+                              required
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap justify-end gap-2 sm:col-span-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={disableMfaMutation.isPending}
+                              onClick={() => {
+                                setShowDisableMfaForm(false);
+                                setMfaDisablePassword("");
+                                setMfaDisableCode("");
+                                setMfaError(null);
+                              }}
+                              className="min-h-[max(1.75rem,var(--target-size))]"
+                            >
+                              {t("common.cancel")}
+                            </Button>
+                            <Button
+                              type="submit"
+                              size="sm"
+                              variant="destructive"
+                              data-testid="mfa-disable-submit"
+                              disabled={disableMfaMutation.isPending}
+                              className="min-h-[max(1.75rem,var(--target-size))]"
+                            >
+                              {disableMfaMutation.isPending
+                                ? t("profile.mfaDisablingButton")
+                                : t("profile.mfaConfirmDisableButton")}
+                            </Button>
+                          </div>
+                        </form>
+                      ) : null}
+                    </div>
+                  ) : mfaEnrollment ? (
+                    <div className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] p-3">
+                      <p className="erp-type-body-strong">{t("profile.mfaSetupInstructions")}</p>
+
+                      <div className="space-y-1">
+                        <p className="erp-type-label text-[var(--text-muted)]">
+                          {t("profile.mfaManualSecretLabel")}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <code
+                            data-testid="mfa-manual-secret"
+                            className="erp-type-table-cell rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono font-semibold tracking-wider"
+                          >
+                            {formatTotpSecret(mfaEnrollment.secret)}
+                          </code>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            data-testid="mfa-copy-secret-button"
+                            onClick={() => {
+                              void navigator.clipboard?.writeText(mfaEnrollment.secret);
+                              setCopiedMfaSecret(true);
+                            }}
+                            className="min-h-[max(1.75rem,var(--target-size))] gap-1.5"
+                          >
+                            {copiedMfaSecret ? (
+                              <Check className="size-3.5" aria-hidden="true" />
+                            ) : (
+                              <Copy className="size-3.5" aria-hidden="true" />
+                            )}
+                            <span>
+                              {copiedMfaSecret
+                                ? t("profile.mfaSecretCopied")
+                                : t("profile.mfaCopySecretButton")}
+                            </span>
+                          </Button>
+                          {mfaEnrollment.otpauthUrl.startsWith("otpauth://") ? (
+                            <a
+                              href={mfaEnrollment.otpauthUrl}
+                              data-testid="mfa-otpauth-link"
+                              data-erp-control="true"
+                              className="erp-type-button-label inline-flex min-h-[max(1.75rem,var(--target-size))] items-center gap-1.5 rounded-[var(--radius-button)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[var(--accent-interactive)] hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                            >
+                              <ExternalLink className="size-3.5" aria-hidden="true" />
+                              <span>{t("profile.mfaOpenAppLink")}</span>
+                            </a>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <form
+                        onSubmit={handleConfirmMfaSubmit}
+                        noValidate
+                        className="flex flex-wrap items-end gap-2 border-t border-[var(--border-subtle)] pt-2.5"
+                      >
+                        <div className="min-w-[160px] flex-1 space-y-1">
+                          <Label htmlFor="mfa-confirm-code">
+                            {t("profile.mfaConfirmCodeLabel")}
+                          </Label>
+                          <Input
+                            id="mfa-confirm-code"
+                            data-testid="mfa-confirm-code-input"
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            maxLength={6}
+                            placeholder={t("auth.mfaCodePlaceholder")}
+                            value={mfaConfirmCode}
+                            onChange={(event) => {
+                              setMfaError(null);
+                              setMfaConfirmCode(event.target.value.replace(/\D/g, "").slice(0, 6));
+                            }}
+                            className="font-mono"
+                            required
+                          />
+                        </div>
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
-                          disabled={disableMfaMutation.isPending}
+                          disabled={confirmMfaMutation.isPending}
                           onClick={() => {
-                            setShowDisableMfaForm(false);
-                            setMfaDisablePassword("");
-                            setMfaDisableCode("");
+                            setMfaEnrollment(null);
+                            setMfaConfirmCode("");
+                            setCopiedMfaSecret(false);
                             setMfaError(null);
                           }}
                           className="min-h-[max(1.75rem,var(--target-size))]"
@@ -1103,253 +1388,58 @@ export default function MyProfilePage() {
                         <Button
                           type="submit"
                           size="sm"
-                          variant="destructive"
-                          data-testid="mfa-disable-submit"
-                          disabled={disableMfaMutation.isPending}
+                          data-testid="mfa-confirm-submit"
+                          disabled={confirmMfaMutation.isPending}
                           className="min-h-[max(1.75rem,var(--target-size))]"
                         >
-                          {disableMfaMutation.isPending
-                            ? t("profile.mfaDisablingButton")
-                            : t("profile.mfaConfirmDisableButton")}
+                          {confirmMfaMutation.isPending
+                            ? t("actions.verifying")
+                            : t("profile.mfaConfirmButton")}
                         </Button>
+                      </form>
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={handleEnrollMfaSubmit}
+                      noValidate
+                      className="flex flex-wrap items-end gap-2.5"
+                    >
+                      <div className="min-w-[200px] flex-1 space-y-1">
+                        <Label htmlFor="mfa-enroll-password">
+                          {t("profile.currentPasswordLabel")}
+                        </Label>
+                        <Input
+                          id="mfa-enroll-password"
+                          data-testid="mfa-enroll-password"
+                          type="password"
+                          autoComplete="current-password"
+                          value={mfaPassword}
+                          onChange={(event) => {
+                            setMfaError(null);
+                            setMfaPassword(event.target.value);
+                          }}
+                          required
+                        />
                       </div>
-                    </form>
-                  ) : null}
-                </div>
-              ) : mfaEnrollment ? (
-                <div className="erp-surface-subtle space-y-3 rounded-[var(--radius-md)] p-3.5">
-                  <p className="erp-type-body-strong">{t("profile.mfaSetupInstructions")}</p>
-
-                  <div className="space-y-1.5">
-                    <p className="erp-type-label text-[var(--text-muted)]">
-                      {t("profile.mfaManualSecretLabel")}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <code
-                        data-testid="mfa-manual-secret"
-                        className="erp-type-table-cell rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono font-semibold tracking-wider"
-                      >
-                        {formatTotpSecret(mfaEnrollment.secret)}
-                      </code>
                       <Button
-                        type="button"
-                        size="sm"
+                        type="submit"
                         variant="outline"
-                        data-testid="mfa-copy-secret-button"
-                        onClick={() => {
-                          void navigator.clipboard?.writeText(mfaEnrollment.secret);
-                          setCopiedMfaSecret(true);
-                        }}
-                        className="min-h-[max(2rem,var(--target-size))] gap-1.5"
+                        size="sm"
+                        data-testid="mfa-enroll-submit"
+                        disabled={enrollMfaMutation.isPending}
                       >
-                        {copiedMfaSecret ? (
-                          <Check className="size-3.5" aria-hidden="true" />
-                        ) : (
-                          <Copy className="size-3.5" aria-hidden="true" />
-                        )}
-                        <span>
-                          {copiedMfaSecret
-                            ? t("profile.mfaSecretCopied")
-                            : t("profile.mfaCopySecretButton")}
-                        </span>
+                        {enrollMfaMutation.isPending
+                          ? t("profile.mfaEnrollingButton")
+                          : t("profile.mfaEnrollButton")}
                       </Button>
-                      {mfaEnrollment.otpauthUrl.startsWith("otpauth://") ? (
-                        <a
-                          href={mfaEnrollment.otpauthUrl}
-                          data-testid="mfa-otpauth-link"
-                          data-erp-control="true"
-                          className="erp-type-button-label inline-flex min-h-[max(2rem,var(--target-size))] items-center gap-1.5 rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[var(--accent-interactive)] hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
-                        >
-                          <ExternalLink className="size-3.5" aria-hidden="true" />
-                          <span>{t("profile.mfaOpenAppLink")}</span>
-                        </a>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <form
-                    onSubmit={handleConfirmMfaSubmit}
-                    noValidate
-                    className="flex flex-wrap items-end gap-2.5 border-t border-[var(--border-subtle)] pt-3"
-                  >
-                    <div className="min-w-[180px] flex-1 space-y-1">
-                      <Label htmlFor="mfa-confirm-code">{t("profile.mfaConfirmCodeLabel")}</Label>
-                      <Input
-                        id="mfa-confirm-code"
-                        data-testid="mfa-confirm-code-input"
-                        type="text"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        maxLength={6}
-                        placeholder={t("auth.mfaCodePlaceholder")}
-                        value={mfaConfirmCode}
-                        onChange={(event) => {
-                          setMfaError(null);
-                          setMfaConfirmCode(event.target.value.replace(/\D/g, "").slice(0, 6));
-                        }}
-                        className="font-mono"
-                        required
-                      />
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={confirmMfaMutation.isPending}
-                      onClick={() => {
-                        setMfaEnrollment(null);
-                        setMfaConfirmCode("");
-                        setCopiedMfaSecret(false);
-                        setMfaError(null);
-                      }}
-                      className="min-h-[max(1.75rem,var(--target-size))]"
-                    >
-                      {t("common.cancel")}
-                    </Button>
-                    <Button
-                      type="submit"
-                      size="sm"
-                      data-testid="mfa-confirm-submit"
-                      disabled={confirmMfaMutation.isPending}
-                      className="min-h-[max(1.75rem,var(--target-size))]"
-                    >
-                      {confirmMfaMutation.isPending
-                        ? t("actions.verifying")
-                        : t("profile.mfaConfirmButton")}
-                    </Button>
-                  </form>
-                </div>
-              ) : (
-                <form
-                  onSubmit={handleEnrollMfaSubmit}
-                  noValidate
-                  className="flex flex-wrap items-end gap-3"
-                >
-                  <div className="min-w-[220px] flex-1 space-y-1.5">
-                    <Label htmlFor="mfa-enroll-password">{t("profile.currentPasswordLabel")}</Label>
-                    <Input
-                      id="mfa-enroll-password"
-                      data-testid="mfa-enroll-password"
-                      type="password"
-                      autoComplete="current-password"
-                      value={mfaPassword}
-                      onChange={(event) => {
-                        setMfaError(null);
-                        setMfaPassword(event.target.value);
-                      }}
-                      required
-                    />
-                  </div>
-                  <Button
-                    type="submit"
-                    data-testid="mfa-enroll-submit"
-                    className="erp-touch-primary"
-                    disabled={enrollMfaMutation.isPending}
-                  >
-                    {enrollMfaMutation.isPending
-                      ? t("profile.mfaEnrollingButton")
-                      : t("profile.mfaEnrollButton")}
-                  </Button>
-                </form>
+                    </form>
+                  )}
+                </>
               )}
-            </>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Card 5: Quick Display & Language Preferences */}
-      <Card data-testid="profile-quick-preferences">
-        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <CardTitle>{t("profile.quickPreferencesTitle")}</CardTitle>
-            <CardDescription>{t("profile.quickPreferencesDesc")}</CardDescription>
-          </div>
-          <span className="erp-surface-subtle erp-type-label inline-flex items-center self-start rounded-[var(--radius-pill)] px-2.5 py-0.5">
-            {isSavingPreferences ? t("settings.savingPreferences") : t("settings.preferencesSaved")}
-          </span>
-        </CardHeader>
-        <CardContent className="divide-y divide-[var(--border-subtle)]">
-          <div className="flex flex-col gap-2 py-2.5 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
-            <span className="erp-type-body font-medium">{t("settings.navigationLayoutLabel")}</span>
-            <div className="erp-segmented" role="group" aria-label={t("shell.layoutLabel")}>
-              {layoutOptions.map((opt) => {
-                const Icon = opt.icon;
-                const active = preferences.navigationLayout === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    data-testid={`profile-layout-option-${opt.value}`}
-                    aria-pressed={active}
-                    disabled={isSavingPreferences}
-                    onClick={() => void updatePreferences({ navigationLayout: opt.value })}
-                    className="erp-type-label inline-flex min-h-[max(2rem,var(--target-size))] cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
-                  >
-                    <Icon
-                      className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
-                      aria-hidden="true"
-                    />
-                    <span>{opt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-            <span className="erp-type-body font-medium">{t("settings.themeModeLabel")}</span>
-            <div className="erp-segmented" role="group" aria-label={t("shell.themeLabel")}>
-              {themeOptions.map((opt) => {
-                const Icon = opt.icon;
-                const active = preferences.themeMode === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    data-testid={`profile-theme-option-${opt.value}`}
-                    aria-pressed={active}
-                    disabled={isSavingPreferences}
-                    onClick={() => void updatePreferences({ themeMode: opt.value })}
-                    className="erp-type-label inline-flex min-h-[max(2rem,var(--target-size))] cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
-                  >
-                    <Icon
-                      className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
-                      aria-hidden="true"
-                    />
-                    <span>{opt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2 py-2.5 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-            <span className="erp-type-body font-medium">{t("settings.languageLabel")}</span>
-            <div className="erp-segmented" role="group" aria-label={t("shell.localeLabel")}>
-              <button
-                type="button"
-                data-testid="profile-locale-option-EN"
-                aria-pressed={preferences.locale === "EN"}
-                disabled={isSavingPreferences}
-                onClick={() => void updatePreferences({ locale: "EN" })}
-                className="erp-type-label inline-flex min-h-[max(2rem,var(--target-size))] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-3 py-1 transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
-              >
-                {t("auth.localeOptionEn")}
-              </button>
-              <button
-                type="button"
-                data-testid="profile-locale-option-MY"
-                aria-pressed={preferences.locale === "MY"}
-                disabled={isSavingPreferences}
-                onClick={() => void updatePreferences({ locale: "MY" })}
-                className="erp-type-label font-myanmar inline-flex min-h-[max(2rem,var(--target-size))] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-3 py-1 transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
-              >
-                {t("auth.localeOptionMy")}
-              </button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }

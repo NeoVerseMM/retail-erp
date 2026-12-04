@@ -65,9 +65,44 @@ abstract final class AppTouchTarget {
 }
 
 abstract final class AppMotion {
+  static const Duration instant = GeneratedDesignTokens.motionInstant;
+  static const Duration micro = GeneratedDesignTokens.motionMicro;
   static const Duration fast = GeneratedDesignTokens.motionFast;
+  static const Duration feedback = GeneratedDesignTokens.motionFeedback;
   static const Duration normal = GeneratedDesignTokens.motionNormal;
+  static const Duration moderate = GeneratedDesignTokens.motionModerate;
+  static const Duration page = GeneratedDesignTokens.motionPage;
   static const Duration slow = GeneratedDesignTokens.motionSlow;
+
+  static const Curve curveStandard = GeneratedDesignTokens.easeStandard;
+  static const Curve curveEnter = GeneratedDesignTokens.easeEnter;
+  static const Curve curveExit = GeneratedDesignTokens.easeExit;
+  static const Curve curveLinear = GeneratedDesignTokens.easeLinear;
+
+  static const double distanceMicro = GeneratedDesignTokens.motionDistanceMicro;
+  static const double distanceSm = GeneratedDesignTokens.motionDistanceSm;
+  static const double distanceMd = GeneratedDesignTokens.motionDistanceMd;
+
+  static const double scalePress = GeneratedDesignTokens.motionScalePress;
+  static const double scaleEnter = GeneratedDesignTokens.motionScaleEnter;
+
+  /// Returns `true` when the platform Reduce Motion preference is active
+  /// (`UIAccessibility.isReduceMotionEnabled` on iOS, animator scale `0` on Android).
+  static bool shouldReduceMotion(BuildContext context) => MediaQuery.disableAnimationsOf(context);
+
+  /// Resolves [base] duration to [instant] (`Duration.zero`) under reduced motion.
+  static Duration duration(BuildContext context, Duration base) =>
+      shouldReduceMotion(context) ? instant : base;
+
+  /// Resolves [base] curve to [curveLinear] under reduced motion.
+  static Curve curve(BuildContext context, [Curve base = curveStandard]) =>
+      shouldReduceMotion(context) ? curveLinear : base;
+
+  /// Resolves Liquid Mist modal bottom-sheet animation timing (`moderate` enter / `fast` exit),
+  /// collapsing to `AnimationStyle.noAnimation` when reduced motion is enabled.
+  static AnimationStyle sheetAnimationStyle(BuildContext context) => shouldReduceMotion(context)
+      ? AnimationStyle.noAnimation
+      : const AnimationStyle(duration: moderate, reverseDuration: fast);
 }
 
 abstract final class AppPalette {

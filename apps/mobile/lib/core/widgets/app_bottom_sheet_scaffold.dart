@@ -19,6 +19,7 @@ Future<T?> showAppGlassModalBottomSheet<T>({
     backgroundColor: Colors.transparent,
     barrierColor: context.appMaterials.scrimBg,
     elevation: 0,
+    sheetAnimationStyle: AppMotion.sheetAnimationStyle(context),
     builder: builder,
   );
 }

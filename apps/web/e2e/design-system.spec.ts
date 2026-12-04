@@ -293,19 +293,32 @@ test("Liquid Mist v3.3.0 Design System Explorer, Typography, Responsive Tiers, A
   await page.keyboard.press("Escape");
   await expect(previewModal).toBeHidden();
 
-  // SlideOverDrawer single bottom Close button & Escape close
-  await page.getByTestId("ds-open-drawer-btn").click();
-  const previewDrawer = page.getByTestId("ds-preview-drawer");
-  await expect(previewDrawer).toBeVisible();
-  const drawerCloseButtons = previewDrawer.getByRole("button", { name: "Close" });
-  await expect(drawerCloseButtons).toHaveCount(1);
-  await drawerCloseButtons.click();
-  await expect(previewDrawer).toBeHidden();
+  // StatusBadge showcase & Full-Page Navigation + Confirmation ModalDialog preview
+  await expect(page.getByTestId("ds-status-badge-showcase")).toBeVisible();
+  await expect(page.getByTestId("ds-status-badge-sizes")).toBeVisible();
+  await expect(page.getByTestId("ds-status-badge-bilingual")).toBeVisible();
+  await expect(page.getByTestId("ds-status-badge-wrapping")).toBeVisible();
 
-  await page.getByTestId("ds-open-drawer-btn").click();
-  await expect(previewDrawer).toBeVisible();
+  const fullPageShowcase = page.getByTestId("ds-full-page-navigation-showcase");
+  await expect(fullPageShowcase).toBeVisible();
+  await expect(fullPageShowcase.getByTestId("page-header-breadcrumbs")).toBeVisible();
+  await expect(fullPageShowcase.getByTestId("page-header-back-link")).toBeVisible();
+  await page.getByTestId("ds-nav-mode-edit").click();
+  await expect(page.getByTestId("ds-nav-mode-edit")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("ds-nav-mode-detail").click();
+  await expect(page.getByTestId("ds-nav-mode-detail")).toHaveAttribute("aria-pressed", "true");
+
+  // Confirmation ModalDialog Cancel button & Escape close
+  await page.getByTestId("ds-open-confirm-dialog-btn").click();
+  const confirmModal = page.getByTestId("ds-preview-confirm-dialog");
+  await expect(confirmModal).toBeVisible();
+  await confirmModal.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirmModal).toBeHidden();
+
+  await page.getByTestId("ds-open-confirm-dialog-btn").click();
+  await expect(confirmModal).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(previewDrawer).toBeHidden();
+  await expect(confirmModal).toBeHidden();
 
   // Native HTML Mist Popover Escape close
   await page.getByTestId("ds-mist-popover-trigger").click();

@@ -12,6 +12,7 @@ import {
 } from "@/components/erp-shell/erp-navigation";
 import { MobileNavDrawer } from "@/components/erp-shell/mobile-nav-drawer";
 import { PageHeaderSlotProvider } from "@/components/erp-shell/page-header-context";
+import { RouteTransitionShell } from "@/components/erp-shell/route-transition-shell";
 import { ShopBrandMark } from "@/components/erp-shell/shop-brand-mark";
 import { TopMenuBar } from "@/components/erp-shell/top-menu-bar";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -158,7 +159,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
 
           <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-2.5 py-2 sm:px-3.5 lg:px-4">
             {prefErrorAlert}
-            {children}
+            <RouteTransitionShell>{children}</RouteTransitionShell>
           </main>
 
           <MobileNavDrawer
@@ -192,7 +193,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
           <aside
             data-testid="erp-drawer-sidebar"
             data-collapsed={isCollapsed ? "true" : "false"}
-            className={`erp-surface-sidebar hidden shrink-0 flex-col border-r transition-[width] duration-150 print-hidden lg:sticky lg:top-0 lg:flex lg:h-dvh ${
+            className={`erp-surface-sidebar hidden shrink-0 flex-col border-r print-hidden lg:sticky lg:top-0 lg:flex lg:h-dvh ${
               isCollapsed ? "w-13" : "w-48 xl:w-52"
             }`}
           >
@@ -231,7 +232,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                             title={t(`nav.${mod.key}`)}
                             aria-label={isCollapsed ? t(`nav.${mod.key}`) : undefined}
                             aria-current={active ? "page" : undefined}
-                            className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 transition-colors ${
+                            className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
                               isCollapsed ? "justify-center" : ""
                             } ${
                               active
@@ -261,7 +262,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                   href="/admin/profile"
                   data-testid="sidebar-user-profile-link"
                   title={t("nav.profile")}
-                  className="block rounded-[var(--radius-sm)] px-2 py-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                  className="block rounded-[var(--radius-sm)] px-2 py-1 text-[var(--text-muted)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                 >
                   <p className="erp-type-navigation-label truncate font-semibold text-[var(--text-primary)]">
                     {session.user.fullName}
@@ -282,7 +283,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
             />
             <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-2.5 py-2 sm:px-3.5 lg:px-4">
               {prefErrorAlert}
-              {children}
+              <RouteTransitionShell>{children}</RouteTransitionShell>
             </main>
           </div>
         </div>

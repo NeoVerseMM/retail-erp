@@ -7,3 +7,5 @@ apps/mobile/
 apps/api/src/generated/
 playwright-report/
 test-results/
+# Vendored third-party skill (skills-lock.json pins its hash); update only via `npx skills update apple-design`
+.agents/skills/apple-design/

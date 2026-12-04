@@ -21,12 +21,12 @@ import {
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
-import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/date-format";
@@ -39,7 +39,7 @@ type LoyaltyRuleType = components["schemas"]["LoyaltyRuleDto"]["ruleType"];
 export default function AdminLoyaltyPage() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
-  const { t, locale, formatBilingualName } = useI18n();
+  const { t, locale, formatBilingualName, localizeStatus } = useI18n();
   const { pushToast } = useToast();
 
   const canReadCustomers = hasPermission("customers.read");
@@ -169,7 +169,9 @@ export default function AdminLoyaltyPage() {
     },
     onSuccess: (created) => {
       setFeedbackError(null);
-      const message = t("loyalty.createdRuleToast", { ruleType: created.ruleType });
+      const message = t("loyalty.createdRuleToast", {
+        ruleType: localizeStatus(created.ruleType),
+      });
       setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["loyalty-program"] });
@@ -194,7 +196,7 @@ export default function AdminLoyaltyPage() {
     onSuccess: (updated) => {
       setFeedbackError(null);
       const message = t("loyalty.ruleToggledToast", {
-        ruleType: updated.ruleType,
+        ruleType: localizeStatus(updated.ruleType),
         status: updated.isActive ? t("status.ACTIVE") : t("status.INACTIVE"),
       });
       setFeedbackSuccess(message);
@@ -331,12 +333,10 @@ export default function AdminLoyaltyPage() {
     : null;
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       <PageHeader
         compact
-        eyebrow={t("domains.crm")}
         title={t("pages.loyalty.title")}
-        subtitle={t("pages.loyalty.subtitle")}
         actions={
           canManageLoyalty ? (
             <Button
@@ -419,102 +419,109 @@ export default function AdminLoyaltyPage() {
         ]}
       />
 
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
-        {/* Left: Customer Balance, Adjustment & Ledger */}
-        <Card variant="worklist" className="xl:col-span-5">
-          <CardHeader className="border-b border-[var(--border-subtle)] pb-2.5">
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-12">
+        {/* Left: Customer Balance, Inline Audited Adjustment & Transaction Ledger */}
+        <Card variant="worklist" className="lg:col-span-7">
+          <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
             <CardTitle id="loyalty-ledger-heading">{t("loyalty.ledgerCardTitle")}</CardTitle>
-            <CardDescription>{t("loyalty.ledgerCardDesc")}</CardDescription>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="erp-type-body-strong tabular-nums text-[var(--accent-interactive)]">
+                {t("common.pointsValue", {
+                  points: account?.currentBalance ?? "0.0000",
+                })}
+              </span>
+              {balanceRedemptionValue ? (
+                <span className="erp-type-caption tabular-nums text-[var(--text-muted)]">
+                  ≈ {balanceRedemptionValue}
+                </span>
+              ) : null}
+            </div>
           </CardHeader>
-          <CardContent className="space-y-3.5 pt-3.5">
-            <div className="min-w-0 space-y-1.5">
-              <Label htmlFor="loyalty-customer">{t("actions.selectCustomer")}</Label>
-              <Select
-                id="loyalty-customer"
-                value={effectiveCustomerId}
-                onChange={(event) => setSelectedCustomerId(event.target.value)}
-              >
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.code} — {formatBilingualName(c.name, c.nameSecondary).combined}
-                  </option>
-                ))}
-              </Select>
-            </div>
-
-            <div className="erp-surface-subtle grid grid-cols-2 gap-3 rounded-[var(--radius-md)] p-3">
-              <div>
-                <p className="erp-type-label text-[var(--text-muted)]">
-                  {t("table.currentBalance")}
-                </p>
-                <p className="erp-type-financial-amount text-[var(--accent-interactive)]">
-                  {t("common.pointsValue", {
-                    points: account?.currentBalance ?? "0.0000",
-                  })}
-                </p>
-                {balanceRedemptionValue ? (
-                  <p className="erp-type-caption text-[var(--text-secondary)]">
-                    ≈ {balanceRedemptionValue}
-                  </p>
-                ) : null}
+          <CardContent className="p-0">
+            {/* Compact Member Selector & Lifetime Summary */}
+            <div className="flex flex-col gap-2 border-b border-[var(--border-subtle)] px-3 py-2 sm:flex-row sm:items-end sm:justify-between sm:px-3.5">
+              <div className="min-w-0 flex-1 space-y-1">
+                <Label htmlFor="loyalty-customer">{t("actions.selectCustomer")}</Label>
+                <Select
+                  id="loyalty-customer"
+                  value={effectiveCustomerId}
+                  onChange={(event) => setSelectedCustomerId(event.target.value)}
+                >
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.code} — {formatBilingualName(c.name, c.nameSecondary).combined}
+                    </option>
+                  ))}
+                </Select>
               </div>
-              <div>
-                <p className="erp-type-label text-[var(--text-muted)]">
+              <div className="erp-surface-subtle flex shrink-0 items-center justify-between gap-2.5 rounded-[var(--radius-sm)] px-2.5 py-1.5 sm:flex-col sm:items-end sm:gap-0 sm:py-1">
+                <span className="erp-type-caption text-[var(--text-muted)]">
                   {t("loyalty.lifetimeLabel")}
-                </p>
-                <p className="erp-type-body-strong">
+                </span>
+                <span className="erp-type-table-cell font-semibold tabular-nums whitespace-nowrap text-[var(--text-primary)]">
                   +{account?.lifetimeEarned ?? "0.0000"} / -{account?.lifetimeRedeemed ?? "0.0000"}
-                </p>
+                </span>
               </div>
             </div>
 
+            {/* Inline Audited Adjustment Toolbar */}
             {canManageLoyalty && effectiveCustomerId ? (
               <form
                 onSubmit={handleAdjustPoints}
-                className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] p-3"
+                className="grid gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/45 px-3 py-2 sm:grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] sm:items-end sm:px-3.5 xl:grid-cols-[minmax(0,7.25rem)_minmax(0,1fr)_auto]"
               >
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label htmlFor="adjust-delta">{t("loyalty.pointsDeltaLabel")}</Label>
-                    <Input
-                      id="adjust-delta"
-                      value={adjustDelta}
-                      onChange={(event) => setAdjustDelta(event.target.value)}
-                      placeholder="25.0000"
-                      className="tabular-nums"
-                      required
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="adjust-notes">{t("loyalty.adjustmentReasonLabel")}</Label>
-                    <Input
-                      id="adjust-notes"
-                      value={adjustNotes}
-                      onChange={(event) => setAdjustNotes(event.target.value)}
-                      placeholder={t("loyalty.adjustmentReasonPlaceholder")}
-                      required
-                    />
-                  </div>
+                <div className="min-w-0 space-y-1">
+                  <Label htmlFor="adjust-delta">{t("loyalty.pointsDeltaLabel")}</Label>
+                  <Input
+                    id="adjust-delta"
+                    value={adjustDelta}
+                    onChange={(event) => setAdjustDelta(event.target.value)}
+                    placeholder="25.0000"
+                    className="tabular-nums"
+                    required
+                  />
                 </div>
-                <Button
-                  type="submit"
-                  size="sm"
-                  className="w-full"
-                  disabled={adjustPointsMutation.isPending}
-                >
-                  {adjustPointsMutation.isPending
-                    ? t("loyalty.applyingButton")
-                    : t("loyalty.applyAdjustmentButton")}
-                </Button>
+                <div className="min-w-0 space-y-1">
+                  <Label htmlFor="adjust-notes">{t("loyalty.adjustmentReasonLabel")}</Label>
+                  <Input
+                    id="adjust-notes"
+                    value={adjustNotes}
+                    onChange={(event) => setAdjustNotes(event.target.value)}
+                    placeholder={t("loyalty.adjustmentReasonPlaceholder")}
+                    required
+                  />
+                </div>
+                <div className="sm:col-span-2 sm:flex sm:justify-end xl:col-span-1">
+                  <Button
+                    type="submit"
+                    size="sm"
+                    className="w-full shrink-0 sm:w-auto"
+                    disabled={adjustPointsMutation.isPending}
+                  >
+                    {adjustPointsMutation.isPending
+                      ? t("loyalty.applyingButton")
+                      : t("loyalty.applyAdjustmentButton")}
+                  </Button>
+                </div>
               </form>
             ) : null}
 
+            {/* Flush Transaction Ledger */}
             {accountQuery.isLoading ? (
-              <TableSkeleton rows={4} columns={4} label={t("actions.loading")} />
+              <div className="p-3">
+                <TableSkeleton rows={4} columns={4} label={t("actions.loading")} />
+              </div>
             ) : !account || account.transactions.length === 0 ? (
-              <EmptyState title={t("loyalty.noTransactions")} />
+              <div className="p-3">
+                <EmptyState title={t("loyalty.noTransactions")} />
+              </div>
             ) : (
-              <ResponsiveTableWrapper headingId="loyalty-ledger-heading" mode="stack" flush>
+              <ResponsiveTableWrapper
+                headingId="loyalty-ledger-heading"
+                mode="stack"
+                flush
+                stickyHeader
+              >
                 <table className="responsive-table">
                   <thead>
                     <tr>
@@ -550,14 +557,16 @@ export default function AdminLoyaltyPage() {
                             data-stack-primary
                             className="erp-type-table-cell font-medium whitespace-nowrap"
                           >
-                            <div>{tx.txType}</div>
+                            <div className="mb-0.5">
+                              <StatusBadge status={tx.txType} />
+                            </div>
                             <div className="erp-type-caption">
                               {formatDisplayDate(tx.createdAt, locale)}
                             </div>
                           </td>
                           <td
                             data-label={t("table.delta")}
-                            className={`erp-type-table-cell text-end font-semibold whitespace-nowrap ${
+                            className={`erp-type-table-cell text-end font-semibold tabular-nums whitespace-nowrap ${
                               deltaSign > 0
                                 ? "text-[var(--status-success-fg)]"
                                 : deltaSign < 0
@@ -570,18 +579,20 @@ export default function AdminLoyaltyPage() {
                           </td>
                           <td
                             data-label={t("table.balanceAfter")}
-                            className="erp-type-table-cell text-end whitespace-nowrap"
+                            className="erp-type-table-cell text-end tabular-nums whitespace-nowrap"
                           >
                             {tx.balanceAfter}
                           </td>
                           <td
                             data-label={t("table.notes")}
-                            className="erp-type-table-cell max-w-[160px]"
+                            className="erp-type-table-cell max-w-[180px]"
                           >
-                            <span className="erp-cell-clamp">{tx.notes ?? tx.referenceType}</span>
+                            <span className="erp-cell-clamp">
+                              {tx.notes ?? localizeStatus(tx.referenceType)}
+                            </span>
                           </td>
                           <RowChevronCell
-                            label={`${t("actions.viewDetails")}: ${tx.txType}`}
+                            label={`${t("actions.viewDetails")}: ${localizeStatus(tx.txType)}`}
                             onOpen={() => setSelectedTxId(tx.id)}
                             dataLabel={t("actions.viewDetails")}
                           />
@@ -595,302 +606,308 @@ export default function AdminLoyaltyPage() {
           </CardContent>
         </Card>
 
-        {/* Right: Program Settings & Configured Rules */}
-        <div className="space-y-4 xl:col-span-7">
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card variant="form">
-              <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2">
-                  <Award className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
-                  <span>{t("loyalty.programCardTitle")}</span>
-                </CardTitle>
-                <CardDescription>{t("loyalty.programCardDesc", { currency })}</CardDescription>
-              </CardHeader>
-              <CardContent className="pt-3.5">
-                <form onSubmit={handleSaveProgram} className="space-y-3">
+        {/* Right: Program Settings & Add Loyalty Rule */}
+        <div className="space-y-3 lg:col-span-5">
+          <Card variant="form">
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
+              <CardTitle className="flex items-center gap-2">
+                <Award className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
+                <span>{t("loyalty.programCardTitle")}</span>
+              </CardTitle>
+              {canManageLoyalty ? (
+                <Button
+                  type="submit"
+                  form="loyalty-program-form"
+                  size="sm"
+                  disabled={saveProgramMutation.isPending}
+                >
+                  {saveProgramMutation.isPending
+                    ? t("actions.saving")
+                    : t("loyalty.saveProgramButton")}
+                </Button>
+              ) : null}
+            </CardHeader>
+            <CardContent className="pt-2.5">
+              <form id="loyalty-program-form" onSubmit={handleSaveProgram} className="space-y-2.5">
+                <div className="space-y-1">
+                  <Label htmlFor="program-name">{t("loyalty.programNameLabel")}</Label>
+                  <Input
+                    id="program-name"
+                    name="programName"
+                    required
+                    value={programName}
+                    disabled={!canManageLoyalty}
+                    onChange={(event) => setProgramName(event.target.value)}
+                  />
+                </div>
+
+                <div className="grid items-end gap-2.5 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <Label htmlFor="program-name">{t("loyalty.programNameLabel")}</Label>
+                    <Label htmlFor="program-ratio">
+                      {t("loyalty.pointValueLabel", { currency })}
+                    </Label>
                     <Input
-                      id="program-name"
-                      name="programName"
-                      required
-                      value={programName}
+                      id="program-ratio"
+                      value={pointsCurrencyRatio}
                       disabled={!canManageLoyalty}
-                      onChange={(event) => setProgramName(event.target.value)}
+                      onChange={(event) => setPointsCurrencyRatio(event.target.value)}
+                      className="tabular-nums"
                     />
                   </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="program-expiry">{t("loyalty.expiryDaysLabel")}</Label>
+                    <Input
+                      id="program-expiry"
+                      type="number"
+                      value={expiryDays}
+                      disabled={!canManageLoyalty}
+                      onChange={(event) => setExpiryDays(event.target.value)}
+                      className="tabular-nums"
+                    />
+                  </div>
+                </div>
 
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="program-ratio">
-                        {t("loyalty.pointValueLabel", { currency })}
+                {sample100PtsValue ? (
+                  <p className="erp-surface-subtle erp-type-caption rounded-[var(--radius-sm)] px-2.5 py-1 text-[var(--text-secondary)]">
+                    {t("loyalty.conversionPreview", {
+                      ratio: pointsCurrencyRatio,
+                      currency,
+                    })}{" "}
+                    <strong className="tabular-nums text-[var(--text-primary)]">
+                      {sample100PtsValue}
+                    </strong>
+                  </p>
+                ) : null}
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5">
+                  <label className="erp-type-label flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
+                    <Checkbox
+                      checked={programActive}
+                      disabled={!canManageLoyalty}
+                      onChange={(event) => setProgramActive(event.target.checked)}
+                    />
+                    <span>{t("loyalty.programActiveLabel")}</span>
+                  </label>
+
+                  <label className="erp-type-label flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
+                    <Checkbox
+                      checked={allowNegativeClawback}
+                      disabled={!canManageLoyalty}
+                      onChange={(event) => setAllowNegativeClawback(event.target.checked)}
+                    />
+                    <span>{t("loyalty.allowNegativeClawbackLabel")}</span>
+                  </label>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card variant="form">
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
+              <CardTitle className="flex items-center gap-2">
+                <Gift className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
+                <span>{t("loyalty.addRuleCardTitle")}</span>
+              </CardTitle>
+              {canManageLoyalty ? (
+                <Button
+                  type="submit"
+                  form="loyalty-create-rule-form"
+                  variant="outline"
+                  size="sm"
+                  disabled={createRuleMutation.isPending}
+                >
+                  {createRuleMutation.isPending
+                    ? t("actions.creating")
+                    : t("loyalty.createRuleButton")}
+                </Button>
+              ) : null}
+            </CardHeader>
+            <CardContent className="pt-2.5">
+              {canManageLoyalty ? (
+                <form
+                  id="loyalty-create-rule-form"
+                  onSubmit={handleCreateRule}
+                  className="space-y-2.5"
+                >
+                  <div className="grid items-end gap-2.5 sm:grid-cols-2">
+                    <div className="min-w-0 space-y-1">
+                      <Label htmlFor="rule-type">{t("loyalty.ruleTypeLabel")}</Label>
+                      <Select
+                        id="rule-type"
+                        name="ruleType"
+                        value={ruleType}
+                        onChange={(event) => setRuleType(event.target.value as LoyaltyRuleType)}
+                      >
+                        <option value="EARN_ON_PAID">
+                          {t("loyalty.ruleEarnOnPaidOption", { currency })}
+                        </option>
+                        <option value="REDEEM_VALUE">{t("loyalty.ruleRedeemValueOption")}</option>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label htmlFor="rule-min-amount">
+                        {t("loyalty.minEligibleLabel", { currency })}
                       </Label>
                       <Input
-                        id="program-ratio"
-                        value={pointsCurrencyRatio}
-                        disabled={!canManageLoyalty}
-                        onChange={(event) => setPointsCurrencyRatio(event.target.value)}
+                        id="rule-min-amount"
+                        value={minEligibleAmount}
+                        onChange={(event) => setMinEligibleAmount(event.target.value)}
                         className="tabular-nums"
                       />
                     </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="program-expiry">{t("loyalty.expiryDaysLabel")}</Label>
+
+                    <div className="space-y-1">
+                      <Label htmlFor="rule-points-unit">{t("loyalty.pointsPerUnitLabel")}</Label>
                       <Input
-                        id="program-expiry"
-                        type="number"
-                        value={expiryDays}
-                        disabled={!canManageLoyalty}
-                        onChange={(event) => setExpiryDays(event.target.value)}
+                        id="rule-points-unit"
+                        value={pointsPerUnit}
+                        onChange={(event) => setPointsPerUnit(event.target.value)}
+                        className="tabular-nums"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label htmlFor="rule-max-redeem">{t("loyalty.maxRedeemLabel")}</Label>
+                      <Input
+                        id="rule-max-redeem"
+                        value={maxRedeemPercent}
+                        onChange={(event) => setMaxRedeemPercent(event.target.value)}
                         className="tabular-nums"
                       />
                     </div>
                   </div>
 
-                  {sample100PtsValue ? (
-                    <p className="erp-surface-subtle erp-type-caption rounded-[var(--radius-sm)] px-2.5 py-1.5 text-[var(--text-secondary)]">
-                      {t("loyalty.conversionPreview", {
-                        ratio: pointsCurrencyRatio,
-                        currency,
-                      })}{" "}
-                      <strong className="text-[var(--text-primary)]">{sample100PtsValue}</strong>
-                    </p>
-                  ) : null}
-
-                  <div className="flex flex-col gap-2 pt-0.5">
-                    <label className="erp-type-label flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
-                      <Checkbox
-                        checked={programActive}
-                        disabled={!canManageLoyalty}
-                        onChange={(event) => setProgramActive(event.target.checked)}
-                      />
-                      <span>{t("loyalty.programActiveLabel")}</span>
-                    </label>
-
-                    <label className="erp-type-label flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
-                      <Checkbox
-                        checked={allowNegativeClawback}
-                        disabled={!canManageLoyalty}
-                        onChange={(event) => setAllowNegativeClawback(event.target.checked)}
-                      />
-                      <span>{t("loyalty.allowNegativeClawbackLabel")}</span>
-                    </label>
-                  </div>
-
-                  {canManageLoyalty ? (
-                    <Button type="submit" size="sm" disabled={saveProgramMutation.isPending}>
-                      {saveProgramMutation.isPending
-                        ? t("actions.saving")
-                        : t("loyalty.saveProgramButton")}
-                    </Button>
-                  ) : null}
+                  <label className="erp-type-label flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
+                    <Checkbox
+                      checked={ruleActive}
+                      onChange={(event) => setRuleActive(event.target.checked)}
+                    />
+                    <span>{t("loyalty.activeRuleLabel")}</span>
+                  </label>
                 </form>
-              </CardContent>
-            </Card>
-
-            <Card variant="form">
-              <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2">
-                  <Gift className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
-                  <span>{t("loyalty.addRuleCardTitle")}</span>
-                </CardTitle>
-                <CardDescription>{t("loyalty.addRuleCardDesc")}</CardDescription>
-              </CardHeader>
-              <CardContent className="pt-3.5">
-                {canManageLoyalty ? (
-                  <form onSubmit={handleCreateRule} className="space-y-3">
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="min-w-0 space-y-1.5">
-                        <Label htmlFor="rule-type">{t("loyalty.ruleTypeLabel")}</Label>
-                        <Select
-                          id="rule-type"
-                          name="ruleType"
-                          value={ruleType}
-                          onChange={(event) => setRuleType(event.target.value as LoyaltyRuleType)}
-                        >
-                          <option value="EARN_ON_PAID">
-                            {t("loyalty.ruleEarnOnPaidOption", { currency })}
-                          </option>
-                          <option value="REDEEM_VALUE">{t("loyalty.ruleRedeemValueOption")}</option>
-                        </Select>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label htmlFor="rule-min-amount">
-                          {t("loyalty.minEligibleLabel", { currency })}
-                        </Label>
-                        <Input
-                          id="rule-min-amount"
-                          value={minEligibleAmount}
-                          onChange={(event) => setMinEligibleAmount(event.target.value)}
-                          className="tabular-nums"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label htmlFor="rule-points-unit">{t("loyalty.pointsPerUnitLabel")}</Label>
-                        <Input
-                          id="rule-points-unit"
-                          value={pointsPerUnit}
-                          onChange={(event) => setPointsPerUnit(event.target.value)}
-                          className="tabular-nums"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label htmlFor="rule-max-redeem">{t("loyalty.maxRedeemLabel")}</Label>
-                        <Input
-                          id="rule-max-redeem"
-                          value={maxRedeemPercent}
-                          onChange={(event) => setMaxRedeemPercent(event.target.value)}
-                          className="tabular-nums"
-                        />
-                      </div>
-                    </div>
-
-                    <label className="erp-type-label flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
-                      <Checkbox
-                        checked={ruleActive}
-                        onChange={(event) => setRuleActive(event.target.checked)}
-                      />
-                      <span>{t("loyalty.activeRuleLabel")}</span>
-                    </label>
-
-                    <Button type="submit" size="sm" disabled={createRuleMutation.isPending}>
-                      {createRuleMutation.isPending
-                        ? t("actions.creating")
-                        : t("loyalty.createRuleButton")}
-                    </Button>
-                  </form>
-                ) : (
-                  <PermissionDeniedAlert permission="loyalty.manage" />
-                )}
-              </CardContent>
-            </Card>
-          </div>
-
-          <Card variant="worklist">
-            <CardHeader className="pb-2">
-              <CardTitle id="loyalty-rules-heading">{t("loyalty.rulesTableTitle")}</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              {programQuery.isLoading ? (
-                <div className="p-4">
-                  <TableSkeleton rows={3} columns={6} label={t("actions.loading")} />
-                </div>
-              ) : rules.length === 0 ? (
-                <div className="p-4">
-                  <EmptyState title={t("loyalty.noRules")} />
-                </div>
               ) : (
-                <ResponsiveTableWrapper
-                  headingId="loyalty-rules-heading"
-                  mode="stack"
-                  flush
-                  stickyHeader
-                >
-                  <table className="responsive-table">
-                    <thead>
-                      <tr>
-                        <th>{t("loyalty.colRuleType")}</th>
-                        <th className="text-end">{t("loyalty.colMinEligible")}</th>
-                        <th className="text-end">{t("loyalty.colPointsUnit")}</th>
-                        <th className="text-end">{t("loyalty.colMaxRedeem")}</th>
-                        <th>{t("table.status")}</th>
-                        <th className="w-8" aria-label={t("actions.viewDetails")} />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rules.map((r) => (
-                        <tr
-                          key={r.id}
-                          className="erp-row-clickable"
-                          data-selected={selectedRuleId === r.id ? "true" : undefined}
-                          onClick={(event) => {
-                            if (!isInteractiveRowTarget(event.target)) {
-                              setSelectedRuleId(r.id);
-                            }
-                          }}
-                        >
-                          <td
-                            data-label={t("loyalty.colRuleType")}
-                            data-stack-primary
-                            className="erp-type-body-strong"
-                          >
-                            {r.ruleType}
-                          </td>
-                          <td
-                            data-label={t("loyalty.colMinEligible")}
-                            className="erp-type-table-cell text-end"
-                          >
-                            {r.minEligibleAmount}
-                          </td>
-                          <td
-                            data-label={t("loyalty.colPointsUnit")}
-                            className="erp-type-table-cell text-end"
-                          >
-                            {r.pointsPerUnit}
-                          </td>
-                          <td
-                            data-label={t("loyalty.colMaxRedeem")}
-                            className="erp-type-table-cell text-end"
-                          >
-                            {r.maxRedeemPercent}%
-                          </td>
-                          <td data-label={t("table.status")}>
-                            <StatusBadge
-                              status={r.isActive ? "ACTIVE" : "INACTIVE"}
-                              label={r.isActive ? t("status.ACTIVE") : t("status.INACTIVE")}
-                            />
-                          </td>
-                          <RowChevronCell
-                            label={`${t("actions.viewDetails")}: ${r.ruleType}`}
-                            onOpen={() => setSelectedRuleId(r.id)}
-                            dataLabel={t("actions.viewDetails")}
-                          />
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </ResponsiveTableWrapper>
+                <PermissionDeniedAlert permission="loyalty.manage" />
               )}
             </CardContent>
           </Card>
         </div>
       </div>
 
-      {/* Loyalty Rule Detail Drawer */}
-      <SlideOverDrawer
+      {/* Full-Width Configured Loyalty Rules Worklist */}
+      <Card variant="worklist">
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
+          <CardTitle id="loyalty-rules-heading">{t("loyalty.rulesTableTitle")}</CardTitle>
+          <span className="erp-type-caption tabular-nums text-[var(--text-muted)]">
+            {t("loyalty.activeRulesCount", {
+              count: rules.filter((r) => r.isActive).length,
+            })}{" "}
+            · {t("loyalty.totalRulesCount", { count: rules.length })}
+          </span>
+        </CardHeader>
+        <CardContent className="p-0">
+          {programQuery.isLoading ? (
+            <div className="p-3">
+              <TableSkeleton rows={3} columns={6} label={t("actions.loading")} />
+            </div>
+          ) : rules.length === 0 ? (
+            <div className="p-3">
+              <EmptyState title={t("loyalty.noRules")} />
+            </div>
+          ) : (
+            <ResponsiveTableWrapper
+              headingId="loyalty-rules-heading"
+              mode="stack"
+              flush
+              stickyHeader
+            >
+              <table className="responsive-table">
+                <thead>
+                  <tr>
+                    <th>{t("loyalty.colRuleType")}</th>
+                    <th className="text-end">{t("loyalty.colMinEligible")}</th>
+                    <th className="text-end">{t("loyalty.colPointsUnit")}</th>
+                    <th className="text-end">{t("loyalty.colMaxRedeem")}</th>
+                    <th>{t("table.status")}</th>
+                    <th className="w-8" aria-label={t("actions.viewDetails")} />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rules.map((r) => (
+                    <tr
+                      key={r.id}
+                      className="erp-row-clickable"
+                      data-selected={selectedRuleId === r.id ? "true" : undefined}
+                      onClick={(event) => {
+                        if (!isInteractiveRowTarget(event.target)) {
+                          setSelectedRuleId(r.id);
+                        }
+                      }}
+                    >
+                      <td
+                        data-label={t("loyalty.colRuleType")}
+                        data-stack-primary
+                        className="erp-type-body-strong"
+                      >
+                        <StatusBadge status={r.ruleType} />
+                      </td>
+                      <td
+                        data-label={t("loyalty.colMinEligible")}
+                        className="erp-type-table-cell text-end tabular-nums"
+                      >
+                        {r.minEligibleAmount}
+                      </td>
+                      <td
+                        data-label={t("loyalty.colPointsUnit")}
+                        className="erp-type-table-cell text-end tabular-nums"
+                      >
+                        {r.pointsPerUnit}
+                      </td>
+                      <td
+                        data-label={t("loyalty.colMaxRedeem")}
+                        className="erp-type-table-cell text-end tabular-nums"
+                      >
+                        {r.maxRedeemPercent}%
+                      </td>
+                      <td data-label={t("table.status")}>
+                        <StatusBadge
+                          status={r.isActive ? "ACTIVE" : "INACTIVE"}
+                          label={r.isActive ? t("status.ACTIVE") : t("status.INACTIVE")}
+                        />
+                      </td>
+                      <RowChevronCell
+                        label={`${t("actions.viewDetails")}: ${localizeStatus(r.ruleType)}`}
+                        onOpen={() => setSelectedRuleId(r.id)}
+                        dataLabel={t("actions.viewDetails")}
+                      />
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ResponsiveTableWrapper>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Loyalty Rule Detail Modal */}
+      <ModalDialog
         open={Boolean(inspectedRule)}
         onClose={() => setSelectedRuleId(null)}
-        title={inspectedRule ? inspectedRule.ruleType : t("common.recordDetails")}
+        title={inspectedRule ? localizeStatus(inspectedRule.ruleType) : t("common.recordDetails")}
         description={t("loyalty.rulesTableTitle")}
-        testId="loyalty-rule-detail-drawer"
-        size="md"
-        footer={
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setSelectedRuleId(null)}
-            >
-              {t("common.close")}
-            </Button>
-          </div>
-        }
+        testId="loyalty-rule-detail-modal"
+        maxWidthClassName="max-w-lg"
       >
         {inspectedRule ? (
           <div className="space-y-4">
             <DetailSummaryGrid>
-              <DetailField label={t("loyalty.colRuleType")} value={inspectedRule.ruleType} mono />
+              <DetailField
+                label={t("loyalty.colRuleType")}
+                value={<StatusBadge status={inspectedRule.ruleType} />}
+              />
               <DetailField
                 label={t("table.status")}
-                value={
-                  <StatusBadge
-                    status={inspectedRule.isActive ? "ACTIVE" : "INACTIVE"}
-                    label={inspectedRule.isActive ? t("status.ACTIVE") : t("status.INACTIVE")}
-                  />
-                }
+                value={<StatusBadge status={inspectedRule.isActive ? "ACTIVE" : "INACTIVE"} />}
               />
               <DetailField
                 label={t("loyalty.colMinEligible")}
@@ -922,42 +939,63 @@ export default function AdminLoyaltyPage() {
                 </Button>
               </DetailActionSection>
             ) : null}
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSelectedRuleId(null)}
+              >
+                {t("common.close")}
+              </Button>
+            </div>
           </div>
         ) : null}
-      </SlideOverDrawer>
+      </ModalDialog>
 
-      {/* Loyalty Transaction Detail Drawer */}
-      <SlideOverDrawer
+      {/* Loyalty Transaction Detail Modal */}
+      <ModalDialog
         open={Boolean(inspectedTx)}
         onClose={() => setSelectedTxId(null)}
-        title={inspectedTx ? inspectedTx.txType : t("common.recordDetails")}
+        title={inspectedTx ? localizeStatus(inspectedTx.txType) : t("common.recordDetails")}
         description={inspectedTx ? formatDisplayDateTime(inspectedTx.createdAt, locale) : undefined}
-        testId="loyalty-tx-detail-drawer"
-        size="md"
-        footer={
-          <div className="flex justify-end">
-            <Button type="button" variant="outline" size="sm" onClick={() => setSelectedTxId(null)}>
-              {t("common.close")}
-            </Button>
-          </div>
-        }
+        testId="loyalty-tx-detail-modal"
+        maxWidthClassName="max-w-lg"
       >
         {inspectedTx ? (
-          <DetailSummaryGrid>
-            <DetailField label={t("table.type")} value={inspectedTx.txType} mono />
-            <DetailField
-              label={t("table.date")}
-              value={formatDisplayDateTime(inspectedTx.createdAt, locale)}
-            />
-            <DetailField label={t("table.delta")} value={inspectedTx.pointsDelta} />
-            <DetailField label={t("table.balanceAfter")} value={inspectedTx.balanceAfter} />
-            <DetailField label={t("table.reference")} value={inspectedTx.referenceType} mono />
-            {inspectedTx.notes ? (
-              <DetailField label={t("table.notes")} value={inspectedTx.notes} fullWidth />
-            ) : null}
-          </DetailSummaryGrid>
+          <div className="space-y-4">
+            <DetailSummaryGrid>
+              <DetailField
+                label={t("table.type")}
+                value={<StatusBadge status={inspectedTx.txType} />}
+              />
+              <DetailField
+                label={t("table.date")}
+                value={formatDisplayDateTime(inspectedTx.createdAt, locale)}
+              />
+              <DetailField label={t("table.delta")} value={inspectedTx.pointsDelta} />
+              <DetailField label={t("table.balanceAfter")} value={inspectedTx.balanceAfter} />
+              <DetailField
+                label={t("table.reference")}
+                value={localizeStatus(inspectedTx.referenceType)}
+              />
+              {inspectedTx.notes ? (
+                <DetailField label={t("table.notes")} value={inspectedTx.notes} fullWidth />
+              ) : null}
+            </DetailSummaryGrid>
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSelectedTxId(null)}
+              >
+                {t("common.close")}
+              </Button>
+            </div>
+          </div>
         ) : null}
-      </SlideOverDrawer>
+      </ModalDialog>
     </div>
   );
 }

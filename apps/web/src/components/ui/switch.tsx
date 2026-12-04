@@ -20,7 +20,7 @@ export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
         disabled={disabled}
         onClick={() => onCheckedChange(!checked)}
         className={cn(
-          "erp-switch relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-[var(--radius-pill)] border p-0.5 transition-colors duration-[var(--motion-fast)] ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50",
+          "erp-switch relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-[var(--radius-pill)] border p-0.5 transition-[background-color,border-color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50",
           checked
             ? "border-transparent bg-[var(--accent-primary)]"
             : "border-[var(--border-default)] bg-[var(--bg-surface-muted)]",
@@ -31,7 +31,7 @@ export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
         <span
           aria-hidden="true"
           className={cn(
-            "pointer-events-none block size-4 rounded-[var(--radius-circle)] shadow-xs transition-transform duration-[var(--motion-fast)] ease-out motion-reduce:transition-none",
+            "pointer-events-none block size-4 rounded-[var(--radius-circle)] shadow-xs transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none",
             checked
               ? "translate-x-5 bg-[var(--accent-primary-ink)]"
               : "translate-x-0.5 bg-[var(--text-secondary)]",

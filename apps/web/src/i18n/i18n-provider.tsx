@@ -57,3 +57,8 @@ export function useI18n(): I18nContextValue {
   }
   return ctx;
 }
+
+export function useOptionalLocale(): AppLocale {
+  const ctx = useContext(I18nContext);
+  return ctx?.locale ?? "EN";
+}

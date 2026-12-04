@@ -18,6 +18,7 @@ class AppLoadingState extends StatelessWidget {
     final colors = context.appColors;
     final resolvedMessage = message ?? context.l10n.loadingLabel;
     final hasMyanmar = context.isMyanmarLocale || _myanmarScriptPattern.hasMatch(resolvedMessage);
+    final reducedMotion = AppMotion.shouldReduceMotion(context);
     return Center(
       child: Semantics(
         container: true,
@@ -27,7 +28,7 @@ class AppLoadingState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              CircularProgressIndicator(color: colors.accent),
+              CircularProgressIndicator(color: colors.accent, value: reducedMotion ? 0.75 : null),
               const SizedBox(height: AppSpacing.md),
               Text(
                 resolvedMessage,

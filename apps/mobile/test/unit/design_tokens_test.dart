@@ -37,12 +37,30 @@ void main() {
       }
     });
 
-    test('touch target floor, motion durations, and Myanmar line height meet standards', () {
+    test('touch target floor, motion durations, curves, distances, and Myanmar line height meet standards', () {
       expect(AppTouchTarget.minSize, greaterThanOrEqualTo(48));
       expect(AppTypography.myanmarLineHeight, greaterThanOrEqualTo(1.55));
-      expect(AppMotion.fast.inMilliseconds, greaterThan(0));
+      expect(AppMotion.instant, Duration.zero);
+      expect(AppMotion.micro.inMilliseconds, 120);
+      expect(AppMotion.fast.inMilliseconds, 160);
+      expect(AppMotion.feedback.inMilliseconds, 180);
+      expect(AppMotion.normal.inMilliseconds, 200);
+      expect(AppMotion.moderate.inMilliseconds, 240);
+      expect(AppMotion.page.inMilliseconds, 260);
+      expect(AppMotion.slow.inMilliseconds, AppMotion.moderate.inMilliseconds);
+      expect(AppMotion.fast.inMilliseconds, greaterThan(AppMotion.micro.inMilliseconds));
       expect(AppMotion.normal.inMilliseconds, greaterThanOrEqualTo(AppMotion.fast.inMilliseconds));
       expect(AppMotion.slow.inMilliseconds, greaterThanOrEqualTo(AppMotion.normal.inMilliseconds));
+      expect(AppMotion.page.inMilliseconds, lessThanOrEqualTo(300));
+      expect(AppMotion.distanceMicro, 2);
+      expect(AppMotion.distanceSm, 4);
+      expect(AppMotion.distanceMd, 8);
+      expect(AppMotion.scalePress, closeTo(0.985, 0.0001));
+      expect(AppMotion.scaleEnter, closeTo(0.98, 0.0001));
+      expect(AppMotion.curveStandard.transform(0.5), greaterThan(0.5));
+      expect(AppMotion.curveEnter.transform(0.5), greaterThan(0.5));
+      expect(AppMotion.curveExit.transform(0.5), lessThan(0.5));
+      expect(AppMotion.curveLinear.transform(0.5), closeTo(0.5, 0.0001));
     });
 
     test('Global Rounded Geometry radius scale and semantic aliases match canonical tokens', () {

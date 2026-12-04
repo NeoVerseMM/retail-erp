@@ -488,9 +488,9 @@ export default function AdminDashboardPage() {
                       key={`kpi-skeleton-${idx}`}
                       className="space-y-2 bg-[var(--bg-surface)] px-3.5 py-3"
                     >
-                      <div className="h-3 w-20 animate-pulse rounded-[var(--radius-xs)] bg-[var(--border-subtle)] motion-reduce:animate-none" />
-                      <div className="h-5 w-28 animate-pulse rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
-                      <div className="h-3 w-16 animate-pulse rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+                      <div className="erp-skeleton-pulse h-3 w-20 rounded-[var(--radius-xs)] bg-[var(--border-subtle)]" />
+                      <div className="erp-skeleton-pulse h-5 w-28 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)]" />
+                      <div className="erp-skeleton-pulse h-3 w-16 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)]" />
                     </div>
                   ))}
                 </div>
@@ -804,7 +804,7 @@ export default function AdminDashboardPage() {
                           <AlertDescription>{inventoryHealthQuery.error.message}</AlertDescription>
                         </Alert>
                       ) : inventoryHealthQuery.isLoading ? (
-                        <div className="h-36 animate-pulse rounded-[var(--radius-control)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+                        <div className="erp-skeleton-pulse h-36 rounded-[var(--radius-control)] bg-[var(--bg-surface-muted)]" />
                       ) : inventoryHealth ? (
                         <div className="space-y-2.5">
                           <DashboardDonutChart

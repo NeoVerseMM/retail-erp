@@ -370,46 +370,83 @@ class AppL10n {
 
   static AppL10n forLocale(AppLocaleCode code) => code == AppLocaleCode.my ? my : en;
 
-  String invoiceStatusLabel(String status) => switch (status.toUpperCase()) {
+  /// Converts raw `UPPER_SNAKE_CASE` or `kebab-case` API enums into readable
+  /// Title Case text so unknown codes never leak to the UI.
+  static String humanizeEnum(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) {
+      return '';
+    }
+    return trimmed
+        .split(RegExp(r'[_\-\s]+'))
+        .where((word) => word.isNotEmpty)
+        .map(
+          (word) =>
+              '${word[0].toUpperCase()}${word.length > 1 ? word.substring(1).toLowerCase() : ''}',
+        )
+        .join(' ');
+  }
+
+  String invoiceStatusLabel(String status) => switch (status.trim().toUpperCase()) {
     'FINALIZED' => statusFinalized,
     'MIGRATED' => statusMigrated,
     'VOIDED' => statusVoided,
     'DRAFT' => statusDraft,
-    _ => status.toUpperCase(),
+    _ => humanizeEnum(status),
   };
 
-  String paymentStatusLabel(String status) => switch (status.toUpperCase()) {
+  String invoiceSourceTypeLabel(String sourceType) => switch (sourceType.trim().toUpperCase()) {
+    'LIVE_SALE' => localeCode == AppLocaleCode.my ? 'တိုက်ရိုက်အရောင်း' : 'Live Sale',
+    'HISTORICAL_MANUAL' =>
+      localeCode == AppLocaleCode.my ? 'ယခင်စာရင်း (လက်ဖြင့်)' : 'Historical Manual',
+    'HISTORICAL_IMPORT' =>
+      localeCode == AppLocaleCode.my ? 'ယခင်စာရင်း (သွင်းယူ)' : 'Historical Import',
+    _ => humanizeEnum(sourceType),
+  };
+
+  String paymentStatusLabel(String status) => switch (status.trim().toUpperCase()) {
     'POSTED' => statusPosted,
     'REVERSED' => statusReversed,
-    _ => status.toUpperCase(),
+    _ => humanizeEnum(status),
   };
 
-  String paymentOptionLabel(String apiValue) => switch (apiValue) {
+  String paymentOptionLabel(String apiValue) => switch (apiValue.trim().toUpperCase()) {
     'CASH' => paymentCash,
     'BANK_TRANSFER' => paymentBankTransfer,
     'CARD' => paymentCard,
     'OTHER' => paymentOther,
     'CREDIT_ACCOUNT' => paymentCreditAccount,
-    _ => apiValue,
+    'LOYALTY' => localeCode == AppLocaleCode.my ? 'ဖောက်သည်အမှတ်' : 'Loyalty Points',
+    'MMQR' => 'MMQR',
+    'KPAY' => 'KBZPay (KPay)',
+    'CREDIT_NOTE' => localeCode == AppLocaleCode.my ? 'ဆိုင်ခရက်ဒစ်' : 'Shop Credit',
+    _ => humanizeEnum(apiValue),
   };
 
-  String loyaltyTxTypeLabel(String txType) => switch (txType.toUpperCase()) {
+  String loyaltyTxTypeLabel(String txType) => switch (txType.trim().toUpperCase()) {
     'EARN' => localeCode == AppLocaleCode.my ? 'ရရှိအမှတ်' : 'Earned',
     'REDEEM' => localeCode == AppLocaleCode.my ? 'အသုံးပြုအမှတ်' : 'Redeemed',
     'ADJUST' => localeCode == AppLocaleCode.my ? 'ပြင်ဆင်ချက်' : 'Adjustment',
     'EXPIRE' => localeCode == AppLocaleCode.my ? 'သက်တမ်းကုန်' : 'Expired',
-    'REVERSAL' => localeCode == AppLocaleCode.my ? 'ပယ်ဖျက်ချက်' : 'Reversal',
-    _ => txType,
+    'REVERSE' || 'REVERSAL' => localeCode == AppLocaleCode.my ? 'ပယ်ဖျက်ချက်' : 'Reversal',
+    _ => humanizeEnum(txType),
   };
 
-  String loyaltyReferenceTypeLabel(String refType) => switch (refType.toUpperCase()) {
+  String loyaltyReferenceTypeLabel(String refType) => switch (refType.trim().toUpperCase()) {
     'INVOICE' => localeCode == AppLocaleCode.my ? 'ဘောင်ချာ' : 'Invoice',
     'PAYMENT' => localeCode == AppLocaleCode.my ? 'ငွေပေးချေမှု' : 'Payment',
+    'PAYMENT_ALLOCATION' =>
+      localeCode == AppLocaleCode.my ? 'ငွေပေးချေမှု ချိတ်ဆက်ခြင်း' : 'Payment Allocation',
+    'PAYMENT_REVERSAL' =>
+      localeCode == AppLocaleCode.my ? 'ငွေပေးချေမှု ပယ်ဖျက်ခြင်း' : 'Payment Reversal',
+    'SALES_RETURN_INVOICE' =>
+      localeCode == AppLocaleCode.my ? 'ပြန်သွင်းကုန် ဘောင်ချာ' : 'Sales Return',
+    'EXPIRY_SWEEP' => localeCode == AppLocaleCode.my ? 'အမှတ်သက်တမ်းကုန်ဆုံးမှု' : 'Points Expiry',
     'MANUAL_ADJUSTMENT' =>
       localeCode == AppLocaleCode.my ? 'လက်ဖြင့်ပြင်ဆင်မှု' : 'Manual Adjustment',
     'RETURN' => localeCode == AppLocaleCode.my ? 'ပြန်သွင်းကုန်' : 'Return',
     'SYSTEM' => localeCode == AppLocaleCode.my ? 'စနစ်' : 'System',
-    _ => refType,
+    _ => humanizeEnum(refType),
   };
 
   static const AppL10n en = AppL10n._(
@@ -449,13 +486,13 @@ class AppL10n {
     portalNavInvoices: 'Invoices',
     portalNavReceipts: 'Receipts',
     portalNavLoyalty: 'Loyalty',
-    statusFinalized: 'FINALIZED',
-    statusMigrated: 'MIGRATED',
-    statusVoided: 'VOIDED',
-    statusDraft: 'DRAFT',
-    statusPosted: 'POSTED',
-    statusReversed: 'REVERSED',
-    statusLowStock: 'LOW STOCK',
+    statusFinalized: 'Finalized',
+    statusMigrated: 'Migrated',
+    statusVoided: 'Voided',
+    statusDraft: 'Draft',
+    statusPosted: 'Posted',
+    statusReversed: 'Reversed',
+    statusLowStock: 'Low Stock',
     statusActive: 'Active',
     statusInactive: 'Inactive',
     loadingOverview: 'Loading account overview...',
@@ -542,8 +579,8 @@ class AppL10n {
     serverUrlHint: 'http://192.168.100.43:4000',
     serverUrlLanHelper: 'On a physical phone over Wi-Fi, enter your computer LAN IP (e.g. http://192.168.100.43:4000).',
     serverUrlInvalidError: 'Enter a valid http:// or https:// URL with a host',
-    customUrlBadge: 'CUSTOM',
-    defaultUrlBadge: 'DEFAULT',
+    customUrlBadge: 'Custom',
+    defaultUrlBadge: 'Default',
     saveLabel: 'Save',
     resetLabel: 'Reset',
     testConnectionLabel: 'Test Connection',

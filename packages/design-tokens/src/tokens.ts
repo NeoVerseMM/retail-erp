@@ -812,13 +812,221 @@ export const radiusTokenCatalog: readonly RadiusTokenSpec[] = [
   },
 ] as const;
 
-/** Shared calm UI transition timings and easing curve. */
+export interface MotionDurationTokenSpec {
+  readonly id: "instant" | "micro" | "fast" | "feedback" | "normal" | "moderate" | "page";
+  readonly name: string;
+  readonly ms: number;
+  readonly cssVar: string;
+  readonly dartConst: string;
+  readonly intendedUse: string;
+}
+
+export interface MotionEasingTokenSpec {
+  readonly id: "standard" | "enter" | "exit" | "linear";
+  readonly name: string;
+  readonly cssValue: string;
+  readonly cssVar: string;
+  readonly dartConst: string;
+  readonly cubicBezier: readonly [number, number, number, number] | null;
+  readonly intendedUse: string;
+}
+
+export interface MotionDistanceTokenSpec {
+  readonly id: "micro" | "sm" | "md";
+  readonly name: string;
+  readonly px: number;
+  readonly cssVar: string;
+  readonly dartConst: string;
+  readonly intendedUse: string;
+}
+
+/**
+ * Shared Liquid Mist calm motion scale across Web CSS and Flutter Dart.
+ * Consolidated to 7 durations, 4 non-redundant easing curves (Emphasized
+ * folds into Standard to avoid duplicate identical curves), 3 micro-to-medium
+ * travel distances, and subtle press/entrance scales.
+ */
 export const motion = {
-  fastMs: 120,
-  normalMs: 160,
-  slowMs: 220,
+  instantMs: 0,
+  microMs: 120,
+  fastMs: 160,
+  feedbackMs: 180,
+  normalMs: 200,
+  moderateMs: 240,
+  pageMs: 260,
+  /** Compatibility alias for `moderateMs` (`240ms`). */
+  slowMs: 240,
   easingStandard: "cubic-bezier(0.2, 0, 0, 1)",
+  easingEnter: "cubic-bezier(0, 0, 0.2, 1)",
+  easingExit: "cubic-bezier(0.4, 0, 1, 1)",
+  easingLinear: "linear",
+  durations: {
+    instant: 0,
+    micro: 120,
+    fast: 160,
+    feedback: 180,
+    normal: 200,
+    moderate: 240,
+    page: 260,
+  },
+  easings: {
+    standard: {
+      css: "cubic-bezier(0.2, 0, 0, 1)",
+      cubic: [0.2, 0, 0, 1] as const,
+    },
+    enter: {
+      css: "cubic-bezier(0, 0, 0.2, 1)",
+      cubic: [0, 0, 0.2, 1] as const,
+    },
+    exit: {
+      css: "cubic-bezier(0.4, 0, 1, 1)",
+      cubic: [0.4, 0, 1, 1] as const,
+    },
+    linear: {
+      css: "linear",
+      cubic: null,
+    },
+  },
+  distances: {
+    microPx: 2,
+    smPx: 4,
+    mdPx: 8,
+  },
+  scales: {
+    press: 0.985,
+    subtleEnter: 0.98,
+  },
 } as const;
+
+/** Ordered catalog of canonical Liquid Mist motion duration tokens for docs & Explorer UI. */
+export const motionDurationCatalog: readonly MotionDurationTokenSpec[] = [
+  {
+    id: "instant",
+    name: "Instant",
+    ms: motion.instantMs,
+    cssVar: "--motion-instant",
+    dartConst: "AppMotion.instant",
+    intendedUse: "Reduced motion and immediate state updates",
+  },
+  {
+    id: "micro",
+    name: "Micro",
+    ms: motion.microMs,
+    cssVar: "--motion-micro",
+    dartConst: "AppMotion.micro",
+    intendedUse: "Press and focus micro-feedback on buttons, tiles, and compact triggers",
+  },
+  {
+    id: "fast",
+    name: "Fast",
+    ms: motion.fastMs,
+    cssVar: "--motion-fast",
+    dartConst: "AppMotion.fast",
+    intendedUse: "Hover states, control toggles, switches, tabs, chips, and fast exits",
+  },
+  {
+    id: "feedback",
+    name: "Feedback",
+    ms: motion.feedbackMs,
+    cssVar: "--motion-feedback",
+    dartConst: "AppMotion.feedback",
+    intendedUse: "StatusBadge tone changes, toasts, and concise success/error feedback",
+  },
+  {
+    id: "normal",
+    name: "Normal",
+    ms: motion.normalMs,
+    cssVar: "--motion-normal",
+    dartConst: "AppMotion.normal",
+    intendedUse: "Standard component transitions, ModalDialog entrances, and backdrop fades",
+  },
+  {
+    id: "moderate",
+    name: "Moderate",
+    ms: motion.moderateMs,
+    cssVar: "--motion-moderate",
+    dartConst: "AppMotion.moderate",
+    intendedUse: "Popovers, dropdown menus, bottom sheets, and content panel transitions",
+  },
+  {
+    id: "page",
+    name: "Page",
+    ms: motion.pageMs,
+    cssVar: "--motion-page",
+    dartConst: "AppMotion.page",
+    intendedUse: "Subtle route crossfade and directional page orientation transitions",
+  },
+] as const;
+
+/** Ordered catalog of consolidated Liquid Mist easing curves for docs & Explorer UI. */
+export const motionEasingCatalog: readonly MotionEasingTokenSpec[] = [
+  {
+    id: "standard",
+    name: "Standard",
+    cssValue: motion.easingStandard,
+    cssVar: "--ease-standard",
+    dartConst: "AppMotion.curveStandard",
+    cubicBezier: motion.easings.standard.cubic,
+    intendedUse:
+      "Primary curve for in-place state changes, controls, switches, tabs, and emphasized settles",
+  },
+  {
+    id: "enter",
+    name: "Enter (Standard Out)",
+    cssValue: motion.easingEnter,
+    cssVar: "--ease-enter",
+    dartConst: "AppMotion.curveEnter",
+    cubicBezier: motion.easings.enter.cubic,
+    intendedUse:
+      "Deceleration curve so entering dialogs, popovers, toasts, and pages settle calmly",
+  },
+  {
+    id: "exit",
+    name: "Exit (Standard In)",
+    cssValue: motion.easingExit,
+    cssVar: "--ease-exit",
+    dartConst: "AppMotion.curveExit",
+    cubicBezier: motion.easings.exit.cubic,
+    intendedUse: "Acceleration curve so dismissing overlays and menus leave cleanly without linger",
+  },
+  {
+    id: "linear",
+    name: "Linear",
+    cssValue: motion.easingLinear,
+    cssVar: "--ease-linear",
+    dartConst: "AppMotion.curveLinear",
+    cubicBezier: null,
+    intendedUse: "Continuous determinate progress indicators and opacity-only sweeps",
+  },
+] as const;
+
+/** Ordered catalog of canonical Liquid Mist motion travel distances for docs & Explorer UI. */
+export const motionDistanceCatalog: readonly MotionDistanceTokenSpec[] = [
+  {
+    id: "micro",
+    name: "Micro Travel",
+    px: motion.distances.microPx,
+    cssVar: "--motion-distance-micro",
+    dartConst: "AppMotion.distanceMicro",
+    intendedUse: "Directional chevron cues and micro indicator nudges (1–2px)",
+  },
+  {
+    id: "sm",
+    name: "Small Travel",
+    px: motion.distances.smPx,
+    cssVar: "--motion-distance-sm",
+    dartConst: "AppMotion.distanceSm",
+    intendedUse: "Dropdown popovers, menus, and subtle page entry orientation (4px)",
+  },
+  {
+    id: "md",
+    name: "Medium Travel",
+    px: motion.distances.mdPx,
+    cssVar: "--motion-distance-md",
+    dartConst: "AppMotion.distanceMd",
+    intendedUse: "Dialogs, toast notifications, and bottom sheet settle distance (8px)",
+  },
+] as const;
 
 /** Accessible pointer/touch hit target floors for desktop, coarse web, and mobile. */
 export const touchTargets = {

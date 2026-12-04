@@ -141,7 +141,7 @@ export function DashboardDonutChart({
                   strokeDasharray={`${seg.arcLength} ${CIRCUMFERENCE}`}
                   strokeDashoffset={seg.dashOffset}
                   strokeLinecap="butt"
-                  className={`transition-opacity duration-150 motion-reduce:transition-none ${
+                  className={`transition-opacity duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
                     href ? "cursor-pointer" : ""
                   }`}
                   style={{ opacity: dimmed ? 0.35 : 1 }}

@@ -127,7 +127,7 @@ class PortalInvoicesScreen extends ConsumerWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      '${l10n.issuedLabel} ${DateFormatter.formatDate(invoice.issuedAt)} • ${invoice.sourceType}',
+                                      '${l10n.issuedLabel} ${DateFormatter.formatDate(invoice.issuedAt)} • ${l10n.invoiceSourceTypeLabel(invoice.sourceType)}',
                                       style: AppTypography.caption(
                                         colors.textSecondary,
                                         myanmar: isMyanmar,
@@ -236,7 +236,10 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
                                 myanmar: isMyanmar,
                               ),
                             ),
-                            trailing: AppStatusBadge.invoiceStatus(detail.status),
+                            trailing: AppStatusBadge.invoiceStatus(
+                              detail.status,
+                              size: AppStatusBadgeSize.md,
+                            ),
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           AppMoneyText(
@@ -381,7 +384,7 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
                               if (i > 0) const Divider(height: 14),
                               AppKeyValueRow(
                                 label:
-                                    '${detail.allocations[i].paymentNumber} (${detail.allocations[i].paymentMethod}) • ${DateFormatter.formatDate(detail.allocations[i].paidAt)}',
+                                    '${detail.allocations[i].paymentNumber} (${l10n.paymentOptionLabel(detail.allocations[i].paymentMethod)}) • ${DateFormatter.formatDate(detail.allocations[i].paidAt)}',
                                 value: MoneyFormatter.formatMoney(
                                   detail.allocations[i].allocatedAmount,
                                   scale: scale,

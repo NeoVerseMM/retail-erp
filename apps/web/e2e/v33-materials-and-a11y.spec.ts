@@ -110,23 +110,39 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Liquid Mist Materials, Fallbacks
       await expect(page.getByTestId("pos-cart-sheet")).toBeHidden();
     }
 
-    // Even with an open SlideOverDrawer on /admin/inventory, active blurs stay >= 1 and <= 2
+    // Full-page /admin/inventory/adjustments/new and lightweight ModalDialog on /admin/inventory keep active blurs >= 1 and <= 2
     await page.setViewportSize({ width: 1440, height: 900 });
     await navigateAdminRoute(page, "/admin/inventory");
     await page.getByTestId("inventory-adjust-stock-button").click();
+    await page.waitForURL("**/admin/inventory/adjustments/new*");
+    await expect(page.getByTestId("inventory-adjust-form-page")).toBeVisible();
+    const adjustPageBlurAudit = await auditBackdropBlurs(page);
+    expect(adjustPageBlurAudit.count).toBeGreaterThanOrEqual(1);
+    expect(
+      adjustPageBlurAudit.count,
+      `Active blur count exceeded 2 on /admin/inventory/adjustments/new: ${JSON.stringify(adjustPageBlurAudit.regions)}`,
+    ).toBeLessThanOrEqual(2);
+    expect(adjustPageBlurAudit.maxBlurPx).toBeGreaterThan(0);
+    expect(adjustPageBlurAudit.maxBlurPx).toBeLessThanOrEqual(16);
+    await page.getByTestId("page-header-back-link").click();
+    await page.waitForURL(/\/admin\/inventory(?:\?.*)?$/);
+
+    const firstInvBalanceRow = page.locator("tbody tr.erp-row-clickable").first();
+    await expect(firstInvBalanceRow).toBeVisible({ timeout: 15_000 });
+    await firstInvBalanceRow.click();
     try {
-      await waitForSettledOverlay(page.getByTestId("inventory-adjust-drawer"));
-      const drawerBlurAudit = await auditBackdropBlurs(page);
-      expect(drawerBlurAudit.count).toBeGreaterThanOrEqual(1);
+      await waitForSettledOverlay(page.getByTestId("inventory-balance-detail-drawer"));
+      const modalBlurAudit = await auditBackdropBlurs(page);
+      expect(modalBlurAudit.count).toBeGreaterThanOrEqual(1);
       expect(
-        drawerBlurAudit.count,
-        `Active blur count exceeded 2 with SlideOverDrawer open: ${JSON.stringify(drawerBlurAudit.regions)}`,
+        modalBlurAudit.count,
+        `Active blur count exceeded 2 with inventory balance ModalDialog open: ${JSON.stringify(modalBlurAudit.regions)}`,
       ).toBeLessThanOrEqual(2);
-      expect(drawerBlurAudit.maxBlurPx).toBeGreaterThan(0);
-      expect(drawerBlurAudit.maxBlurPx).toBeLessThanOrEqual(16);
+      expect(modalBlurAudit.maxBlurPx).toBeGreaterThan(0);
+      expect(modalBlurAudit.maxBlurPx).toBeLessThanOrEqual(16);
     } finally {
       await page.keyboard.press("Escape").catch(() => undefined);
-      await expect(page.getByTestId("inventory-adjust-drawer")).toBeHidden();
+      await expect(page.getByTestId("inventory-balance-detail-drawer")).toBeHidden();
     }
 
     // With CommandPalette open on /admin, dialog::backdrop + dialog.erp-mist-overlay stay <= 2
@@ -176,8 +192,8 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Liquid Mist Materials, Fallbacks
       }
     }
 
-    // Stacked SlideOverDrawer + ModalDialog on /admin/cash (cash-session-detail-drawer -> cash-session-close-dialog)
-    // must keep active blur regions >= 1 and <= 2 (maxBlurPx <= 16) after >= 300ms settle.
+    // Full-page /admin/cash/sessions/[id] + ModalDialog (cash-session-close-dialog)
+    // eliminates drawer-under-modal stacking and keeps active blur regions >= 1 and <= 2 (maxBlurPx <= 16).
     const ensuredCashSession = await ensureOpenCashDrawerForTodayApi(
       apiRequest,
       V33_ACCOUNTS.readonlyManager,
@@ -188,12 +204,12 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Liquid Mist Materials, Fallbacks
     if (await openStatusChip.isVisible().catch(() => false)) {
       await openStatusChip.click();
     }
-    const inspectSessionBtn = page.getByTestId(`inspect-session-${ensuredCashSession.sessionId}`);
-    await expect(inspectSessionBtn).toBeVisible({ timeout: 15_000 });
-    await inspectSessionBtn.click();
+    const inspectSessionLink = page.getByTestId(`inspect-session-${ensuredCashSession.sessionId}`);
+    await expect(inspectSessionLink).toBeVisible({ timeout: 15_000 });
+    await inspectSessionLink.click();
+    await page.waitForURL(`**/admin/cash/sessions/${ensuredCashSession.sessionId}*`);
+    await expect(page.getByTestId("cash-session-detail-page")).toBeVisible({ timeout: 15_000 });
     try {
-      const cashDetailDrawer = page.getByTestId("cash-session-detail-drawer");
-      await waitForSettledOverlay(cashDetailDrawer);
       const closeTrigger = page.getByTestId("session-detail-close-trigger");
       await expect(closeTrigger).toBeVisible({ timeout: 15_000 });
       await closeTrigger.click();
@@ -204,16 +220,16 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Liquid Mist Materials, Fallbacks
       const openModalCount = await page.evaluate(
         () => document.querySelectorAll("dialog:modal[open]").length,
       );
-      expect(openModalCount).toBe(2);
+      expect(openModalCount).toBe(1);
 
-      const stackedCashBlurAudit = await auditBackdropBlurs(page);
-      expect(stackedCashBlurAudit.count).toBeGreaterThanOrEqual(1);
+      const cashModalBlurAudit = await auditBackdropBlurs(page);
+      expect(cashModalBlurAudit.count).toBeGreaterThanOrEqual(1);
       expect(
-        stackedCashBlurAudit.count,
-        `Active blur count exceeded 2 with stacked SlideOverDrawer + ModalDialog: ${JSON.stringify(stackedCashBlurAudit.regions)}`,
+        cashModalBlurAudit.count,
+        `Active blur count exceeded 2 with cash-session-close-dialog open: ${JSON.stringify(cashModalBlurAudit.regions)}`,
       ).toBeLessThanOrEqual(2);
-      expect(stackedCashBlurAudit.maxBlurPx).toBeGreaterThan(0);
-      expect(stackedCashBlurAudit.maxBlurPx).toBeLessThanOrEqual(16);
+      expect(cashModalBlurAudit.maxBlurPx).toBeGreaterThan(0);
+      expect(cashModalBlurAudit.maxBlurPx).toBeLessThanOrEqual(16);
     } finally {
       const closeDialog = page.locator('dialog[open][data-testid="cash-session-close-dialog"]');
       if (await closeDialog.isVisible().catch(() => false)) {
@@ -225,21 +241,16 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Liquid Mist Materials, Fallbacks
         }
         await expect(closeDialog).toBeHidden();
       }
-      const detailDrawer = page.getByTestId("cash-session-detail-drawer");
-      if (await detailDrawer.isVisible().catch(() => false)) {
-        await detailDrawer.locator("footer button").first().click();
-        await expect(detailDrawer).toBeHidden();
-      }
     }
 
-    // Pressing Control+k / Meta+k while SlideOverDrawer (ds-preview-drawer) is open must NOT open
+    // Pressing Control+k / Meta+k while ModalDialog (ds-preview-confirm-dialog) is open must NOT open
     // command-palette-dialog and must keep active blurs <= 2; when no modal is open, Control+k toggles it.
     await navigateAdminRoute(page, "/admin/design-system");
     await page.getByTestId("ds-tab-components").click();
-    await page.getByTestId("ds-open-drawer-btn").click();
+    await page.getByTestId("ds-open-confirm-dialog-btn").click();
     try {
-      const previewDrawer = page.getByTestId("ds-preview-drawer");
-      await waitForSettledOverlay(previewDrawer);
+      const confirmDialog = page.getByTestId("ds-preview-confirm-dialog");
+      await waitForSettledOverlay(confirmDialog);
 
       await page.keyboard.press("Control+k");
       await page.waitForTimeout(320);
@@ -249,13 +260,13 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Liquid Mist Materials, Fallbacks
       await page.waitForTimeout(320);
       await expect(page.getByTestId("command-palette-dialog")).toBeHidden();
 
-      const drawerCmdKBlurAudit = await auditBackdropBlurs(page);
-      expect(drawerCmdKBlurAudit.count).toBeGreaterThanOrEqual(1);
+      const modalCmdKBlurAudit = await auditBackdropBlurs(page);
+      expect(modalCmdKBlurAudit.count).toBeGreaterThanOrEqual(1);
       expect(
-        drawerCmdKBlurAudit.count,
-        `Active blur count exceeded 2 after Cmd/Ctrl+K over SlideOverDrawer: ${JSON.stringify(drawerCmdKBlurAudit.regions)}`,
+        modalCmdKBlurAudit.count,
+        `Active blur count exceeded 2 after Cmd/Ctrl+K over ModalDialog: ${JSON.stringify(modalCmdKBlurAudit.regions)}`,
       ).toBeLessThanOrEqual(2);
-      expect(drawerCmdKBlurAudit.maxBlurPx).toBeLessThanOrEqual(16);
+      expect(modalCmdKBlurAudit.maxBlurPx).toBeLessThanOrEqual(16);
     } finally {
       if (
         await page
@@ -267,12 +278,12 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Liquid Mist Materials, Fallbacks
       }
       if (
         await page
-          .getByTestId("ds-preview-drawer")
+          .getByTestId("ds-preview-confirm-dialog")
           .isVisible()
           .catch(() => false)
       ) {
         await page.keyboard.press("Escape").catch(() => undefined);
-        await expect(page.getByTestId("ds-preview-drawer")).toBeHidden();
+        await expect(page.getByTestId("ds-preview-confirm-dialog")).toBeHidden();
       }
     }
 
@@ -442,14 +453,14 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Liquid Mist Materials, Fallbacks
     expect(focusStyle.focused).toBe(true);
     expect(focusStyle.hasIndicator).toBe(true);
 
-    // Verify Escape closes SlideOverDrawer on Components tab
+    // Verify Escape closes confirmation ModalDialog on Components tab
     await page.getByTestId("ds-tab-components").click();
-    await page.getByTestId("ds-open-drawer-btn").click();
+    await page.getByTestId("ds-open-confirm-dialog-btn").click();
     try {
-      await expect(page.getByTestId("ds-preview-drawer")).toBeVisible();
+      await expect(page.getByTestId("ds-preview-confirm-dialog")).toBeVisible();
     } finally {
       await page.keyboard.press("Escape").catch(() => undefined);
-      await expect(page.getByTestId("ds-preview-drawer")).toBeHidden();
+      await expect(page.getByTestId("ds-preview-confirm-dialog")).toBeHidden();
     }
 
     // Verify Escape on PosCartSheet at 390x844 restores focus to pos-mobile-checkout-pill

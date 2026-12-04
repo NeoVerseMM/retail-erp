@@ -582,7 +582,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
           />
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-4">
             <div
-              className={`relative h-28 w-4/5 max-w-xs rounded-[var(--radius-sm)] border-2 shadow-[0_0_0_9999px_rgba(0,0,0,0.38)] transition-all duration-[var(--motion-fast)] motion-reduce:transition-none ${guideBorderClass}`}
+              className={`relative h-28 w-4/5 max-w-xs rounded-[var(--radius-sm)] border-2 shadow-[0_0_0_9999px_rgba(0,0,0,0.38)] transition-[border-color,background-color,transform] duration-[var(--motion-feedback)] ease-[var(--ease-standard)] motion-reduce:transition-none ${guideBorderClass}`}
             >
               <div className="absolute inset-x-2 top-1/2 h-0.5 -translate-y-1/2 bg-[var(--status-success-fg)] opacity-85 shadow-[0_0_8px_var(--status-success-fg)]" />
             </div>

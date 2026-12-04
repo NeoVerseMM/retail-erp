@@ -147,7 +147,7 @@ export function TopMenuBar({
         <Link
           href="/admin"
           title={tenantName}
-          className="erp-type-navigation-label mr-1.5 flex max-w-44 min-w-0 items-center gap-1.5 rounded-[var(--radius-control-web)] px-1.5 py-0.5 font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-muted)]"
+          className="erp-type-navigation-label mr-1.5 flex max-w-44 min-w-0 items-center gap-1.5 rounded-[var(--radius-control-web)] px-1.5 py-0.5 font-semibold text-[var(--text-primary)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
         >
           <ShopBrandMark name={tenantName} logoUrl={tenantLogoUrl} size="sm" />
           <span className="truncate">{tenantName}</span>
@@ -160,7 +160,7 @@ export function TopMenuBar({
               key={mod.key}
               href={mod.href}
               aria-current={active ? "page" : undefined}
-              className={`erp-type-navigation-label inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-colors ${
+              className={`erp-type-navigation-label inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
                 active
                   ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                   : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -213,7 +213,7 @@ export function TopMenuBar({
                   }
                   pinnedRef.current = pinnedRef.current === group.domain ? null : group.domain;
                 }}
-                className={`erp-type-navigation-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-colors ${
+                className={`erp-type-navigation-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
                   containsActive
                     ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                     : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -252,7 +252,7 @@ export function TopMenuBar({
                             // Ignore if already closed.
                           }
                         }}
-                        className={`erp-type-body flex items-center gap-2 rounded-[var(--radius-control-web)] px-2.5 py-1.5 font-medium transition-colors ${
+                        className={`erp-type-body flex items-center gap-2 rounded-[var(--radius-control-web)] px-2.5 py-1.5 font-medium transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
                           active
                             ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
                             : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"

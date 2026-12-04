@@ -44,7 +44,7 @@ test("Milestone 4 Staff Admin ERP workflow: Loyalty Rules, CSV Import & Historic
   await page.getByRole("button", { name: "Commit Import Batch" }).click();
   await expect(page.getByText(/Committed batch .* 1 record\(s\) imported/).first()).toBeVisible();
   await expect(page.locator("tr", { hasText: `customers-${uniqueSuffix}.csv` })).toContainText(
-    "COMMITTED",
+    "Committed",
   );
 
   // 3. Switch to Historical Paper Invoice Migration tab & upload verified receipt attachment
@@ -80,7 +80,9 @@ test("Milestone 4 Staff Admin ERP workflow: Loyalty Rules, CSV Import & Historic
   await page.getByRole("button", { name: "Migrate Historical Invoice" }).click();
   await expect(
     page
-      .getByText(new RegExp(`Migrated paper invoice ${paperInvoiceNo}.*status: MIGRATED`))
+      .getByText(
+        new RegExp(`Migrated paper invoice ${paperInvoiceNo}.*status: Historical Migrated`),
+      )
       .first(),
   ).toBeVisible();
 
@@ -97,7 +99,7 @@ test("Milestone 4 Staff Admin ERP workflow: Loyalty Rules, CSV Import & Historic
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Create Rule" }).click();
-  await expect(page.getByText(/Created EARN_ON_PAID rule/).first()).toBeVisible();
+  await expect(page.getByText(/Created Earn on Paid rule/).first()).toBeVisible();
 
   const loyaltyCustSelect = page.locator("#loyalty-customer");
   await expect(

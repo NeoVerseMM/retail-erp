@@ -35,6 +35,14 @@ export const ALLOWED_DUPLICATE_EN_VALUES = new Set<string>([
   "Suppliers & Purchases",
   "Sales & Profit Reports",
   "Design System",
+  // Structural `status.*` dynamic-lookup-group overlaps (localizeStatus)
+  "Archived",
+  "Blind Count",
+  "Customers",
+  "Opening Stock",
+  "Pending",
+  "Products",
+  "Settled",
 ]);
 
 function extractPlaceholders(value: string): string[] {
@@ -338,6 +346,15 @@ describe("ERP flat i18n messages, parity, and helpers", () => {
     expect(localizeStatus("PURCHASE_IN", "EN")).toBe("Purchase In");
     expect(localizeStatus("HISTORICAL_INVOICE", "EN")).toBe("Historical Invoice");
     expect(localizeStatus("SUPPLIER_INVOICE", "EN")).toBe("Supplier Invoice");
+    expect(localizeStatus("PENDING", "EN")).toBe("Pending");
+    expect(localizeStatus("ARCHIVED", "MY")).toBe("သိမ်းဆည်းပြီး");
+    expect(localizeStatus("LIVE_SALE", "EN")).toBe("Live Sale");
+    expect(localizeStatus("HISTORICAL_MANUAL", "EN")).toBe("Historical Manual");
+    expect(localizeStatus("HISTORICAL_IMPORT", "EN")).toBe("Historical Import");
+    expect(localizeStatus("EARN", "EN")).toBe("Earned");
+    expect(localizeStatus("REDEEM", "MY")).toBe("အသုံးပြုအမှတ်");
+    expect(localizeStatus("REVERSE", "EN")).toBe("Reversal");
+    expect(localizeStatus("PAYMENT_ALLOCATION", "EN")).toBe("Payment Allocation");
     expect(localizeStatus("UNKNOWN_CODE", "MY")).toBe("UNKNOWN_CODE");
     expect(localizeStatus("toString", "EN")).toBe("toString");
   });

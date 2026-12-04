@@ -18,16 +18,28 @@ export {
   DetailSummaryGrid,
   isInteractiveRowTarget,
   RowChevronCell,
+  type RowChevronCellProps,
 } from "./detail-drawer-primitives";
 export { EmptyState } from "./empty-state";
 export { FilterToolbar } from "./filter-toolbar";
 export { MetricStrip, type MetricStripItem, type MetricStripTone } from "./metric-strip";
-export { PageHeader } from "./page-header";
+export { PageHeader, type PageBreadcrumbItem, type PageHeaderProps } from "./page-header";
 export {
   buildQuantityDisplayModel,
   QuantityDisplay,
   type QuantityDisplayModel,
   type QuantityDisplayProps,
 } from "./quantity-display";
-export { StatusBadge, type StatusTone } from "./status-badge";
+export {
+  STATUS_REGISTRY,
+  StatusBadge,
+  formatStatusFallbackLabel,
+  resolveStatusBadge,
+  type ResolvedStatusBadge,
+  type StatusBadgeProps,
+  type StatusBadgeSize,
+  type StatusIconKind,
+  type StatusRegistryEntry,
+  type StatusTone,
+} from "./status-badge";
 export { TableSkeleton } from "./table-skeleton";

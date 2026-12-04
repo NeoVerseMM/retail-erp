@@ -84,7 +84,29 @@ Operational cards, financial tables, POS product cards, inputs, and `SlideOverDr
 - **Web Blur Tiers**: `--mist-blur-scrim: 4px`, `--mist-blur-floating: 10px`, `--mist-blur-chrome: 12px`, `--mist-blur-overlay: 16px` (hard cap `<= 16px`). Always declare `-webkit-backdrop-filter` before unprefixed `backdrop-filter` and place all `@media (prefers-reduced-transparency: reduce)`, `@media (prefers-contrast: more)`, `@media (forced-colors: active)`, and `@media print` opaque overrides after `@supports (backdrop-filter: blur(1px))`.
 - **Flutter Blur Sigmas**: `mistBlurFloatingSigma = 10`, `mistBlurChromeSigma = 10`, `mistBlurOverlaySigma = 12` (cap `<= 14`).
 - **Active Blur Cap**: Maximum `2` simultaneous active blur regions per viewport (`materials.maxActiveBlurRegions = 2`), enforced even across stacked `dialog:modal[open]` + `[popover="auto"]` + `.erp-toast-card` layers. Never animate `backdrop-filter`.
-- **Motion**: `--motion-fast: 120ms`, `--motion-normal: 160ms`, `--motion-slow: 220ms`, `--ease-standard: cubic-bezier(0.2, 0, 0, 1)`.
+
+### 4.1 Motion Tokens (`motion`, `motionDurationCatalog`, `motionEasingCatalog`, `motionDistanceCatalog`)
+
+Full specification and usage guardrails live in [`MOTION.md`](./MOTION.md). All durations collapse to `0ms`, distances to `0px`, and scales to `1` under `prefers-reduced-motion: reduce`, Web `[data-reduced-motion="true"]`, and Flutter `MediaQuery.disableAnimationsOf(context)`.
+
+| Category | Token         | Value                        | Web CSS Variable          | Flutter `AppMotion` / `GeneratedDesignTokens`       |
+| :------- | :------------ | :--------------------------- | :------------------------ | :-------------------------------------------------- |
+| Duration | `instant`     | `0ms`                        | `--motion-instant`        | `AppMotion.instant` / `motionInstantMs`             |
+| Duration | `micro`       | `120ms`                      | `--motion-micro`          | `AppMotion.micro` / `motionMicroMs`                 |
+| Duration | `fast`        | `160ms`                      | `--motion-fast`           | `AppMotion.fast` / `motionFastMs`                   |
+| Duration | `feedback`    | `180ms`                      | `--motion-feedback`       | `AppMotion.feedback` / `motionFeedbackMs`           |
+| Duration | `normal`      | `200ms`                      | `--motion-normal`         | `AppMotion.normal` / `motionNormalMs`               |
+| Duration | `moderate`    | `240ms` (`slow` alias)       | `--motion-moderate`       | `AppMotion.moderate` / `motionModerateMs`           |
+| Duration | `page`        | `260ms`                      | `--motion-page`           | `AppMotion.page` / `motionPageMs`                   |
+| Easing   | `standard`    | `cubic-bezier(0.2, 0, 0, 1)` | `--ease-standard`         | `AppMotion.curveStandard` (`motionEasingStandard*`) |
+| Easing   | `enter`       | `cubic-bezier(0, 0, 0.2, 1)` | `--ease-enter`            | `AppMotion.curveEnter` (`motionEasingEnter*`)       |
+| Easing   | `exit`        | `cubic-bezier(0.4, 0, 1, 1)` | `--ease-exit`             | `AppMotion.curveExit` (`motionEasingExit*`)         |
+| Easing   | `linear`      | `linear`                     | `--ease-linear`           | `AppMotion.curveLinear` (`Curves.linear`)           |
+| Distance | `micro`       | `2px`                        | `--motion-distance-micro` | `AppMotion.distanceMicro` (`motionDistanceMicroPx`) |
+| Distance | `sm`          | `4px`                        | `--motion-distance-sm`    | `AppMotion.distanceSm` (`motionDistanceSmPx`)       |
+| Distance | `md`          | `8px`                        | `--motion-distance-md`    | `AppMotion.distanceMd` (`motionDistanceMdPx`)       |
+| Scale    | `press`       | `0.985`                      | `--motion-scale-press`    | `AppMotion.scalePress` (`motionScalePress`)         |
+| Scale    | `subtleEnter` | `0.98`                       | `--motion-scale-enter`    | `AppMotion.scaleEnter` (`motionScaleSubtleEnter`)   |
 
 ---
 

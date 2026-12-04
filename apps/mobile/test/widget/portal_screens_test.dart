@@ -391,4 +391,174 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'Customer Portal screens render localized Title Case badges and zero raw enum leaks across Invoices, Receipts, and Loyalty',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final authRepo = MockAuthRepository();
+      final portalRepo = MockPortalRepository();
+      stubPortal(authRepo, portalRepo);
+
+      when(() => portalRepo.getInvoiceDetail('inv-1')).thenAnswer(
+        (_) async => const PortalInvoiceDetail(
+          id: 'inv-1',
+          invoiceNumber: 'INV-2026-0001',
+          sourceType: 'LIVE_SALE',
+          status: 'FINALIZED',
+          issuedAt: '2026-11-20T10:00:00.000Z',
+          subtotal: '125000.0000',
+          discountTotal: '0.0000',
+          taxTotal: '0.0000',
+          grandTotal: '125000.0000',
+          paidTotal: '75000.0000',
+          creditedTotal: '0.0000',
+          returnedTotal: '0.0000',
+          outstandingAmount: '50000.0000',
+          items: [
+            PortalInvoiceItem(
+              id: 'item-1',
+              descriptionSnapshot: 'LED Panel 24W',
+              quantity: '5.0000',
+              unitPrice: '25000.0000',
+              discountAmount: '0.0000',
+              taxRate: '0.00',
+              taxAmount: '0.0000',
+              lineTotal: '125000.0000',
+            ),
+          ],
+          allocations: [
+            PortalInvoiceAllocation(
+              id: 'alloc-1',
+              paymentId: 'pay-1',
+              paymentNumber: 'PAY-2026-0001',
+              paymentMethod: 'BANK_TRANSFER',
+              allocatedAmount: '50000.0000',
+              paidAt: '2026-11-20T11:00:00.000Z',
+            ),
+            PortalInvoiceAllocation(
+              id: 'alloc-2',
+              paymentId: 'pay-2',
+              paymentNumber: 'PAY-2026-0002',
+              paymentMethod: 'LOYALTY',
+              allocatedAmount: '25000.0000',
+              paidAt: '2026-11-20T12:00:00.000Z',
+            ),
+          ],
+        ),
+      );
+      when(
+        () => portalRepo.listReceipts(
+          page: any(named: 'page'),
+          limit: any(named: 'limit'),
+        ),
+      ).thenAnswer(
+        (_) async => const [
+          PortalReceiptSummary(
+            id: 'rcp-1',
+            paymentId: 'pay-1',
+            receiptNumber: 'RCP-2026-0001',
+            paymentNumber: 'PAY-2026-0001',
+            paymentMethod: 'LOYALTY',
+            paymentStatus: 'POSTED',
+            amount: '25000.0000',
+            issuedAt: '2026-11-19T09:00:00.000Z',
+          ),
+          PortalReceiptSummary(
+            id: 'rcp-2',
+            paymentId: 'pay-2',
+            receiptNumber: 'RCP-2026-0002',
+            paymentNumber: 'PAY-2026-0002',
+            paymentMethod: 'CREDIT_NOTE',
+            paymentStatus: 'REVERSED',
+            amount: '10000.0000',
+            issuedAt: '2026-11-19T10:00:00.000Z',
+          ),
+        ],
+      );
+      when(
+        () => portalRepo.getLoyalty(
+          page: any(named: 'page'),
+          limit: any(named: 'limit'),
+        ),
+      ).thenAnswer(
+        (_) async => const PortalLoyaltySummary(
+          currentBalance: '290.0000',
+          lifetimeEarned: '500.0000',
+          lifetimeRedeemed: '210.0000',
+          totalItems: 2,
+          transactions: [
+            PortalLoyaltyTransaction(
+              id: 'ltx-1',
+              txType: 'REVERSE',
+              pointsDelta: '-50.0000',
+              balanceAfter: '290.0000',
+              referenceType: 'PAYMENT_ALLOCATION',
+              createdAt: '2026-11-20T12:00:00.000Z',
+            ),
+            PortalLoyaltyTransaction(
+              id: 'ltx-2',
+              txType: 'EXPIRE',
+              pointsDelta: '-10.0000',
+              balanceAfter: '340.0000',
+              referenceType: 'EXPIRY_SWEEP',
+              createdAt: '2026-11-18T10:00:00.000Z',
+            ),
+          ],
+        ),
+      );
+
+      await tester.pumpWidget(buildApp(authRepo, portalRepo));
+      await tester.pumpAndSettle();
+
+      // Overview: Title Case badge, never ALL-CAPS.
+      expect(find.text('Finalized'), findsOneWidget);
+      expect(find.text('FINALIZED'), findsNothing);
+
+      // Invoices list: localized sourceType (Live Sale), never raw LIVE_SALE.
+      await tester.tap(find.text('Invoices').last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Live Sale'), findsOneWidget);
+      expect(find.textContaining('LIVE_SALE'), findsNothing);
+      expect(find.text('FINALIZED'), findsNothing);
+
+      // Invoice detail: payment history localizes BANK_TRANSFER and LOYALTY.
+      await tester.tap(find.text('INV-2026-0001').first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('KBZPay / WavePay / Bank'), findsOneWidget);
+      expect(find.textContaining('Loyalty Points'), findsOneWidget);
+      expect(find.textContaining('BANK_TRANSFER'), findsNothing);
+      expect(find.textContaining('LOYALTY'), findsNothing);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Receipts list: localized LOYALTY & CREDIT_NOTE + dedicated icons + Title Case status.
+      await tester.tap(find.text('Receipts').last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Loyalty Points'), findsOneWidget);
+      expect(find.textContaining('Shop Credit'), findsOneWidget);
+      expect(find.text('Posted'), findsOneWidget);
+      expect(find.text('Reversed'), findsOneWidget);
+      expect(find.byIcon(Icons.stars_outlined), findsWidgets);
+      expect(find.byIcon(Icons.account_balance_wallet_outlined), findsOneWidget);
+      expect(find.text('POSTED'), findsNothing);
+      expect(find.text('REVERSED'), findsNothing);
+      expect(find.textContaining('CREDIT_NOTE'), findsNothing);
+
+      // Loyalty tab: Prisma REVERSE & PAYMENT_ALLOCATION & EXPIRY_SWEEP localized.
+      await tester.tap(find.text('Loyalty').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Reversal'), findsOneWidget);
+      expect(find.textContaining('Payment Allocation'), findsOneWidget);
+      expect(find.text('Expired'), findsOneWidget);
+      expect(find.textContaining('Points Expiry'), findsOneWidget);
+      expect(find.text('REVERSE'), findsNothing);
+      expect(find.textContaining('PAYMENT_ALLOCATION'), findsNothing);
+      expect(find.textContaining('EXPIRY_SWEEP'), findsNothing);
+    },
+  );
 }

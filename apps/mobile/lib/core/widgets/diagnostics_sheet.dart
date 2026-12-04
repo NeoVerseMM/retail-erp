@@ -409,22 +409,22 @@ class _LogEntryCard extends StatelessWidget {
 
   AppStatusBadge _badgeForLevel(AppLogLevel level) => switch (level) {
     AppLogLevel.error => const AppStatusBadge(
-      label: 'ERROR',
+      label: 'Error',
       icon: Icons.error_outline,
       tone: AppStatusTone.danger,
     ),
     AppLogLevel.warn => const AppStatusBadge(
-      label: 'WARN',
+      label: 'Warn',
       icon: Icons.warning_amber_rounded,
       tone: AppStatusTone.warning,
     ),
     AppLogLevel.info => const AppStatusBadge(
-      label: 'INFO',
+      label: 'Info',
       icon: Icons.info_outline,
       tone: AppStatusTone.info,
     ),
     AppLogLevel.debug => const AppStatusBadge(
-      label: 'DEBUG',
+      label: 'Debug',
       icon: Icons.terminal_outlined,
       tone: AppStatusTone.neutral,
     ),

@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { getUserInitials } from "@/components/erp-shell/user-initials";
 import { usePageHeaderSlot } from "@/components/erp-shell/page-header-context";
+import { StatusBadge } from "@/components/erp-ui";
 import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -226,12 +227,11 @@ export function AdminUtilityBar({
                 {t(`pages.${activeModuleKey}.title`)}
               </h1>
               {posPinActive ? (
-                <span
+                <StatusBadge
+                  status="POS_PIN"
                   data-testid="header-pos-pin-badge"
-                  className="erp-type-label shrink-0 rounded-[var(--radius-pill)] border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-2 py-0.5 text-[var(--status-info-fg)]"
-                >
-                  {t("status.POS_PIN")}
-                </span>
+                  className="shrink-0"
+                />
               ) : null}
               <div
                 ref={headerSlot?.setBadgeHost}
@@ -294,7 +294,7 @@ export function AdminUtilityBar({
                 data-testid="header-user-menu-trigger"
                 aria-label={`${displayName} — ${t("shell.userMenuLabel")}`}
                 title={`${displayName} (${t("shell.userMenuLabel")})`}
-                className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] transition-colors hover:bg-[var(--accent-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] sm:size-7.5"
+                className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none hover:bg-[var(--accent-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] sm:size-7.5"
               >
                 <span
                   data-testid="header-user-initials"
@@ -336,7 +336,7 @@ export function AdminUtilityBar({
                     data-testid="popover-user-profile-link"
                     data-erp-control
                     onClick={hideUserPopover}
-                    className="erp-type-navigation-label flex min-h-[max(1.75rem,var(--target-size))] items-center justify-between gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                    className="erp-type-navigation-label flex min-h-[max(1.75rem,var(--target-size))] items-center justify-between gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-[var(--text-secondary)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <User
@@ -379,7 +379,7 @@ export function AdminUtilityBar({
                               void updatePreferences({ navigationLayout: opt.value });
                               hideUserPopover();
                             }}
-                            className={`erp-type-label inline-flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-[calc(var(--radius-control-web)-2px)] px-1.5 py-1 transition-colors ${
+                            className={`erp-type-label inline-flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-[calc(var(--radius-control-web)-2px)] px-1.5 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
                               active
                                 ? "bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-2xs ring-1 ring-[var(--border-subtle)]"
                                 : "font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -418,7 +418,7 @@ export function AdminUtilityBar({
                             title={opt.label}
                             disabled={isSaving}
                             onClick={() => void updatePreferences({ themeMode: opt.value })}
-                            className={`inline-flex size-6.5 cursor-pointer items-center justify-center rounded-[calc(var(--radius-control-web)-2px)] transition-colors ${
+                            className={`inline-flex size-6.5 cursor-pointer items-center justify-center rounded-[calc(var(--radius-control-web)-2px)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
                               active
                                 ? "bg-[var(--bg-surface)] text-[var(--accent-interactive)] shadow-2xs ring-1 ring-[var(--border-subtle)]"
                                 : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -446,7 +446,7 @@ export function AdminUtilityBar({
                         aria-pressed={preferences.locale === "EN"}
                         disabled={isSaving}
                         onClick={() => void updatePreferences({ locale: "EN" })}
-                        className={`erp-type-label inline-flex cursor-pointer items-center justify-center rounded-[calc(var(--radius-control-web)-2px)] px-2.5 py-0.5 transition-colors ${
+                        className={`erp-type-label inline-flex cursor-pointer items-center justify-center rounded-[calc(var(--radius-control-web)-2px)] px-2.5 py-0.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
                           preferences.locale === "EN"
                             ? "bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-2xs ring-1 ring-[var(--border-subtle)]"
                             : "font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -460,7 +460,7 @@ export function AdminUtilityBar({
                         aria-pressed={preferences.locale === "MY"}
                         disabled={isSaving}
                         onClick={() => void updatePreferences({ locale: "MY" })}
-                        className={`erp-type-label font-myanmar inline-flex cursor-pointer items-center justify-center rounded-[calc(var(--radius-control-web)-2px)] px-2.5 py-0.5 transition-colors ${
+                        className={`erp-type-label font-myanmar inline-flex cursor-pointer items-center justify-center rounded-[calc(var(--radius-control-web)-2px)] px-2.5 py-0.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
                           preferences.locale === "MY"
                             ? "bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-2xs ring-1 ring-[var(--border-subtle)]"
                             : "font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -483,7 +483,7 @@ export function AdminUtilityBar({
                         hideUserPopover();
                         void handleSwitchStaff();
                       }}
-                      className="erp-type-navigation-label flex min-h-[max(1.75rem,var(--target-size))] w-full cursor-pointer items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-start text-[var(--accent-interactive)] transition-colors hover:bg-[var(--accent-soft-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                      className="erp-type-navigation-label flex min-h-[max(1.75rem,var(--target-size))] w-full cursor-pointer items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-start text-[var(--accent-interactive)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none hover:bg-[var(--accent-soft-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                     >
                       <ArrowLeftRight className="size-3.5 shrink-0" aria-hidden="true" />
                       <span>{t("counter.switchStaffButton")}</span>
@@ -496,7 +496,7 @@ export function AdminUtilityBar({
                       hideUserPopover();
                       setSignOutDialogOpen(true);
                     }}
-                    className="erp-type-navigation-label flex min-h-[max(1.75rem,var(--target-size))] w-full cursor-pointer items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-start text-[var(--status-danger-fg)] transition-colors hover:bg-[var(--status-danger-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                    className="erp-type-navigation-label flex min-h-[max(1.75rem,var(--target-size))] w-full cursor-pointer items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-start text-[var(--status-danger-fg)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none hover:bg-[var(--status-danger-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                   >
                     <LogOut className="size-3.5 shrink-0" aria-hidden="true" />
                     <span>{t("common.signOut")}</span>

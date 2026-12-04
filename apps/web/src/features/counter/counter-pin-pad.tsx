@@ -135,7 +135,7 @@ export function CounterPinPad({
             disabled={!canInteract}
             data-testid={`counter-pin-key-${digit}`}
             onClick={() => handleDigitPress(digit)}
-            className="erp-type-display-hero flex min-h-[56px] cursor-pointer items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] font-mono transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50"
+            className="erp-type-display-hero flex min-h-[56px] cursor-pointer items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] font-mono transition-[background-color,color,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] active:scale-[var(--motion-scale-press)] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {digit}
           </button>
@@ -147,7 +147,7 @@ export function CounterPinPad({
           data-testid="counter-pin-clear"
           aria-label={clearLabel}
           onClick={() => onChangePin("")}
-          className="erp-type-button-label flex min-h-[56px] cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] transition-colors motion-reduce:transition-none hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-45"
+          className="erp-type-button-label flex min-h-[56px] cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] transition-[background-color,color,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] motion-reduce:transition-none hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] active:scale-[var(--motion-scale-press)] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Eraser className="size-4 shrink-0" aria-hidden="true" />
           <span>{clearLabel}</span>
@@ -169,7 +169,7 @@ export function CounterPinPad({
           data-testid="counter-pin-backspace"
           aria-label={backspaceLabel}
           onClick={() => onChangePin(pin.slice(0, -1))}
-          className="erp-type-button-label flex min-h-[56px] cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] transition-colors motion-reduce:transition-none hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-45"
+          className="erp-type-button-label flex min-h-[56px] cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] transition-[background-color,color,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] motion-reduce:transition-none hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] active:scale-[var(--motion-scale-press)] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Delete className="size-4 shrink-0" aria-hidden="true" />
           <span>{backspaceLabel}</span>

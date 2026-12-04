@@ -15,10 +15,12 @@ import 'portal_providers.dart';
 class PortalReceiptsScreen extends ConsumerWidget {
   const PortalReceiptsScreen({super.key});
 
-  IconData _iconForMethod(String method) => switch (method.toUpperCase()) {
+  IconData _iconForMethod(String method) => switch (method.trim().toUpperCase()) {
     'CASH' => Icons.payments_outlined,
-    'BANK_TRANSFER' => Icons.qr_code_2_outlined,
+    'BANK_TRANSFER' || 'MMQR' || 'KPAY' => Icons.qr_code_2_outlined,
     'CARD' => Icons.credit_card_outlined,
+    'LOYALTY' => Icons.stars_outlined,
+    'CREDIT_NOTE' => Icons.account_balance_wallet_outlined,
     _ => Icons.receipt_long_outlined,
   };
 
@@ -244,7 +246,10 @@ class PortalReceiptDetailScreen extends ConsumerWidget {
                                   myanmar: isMyanmar,
                                 ),
                               ),
-                              trailing: AppStatusBadge.paymentStatus(detail.paymentStatus),
+                              trailing: AppStatusBadge.paymentStatus(
+                                detail.paymentStatus,
+                                size: AppStatusBadgeSize.md,
+                              ),
                             ),
                             const SizedBox(height: AppSpacing.xs),
                             AppMoneyText(

@@ -3,8 +3,17 @@
 import { toDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Lock, MailPlus, Plus, ShieldCheck, UserPlus, Users } from "lucide-react";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import {
   EmptyState,
   FilterToolbar,
@@ -21,18 +30,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
-import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
-import { RoleDeleteDialog } from "@/features/users/role-delete-dialog";
-import { RoleEditorDrawer } from "@/features/users/role-editor-drawer";
-import { StaffAccessDrawer } from "@/features/users/staff-access-drawer";
 import {
   computeEffectiveStaffAccess,
   isProtectedOwnerRole,
-  type RoleItemDto,
 } from "@/features/users/permission-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { appendReturnTo, buildReturnTo } from "@/lib/navigation-context";
 import { BRANCH_QUERY_KEYS, ROLE_QUERY_KEYS } from "@/lib/query-keys";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
@@ -41,6 +47,7 @@ type UserStatusFilter = "" | "INVITED" | "ACTIVE" | "SUSPENDED";
 type ActiveTab = "staff" | "roles";
 
 function UsersPageContent() {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const { session, hasPermission } = useAuth();
@@ -80,31 +87,14 @@ function UsersPageContent() {
   const staffTabRef = useRef<HTMLButtonElement>(null);
   const rolesTabRef = useRef<HTMLButtonElement>(null);
 
-  const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState<UserStatusFilter>("");
-  const [roleSearch, setRoleSearch] = useState("");
+  const [searchTerm, setSearchTerm] = useState(() => searchParams.get("search") ?? "");
+  const rawStatus = searchParams.get("status");
+  const [statusFilter, setStatusFilter] = useState<UserStatusFilter>(() =>
+    rawStatus === "INVITED" || rawStatus === "ACTIVE" || rawStatus === "SUSPENDED" ? rawStatus : "",
+  );
+  const [roleSearch, setRoleSearch] = useState(() => searchParams.get("roleSearch") ?? "");
 
-  const [addDrawerOpen, setAddDrawerOpen] = useState(false);
-  const [inviteDrawerOpen, setInviteDrawerOpen] = useState(false);
-
-  // Role editor & delete dialog state
-  const [roleDrawerState, setRoleDrawerState] = useState<{
-    readonly open: boolean;
-    readonly mode: "create" | "edit" | "view";
-    readonly role: RoleItemDto | null;
-  }>({ open: false, mode: "create", role: null });
-  const [deleteRoleTarget, setDeleteRoleTarget] = useState<RoleItemDto | null>(null);
-
-  // Staff access editor state
-  const [accessTargetId, setAccessTargetId] = useState<string | null>(null);
-
-  // Add staff form
-  const [email, setEmail] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [password, setPassword] = useState("");
-  const [roleId, setRoleId] = useState("");
-  const [branchId, setBranchId] = useState("");
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
 
   // Invite form
   const [inviteEmail, setInviteEmail] = useState("");
@@ -113,6 +103,24 @@ function UsersPageContent() {
 
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
+
+  const listParams = new URLSearchParams();
+  if (activeTab === "roles") listParams.set("tab", "roles");
+  if (searchTerm.trim()) listParams.set("search", searchTerm.trim());
+  if (statusFilter) listParams.set("status", statusFilter);
+  if (roleSearch.trim()) listParams.set("roleSearch", roleSearch.trim());
+  const currentQueryString = listParams.toString();
+  const currentReturnTo = buildReturnTo("/admin/users", currentQueryString);
+  const newStaffHref = appendReturnTo("/admin/users/new", currentReturnTo);
+  const newRoleHref = appendReturnTo("/admin/users/roles/new", currentReturnTo);
+  const prevQueryRef = useRef(currentQueryString);
+
+  useEffect(() => {
+    if (prevQueryRef.current !== currentQueryString) {
+      prevQueryRef.current = currentQueryString;
+      router.replace(currentReturnTo, { scroll: false });
+    }
+  }, [currentQueryString, currentReturnTo, router]);
 
   const usersQuery = useQuery({
     queryKey: ["users", searchTerm, statusFilter],
@@ -188,51 +196,7 @@ function UsersPageContent() {
 
   const roles = useMemo(() => rolesQuery.data ?? [], [rolesQuery.data]);
   const permissionsCatalog = useMemo(() => permissionsQuery.data ?? [], [permissionsQuery.data]);
-  const effectiveRoleId = roleId || roles[0]?.id || "";
   const effectiveInviteRoleId = inviteRoleId || roles[0]?.id || "";
-
-  const createUserMutation = useMutation({
-    mutationFn: async () => {
-      const { data, error } = await apiClient.POST("/api/v1/users", {
-        body: {
-          email: email.trim().toLowerCase(),
-          fullName: fullName.trim(),
-          ...(phone.trim() ? { phone: phone.trim() } : {}),
-          password,
-          isOwner: false,
-          roleAssignments: [
-            {
-              roleId: effectiveRoleId,
-              branchId: branchId || null,
-            },
-          ],
-        },
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("users.createStaffError")));
-      }
-      return data;
-    },
-    onSuccess: (created) => {
-      setEmail("");
-      setFullName("");
-      setPhone("");
-      setPassword("");
-      setAddDrawerOpen(false);
-      setFeedbackError(null);
-      const message = t("users.addedStaffToast", {
-        email: created.email,
-        status: localizeStatus(created.status),
-      });
-      setFeedbackSuccess(message);
-      pushToast({ title: message, variant: "success" });
-      void queryClient.invalidateQueries({ queryKey: ["users"] });
-    },
-    onError: (err) => {
-      setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : t("users.createStaffError"));
-    },
-  });
 
   const inviteMutation = useMutation({
     mutationFn: async () => {
@@ -255,7 +219,7 @@ function UsersPageContent() {
     },
     onSuccess: (created) => {
       setInviteEmail("");
-      setInviteDrawerOpen(false);
+      setInviteModalOpen(false);
       setFeedbackError(null);
       const message = t("users.inviteSentToast", { email: created.email });
       setFeedbackSuccess(message);
@@ -267,51 +231,6 @@ function UsersPageContent() {
       setFeedbackError(err instanceof Error ? err.message : t("users.sendInviteError"));
     },
   });
-
-  const updateStatusMutation = useMutation({
-    mutationFn: async (input: {
-      readonly membershipId: string;
-      readonly nextStatus: "ACTIVE" | "SUSPENDED";
-    }) => {
-      const { data, error } = await apiClient.PATCH("/api/v1/users/{membershipId}", {
-        params: { path: { membershipId: input.membershipId } },
-        body: { status: input.nextStatus },
-      });
-      if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("users.updateStatusError")));
-      }
-      return data;
-    },
-    onSuccess: (updated) => {
-      setFeedbackError(null);
-      const message = t("users.statusUpdatedToast", {
-        email: updated.email,
-        status: localizeStatus(updated.status),
-      });
-      setFeedbackSuccess(message);
-      pushToast({ title: message, variant: "info" });
-      void queryClient.invalidateQueries({ queryKey: ["users"] });
-    },
-    onError: (err) => {
-      setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : t("users.updateStatusError"));
-    },
-  });
-
-  function handleCreateStaff(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    setFeedbackError(null);
-    setFeedbackSuccess(null);
-    if (!email.trim() || !fullName.trim() || !password) {
-      setFeedbackError(t("users.createStaffRequired"));
-      return;
-    }
-    if (!effectiveRoleId) {
-      setFeedbackError(t("users.createStaffRoleRequired"));
-      return;
-    }
-    createUserMutation.mutate();
-  }
 
   function handleSendInvite(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -350,13 +269,6 @@ function UsersPageContent() {
   }
 
   const members = useMemo(() => usersQuery.data?.data ?? [], [usersQuery.data?.data]);
-  const accessTarget = useMemo(
-    () =>
-      accessTargetId
-        ? (members.find((member) => member.membershipId === accessTargetId) ?? null)
-        : null,
-    [accessTargetId, members],
-  );
   const pendingInvites = useMemo(
     () => (invitationsQuery.data ?? []).filter((inv) => inv.status === "PENDING"),
     [invitationsQuery.data],
@@ -427,36 +339,38 @@ function UsersPageContent() {
                   variant="outline"
                   size="sm"
                   data-testid="users-invite-button"
-                  onClick={() => setInviteDrawerOpen(true)}
+                  onClick={() => setInviteModalOpen(true)}
                   className="gap-1.5"
                 >
                   <MailPlus className="size-4" aria-hidden="true" />
                   <span>{t("users.sendInvitationButton")}</span>
                 </Button>
                 <Button
-                  type="button"
+                  asChild
                   size="sm"
                   variant={activeTab === "roles" && canWriteRoles ? "outline" : "default"}
                   data-testid="users-add-button"
-                  onClick={() => setAddDrawerOpen(true)}
                   className="gap-1.5"
                 >
-                  <UserPlus className="size-4" aria-hidden="true" />
-                  <span>{t("actions.addStaff")}</span>
+                  <Link href={newStaffHref}>
+                    <UserPlus className="size-4" aria-hidden="true" />
+                    <span>{t("actions.addStaff")}</span>
+                  </Link>
                 </Button>
               </>
             ) : null}
             {canWriteRoles ? (
               <Button
-                type="button"
+                asChild
                 variant={activeTab === "roles" || !canWriteUsers ? "default" : "outline"}
                 size="sm"
                 data-testid="roles-create-button"
-                onClick={() => setRoleDrawerState({ open: true, mode: "create", role: null })}
                 className="gap-1.5"
               >
-                <Plus className="size-4" aria-hidden="true" />
-                <span>{t("staffPermissions.createRoleButton")}</span>
+                <Link href={newRoleHref}>
+                  <Plus className="size-4" aria-hidden="true" />
+                  <span>{t("staffPermissions.createRoleButton")}</span>
+                </Link>
               </Button>
             ) : null}
           </div>
@@ -640,7 +554,9 @@ function UsersPageContent() {
                   <span className="font-semibold text-[var(--status-warning-fg)]">
                     {t("users.pendingInvitesBanner", { count: pendingInvites.length })}
                   </span>{" "}
-                  {pendingInvites.map((inv) => `${inv.email} (${inv.status})`).join(" · ")}
+                  {pendingInvites
+                    .map((inv) => `${inv.email} (${localizeStatus(inv.status)})`)
+                    .join(" · ")}
                 </div>
               ) : null}
 
@@ -711,7 +627,7 @@ function UsersPageContent() {
                     title={t("emptyStates.noRecords")}
                     description={t("emptyStates.tryDifferentFilter")}
                     actionLabel={canWriteUsers ? t("actions.addStaff") : undefined}
-                    onAction={canWriteUsers ? () => setAddDrawerOpen(true) : undefined}
+                    onAction={canWriteUsers ? () => router.push(newStaffHref) : undefined}
                   />
                 </div>
               ) : (
@@ -747,19 +663,20 @@ function UsersPageContent() {
                         const accessSummary = canReadRoles
                           ? computeEffectiveStaffAccess(member.roleAssignments, roles)
                           : null;
+                        const memberDetailHref = appendReturnTo(
+                          `/admin/users/${member.membershipId}?search=${encodeURIComponent(member.email)}`,
+                          currentReturnTo,
+                        );
 
                         return (
                           <tr
                             key={member.membershipId}
                             className={canInspectMember ? "erp-row-clickable" : undefined}
-                            data-selected={
-                              accessTargetId === member.membershipId ? "true" : undefined
-                            }
                             onClick={
                               canInspectMember
                                 ? (event) => {
                                     if (!isInteractiveRowTarget(event.target)) {
-                                      setAccessTargetId(member.membershipId);
+                                      router.push(memberDetailHref);
                                     }
                                   }
                                 : undefined
@@ -808,19 +725,16 @@ function UsersPageContent() {
                               </td>
                             ) : null}
                             <td data-label={t("table.status")}>
-                              <StatusBadge
-                                status={member.status}
-                                label={localizeStatus(member.status)}
-                              />
+                              <StatusBadge status={member.status} />
                             </td>
                             {canInspectMember ? (
                               <RowChevronCell
                                 label={
                                   canEditMemberAccess
-                                    ? `${t("staffPermissions.editAccess")} for ${member.fullName}`
-                                    : `${t("staffPermissions.viewAccess")} for ${member.fullName}`
+                                    ? `${t("staffPermissions.editAccess")}: ${member.fullName}`
+                                    : `${t("staffPermissions.viewAccess")}: ${member.fullName}`
                                 }
-                                onOpen={() => setAccessTargetId(member.membershipId)}
+                                href={memberDetailHref}
                                 dataLabel={t("actions.viewDetails")}
                               />
                             ) : null}
@@ -872,11 +786,7 @@ function UsersPageContent() {
                     title={t("emptyStates.noRecords")}
                     description={t("emptyStates.tryDifferentFilter")}
                     actionLabel={canWriteRoles ? t("staffPermissions.createRoleButton") : undefined}
-                    onAction={
-                      canWriteRoles
-                        ? () => setRoleDrawerState({ open: true, mode: "create", role: null })
-                        : undefined
-                    }
+                    onAction={canWriteRoles ? () => router.push(newRoleHref) : undefined}
                   />
                 </div>
               ) : (
@@ -911,25 +821,18 @@ function UsersPageContent() {
                           : discountDec.greaterThan(100)
                             ? "100"
                             : discountDec.toFixed(0);
-                        const openRoleDrawer = () =>
-                          setRoleDrawerState({
-                            open: true,
-                            mode: ownerRole || !canWriteRoles ? "view" : "edit",
-                            role,
-                          });
+                        const roleDetailHref = appendReturnTo(
+                          `/admin/users/roles/${role.id}`,
+                          currentReturnTo,
+                        );
 
                         return (
                           <tr
                             key={role.id}
                             className="erp-row-clickable"
-                            data-selected={
-                              roleDrawerState.open && roleDrawerState.role?.id === role.id
-                                ? "true"
-                                : undefined
-                            }
                             onClick={(event) => {
                               if (!isInteractiveRowTarget(event.target)) {
-                                openRoleDrawer();
+                                router.push(roleDetailHref);
                               }
                             }}
                           >
@@ -1017,10 +920,10 @@ function UsersPageContent() {
                             <RowChevronCell
                               label={
                                 ownerRole
-                                  ? `${t("staffPermissions.viewPermissions")} for ${role.name}`
-                                  : `${canWriteRoles ? t("staffPermissions.editPermissions") : t("staffPermissions.viewPermissions")} for ${role.name}`
+                                  ? `${t("staffPermissions.viewPermissions")}: ${role.name}`
+                                  : `${canWriteRoles ? t("staffPermissions.editPermissions") : t("staffPermissions.viewPermissions")}: ${role.name}`
                               }
-                              onOpen={openRoleDrawer}
+                              href={roleDetailHref}
                               dataLabel={t("actions.viewDetails")}
                             />
                           </tr>
@@ -1035,124 +938,14 @@ function UsersPageContent() {
         </CardContent>
       </Card>
 
-      {/* Add Staff Drawer */}
-      <SlideOverDrawer
-        open={addDrawerOpen}
-        onClose={() => setAddDrawerOpen(false)}
-        title={t("actions.addStaff")}
-        description={t("users.addDrawerDesc")}
-        testId="users-add-drawer"
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setAddDrawerOpen(false)}>
-              {t("common.cancel")}
-            </Button>
-            <Button type="submit" form="users-add-form" disabled={createUserMutation.isPending}>
-              {createUserMutation.isPending ? t("actions.saving") : t("actions.addStaff")}
-            </Button>
-          </div>
-        }
-      >
-        <form id="users-add-form" onSubmit={handleCreateStaff} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="staff-email">{t("common.workEmail")}</Label>
-            <Input
-              id="staff-email"
-              type="email"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              placeholder={t("users.workEmailPlaceholder")}
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              required
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="staff-name">{t("users.fullNameLabel")}</Label>
-            <Input
-              id="staff-name"
-              placeholder={t("users.fullNamePlaceholder")}
-              value={fullName}
-              onChange={(event) => setFullName(event.target.value)}
-              required
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="staff-phone">{t("common.phoneOptional")}</Label>
-            <Input
-              id="staff-phone"
-              placeholder={t("users.phonePlaceholder")}
-              value={phone}
-              onChange={(event) => setPhone(event.target.value)}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="staff-password">{t("users.initialPasswordLabel")}</Label>
-            <Input
-              id="staff-password"
-              type="password"
-              placeholder={t("users.initialPasswordPlaceholder")}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-            />
-          </div>
-
-          <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="staff-role">{t("table.role")}</Label>
-            <Select
-              id="staff-role"
-              value={effectiveRoleId}
-              onChange={(event) => setRoleId(event.target.value)}
-            >
-              {roles.map((role) => (
-                <option key={role.id} value={role.id}>
-                  {role.name} ({t("staffPermissions.maxDiscountPrefix")} {role.maxDiscountPercent}%{" "}
-                  {t("users.discAbbr")})
-                </option>
-              ))}
-            </Select>
-          </div>
-
-          <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="staff-branch">{t("users.branchRestrictionLabel")}</Label>
-            <Select
-              id="staff-branch"
-              value={branchId}
-              onChange={(event) => setBranchId(event.target.value)}
-            >
-              <option value="">{t("staffPermissions.allTenantBranchesOption")}</option>
-              {(branchesQuery.data ?? []).map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {branch.code} — {branch.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-        </form>
-      </SlideOverDrawer>
-
-      {/* Invite Existing User Drawer */}
-      <SlideOverDrawer
-        open={inviteDrawerOpen}
-        onClose={() => setInviteDrawerOpen(false)}
+      {/* Invite Existing User Lightweight Modal */}
+      <ModalDialog
+        open={inviteModalOpen}
+        onClose={() => setInviteModalOpen(false)}
         title={t("users.inviteDrawerTitle")}
         description={t("users.inviteDrawerDesc")}
-        testId="users-invite-drawer"
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setInviteDrawerOpen(false)}>
-              {t("common.cancel")}
-            </Button>
-            <Button type="submit" form="users-invite-form" disabled={inviteMutation.isPending}>
-              {inviteMutation.isPending ? t("actions.sending") : t("users.sendInvitationButton")}
-            </Button>
-          </div>
-        }
+        testId="users-invite-modal"
+        maxWidthClassName="max-w-md"
       >
         <form id="users-invite-form" onSubmit={handleSendInvite} className="space-y-4">
           <div className="space-y-1.5">
@@ -1200,88 +993,22 @@ function UsersPageContent() {
               ))}
             </Select>
           </div>
+
+          <div className="flex justify-end gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setInviteModalOpen(false)}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" size="sm" disabled={inviteMutation.isPending}>
+              {inviteMutation.isPending ? t("actions.sending") : t("users.sendInvitationButton")}
+            </Button>
+          </div>
         </form>
-      </SlideOverDrawer>
-
-      {/* Customize Role Permissions Drawer */}
-      <RoleEditorDrawer
-        open={roleDrawerState.open}
-        mode={roleDrawerState.mode}
-        role={roleDrawerState.role}
-        permissions={permissionsCatalog}
-        permissionsLoading={permissionsQuery.isLoading}
-        onClose={() => setRoleDrawerState((prev) => ({ ...prev, open: false }))}
-        onRequestDelete={
-          canWriteRoles
-            ? (role) => {
-                setRoleDrawerState((prev) => ({ ...prev, open: false }));
-                setDeleteRoleTarget(role);
-              }
-            : undefined
-        }
-        onSaved={(saved, action) => {
-          setRoleDrawerState({ open: false, mode: "edit", role: null });
-          setFeedbackError(null);
-          const msg =
-            action === "created"
-              ? t("users.roleCreatedToast", {
-                  name: saved.name,
-                  count: saved.permissionCodes.length,
-                })
-              : t("users.roleUpdatedToast", { name: saved.name });
-          setFeedbackSuccess(msg);
-          pushToast({ title: msg, variant: "success" });
-        }}
-      />
-
-      {/* Staff Access & Role Assignment Drawer */}
-      <StaffAccessDrawer
-        open={Boolean(accessTarget)}
-        member={accessTarget}
-        roles={roles}
-        branches={branchesQuery.data ?? []}
-        callerIsOwner={callerIsOwner}
-        isSelf={Boolean(accessTarget && accessTarget.userId === currentUserId)}
-        canWriteUsers={canWriteUsers}
-        canWriteRoles={canWriteRoles}
-        onClose={() => setAccessTargetId(null)}
-        onToggleStatus={
-          canWriteUsers
-            ? (member, nextStatus) =>
-                updateStatusMutation.mutate({
-                  membershipId: member.membershipId,
-                  nextStatus,
-                })
-            : undefined
-        }
-        statusMutationPending={updateStatusMutation.isPending}
-        onCustomizeRole={(role) => {
-          setAccessTargetId(null);
-          setSelectedTab("roles");
-          setRoleDrawerState({ open: true, mode: "edit", role });
-        }}
-        onSaved={(updated) => {
-          setAccessTargetId(null);
-          setFeedbackError(null);
-          const msg = t("users.accessUpdatedToast", { name: updated.fullName });
-          setFeedbackSuccess(msg);
-          pushToast({ title: msg, variant: "success" });
-        }}
-      />
-
-      {/* Delete Custom Role Confirmation */}
-      <RoleDeleteDialog
-        open={Boolean(deleteRoleTarget)}
-        role={deleteRoleTarget}
-        onClose={() => setDeleteRoleTarget(null)}
-        onDeleted={(deleted) => {
-          setDeleteRoleTarget(null);
-          setFeedbackError(null);
-          const msg = t("users.roleDeletedToast", { name: deleted.name });
-          setFeedbackSuccess(msg);
-          pushToast({ title: msg, variant: "info" });
-        }}
-      />
+      </ModalDialog>
     </div>
   );
 }

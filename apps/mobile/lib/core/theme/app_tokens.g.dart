@@ -136,9 +136,23 @@ abstract final class GeneratedDesignTokens {
   static const double mistBlurChromeSigma = 10;
   static const double mistBlurOverlaySigma = 12;
 
-  static const Duration motionFast = Duration(milliseconds: 120);
-  static const Duration motionNormal = Duration(milliseconds: 160);
-  static const Duration motionSlow = Duration(milliseconds: 220);
+  static const Duration motionInstant = Duration.zero;
+  static const Duration motionMicro = Duration(milliseconds: 120);
+  static const Duration motionFast = Duration(milliseconds: 160);
+  static const Duration motionFeedback = Duration(milliseconds: 180);
+  static const Duration motionNormal = Duration(milliseconds: 200);
+  static const Duration motionModerate = Duration(milliseconds: 240);
+  static const Duration motionPage = Duration(milliseconds: 260);
+  static const Duration motionSlow = Duration(milliseconds: 240);
+  static const Curve easeStandard = Cubic(0.2, 0, 0, 1);
+  static const Curve easeEnter = Cubic(0, 0, 0.2, 1);
+  static const Curve easeExit = Cubic(0.4, 0, 1, 1);
+  static const Curve easeLinear = Curves.linear;
+  static const double motionDistanceMicro = 2;
+  static const double motionDistanceSm = 4;
+  static const double motionDistanceMd = 8;
+  static const double motionScalePress = 0.985;
+  static const double motionScaleEnter = 0.98;
 
   static const Color lightCanvas = Color(0xFFF8F9FC);
   static const Color lightSurface = Color(0xFFFFFFFF);
