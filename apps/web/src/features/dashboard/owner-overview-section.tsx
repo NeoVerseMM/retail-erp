@@ -35,9 +35,7 @@ export function DashboardMoneyFigure({
       )}
     >
       <span>{formatMoneyDisplay(amount, scale, "")}</span>
-      <span className="text-[clamp(0.625rem,0.68em,0.6875rem)] font-medium tracking-normal text-[var(--text-muted)]">
-        {currency}
-      </span>
+      <span className="erp-type-caption font-medium text-[var(--text-muted)]">{currency}</span>
     </span>
   );
 }
@@ -95,8 +93,8 @@ function SummaryStatRow({
   readonly toneClass?: string;
 }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 text-xs leading-[1.45]">
-      <span className="min-w-0 truncate text-[var(--text-secondary)]">{label}</span>
+    <div className="erp-type-table-cell flex items-baseline justify-between gap-3">
+      <span className="min-w-0 line-clamp-2 break-words text-[var(--text-secondary)]">{label}</span>
       <span
         className={cn(
           "shrink-0 font-sans whitespace-nowrap tabular-nums",
@@ -312,11 +310,9 @@ export function NeedsAttentionCard({
       className={cn("flex h-full flex-col", className)}
     >
       <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-2 sm:px-4 sm:py-2.5">
-        <CardTitle className="text-sm font-semibold">
-          {t("dashboard.needsAttentionTitle")}
-        </CardTitle>
+        <CardTitle>{t("dashboard.needsAttentionTitle")}</CardTitle>
         {data && attentionRows.length > 0 ? (
-          <span className="rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-sans text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums">
+          <span className="erp-type-label rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 tabular-nums">
             {attentionRows.length}
           </span>
         ) : null}
@@ -339,7 +335,7 @@ export function NeedsAttentionCard({
             ))}
           </div>
         ) : data && attentionRows.length === 0 ? (
-          <div className="flex items-start gap-2.5 px-4 py-4 text-xs leading-[1.45] text-[var(--text-secondary)]">
+          <div className="erp-type-body flex items-start gap-2.5 px-4 py-4 text-[var(--text-secondary)]">
             <CheckCircle2
               className="mt-0.5 size-4 shrink-0 text-[var(--status-success-fg)]"
               aria-hidden="true"
@@ -360,16 +356,11 @@ export function NeedsAttentionCard({
                 >
                   <span
                     aria-hidden="true"
-                    className={cn(
-                      "mt-[5px] size-2 shrink-0 rounded-full [html[data-locale=MY]_&]:mt-[7px]",
-                      row.dotClass,
-                    )}
+                    className={cn("mt-[0.45em] size-2 shrink-0 rounded-full", row.dotClass)}
                   />
                   <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3 xl:flex-col xl:items-start xl:gap-1">
-                    <span className="text-xs leading-[1.45] text-[var(--text-primary)]">
-                      {row.message}
-                    </span>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-[var(--accent-interactive)] group-hover:underline">
+                    <span className="erp-type-table-cell">{row.message}</span>
+                    <span className="erp-type-label inline-flex shrink-0 items-center gap-0.5 font-medium text-[var(--accent-interactive)] group-hover:underline">
                       <span>{row.actionLabel}</span>
                       <ChevronRight
                         className="size-3.5 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
@@ -412,11 +403,9 @@ export function TodaysOperationsCard({
     <section aria-label={t("dashboard.todaysCashTitle")} data-testid="owner-overview-section">
       <Card variant="worklist">
         <CardHeader className="flex flex-col gap-2 border-b border-[var(--border-subtle)] px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2.5 sm:px-4 sm:py-3">
-          <div className="min-w-0 space-y-0.5 text-left">
+          <div className="min-w-0 space-y-0.5 text-start">
             <div className="flex flex-wrap items-center gap-2">
-              <CardTitle className="text-sm font-semibold">
-                {t("dashboard.todaysCashTitle")}
-              </CardTitle>
+              <CardTitle>{t("dashboard.todaysCashTitle")}</CardTitle>
               {data ? (
                 <StatusBadge
                   status={data.cashControl.closingStatus}
@@ -426,7 +415,7 @@ export function TodaysOperationsCard({
                 />
               ) : null}
             </div>
-            <CardDescription className="text-xs text-[var(--text-muted)]">
+            <CardDescription className="text-[var(--text-muted)]">
               {data
                 ? t("dashboard.todaysCashDateMeta", {
                     date: formatDisplayDate(data.businessDate, locale, data.timezone),
@@ -444,7 +433,7 @@ export function TodaysOperationsCard({
                 aria-label={t("dashboard.businessDateLabel")}
                 value={businessDate || data?.businessDate || ""}
                 onChange={(event) => onBusinessDateChange(event.target.value)}
-                className="h-8 w-36 font-sans text-xs tabular-nums"
+                className="w-36 tabular-nums"
               />
             </label>
             {businessDate ? (
@@ -453,7 +442,7 @@ export function TodaysOperationsCard({
                 size="sm"
                 variant="ghost"
                 onClick={() => onBusinessDateChange("")}
-                className="h-8 px-2 text-xs"
+                className="min-h-[max(2rem,var(--target-size))] px-2"
               >
                 {t("common.today")}
               </Button>
@@ -486,10 +475,10 @@ export function TodaysOperationsCard({
               <div className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] md:grid-cols-3 md:divide-x md:divide-y-0">
                 <div className="space-y-2.5 px-3 py-3 sm:px-4 sm:py-3.5">
                   <div className="space-y-0.5">
-                    <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                    <p className="erp-type-label text-[var(--text-muted)]">
                       {t("dashboard.todaysSalesLabel", { count: data.sales.invoiceCount })}
                     </p>
-                    <p className="text-[clamp(0.95rem,2.2vw,1.125rem)] font-semibold tracking-tight text-[var(--text-primary)]">
+                    <p className="erp-type-financial-amount">
                       <DashboardMoneyFigure
                         amount={data.sales.netSales}
                         scale={data.currencyScale}
@@ -543,12 +532,12 @@ export function TodaysOperationsCard({
 
                 <div className="space-y-2.5 px-3 py-3 sm:px-4 sm:py-3.5">
                   <div className="space-y-0.5">
-                    <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                    <p className="erp-type-label text-[var(--text-muted)]">
                       {t("dashboard.cashControlLabel")}
                     </p>
                     <p
                       className={cn(
-                        "text-[clamp(0.95rem,2.2vw,1.125rem)] font-semibold tracking-tight",
+                        "erp-type-financial-amount",
                         hasCashVariance
                           ? "text-[var(--status-danger-fg)]"
                           : "text-[var(--status-success-fg)]",
@@ -587,13 +576,13 @@ export function TodaysOperationsCard({
 
                 <div className="space-y-2.5 px-3 py-3 sm:px-4 sm:py-3.5">
                   <div className="space-y-0.5">
-                    <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                    <p className="erp-type-label text-[var(--text-muted)]">
                       {t("dashboard.dailyControlsLabel")}
                     </p>
                     <div className="flex flex-wrap items-baseline gap-x-2">
                       <p
                         className={cn(
-                          "text-[clamp(0.95rem,2.2vw,1.125rem)] font-semibold tracking-tight",
+                          "erp-type-financial-amount",
                           hasOverdueAr
                             ? "text-[var(--status-danger-fg)]"
                             : "text-[var(--text-primary)]",
@@ -607,7 +596,7 @@ export function TodaysOperationsCard({
                       </p>
                       <span
                         className={cn(
-                          "text-[11px] font-medium",
+                          "erp-type-label",
                           hasOverdueAr
                             ? "text-[var(--status-danger-fg)]"
                             : "text-[var(--text-muted)]",
@@ -677,15 +666,12 @@ export function TodaysOperationsCard({
 
               <div className="border-t border-[var(--border-subtle)]">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
-                  <h3
-                    id="owner-sessions-heading"
-                    className="text-xs font-semibold text-[var(--text-primary)]"
-                  >
+                  <h3 id="owner-sessions-heading" className="erp-type-subsection-title">
                     {t("dashboard.cashierSessionsHeading", { count: data.sessions.length })}
                   </h3>
                   <Link
                     href="/admin/cash?tab=sessions"
-                    className="inline-flex items-center gap-0.5 text-xs font-medium text-[var(--accent-interactive)] hover:underline"
+                    className="erp-type-navigation-label inline-flex items-center gap-0.5 text-[var(--accent-interactive)] hover:underline"
                   >
                     <span>{t("dashboard.manageCashSessionsLink")}</span>
                     <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -732,14 +718,12 @@ export function TodaysOperationsCard({
                             <tr key={sess.sessionId}>
                               <td
                                 data-label={t("table.sessionNumber")}
-                                className="font-mono text-xs font-medium whitespace-nowrap text-[var(--text-primary)]"
+                                className="font-mono font-medium whitespace-nowrap text-[var(--text-primary)]"
                               >
                                 {sess.sessionNumber}
                               </td>
-                              <td data-label={t("table.cashier")} className="text-xs">
-                                {sess.cashierName}
-                              </td>
-                              <td data-label={t("table.drawer")} className="text-xs">
+                              <td data-label={t("table.cashier")}>{sess.cashierName}</td>
+                              <td data-label={t("table.drawer")}>
                                 {sess.drawerCode} — {sess.drawerName}
                               </td>
                               <td data-label={t("table.status")}>
@@ -750,7 +734,7 @@ export function TodaysOperationsCard({
                               </td>
                               <td
                                 data-label={t("table.openingFloat")}
-                                className="text-end font-sans text-xs whitespace-nowrap tabular-nums"
+                                className="text-end font-sans whitespace-nowrap tabular-nums"
                               >
                                 {formatMoneyDisplay(
                                   sess.openingFloat,
@@ -760,7 +744,7 @@ export function TodaysOperationsCard({
                               </td>
                               <td
                                 data-label={t("table.expected")}
-                                className="text-end font-sans text-xs whitespace-nowrap tabular-nums"
+                                className="text-end font-sans whitespace-nowrap tabular-nums"
                               >
                                 {typeof sess.expectedClosingCash === "string"
                                   ? formatMoneyDisplay(
@@ -772,7 +756,7 @@ export function TodaysOperationsCard({
                               </td>
                               <td
                                 data-label={t("table.actual")}
-                                className="text-end font-sans text-xs whitespace-nowrap tabular-nums"
+                                className="text-end font-sans whitespace-nowrap tabular-nums"
                               >
                                 {typeof sess.actualClosingCash === "string"
                                   ? formatMoneyDisplay(
@@ -785,7 +769,7 @@ export function TodaysOperationsCard({
                               <td
                                 data-label={t("table.variance")}
                                 className={cn(
-                                  "text-end font-sans text-xs font-semibold whitespace-nowrap tabular-nums",
+                                  "text-end font-sans font-semibold whitespace-nowrap tabular-nums",
                                   sessHasVariance
                                     ? "text-[var(--status-danger-fg)]"
                                     : "text-[var(--text-secondary)]",
@@ -801,7 +785,7 @@ export function TodaysOperationsCard({
                               </td>
                               <td
                                 data-label={t("table.reason")}
-                                className="text-xs text-[var(--text-secondary)]"
+                                className="text-[var(--text-secondary)]"
                               >
                                 {sess.varianceReason ?? "—"}
                               </td>

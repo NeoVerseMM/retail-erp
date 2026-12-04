@@ -466,7 +466,12 @@ export default function AdminExpensesPage() {
   if (!canViewExpenses) {
     return (
       <div className="space-y-4">
-        <PageHeader compact title={t("pages.expenses.title")} />
+        <PageHeader
+          compact
+          eyebrow={t("domains.finance")}
+          title={t("pages.expenses.title")}
+          subtitle={t("pages.expenses.subtitle")}
+        />
         <PermissionDeniedAlert permission="expenses.write or reports.read" />
       </div>
     );
@@ -495,6 +500,7 @@ export default function AdminExpensesPage() {
     <div className="space-y-2.5">
       <PageHeader
         compact
+        eyebrow={t("domains.finance")}
         title={t("pages.expenses.title")}
         subtitle={t("pages.expenses.subtitle")}
         actions={
@@ -588,7 +594,11 @@ export default function AdminExpensesPage() {
 
       <Card variant="worklist">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
-          <div role="tablist" aria-label={t("expenses.tabsAria")} className="erp-tablist">
+          <div
+            role="tablist"
+            aria-label={t("expenses.tabsAria")}
+            className="erp-tablist erp-tablist--wrap max-w-full min-w-0 gap-y-1.5"
+          >
             <button
               type="button"
               role="tab"
@@ -644,7 +654,7 @@ export default function AdminExpensesPage() {
               </button>
             </div>
           ) : (
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
+            <label className="erp-type-label flex cursor-pointer items-center gap-2">
               <Checkbox
                 checked={includeArchivedCats}
                 onChange={(event) => setIncludeArchivedCats(event.target.checked)}
@@ -813,12 +823,12 @@ export default function AdminExpensesPage() {
                             className="min-w-[140px] max-w-[240px]"
                           >
                             <div className="min-w-0">
-                              <div className="font-mono text-xs leading-tight font-semibold whitespace-nowrap text-[var(--text-primary)]">
+                              <div className="erp-type-table-cell font-mono font-semibold leading-tight whitespace-nowrap">
                                 {exp.expenseNumber}
                               </div>
                               {exp.description ? (
                                 <div
-                                  className="font-myanmar erp-cell-clamp text-[11px] text-[var(--text-secondary)]"
+                                  className="font-myanmar erp-cell-clamp erp-type-caption text-[var(--text-secondary)]"
                                   title={exp.description}
                                 >
                                   {exp.description}
@@ -828,7 +838,7 @@ export default function AdminExpensesPage() {
                           </td>
                           <td
                             data-label={t("table.branch")}
-                            className="font-mono text-xs whitespace-nowrap"
+                            className="erp-type-table-cell font-mono whitespace-nowrap"
                           >
                             {exp.branchCode}
                           </td>
@@ -842,13 +852,13 @@ export default function AdminExpensesPage() {
                           </td>
                           <td
                             data-label={t("expenses.colIncurredAt")}
-                            className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
+                            className="erp-type-table-cell whitespace-nowrap text-[var(--text-secondary)]"
                           >
                             {formatDisplayDate(exp.incurredAt, locale)}
                           </td>
                           <td
                             data-label={t("table.amount")}
-                            className="text-end font-mono font-semibold whitespace-nowrap tabular-nums"
+                            className="erp-type-table-cell text-end font-semibold whitespace-nowrap"
                           >
                             {formatMoneyDisplay(exp.amount, currencyScale, currency)}
                           </td>
@@ -861,7 +871,7 @@ export default function AdminExpensesPage() {
                             ) : exp.status === "POSTED" ? (
                               <StatusBadge status="PENDING" label={t("common.missing")} />
                             ) : (
-                              <span className="text-xs text-[var(--text-muted)]">—</span>
+                              <span className="erp-type-caption">—</span>
                             )}
                           </td>
                           <RowChevronCell
@@ -877,7 +887,7 @@ export default function AdminExpensesPage() {
               )}
 
               {meta && meta.totalPages > 1 ? (
-                <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
+                <div className="erp-type-caption flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-[var(--text-secondary)]">
                   <span>
                     {t("expenses.paginationSummary", {
                       page: meta.page,
@@ -914,10 +924,8 @@ export default function AdminExpensesPage() {
             <div className="grid gap-4 lg:grid-cols-12">
               {canWriteExpenses ? (
                 <div className="erp-surface-subtle rounded-[var(--radius-md)] p-3.5 lg:col-span-4">
-                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                    {t("expenses.addCategoryTitle")}
-                  </h2>
-                  <p className="mt-0.5 mb-3 text-xs text-[var(--text-secondary)]">
+                  <h2 className="erp-type-subsection-title">{t("expenses.addCategoryTitle")}</h2>
+                  <p className="erp-type-helper-text mt-0.5 mb-3 text-[var(--text-secondary)]">
                     {t("expenses.addCategoryDesc")}
                   </p>
                   <form
@@ -947,7 +955,7 @@ export default function AdminExpensesPage() {
                         placeholder={t("common.secondaryNamePlaceholder")}
                       />
                     </div>
-                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
+                    <label className="erp-type-label flex cursor-pointer items-center gap-2">
                       <Checkbox
                         checked={newCategoryActive}
                         onChange={(event) => setNewCategoryActive(event.target.checked)}
@@ -995,11 +1003,11 @@ export default function AdminExpensesPage() {
                           >
                             <td data-label={t("table.name")} data-stack-primary>
                               <div className="min-w-0">
-                                <div className="erp-cell-clamp font-medium text-[var(--text-primary)]">
+                                <div className="erp-cell-clamp erp-type-body-strong">
                                   {catLabel.primary}
                                 </div>
                                 {catLabel.secondary ? (
-                                  <div className="font-myanmar erp-cell-clamp text-[11px] text-[var(--text-muted)]">
+                                  <div className="font-myanmar erp-cell-clamp erp-type-caption">
                                     {catLabel.secondary}
                                   </div>
                                 ) : null}
@@ -1021,7 +1029,7 @@ export default function AdminExpensesPage() {
                             </td>
                             <td
                               data-label={t("table.date")}
-                              className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
+                              className="erp-type-table-cell whitespace-nowrap text-[var(--text-secondary)]"
                             >
                               {formatDisplayDate(cat.createdAt, locale)}
                             </td>
@@ -1115,7 +1123,7 @@ export default function AdminExpensesPage() {
               ))}
             </Select>
             {activeCategories.length === 0 ? (
-              <p className="text-[11px] text-[var(--status-warning-fg)]">
+              <p className="erp-type-helper-text text-[var(--status-warning-fg)]">
                 {t("expenses.noActiveCategoryHint")}
               </p>
             ) : null}
@@ -1136,9 +1144,7 @@ export default function AdminExpensesPage() {
               <option value="OTHER">{localizeStatus("OTHER")}</option>
             </Select>
             {paymentMethod === "CASH" ? (
-              <p className="text-[11px] text-[var(--text-muted)]">
-                {t("expenses.cashDrawerDeductHint")}
-              </p>
+              <p className="erp-type-helper-text">{t("expenses.cashDrawerDeductHint")}</p>
             ) : null}
           </div>
 
@@ -1149,7 +1155,7 @@ export default function AdminExpensesPage() {
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
               placeholder={t("expenses.amountPlaceholder")}
-              className="font-mono tabular-nums"
+              className="tabular-nums"
               required
             />
           </div>
@@ -1202,7 +1208,7 @@ export default function AdminExpensesPage() {
               </Button>
             </div>
             {verifiedAttachment ? (
-              <p className="text-xs font-medium text-[var(--status-success-fg)]">
+              <p className="erp-type-helper-text font-medium text-[var(--status-success-fg)]">
                 {t("expenses.verifiedReceiptToast", { filename: verifiedAttachment.filename })}
               </p>
             ) : null}
@@ -1225,7 +1231,7 @@ export default function AdminExpensesPage() {
                 status={selectedExpense.status}
                 label={localizeStatus(selectedExpense.status)}
               />
-              <span className="font-mono text-base font-bold text-[var(--text-primary)] tabular-nums">
+              <span className="erp-type-financial-amount">
                 {formatMoneyDisplay(selectedExpense.amount, currencyScale, currency)}
               </span>
             </div>
@@ -1245,7 +1251,6 @@ export default function AdminExpensesPage() {
               <DetailField
                 label={t("expenses.colIncurredAt")}
                 value={formatDisplayDateTime(selectedExpense.incurredAt, locale)}
-                mono
               />
               <DetailField
                 label={t("common.receipt")}
@@ -1375,7 +1380,6 @@ export default function AdminExpensesPage() {
               <DetailField
                 label={t("table.date")}
                 value={formatDisplayDate(selectedCategory.createdAt, locale)}
-                mono
               />
             </DetailSummaryGrid>
 

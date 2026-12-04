@@ -12,9 +12,9 @@ interface ShopBrandMarkProps {
 }
 
 const SIZE_CLASSES: Record<NonNullable<ShopBrandMarkProps["size"]>, string> = {
-  sm: "size-6.5 rounded-[var(--radius-control-web)] text-[10px]",
-  md: "size-8 rounded-[var(--radius-control-web)] text-xs",
-  lg: "size-12 rounded-[var(--radius-md)] text-sm",
+  sm: "size-6.5 rounded-[var(--radius-control-web)] erp-type-label",
+  md: "size-8 rounded-[var(--radius-control-web)] erp-type-navigation-label",
+  lg: "size-12 rounded-[var(--radius-md)] erp-type-subsection-title",
 };
 
 function getShopMonogram(name: string): string {
@@ -65,8 +65,9 @@ export function ShopBrandMark({ name, logoUrl, size = "sm", className }: ShopBra
     <span
       aria-hidden="true"
       className={cn(
-        "inline-flex shrink-0 items-center justify-center bg-[var(--accent-primary)] font-bold text-[var(--accent-primary-ink)]",
+        "inline-flex shrink-0 items-center justify-center bg-[var(--accent-primary)]",
         sizeClass,
+        "leading-none font-bold text-[var(--accent-primary-ink)]",
         className,
       )}
     >

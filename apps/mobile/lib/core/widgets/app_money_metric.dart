@@ -5,6 +5,8 @@ import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import 'app_card.dart';
 
+final RegExp _myanmarScriptPattern = RegExp(r'[\u1000-\u109F\uAA60-\uAA7F\uA9E0-\uA9FF]');
+
 /// Shared `DESIGN.md` monetary value text using exact `Decimal` formatting and
 /// mandatory tabular numerals (`FontFeature.tabularFigures()`).
 class AppMoneyText extends StatelessWidget {
@@ -27,17 +29,20 @@ class AppMoneyText extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final formatted = MoneyFormatter.formatMoney(amount, scale: scale, currency: currency);
-    final baseStyle =
-        style ?? AppTypography.bodyStrong(colors.textPrimary, myanmar: context.isMyanmarLocale);
+    final hasMyanmar = context.isMyanmarLocale || _myanmarScriptPattern.hasMatch(formatted);
+    final baseStyle = style ?? AppTypography.bodyStrong(colors.textPrimary, myanmar: hasMyanmar);
     return Text(
       formatted,
       textAlign: textAlign,
-      style: baseStyle.copyWith(fontFeatures: AppTypography.tabularFeatures),
+      style: AppTypography.withMyanmarSafety(
+        baseStyle,
+        forceLineHeight: hasMyanmar,
+      ).copyWith(fontFeatures: AppTypography.tabularFeatures),
     );
   }
 }
 
-/// Shared `DESIGN.md` KPI card with icon badge, uppercase label, tabular figure
+/// Shared `DESIGN.md` KPI card with icon badge, label, tabular financial
 /// value, and optional hint line.
 class AppMetricTile extends StatelessWidget {
   const AppMetricTile({
@@ -46,6 +51,7 @@ class AppMetricTile extends StatelessWidget {
     required this.value,
     required this.icon,
     this.hint,
+    this.valueStyle,
     this.accentColor,
     this.softBackgroundColor,
     this.onTap,
@@ -55,6 +61,7 @@ class AppMetricTile extends StatelessWidget {
   final String value;
   final IconData icon;
   final String? hint;
+  final TextStyle? valueStyle;
   final Color? accentColor;
   final Color? softBackgroundColor;
   final VoidCallback? onTap;
@@ -63,8 +70,15 @@ class AppMetricTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final isMyanmar = context.isMyanmarLocale;
+    final labelMyanmar = isMyanmar || _myanmarScriptPattern.hasMatch(label);
+    final valueMyanmar = isMyanmar || _myanmarScriptPattern.hasMatch(value);
+    final hintMyanmar = hint != null && (isMyanmar || _myanmarScriptPattern.hasMatch(hint!));
     final fg = accentColor ?? colors.accent;
     final bg = softBackgroundColor ?? colors.accentSoft;
+    final resolvedValueStyle = AppTypography.withMyanmarSafety(
+      valueStyle ?? AppTypography.financialAmount(colors.textPrimary, myanmar: valueMyanmar),
+      forceLineHeight: valueMyanmar,
+    ).copyWith(fontFeatures: AppTypography.tabularFeatures);
 
     return AppCard(
       onTap: onTap,
@@ -86,22 +100,16 @@ class AppMetricTile extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: AppTypography.label(colors.textSecondary, myanmar: isMyanmar),
+                  style: AppTypography.label(colors.textSecondary, myanmar: labelMyanmar),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 6),
-          Text(
-            value,
-            style: AppTypography.pageTitle(
-              colors.textPrimary,
-              myanmar: isMyanmar,
-            ).copyWith(fontFeatures: AppTypography.tabularFeatures),
-          ),
+          Text(value, style: resolvedValueStyle),
           if (hint != null) ...<Widget>[
             const SizedBox(height: 2),
-            Text(hint!, style: AppTypography.caption(colors.textMuted, myanmar: isMyanmar)),
+            Text(hint!, style: AppTypography.caption(colors.textMuted, myanmar: hintMyanmar)),
           ],
         ],
       ),

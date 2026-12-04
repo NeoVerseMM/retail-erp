@@ -5,10 +5,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
+  DetailField,
+  DetailSummaryGrid,
   EmptyState,
   isInteractiveRowTarget,
   PageHeader,
   RowChevronCell,
+  StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
@@ -207,7 +210,7 @@ export default function AdminAuditLogsPage() {
               ))}
             </div>
             {meta ? (
-              <span className="text-xs text-[var(--text-muted)] tabular-nums">
+              <span className="erp-type-caption">
                 {t(
                   meta.totalItems === 1
                     ? "auditLogs.matchingEventsSingular"
@@ -248,18 +251,28 @@ export default function AdminAuditLogsPage() {
                 />
               </div>
               <div className="flex flex-wrap gap-2 md:col-span-2 md:justify-end">
-                <Button type="submit" size="sm" className="gap-1.5">
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="min-h-[max(1.75rem,var(--target-size))] gap-1.5"
+                >
                   <Search className="size-3.5" aria-hidden="true" />
                   <span>{t("auditLogs.applyFiltersButton")}</span>
                 </Button>
-                <Button type="button" variant="outline" size="sm" onClick={handleResetFilters}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleResetFilters}
+                  className="min-h-[max(1.75rem,var(--target-size))]"
+                >
                   {t("actions.reset")}
                 </Button>
               </div>
             </div>
             {filterError ? (
               <p
-                className="text-sm font-medium text-[var(--status-danger-fg)]"
+                className="erp-type-helper-text font-medium text-[var(--status-danger-fg)]"
                 role="status"
                 aria-live="polite"
               >
@@ -326,43 +339,42 @@ export default function AdminAuditLogsPage() {
                       >
                         <td
                           data-label={t("auditLogs.colTimestamp")}
-                          className="text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
+                          className="erp-type-table-cell whitespace-nowrap text-[var(--text-secondary)]"
                         >
                           {formatDisplayDateTime(entry.createdAt, locale)}
                         </td>
                         <td
                           data-label={t("table.action")}
                           data-stack-primary
-                          className="font-mono text-xs font-medium text-[var(--text-primary)]"
+                          className="erp-type-table-cell font-mono font-medium"
                         >
                           <span className="rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5">
                             {entry.action}
                           </span>
                         </td>
-                        <td data-label={t("auditLogs.colEntity")} className="min-w-[130px] text-xs">
+                        <td
+                          data-label={t("auditLogs.colEntity")}
+                          className="erp-type-table-cell min-w-[130px]"
+                        >
                           <div className="min-w-0">
-                            <div className="font-medium text-[var(--text-primary)]">
-                              {entry.entityType}
-                            </div>
-                            <div className="font-mono text-[10.5px] text-[var(--text-muted)]">
-                              {entry.entityId}
-                            </div>
+                            <div className="erp-type-body-strong">{entry.entityType}</div>
+                            <div className="erp-type-caption font-mono">{entry.entityId}</div>
                           </div>
                         </td>
                         <td
                           data-label={t("auditLogs.colActor")}
-                          className="text-xs whitespace-nowrap"
+                          className="erp-type-table-cell whitespace-nowrap"
                         >
                           <div className="min-w-0">
                             <div>{entry.actorType}</div>
-                            <div className="font-mono text-[10.5px] text-[var(--text-muted)]">
+                            <div className="erp-type-caption font-mono">
                               {entry.actorId.slice(0, 8)}...
                             </div>
                           </div>
                         </td>
                         <td
                           data-label={t("auditLogs.colRequestId")}
-                          className="font-mono text-xs whitespace-nowrap text-[var(--text-secondary)]"
+                          className="erp-type-table-cell font-mono whitespace-nowrap text-[var(--text-secondary)]"
                         >
                           {entry.requestId}
                         </td>
@@ -383,7 +395,7 @@ export default function AdminAuditLogsPage() {
           )}
 
           {meta && meta.totalPages > 1 ? (
-            <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-3 text-xs text-[var(--text-secondary)]">
+            <div className="erp-type-caption flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-3 text-[var(--text-secondary)]">
               <span className="tabular-nums">
                 {t("auditLogs.paginationSummary", {
                   page: meta.page,
@@ -398,6 +410,7 @@ export default function AdminAuditLogsPage() {
                   size="sm"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="min-h-[max(1.75rem,var(--target-size))]"
                 >
                   {t("pagination.previous")}
                 </Button>
@@ -407,6 +420,7 @@ export default function AdminAuditLogsPage() {
                   size="sm"
                   disabled={page >= meta.totalPages}
                   onClick={() => setPage((p) => p + 1)}
+                  className="min-h-[max(1.75rem,var(--target-size))]"
                 >
                   {t("pagination.next")}
                 </Button>
@@ -431,66 +445,57 @@ export default function AdminAuditLogsPage() {
       >
         {inspectedEntry ? (
           <div className="space-y-4">
-            <div className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 text-xs sm:grid-cols-2">
-              <div>
-                <p className="font-semibold text-[var(--text-muted)]">
-                  {t("auditLogs.colTimestamp")}
-                </p>
-                <p className="mt-0.5 text-[var(--text-primary)] tabular-nums">
-                  {formatDisplayDateTime(inspectedEntry.createdAt, locale)}
-                </p>
-              </div>
-              <div>
-                <p className="font-semibold text-[var(--text-muted)]">{t("auditLogs.colActor")}</p>
-                <p className="mt-0.5 font-mono text-[var(--text-primary)]">
-                  {inspectedEntry.actorType} · {inspectedEntry.actorId}
-                </p>
-              </div>
-              <div>
-                <p className="font-semibold text-[var(--text-muted)]">{t("auditLogs.colEntity")}</p>
-                <p className="mt-0.5 font-mono break-all text-[var(--text-primary)]">
-                  {inspectedEntry.entityType} ({inspectedEntry.entityId})
-                </p>
-              </div>
-              <div>
-                <p className="font-semibold text-[var(--text-muted)]">
-                  {t("auditLogs.colRequestId")}
-                </p>
-                <p className="mt-0.5 font-mono break-all text-[var(--text-primary)]">
-                  {inspectedEntry.requestId}
-                </p>
-              </div>
-            </div>
+            <DetailSummaryGrid>
+              <DetailField
+                label={t("auditLogs.colTimestamp")}
+                value={formatDisplayDateTime(inspectedEntry.createdAt, locale)}
+              />
+              <DetailField
+                label={t("auditLogs.colActor")}
+                value={`${inspectedEntry.actorType} · ${inspectedEntry.actorId}`}
+                mono
+              />
+              <DetailField
+                label={t("auditLogs.colEntity")}
+                value={`${inspectedEntry.entityType} (${inspectedEntry.entityId})`}
+                mono
+              />
+              <DetailField
+                label={t("auditLogs.colRequestId")}
+                value={inspectedEntry.requestId}
+                mono
+              />
+            </DetailSummaryGrid>
 
             <div className="space-y-2">
-              <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
+              <h3 id="audit-diff-heading" className="erp-type-subsection-title">
                 {t("auditLogs.fieldChangesHeading", { count: inspectedDiffs.length })}
               </h3>
               {inspectedDiffs.length === 0 ? (
-                <p className="erp-surface-subtle rounded-[var(--radius-md)] p-4 text-center text-xs text-[var(--text-muted)]">
+                <p className="erp-surface-subtle erp-type-helper-text rounded-[var(--radius-md)] p-4 text-center">
                   {t("auditLogs.noFieldChanges")}
                 </p>
               ) : (
-                <div className="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border-subtle)]">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[11px] text-[var(--text-muted)]">
+                <ResponsiveTableWrapper headingId="audit-diff-heading" mode="stack">
+                  <table className="responsive-table">
+                    <thead>
                       <tr>
-                        <th className="px-3 py-2">{t("auditLogs.diffColField")}</th>
-                        <th className="px-3 py-2">{t("auditLogs.diffColChange")}</th>
-                        <th className="px-3 py-2">{t("auditLogs.diffColBefore")}</th>
-                        <th className="px-3 py-2">{t("auditLogs.diffColAfter")}</th>
+                        <th scope="col">{t("auditLogs.diffColField")}</th>
+                        <th scope="col">{t("auditLogs.diffColChange")}</th>
+                        <th scope="col">{t("auditLogs.diffColBefore")}</th>
+                        <th scope="col">{t("auditLogs.diffColAfter")}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[var(--border-subtle)]">
+                    <tbody>
                       {inspectedDiffs.map((diff) => {
-                        const badgeClass =
+                        const kindTone =
                           diff.kind === "ADDED"
-                            ? "bg-[var(--status-success-bg)] text-[var(--status-success-fg)]"
+                            ? "success"
                             : diff.kind === "REMOVED"
-                              ? "bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]"
+                              ? "danger"
                               : diff.kind === "CHANGED"
-                                ? "bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]"
-                                : "bg-[var(--bg-surface-muted)] text-[var(--text-muted)]";
+                                ? "warning"
+                                : "neutral";
                         const kindLabel =
                           diff.kind === "ADDED"
                             ? t("auditLogs.diffKindAdded")
@@ -501,20 +506,26 @@ export default function AdminAuditLogsPage() {
                                 : t("auditLogs.diffKindUnchanged");
                         return (
                           <tr key={diff.field} className="align-top">
-                            <td className="px-3 py-2 font-mono font-medium text-[var(--text-primary)]">
+                            <td
+                              data-label={t("auditLogs.diffColField")}
+                              data-stack-primary
+                              className="erp-type-table-cell font-mono font-medium"
+                            >
                               {diff.field}
                             </td>
-                            <td className="px-3 py-2">
-                              <span
-                                className={`inline-block rounded-[var(--radius-pill)] px-2 py-0.5 text-[10px] font-semibold ${badgeClass}`}
-                              >
-                                {kindLabel}
-                              </span>
+                            <td data-label={t("auditLogs.diffColChange")}>
+                              <StatusBadge status={diff.kind} tone={kindTone} label={kindLabel} />
                             </td>
-                            <td className="px-3 py-2 font-mono break-all text-[var(--text-secondary)]">
+                            <td
+                              data-label={t("auditLogs.diffColBefore")}
+                              className="erp-type-table-cell font-mono break-all text-[var(--text-secondary)]"
+                            >
                               {diff.before}
                             </td>
-                            <td className="px-3 py-2 font-mono break-all text-[var(--text-primary)]">
+                            <td
+                              data-label={t("auditLogs.diffColAfter")}
+                              className="erp-type-table-cell font-mono break-all"
+                            >
                               {diff.after}
                             </td>
                           </tr>
@@ -522,7 +533,7 @@ export default function AdminAuditLogsPage() {
                       })}
                     </tbody>
                   </table>
-                </div>
+                </ResponsiveTableWrapper>
               )}
             </div>
 
@@ -531,26 +542,26 @@ export default function AdminAuditLogsPage() {
               open={showRawJson}
               onToggle={(e) => setShowRawJson(e.currentTarget.open)}
             >
-              <summary className="cursor-pointer text-xs font-semibold text-[var(--text-secondary)]">
+              <summary className="erp-type-label cursor-pointer">
                 {t("auditLogs.rawJsonSummary")}
               </summary>
               {showRawJson ? (
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
                   <div>
-                    <p className="mb-1 text-xs font-semibold text-[var(--text-muted)]">
+                    <p className="erp-type-label mb-1 text-[var(--text-muted)]">
                       {t("auditLogs.oldValuesLabel")}
                     </p>
-                    <pre className="erp-surface-subtle max-h-64 overflow-auto rounded-[var(--radius-control-web)] p-2 font-mono text-xs text-[var(--text-primary)]">
+                    <pre className="erp-surface-subtle erp-type-table-cell max-h-64 overflow-auto rounded-[var(--radius-control-web)] p-2 font-mono">
                       {inspectedEntry.oldValues
                         ? JSON.stringify(inspectedEntry.oldValues, null, 2)
                         : "null"}
                     </pre>
                   </div>
                   <div>
-                    <p className="mb-1 text-xs font-semibold text-[var(--text-muted)]">
+                    <p className="erp-type-label mb-1 text-[var(--text-muted)]">
                       {t("auditLogs.newValuesLabel")}
                     </p>
-                    <pre className="erp-surface-subtle max-h-64 overflow-auto rounded-[var(--radius-control-web)] p-2 font-mono text-xs text-[var(--text-primary)]">
+                    <pre className="erp-surface-subtle erp-type-table-cell max-h-64 overflow-auto rounded-[var(--radius-control-web)] p-2 font-mono">
                       {inspectedEntry.newValues
                         ? JSON.stringify(inspectedEntry.newValues, null, 2)
                         : "null"}

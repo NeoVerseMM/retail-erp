@@ -305,7 +305,13 @@ export function CashSessionOpenDialog({
           <div className="space-y-3">
             <TableSkeleton rows={4} columns={2} label={t("actions.loading")} />
             <div className="flex justify-end">
-              <Button type="button" variant="outline" size="sm" onClick={handleCloseDialog}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleCloseDialog}
+                className="min-h-[max(1.75rem,var(--target-size))]"
+              >
                 {t("common.close")}
               </Button>
             </div>
@@ -322,6 +328,7 @@ export function CashSessionOpenDialog({
                     size="sm"
                     variant="outline"
                     onClick={() => void drawersQuery.refetch()}
+                    className="min-h-[max(1.75rem,var(--target-size))]"
                   >
                     {t("actions.retry")}
                   </Button>
@@ -340,6 +347,7 @@ export function CashSessionOpenDialog({
                         size="sm"
                         disabled={quickCreateDrawerMutation.isPending}
                         onClick={() => quickCreateDrawerMutation.mutate()}
+                        className="min-h-[max(1.75rem,var(--target-size))]"
                       >
                         {quickCreateDrawerMutation.isPending
                           ? t("cash.openDialog.creatingDrawerButton")
@@ -348,8 +356,9 @@ export function CashSessionOpenDialog({
                     ) : null}
                     <Link
                       href="/admin/cash?tab=setup"
+                      data-erp-control
                       onClick={handleCloseDialog}
-                      className="inline-flex h-8 items-center rounded-[var(--radius-control-web)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]"
+                      className="erp-type-button-label inline-flex min-h-[max(2rem,var(--target-size))] items-center rounded-[var(--radius-control-web)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]"
                     >
                       {t("cash.openDialog.openDrawerSetupLink")}
                     </Link>
@@ -374,7 +383,7 @@ export function CashSessionOpenDialog({
                     {t("cash.pendingHandoverDesc")} ({activePendingHandover.sessionNumber})
                   </p>
                   {"cashierName" in activePendingHandover && activePendingHandover.cashierName ? (
-                    <p className="text-[11px]">
+                    <p className="erp-type-helper-text text-current">
                       {t("cash.openDialog.outgoingCashierPrefix", {
                         name: activePendingHandover.cashierName,
                       })}
@@ -418,7 +427,9 @@ export function CashSessionOpenDialog({
                       ),
                     })}
                   </p>
-                  <p className="text-[11px]">{t("cash.drawerOpenByOtherDesc")}</p>
+                  <p className="erp-type-helper-text text-current">
+                    {t("cash.drawerOpenByOtherDesc")}
+                  </p>
                 </AlertDescription>
               </Alert>
             ) : null}
@@ -434,6 +445,7 @@ export function CashSessionOpenDialog({
                     setConflictHandover(null);
                     setOverrideApprovalToken(null);
                   }}
+                  className="min-h-[max(2rem,var(--target-size))]"
                 >
                   {drawers.map((d) => {
                     const openInfo = openByDrawerId.get(d.id);
@@ -452,7 +464,7 @@ export function CashSessionOpenDialog({
                 </Select>
               </div>
             ) : !fixedDrawerId && drawers.length === 1 && drawers[0] ? (
-              <div className="erp-surface-subtle flex items-center justify-between rounded-[var(--radius-md)] px-3 py-2 text-xs">
+              <div className="erp-surface-subtle erp-type-body flex items-center justify-between rounded-[var(--radius-md)] px-3 py-2">
                 <span className="text-[var(--text-secondary)]">
                   {t("cash.openDialog.cashDrawerLabel")}
                 </span>
@@ -467,12 +479,12 @@ export function CashSessionOpenDialog({
             compareDecimal(floatSuggestion.suggestedOpeningFloat, "0") >= 0 ? (
               <div
                 data-testid="open-float-suggestion-banner"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3 py-2.5 text-xs"
+                className="erp-type-body flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3 py-2.5"
               >
                 <div>
-                  <p className="font-semibold text-[var(--text-primary)]">
+                  <p className="erp-type-body-strong">
                     {t("cash.floatSuggestionTitle")}:{" "}
-                    <span className="font-mono tabular-nums">
+                    <span className="erp-type-body-strong">
                       {formatMoneyDisplay(
                         floatSuggestion.suggestedOpeningFloat,
                         currencyScale,
@@ -480,7 +492,7 @@ export function CashSessionOpenDialog({
                       )}
                     </span>
                   </p>
-                  <p className="text-[11px] text-[var(--text-muted)]">
+                  <p className="erp-type-helper-text">
                     {floatSuggestion.source === "PREVIOUS_DESIGNATED_FLOAT"
                       ? `${t("cash.carryForwardSourceLabel")}${floatSuggestion.previousSessionNumber ? ` (${floatSuggestion.previousSessionNumber})` : ""}`
                       : t("cash.drawerDefaultSourceLabel")}
@@ -496,6 +508,7 @@ export function CashSessionOpenDialog({
                     setFloatOverrideReason("");
                     setOverrideApprovalToken(null);
                   }}
+                  className="min-h-[max(1.75rem,var(--target-size))]"
                 >
                   {t("cash.useSuggestedFloatButton")}
                 </Button>
@@ -520,15 +533,15 @@ export function CashSessionOpenDialog({
                     ? t("cash.openDialog.floatPlaceholderInt")
                     : t("cash.openDialog.floatPlaceholderDec")
                 }
-                className="h-11 font-mono text-base font-semibold tabular-nums"
+                className="erp-type-financial-amount h-11"
                 required
               />
               {openingFloatInput.trim() && !parsedOpening.valid && parsedOpening.error ? (
-                <p className="text-[11px] text-[var(--status-danger-fg)]">{parsedOpening.error}</p>
-              ) : (
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  {t("cash.openingFloatHelper")}
+                <p className="erp-type-helper-text text-[var(--status-danger-fg)]">
+                  {parsedOpening.error}
                 </p>
+              ) : (
+                <p className="erp-type-helper-text">{t("cash.openingFloatHelper")}</p>
               )}
             </div>
 
@@ -546,8 +559,9 @@ export function CashSessionOpenDialog({
                   maxLength={500}
                   onChange={(event) => setFloatOverrideReason(event.target.value)}
                   placeholder={t("cash.floatOverrideReasonHint")}
+                  className="min-h-[max(2rem,var(--target-size))]"
                 />
-                <p className="text-[11px] text-[var(--status-warning-fg)]">
+                <p className="erp-type-helper-text text-[var(--status-warning-fg)]">
                   {t("cash.floatOverrideReasonHint")}
                   {!canSelfOverrideFloat && overrideApprovalToken
                     ? t("cash.openDialog.managerPinAttachedNote")
@@ -570,8 +584,9 @@ export function CashSessionOpenDialog({
                   maxLength={500}
                   onChange={(event) => setHandoverNote(event.target.value)}
                   placeholder={t("cash.handoverNoteHint")}
+                  className="min-h-[max(2rem,var(--target-size))]"
                 />
-                <p className="text-[11px] text-[var(--text-muted)]">{t("cash.handoverNoteHint")}</p>
+                <p className="erp-type-helper-text">{t("cash.handoverNoteHint")}</p>
               </div>
             ) : null}
 
@@ -583,6 +598,7 @@ export function CashSessionOpenDialog({
                 maxLength={500}
                 onChange={(event) => setOpeningNote(event.target.value)}
                 placeholder={t("cash.openingNotePlaceholder")}
+                className="min-h-[max(2rem,var(--target-size))]"
               />
             </div>
 
@@ -592,6 +608,7 @@ export function CashSessionOpenDialog({
                 variant="outline"
                 disabled={openMutation.isPending}
                 onClick={handleCloseDialog}
+                className="min-h-[max(2rem,var(--target-size))]"
               >
                 {t("common.cancel")}
               </Button>
@@ -604,6 +621,7 @@ export function CashSessionOpenDialog({
                   !parsedOpening.valid ||
                   Boolean(occupiedSessionOnSelectedDrawer)
                 }
+                className="min-h-[max(2rem,var(--target-size))]"
               >
                 {openMutation.isPending
                   ? t("cash.openDialog.openingButton")

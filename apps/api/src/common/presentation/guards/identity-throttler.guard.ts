@@ -1,7 +1,15 @@
 import { createHash } from "node:crypto";
-import { type CanActivate, type ExecutionContext, Injectable } from "@nestjs/common";
+import {
+  type CanActivate,
+  type ExecutionContext,
+  Inject,
+  Injectable,
+  Optional,
+} from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
 import type { Request, Response } from "express";
+import { RedisRateLimitStore } from "../../infrastructure/security/redis-rate-limit.store.js";
 import {
   RateLimitExceededException,
   THROTTLE_METADATA_KEY,
@@ -17,43 +25,13 @@ function sha256ShortHash(value: string): string {
   return createHash("sha256").update(value, "utf8").digest("hex").slice(0, 16);
 }
 
-function extractJwtSubjectFromHeader(authHeader: string): string | null {
-  const match = /^Bearer\s+(.+)$/i.exec(authHeader);
-  const token = match?.[1]?.trim() ?? "";
-  const segments = token.split(".");
-  if (segments.length !== 3 || !segments[1]) {
-    return null;
-  }
-
-  try {
-    const payload = JSON.parse(Buffer.from(segments[1], "base64url").toString("utf8")) as unknown;
-    if (
-      typeof payload === "object" &&
-      payload !== null &&
-      "sub" in payload &&
-      typeof (payload as { sub?: unknown }).sub === "string"
-    ) {
-      const sub = (payload as { sub: string }).sub.trim();
-      return sub.length > 0 ? sub : null;
-    }
-  } catch {
-    return null;
-  }
-
-  return null;
-}
-
 function extractSelfSecurityTracker(req: Request, prefix: string): string {
   const authHeader =
     typeof req.headers.authorization === "string" ? req.headers.authorization.trim() : "";
   if (authHeader.length > 0) {
-    const jwtSub = extractJwtSubjectFromHeader(authHeader);
-    if (jwtSub) {
-      return `${prefix}-sub:${jwtSub}`;
-    }
     return `${prefix}-actor:${sha256ShortHash(authHeader)}`;
   }
-  return `${prefix}-ip:${sha256ShortHash(req.ip ?? "anon")}`;
+  return `${prefix}-ip:${sha256ShortHash(req.ip ?? req.socket?.remoteAddress ?? "anon")}`;
 }
 
 export function extractIdentityTracker(req: Request): string | undefined {
@@ -154,19 +132,78 @@ export function extractIdentityTracker(req: Request): string | undefined {
 interface RateLimitBucket {
   count: number;
   expiresAt: number;
+  limit: number;
 }
 
 const DEFAULT_THROTTLE_RULE: ThrottleRule = { ttl: 60_000, limit: 120 };
 const IDENTITY_THROTTLE_RULE: ThrottleRule = { ttl: 60_000, limit: 15 };
-const MAX_TRACKED_BUCKETS = 10_000;
+export const MAX_TRACKED_BUCKETS = 10_000;
+
+function evictBucketIfNeeded(
+  buckets: Map<string, RateLimitBucket>,
+  incomingKey: string,
+  now: number,
+): void {
+  const existing = buckets.get(incomingKey);
+  if (existing && existing.expiresAt > now) {
+    return;
+  }
+  if (existing) {
+    buckets.delete(incomingKey);
+  }
+  if (buckets.size < MAX_TRACKED_BUCKETS) {
+    return;
+  }
+
+  for (const [bucketKey, bucket] of buckets) {
+    if (bucket.expiresAt <= now) {
+      buckets.delete(bucketKey);
+    }
+  }
+  if (buckets.size < MAX_TRACKED_BUCKETS) {
+    return;
+  }
+
+  let nonThrottledVictimKey: string | undefined;
+  let nonThrottledMinCount = Number.POSITIVE_INFINITY;
+  let fallbackVictimKey: string | undefined;
+  let fallbackMinCount = Number.POSITIVE_INFINITY;
+
+  for (const [bucketKey, bucket] of buckets) {
+    const isThrottled = bucket.count > bucket.limit;
+    if (!isThrottled && bucket.count < nonThrottledMinCount) {
+      nonThrottledMinCount = bucket.count;
+      nonThrottledVictimKey = bucketKey;
+      if (nonThrottledMinCount <= 1) {
+        break;
+      }
+    }
+    if (bucket.count < fallbackMinCount) {
+      fallbackMinCount = bucket.count;
+      fallbackVictimKey = bucketKey;
+    }
+  }
+
+  const victimKey = nonThrottledVictimKey ?? fallbackVictimKey;
+  if (victimKey !== undefined) {
+    buckets.delete(victimKey);
+  }
+}
 
 @Injectable()
 export class IdentityThrottlerGuard implements CanActivate {
-  private readonly buckets = new Map<string, RateLimitBucket>();
+  private readonly defaultBuckets = new Map<string, RateLimitBucket>();
+  private readonly identityBuckets = new Map<string, RateLimitBucket>();
+  private cachedRedisUrl: string | undefined;
+  private cachedRedisStore: RedisRateLimitStore | undefined;
 
-  constructor(private readonly reflector: Reflector) {}
+  constructor(
+    @Inject(Reflector) private readonly reflector: Reflector,
+    @Optional() @Inject(ConfigService) private readonly configService?: ConfigService,
+    @Optional() @Inject(RedisRateLimitStore) private readonly redisStore?: RedisRateLimitStore,
+  ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     if (context.getType() !== "http") {
       return true;
     }
@@ -186,40 +223,75 @@ export class IdentityThrottlerGuard implements CanActivate {
     const now = Date.now();
 
     const ipTracker = req.ip ?? req.socket?.remoteAddress ?? "unknown";
-    this.consumeHit(`default:${scope}:${ipTracker}`, defaultRule, now, res);
+    await this.consumeHit(
+      this.defaultBuckets,
+      `default:${scope}:${ipTracker}`,
+      defaultRule,
+      now,
+      res,
+    );
 
     const identityKey = extractIdentityTracker(req);
     if (identityKey) {
-      this.consumeHit(`identity:${scope}:${identityKey}`, identityRule, now, res);
+      await this.consumeHit(
+        this.identityBuckets,
+        `identity:${scope}:${identityKey}`,
+        identityRule,
+        now,
+        res,
+      );
     }
 
     return true;
   }
 
-  private consumeHit(key: string, rule: ThrottleRule, now: number, res: Response): void {
-    if (this.buckets.size >= MAX_TRACKED_BUCKETS) {
-      for (const [bucketKey, bucket] of this.buckets) {
-        if (bucket.expiresAt <= now) {
-          this.buckets.delete(bucketKey);
-        }
-      }
-      if (this.buckets.size >= MAX_TRACKED_BUCKETS) {
-        const oldestKey = this.buckets.keys().next().value;
-        if (oldestKey !== undefined) {
-          this.buckets.delete(oldestKey);
-        }
-      }
+  private getRedisStore(): RedisRateLimitStore | undefined {
+    if (this.redisStore) {
+      return this.redisStore;
+    }
+    const redisUrl = this.configService?.get<string>("REDIS_URL")?.trim() ?? "";
+    if (redisUrl.length === 0) {
+      return undefined;
+    }
+    if (!this.cachedRedisStore || this.cachedRedisUrl !== redisUrl) {
+      this.cachedRedisUrl = redisUrl;
+      this.cachedRedisStore = new RedisRateLimitStore(redisUrl);
+    }
+    return this.cachedRedisStore;
+  }
+
+  private async consumeHit(
+    buckets: Map<string, RateLimitBucket>,
+    key: string,
+    rule: ThrottleRule,
+    now: number,
+    res: Response,
+  ): Promise<void> {
+    const store = this.getRedisStore();
+    const redisResult = store ? await store.consume(`rl:${key}`, rule.ttl, now) : null;
+
+    let count: number;
+    let expiresAt: number;
+    if (redisResult) {
+      count = redisResult.count;
+      expiresAt = redisResult.resetAt;
+    } else {
+      evictBucketIfNeeded(buckets, key, now);
+      const existing = buckets.get(key);
+      const bucket: RateLimitBucket =
+        existing && existing.expiresAt > now
+          ? existing
+          : { count: 0, expiresAt: now + rule.ttl, limit: rule.limit };
+
+      bucket.count += 1;
+      bucket.limit = rule.limit;
+      buckets.set(key, bucket);
+      count = bucket.count;
+      expiresAt = bucket.expiresAt;
     }
 
-    const existing = this.buckets.get(key);
-    const bucket: RateLimitBucket =
-      existing && existing.expiresAt > now ? existing : { count: 0, expiresAt: now + rule.ttl };
-
-    bucket.count += 1;
-    this.buckets.set(key, bucket);
-
-    const resetSeconds = Math.max(1, Math.ceil((bucket.expiresAt - now) / 1000));
-    const remaining = Math.max(0, rule.limit - bucket.count);
+    const resetSeconds = Math.max(1, Math.ceil((expiresAt - now) / 1000));
+    const remaining = Math.max(0, rule.limit - count);
 
     if (typeof res?.setHeader === "function") {
       res.setHeader("X-RateLimit-Limit", String(rule.limit));
@@ -227,7 +299,7 @@ export class IdentityThrottlerGuard implements CanActivate {
       res.setHeader("X-RateLimit-Reset", String(resetSeconds));
     }
 
-    if (bucket.count > rule.limit) {
+    if (count > rule.limit) {
       if (typeof res?.setHeader === "function") {
         res.setHeader("Retry-After", String(resetSeconds));
       }

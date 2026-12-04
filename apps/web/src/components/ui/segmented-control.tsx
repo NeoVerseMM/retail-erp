@@ -25,7 +25,8 @@ export function SegmentedControl<T extends string>({
   size = "md",
   className,
 }: SegmentedControlProps<T>) {
-  const sizeClass = size === "sm" ? "px-2.5 py-0.5 text-[11px]" : "px-3 py-1 text-xs";
+  const sizeClass =
+    size === "sm" ? "erp-type-caption px-2.5 py-0.5" : "erp-type-navigation-label px-3 py-1";
 
   return (
     <div
@@ -43,7 +44,7 @@ export function SegmentedControl<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "rounded-[var(--radius-pill)] font-medium transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
+              "rounded-[var(--radius-pill)] transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
               sizeClass,
             )}
           >

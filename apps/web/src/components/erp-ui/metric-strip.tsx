@@ -67,10 +67,13 @@ function MetricCellBody({
           {showStatusDot ? (
             <span
               aria-hidden="true"
-              className={cn("size-1.5 shrink-0 rounded-full", TONE_DOT_CLASSES[tone])}
+              className={cn(
+                "size-1.5 shrink-0 rounded-[var(--radius-pill)]",
+                TONE_DOT_CLASSES[tone],
+              )}
             />
           ) : null}
-          <p className="truncate text-[10.5px] leading-[1.35] font-medium text-[var(--text-muted)] sm:text-[11px]">
+          <p className="erp-type-label line-clamp-2 break-words text-[var(--text-muted)]">
             {item.label}
           </p>
         </div>
@@ -83,7 +86,7 @@ function MetricCellBody({
           </span>
         ) : interactive ? (
           <ArrowUpRight
-            className="size-3.5 shrink-0 text-[var(--text-muted)] opacity-0 transition-opacity duration-150 group-hover:opacity-100 motion-reduce:transition-none"
+            className="size-3.5 shrink-0 text-[var(--text-muted)] opacity-0 transition-opacity duration-[var(--motion-fast)] group-hover:opacity-100 motion-reduce:transition-none"
             aria-hidden="true"
           />
         ) : null}
@@ -99,8 +102,8 @@ function MetricCellBody({
       {item.detail ? (
         <div
           className={cn(
-            "min-w-0 text-[10.5px] leading-[1.4] text-[var(--text-secondary)] sm:text-[11px] sm:leading-[1.45]",
-            typeof item.detail === "string" ? "truncate" : undefined,
+            "erp-type-caption min-w-0 text-[var(--text-secondary)]",
+            typeof item.detail === "string" ? "line-clamp-2 break-words" : undefined,
           )}
         >
           {item.detail}
@@ -135,7 +138,7 @@ export function MetricStrip({
         {items.map((item, idx) => {
           const interactive = Boolean(item.href || item.onClick);
           const cellClass = cn(
-            "erp-metric-cell @container/metric group min-w-0 px-2.5 py-2 text-left transition-colors sm:px-3.5 sm:py-2.5",
+            "erp-metric-cell @container/metric group min-w-0 px-2.5 py-2 text-left transition-colors duration-[var(--motion-fast)] motion-reduce:transition-none sm:px-3.5 sm:py-2.5",
             item.active
               ? "bg-[var(--bg-surface-muted)]"
               : interactive

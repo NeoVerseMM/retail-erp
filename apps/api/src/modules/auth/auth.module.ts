@@ -23,6 +23,12 @@ import { AuthController } from "./presentation/auth.controller.js";
     { provide: AUTH_SESSION_VERIFIER_PORT, useExisting: AuthSessionVerifierAdapter },
     AuthService,
   ],
-  exports: [AUTH_SESSION_VERIFIER_PORT, AuthService, PasswordHasherService, TotpMfaService],
+  exports: [
+    AUTH_SESSION_VERIFIER_PORT,
+    AuthSessionVerifierAdapter,
+    AuthService,
+    PasswordHasherService,
+    TotpMfaService,
+  ],
 })
 export class AuthModule {}

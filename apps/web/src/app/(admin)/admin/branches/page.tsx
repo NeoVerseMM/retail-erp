@@ -314,7 +314,17 @@ export default function AdminBranchesPage() {
   }
 
   if (!canRead) {
-    return <PermissionDeniedAlert permission="branches.read" />;
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          compact
+          eyebrow={t("domains.admin")}
+          title={t("pages.branches.title")}
+          subtitle={t("pages.branches.subtitle")}
+        />
+        <PermissionDeniedAlert permission="branches.read" />
+      </div>
+    );
   }
 
   const branches = branchesQuery.data?.data ?? [];
@@ -413,13 +423,10 @@ export default function AdminBranchesPage() {
       <Card variant="worklist">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
           <div>
-            <h2
-              id="branches-heading"
-              className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
-            >
+            <h2 id="branches-heading" className="erp-type-section-title">
               {t("branches.directoryHeading", { count: totalCount })}
             </h2>
-            <p className="text-xs text-[var(--text-secondary)]">
+            <p className="erp-type-helper-text text-[var(--text-secondary)]">
               {t("branches.directorySubheading")}
             </p>
           </div>
@@ -504,7 +511,7 @@ export default function AdminBranchesPage() {
                       >
                         <td
                           data-label={t("table.code")}
-                          className="font-mono text-xs font-semibold whitespace-nowrap"
+                          className="erp-type-table-cell font-mono font-semibold whitespace-nowrap"
                         >
                           {branch.code}
                         </td>
@@ -515,14 +522,14 @@ export default function AdminBranchesPage() {
                         >
                           <div className="min-w-0">
                             <div
-                              className="erp-cell-clamp font-medium text-[var(--text-primary)]"
+                              className="erp-cell-clamp erp-type-body-strong"
                               title={label.primary}
                             >
                               {label.primary}
                             </div>
                             {label.secondary ? (
                               <div
-                                className="font-myanmar erp-cell-clamp text-[11px] text-[var(--text-muted)]"
+                                className="font-myanmar erp-cell-clamp erp-type-caption"
                                 title={label.secondary}
                               >
                                 {label.secondary}
@@ -532,13 +539,13 @@ export default function AdminBranchesPage() {
                         </td>
                         <td
                           data-label={t("table.phone")}
-                          className="font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
+                          className="erp-type-table-cell whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                         >
                           {branch.phone ?? "—"}
                         </td>
                         <td
                           data-label={t("branches.colAddress")}
-                          className="min-w-[140px] max-w-[240px] text-xs text-[var(--text-secondary)]"
+                          className="erp-type-table-cell min-w-[140px] max-w-[240px] text-[var(--text-secondary)]"
                         >
                           <span className="erp-cell-clamp" title={branch.address ?? undefined}>
                             {branch.address ?? "—"}
@@ -548,9 +555,7 @@ export default function AdminBranchesPage() {
                           {branch.isDefault ? (
                             <StatusBadge status="ACTIVE" label={t("common.default")} />
                           ) : (
-                            <span className="text-xs text-[var(--text-muted)]">
-                              {t("common.no")}
-                            </span>
+                            <span className="erp-type-caption">{t("common.no")}</span>
                           )}
                         </td>
                         <td data-label={t("table.status")}>
@@ -644,7 +649,7 @@ export default function AdminBranchesPage() {
             />
           </div>
 
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-[var(--text-secondary)]">
+          <label className="erp-type-body flex cursor-pointer items-center gap-2 text-[var(--text-secondary)]">
             <Checkbox
               id="branch-is-default"
               checked={createIsDefault}
@@ -711,7 +716,7 @@ export default function AdminBranchesPage() {
                   )
                 }
               />
-              <DetailField label={t("table.phone")} value={editingBranch.phone ?? "—"} mono />
+              <DetailField label={t("table.phone")} value={editingBranch.phone ?? "—"} />
               {!canWrite ? (
                 <>
                   <DetailField
@@ -816,7 +821,7 @@ export default function AdminBranchesPage() {
                   </div>
 
                   {editingBranch.isActive && !editingBranch.isDefault ? (
-                    <label className="flex cursor-pointer items-center gap-2 text-sm text-[var(--text-secondary)]">
+                    <label className="erp-type-body flex cursor-pointer items-center gap-2 text-[var(--text-secondary)]">
                       <Checkbox
                         id="edit-branch-is-default"
                         checked={editIsDefault}
@@ -846,7 +851,9 @@ export default function AdminBranchesPage() {
         testId="branches-delete-modal"
       >
         <div className="space-y-3">
-          <p className="text-sm text-[var(--text-secondary)]">{t("branches.deleteModalWarning")}</p>
+          <p className="erp-type-body text-[var(--text-secondary)]">
+            {t("branches.deleteModalWarning")}
+          </p>
 
           {deleteError ? (
             <Alert variant="destructive">

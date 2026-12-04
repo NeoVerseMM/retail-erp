@@ -263,6 +263,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/auth/staff/terminal-unbind": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Clear bound POS terminal HttpOnly device cookie */
+    post: operations["AuthController_terminalUnbind_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/auth/staff/memberships": {
     parameters: {
       query?: never;
@@ -306,7 +323,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Rotate refresh token using browser HttpOnly cookie or mobile JSON token */
+    /** Rotate refresh token using browser HttpOnly cookie or Customer Portal JSON token */
     post: operations["AuthController_refresh_v1"];
     delete?: never;
     options?: never;
@@ -756,6 +773,91 @@ export interface paths {
     put?: never;
     /** Change current user's password and revoke all other active refresh token families */
     post: operations["UserProfileController_changePassword_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/users/me/revoke-all-sessions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Revoke all active refresh sessions and immediately invalidate access tokens */
+    post: operations["UserProfileController_revokeAllSessions_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/users/me/mfa": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get TOTP two-factor authentication status for current user */
+    get: operations["UserProfileController_getMfaStatus_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/users/me/mfa/enroll": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Start TOTP MFA enrollment (requires password verification and password session) */
+    post: operations["UserProfileController_enrollMfa_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/users/me/mfa/confirm": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Verify initial 6-digit TOTP code and enable MFA for the authenticated user */
+    post: operations["UserProfileController_confirmMfa_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/users/me/mfa/disable": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Disable optional staff TOTP MFA using current password and live TOTP code */
+    post: operations["UserProfileController_disableMfa_v1"];
     delete?: never;
     options?: never;
     head?: never;
@@ -3186,7 +3288,7 @@ export interface components {
        */
       surface: "staff" | "platform";
       /**
-       * @description Mandatory 6-digit TOTP authenticator code when surface is 'platform'
+       * @description 6-digit TOTP authenticator code (mandatory when surface is 'platform', or for Staff accounts with MFA enabled)
        * @example 123456
        */
       mfaCode?: string;
@@ -3312,7 +3414,7 @@ export interface components {
     };
     AuthSessionResponseDto: {
       accessToken: string;
-      /** @description Returned only for Customer Portal clients or native mobile Staff clients (`x-client-platform: mobile` without browser Origin) */
+      /** @description Returned only for Customer Portal clients */
       refreshToken?: string;
       /** @example 900 */
       expiresInSeconds: number;
@@ -3344,7 +3446,8 @@ export interface components {
       domainCode: string;
       /** Format: uuid */
       terminalId: string;
-      deviceToken: string;
+      /** @description Optional when the bound HttpOnly terminal device cookie is already present on the browser. */
+      deviceToken?: string;
     };
     PinRosterMemberDto: {
       /** Format: uuid */
@@ -3359,11 +3462,16 @@ export interface components {
       domainCode: string;
       /** Format: uuid */
       terminalId: string;
-      deviceToken: string;
+      /** @description Optional when the bound HttpOnly terminal device cookie is already present on the browser. */
+      deviceToken?: string;
       /** Format: uuid */
       membershipId: string;
-      /** @example 4829 */
+      /** @example 482910 */
       pin: string;
+    };
+    TerminalUnbindResponseDto: {
+      /** @example true */
+      success: boolean;
     };
     PortalLoginDto: {
       /** @example DUWUNSTAR */
@@ -3775,7 +3883,7 @@ export interface components {
       };
       /** Format: uuid */
       approverMembershipId: string;
-      /** @example 4829 */
+      /** @example 482910 */
       approverPin: string;
       /** @example Mid-day cash drop to safe */
       reason: string;
@@ -4167,9 +4275,46 @@ export interface components {
       /** @example 1 */
       revokedOtherSessionsCount: number;
     };
+    RevokeAllSessionsResponseDto: {
+      /** @example true */
+      success: boolean;
+      /** @example 2 */
+      revokedSessionsCount: number;
+    };
+    UserMfaStatusResponseDto: {
+      /** @example false */
+      enabled: boolean;
+      /** @example false */
+      required: boolean;
+    };
+    EnrollMfaDto: {
+      currentPassword: string;
+    };
+    EnrollMfaResponseDto: {
+      enrollmentToken: string;
+      /** @example JBSWY3DPEHPK3PXP */
+      secret: string;
+      otpauthUrl: string;
+      /** @example 600 */
+      expiresInSeconds: number;
+    };
+    ConfirmMfaDto: {
+      enrollmentToken: string;
+      /** @example 123456 */
+      code: string;
+    };
+    MfaToggleResponseDto: {
+      /** @example true */
+      enabled: boolean;
+    };
+    DisableMfaDto: {
+      currentPassword: string;
+      /** @example 123456 */
+      code: string;
+    };
     SetMyPosPinDto: {
       currentPassword: string;
-      /** @example 4829 */
+      /** @example 482910 */
       pin: string;
     };
     PosPinStatusResponseDto: {
@@ -4281,7 +4426,7 @@ export interface components {
       roleAssignments?: components["schemas"]["StaffRoleAssignmentInputDto"][];
     };
     AdminSetPosPinDto: {
-      /** @example 4829 */
+      /** @example 482910 */
       pin: string;
     };
     AcceptStaffInvitationDto: {
@@ -7307,7 +7452,7 @@ export interface components {
       approverPassword?: string;
       /** Format: uuid */
       approverMembershipId?: string;
-      /** @example 2580 */
+      /** @example 258014 */
       approverPin?: string;
     };
     DiscountOverrideResponseDto: {
@@ -8879,6 +9024,25 @@ export interface operations {
       };
     };
   };
+  AuthController_terminalUnbind_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TerminalUnbindResponseDto"];
+        };
+      };
+    };
+  };
   AuthController_listMemberships_v1: {
     parameters: {
       query?: never;
@@ -10011,6 +10175,201 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ChangePasswordResponseDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UserProfileController_revokeAllSessions_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RevokeAllSessionsResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UserProfileController_getMfaStatus_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UserMfaStatusResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UserProfileController_enrollMfa_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["EnrollMfaDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EnrollMfaResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UserProfileController_confirmMfa_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConfirmMfaDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MfaToggleResponseDto"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  UserProfileController_disableMfa_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DisableMfaDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MfaToggleResponseDto"];
         };
       };
       400: {

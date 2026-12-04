@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { validateEnv } from "./env.validation.js";
+import { isStrictEnv, validateEnv } from "./env.validation.js";
+
+describe("isStrictEnv", () => {
+  it("treats production, staging, and uat as strict environments", () => {
+    expect(isStrictEnv("production")).toBe(true);
+    expect(isStrictEnv("staging")).toBe(true);
+    expect(isStrictEnv("uat")).toBe(true);
+    expect(isStrictEnv(" uat ")).toBe(true);
+  });
+
+  it("treats development, test, and undefined as non-strict environments", () => {
+    expect(isStrictEnv("development")).toBe(false);
+    expect(isStrictEnv("test")).toBe(false);
+    expect(isStrictEnv("")).toBe(false);
+    expect(isStrictEnv(undefined)).toBe(false);
+  });
+});
 
 describe("validateEnv strict secret hardening", () => {
   const baseStrictConfig = {

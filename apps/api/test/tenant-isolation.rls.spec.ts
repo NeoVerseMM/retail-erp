@@ -88,6 +88,10 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
     pgPool = new Pool({ connectionString: RUNTIME_DB_URL });
     platformPool = new Pool({ connectionString: PLATFORM_RUNTIME_DB_URL });
 
+    await platformPool.query(
+      "UPDATE platform.users SET last_totp_counter = NULL WHERE email = 'superadmin@retail-erp.local'",
+    );
+
     // Verify mandatory Platform Super-Admin MFA enforcement & login
     const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
     const missingMfa = await request(app.getHttpServer())
@@ -113,17 +117,30 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
       .expect(401);
     expect(invalidMfa.body.code).toBe("INVALID_MFA_CODE");
 
+    const loginCode = generateTotpCode(totpSecret);
     const platformLogin = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .send({
         email: "superadmin@retail-erp.local",
         password: ADMIN_SEED_PASSWORD,
         surface: "platform",
-        mfaCode: generateTotpCode(totpSecret),
+        mfaCode: loginCode,
       })
       .expect(200);
 
     platformAccessToken = platformLogin.body.accessToken as string;
+
+    // Replaying the same TOTP code within the 90s window is rejected with 401 INVALID_MFA_CODE
+    const replayedMfa = await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .send({
+        email: "superadmin@retail-erp.local",
+        password: ADMIN_SEED_PASSWORD,
+        surface: "platform",
+        mfaCode: loginCode,
+      })
+      .expect(401);
+    expect(replayedMfa.body.code).toBe("INVALID_MFA_CODE");
 
     // Provision Tenant A & Tenant B atomically via Platform Control Plane
     tenantASlug = `it-alpha-${runSuffix}`;
@@ -181,18 +198,31 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
       })
       .expect(400);
 
-    // Cross-tenant domainCode rejected uniformly with 401
-    await request(app.getHttpServer())
+    // Cross-tenant domainCode rejected uniformly with 401 without triggering lockout DoS
+    for (let i = 0; i < 6; i += 1) {
+      await request(app.getHttpServer())
+        .post("/api/v1/auth/staff/login")
+        .send({
+          domainCode: tenantBDomainCode,
+          email: ownerAEmail,
+          password: "WrongPassword#1!",
+          surface: "staff",
+        })
+        .expect(401);
+    }
+
+    // Non-superadmin on surface='platform' returns 401 INVALID_CREDENTIALS (never 403 PLATFORM_ROLE_REQUIRED)
+    const platformEnumRes = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .send({
-        domainCode: tenantBDomainCode,
         email: ownerAEmail,
         password: "TenantPassword#2026!",
-        surface: "staff",
+        surface: "platform",
       })
       .expect(401);
+    expect(platformEnumRes.body.code).toBe("INVALID_CREDENTIALS");
 
-    // Authenticate Tenant A Owner & Tenant B Owner using assigned Domain Codes
+    // Authenticate Tenant A Owner & Tenant B Owner using assigned Domain Codes (still unlocked!)
     const loginA = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .send({
@@ -228,6 +258,11 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
   }, 30_000);
 
   afterAll(async () => {
+    await platformPool
+      ?.query(
+        "UPDATE platform.users SET last_totp_counter = NULL WHERE email = 'superadmin@retail-erp.local'",
+      )
+      .catch(() => undefined);
     await platformPool?.end();
     await pgPool?.end();
     await app?.close();

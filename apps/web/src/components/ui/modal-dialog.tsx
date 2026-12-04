@@ -50,11 +50,13 @@ export function ModalDialog({
     >
       <div className="space-y-3 p-4">
         <div className="min-w-0 pb-1">
-          <h2 id={headingId} className="text-base font-semibold text-[var(--text-primary)]">
+          <h2 id={headingId} className="erp-type-section-title text-[var(--text-primary)]">
             {title}
           </h2>
           {description ? (
-            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{description}</p>
+            <p className="erp-type-helper-text mt-0.5 text-[var(--text-secondary)]">
+              {description}
+            </p>
           ) : null}
         </div>
         <div>{children}</div>

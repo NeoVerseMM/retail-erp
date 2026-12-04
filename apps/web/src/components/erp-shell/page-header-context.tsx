@@ -10,12 +10,13 @@ import {
   type ReactNode,
 } from "react";
 
-export type HeaderInlineBreakpoint = "md" | "lg" | "xl" | "none";
+export type HeaderInlineBreakpoint = "md" | "lg" | "xl" | "wide" | "none";
 
 const BREAKPOINT_QUERIES: Record<Exclude<HeaderInlineBreakpoint, "none">, string> = {
   md: "(min-width: 768px)",
   lg: "(min-width: 1024px)",
   xl: "(min-width: 1280px)",
+  wide: "(min-width: 1440px)",
 };
 
 function useMediaQuery(query: string): boolean {
@@ -60,15 +61,17 @@ export function PageHeaderSlotProvider({ children }: { readonly children: ReactN
   const isMd = useMediaQuery(BREAKPOINT_QUERIES.md);
   const isLg = useMediaQuery(BREAKPOINT_QUERIES.lg);
   const isXl = useMediaQuery(BREAKPOINT_QUERIES.xl);
+  const isWide = useMediaQuery(BREAKPOINT_QUERIES.wide);
 
   const matchesBreakpoint = useCallback(
     (bp: HeaderInlineBreakpoint): boolean => {
       if (bp === "none") return false;
       if (bp === "md") return isMd;
       if (bp === "lg") return isLg;
-      return isXl;
+      if (bp === "xl") return isXl;
+      return isWide;
     },
-    [isLg, isMd, isXl],
+    [isLg, isMd, isWide, isXl],
   );
 
   const value = useMemo<PageHeaderSlotContextValue>(

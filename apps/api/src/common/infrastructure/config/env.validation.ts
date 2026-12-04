@@ -11,10 +11,15 @@ export function parseTrustProxyHops(env: Record<string, unknown>): number {
   return parsed;
 }
 
+export function isStrictEnv(nodeEnv: string | undefined): boolean {
+  const normalized = nodeEnv?.trim();
+  return normalized === "production" || normalized === "staging" || normalized === "uat";
+}
+
 export function validateEnv(config: Record<string, unknown>): Record<string, unknown> {
   const nodeEnv =
     typeof config["NODE_ENV"] === "string" ? config["NODE_ENV"].trim() : "development";
-  const strictEnv = nodeEnv === "production" || nodeEnv === "staging" || nodeEnv === "uat";
+  const strictEnv = isStrictEnv(nodeEnv);
 
   parseTrustProxyHops(config);
 
@@ -96,7 +101,7 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
     throw new Error("JWT_POS_REFRESH_TTL must be a valid duration string (e.g. '12h').");
   }
 
-  if (nodeEnv === "production" || nodeEnv === "staging") {
+  if (strictEnv) {
     const rawDriver =
       typeof config["STORAGE_DRIVER"] === "string"
         ? config["STORAGE_DRIVER"].trim().toLowerCase()
@@ -107,7 +112,7 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
     const storageDriver = rawDriver.length > 0 ? rawDriver : hasAnyS3Var ? "s3" : "disabled";
 
     if (storageDriver !== "s3" && storageDriver !== "disabled") {
-      throw new Error("STORAGE_DRIVER must be 's3' or 'disabled' in staging and production.");
+      throw new Error(`STORAGE_DRIVER must be 's3' or 'disabled' in ${nodeEnv}.`);
     }
     if (storageDriver === "s3") {
       for (const s3Key of ["S3_BUCKET", "S3_REGION", "S3_ACCESS_KEY", "S3_SECRET_KEY"]) {

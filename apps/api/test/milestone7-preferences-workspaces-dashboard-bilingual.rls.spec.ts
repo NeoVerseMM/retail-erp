@@ -97,6 +97,10 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashb
     pgPool = new Pool({ connectionString: RUNTIME_DB_URL });
     platformPool = new Pool({ connectionString: PLATFORM_RUNTIME_DB_URL });
 
+    await platformPool.query(
+      "UPDATE platform.users SET last_totp_counter = NULL WHERE email = 'superadmin@retail-erp.local'",
+    );
+
     const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
     const platformLogin = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")

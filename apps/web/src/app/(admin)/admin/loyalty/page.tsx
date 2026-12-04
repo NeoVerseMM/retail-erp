@@ -282,7 +282,17 @@ export default function AdminLoyaltyPage() {
   }
 
   if (!canReadCustomers) {
-    return <PermissionDeniedAlert permission="customers.read" />;
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          compact
+          eyebrow={t("domains.crm")}
+          title={t("pages.loyalty.title")}
+          subtitle={t("pages.loyalty.subtitle")}
+        />
+        <PermissionDeniedAlert permission="customers.read" />
+      </div>
+    );
   }
 
   const rules = programQuery.data?.rules ?? [];
@@ -413,9 +423,7 @@ export default function AdminLoyaltyPage() {
         {/* Left: Customer Balance, Adjustment & Ledger */}
         <Card variant="worklist" className="xl:col-span-5">
           <CardHeader className="border-b border-[var(--border-subtle)] pb-2.5">
-            <CardTitle id="loyalty-ledger-heading" className="text-sm sm:text-base">
-              {t("loyalty.ledgerCardTitle")}
-            </CardTitle>
+            <CardTitle id="loyalty-ledger-heading">{t("loyalty.ledgerCardTitle")}</CardTitle>
             <CardDescription>{t("loyalty.ledgerCardDesc")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3.5 pt-3.5">
@@ -436,25 +444,25 @@ export default function AdminLoyaltyPage() {
 
             <div className="erp-surface-subtle grid grid-cols-2 gap-3 rounded-[var(--radius-md)] p-3">
               <div>
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                <p className="erp-type-label text-[var(--text-muted)]">
                   {t("table.currentBalance")}
                 </p>
-                <p className="font-mono text-base font-bold text-[var(--accent-interactive)] tabular-nums">
+                <p className="erp-type-financial-amount text-[var(--accent-interactive)]">
                   {t("common.pointsValue", {
                     points: account?.currentBalance ?? "0.0000",
                   })}
                 </p>
                 {balanceRedemptionValue ? (
-                  <p className="font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
+                  <p className="erp-type-caption text-[var(--text-secondary)]">
                     ≈ {balanceRedemptionValue}
                   </p>
                 ) : null}
               </div>
               <div>
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                <p className="erp-type-label text-[var(--text-muted)]">
                   {t("loyalty.lifetimeLabel")}
                 </p>
-                <p className="font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums">
+                <p className="erp-type-body-strong">
                   +{account?.lifetimeEarned ?? "0.0000"} / -{account?.lifetimeRedeemed ?? "0.0000"}
                 </p>
               </div>
@@ -473,7 +481,7 @@ export default function AdminLoyaltyPage() {
                       value={adjustDelta}
                       onChange={(event) => setAdjustDelta(event.target.value)}
                       placeholder="25.0000"
-                      className="font-mono tabular-nums"
+                      className="tabular-nums"
                       required
                     />
                   </div>
@@ -506,13 +514,13 @@ export default function AdminLoyaltyPage() {
             ) : !account || account.transactions.length === 0 ? (
               <EmptyState title={t("loyalty.noTransactions")} />
             ) : (
-              <ResponsiveTableWrapper headingId="loyalty-ledger-heading" mode="scroll" flush>
+              <ResponsiveTableWrapper headingId="loyalty-ledger-heading" mode="stack" flush>
                 <table className="responsive-table">
                   <thead>
                     <tr>
                       <th>{t("table.type")}</th>
-                      <th className="text-right">{t("table.delta")}</th>
-                      <th className="text-right">{t("table.balance")}</th>
+                      <th className="text-end">{t("table.delta")}</th>
+                      <th className="text-end">{t("table.balance")}</th>
                       <th>{t("table.notes")}</th>
                       <th className="w-8" aria-label={t("actions.viewDetails")} />
                     </tr>
@@ -539,16 +547,17 @@ export default function AdminLoyaltyPage() {
                         >
                           <td
                             data-label={t("table.type")}
-                            className="text-xs font-medium whitespace-nowrap"
+                            data-stack-primary
+                            className="erp-type-table-cell font-medium whitespace-nowrap"
                           >
                             <div>{tx.txType}</div>
-                            <div className="text-[11px] text-[var(--text-muted)]">
+                            <div className="erp-type-caption">
                               {formatDisplayDate(tx.createdAt, locale)}
                             </div>
                           </td>
                           <td
                             data-label={t("table.delta")}
-                            className={`text-right font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                            className={`erp-type-table-cell text-end font-semibold whitespace-nowrap ${
                               deltaSign > 0
                                 ? "text-[var(--status-success-fg)]"
                                 : deltaSign < 0
@@ -561,11 +570,14 @@ export default function AdminLoyaltyPage() {
                           </td>
                           <td
                             data-label={t("table.balanceAfter")}
-                            className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                            className="erp-type-table-cell text-end whitespace-nowrap"
                           >
                             {tx.balanceAfter}
                           </td>
-                          <td data-label={t("table.notes")} className="max-w-[160px] text-xs">
+                          <td
+                            data-label={t("table.notes")}
+                            className="erp-type-table-cell max-w-[160px]"
+                          >
                             <span className="erp-cell-clamp">{tx.notes ?? tx.referenceType}</span>
                           </td>
                           <RowChevronCell
@@ -588,7 +600,7 @@ export default function AdminLoyaltyPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             <Card variant="form">
               <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
+                <CardTitle className="flex items-center gap-2">
                   <Award className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
                   <span>{t("loyalty.programCardTitle")}</span>
                 </CardTitle>
@@ -618,7 +630,7 @@ export default function AdminLoyaltyPage() {
                         value={pointsCurrencyRatio}
                         disabled={!canManageLoyalty}
                         onChange={(event) => setPointsCurrencyRatio(event.target.value)}
-                        className="font-mono tabular-nums"
+                        className="tabular-nums"
                       />
                     </div>
                     <div className="space-y-1.5">
@@ -629,13 +641,13 @@ export default function AdminLoyaltyPage() {
                         value={expiryDays}
                         disabled={!canManageLoyalty}
                         onChange={(event) => setExpiryDays(event.target.value)}
-                        className="font-mono tabular-nums"
+                        className="tabular-nums"
                       />
                     </div>
                   </div>
 
                   {sample100PtsValue ? (
-                    <p className="erp-surface-subtle rounded-[var(--radius-sm)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                    <p className="erp-surface-subtle erp-type-caption rounded-[var(--radius-sm)] px-2.5 py-1.5 text-[var(--text-secondary)]">
                       {t("loyalty.conversionPreview", {
                         ratio: pointsCurrencyRatio,
                         currency,
@@ -645,7 +657,7 @@ export default function AdminLoyaltyPage() {
                   ) : null}
 
                   <div className="flex flex-col gap-2 pt-0.5">
-                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+                    <label className="erp-type-label flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
                       <Checkbox
                         checked={programActive}
                         disabled={!canManageLoyalty}
@@ -654,7 +666,7 @@ export default function AdminLoyaltyPage() {
                       <span>{t("loyalty.programActiveLabel")}</span>
                     </label>
 
-                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+                    <label className="erp-type-label flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
                       <Checkbox
                         checked={allowNegativeClawback}
                         disabled={!canManageLoyalty}
@@ -677,7 +689,7 @@ export default function AdminLoyaltyPage() {
 
             <Card variant="form">
               <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-sm sm:text-base">
+                <CardTitle className="flex items-center gap-2">
                   <Gift className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
                   <span>{t("loyalty.addRuleCardTitle")}</span>
                 </CardTitle>
@@ -710,7 +722,7 @@ export default function AdminLoyaltyPage() {
                           id="rule-min-amount"
                           value={minEligibleAmount}
                           onChange={(event) => setMinEligibleAmount(event.target.value)}
-                          className="font-mono tabular-nums"
+                          className="tabular-nums"
                         />
                       </div>
 
@@ -720,7 +732,7 @@ export default function AdminLoyaltyPage() {
                           id="rule-points-unit"
                           value={pointsPerUnit}
                           onChange={(event) => setPointsPerUnit(event.target.value)}
-                          className="font-mono tabular-nums"
+                          className="tabular-nums"
                         />
                       </div>
 
@@ -730,12 +742,12 @@ export default function AdminLoyaltyPage() {
                           id="rule-max-redeem"
                           value={maxRedeemPercent}
                           onChange={(event) => setMaxRedeemPercent(event.target.value)}
-                          className="font-mono tabular-nums"
+                          className="tabular-nums"
                         />
                       </div>
                     </div>
 
-                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+                    <label className="erp-type-label flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
                       <Checkbox
                         checked={ruleActive}
                         onChange={(event) => setRuleActive(event.target.checked)}
@@ -758,9 +770,7 @@ export default function AdminLoyaltyPage() {
 
           <Card variant="worklist">
             <CardHeader className="pb-2">
-              <CardTitle id="loyalty-rules-heading" className="text-sm sm:text-base">
-                {t("loyalty.rulesTableTitle")}
-              </CardTitle>
+              <CardTitle id="loyalty-rules-heading">{t("loyalty.rulesTableTitle")}</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               {programQuery.isLoading ? (
@@ -774,7 +784,7 @@ export default function AdminLoyaltyPage() {
               ) : (
                 <ResponsiveTableWrapper
                   headingId="loyalty-rules-heading"
-                  mode="scroll"
+                  mode="stack"
                   flush
                   stickyHeader
                 >
@@ -801,28 +811,28 @@ export default function AdminLoyaltyPage() {
                             }
                           }}
                         >
-                          <th
-                            scope="row"
+                          <td
                             data-label={t("loyalty.colRuleType")}
-                            className="font-medium text-[var(--text-primary)]"
+                            data-stack-primary
+                            className="erp-type-body-strong"
                           >
                             {r.ruleType}
-                          </th>
+                          </td>
                           <td
                             data-label={t("loyalty.colMinEligible")}
-                            className="text-end font-mono tabular-nums"
+                            className="erp-type-table-cell text-end"
                           >
                             {r.minEligibleAmount}
                           </td>
                           <td
                             data-label={t("loyalty.colPointsUnit")}
-                            className="text-end font-mono tabular-nums"
+                            className="erp-type-table-cell text-end"
                           >
                             {r.pointsPerUnit}
                           </td>
                           <td
                             data-label={t("loyalty.colMaxRedeem")}
-                            className="text-end font-mono tabular-nums"
+                            className="erp-type-table-cell text-end"
                           >
                             {r.maxRedeemPercent}%
                           </td>
@@ -885,17 +895,11 @@ export default function AdminLoyaltyPage() {
               <DetailField
                 label={t("loyalty.colMinEligible")}
                 value={inspectedRule.minEligibleAmount}
-                mono
               />
-              <DetailField
-                label={t("loyalty.colPointsUnit")}
-                value={inspectedRule.pointsPerUnit}
-                mono
-              />
+              <DetailField label={t("loyalty.colPointsUnit")} value={inspectedRule.pointsPerUnit} />
               <DetailField
                 label={t("loyalty.colMaxRedeem")}
                 value={`${inspectedRule.maxRedeemPercent}%`}
-                mono
               />
             </DetailSummaryGrid>
             {canManageLoyalty ? (
@@ -945,8 +949,8 @@ export default function AdminLoyaltyPage() {
               label={t("table.date")}
               value={formatDisplayDateTime(inspectedTx.createdAt, locale)}
             />
-            <DetailField label={t("table.delta")} value={inspectedTx.pointsDelta} mono />
-            <DetailField label={t("table.balanceAfter")} value={inspectedTx.balanceAfter} mono />
+            <DetailField label={t("table.delta")} value={inspectedTx.pointsDelta} />
+            <DetailField label={t("table.balanceAfter")} value={inspectedTx.balanceAfter} />
             <DetailField label={t("table.reference")} value={inspectedTx.referenceType} mono />
             {inspectedTx.notes ? (
               <DetailField label={t("table.notes")} value={inspectedTx.notes} fullWidth />

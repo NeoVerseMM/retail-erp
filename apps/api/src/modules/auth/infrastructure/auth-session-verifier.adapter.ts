@@ -12,15 +12,101 @@ import type { AuthenticatedPrincipal } from "../../../common/domain/tenant-conte
 import { PosAccessFacade } from "../../cash-management/application/pos-access.facade.js";
 import { AUTH_REPOSITORY_PORT, type AuthRepositoryPort } from "../domain/auth.repository.js";
 
+const CACHE_TTL_MS = 15_000;
+const MAX_CACHE_ENTRIES = 2000;
+
+export type VersionedJwtClaimsPayload = JwtClaimsPayload & { readonly tv?: number };
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+type CachedPrincipalSnapshot = DistributiveOmit<AuthenticatedPrincipal, "requestId">;
+
+interface CacheEntry {
+  readonly userId: string;
+  readonly tenantId: string | null;
+  readonly expiresAt: number;
+  readonly principal: CachedPrincipalSnapshot;
+}
+
 @Injectable()
 export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
+  private readonly cache = new Map<string, CacheEntry>();
+
   constructor(
     @Inject(AUTH_REPOSITORY_PORT) private readonly authRepo: AuthRepositoryPort,
     @Optional() private readonly posAccessFacade?: PosAccessFacade,
   ) {}
 
+  invalidateUser(userId: string): void {
+    for (const [key, entry] of this.cache.entries()) {
+      if (entry.userId === userId) {
+        this.cache.delete(key);
+      }
+    }
+  }
+
+  invalidateTenant(tenantId: string): void {
+    for (const [key, entry] of this.cache.entries()) {
+      if (entry.tenantId === tenantId) {
+        this.cache.delete(key);
+      }
+    }
+  }
+
+  invalidateAll(): void {
+    this.cache.clear();
+  }
+
+  private buildCacheKey(claims: VersionedJwtClaimsPayload): string {
+    const tv = claims.tv ?? "";
+    if (claims.actorType === "CUSTOMER") {
+      return `C:${claims.tenantId ?? ""}:${claims.sub}:${claims.customerId ?? ""}`;
+    }
+    if (claims.actorType === "PLATFORM") {
+      return `P:${claims.sub}:${tv}`;
+    }
+    if (claims.sessionKind === "POS_PIN") {
+      return `K:${claims.tenantId ?? ""}:${claims.sub}:${claims.membershipId ?? ""}:${claims.terminalId ?? ""}:${tv}`;
+    }
+    return `S:${claims.tenantId ?? ""}:${claims.sub}:${claims.membershipId ?? ""}:${tv}`;
+  }
+
+  private getCached(key: string): CachedPrincipalSnapshot | undefined {
+    const entry = this.cache.get(key);
+    if (!entry) {
+      return undefined;
+    }
+    if (Date.now() >= entry.expiresAt) {
+      this.cache.delete(key);
+      return undefined;
+    }
+    // Refresh insertion order for LRU eviction.
+    this.cache.delete(key);
+    this.cache.set(key, entry);
+    return entry.principal;
+  }
+
+  private setCached(key: string, entry: Omit<CacheEntry, "expiresAt">): void {
+    const now = Date.now();
+    for (const [existingKey, existing] of this.cache.entries()) {
+      if (now >= existing.expiresAt) {
+        this.cache.delete(existingKey);
+      }
+    }
+    while (this.cache.size >= MAX_CACHE_ENTRIES) {
+      const oldestKey = this.cache.keys().next().value;
+      if (!oldestKey) {
+        break;
+      }
+      this.cache.delete(oldestKey);
+    }
+    this.cache.set(key, {
+      ...entry,
+      expiresAt: now + CACHE_TTL_MS,
+    });
+  }
+
   async resolveLivePrincipal(
-    claims: JwtClaimsPayload,
+    claims: VersionedJwtClaimsPayload,
     requestId: string,
   ): Promise<AuthenticatedPrincipal> {
     if (claims.actorType === "CUSTOMER") {
@@ -65,9 +151,19 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
       };
     }
 
+    const cacheKey = this.buildCacheKey(claims);
+    const cached = this.getCached(cacheKey);
+    if (cached) {
+      return { ...cached, requestId } as AuthenticatedPrincipal;
+    }
+
     const user = await this.authRepo.findStaffUserById(claims.sub);
     if (!user || !user.isActive) {
       throw new UnauthorizedDomainError("User account is inactive.", "INVALID_SESSION");
+    }
+
+    if (claims.tv !== user.tokenVersion) {
+      throw new UnauthorizedDomainError("Session has been revoked.", "SESSION_REVOKED");
     }
 
     if (claims.actorType === "PLATFORM") {
@@ -77,12 +173,17 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
           "PLATFORM_ROLE_REQUIRED",
         );
       }
-      return {
+      const principalSnapshot: CachedPrincipalSnapshot = {
         actorType: "PLATFORM",
         audience: "retail-erp:platform",
         actorId: user.id,
-        requestId,
       };
+      this.setCached(cacheKey, {
+        userId: user.id,
+        tenantId: null,
+        principal: principalSnapshot,
+      });
+      return { ...principalSnapshot, requestId } as AuthenticatedPrincipal;
     }
 
     if (!claims.tenantId || !claims.membershipId) {
@@ -139,7 +240,7 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
           "TERMINAL_BRANCH_ACCESS_DENIED",
         );
       }
-      return {
+      const principalSnapshot: CachedPrincipalSnapshot = {
         actorType: "STAFF",
         audience: "retail-erp:staff",
         tenantId: claims.tenantId,
@@ -153,11 +254,16 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
         allowedBranchIds: [terminal.branchId],
         permissions: authz.permissions.filter((p) => POS_PIN_ALLOWED_PERMISSION_SET.has(p)),
         maxDiscountPercent: authz.maxDiscountPercent,
-        requestId,
       };
+      this.setCached(cacheKey, {
+        userId: user.id,
+        tenantId: claims.tenantId,
+        principal: principalSnapshot,
+      });
+      return { ...principalSnapshot, requestId } as AuthenticatedPrincipal;
     }
 
-    return {
+    const principalSnapshot: CachedPrincipalSnapshot = {
       actorType: "STAFF",
       audience: "retail-erp:staff",
       tenantId: claims.tenantId,
@@ -169,7 +275,12 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
       allowedBranchIds: authz.allowedBranchIds,
       permissions: authz.permissions,
       maxDiscountPercent: authz.maxDiscountPercent,
-      requestId,
     };
+    this.setCached(cacheKey, {
+      userId: user.id,
+      tenantId: claims.tenantId,
+      principal: principalSnapshot,
+    });
+    return { ...principalSnapshot, requestId } as AuthenticatedPrincipal;
   }
 }

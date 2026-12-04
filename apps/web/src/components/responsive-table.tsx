@@ -7,6 +7,7 @@ interface ResponsiveTableWrapperProps {
   readonly children: ReactNode;
   readonly className?: string;
   readonly mode?: "scroll" | "stack";
+  readonly stackBelow?: "md" | "lg";
   readonly flush?: boolean;
   readonly stickyHeader?: boolean;
 }
@@ -16,6 +17,7 @@ export function ResponsiveTableWrapper({
   children,
   className = "",
   mode = "scroll",
+  stackBelow = "md",
   flush = false,
   stickyHeader = false,
 }: ResponsiveTableWrapperProps) {
@@ -25,6 +27,7 @@ export function ResponsiveTableWrapper({
       tabIndex={0}
       aria-labelledby={headingId}
       data-table-mode={mode}
+      data-stack-below={mode === "stack" ? stackBelow : undefined}
       className={`responsive-table-container ${flush ? "erp-worklist-table" : ""} ${
         stickyHeader ? "erp-table-sticky" : ""
       } ${className}`.trim()}
@@ -53,4 +56,4 @@ export function PermissionDeniedAlert({
 }
 
 export const SELECT_FIELD_CLASSNAME =
-  "erp-select inline-block min-h-8 h-8 w-full min-w-0 truncate rounded-[var(--radius-control-web)] border border-[var(--border-default)] bg-[var(--bg-input)] pl-3 pr-11 py-1 text-xs sm:text-[13px] leading-normal text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50";
+  "erp-select erp-type-body inline-block min-h-[max(2rem,var(--target-size))] h-8 w-full min-w-0 truncate rounded-[var(--radius-control-web)] border border-[var(--border-default)] bg-[var(--bg-input)] pl-3 pr-11 py-1 text-[var(--text-primary)] transition-colors duration-[var(--motion-fast)] hover:border-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] aria-[invalid=true]:border-[var(--status-danger-fg)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none";

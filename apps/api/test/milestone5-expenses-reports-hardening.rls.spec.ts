@@ -43,6 +43,7 @@ const MINIMAL_PNG = Buffer.from([
 describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observability & Hardening (RLS)", () => {
   let app: INestApplication;
   let pgPool: Pool;
+  let platformPool: Pool;
   let tempStorageDir = "";
 
   const runSuffix = `${Date.now().toString(36)}-${Math.floor(Math.random() * 10_000)}`;
@@ -115,6 +116,11 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
     await app.init();
 
     pgPool = new Pool({ connectionString: RUNTIME_DB_URL });
+    platformPool = new Pool({ connectionString: PLATFORM_RUNTIME_DB_URL });
+
+    await platformPool.query(
+      "UPDATE platform.users SET last_totp_counter = NULL WHERE email = 'superadmin@retail-erp.local'",
+    );
 
     const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
     const platformLogin = await request(app.getHttpServer())
@@ -334,6 +340,12 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
   }, 60000);
 
   afterAll(async () => {
+    await platformPool
+      ?.query(
+        "UPDATE platform.users SET last_totp_counter = NULL WHERE email = 'superadmin@retail-erp.local'",
+      )
+      .catch(() => undefined);
+    await platformPool?.end();
     await pgPool.end();
     await app.close();
     if (tempStorageDir) {
@@ -1424,6 +1436,10 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .expect(200);
     expect(originSpoofLogin.body.refreshToken).toBeUndefined();
 
+    await platformPool.query(
+      "UPDATE platform.users SET last_totp_counter = NULL WHERE email = 'superadmin@retail-erp.local'",
+    );
+
     const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
     const platformMobileBlocked = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
@@ -1437,6 +1453,8 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
       .expect(200);
     expect(platformMobileBlocked.body.refreshToken).toBeUndefined();
 
+    // Legacy mobile-staff JSON refreshToken path is permanently removed:
+    // even with x-client-platform: mobile and no Origin, staff login sets HttpOnly cookies and omits refreshToken from JSON.
     const mobileStaffLogin = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
       .set("x-client-platform", "mobile")
@@ -1447,15 +1465,14 @@ describe("Milestone 5: Expenses, Business Reports, Sequence Policies, Observabil
         surface: "staff",
       })
       .expect(200);
-    expect(typeof mobileStaffLogin.body.refreshToken).toBe("string");
+    expect(mobileStaffLogin.body.refreshToken).toBeUndefined();
+    expect(Array.isArray(mobileStaffLogin.headers["set-cookie"])).toBe(true);
 
-    const rotatedMobileStaff = await request(app.getHttpServer())
+    // Refresh without cookie/body fails with 401 MISSING_REFRESH_TOKEN
+    await request(app.getHttpServer())
       .post("/api/v1/auth/refresh")
       .set("x-client-platform", "mobile")
-      .send({ refreshToken: mobileStaffLogin.body.refreshToken })
-      .expect(200);
-    expect(typeof rotatedMobileStaff.body.accessToken).toBe("string");
-    expect(typeof rotatedMobileStaff.body.refreshToken).toBe("string");
-    expect(rotatedMobileStaff.body.refreshToken).not.toBe(mobileStaffLogin.body.refreshToken);
+      .send({})
+      .expect(401);
   });
 });

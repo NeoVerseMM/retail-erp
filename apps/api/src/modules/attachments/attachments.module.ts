@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { isStrictEnv } from "../../common/infrastructure/config/env.validation.js";
 import { AuditLogsModule } from "../audit-logs/audit-logs.module.js";
 import { AttachmentsFacade } from "./application/attachments.facade.js";
 import { AttachmentsService } from "./application/attachments.service.js";
@@ -19,7 +20,7 @@ import { AttachmentsController } from "./presentation/attachments.controller.js"
       useFactory: () => {
         const nodeEnv = process.env["NODE_ENV"] ?? "development";
         const rawDriver = process.env["STORAGE_DRIVER"]?.trim().toLowerCase();
-        const isProdLike = nodeEnv === "production" || nodeEnv === "staging";
+        const isProdLike = isStrictEnv(nodeEnv);
         const hasS3Bucket = (process.env["S3_BUCKET"]?.trim().length ?? 0) > 0;
         const driver =
           rawDriver && rawDriver.length > 0

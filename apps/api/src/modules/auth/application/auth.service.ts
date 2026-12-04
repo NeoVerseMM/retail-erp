@@ -41,6 +41,9 @@ const LOCKOUT_MINUTES = 15;
 const DEFAULT_ACCESS_TTL_SECONDS = 900;
 const DEFAULT_REFRESH_TTL_SECONDS = 7 * 24 * 60 * 60;
 const DEFAULT_POS_REFRESH_TTL_SECONDS = 12 * 60 * 60;
+const DEFAULT_REFRESH_MAX_LIFETIME_SECONDS = 30 * 24 * 60 * 60;
+const DUMMY_PASSWORD_HASH =
+  "$argon2id$v=19$m=19456,t=2,p=1$QGYGLqZqYAtYT4b79p61Cg$PQJ5dsc5k8VTzA16w/ZIbqrUBsGapocbUrSqBxZgK1o";
 const PORTAL_TOKEN_PREFIX = "pt_";
 const PORTAL_TOKEN_PATTERN =
   /^pt_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})_([A-Za-z0-9_-]{20,})$/i;
@@ -149,6 +152,7 @@ export class AuthService {
   private readonly accessTtlSeconds: number;
   private readonly refreshTtlMs: number;
   private readonly posRefreshTtlMs: number;
+  private readonly refreshMaxLifetimeMs: number;
 
   constructor(
     @Inject(AUTH_REPOSITORY_PORT) private readonly authRepo: AuthRepositoryPort,
@@ -174,6 +178,11 @@ export class AuthService {
         this.configService.get<string>("JWT_POS_REFRESH_TTL"),
         DEFAULT_POS_REFRESH_TTL_SECONDS,
       ) * 1000;
+    this.refreshMaxLifetimeMs =
+      parseDurationToSeconds(
+        this.configService.get<string>("JWT_REFRESH_MAX_LIFETIME"),
+        DEFAULT_REFRESH_MAX_LIFETIME_SECONDS,
+      ) * 1000;
   }
 
   async staffLogin(input: {
@@ -195,14 +204,120 @@ export class AuthService {
       );
     }
 
-    const user = await this.authRepo.findStaffUserByEmail(email);
+    if (input.surface === "platform") {
+      const user = await this.authRepo.findStaffUserByEmail(email);
+      if (!user || user.platformRole !== "SUPER_ADMIN") {
+        await this.passwordHasher.verifySecret(DUMMY_PASSWORD_HASH, input.password);
+        throw new UnauthorizedDomainError("Invalid email or password.", "INVALID_CREDENTIALS");
+      }
 
-    if (!user) {
-      await this.passwordHasher.hashSecret(input.password);
+      if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+        throw new AccountLockedDomainError(
+          "Account is temporarily locked due to repeated failed login attempts.",
+        );
+      }
+
+      const passwordMatches = await this.passwordHasher.verifySecret(
+        user.passwordHash,
+        input.password,
+      );
+      if (!passwordMatches || !user.isActive) {
+        if (user.isActive) {
+          const lockedNow = await this.authRepo.recordStaffFailedLogin(
+            user.id,
+            MAX_FAILED_ATTEMPTS,
+            LOCKOUT_MINUTES,
+          );
+          if (lockedNow) {
+            throw new AccountLockedDomainError(
+              "Account has been locked for 15 minutes due to repeated failed attempts.",
+            );
+          }
+        }
+        throw new UnauthorizedDomainError("Invalid email or password.", "INVALID_CREDENTIALS");
+      }
+
+      if (!user.mfaSecretEnc) {
+        throw new ForbiddenDomainError(
+          "Platform Super-Admin TOTP MFA enrollment is required.",
+          "MFA_ENROLLMENT_REQUIRED",
+        );
+      }
+
+      if (!input.mfaCode) {
+        throw new UnauthorizedDomainError(
+          "TOTP authenticator code is required for Platform control plane login.",
+          "MFA_CODE_REQUIRED",
+        );
+      }
+
+      await this.verifyAndClaimTotpOrThrow(user.id, user.mfaSecretEnc, input.mfaCode);
+
+      await this.authRepo.resetStaffFailedLogin(user.id);
+      await this.authRepo.recordPlatformLoginAudit(
+        user.id,
+        requestId,
+        correlation?.ipAddress ?? null,
+      );
+
+      const rawRefresh = this.passwordHasher.generateOpaqueToken(48);
+      const tokenFamilyId = uuidv7();
+      const nowMs = Date.now();
+      await this.authRepo.createStaffRefreshToken({
+        id: uuidv7(),
+        userId: user.id,
+        tenantId: null,
+        actorAudience: "PLATFORM",
+        tokenFamilyId,
+        tokenHash: this.passwordHasher.sha256Hex(rawRefresh),
+        expiresAt: new Date(nowMs + this.refreshTtlMs),
+        familyExpiresAt: new Date(nowMs + this.refreshMaxLifetimeMs),
+      });
+
+      const accessToken = await this.signAccessToken({
+        sub: user.id,
+        aud: "retail-erp:platform",
+        actorType: "PLATFORM",
+        tv: user.tokenVersion,
+        jti: uuidv7(),
+      });
+      const preferences = await this.resolveStaffPreferences(user);
+
+      return {
+        accessToken,
+        refreshToken: rawRefresh,
+        csrfToken: this.passwordHasher.generateOpaqueToken(32),
+        refreshCookieMaxAgeMs: this.refreshTtlMs,
+        expiresInSeconds: this.accessTtlSeconds,
+        audience: "retail-erp:platform",
+        actorType: "PLATFORM",
+        user: {
+          id: user.id,
+          email: user.email,
+          fullName: user.fullName,
+          platformRole: user.platformRole,
+        },
+        tenant: null,
+        customer: null,
+        memberships: [],
+        permissions: [],
+        preferences,
+      };
+    }
+
+    const [user, tenant] = await Promise.all([
+      this.authRepo.findStaffUserByEmail(email),
+      this.authRepo.findTenantByDomainCode(normalizedDomainCode),
+    ]);
+    const selectedMembership =
+      user && tenant
+        ? user.memberships.find((m) => m.tenantId === tenant.id && m.status === "ACTIVE")
+        : undefined;
+
+    if (!user || !tenant || !selectedMembership) {
+      await this.passwordHasher.verifySecret(DUMMY_PASSWORD_HASH, input.password);
       throw new UnauthorizedDomainError(
-        input.surface === "platform"
-          ? "Invalid email or password."
-          : "Invalid domain code, email, or password.",
+        "Invalid domain code, email, or password.",
         "INVALID_CREDENTIALS",
       );
     }
@@ -231,112 +346,10 @@ export class AuthService {
         }
       }
       throw new UnauthorizedDomainError(
-        input.surface === "platform"
-          ? "Invalid email or password."
-          : "Invalid domain code, email, or password.",
-        "INVALID_CREDENTIALS",
-      );
-    }
-
-    if (input.surface === "platform") {
-      if (user.platformRole !== "SUPER_ADMIN") {
-        throw new ForbiddenDomainError(
-          "Platform Super-Admin role is required.",
-          "PLATFORM_ROLE_REQUIRED",
-        );
-      }
-
-      if (!user.mfaSecretEnc) {
-        throw new ForbiddenDomainError(
-          "Platform Super-Admin TOTP MFA enrollment is required.",
-          "MFA_ENROLLMENT_REQUIRED",
-        );
-      }
-
-      if (!input.mfaCode) {
-        throw new UnauthorizedDomainError(
-          "TOTP authenticator code is required for Platform control plane login.",
-          "MFA_CODE_REQUIRED",
-        );
-      }
-
-      const mfaValid = this.totpMfa.verifyEncryptedTotp(user.mfaSecretEnc, input.mfaCode);
-      if (!mfaValid) {
-        const lockedNow = await this.authRepo.recordStaffFailedLogin(
-          user.id,
-          MAX_FAILED_ATTEMPTS,
-          LOCKOUT_MINUTES,
-        );
-        if (lockedNow) {
-          throw new AccountLockedDomainError(
-            "Account has been locked for 15 minutes due to repeated failed attempts.",
-          );
-        }
-        throw new UnauthorizedDomainError("Invalid TOTP authenticator code.", "INVALID_MFA_CODE");
-      }
-
-      await this.authRepo.resetStaffFailedLogin(user.id);
-      await this.authRepo.recordPlatformLoginAudit(
-        user.id,
-        requestId,
-        correlation?.ipAddress ?? null,
-      );
-
-      const rawRefresh = this.passwordHasher.generateOpaqueToken(48);
-      const tokenFamilyId = uuidv7();
-      await this.authRepo.createStaffRefreshToken({
-        id: uuidv7(),
-        userId: user.id,
-        tenantId: null,
-        actorAudience: "PLATFORM",
-        tokenFamilyId,
-        tokenHash: this.passwordHasher.sha256Hex(rawRefresh),
-        expiresAt: new Date(Date.now() + this.refreshTtlMs),
-      });
-
-      const accessToken = await this.signAccessToken({
-        sub: user.id,
-        aud: "retail-erp:platform",
-        actorType: "PLATFORM",
-        jti: uuidv7(),
-      });
-      const preferences = await this.resolveStaffPreferences(user);
-
-      return {
-        accessToken,
-        refreshToken: rawRefresh,
-        csrfToken: this.passwordHasher.generateOpaqueToken(32),
-        refreshCookieMaxAgeMs: this.refreshTtlMs,
-        expiresInSeconds: this.accessTtlSeconds,
-        audience: "retail-erp:platform",
-        actorType: "PLATFORM",
-        user: {
-          id: user.id,
-          email: user.email,
-          fullName: user.fullName,
-          platformRole: user.platformRole,
-        },
-        tenant: null,
-        customer: null,
-        memberships: [],
-        permissions: [],
-        preferences,
-      };
-    }
-
-    const tenant = await this.authRepo.findTenantByDomainCode(normalizedDomainCode);
-    const selectedMembership = tenant
-      ? user.memberships.find((m) => m.tenantId === tenant.id && m.status === "ACTIVE")
-      : undefined;
-
-    if (!tenant || !selectedMembership) {
-      throw new UnauthorizedDomainError(
         "Invalid domain code, email, or password.",
         "INVALID_CREDENTIALS",
       );
     }
-
-    await this.authRepo.resetStaffFailedLogin(user.id);
 
     if (tenant.isArchivedWorkspace || selectedMembership.isArchivedWorkspace) {
       throw new ForbiddenDomainError("This workspace has been archived.", "TENANT_ARCHIVED");
@@ -349,6 +362,18 @@ export class AuthService {
       );
     }
 
+    if (user.mfaSecretEnc) {
+      if (!input.mfaCode) {
+        throw new UnauthorizedDomainError(
+          "TOTP authenticator code is required.",
+          "MFA_CODE_REQUIRED",
+        );
+      }
+      await this.verifyAndClaimTotpOrThrow(user.id, user.mfaSecretEnc, input.mfaCode);
+    }
+
+    await this.authRepo.resetStaffFailedLogin(user.id);
+
     const preferences = await this.resolveStaffPreferences(user);
 
     return this.buildStaffTenantSession({
@@ -357,6 +382,7 @@ export class AuthService {
         email: user.email,
         fullName: user.fullName,
         platformRole: user.platformRole,
+        tokenVersion: user.tokenVersion,
       },
       membership: selectedMembership,
       memberships: [selectedMembership],
@@ -480,6 +506,7 @@ export class AuthService {
         email: user.email,
         fullName: user.fullName,
         platformRole: user.platformRole,
+        tokenVersion: user.tokenVersion,
       },
       membership: selectedMembership,
       memberships: [selectedMembership],
@@ -610,13 +637,15 @@ export class AuthService {
 
     const rawRefresh = `${PORTAL_TOKEN_PREFIX}${tenant.id}_${this.passwordHasher.generateOpaqueToken(40)}`;
     const tokenFamilyId = uuidv7();
+    const nowMs = Date.now();
     await this.authRepo.completeCustomerPortalLogin({
       tenantId: tenant.id,
       customerUserId: candidate.id,
       tokenId: uuidv7(),
       tokenFamilyId,
       tokenHash: this.passwordHasher.sha256Hex(rawRefresh),
-      expiresAt: new Date(Date.now() + this.refreshTtlMs),
+      expiresAt: new Date(nowMs + this.refreshTtlMs),
+      familyExpiresAt: new Date(nowMs + this.refreshMaxLifetimeMs),
       requestId,
     });
 
@@ -866,6 +895,7 @@ export class AuthService {
         sub: user.id,
         aud: "retail-erp:platform",
         actorType: "PLATFORM",
+        tv: user.tokenVersion,
         jti: uuidv7(),
       });
 
@@ -940,6 +970,7 @@ export class AuthService {
         membershipId: membership.membershipId,
         sessionKind: "POS_PIN",
         terminalId: terminal.id,
+        tv: user.tokenVersion,
         jti: uuidv7(),
       });
 
@@ -978,6 +1009,7 @@ export class AuthService {
       tenantId: membership.tenantId,
       membershipId: membership.membershipId,
       sessionKind: "PASSWORD",
+      tv: user.tokenVersion,
       jti: uuidv7(),
     });
 
@@ -1095,6 +1127,7 @@ export class AuthService {
       readonly email: string;
       readonly fullName: string;
       readonly platformRole: "NONE" | "SUPER_ADMIN";
+      readonly tokenVersion: number;
     };
     readonly membership: StaffMembershipSummary;
     readonly memberships: readonly StaffMembershipSummary[];
@@ -1132,6 +1165,7 @@ export class AuthService {
     const effectiveRefreshTtlMs = isPinSession ? this.posRefreshTtlMs : this.refreshTtlMs;
 
     const rawRefresh = this.passwordHasher.generateOpaqueToken(48);
+    const nowMs = Date.now();
     await this.authRepo.createStaffRefreshToken({
       id: uuidv7(),
       userId: input.user.id,
@@ -1141,7 +1175,8 @@ export class AuthService {
       posTerminalId: input.posTerminalId ?? null,
       tokenFamilyId: uuidv7(),
       tokenHash: this.passwordHasher.sha256Hex(rawRefresh),
-      expiresAt: new Date(Date.now() + effectiveRefreshTtlMs),
+      expiresAt: new Date(nowMs + effectiveRefreshTtlMs),
+      familyExpiresAt: new Date(nowMs + this.refreshMaxLifetimeMs),
     });
 
     await this.recordSystemTenantAudit({
@@ -1166,6 +1201,7 @@ export class AuthService {
       membershipId: input.membership.membershipId,
       sessionKind: isPinSession ? "POS_PIN" : "PASSWORD",
       ...(input.posTerminalId ? { terminalId: input.posTerminalId } : {}),
+      tv: input.user.tokenVersion,
       jti: uuidv7(),
     });
 
@@ -1267,7 +1303,32 @@ export class AuthService {
     );
   }
 
-  private async signAccessToken(payload: JwtClaimsPayload): Promise<string> {
+  private async verifyAndClaimTotpOrThrow(
+    userId: string,
+    mfaSecretEnc: string,
+    mfaCode: string,
+  ): Promise<void> {
+    const matchedCounter = this.totpMfa.verifyEncryptedTotpWithCounter(mfaSecretEnc, mfaCode);
+    const claimed =
+      matchedCounter !== null && (await this.authRepo.claimTotpCounter(userId, matchedCounter));
+    if (!claimed) {
+      const lockedNow = await this.authRepo.recordStaffFailedLogin(
+        userId,
+        MAX_FAILED_ATTEMPTS,
+        LOCKOUT_MINUTES,
+      );
+      if (lockedNow) {
+        throw new AccountLockedDomainError(
+          "Account has been locked for 15 minutes due to repeated failed attempts.",
+        );
+      }
+      throw new UnauthorizedDomainError("Invalid TOTP authenticator code.", "INVALID_MFA_CODE");
+    }
+  }
+
+  private async signAccessToken(
+    payload: JwtClaimsPayload & { readonly tv?: number },
+  ): Promise<string> {
     const secret = this.configService.get<string>("JWT_ACCESS_SECRET");
     if (!secret) {
       throw new Error("JWT_ACCESS_SECRET must be configured.");

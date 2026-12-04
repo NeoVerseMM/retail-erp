@@ -5,7 +5,6 @@ import {
   buildRefreshCookieOptions,
   getAuthCookieNames,
 } from "../../../common/presentation/cookie.config.js";
-import type { RequestWithContext } from "../../../common/presentation/http-request.types.js";
 import type {
   AuthSessionResult,
   AuthTenantSummary,
@@ -18,10 +17,6 @@ import type {
   AuthTenantDto,
   StaffMembershipDto,
 } from "./auth.dto.js";
-
-export function isNativeMobileRequest(req: RequestWithContext): boolean {
-  return req.headers["x-client-platform"] === "mobile" && !req.headers["origin"];
-}
 
 export function setWebAuthCookies(
   configService: ConfigService,

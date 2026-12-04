@@ -360,7 +360,7 @@ export function SupplierPaymentDrawer({
                 <button
                   type="button"
                   onClick={() => setTotalAmount(totalOpenOutstanding)}
-                  className="text-[11px] font-semibold text-[var(--accent-interactive)] hover:underline"
+                  className="erp-type-label text-[var(--accent-interactive)] hover:underline"
                 >
                   {t("purchases.fillAllOpenButton", {
                     amount: formatMoneyDisplay(totalOpenOutstanding, currencyScale, currency),
@@ -374,7 +374,7 @@ export function SupplierPaymentDrawer({
               placeholder="100000"
               value={totalAmount}
               onChange={(event) => setTotalAmount(event.target.value)}
-              className="font-mono tabular-nums"
+              className="font-sans tabular-nums"
               required
             />
           </div>
@@ -412,7 +412,7 @@ export function SupplierPaymentDrawer({
 
         <div className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+            <label className="erp-type-label flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
               <Checkbox
                 checked={autoAllocate}
                 onChange={(event) => setAutoAllocate(event.target.checked)}
@@ -422,7 +422,7 @@ export function SupplierPaymentDrawer({
             {autoAllocate &&
             totalAmount.trim() &&
             compareDecimal(autoPreview.unallocatedAmount, "0") > 0 ? (
-              <span className="font-mono text-[11px] font-semibold text-[var(--status-warning-fg)] tabular-nums">
+              <span className="erp-type-label text-[var(--status-warning-fg)] tabular-nums">
                 {t("purchases.excessOverOpenBills", {
                   amount: formatMoneyDisplay(
                     autoPreview.unallocatedAmount,
@@ -433,7 +433,7 @@ export function SupplierPaymentDrawer({
               </span>
             ) : null}
             {!autoAllocate && manualRemaining !== null ? (
-              <span className="font-mono text-[11px] text-[var(--accent-interactive)] tabular-nums">
+              <span className="erp-type-label text-[var(--accent-interactive)] tabular-nums">
                 {t("purchases.remainingToAllocate", {
                   amount: formatMoneyDisplay(manualRemaining, currencyScale, currency),
                 })}
@@ -442,7 +442,7 @@ export function SupplierPaymentDrawer({
           </div>
 
           {openInvoicesQuery.isLoading ? (
-            <p className="text-xs text-[var(--text-secondary)]">
+            <p className="erp-type-helper-text text-[var(--text-secondary)]">
               {t("purchases.loadingOpenInvoices")}
             </p>
           ) : openInvoicesQuery.isError ? (
@@ -494,7 +494,7 @@ export function SupplierPaymentDrawer({
                 return (
                   <div
                     key={inv.id}
-                    className="grid items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 text-xs sm:grid-cols-12"
+                    className="erp-type-table-cell grid items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 sm:grid-cols-12"
                   >
                     <div className="min-w-0 sm:col-span-7">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -502,13 +502,13 @@ export function SupplierPaymentDrawer({
                           {inv.invoiceNumber}
                         </span>
                         {inv.supplierReferenceNo ? (
-                          <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                          <span className="erp-type-caption font-mono text-[var(--text-muted)]">
                             ({inv.supplierReferenceNo})
                           </span>
                         ) : null}
                         <StatusBadge status={inv.status} label={localizeStatus(inv.status)} />
                       </div>
-                      <p className="mt-0.5 font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
+                      <p className="erp-type-caption mt-0.5 text-[var(--text-secondary)]">
                         {t("purchases.invoiceRowMeta", {
                           purchaseNumber: inv.purchaseNumber,
                           dueDate: inv.dueDate ? formatDisplayDate(inv.dueDate, locale) : "—",
@@ -522,7 +522,7 @@ export function SupplierPaymentDrawer({
                     </div>
                     <div className="sm:col-span-5">
                       {autoAllocate ? (
-                        <div className="text-end font-mono text-xs font-semibold tabular-nums">
+                        <div className="erp-type-table-cell text-end font-semibold">
                           {previewAmt ? (
                             <span className="text-[var(--status-success-fg)]">
                               {t("purchases.willAllocateAmount", {
@@ -548,7 +548,7 @@ export function SupplierPaymentDrawer({
                                 [inv.id]: event.target.value,
                               }))
                             }
-                            className="h-8 font-mono tabular-nums"
+                            className="font-sans tabular-nums"
                           />
                           <button
                             type="button"
@@ -561,7 +561,7 @@ export function SupplierPaymentDrawer({
                                 setTotalAmount(inv.outstandingAmount);
                               }
                             }}
-                            className="shrink-0 text-[11px] font-semibold text-[var(--accent-interactive)] hover:underline"
+                            className="erp-type-label shrink-0 text-[var(--accent-interactive)] hover:underline"
                           >
                             {t("purchases.fillInvoiceButton")}
                           </button>

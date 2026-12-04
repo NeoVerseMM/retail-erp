@@ -55,6 +55,7 @@ export interface StaffUserRecord {
   readonly fullName: string;
   readonly platformRole: "NONE" | "SUPER_ADMIN";
   readonly mfaSecretEnc: string | null;
+  readonly tokenVersion: number;
   readonly isActive: boolean;
   readonly failedLoginAttempts: number;
   readonly lockedUntil: Date | null;
@@ -80,6 +81,7 @@ export interface StaffRefreshTokenRecord {
   readonly tokenFamilyId: string;
   readonly tokenHash: string;
   readonly expiresAt: Date;
+  readonly familyExpiresAt: Date;
   readonly revokedAt: Date | null;
   readonly replacedById: string | null;
 }
@@ -130,6 +132,7 @@ export interface CustomerRefreshTokenRecord {
   readonly tokenFamilyId: string;
   readonly tokenHash: string;
   readonly expiresAt: Date;
+  readonly familyExpiresAt: Date;
   readonly revokedAt: Date | null;
   readonly replacedById: string | null;
 }
@@ -159,6 +162,7 @@ export interface AuthRepositoryPort {
     lockMinutes: number,
   ): Promise<boolean>;
   resetStaffFailedLogin(userId: string): Promise<void>;
+  claimTotpCounter(userId: string, counter: number): Promise<boolean>;
   recordPlatformLoginAudit(
     actorUserId: string,
     requestId: string,
@@ -182,6 +186,7 @@ export interface AuthRepositoryPort {
     readonly tokenFamilyId: string;
     readonly tokenHash: string;
     readonly expiresAt: Date;
+    readonly familyExpiresAt: Date;
   }): Promise<void>;
   consumeAndRotateStaffRefreshToken(input: {
     readonly tokenHash: string;
@@ -212,6 +217,7 @@ export interface AuthRepositoryPort {
     readonly tokenFamilyId: string;
     readonly tokenHash: string;
     readonly expiresAt: Date;
+    readonly familyExpiresAt: Date;
     readonly requestId: string;
   }): Promise<void>;
   consumeAndRotateCustomerRefreshToken(input: {

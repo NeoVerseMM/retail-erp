@@ -189,7 +189,7 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
       >
         {!canReadReceipts ? (
           <div className="space-y-3">
-            <p className="text-sm text-[var(--status-danger-fg)]">
+            <p className="erp-type-body text-[var(--status-danger-fg)]">
               {t("receipt.missingPermissionText")}
             </p>
             <div className="flex justify-end">
@@ -200,7 +200,7 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
           </div>
         ) : receiptQuery.isLoading ? (
           <div className="space-y-3">
-            <p className="text-sm text-[var(--text-secondary)]">{t("receipt.loadingText")}</p>
+            <p className="erp-type-body text-[var(--text-secondary)]">{t("receipt.loadingText")}</p>
             <div className="flex justify-end">
               <Button type="button" variant="outline" size="sm" onClick={handleClose}>
                 {t("common.close")}
@@ -209,7 +209,9 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
           </div>
         ) : receiptQuery.isError ? (
           <div className="space-y-3">
-            <p className="text-sm text-[var(--status-danger-fg)]">{receiptQuery.error.message}</p>
+            <p className="erp-type-body text-[var(--status-danger-fg)]">
+              {receiptQuery.error.message}
+            </p>
             <div className="flex justify-end">
               <Button type="button" variant="outline" size="sm" onClick={handleClose}>
                 {t("common.close")}
@@ -219,7 +221,7 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
         ) : detail ? (
           <div className="space-y-3">
             <div className="print-hidden erp-surface-subtle flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] px-3 py-2">
-              <span className="text-xs font-medium text-[var(--text-secondary)]">
+              <span className="erp-type-label text-[var(--text-secondary)]">
                 {t("documents.paperWidthLabel")}
               </span>
               <SegmentedControl<PaperWidth>
@@ -245,10 +247,10 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
             <div
               data-testid="receipt-print-sheet"
               data-paper-width={paperWidth}
-              className="receipt-print-sheet thermal-receipt-sheet mx-auto space-y-3 text-xs text-[var(--text-primary)] sm:text-[13px] print:text-black"
+              className="receipt-print-sheet thermal-receipt-sheet erp-type-table-cell mx-auto space-y-3 text-[var(--text-primary)] print:text-black"
             >
               {showReprintBanner ? (
-                <div className="border border-dashed border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] py-1 text-center font-mono text-[11px] font-bold text-[var(--status-warning-fg)] print:border-black print:bg-white print:text-black">
+                <div className="erp-type-label border border-dashed border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] py-1 text-center font-mono font-bold text-[var(--status-warning-fg)] print:border-black print:bg-white print:text-black">
                   {t("documents.reprintBanner", { printNumber: bannerPrintNumber })}
                 </div>
               ) : null}
@@ -266,7 +268,7 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
                 ) : null}
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-0.5">
-                    <p className="text-base font-bold text-[var(--text-primary)] print:text-black">
+                    <p className="erp-type-section-title font-bold text-[var(--text-primary)] print:text-black">
                       {detail.tenantName}
                     </p>
                     {detail.shopTagline?.trim() &&
@@ -275,35 +277,35 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
                       detail.shopTagline,
                       detail.tenantNameSecondary,
                     ) ? (
-                      <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
+                      <p className="erp-type-caption text-[var(--text-secondary)] print:text-neutral-700">
                         {detail.shopTagline}
                       </p>
                     ) : null}
                     {detail.receiptHeaderNote ? (
-                      <p className="mt-1 inline-block rounded-[var(--radius-pill)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)] print:bg-neutral-100 print:text-neutral-800">
+                      <p className="erp-type-label mt-1 inline-block rounded-[var(--radius-pill)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[var(--text-secondary)] print:bg-neutral-100 print:text-neutral-800">
                         {detail.receiptHeaderNote}
                       </p>
                     ) : null}
-                    <p className="pt-1 text-xs font-medium text-[var(--text-secondary)] print:text-neutral-700">
+                    <p className="erp-type-label pt-1 text-[var(--text-secondary)] print:text-neutral-700">
                       {detail.branchCode} — {detail.branchName}
                     </p>
                     {displayAddress ? (
-                      <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
+                      <p className="erp-type-caption text-[var(--text-secondary)] print:text-neutral-700">
                         {displayAddress}
                       </p>
                     ) : null}
                     {displayPhone ? (
-                      <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
+                      <p className="erp-type-caption text-[var(--text-secondary)] print:text-neutral-700">
                         {t("common.telPrefix", { phone: displayPhone })}
                       </p>
                     ) : null}
                     {detail.shopTaxId ? (
-                      <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
+                      <p className="erp-type-caption text-[var(--text-secondary)] print:text-neutral-700">
                         {t("common.regTaxPrefix", { taxId: detail.shopTaxId })}
                       </p>
                     ) : null}
                     {detail.shopFacebookPage ? (
-                      <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
+                      <p className="erp-type-caption text-[var(--text-secondary)] print:text-neutral-700">
                         {detail.shopFacebookPage}
                       </p>
                     ) : null}
@@ -313,14 +315,14 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
                     <p className="font-mono font-semibold text-[var(--text-primary)] print:text-black">
                       {detail.receiptNumber}
                     </p>
-                    <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
+                    <p className="erp-type-caption text-[var(--text-secondary)] print:text-neutral-700">
                       {t("status.PAYMENT")}: {detail.paymentNumber}
                     </p>
-                    <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
+                    <p className="erp-type-caption text-[var(--text-secondary)] print:text-neutral-700">
                       {formatDisplayDateTime(detail.issuedAt, locale)}
                     </p>
                     {detail.paymentStatus === "REVERSED" ? (
-                      <span className="mt-1 inline-block rounded-[var(--radius-pill)] bg-[var(--status-danger-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--status-danger-fg)]">
+                      <span className="erp-type-label mt-1 inline-block rounded-[var(--radius-pill)] bg-[var(--status-danger-bg)] px-2.5 py-0.5 text-[var(--status-danger-fg)]">
                         {t("receipt.reversedTag")}
                       </span>
                     ) : null}
@@ -330,32 +332,30 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
 
               <div className="grid gap-2 sm:grid-cols-2">
                 <div>
-                  <p className="text-xs font-semibold text-[var(--text-muted)]">
-                    {t("table.customer")}
-                  </p>
+                  <p className="erp-type-label text-[var(--text-muted)]">{t("table.customer")}</p>
                   <p className="font-medium text-[var(--text-primary)] print:text-black">
                     {detail.customerCode} — {detail.customerName}
                   </p>
                   {detail.customerPhone ? (
-                    <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
+                    <p className="erp-type-caption font-mono text-[var(--text-secondary)] print:text-neutral-700">
                       {detail.customerPhone}
                     </p>
                   ) : null}
                   {detail.receivedByName ? (
-                    <p className="mt-1 text-xs text-[var(--text-secondary)] print:text-neutral-700">
+                    <p className="erp-type-caption mt-1 text-[var(--text-secondary)] print:text-neutral-700">
                       {t("receipt.receivedByLabel")}: {detail.receivedByName}
                     </p>
                   ) : null}
                 </div>
                 <div className="sm:text-right">
-                  <p className="text-xs font-semibold text-[var(--text-muted)]">
+                  <p className="erp-type-label text-[var(--text-muted)]">
                     {t("table.paymentMethod")}
                   </p>
                   <p className="font-medium text-[var(--text-primary)] print:text-black">
                     {localizeStatus(detail.paymentMethod)}
                   </p>
                   {detail.referenceNo ? (
-                    <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
+                    <p className="erp-type-caption text-[var(--text-secondary)] print:text-neutral-700">
                       {t("receipt.referenceLabel")}: {detail.referenceNo}
                     </p>
                   ) : null}
@@ -363,11 +363,11 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
               </div>
 
               <div className="border-t border-b border-[var(--border-subtle)] py-2.5 print:border-neutral-300">
-                <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">
+                <p className="erp-type-label mb-2 text-[var(--text-muted)]">
                   {t("receipt.allocatedInvoicesLabel")}
                 </p>
                 {detail.allocatedInvoices.length === 0 ? (
-                  <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
+                  <p className="erp-type-caption text-[var(--text-secondary)] print:text-neutral-700">
                     {t("receipt.unallocatedCreditNote")}
                   </p>
                 ) : (
@@ -375,13 +375,13 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
                     {detail.allocatedInvoices.map((alloc, idx) => (
                       <li
                         key={`${alloc.invoiceId}-${idx}`}
-                        className="flex items-center justify-between text-xs"
+                        className="erp-type-table-cell flex items-center justify-between text-[var(--text-primary)]"
                       >
                         <span>
                           {alloc.invoiceNumber ?? alloc.invoiceId}
                           {alloc.reversedAt ? ` (${t("receipt.reversedTag")})` : ""}
                         </span>
-                        <span className="font-mono font-medium tabular-nums">
+                        <span className="font-sans font-semibold tabular-nums">
                           {formatMoneyDisplay(
                             alloc.allocatedAmount,
                             detail.currencyScale,
@@ -394,15 +394,15 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
                 )}
               </div>
 
-              <div className="flex items-center justify-between text-base font-bold text-[var(--text-primary)] print:text-black">
+              <div className="erp-type-financial-amount flex items-center justify-between text-[var(--text-primary)] print:text-black">
                 <span>{t("receipt.totalPaidLabel")}</span>
-                <span className="font-mono tabular-nums">
+                <span className="font-sans tabular-nums">
                   {formatMoneyDisplay(detail.amount, detail.currencyScale, detail.defaultCurrency)}
                 </span>
               </div>
 
               {hasWallets ? (
-                <div className="rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-2.5 text-xs text-[var(--text-secondary)] print:border-neutral-300 print:bg-white print:text-black">
+                <div className="erp-type-caption rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-2.5 text-[var(--text-secondary)] print:border-neutral-300 print:bg-white print:text-black">
                   <p className="mb-1 flex items-center gap-1.5 font-semibold text-[var(--text-primary)] print:text-black">
                     <Smartphone className="size-3.5 shrink-0" aria-hidden="true" />
                     <span>{t("receipt.walletReceiverHeading")}</span>
@@ -425,12 +425,12 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
               ) : null}
 
               {detail.notes ? (
-                <p className="text-xs text-[var(--text-secondary)] print:text-neutral-700">
+                <p className="erp-type-caption text-[var(--text-secondary)] print:text-neutral-700">
                   {t("table.notes")}: {detail.notes}
                 </p>
               ) : null}
               {detail.footerNote ? (
-                <p className="border-t border-[var(--border-subtle)] pt-2 text-center text-xs text-[var(--text-muted)] print:border-neutral-300 print:text-neutral-700">
+                <p className="erp-type-caption border-t border-[var(--border-subtle)] pt-2 text-center text-[var(--text-muted)] print:border-neutral-300 print:text-neutral-700">
                   {detail.footerNote}
                 </p>
               ) : null}
@@ -440,13 +440,13 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
               {pendingPrintConfirm ? (
                 <div
                   data-testid="print-physical-confirm-panel"
-                  className="space-y-2 rounded-[var(--radius-md)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3 py-2 text-xs"
+                  className="erp-type-body space-y-2 rounded-[var(--radius-md)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3 py-2"
                 >
                   <div className="space-y-0.5">
-                    <p className="font-semibold text-[var(--text-primary)]">
+                    <p className="erp-type-body-strong text-[var(--text-primary)]">
                       {t("documents.confirmPhysicalPrintTitle")}
                     </p>
-                    <p className="text-[11px] text-[var(--text-secondary)]">
+                    <p className="erp-type-helper-text text-[var(--text-secondary)]">
                       {t("documents.confirmPhysicalPrintDesc")}
                     </p>
                   </div>
@@ -481,7 +481,10 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
               ) : null}
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span data-testid="print-count-status" className="text-xs text-[var(--text-muted)]">
+                <span
+                  data-testid="print-count-status"
+                  className="erp-type-caption text-[var(--text-muted)]"
+                >
                   {printCount > 0
                     ? t("documents.printedCount", { count: printCount })
                     : t("documents.originalPrintReceipt")}

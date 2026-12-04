@@ -51,12 +51,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final activeLocale = ref.watch(preferencesControllerProvider.select((s) => s.locale));
     final isBusy = ref.watch(authBusyProvider);
     final actionError = ref.watch(authActionErrorProvider);
+    final horizontalPadding = AppBreakpoints.isTabletOrWider(MediaQuery.sizeOf(context).width)
+        ? AppSpacing.xxl
+        : AppSpacing.md;
 
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: AppSpacing.md),
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: AppSpacing.md),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Form(
@@ -96,14 +99,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               Text(
                                 l10n.customerPortalSignIn,
                                 style: AppTypography.withMyanmarSafety(
-                                  AppTypography.bodyStrong(colors.accent, myanmar: isMyanmar),
+                                  AppTypography.subsectionTitle(colors.accent, myanmar: isMyanmar),
                                 ),
                               ),
                               const SizedBox(height: 1),
                               Text(
                                 l10n.loginBrandSubtitle,
                                 style: AppTypography.withMyanmarSafety(
-                                  AppTypography.caption(colors.textMuted, myanmar: isMyanmar),
+                                  AppTypography.helperText(colors.textMuted, myanmar: isMyanmar),
                                 ),
                               ),
                             ],

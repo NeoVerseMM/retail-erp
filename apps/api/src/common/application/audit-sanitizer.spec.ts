@@ -15,11 +15,12 @@ describe("sanitizeAuditObject", () => {
       csrf_token: "csrf",
       api_key: "key",
       private_key: "priv",
-      overridePin: "1234",
-      pin: "4829",
+      overridePin: "123456",
+      pin: "482910",
       pin_hash: "argon2hash",
-      approverPin: "9173",
+      approverPin: "917325",
       deviceToken: "devtok",
+      enrollmentToken: "enrolltok",
       shippingAddress: "Yangon",
       nested: {
         authorizationHeader: "Bearer xyz",
@@ -44,6 +45,7 @@ describe("sanitizeAuditObject", () => {
       pin_hash: "[REDACTED]",
       approverPin: "[REDACTED]",
       deviceToken: "[REDACTED]",
+      enrollmentToken: "[REDACTED]",
       shippingAddress: "Yangon",
       nested: {
         authorizationHeader: "[REDACTED]",

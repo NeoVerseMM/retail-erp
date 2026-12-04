@@ -2,8 +2,9 @@ import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
 import { JwtModule } from "@nestjs/jwt";
-import { validateEnv } from "./common/infrastructure/config/env.validation.js";
+import { isStrictEnv, validateEnv } from "./common/infrastructure/config/env.validation.js";
 import { DatabaseModule } from "./common/infrastructure/database/database.module.js";
+import { RedisRateLimitStore } from "./common/infrastructure/security/redis-rate-limit.store.js";
 import { CsrfOriginGuard } from "./common/presentation/guards/csrf-origin.guard.js";
 import { IdentityThrottlerGuard } from "./common/presentation/guards/identity-throttler.guard.js";
 import { JwtAuthGuard } from "./common/presentation/guards/jwt-auth.guard.js";
@@ -49,7 +50,7 @@ import { UsersModule } from "./modules/users/users.module.js";
       useFactory: (configService: ConfigService) => {
         const secret = configService.get<string>("JWT_ACCESS_SECRET");
         const nodeEnv = configService.get<string>("NODE_ENV") ?? "development";
-        if (!secret && (nodeEnv === "production" || nodeEnv === "staging")) {
+        if (!secret && isStrictEnv(nodeEnv)) {
           throw new Error(`JWT_ACCESS_SECRET must be configured in ${nodeEnv}.`);
         }
         return {
@@ -88,6 +89,7 @@ import { UsersModule } from "./modules/users/users.module.js";
     ReportsModule,
   ],
   providers: [
+    RedisRateLimitStore,
     { provide: APP_GUARD, useClass: IdentityThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: CsrfOriginGuard },

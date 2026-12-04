@@ -1,19 +1,19 @@
-# Retail ERP SaaS — Unified Cross-Platform Design System (`v3.1.0` · Liquid Mist)
+# Retail ERP SaaS — Unified Cross-Platform Design System (`v3.3.0` · Liquid Mist)
 
-> **"Crisp Cool Mist operational ledgers paired with bounded Liquid Mist floating chrome across Royal Indigo, Periwinkle Sky, Ocean Teal, Cool Mist, and Deep Slate—uniting daylight-legible retail workflows across Web ERP and Flutter Mobile."**
+> **"Crisp Cool Mist operational ledgers paired with bounded Liquid Mist floating chrome across Royal Indigo, Periwinkle Sky, Ocean Teal, Cool Mist, and Deep Slate—uniting daylight-legible retail workflows across Staff Admin Web ERP and the Customer-Only Flutter App."**
 
-This document is the canonical specification for **Retail ERP SaaS** across **Staff Admin Web Portal (`apps/web`)** and **Customer Portal & Staff Mobile (`apps/mobile`)**, backed programmatically by [`packages/design-tokens`](../../packages/design-tokens/package.json), [`TOKENS.md`](./TOKENS.md), [`COMPONENTS.md`](./COMPONENTS.md), and governed by [`ADR-0010`](../adr/ADR-0010-unified-cross-platform-design-system-and-tokens.md) and [`ADR-0011`](../adr/ADR-0011-liquid-mist-v3-materials.md).
+This document is the canonical specification for **Retail ERP SaaS** across the **Staff Admin ERP Web Portal (`apps/web`)** and the **Customer-Only Flutter Mobile App (`apps/mobile`, iOS & Android)**, backed programmatically by [`packages/design-tokens`](../../packages/design-tokens/package.json), [`TOKENS.md`](./TOKENS.md), [`COMPONENTS.md`](./COMPONENTS.md), and governed by [`ADR-0010`](../adr/ADR-0010-unified-cross-platform-design-system-and-tokens.md), [`ADR-0011`](../adr/ADR-0011-liquid-mist-v3-materials.md), [`ADR-0013`](../adr/ADR-0013-domain-code-web-auth-no-switching-and-customer-only-mobile.md), [`ADR-0016`](../adr/ADR-0016-liquid-mist-v3-1-visual-refinement.md), and [`ADR-0019`](../adr/ADR-0019-liquid-mist-v3-2-product-ux-refinement.md).
 
 ---
 
 ## 1. Core Principles (Why Every Decision Exists)
 
-1. **Crisp Mist, Royal Indigo & Scoped Liquid Mist**: Shop counters operate in bright daylight and long shifts. All operational data surfaces (`Card`, tables, POS tiles, totals, inputs, receipts) stay **100% solid opaque** (`#F8F9FC` / `#FFFFFF` Light, `#0E131F` < `#151C2C` < `#1E273B` 3-tier Dark Slate) with `#DADDE8` / `#283347` hairline borders and Royal Indigo (`#2D43D6`) primary actions. Lightweight **Liquid Mist** translucency (`<= 2` active blur layers/viewport, capped at `<= 16px` Web / `sigma <= 14` Flutter) is scoped strictly to floating chrome and overlays (`ADR-0011`) with automatic opaque fallbacks.
+1. **Crisp Mist, Royal Indigo & Scoped Liquid Mist**: Shop counters operate in bright daylight and long shifts. All operational data surfaces (`Card`, tables, POS tiles, totals, inputs, receipts, `AppCard` ledger rows) stay **100% solid opaque** (`#F8F9FC` / `#FFFFFF` Light, `#0E131F` < `#151C2C` < `#1E273B` 3-tier Dark Slate) with `#DADDE8` / `#283347` hairline borders and Royal Indigo (`#2D43D6`) primary actions. Lightweight **Liquid Mist** translucency (`<= 2` active blur regions/viewport, capped at `<= 16px` Web / `sigma <= 14` Flutter) is scoped strictly to floating chrome and overlays (`ADR-0011`) with automatic opaque fallbacks.
 2. **Consistency Creates Trust**: Shop owners, cashiers, and contractors handle real MMK money, stock counts, and customer credit. Predictable status badges, clear `Primary` / `Secondary` / `Tertiary` button emphasis, and tabular numerals prevent operator errors.
-3. **Foundations First (Not Ad-Hoc Components)**: Every visual change begins at the 5 approved foundation swatches, semantic tokens, and material layers in [`packages/design-tokens/src/tokens.ts`](../../packages/design-tokens/src/tokens.ts) before entering Web or Mobile primitives.
-4. **Accessible by Construction**: WCAG 2.1 AA contrast (`>= 4.5:1` solid AND alpha-composited over worst-case underlays, `>= 3.0:1` UI boundaries), visible focus rings (`--focus-ring`), reduced-transparency & high-contrast opaque fallbacks, non-color status icons, screen-reader labels, and `>= 48 dp` mobile hit targets are verified in CI.
-5. **Cross-Platform Alignment, Not Identical Clones**: Web desktop uses solid hairline ledgers, keyboard command palettes (`Cmd/Ctrl + K`), and native `<dialog>` top layers; Mobile uses Material 3 touch sheets, thumb-zone navigation, and offline-tolerant POS queues—under one shared token vocabulary.
-6. **Operational Precision & Myanmar Script Clarity**: All financial and quantity numbers apply tabular numerals (`tabular-nums` / `FontFeature.tabularFigures()`) driven strictly by server decimals; Myanmar (`MY`) views and bilingual cells enforce `line-height: 1.6` so stacked Burmese consonants and diacritics never clip.
+3. **Foundations First (Not Ad-Hoc Components)**: Every visual change begins at the 5 approved foundation swatches, semantic colors, 15 semantic typography roles, 5-tier breakpoints, and material layers in [`packages/design-tokens/src/tokens.ts`](../../packages/design-tokens/src/tokens.ts) before entering Web or Mobile primitives.
+4. **Accessible by Construction**: WCAG 2.1 AA contrast (`>= 4.5:1` solid and alpha-composited over worst-case underlays, `>= 3.0:1` UI boundaries), visible focus rings (`--focus-ring`), reduced-transparency & high-contrast opaque fallbacks, non-color status icons, screen-reader labels, `>= 44px` Web coarse-pointer targets (`>= 36px` compact shared controls), and `>= 48 dp` mobile hit targets are verified in CI.
+5. **Cross-Platform Alignment, Not Identical Clones**: Web desktop (`apps/web`) serves Staff Admin and POS workflows with structured hairline ledgers, keyboard command palettes (`Cmd/Ctrl + K`), and native `<dialog>` top layers; Mobile (`apps/mobile`) serves Customers exclusively (`ADR-0013`) with Material 3 touch sheets, thumb-zone navigation, and adaptive tablet rails—under one shared token vocabulary.
+6. **Dual-Script Typography (`Inter` + `Noto Sans Myanmar`) & Operational Precision**: Latin text renders in **`Inter`** and Myanmar script renders in **`Noto Sans Myanmar`** across both Web and Flutter with mixed-script fallback chains and zero layout shift (`display: "swap"` on Web, bundled OFL static `.ttf` fonts on Flutter). All 15 semantic typography styles align across platforms, all financial and quantity figures apply tabular numerals (`tabular-nums` / `FontFeature.tabularFigures()`) driven strictly by server decimals, and Myanmar headings/body apply relaxed line heights (`1.45` headings / `1.6` body on Web; `1.6` floor on Flutter) so stacked Burmese consonants and diacritics never clip.
 
 ---
 
@@ -23,17 +23,17 @@ To uphold `ADR-0001` (Flutter builds independently of `pnpm` / Turborepo) withou
 
 ```mermaid
 flowchart LR
-    Src["packages/design-tokens/src/tokens.ts\n(Canonical v3.0.0 Source)"] -->|"pnpm generate\n(--check in CI)"| Css["packages/design-tokens/generated/tokens.css\n(Imported by apps/web/src/app/globals.css)"]
+    Src["packages/design-tokens/src/tokens.ts\n(Canonical v3.3.0 Source)"] -->|"pnpm generate\n(--check in CI)"| Css["packages/design-tokens/generated/tokens.css\n(Imported by apps/web/src/app/globals.css)"]
     Src -->|"pnpm generate\n(--check in CI)"| Dart["apps/mobile/lib/core/theme/app_tokens.g.dart\n(Committed part of app_tokens.dart)"]
-    Src -->|"Runtime TS import"| Explorer["/admin/design-system\n(Living Web Explorer + WCAG Audit)"]
+    Src -->|"Runtime TS import"| Explorer["/admin/design-system\n(Living Web Explorer v3.3.0 + WCAG Audit)"]
 ```
 
-- **Web (`apps/web`)**: `tokens.css` emits CSS custom properties for Light, Dark, and `light-dark()` System themes (`--bg-*`, `--text-*`, `--border-*`, `--accent-*`, `--accent-teal`, `--status-*`, `--mist-*`, `--elevation-*`, `--space-*`, `--radius-*`, `--motion-*`, `--font-*`). `apps/web/src/app/globals.css` separates opaque ledger primitives (`.erp-surface-*`) from bounded Liquid Mist chrome (`.erp-mist-bar`, `.erp-mist-overlay`, `.erp-mist-floating`, `.erp-mist-canvas`) with automatic fallbacks for `@supports not (backdrop-filter: blur(1px))`, `@media (prefers-reduced-transparency: reduce)`, `@media (prefers-contrast: more)`, `@media (forced-colors: active)`, and `@media print`.
-- **Mobile (`apps/mobile`)**: `app_tokens.dart` delegates `AppSpacing`, `AppRadius`, `AppTouchTarget`, `AppMotion`, `AppPalette`, `AppSemanticColors`, `AppMaterialTokens`, and `AppTypography.myanmarLineHeight` to generated constants in `app_tokens.g.dart`, mapped into Material 3 via `AppTheme` (including `highContrastLight` / `highContrastDark`). Wave 3A applies `AppGlassSurface` & `AppBottomSheetScaffold` strictly to the floating POS cart bar and modal bottom sheets while keeping `NavigationBar`, `AppBar`, and list `AppCard`s opaque (`ADR-0011`).
+- **Web (`apps/web`)**: `tokens.css` emits CSS custom properties for Light, Dark, and `light-dark()` System themes (`--bg-*`, `--text-*`, `--border-*`, `--accent-*`, `--accent-teal`, `--status-*`, `--mist-*`, `--elevation-*`, `--space-*`, `--radius-*`, `--motion-*`, `--font-*`, `--type-<role>-*`, `--bp-*`). `apps/web/src/app/layout.tsx` self-hosts `Inter` (`--font-inter`) and `Noto_Sans_Myanmar` (`--font-noto-sans-myanmar`) via `next/font/google`, and `apps/web/src/app/globals.css` chains `--font-sans-ui` and `--font-myanmar-ui`, defines `@theme { --breakpoint-wide: 90rem; }`, maps all 15 `.erp-type-*` classes inside `@layer components`, and separates opaque ledger primitives (`.erp-surface-*`) from bounded Liquid Mist chrome (`.erp-mist-bar`, `.erp-mist-overlay`, `.erp-mist-floating`, `.erp-mist-canvas`) with automatic opaque fallbacks and stacked-modal/popover/toast `<= 2` blur suppression.
+- **Mobile (`apps/mobile`)**: `pubspec.yaml` bundles SIL OFL-1.1 static `.ttf` font files for `Inter` and `NotoSansMyanmar` under `assets/fonts/`. `app_tokens.dart` delegates `AppSpacing`, `AppRadius`, `AppBreakpoints`, `AppTouchTarget`, `AppMotion`, `AppPalette`, `AppSemanticColors`, `AppMaterialTokens`, and all 15 `AppTypography` methods to generated constants in `app_tokens.g.dart`, mapped into Material 3 via `AppTheme` (including `highContrastLight` / `highContrastDark`). Wave 3A applies `AppGlassSurface` & `AppBottomSheetScaffold` strictly to bounded floating surfaces and modal bottom sheets while keeping `AppBar`, `NavigationBar`, `NavigationRail`, and list `AppCard`s opaque (`ADR-0011`).
 
 ---
 
-## 3. Foundation Swatches & Scales
+## 3. Foundation Swatches, Colors, Materials & Scales
 
 ### 3.1 Five Approved Foundation Swatches (`foundationSwatches`)
 
@@ -57,16 +57,16 @@ flowchart LR
 | `controlBorder`   | `#6C768D`             | `#6F7C96`             | Interactive input & outline control boundaries (`>= 3:1` UI)  |
 | `primary`         | `#2D43D6`             | `#2D43D6`             | Royal Indigo Primary CTA (`onPrimary: #FFFFFF`, `7.28:1` AA)  |
 | `accent`          | `#2D43D6`             | `#6898F9`             | Active links, selected nav items, interactive icons           |
-| `success` / Soft  | `#0F766E` / `#ECFDF5` | `#34D399` / `#092E26` | Posted, Finalized, Paid, Active, Live status                  |
-| `warning` / Soft  | `#8F420A` / `#FEF3C7` | `#FBBF24` / `#312008` | Low Stock, Pending, Partial, Demo, Loyalty                    |
+| `success` / Soft  | `#0F766E` / `#ECFDF5` | `#34D399` / `#092E26` | Posted, Finalized, Paid, Active status                        |
+| `warning` / Soft  | `#8F420A` / `#FEF3C7` | `#FBBF24` / `#312008` | Low Stock, Pending, Partial, Loyalty                          |
 | `danger` / Soft   | `#B91C1C` / `#FEF2F2` | `#FCA5A5` / `#351319` | Overdue, Voided, Destructive CTA, Blocking errors             |
 | `textPrimary`     | `#0D1B31`             | `#F4F6FB`             | Headings, ledger totals, primary body copy                    |
 | `textSecondary`   | `#283347`             | `#DADDE8`             | Subtitles, table headers, field labels                        |
 | `textMuted`       | `#58637A`             | `#95A0B8`             | Timestamps, secondary metadata, placeholder hints             |
 
-### 3.3 Liquid Mist Material Layers (`ADR-0011`, `v3.0.0`)
+### 3.3 Liquid Mist Material Layers (`ADR-0011`)
 
-Operational data surfaces (`Card`, `.responsive-table`, POS tiles/totals, inputs, receipts, banners, `AppCard` list items) are **ALWAYS 100% opaque**. Translucent Liquid Mist materials are limited to **at most 2 active blur regions per viewport** with **zero animation on `backdrop-filter`** and opaque fallbacks:
+Operational data surfaces (`Card`, `.responsive-table`, POS tiles/totals, inputs, receipts, banners, `AppCard` list items, `SlideOverDrawer` sticky footers) are **ALWAYS 100% opaque**. Translucent Liquid Mist materials are limited to **at most 2 active blur regions per viewport** with **zero animation on `backdrop-filter`**, `-webkit-backdrop-filter` ordered before unprefixed `backdrop-filter`, and automatic opaque fallbacks:
 
 | Material Layer | Light Base / Alpha | Dark Base / Alpha  | Web Blur (`<= 16px`) | Flutter Sigma (`<= 14`) | Specular Rim (L / D)            | Worst-Case Composited AA                |
 | :------------- | :----------------- | :----------------- | :------------------- | :---------------------- | :------------------------------ | :-------------------------------------- |
@@ -75,12 +75,20 @@ Operational data surfaces (`Card`, `.responsive-table`, POS tiles/totals, inputs
 | `overlay`      | `#FFFFFF` @ `0.92` | `#192133` @ `0.92` | `16px`               | `12`                    | `#FFFFFF@0.95` / `#F4F6FB@0.12` | `>= 5.15:1` (Light), `>= 4.54:1` (Dark) |
 | `scrim`        | `#0D1B31` @ `0.45` | `#0E131F` @ `0.62` | `4px`                | N/A (barrier tint)      | —                               | Modal backdrop scrim                    |
 
-### 3.4 Spatial, Radius, Motion & Typography Rules
+**Stacked Overlay Blur Budget Enforcement (`v3.3.0`)**: On Web, `globals.css` suppresses outer `.erp-mist-bar::before`, `.erp-mist-floating`, `[data-erp-popover][popover="auto"]`, and `.erp-toast-card` blurs whenever a `dialog:modal[open]` is active, suppresses toast blur behind open popovers and sibling toasts, and suppresses inner drawer/modal `.erp-mist-bar::before` + underlying `::backdrop` blur when two or more top-layer modals stack (`<= 2` active blur regions preserved across all flows). `ErpShell` also prevents `Cmd/Ctrl+K` from opening `CommandPalette` over an already-open modal dialog.
+
+### 3.4 Spatial, Radius, Motion, Breakpoints & 15-Role Typography Scale
 
 - **Spacing (4 px Grid)**: `xs = 4`, `sm = 8`, `md = 12`, `lg = 16`, `xl = 20`, `xxl = 24`, `xxxl = 32`.
-- **Global Rounded Geometry Radii (Liquid Mist v3.0.0)**: Zero sharp square corners; canonical 8-step scale `xs = 6px` (`--radius-xs`), `sm = 10px` (`--radius-sm` / desktop inputs), `md = 14px` (`--radius-md` / textarea & mobile inputs), `lg = 18px` (`--radius-lg` / cards, tables, menus, toasts), `xl = 24px` (`--radius-xl` / dialogs & exposed drawer edge), `2xl = 28px` (`--radius-2xl` / bottom sheet top corners), `pill = 9999px` (capsule buttons, search fields, chips, tabs, segmented controls, badges, floating bars), `circle = 50%` (icon buttons, circular FABs, radios, switch thumb). See [`TOKENS.md`](./TOKENS.md) and [`COMPONENTS.md`](./COMPONENTS.md).
+- **Global Rounded Geometry Radii**: Zero sharp square corners; canonical 8-step scale `xs = 6px` (`--radius-xs`), `sm = 10px` (`--radius-sm` / Web controls), `md = 14px` (`--radius-md` / textarea & mobile inputs), `lg = 18px` (`--radius-lg` / cards, tables, menus, toasts), `xl = 24px` (`--radius-xl` / dialogs & exposed drawer edge), `2xl = 28px` (`--radius-2xl` / bottom sheet top corners), `pill = 9999px`, `circle = 50%`. See [`TOKENS.md`](./TOKENS.md) and [`COMPONENTS.md`](./COMPONENTS.md).
 - **Calm Motion**: `fast = 120 ms`, `normal = 160 ms`, `slow = 220 ms` (`cubic-bezier(0.2, 0, 0, 1)`), respecting `prefers-reduced-motion: reduce`; no bouncy `active:scale` button toys.
-- **Typography Scale**: `displayHero` (`24/30`, w700), `pageTitle` (`18/23`, w700), `sectionTitle` (`15/20`, w600), `bodyStrong` (`13.5/18`, w600), `body` (`13.5/18`, w400), `label` (`11.5/15`, w600), `caption` (`11.5/15`, w400), with **`1.6` Myanmar line height**.
+- **5-Tier Responsive Breakpoints (`breakpoints` / `breakpointTiers`)**:
+  - **Phone (`xs`)**: `< 640px` (`0–639px`) — single-column forms, bottom sheets, stacked worklist cards.
+  - **Large Phone (`sm`)**: `640–767px` (`breakpoints.sm = 640`) — 2-column compact cards, inline toolbar filters, landscape phone views.
+  - **Tablet (`md`)**: `768–1023px` (`breakpoints.md = 768`) — tablet POS portrait two-pane split (`>= 768×600`), centered `maxWidth: 840` Customer Portal framing on Flutter, 3-column KPIs.
+  - **Desktop (`lg` / `xl`)**: `1024–1439px` (`breakpoints.lg = 1024`, `breakpoints.xl = 1280`) — collapsible sidebar (`DRAWER`) or `TOP_MENU`, side-by-side POS cart, inline utility bar badges (`>= 1280px`), Flutter `NavigationRail` (`>= 1024dp`).
+  - **Wide Desktop (`wide`)**: `1440px+` (`breakpoints.wide = 1440`, Tailwind `@theme --breakpoint-wide: 90rem`) — 6-column Dashboard KPI strip (`wide:grid-cols-6`), expanded `Quick Search ⌘K`, full-density multi-pane registers.
+- **15 Semantic Typography Roles (`Inter` + `Noto Sans Myanmar`)**: `displayHero` (`24/30`, w700, `-0.5`, tabular), `pageTitle` (`20/26`, w600, `-0.3`), `sectionTitle` (`15/20`, w600, `-0.1`), `subsectionTitle` (`14/20`, w600, `-0.05`), `bodyLarge` (`15/22`, w400, `0`), `body` (`13.5/18`, w400, `0`), `bodyStrong` (`13.5/18`, w600, `0`, tabular), `label` (`11.5/15`, w600, `0.15`), `caption` (`11.5/15`, w400, `0.05`, tabular), `helperText` (`11.5/16`, w400, `0.05`), `financialAmount` (`16/22`, w700, `-0.2`, tabular), `tableHeader` (`11.5/15`, w600, `0.2`), `tableCell` (`12.5/18`, w400, `0`, tabular), `navigationLabel` (`12.5/17`, w500, `0.05`), and `buttonLabel` (`13/18`, w600, `0.05`). See [`TOKENS.md`](./TOKENS.md) for the complete cross-platform token specification and Flutter `myanmarLineHeight` floor note.
 
 ---
 
@@ -88,20 +96,20 @@ Operational data surfaces (`Card`, `.responsive-table`, POS tiles/totals, inputs
 
 Consult the interactive catalog at **`/admin/design-system`** (Staff Admin Web) or these canonical contracts before introducing any new UI element:
 
-| Component           | Web Primitive (`apps/web`)                                                       | Mobile Primitive (`apps/mobile`)            | Use When                                                                                                                             | Avoid When                                                                    |
-| :------------------ | :------------------------------------------------------------------------------- | :------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------- |
-| **Button**          | `Button` (`default`, `outline`, `tertiary`, `secondary`, `ghost`, `destructive`) | `AppButton`                                 | Single primary action per section; secondary bordered & tertiary link actions; destructive void/delete confirmations                 | Two primary buttons competing side by side or non-button `<div onClick>`      |
-| **Card**            | `Card` (`metric`, `worklist`, `form`, `inspector`, `warning`)                    | `AppCard`                                   | Distinct operational sections matching semantic variant                                                                              | Identical generic card grids or decorative rainbow `border-t-2` stripes       |
-| **StatusBadge**     | `StatusBadge`                                                                    | `AppStatusBadge`                            | Discrete document/stock/workspace states paired with icons                                                                           | Interactive filter buttons or color-only badges                               |
-| **Alert / Banner**  | `Alert` (`default`, `success`, `warning`, `destructive`)                         | `AppErrorBanner`, `AppOfflineSyncBanner`    | Inline recoverable validation, permission, or stock blocks                                                                           | Hiding critical financial/stock rejections inside auto-dismissing toasts      |
-| **Search Input**    | `SearchInput` (`--radius-search` = `9999px`)                                     | `AppSearchField` (`StadiumBorder`)          | Capsule catalog/ledger search with aligned search icon and circular clear button                                                     | Ad-hoc text boxes without clear button or semantics                           |
-| **Input & Label**   | `Input` (`10px`), `Textarea` (`14px`) + `Label`                                  | `AppTextField` (`14dp`)                     | Accessible form capture paired with explicit labels                                                                                  | Placeholder-only fields, raw inputs, or card-per-field wrapping               |
-| **Modal / Sheet**   | `ModalDialog` (`24px`), `SlideOverDrawer`                                        | `AppBottomSheetScaffold` (`28dp` top)       | Focused confirmations, detail inspection, mobile thumb sheets                                                                        | Nested dialogs or missing Escape/focus trapping                               |
-| **Header / Chrome** | `PageHeader`                                                                     | `AppBar`, `AppSectionHeader`                | Establishing route context and top actions (`<h1>`)                                                                                  | Uppercase bright eyebrows above headings or filter forms inside headers       |
-| **EmptyState**      | `EmptyState`                                                                     | `AppEmptyState`                             | Filtered 0-row or unpopulated screens with recovery CTA                                                                              | Blank containers or terse `"No items"` text                                   |
-| **Tabular Ledger**  | `ResponsiveTableWrapper`                                                         | `AppKeyValueRow` + `AppMoneyText`           | Tabular MMK/quantity figures and responsive comparisons                                                                              | Floating-point formatting or proportional numerals                            |
-| **Select & Checks** | `Select`, `Checkbox` (`6px`), `Radio` (`50%`), `Switch` (`pill`)                 | `DropdownButtonFormField`, `FilterChip`     | Brand-consistent dropdowns & boolean filter/permission toggles                                                                       | Raw unstyled `<select>` or sharp square checkboxes                            |
-| **Liquid Mist**     | `.erp-mist-bar`, `.erp-mist-overlay`, `.erp-mist-floating`, `.erp-mist-canvas`   | `AppGlassSurface`, `AppBottomSheetScaffold` | Floating utility header, `[popover]`, Command Palette, SlideOverDrawer bars, Toast, POS floating cart bar, modal sheets (`ADR-0011`) | Data tables, POS product cards, totals panels, scrollable lists, print sheets |
+| Component           | Web Primitive (`apps/web`)                                                                | Mobile Primitive (`apps/mobile`)                                                           | Use When                                                                                                                               | Avoid When                                                                    |
+| :------------------ | :---------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------- |
+| **Button**          | `Button` (`default`, `outline`, `tertiary`, `secondary`, `ghost`, `destructive`)          | `AppButton` (`primary`, `secondary`, `tertiary`, `destructive`, `ghost`)                   | Single primary action per section; secondary bordered & `accentSoft` tertiary capsule actions; destructive void/delete confirmations   | Two primary buttons competing side by side or non-button `<div onClick>`      |
+| **Card**            | `Card` (`surface`, `metric`, `worklist`, `form`, `inspector`, `warning`)                  | `AppCard`                                                                                  | Distinct operational sections matching semantic variant                                                                                | Identical generic card grids or decorative rainbow `border-t-2` stripes       |
+| **StatusBadge**     | `StatusBadge`                                                                             | `AppStatusBadge`                                                                           | Discrete document/stock/workspace states paired with icons                                                                             | Interactive filter buttons or color-only badges                               |
+| **Alert / Banner**  | `Alert` (`default`, `success`, `warning`, `destructive`)                                  | `AppErrorBanner`                                                                           | Inline recoverable validation, permission, or stock blocks                                                                             | Hiding critical financial/stock rejections inside auto-dismissing toasts      |
+| **Search Input**    | `SearchInput` (`--radius-search` = `9999px`)                                              | `AppSearchField` (`StadiumBorder`, runtime `EN<->MY` + localized clear)                    | Capsule catalog/ledger search with aligned search icon and circular clear button                                                       | Ad-hoc text boxes without clear button or semantics                           |
+| **Input & Label**   | `Input` (`10px`), `Textarea` (`14px`), `Select` (`10px`) + `Label` + `FieldAccessibility` | `AppTextField` (`14dp`, runtime `EN<->MY` + `errorBuilder`)                                | Accessible form capture paired with explicit labels, `helperText`, and `errorText`                                                     | Placeholder-only fields, raw inputs, or card-per-field wrapping               |
+| **Modal / Sheet**   | `ModalDialog` (`24px`), `SlideOverDrawer` (`24px` + opaque footer + MY `py-1` title)      | `AppBottomSheetScaffold` (`28dp` top)                                                      | Focused confirmations, detail inspection, mobile thumb sheets                                                                          | Nested dialogs without blur suppression or missing Escape/focus trapping      |
+| **Header / Chrome** | `PageHeader` (`<1280px` inline badge + metadata rendering) + `AdminUtilityBar` (`<h1>`)   | `AppBar` + `AppSectionHeader` + `PortalShellScreen` (`NavigationRail` >= `1024dp`)         | Establishing route context, visible currency/status badges at all widths, and top-level safe actions                                   | Uppercase bright eyebrows above headings or hiding `<1280px` badges           |
+| **EmptyState**      | `EmptyState`                                                                              | `AppEmptyState`                                                                            | Filtered 0-row or unpopulated screens with recovery CTA                                                                                | Blank containers or terse `"No items"` text                                   |
+| **Tabular Ledger**  | `ResponsiveTableWrapper` (`mode="scroll" \| "stack"`, `stackBelow="md" \| "lg"`)          | `AppKeyValueRow` + `AppMoneyText` + `AppMetricTile` (`financialAmount`)                    | Tabular MMK/quantity figures (`Inter` + `tabular-nums`) and responsive worklist stacking                                               | Proportional numerals, monetary `font-mono`, or floating-point rounding       |
+| **Select & Checks** | `Select`, `Checkbox` (`6px`), `Radio` (`50%`, `data-invalid`), `Switch` (`pill`)          | `DropdownButtonFormField`, `Checkbox`, `ChoiceChip` / `FilterChip` (`accentSoft`/`accent`) | Brand-consistent dropdowns & boolean filter/permission toggles                                                                         | Raw unstyled `<select>`, low-contrast chips, or sharp square checkboxes       |
+| **Liquid Mist**     | `.erp-mist-bar`, `.erp-mist-overlay`, `.erp-mist-floating`, `.erp-mist-canvas`            | `AppGlassSurface`, `AppBottomSheetScaffold`                                                | Floating utility header, `[popover]`, Command Palette, SlideOverDrawer header, Toast, POS floating cart bar, modal sheets (`ADR-0011`) | Data tables, POS product cards, totals panels, scrollable lists, print sheets |
 
 ---
 
@@ -109,18 +117,20 @@ Consult the interactive catalog at **`/admin/design-system`** (Staff Admin Web) 
 
 ### Changing or Adding a Token / Component
 
-1. **Propose & Justify**: Confirm no existing semantic token or variant (`componentSpecs`) covers the user task. Never invent ad-hoc Tailwind palette overrides (`blue-*`, `slate-*`) inside pages or feature widgets.
+1. **Propose & Justify**: Confirm no existing semantic token or variant (`componentSpecs`) covers the user task. Never invent ad-hoc Tailwind palette overrides (`blue-*`, `slate-*`, `emerald-*`, `amber-*`, `rose-*`) or arbitrary `text-[...px]` font sizes inside pages or feature widgets.
 2. **Edit Source**: Update [`packages/design-tokens/src/tokens.ts`](../../packages/design-tokens/src/tokens.ts).
-3. **Generate & Sync**: Run:
+3. **Generate, Build & Sync**: Run:
    ```bash
    pnpm --filter @retail-erp/design-tokens generate
+   pnpm --filter @retail-erp/design-tokens build
    pnpm --filter @retail-erp/design-tokens check:sync
    ```
 4. **Verify Quality Gates**:
-   - Web & Contrast Tests: `pnpm turbo run build typecheck lint test`
-   - Mobile & Dart Tests: `dart format --output=none --set-exit-if-changed ...`, `flutter analyze`, `flutter test`
-   - Visual Inspection: Verify `/admin/design-system` and affected screens in Light, Dark, EN, and MY at laptop and `390px` mobile widths.
-5. **Measure Outcomes (Not Outputs)**: Track zero custom hex/palette leaks, zero contrast/a11y regressions, zero `check:sync` drift failures, and consistent cross-platform UX across Staff Admin Web and Mobile portals.
+   - **Tokens**: `pnpm --filter @retail-erp/design-tokens typecheck lint test`
+   - **Web**: `pnpm --filter @retail-erp/web i18n:check typecheck lint test`, `pnpm run format:check`, production build (`pnpm --filter @retail-erp/web exec next build --webpack` when Turbopack hits macOS sandbox PostCSS IPC limits, or `next build` in unrestricted CI), and Playwright (`NO_PROXY=localhost,127.0.0.1 pnpm --filter @retail-erp/web exec playwright test e2e/v33-*.spec.ts --workers=1`)
+   - **Mobile**: `cd apps/mobile && dart format --output=none --set-exit-if-changed lib test && flutter analyze --no-pub && flutter test --no-pub`
+   - **Visual Inspection**: Verify `/admin/design-system` and primary screens across Light/Dark × EN/MY and all 5 responsive tiers (`390×844`..`1920×1080`) plus Flutter goldens (`apps/mobile/test/golden/goldens/`).
+5. **Measure Outcomes (Not Outputs)**: Track zero custom hex/palette leaks, zero arbitrary `text-[...px]` font sizes, zero contrast/a11y regressions, zero `check:sync` drift failures, zero horizontal overflow across all 24 Web routes, and consistent cross-platform UX across Staff Admin Web and Customer Mobile.
 
 ---
 
@@ -130,57 +140,30 @@ Consult the interactive catalog at **`/admin/design-system`** (Staff Admin Web) 
 
 Before merging any UI PR across Web or Mobile:
 
-- [ ] All colors come from semantic tokens (`--*` on Web, `context.appColors` on Mobile)—new or refactored routes contain zero hardcoded `blue-*`, `slate-*`, `rose-*`, `amber-*`, or `emerald-*` utilities.
-- [ ] Operational data surfaces (`Card`, tables, POS tiles/totals, inputs, receipts, banners) are **100% opaque**; Liquid Mist (`backdrop-filter` / `BackdropFilter`) is used strictly on approved floating chrome/overlays (`<= 2` active blur regions/viewport, Web `<= 16px`, Flutter `sigma <= 14`, zero animated blurs, zero blur inside scrollable lists).
+- [ ] All colors come from semantic tokens (`--*` on Web, `context.appColors` on Mobile)—zero hardcoded `blue-*`, `slate-*`, `rose-*`, `amber-*`, or `emerald-*` utilities.
+- [ ] All typography uses the 15 semantic roles (`.erp-type-*` on Web, `AppTypography.*` on Flutter) with `Inter` + `Noto Sans Myanmar`, zero arbitrary `text-[...px]` literals, and zero `uppercase` transforms on eyebrows or Myanmar copy.
+- [ ] Operational data surfaces (`Card`, tables, POS tiles/totals, inputs, receipts, banners, `SlideOverDrawer` footers) are **100% opaque**; Liquid Mist (`-webkit-backdrop-filter` + `backdrop-filter` / `BackdropFilter`) stays `<= 2` active blur regions/viewport (including stacked modals, popovers, and toasts), Web `<= 16px`, Flutter `sigma <= 14`, with zero animated blurs.
 - [ ] Reduced-transparency, high-contrast, `forced-colors: active`, and `@media print` fallbacks degrade all translucent surfaces cleanly to opaque solids.
 - [ ] Status color appears only where real operational attention or exception state exists (e.g., overdue AR, low stock, voided/error state), paired with icon + text.
-- [ ] Every changed screen handles Loading, Empty, Partial, Permission Denied, Error/Retry, and Success (plus Mobile Offline Sync where applicable).
-- [ ] Myanmar text renders at `1.6` line height without clipped diacritics; numbers render with `tabular-nums` / `FontFeature.tabularFigures()`.
-- [ ] Zero horizontal overflow across `390x844`..`1536x864` and `2.0x` mobile font scale.
+- [ ] Every changed screen handles Loading, Empty, Partial, Permission Denied, Error/Retry, and Success.
+- [ ] Myanmar text renders at `1.45` (headings) / `1.6` (body/controls; `1.6` floor on Flutter) without clipped stacked diacritics; monetary/quantity figures use `tabular-nums` / `FontFeature.tabularFigures()` (never `font-mono` for MMK/quantities).
+- [ ] Zero horizontal overflow across `390×844`..`1920×1080` on all 24 Web routes and `2.0x` mobile font scale across `320×568`..`1024×768` on Flutter.
 
 ---
 
-## 7. Hardcoded Tailwind Color Cleanup Migration Plan (`apps/web` — 15 Affected Files)
+## 7. Completed `v3.3.0` Migration & ADR Validity
 
-To finish eliminating pre-existing hardcoded Tailwind color utilities (`rose-*`, `red-*`, `amber-*`, `emerald-*`) and raw native form controls without disturbing unrelated screens prematurely, cleanup is split into two explicit waves:
-
-### Wave 1 — Shared Primitives & Core Operational Screens (Completed in `v3.0.0` Phase 2)
-
-| File                                                | Legacy Patterns Replaced                                                                                                                   | Target Tokens / Primitives                                             |
-| :-------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------- |
-| `apps/web/src/app/(admin)/admin/pos/page.tsx`       | Hardcoded `rose-*` (`L1032, L1134, L1614`), `amber-*` (`L1034, L1447, L1708`), `emerald-*` (`L1449, L1700, L1716`), plus 6 raw `<select>`s | `--status-{danger,warning,success}-{fg,bg,border}` tokens + `<Select>` |
-| `apps/web/src/app/(admin)/admin/invoices/page.tsx`  | Hardcoded `rose-600/400` (`L693`), 5 raw `<select>`s, raw `unpaidOnly` checkbox                                                            | `--status-danger-fg` + `<Select>` + `<Checkbox>`                       |
-| `apps/web/src/app/(admin)/admin/inventory/page.tsx` | 5 raw `<select>`s + raw `lowStockOnly` checkbox                                                                                            | `<Select>` + `<Checkbox>`                                              |
-| `apps/web/src/app/(admin)/admin/payments/page.tsx`  | 3 raw `<select>`s + custom segmented pill tablist (`L389–L422`)                                                                            | `<Select>` + standardized `.erp-tablist` / `.erp-tab`                  |
-
-### Wave 2 — Remaining Admin Pages & Drawers (Deferred to Full Application Refactoring Phase)
-
-| File                                                  | Audit Line(s) & Legacy Pattern                                                          | Planned Migration                                                      |
-| :---------------------------------------------------- | :-------------------------------------------------------------------------------------- | :--------------------------------------------------------------------- |
-| `apps/web/src/app/(admin)/admin/purchases/page.tsx`   | `L986` (`text-rose-600 dark:text-rose-400`), raw `<select>`s                            | `--status-danger-fg` + `<Select>`                                      |
-| `apps/web/src/app/(admin)/admin/customers/page.tsx`   | `L642` (`text-rose-700 dark:text-rose-400`), raw `<select>` / `<input type="checkbox">` | `--status-danger-fg` + `<Select>` / `<Checkbox>`                       |
-| `apps/web/src/app/(admin)/admin/expenses/page.tsx`    | `L1099` (`text-emerald-700 dark:text-emerald-400`), raw controls & custom pill tablist  | `--status-success-fg` + `.erp-tablist` / `<Select>` / `<Checkbox>`     |
-| `apps/web/src/app/(admin)/admin/imports/page.tsx`     | `L476` (`text-rose-700`), `L745` (`text-emerald-700`), raw `<select>`s                  | `--status-{danger,success}-fg` + `<Select>`                            |
-| `apps/web/src/app/(admin)/admin/settings/page.tsx`    | `L1102` (`text-emerald-700`), raw `<select>` / `<input type="checkbox">`                | `--status-success-fg` + `<Select>` / `<Checkbox>`                      |
-| `apps/web/src/app/(admin)/admin/reports/page.tsx`     | `L828` (`bg-amber-100 text-amber-800`), raw `<select>` / `<input type="checkbox">`      | `--status-warning-{bg,fg}` / `StatusBadge` + `<Select>` / `<Checkbox>` |
-| `apps/web/src/app/(admin)/admin/audit-logs/page.tsx`  | `L144` (`text-red-600`)                                                                 | `--status-danger-fg`                                                   |
-| `apps/web/src/app/(admin)/admin/branches/page.tsx`    | `L481` (`text-red-700 hover:bg-red-50`), raw `<select>` / checkbox                      | `--status-danger-{fg,bg}` + `<Select>` / `<Checkbox>`                  |
-| `apps/web/src/app/(admin)/admin/users/page.tsx`       | `L874` (`text-red-700`), raw `<select>`s                                                | `--status-danger-fg` + `<Select>`                                      |
-| `apps/web/src/features/users/role-editor-drawer.tsx`  | `L256, L291, L324` (`text-red-700 dark:text-red-400`), raw checkboxes                   | `--status-danger-fg` + `<Checkbox>`                                    |
-| `apps/web/src/features/users/staff-access-drawer.tsx` | `L293` (`text-red-700`), raw `<select>` / checkboxes                                    | `--status-danger-fg` + `<Select>` / `<Checkbox>`                       |
-
-_(Also adopt `<Select>` / `<Checkbox>` in `catalog/page.tsx`, `loyalty/page.tsx`, `admin/page.tsx`, and `demo-reset-dialog.tsx` during Wave 2.)_
+- **Web (`apps/web`)**: All 24 Web routes (Landing `/`, Auth `/login*`, Counter `/counter`, and 19 `/admin/*` workspaces), shared primitives (`ui/*`, `erp-ui/*`, `erp-shell/*`), `BarcodeScannerModal` (semantic status tokens + shared `<Checkbox />`), print dialogs, and `/admin/design-system` Explorer are migrated to `v3.3.0`. Legacy hardcoded Tailwind color leaks (`emerald-*`, `amber-*`), raw drawer `<table>` markup (`audit-logs`), `<1280px` hidden `PageHeader` badges, and arbitrary font sizes (`498 -> 0`) are resolved.
+- **Customer-Only Flutter App (`apps/mobile`)**: Per `ADR-0013`, `apps/mobile` serves Customers exclusively (`_SplashScreen`, `LoginScreen`, `PortalShellScreen`, `PortalOverviewScreen`, `PortalInvoicesScreen`/`Detail`, `PortalReceiptsScreen`/`Detail`, `PortalLoyaltyScreen`, `PreferencesSheet`, `DiagnosticsSheet`). All 9 screens/views + 2 sheets and all shared widgets use `Inter` + `NotoSansMyanmar`, the 15 `AppTypography` roles, `AppBreakpoints`, and Wave 3A opaque shell bars.
+- **ADR Validity (`ADR-0010`, `ADR-0011`, `ADR-0013`)**: `v3.3.0` requires **no rewrites** to `ADR-0010`, `ADR-0011`, or `ADR-0013`:
+  - `ADR-0010` defines the canonical `@retail-erp/design-tokens` single-source pipeline (`tokens.ts` -> `tokens.css` & `app_tokens.g.dart`), 5 foundation swatches, and WCAG/sync gates; `v3.3.0` expands `tokens.ts` within that exact pipeline.
+  - `ADR-0011` defines the two-layer Liquid Mist material contract (`<= 2` blur regions, `<= 16px` / `sigma <= 14`, opaque operational surfaces, accessibility fallbacks, Wave 3A mobile scoping, and 8-step rounded geometry); `v3.3.0` strengthens compliance via `-webkit-backdrop-filter` ordering and stacked-modal/popover/toast blur suppression.
+  - `ADR-0013` mandates customer-only Flutter mobile and Domain-Code Staff Web auth; `v3.3.0` strictly preserves those boundaries.
 
 ---
 
-- **Myanmar parity & typography (`v3.2.0`)**: `apps/web` self-hosts variable `Noto_Sans_Myanmar` via `next/font/google` (`--font-myanmar-ui`), disables `.uppercase` transforms in `[data-locale="MY"]`, formats dates via `my-MM-u-nu-latn` (Latin digits + Myanmar months), and verifies zero hardcoded English literals via `i18n:check`.
-- **Responsive layout strategy (`ADR-0019`)**: Mobile (`< 640px`) stacks cards/sheets with `MobileNavDrawer`; large phones (`640px`–`767px`) use 2-column KPIs and the POS 2-step `PosCartSheet`; tablets (`768px`–`1023px`) unlock side-by-side POS (`>= 768×600`) and 3-column KPIs; desktop (`1024px`–`1439px`) pairs the collapsible rail with 3×2 KPIs; large screens (`>= 1440px` / `2xl`) expand the Dashboard KPI band to 6 columns (`2xl:grid-cols-6`).
+## 8. Evolution from `v3.1` & `v3.2` to `v3.3.0` (`ADR-0016`, `ADR-0019`)
 
-## 8. Liquid Mist v3.1 & v3.2 Refinements (`ADR-0016`, `ADR-0019`)
-
-`v3.1.0` refines the established Liquid Mist `v3.0.0` architecture (`ADR-0011`) around **quiet containers and restrained brand accent** ([`ADR-0016`](../adr/ADR-0016-liquid-mist-v3-1-visual-refinement.md)):
-
-- **Hairline Containers & Fill-First Surfaces**: Demoted structural containers (elevated surfaces, drawers, dialogs, sheets, popovers, table headers) from `--border-default` to hairline `--border-subtle`, and moved subtle boxes, disclosures (`--bg-surface-muted`), search pills (`SearchInput`), status badges, alerts, and empty states to fill-first rendering without outlines.
-- **Restrained Royal Indigo**: Introduced `SegmentedControl` (`--bg-segment-selected`), neutral ink-filled selected `.erp-chip` filters, borderless neutral active `.erp-tab` navigation, and hairline active sidebar highlighting so solid Royal Indigo anchors primary CTAs (`Complete Sale & Print`, form submits) and purposeful data cues.
-- **Dashboard & POS Visual Hierarchy**: Merged Dashboard Hero Net Sales and KPI metrics into one hairline-divided `<Card variant="metric">`, adopted fill-first POS catalog tiles, elevated Grand Total typography, and added `Button` `loading` + tactile press feedback.
-- **WCAG & Myanmar Parity**: Preserved `>= 3:1` `--border-default` on interactive form inputs/controls, high-contrast/reduced-transparency/forced-colors fallbacks, `<= 2` blur regions/viewport, `line-height: 1.45` on Myanmar `h1–h3`, and Flutter `AppTheme.chipTheme` / `segmentedButtonTheme` parity.
+- **`v3.1` (`ADR-0016`)**: Introduced quiet hairline containers (`--border-subtle`), fill-first subtle surfaces, restrained Royal Indigo (neutral `SegmentedControl`, inverted selected `.erp-chip`, borderless active `.erp-tab`), unified Dashboard KPI strip, and `pageTitle` (`20/26 w600 -0.3`).
+- **`v3.2` (`ADR-0019`)**: Added self-hosted `Noto_Sans_Myanmar` on Web, zero-literal `i18n:check`, `my-MM-u-nu-latn` date formatting, `.erp-metric-value` wrapping, Dashboard decision hierarchy, and tablet-first two-pane POS (`>= 768×600`) with compact 2-step Active Cart.
+- **`v3.3.0` (Premium Human Experience)**: Unifies both platforms around **`Inter` + `Noto Sans Myanmar`**, expands `tokens.ts` to all **15 semantic typography roles** and the **5-tier breakpoint scale (`<640`, `640–767`, `768–1023`, `1024–1439`, `1440+` `wide:`)**, resolves `PageHeader` `<1280px` badge visibility and `ChoiceChip` WCAG AA contrast, adds `ResponsiveTableWrapper` `stackBelow="lg"` and `FieldAccessibility`, enforces stacked-overlay `<= 2` blur caps + Myanmar heading clearance, and aligns every Web route and Flutter Customer Portal screen to one verified cross-platform standard.

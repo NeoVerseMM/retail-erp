@@ -65,7 +65,7 @@ export interface CashMovementBreakdown {
   readonly totalOut: string;
 }
 
-const POS_PIN_PATTERN = /^\d{4,8}$/;
+const POS_PIN_PATTERN = /^\d{6,8}$/;
 
 export function validatePosPinInput(pin: string): boolean {
   return POS_PIN_PATTERN.test(pin);

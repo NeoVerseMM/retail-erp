@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { JwtService } from "@nestjs/jwt";
 import { compareDecimal, normalizeBilingualText } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
@@ -22,11 +24,16 @@ import type {
 } from "../../../common/domain/tenant-context.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import {
+  generateBase32Secret,
+  TotpMfaService,
+} from "../../../common/infrastructure/security/totp-mfa.service.js";
+import {
   isUserCurrentlyLocked,
   STAFF_LOCKOUT_MINUTES,
   STAFF_MAX_FAILED_ATTEMPTS,
 } from "../../../common/infrastructure/security/user-lockout.util.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { AuthSessionVerifierAdapter } from "../../auth/infrastructure/auth-session-verifier.adapter.js";
 import {
   INVITATION_DELIVERY_PORT,
   type InvitationDeliveryPort,
@@ -41,6 +48,7 @@ import {
   type UpdateUserPreferencesInput,
   type UserPreferencesRecord,
   type UserProfileRecord,
+  type UserSecurityCredentialRecord,
   type UsersRepositoryPort,
   type ValidatedRoleDescriptor,
 } from "../domain/users.repository.js";
@@ -48,6 +56,16 @@ import {
 export type UserSelfPrincipal = StaffTenantContext | PlatformAdminPrincipal;
 
 const INVITATION_TTL_HOURS = 72;
+const MFA_ENROLLMENT_TTL_SECONDS = 600;
+const MFA_ENROLLMENT_AUDIENCE = "retail-erp:mfa-enroll";
+const MFA_ISSUER_NAME = "Retail ERP";
+
+interface MfaEnrollmentClaims {
+  readonly sub: string;
+  readonly aud: string;
+  readonly purpose: "mfa_enroll";
+  readonly secretEnc: string;
+}
 
 function assertUnrestrictedBranchScope(principal: StaffTenantContext): void {
   if (principal.allowedBranchIds) {
@@ -127,6 +145,10 @@ export class UsersService {
     @Inject(INVITATION_DELIVERY_PORT) private readonly invitationDelivery: InvitationDeliveryPort,
     private readonly passwordHasher: PasswordHasherService,
     private readonly auditLogsFacade: AuditLogsFacade,
+    @Optional() private readonly sessionVerifier?: AuthSessionVerifierAdapter,
+    @Optional() private readonly totpMfa?: TotpMfaService,
+    @Optional() private readonly jwtService?: JwtService,
+    @Optional() private readonly configService?: ConfigService,
   ) {}
 
   async listUsers(
@@ -177,12 +199,7 @@ export class UsersService {
         "FULL_NAME_REQUIRED",
       );
     }
-    if (input.password.length < 10) {
-      throw new ValidationDomainError(
-        "password (minimum 10 characters) is required when creating a staff user.",
-        "PASSWORD_REQUIRED",
-      );
-    }
+    this.passwordHasher.validateStaffPasswordStrength(input.password);
 
     const passwordHash = await this.passwordHasher.hashSecret(input.password);
 
@@ -472,136 +489,145 @@ export class UsersService {
       );
     }
 
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const caller = await this.usersRepo.getCallerAuthority(
-        principal.tenantId,
-        principal.membershipId,
-      );
-      if (!caller) {
-        throw new ForbiddenDomainError("Active staff membership is required.", "FORBIDDEN");
-      }
-
-      const existing = await this.usersRepo.findByMembershipId(principal.tenantId, membershipId);
-      if (!existing) {
-        throw new NotFoundDomainError(
-          `Staff membership "${membershipId}" not found.`,
-          "MEMBERSHIP_NOT_FOUND",
+    return this.unitOfWork
+      .runInTenantTransaction(principal, async () => {
+        const caller = await this.usersRepo.getCallerAuthority(
+          principal.tenantId,
+          principal.membershipId,
         );
-      }
+        if (!caller) {
+          throw new ForbiddenDomainError("Active staff membership is required.", "FORBIDDEN");
+        }
 
-      if (existing.userId === principal.actorId && patch.status === "SUSPENDED") {
-        throw new ValidationDomainError(
-          "You cannot suspend your own active staff membership.",
-          "CANNOT_SUSPEND_SELF",
-        );
-      }
+        const existing = await this.usersRepo.findByMembershipId(principal.tenantId, membershipId);
+        if (!existing) {
+          throw new NotFoundDomainError(
+            `Staff membership "${membershipId}" not found.`,
+            "MEMBERSHIP_NOT_FOUND",
+          );
+        }
 
-      const isSelfTarget =
-        existing.membershipId === principal.membershipId || existing.userId === principal.actorId;
-      if (isSelfTarget && (patch.isOwner !== undefined || patch.roleAssignments !== undefined)) {
-        throw new ForbiddenDomainError(
-          "You cannot modify your own owner flag or role assignments.",
-          "CANNOT_MODIFY_OWN_PRIVILEGES",
-        );
-      }
+        if (existing.userId === principal.actorId && patch.status === "SUSPENDED") {
+          throw new ValidationDomainError(
+            "You cannot suspend your own active staff membership.",
+            "CANNOT_SUSPEND_SELF",
+          );
+        }
 
-      const existingRoleIds = [...new Set(existing.roleAssignments.map((a) => a.roleId))];
-      const existingRoleRefs =
-        existingRoleIds.length > 0
-          ? await this.usersRepo.validateRolesAndBranches(existingRoleIds, [])
-          : { validRoles: true, validBranches: true, roles: [] };
-      const existingIsOwnerEquivalent =
-        existing.isOwner || existingRoleRefs.roles.some(isOwnerSystemRole);
+        const isSelfTarget =
+          existing.membershipId === principal.membershipId || existing.userId === principal.actorId;
+        if (isSelfTarget && (patch.isOwner !== undefined || patch.roleAssignments !== undefined)) {
+          throw new ForbiddenDomainError(
+            "You cannot modify your own owner flag or role assignments.",
+            "CANNOT_MODIFY_OWN_PRIVILEGES",
+          );
+        }
 
-      if ((existingIsOwnerEquivalent || patch.isOwner === true) && !caller.isOwner) {
-        throw new ForbiddenDomainError(
-          "Only a tenant owner may grant, revoke, or modify an owner membership.",
-          "OWNER_PRIVILEGE_REQUIRED",
-        );
-      }
+        const existingRoleIds = [...new Set(existing.roleAssignments.map((a) => a.roleId))];
+        const existingRoleRefs =
+          existingRoleIds.length > 0
+            ? await this.usersRepo.validateRolesAndBranches(existingRoleIds, [])
+            : { validRoles: true, validBranches: true, roles: [] };
+        const existingIsOwnerEquivalent =
+          existing.isOwner || existingRoleRefs.roles.some(isOwnerSystemRole);
 
-      if (
-        patch.status !== undefined ||
-        patch.roleAssignments !== undefined ||
-        patch.isOwner !== undefined
-      ) {
-        assertNoPrivilegeEscalation(caller, existingIsOwnerEquivalent, existingRoleRefs.roles);
-      }
+        if ((existingIsOwnerEquivalent || patch.isOwner === true) && !caller.isOwner) {
+          throw new ForbiddenDomainError(
+            "Only a tenant owner may grant, revoke, or modify an owner membership.",
+            "OWNER_PRIVILEGE_REQUIRED",
+          );
+        }
 
-      const willRemainActiveOwner =
-        (patch.isOwner ?? existing.isOwner) && (patch.status ?? existing.status) === "ACTIVE";
-      if (existing.isOwner && !willRemainActiveOwner) {
-        const otherActiveOwners = await this.usersRepo.countActiveOwners(
+        if (
+          patch.status !== undefined ||
+          patch.roleAssignments !== undefined ||
+          patch.isOwner !== undefined
+        ) {
+          assertNoPrivilegeEscalation(caller, existingIsOwnerEquivalent, existingRoleRefs.roles);
+        }
+
+        const willRemainActiveOwner =
+          (patch.isOwner ?? existing.isOwner) && (patch.status ?? existing.status) === "ACTIVE";
+        if (existing.isOwner && !willRemainActiveOwner) {
+          const otherActiveOwners = await this.usersRepo.countActiveOwners(
+            principal.tenantId,
+            existing.membershipId,
+          );
+          if (otherActiveOwners === 0) {
+            throw new ValidationDomainError(
+              "Tenant must retain at least one active owner membership.",
+              "LAST_OWNER_REQUIRED",
+            );
+          }
+        }
+
+        if (normalizedAssignments) {
+          const roleIds = [...new Set(normalizedAssignments.map((a) => a.roleId))];
+          const branchIds = [
+            ...new Set(
+              normalizedAssignments
+                .map((a) => a.branchId)
+                .filter((b): b is string => typeof b === "string" && b.length > 0),
+            ),
+          ];
+          const refs = await this.usersRepo.validateRolesAndBranches(roleIds, branchIds);
+          if (!refs.validRoles) {
+            throw new ValidationDomainError(
+              "One or more roleIds do not exist in this tenant.",
+              "INVALID_ROLE",
+            );
+          }
+          if (!refs.validBranches) {
+            throw new ValidationDomainError(
+              "One or more branchIds do not exist in this tenant.",
+              "INVALID_BRANCH",
+            );
+          }
+
+          assertNoPrivilegeEscalation(
+            caller,
+            patch.isOwner ?? existingIsOwnerEquivalent,
+            refs.roles,
+          );
+        }
+
+        const updated = await this.usersRepo.updateMember(
           principal.tenantId,
           existing.membershipId,
+          existing.userId,
+          {
+            isOwner: patch.isOwner,
+            status: patch.status,
+            roleAssignments: normalizedAssignments,
+          },
         );
-        if (otherActiveOwners === 0) {
-          throw new ValidationDomainError(
-            "Tenant must retain at least one active owner membership.",
-            "LAST_OWNER_REQUIRED",
-          );
-        }
-      }
 
-      if (normalizedAssignments) {
-        const roleIds = [...new Set(normalizedAssignments.map((a) => a.roleId))];
-        const branchIds = [
-          ...new Set(
-            normalizedAssignments
-              .map((a) => a.branchId)
-              .filter((b): b is string => typeof b === "string" && b.length > 0),
-          ),
-        ];
-        const refs = await this.usersRepo.validateRolesAndBranches(roleIds, branchIds);
-        if (!refs.validRoles) {
-          throw new ValidationDomainError(
-            "One or more roleIds do not exist in this tenant.",
-            "INVALID_ROLE",
-          );
-        }
-        if (!refs.validBranches) {
-          throw new ValidationDomainError(
-            "One or more branchIds do not exist in this tenant.",
-            "INVALID_BRANCH",
-          );
-        }
+        await this.auditLogsFacade.recordInCurrentTx({
+          tenantId: principal.tenantId,
+          actorId: principal.actorId,
+          actorType: "STAFF",
+          action: "STAFF_MEMBER_UPDATED",
+          entityType: "TENANT_MEMBERSHIP",
+          entityId: updated.membershipId,
+          oldValues: {
+            isOwner: existing.isOwner,
+            status: existing.status,
+            roleAssignments: existing.roleAssignments,
+          },
+          newValues: {
+            isOwner: updated.isOwner,
+            status: updated.status,
+            roleAssignments: updated.roleAssignments,
+          },
+          requestId: principal.requestId,
+        });
 
-        assertNoPrivilegeEscalation(caller, patch.isOwner ?? existingIsOwnerEquivalent, refs.roles);
-      }
-
-      const updated = await this.usersRepo.updateMember(
-        principal.tenantId,
-        existing.membershipId,
-        existing.userId,
-        {
-          isOwner: patch.isOwner,
-          status: patch.status,
-          roleAssignments: normalizedAssignments,
-        },
-      );
-
-      await this.auditLogsFacade.recordInCurrentTx({
-        tenantId: principal.tenantId,
-        actorId: principal.actorId,
-        actorType: "STAFF",
-        action: "STAFF_MEMBER_UPDATED",
-        entityType: "TENANT_MEMBERSHIP",
-        entityId: updated.membershipId,
-        oldValues: {
-          isOwner: existing.isOwner,
-          status: existing.status,
-          roleAssignments: existing.roleAssignments,
-        },
-        newValues: {
-          isOwner: updated.isOwner,
-          status: updated.status,
-          roleAssignments: updated.roleAssignments,
-        },
-        requestId: principal.requestId,
+        return updated;
+      })
+      .then((updated) => {
+        this.sessionVerifier?.invalidateUser(updated.userId);
+        return updated;
       });
-
-      return updated;
-    });
   }
 
   async getMyPreferences(userId: string): Promise<UserPreferencesRecord> {
@@ -714,47 +740,9 @@ export class UsersService {
       );
     }
 
-    if (input.newPassword.length < 10 || input.newPassword.length > 128) {
-      throw new BadRequestDomainError(
-        "New password must be between 10 and 128 characters.",
-        "INVALID_PASSWORD_LENGTH",
-      );
-    }
+    this.passwordHasher.validateStaffPasswordStrength(input.newPassword);
 
-    const credential = await this.usersRepo.findUserSecurityCredential(principal.actorId);
-    if (!credential || !credential.isActive) {
-      throw new UnauthorizedDomainError(
-        "User account is inactive or unavailable.",
-        "INVALID_SESSION",
-      );
-    }
-
-    if (isUserCurrentlyLocked(credential.lockedUntil)) {
-      throw new AccountLockedDomainError(
-        "Account is temporarily locked due to repeated failed password attempts.",
-      );
-    }
-
-    const passwordMatches = await this.passwordHasher.verifySecret(
-      credential.passwordHash,
-      input.currentPassword,
-    );
-    if (!passwordMatches) {
-      const lockedNow = await this.usersRepo.recordFailedPasswordVerification(
-        principal.actorId,
-        STAFF_MAX_FAILED_ATTEMPTS,
-        STAFF_LOCKOUT_MINUTES,
-      );
-      if (lockedNow) {
-        throw new AccountLockedDomainError(
-          "Account has been locked for 15 minutes due to repeated failed attempts.",
-        );
-      }
-      throw new UnauthorizedDomainError(
-        "Current password is incorrect.",
-        "INVALID_CURRENT_PASSWORD",
-      );
-    }
+    await this.verifyCurrentPasswordForSelf(principal.actorId, input.currentPassword);
 
     const newPasswordHash = await this.passwordHasher.hashSecret(input.newPassword);
     const currentRefreshTokenHash = input.currentRefreshToken
@@ -769,6 +757,8 @@ export class UsersService {
       targetTenantId: principal.actorType === "STAFF" ? principal.tenantId : null,
       requestId: principal.requestId,
     });
+
+    this.sessionVerifier?.invalidateUser(principal.actorId);
 
     if (principal.actorType === "STAFF") {
       await this.unitOfWork.runInTenantTransaction(principal, () =>
@@ -789,5 +779,316 @@ export class UsersService {
       success: true,
       revokedOtherSessionsCount,
     };
+  }
+
+  async revokeAllSessions(
+    principal: UserSelfPrincipal,
+  ): Promise<{ readonly success: true; readonly revokedSessionsCount: number }> {
+    const revokedSessionsCount = await this.usersRepo.revokeAllUserSessions({
+      userId: principal.actorId,
+      actorType: principal.actorType,
+      targetTenantId: principal.actorType === "STAFF" ? principal.tenantId : null,
+      requestId: principal.requestId,
+    });
+
+    this.sessionVerifier?.invalidateUser(principal.actorId);
+
+    if (principal.actorType === "STAFF") {
+      await this.unitOfWork.runInTenantTransaction(principal, () =>
+        this.auditLogsFacade.recordInCurrentTx({
+          tenantId: principal.tenantId,
+          actorId: principal.actorId,
+          actorType: "STAFF",
+          action: "USER_SESSIONS_REVOKED",
+          entityType: "USER",
+          entityId: principal.actorId,
+          newValues: { revokedSessionsCount },
+          requestId: principal.requestId,
+        }),
+      );
+    }
+
+    return {
+      success: true,
+      revokedSessionsCount,
+    };
+  }
+
+  async getMyMfaStatus(
+    principal: UserSelfPrincipal,
+  ): Promise<{ readonly enabled: boolean; readonly required: boolean }> {
+    const credential = await this.usersRepo.findUserSecurityCredential(principal.actorId);
+    if (!credential || !credential.isActive) {
+      throw new UnauthorizedDomainError(
+        "User account is inactive or unavailable.",
+        "INVALID_SESSION",
+      );
+    }
+    return {
+      enabled: Boolean(credential.mfaSecretEnc),
+      required: credential.platformRole === "SUPER_ADMIN",
+    };
+  }
+
+  async enrollMyMfa(
+    principal: UserSelfPrincipal,
+    currentPassword: string,
+  ): Promise<{
+    readonly enrollmentToken: string;
+    readonly secret: string;
+    readonly otpauthUrl: string;
+    readonly expiresInSeconds: number;
+  }> {
+    this.assertPasswordSession(principal);
+    if (!this.totpMfa || !this.jwtService) {
+      throw new Error("TotpMfaService and JwtService are required for MFA enrollment.");
+    }
+
+    const credential = await this.verifyCurrentPasswordForSelf(principal.actorId, currentPassword);
+    if (credential.mfaSecretEnc) {
+      throw new ConflictDomainError(
+        "Two-factor authentication is already enabled.",
+        "MFA_ALREADY_ENABLED",
+      );
+    }
+
+    const secret = generateBase32Secret(20);
+    const secretEnc = this.totpMfa.encryptSecret(secret);
+    const enrollmentToken = await this.jwtService.signAsync(
+      {
+        sub: principal.actorId,
+        aud: MFA_ENROLLMENT_AUDIENCE,
+        purpose: "mfa_enroll",
+        secretEnc,
+      } satisfies MfaEnrollmentClaims,
+      {
+        secret: this.resolveJwtSecret(),
+        issuer: "retail-erp-api",
+        expiresIn: `${MFA_ENROLLMENT_TTL_SECONDS}s`,
+      },
+    );
+
+    const accountLabel = encodeURIComponent(credential.email);
+    const issuerLabel = encodeURIComponent(MFA_ISSUER_NAME);
+    const otpauthUrl = `otpauth://totp/${issuerLabel}:${accountLabel}?secret=${secret}&issuer=${issuerLabel}&algorithm=SHA1&digits=6&period=30`;
+
+    return {
+      enrollmentToken,
+      secret,
+      otpauthUrl,
+      expiresInSeconds: MFA_ENROLLMENT_TTL_SECONDS,
+    };
+  }
+
+  async confirmMyMfa(
+    principal: UserSelfPrincipal,
+    input: { readonly enrollmentToken: string; readonly code: string },
+  ): Promise<{ readonly enabled: true }> {
+    this.assertPasswordSession(principal);
+    if (!this.totpMfa || !this.jwtService) {
+      throw new Error("TotpMfaService and JwtService are required for MFA confirmation.");
+    }
+
+    let claims: MfaEnrollmentClaims;
+    try {
+      claims = await this.jwtService.verifyAsync<MfaEnrollmentClaims>(input.enrollmentToken, {
+        secret: this.resolveJwtSecret(),
+        algorithms: ["HS256"],
+        issuer: "retail-erp-api",
+        audience: MFA_ENROLLMENT_AUDIENCE,
+      });
+    } catch {
+      throw new UnauthorizedDomainError(
+        "Invalid or expired MFA enrollment token.",
+        "INVALID_MFA_ENROLLMENT_TOKEN",
+      );
+    }
+
+    if (
+      claims.sub !== principal.actorId ||
+      claims.purpose !== "mfa_enroll" ||
+      typeof claims.secretEnc !== "string"
+    ) {
+      throw new UnauthorizedDomainError(
+        "Invalid or expired MFA enrollment token.",
+        "INVALID_MFA_ENROLLMENT_TOKEN",
+      );
+    }
+
+    const matchedCounter = this.totpMfa.verifyEncryptedTotpWithCounter(
+      claims.secretEnc,
+      input.code,
+    );
+    if (matchedCounter === null) {
+      throw new UnauthorizedDomainError("Invalid TOTP authenticator code.", "INVALID_MFA_CODE");
+    }
+
+    const confirmed = await this.usersRepo.confirmUserMfaEnrollment({
+      userId: principal.actorId,
+      mfaSecretEnc: claims.secretEnc,
+      initialTotpCounter: matchedCounter,
+      actorType: principal.actorType,
+      targetTenantId: principal.actorType === "STAFF" ? principal.tenantId : null,
+      requestId: principal.requestId,
+    });
+    if (!confirmed) {
+      throw new ConflictDomainError(
+        "Two-factor authentication is already enabled or account is inactive.",
+        "MFA_ALREADY_ENABLED",
+      );
+    }
+
+    this.sessionVerifier?.invalidateUser(principal.actorId);
+
+    if (principal.actorType === "STAFF") {
+      await this.unitOfWork.runInTenantTransaction(principal, () =>
+        this.auditLogsFacade.recordInCurrentTx({
+          tenantId: principal.tenantId,
+          actorId: principal.actorId,
+          actorType: "STAFF",
+          action: "USER_MFA_ENABLED",
+          entityType: "USER",
+          entityId: principal.actorId,
+          newValues: { enabled: true },
+          requestId: principal.requestId,
+        }),
+      );
+    }
+
+    return { enabled: true };
+  }
+
+  async disableMyMfa(
+    principal: UserSelfPrincipal,
+    input: { readonly currentPassword: string; readonly code: string },
+  ): Promise<{ readonly enabled: false }> {
+    this.assertPasswordSession(principal);
+    if (!this.totpMfa) {
+      throw new Error("TotpMfaService is required to disable MFA.");
+    }
+
+    const credential = await this.verifyCurrentPasswordForSelf(
+      principal.actorId,
+      input.currentPassword,
+    );
+    if (credential.platformRole === "SUPER_ADMIN") {
+      throw new ForbiddenDomainError(
+        "Platform Super-Admin TOTP MFA cannot be disabled.",
+        "MFA_REQUIRED_FOR_PLATFORM",
+      );
+    }
+    if (!credential.mfaSecretEnc) {
+      throw new BadRequestDomainError(
+        "Two-factor authentication is not enabled.",
+        "MFA_NOT_ENABLED",
+      );
+    }
+
+    const matchedCounter = this.totpMfa.verifyEncryptedTotpWithCounter(
+      credential.mfaSecretEnc,
+      input.code,
+    );
+    if (matchedCounter === null) {
+      const lockedNow = await this.usersRepo.recordFailedPasswordVerification(
+        principal.actorId,
+        STAFF_MAX_FAILED_ATTEMPTS,
+        STAFF_LOCKOUT_MINUTES,
+      );
+      if (lockedNow) {
+        throw new AccountLockedDomainError(
+          "Account has been locked for 15 minutes due to repeated failed attempts.",
+        );
+      }
+      throw new UnauthorizedDomainError("Invalid TOTP authenticator code.", "INVALID_MFA_CODE");
+    }
+
+    const disabled = await this.usersRepo.disableUserMfa({
+      userId: principal.actorId,
+      totpCounter: matchedCounter,
+      actorType: principal.actorType,
+      targetTenantId: principal.actorType === "STAFF" ? principal.tenantId : null,
+      requestId: principal.requestId,
+    });
+    if (!disabled) {
+      throw new UnauthorizedDomainError("Invalid TOTP authenticator code.", "INVALID_MFA_CODE");
+    }
+
+    this.sessionVerifier?.invalidateUser(principal.actorId);
+
+    if (principal.actorType === "STAFF") {
+      await this.unitOfWork.runInTenantTransaction(principal, () =>
+        this.auditLogsFacade.recordInCurrentTx({
+          tenantId: principal.tenantId,
+          actorId: principal.actorId,
+          actorType: "STAFF",
+          action: "USER_MFA_DISABLED",
+          entityType: "USER",
+          entityId: principal.actorId,
+          newValues: { enabled: false },
+          requestId: principal.requestId,
+        }),
+      );
+    }
+
+    return { enabled: false };
+  }
+
+  private assertPasswordSession(principal: UserSelfPrincipal): void {
+    if (principal.actorType === "STAFF" && principal.sessionKind === "POS_PIN") {
+      throw new ForbiddenDomainError(
+        "Two-factor authentication management requires a password-authenticated session.",
+        "PASSWORD_SESSION_REQUIRED",
+      );
+    }
+  }
+
+  private async verifyCurrentPasswordForSelf(
+    userId: string,
+    currentPassword: string,
+  ): Promise<UserSecurityCredentialRecord> {
+    const credential = await this.usersRepo.findUserSecurityCredential(userId);
+    if (!credential || !credential.isActive) {
+      throw new UnauthorizedDomainError(
+        "User account is inactive or unavailable.",
+        "INVALID_SESSION",
+      );
+    }
+
+    if (isUserCurrentlyLocked(credential.lockedUntil)) {
+      throw new AccountLockedDomainError(
+        "Account is temporarily locked due to repeated failed password attempts.",
+      );
+    }
+
+    const passwordMatches = await this.passwordHasher.verifySecret(
+      credential.passwordHash,
+      currentPassword,
+    );
+    if (!passwordMatches) {
+      const lockedNow = await this.usersRepo.recordFailedPasswordVerification(
+        userId,
+        STAFF_MAX_FAILED_ATTEMPTS,
+        STAFF_LOCKOUT_MINUTES,
+      );
+      if (lockedNow) {
+        throw new AccountLockedDomainError(
+          "Account has been locked for 15 minutes due to repeated failed attempts.",
+        );
+      }
+      throw new UnauthorizedDomainError(
+        "Current password is incorrect.",
+        "INVALID_CURRENT_PASSWORD",
+      );
+    }
+
+    return credential;
+  }
+
+  private resolveJwtSecret(): string {
+    const secret = this.configService?.get<string>("JWT_ACCESS_SECRET")?.trim();
+    if (!secret) {
+      throw new Error("JWT_ACCESS_SECRET must be configured.");
+    }
+    return secret;
   }
 }

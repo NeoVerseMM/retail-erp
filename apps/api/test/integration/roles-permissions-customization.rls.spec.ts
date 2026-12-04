@@ -8,6 +8,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import { configureApp } from "../../src/app.setup.js";
+import { PlatformPrismaService } from "../../src/common/infrastructure/database/platform-prisma.service.js";
 import { generateTotpCode } from "../../src/common/infrastructure/security/totp-mfa.service.js";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
@@ -67,6 +68,11 @@ describe("Staff & Role Permissions Customization RLS Integration", () => {
     await app.init();
 
     pgPool = new Pool({ connectionString: RUNTIME_DB_URL });
+
+    await app.get(PlatformPrismaService).user.updateMany({
+      where: { email: "superadmin@retail-erp.local" },
+      data: { lastTotpCounter: null },
+    });
 
     const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
     const platformLogin = await request(app.getHttpServer())

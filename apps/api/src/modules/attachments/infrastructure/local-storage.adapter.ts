@@ -6,6 +6,7 @@ import {
   ForbiddenDomainError,
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
+import { isStrictEnv } from "../../../common/infrastructure/config/env.validation.js";
 import type {
   PresignedUploadResult,
   SignedDownloadResult,
@@ -32,8 +33,8 @@ export class LocalStorageAdapter implements StoragePort {
 
   constructor(env: Record<string, string | undefined>) {
     const nodeEnv = env["NODE_ENV"] ?? "development";
-    if (nodeEnv === "production" || nodeEnv === "staging") {
-      throw new Error("LocalStorageAdapter is strictly forbidden in staging and production.");
+    if (isStrictEnv(nodeEnv)) {
+      throw new Error(`LocalStorageAdapter is strictly forbidden in ${nodeEnv}.`);
     }
 
     const configuredDir = (env["LOCAL_STORAGE_DIR"] ?? ".storage").trim();

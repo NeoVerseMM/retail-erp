@@ -4,6 +4,7 @@ import { NestFactory } from "@nestjs/core";
 import { SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module.js";
 import { buildOpenApiDocument, configureApp } from "./app.setup.js";
+import { isStrictEnv } from "./common/infrastructure/config/env.validation.js";
 
 async function bootstrap(): Promise<void> {
   const logger = new Logger("Bootstrap");
@@ -12,7 +13,7 @@ async function bootstrap(): Promise<void> {
 
   configureApp(app);
 
-  if (process.env["NODE_ENV"] !== "production") {
+  if (!isStrictEnv(process.env["NODE_ENV"])) {
     const document = buildOpenApiDocument(app);
     SwaggerModule.setup("api/docs", app, document);
   }

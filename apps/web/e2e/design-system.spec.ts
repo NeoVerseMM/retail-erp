@@ -102,7 +102,7 @@ async function assertOperationalSurfacesOpaque(page: Page): Promise<void> {
   expect(blurredDataCount).toBe(0);
 }
 
-test("Liquid Mist v3.0 Design System Explorer, Accessibility Fallbacks, Material Audit & Scoped Blur Budget", async ({
+test("Liquid Mist v3.3.0 Design System Explorer, Typography, Responsive Tiers, Accessibility Fallbacks, Material Audit & Scoped Blur Budget", async ({
   page,
   request: apiRequest,
 }) => {
@@ -114,9 +114,20 @@ test("Liquid Mist v3.0 Design System Explorer, Accessibility Fallbacks, Material
 
   await page.goto("/admin/design-system");
   await expect(page.getByTestId("design-system-page")).toBeVisible();
-  await expect(page.getByText("v3.1.0 · WCAG AA")).toBeVisible();
+  await expect(page.getByText("v3.3.0 · WCAG AA")).toBeVisible();
 
   await expect(page.locator('[data-testid^="foundation-swatch-"]')).toHaveCount(5);
+
+  // Verify v3.3 Typography Showcase (all 15 semantic roles, EN/MY comparison, tabular decimal alignment), 5-tier breakpoints, and accessibility specimens
+  await expect(page.locator('[data-testid^="ds-type-role-"]')).toHaveCount(15);
+  await expect(page.getByTestId("ds-typography-en-my-comparison")).toBeVisible();
+  await expect(page.getByTestId("ds-typography-tabular-specimen")).toBeVisible();
+  await expect(page.locator('[data-testid^="ds-breakpoint-tier-"]')).toHaveCount(5);
+  await expect(page.getByTestId("ds-responsive-live-grid")).toBeVisible();
+  await expect(page.getByTestId("ds-accessibility-specimens")).toBeVisible();
+  await expect(page.getByTestId("ds-a11y-focus-ring")).toBeVisible();
+  await expect(page.getByTestId("ds-a11y-touch-targets")).toBeVisible();
+  await expect(page.getByTestId("ds-a11y-myanmar-clearance")).toBeVisible();
 
   const showcase = page.getByTestId("ds-materials-showcase");
   await expect(showcase).toBeVisible();
@@ -143,9 +154,14 @@ test("Liquid Mist v3.0 Design System Explorer, Accessibility Fallbacks, Material
   expect(await countVisibleBlurLayers(page)).toBeLessThanOrEqual(2);
   await page.getByTestId("ds-mist-tier-chrome").click();
 
-  // Verify zero FAIL badges across both Light & Dark opaque + material composited contrast audits
+  // Verify global Light/Dark preview toggle switches stage theme and zero FAIL badges appear across contrast audits
   for (const modeButtonTestId of ["ds-scheme-light", "ds-scheme-dark"] as const) {
+    const expectedTheme = modeButtonTestId === "ds-scheme-dark" ? "dark" : "light";
     await page.getByTestId(modeButtonTestId).click();
+    await expect(page.getByTestId("ds-panel-foundations")).toHaveAttribute(
+      "data-theme-preview",
+      expectedTheme,
+    );
     const opaquePills = page.locator('[data-testid^="contrast-pill-"]');
     const materialPills = page.locator('[data-testid^="material-contrast-pill-"]');
     expect(await opaquePills.count()).toBeGreaterThanOrEqual(12);
@@ -155,9 +171,97 @@ test("Liquid Mist v3.0 Design System Explorer, Accessibility Fallbacks, Material
   }
   await page.getByTestId("ds-scheme-light").click();
 
-  // Switch to Live Components tab and verify shared primitives & overlays
+  // Probe 2 regression guard: global theme round-trip must clear any prior manual Stage Theme Preview override
+  async function setGlobalThemeViaHeaderMenu(mode: "LIGHT" | "DARK"): Promise<void> {
+    await page.getByTestId("header-user-menu-trigger").click();
+    const popover = page.getByTestId("header-user-menu-popover");
+    await expect(popover).toBeVisible();
+    await page.getByTestId(`theme-option-${mode}`).click();
+    await expect(page.getByTestId(`theme-option-${mode}`)).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+    await expect(popover).toBeHidden();
+  }
+
+  // Forward round-trip: LIGHT -> manual ds-scheme-dark -> global DARK -> global LIGHT
+  await page.getByTestId("ds-scheme-dark").click();
+  await expect(page.getByTestId("ds-panel-foundations")).toHaveAttribute(
+    "data-theme-preview",
+    "dark",
+  );
+  await setGlobalThemeViaHeaderMenu("DARK");
+  await expect(page.getByTestId("ds-panel-foundations")).toHaveAttribute(
+    "data-theme-preview",
+    "dark",
+  );
+  await setGlobalThemeViaHeaderMenu("LIGHT");
+  await expect(page.getByTestId("ds-panel-foundations")).toHaveAttribute(
+    "data-theme-preview",
+    "light",
+  );
+  await expect(page.getByTestId("ds-scheme-light")).toHaveAttribute("aria-pressed", "true");
+
+  // Symmetric reverse: DARK -> manual ds-scheme-light -> global LIGHT -> global DARK -> restore LIGHT
+  await setGlobalThemeViaHeaderMenu("DARK");
+  await page.getByTestId("ds-scheme-light").click();
+  await expect(page.getByTestId("ds-panel-foundations")).toHaveAttribute(
+    "data-theme-preview",
+    "light",
+  );
+  await setGlobalThemeViaHeaderMenu("LIGHT");
+  await expect(page.getByTestId("ds-panel-foundations")).toHaveAttribute(
+    "data-theme-preview",
+    "light",
+  );
+  await setGlobalThemeViaHeaderMenu("DARK");
+  await expect(page.getByTestId("ds-panel-foundations")).toHaveAttribute(
+    "data-theme-preview",
+    "dark",
+  );
+  await expect(page.getByTestId("ds-scheme-dark")).toHaveAttribute("aria-pressed", "true");
+  await setGlobalThemeViaHeaderMenu("LIGHT");
+
+  // Switch to Live Components tab and verify shared primitives, v3.3 states & overlays
   await page.getByTestId("ds-tab-components").click();
   await expect(page.getByTestId("ds-panel-components")).toBeVisible();
+  await expect(page.getByTestId("ds-panel-components")).toHaveAttribute(
+    "data-theme-preview",
+    "light",
+  );
+  await page.getByTestId("ds-scheme-dark").click();
+  await expect(page.getByTestId("ds-panel-components")).toHaveAttribute(
+    "data-theme-preview",
+    "dark",
+  );
+  await page.getByTestId("ds-scheme-light").click();
+
+  // SegmentedControl, Tabs, FilterChips, MetricStrip, ResponsiveTableWrapper, TableSkeleton, Input error state
+  await page.getByTestId("ds-live-seg-90d").click();
+  await expect(page.getByTestId("ds-live-seg-90d")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("ds-live-metric-revenue")).toContainText("90d");
+
+  await page.getByTestId("ds-live-tab-ledger").click();
+  await expect(page.getByTestId("ds-live-tab-ledger")).toHaveAttribute("aria-selected", "true");
+
+  await page.getByTestId("ds-live-chip-credit-hold").click();
+  await expect(page.getByTestId("ds-live-chip-credit-hold")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await page.getByTestId("ds-live-table-mode-scroll").click();
+  await expect(page.locator('[data-table-mode="scroll"]').first()).toBeVisible();
+  await page.getByTestId("ds-live-table-mode-stack").click();
+  await expect(page.locator('[data-table-mode="stack"]').first()).toBeVisible();
+
+  await page.getByTestId("ds-live-skeleton-toggle").click();
+  await expect(page.locator(".erp-table-skeleton").first()).toBeVisible();
+  await page.getByTestId("ds-live-skeleton-toggle").click();
+
+  await page.getByTestId("ds-preview-input-error-toggle").click();
+  await expect(page.getByTestId("ds-preview-sku")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText(/SKU must match registered catalog pattern/)).toBeVisible();
+  await page.getByTestId("ds-preview-input-error-toggle").click();
+  await expect(page.getByTestId("ds-preview-sku")).not.toHaveAttribute("aria-invalid", "true");
 
   const branchSelect = page.getByTestId("ds-preview-branch");
   await branchSelect.selectOption("MDY-01");
@@ -315,14 +419,36 @@ test("Liquid Mist v3.0 Design System Explorer, Accessibility Fallbacks, Material
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("ds-preview-modal")).toBeHidden();
 
-  // Zero horizontal overflow at 1440x900 and 390x844 across Foundations & Rounded Geometry tabs
-  for (const tabTestId of ["ds-tab-geometry", "ds-tab-foundations"] as const) {
-    await page.getByTestId(tabTestId).click();
-    for (const vp of [
-      { width: 1440, height: 900 },
-      { width: 390, height: 844 },
-    ]) {
-      await page.setViewportSize(vp);
+  // Zero tab clipping & zero horizontal overflow at 1440x900, 768x1024, and 390x844 across all 5 tabs
+  for (const vp of [
+    { width: 1440, height: 900 },
+    { width: 768, height: 1024 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(vp);
+    await expect(page.getByText("v3.3.0 · WCAG AA")).toBeVisible();
+
+    const tabOverflow = await page.getByTestId("design-system-tablist").evaluate((tablist) => {
+      const tabs = Array.from(tablist.querySelectorAll<HTMLElement>('[role="tab"]'));
+      return tabs.some((tab) => {
+        const rect = tab.getBoundingClientRect();
+        return (
+          rect.left < 0 ||
+          rect.right > window.innerWidth + 1 ||
+          tab.scrollWidth > tab.clientWidth + 1
+        );
+      });
+    });
+    expect(tabOverflow, `Tablist clipping at ${vp.width}x${vp.height}`).toBe(false);
+
+    for (const tabTestId of [
+      "ds-tab-foundations",
+      "ds-tab-geometry",
+      "ds-tab-components",
+      "ds-tab-patterns",
+      "ds-tab-governance",
+    ] as const) {
+      await page.getByTestId(tabTestId).click();
       const hasOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
       );

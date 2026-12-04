@@ -56,11 +56,11 @@ export function PosCartSheet({
           <div className="flex min-w-0 items-center gap-2">
             <h2
               id={headingId}
-              className="truncate text-[13.5px] font-semibold text-[var(--text-primary)] sm:text-sm"
+              className="erp-type-subsection-title truncate text-[var(--text-primary)]"
             >
               {title}
             </h2>
-            <span className="erp-surface-subtle shrink-0 rounded-[var(--radius-pill)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-interactive)] tabular-nums">
+            <span className="erp-surface-subtle erp-type-label shrink-0 rounded-[var(--radius-pill)] px-2 py-0.5 text-[var(--accent-interactive)] tabular-nums">
               {itemCountLabel}
             </span>
           </div>
@@ -71,7 +71,7 @@ export function PosCartSheet({
             autoFocus
             data-testid="pos-cart-sheet-close"
             onClick={requestClose}
-            className="h-8 shrink-0 gap-1 px-2.5 text-xs font-semibold"
+            className="min-h-[max(2rem,var(--target-size))] shrink-0 gap-1 px-2.5"
           >
             <ChevronLeft className="size-4 sm:hidden" aria-hidden="true" />
             <span>{closeLabel}</span>

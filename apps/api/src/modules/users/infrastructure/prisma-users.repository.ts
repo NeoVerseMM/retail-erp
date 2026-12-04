@@ -958,7 +958,10 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
         where: { id: userId },
         select: {
           id: true,
+          email: true,
           passwordHash: true,
+          mfaSecretEnc: true,
+          platformRole: true,
           isActive: true,
           failedLoginAttempts: true,
           lockedUntil: true,
@@ -994,6 +997,7 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
         where: { id: input.userId },
         data: {
           passwordHash: input.newPasswordHash,
+          tokenVersion: { increment: 1 },
           failedLoginAttempts: 0,
           lockedUntil: null,
         },
@@ -1036,6 +1040,131 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
       });
 
       return revoked.count;
+    });
+  }
+
+  async revokeAllUserSessions(input: {
+    readonly userId: string;
+    readonly actorType?: "STAFF" | "PLATFORM";
+    readonly targetTenantId?: string | null;
+    readonly requestId?: string;
+  }): Promise<number> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const tx = this.unitOfWork.getActivePlatformTransaction();
+      const now = new Date();
+
+      await tx.user.update({
+        where: { id: input.userId },
+        data: { tokenVersion: { increment: 1 } },
+      });
+
+      const revoked = await tx.authRefreshToken.updateMany({
+        where: { userId: input.userId, revokedAt: null },
+        data: { revokedAt: now },
+      });
+
+      await tx.platformAuditLog.create({
+        data: {
+          id: uuidv7(),
+          actorUserId: input.userId,
+          targetTenantId: input.targetTenantId ?? null,
+          action: "USER_SESSIONS_REVOKED",
+          metadata: (sanitizeAuditObject({
+            actorType: input.actorType ?? "STAFF",
+            revokedSessionsCount: revoked.count,
+          }) ?? {}) as PlatformPrisma.InputJsonValue,
+          requestId: (input.requestId ?? "system").slice(0, 64),
+        },
+      });
+
+      return revoked.count;
+    });
+  }
+
+  async confirmUserMfaEnrollment(input: {
+    readonly userId: string;
+    readonly mfaSecretEnc: string;
+    readonly initialTotpCounter: number;
+    readonly actorType?: "STAFF" | "PLATFORM";
+    readonly targetTenantId?: string | null;
+    readonly requestId?: string;
+  }): Promise<boolean> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const tx = this.unitOfWork.getActivePlatformTransaction();
+      const updated = await tx.user.updateMany({
+        where: {
+          id: input.userId,
+          mfaSecretEnc: null,
+          isActive: true,
+        },
+        data: {
+          mfaSecretEnc: input.mfaSecretEnc,
+          lastTotpCounter: BigInt(input.initialTotpCounter),
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+        },
+      });
+      if (updated.count !== 1) {
+        return false;
+      }
+
+      await tx.platformAuditLog.create({
+        data: {
+          id: uuidv7(),
+          actorUserId: input.userId,
+          targetTenantId: input.targetTenantId ?? null,
+          action: "USER_MFA_ENABLED",
+          metadata: (sanitizeAuditObject({
+            actorType: input.actorType ?? "STAFF",
+          }) ?? {}) as PlatformPrisma.InputJsonValue,
+          requestId: (input.requestId ?? "system").slice(0, 64),
+        },
+      });
+
+      return true;
+    });
+  }
+
+  async disableUserMfa(input: {
+    readonly userId: string;
+    readonly totpCounter: number;
+    readonly actorType?: "STAFF" | "PLATFORM";
+    readonly targetTenantId?: string | null;
+    readonly requestId?: string;
+  }): Promise<boolean> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const tx = this.unitOfWork.getActivePlatformTransaction();
+      const updated = await tx.user.updateMany({
+        where: {
+          id: input.userId,
+          mfaSecretEnc: { not: null },
+          OR: [{ lastTotpCounter: null }, { lastTotpCounter: { lt: BigInt(input.totpCounter) } }],
+        },
+        data: {
+          mfaSecretEnc: null,
+          lastTotpCounter: BigInt(input.totpCounter),
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+        },
+      });
+      if (updated.count !== 1) {
+        return false;
+      }
+
+      await tx.platformAuditLog.create({
+        data: {
+          id: uuidv7(),
+          actorUserId: input.userId,
+          targetTenantId: input.targetTenantId ?? null,
+          action: "USER_MFA_DISABLED",
+          metadata: (sanitizeAuditObject({
+            actorType: input.actorType ?? "STAFF",
+          }) ?? {}) as PlatformPrisma.InputJsonValue,
+          requestId: (input.requestId ?? "system").slice(0, 64),
+        },
+      });
+
+      return true;
     });
   }
 }

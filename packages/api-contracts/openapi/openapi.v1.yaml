@@ -639,6 +639,20 @@ paths:
       summary: POS counter quick staff switch / PIN login bound to a registered terminal
       tags:
         - Authentication & Sessions
+  /api/v1/auth/staff/terminal-unbind:
+    post:
+      operationId: AuthController_terminalUnbind_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TerminalUnbindResponseDto"
+      summary: Clear bound POS terminal HttpOnly device cookie
+      tags:
+        - Authentication & Sessions
   /api/v1/auth/staff/memberships:
     get:
       operationId: AuthController_listMemberships_v1
@@ -712,7 +726,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorEnvelope"
-      summary: Rotate refresh token using browser HttpOnly cookie or mobile JSON token
+      summary: Rotate refresh token using browser HttpOnly cookie or Customer Portal
+        JSON token
       tags:
         - Authentication & Sessions
   /api/v1/auth/logout:
@@ -1868,6 +1883,173 @@ paths:
         - bearer: []
       summary: Change current user's password and revoke all other active refresh
         token families
+      tags:
+        - User Profile
+  /api/v1/users/me/revoke-all-sessions:
+    post:
+      operationId: UserProfileController_revokeAllSessions_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevokeAllSessionsResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Revoke all active refresh sessions and immediately invalidate access
+        tokens
+      tags:
+        - User Profile
+  /api/v1/users/me/mfa:
+    get:
+      operationId: UserProfileController_getMfaStatus_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserMfaStatusResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get TOTP two-factor authentication status for current user
+      tags:
+        - User Profile
+  /api/v1/users/me/mfa/enroll:
+    post:
+      operationId: UserProfileController_enrollMfa_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnrollMfaDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrollMfaResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Start TOTP MFA enrollment (requires password verification and password
+        session)
+      tags:
+        - User Profile
+  /api/v1/users/me/mfa/confirm:
+    post:
+      operationId: UserProfileController_confirmMfa_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmMfaDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MfaToggleResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Verify initial 6-digit TOTP code and enable MFA for the authenticated
+        user
+      tags:
+        - User Profile
+  /api/v1/users/me/mfa/disable:
+    post:
+      operationId: UserProfileController_disableMfa_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DisableMfaDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MfaToggleResponseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Disable optional staff TOTP MFA using current password and live TOTP code
       tags:
         - User Profile
   /api/v1/users/me/pos-pin:
@@ -9324,7 +9506,8 @@ components:
           type: string
           pattern: ^\d{6}$
           example: "123456"
-          description: Mandatory 6-digit TOTP authenticator code when surface is 'platform'
+          description: 6-digit TOTP authenticator code (mandatory when surface is
+            'platform', or for Staff accounts with MFA enabled)
       required:
         - email
         - password
@@ -9571,8 +9754,7 @@ components:
           type: string
         refreshToken:
           type: string
-          description: "Returned only for Customer Portal clients or native mobile Staff
-            clients (`x-client-platform: mobile` without browser Origin)"
+          description: Returned only for Customer Portal clients
         expiresInSeconds:
           type: number
           example: 900
@@ -9663,10 +9845,11 @@ components:
           type: string
           minLength: 16
           maxLength: 512
+          description: Optional when the bound HttpOnly terminal device cookie is already
+            present on the browser.
       required:
         - domainCode
         - terminalId
-        - deviceToken
     PinRosterMemberDto:
       type: object
       properties:
@@ -9697,21 +9880,30 @@ components:
           type: string
           minLength: 16
           maxLength: 512
+          description: Optional when the bound HttpOnly terminal device cookie is already
+            present on the browser.
         membershipId:
           type: string
           format: uuid
         pin:
           type: string
-          pattern: ^\d{4,8}$
-          minLength: 4
+          pattern: ^\d{6,8}$
+          minLength: 6
           maxLength: 8
-          example: "4829"
+          example: "482910"
       required:
         - domainCode
         - terminalId
-        - deviceToken
         - membershipId
         - pin
+    TerminalUnbindResponseDto:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+      required:
+        - success
     PortalLoginDto:
       type: object
       properties:
@@ -10694,10 +10886,10 @@ components:
           format: uuid
         approverPin:
           type: string
-          pattern: ^\d{4,8}$
-          minLength: 4
+          pattern: ^\d{6,8}$
+          minLength: 6
           maxLength: 8
-          example: "4829"
+          example: "482910"
         reason:
           type: string
           minLength: 3
@@ -11753,6 +11945,93 @@ components:
       required:
         - success
         - revokedOtherSessionsCount
+    RevokeAllSessionsResponseDto:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        revokedSessionsCount:
+          type: number
+          example: 2
+      required:
+        - success
+        - revokedSessionsCount
+    UserMfaStatusResponseDto:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          example: false
+        required:
+          type: boolean
+          example: false
+      required:
+        - enabled
+        - required
+    EnrollMfaDto:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required:
+        - currentPassword
+    EnrollMfaResponseDto:
+      type: object
+      properties:
+        enrollmentToken:
+          type: string
+        secret:
+          type: string
+          example: JBSWY3DPEHPK3PXP
+        otpauthUrl:
+          type: string
+        expiresInSeconds:
+          type: number
+          example: 600
+      required:
+        - enrollmentToken
+        - secret
+        - otpauthUrl
+        - expiresInSeconds
+    ConfirmMfaDto:
+      type: object
+      properties:
+        enrollmentToken:
+          type: string
+          minLength: 20
+          maxLength: 2048
+        code:
+          type: string
+          pattern: ^\d{6}$
+          example: "123456"
+      required:
+        - enrollmentToken
+        - code
+    MfaToggleResponseDto:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          example: true
+      required:
+        - enabled
+    DisableMfaDto:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 128
+        code:
+          type: string
+          pattern: ^\d{6}$
+          example: "123456"
+      required:
+        - currentPassword
+        - code
     SetMyPosPinDto:
       type: object
       properties:
@@ -11762,10 +12041,10 @@ components:
           maxLength: 128
         pin:
           type: string
-          pattern: ^\d{4,8}$
-          minLength: 4
+          pattern: ^\d{6,8}$
+          minLength: 6
           maxLength: 8
-          example: "4829"
+          example: "482910"
       required:
         - currentPassword
         - pin
@@ -12010,10 +12289,10 @@ components:
       properties:
         pin:
           type: string
-          pattern: ^\d{4,8}$
-          minLength: 4
+          pattern: ^\d{6,8}$
+          minLength: 6
           maxLength: 8
-          example: "4829"
+          example: "482910"
       required:
         - pin
     AcceptStaffInvitationDto:
@@ -19081,8 +19360,10 @@ components:
           format: uuid
         approverPin:
           type: string
-          pattern: ^\d{4,8}$
-          example: "2580"
+          pattern: ^\d{6,8}$
+          minLength: 6
+          maxLength: 8
+          example: "258014"
       required:
         - branchId
         - customerId

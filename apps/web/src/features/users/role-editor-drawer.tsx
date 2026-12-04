@@ -285,7 +285,10 @@ function RoleEditorForm({
             }}
           />
           {fieldErrors.name ? (
-            <p id="role-editor-name-error" className="text-xs text-[var(--status-danger-fg)]">
+            <p
+              id="role-editor-name-error"
+              className="erp-type-helper-text text-[var(--status-danger-fg)]"
+            >
               {fieldErrors.name}
             </p>
           ) : null}
@@ -321,11 +324,14 @@ function RoleEditorForm({
             }}
           />
           {fieldErrors.maxDiscountPercent ? (
-            <p id="role-editor-discount-error" className="text-xs text-[var(--status-danger-fg)]">
+            <p
+              id="role-editor-discount-error"
+              className="erp-type-helper-text text-[var(--status-danger-fg)]"
+            >
               {fieldErrors.maxDiscountPercent}
             </p>
           ) : (
-            <p id="role-editor-discount-hint" className="text-xs text-[var(--text-muted)]">
+            <p id="role-editor-discount-hint" className="erp-type-helper-text">
               {t("staffPermissions.maxDiscountHint")}
             </p>
           )}
@@ -354,7 +360,7 @@ function RoleEditorForm({
           {fieldErrors.description ? (
             <p
               id="role-editor-description-error"
-              className="text-xs text-[var(--status-danger-fg)]"
+              className="erp-type-helper-text text-[var(--status-danger-fg)]"
             >
               {fieldErrors.description}
             </p>
@@ -365,7 +371,7 @@ function RoleEditorForm({
       <section className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
         <div className="space-y-2.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+            <p className="erp-type-subsection-title tabular-nums">
               {selectedSet.size} / {permissions.length}{" "}
               {t("staffPermissions.permissionsSelectedSummary")}
             </p>
@@ -408,9 +414,9 @@ function RoleEditorForm({
         </div>
 
         {permissionsLoading ? (
-          <p className="py-4 text-sm text-[var(--text-muted)]">{t("actions.loading")}</p>
+          <p className="erp-type-body py-4 text-[var(--text-muted)]">{t("actions.loading")}</p>
         ) : groupedDomains.length === 0 ? (
-          <p className="erp-surface-subtle rounded-[var(--radius-md)] p-4 text-center text-sm text-[var(--text-muted)]">
+          <p className="erp-surface-subtle erp-type-body rounded-[var(--radius-md)] p-4 text-center text-[var(--text-muted)]">
             {t("staffPermissions.noMatchingPermissions")}
           </p>
         ) : (
@@ -429,9 +435,7 @@ function RoleEditorForm({
                   data-testid={`perm-group-${group.key}`}
                   className="erp-surface-subtle rounded-[var(--radius-md)] p-2.5"
                 >
-                  <legend className="px-1 text-xs font-semibold text-[var(--text-secondary)]">
-                    {groupLabel}
-                  </legend>
+                  <legend className="erp-type-label px-1">{groupLabel}</legend>
 
                   <div className="mb-2 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
                     <div className="flex items-center gap-2.5">
@@ -448,12 +452,12 @@ function RoleEditorForm({
                       />
                       <label
                         htmlFor={groupToggleId}
-                        className="inline-flex min-h-[44px] cursor-pointer items-center text-xs font-medium text-[var(--text-secondary)]"
+                        className="erp-type-label inline-flex min-h-[44px] cursor-pointer items-center"
                       >
                         {t("staffPermissions.groupSelectAllPrefix")} {groupLabel}
                       </label>
                     </div>
-                    <span className="text-xs font-medium text-[var(--text-muted)] tabular-nums">
+                    <span className="erp-type-caption font-medium">
                       {selectedInGroup} / {groupCodes.length}
                     </span>
                   </div>
@@ -477,14 +481,10 @@ function RoleEditorForm({
                           />
                           <label
                             htmlFor={inputId}
-                            className="flex min-h-[44px] flex-1 cursor-pointer flex-col justify-center py-1 text-xs"
+                            className="erp-type-body flex min-h-[44px] flex-1 cursor-pointer flex-col justify-center py-1"
                           >
-                            <span className="font-medium text-[var(--text-primary)]">
-                              {perm.description}
-                            </span>
-                            <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                              {perm.code}
-                            </span>
+                            <span className="erp-type-body-strong">{perm.description}</span>
+                            <span className="erp-type-caption font-mono">{perm.code}</span>
                           </label>
                         </div>
                       );

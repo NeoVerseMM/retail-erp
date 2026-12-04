@@ -140,44 +140,42 @@ export function SupplierStatementDrawer({
           </Alert>
         ) : stmt ? (
           <div className="space-y-4 print:text-black">
-            <div className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-5">
-              <div>
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+            <div className="erp-surface-subtle grid grid-cols-2 gap-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-5">
+              <div className="min-w-0">
+                <p className="erp-type-label text-[var(--text-muted)]">
                   {t("purchases.openingApLabel")}
                 </p>
-                <p className="font-mono text-xs font-semibold tabular-nums">
+                <p className="erp-type-body-strong">
                   {formatMoneyDisplay(stmt.openingBalance, currencyScale, currency)}
                 </p>
               </div>
-              <div>
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+              <div className="min-w-0">
+                <p className="erp-type-label text-[var(--text-muted)]">
                   {t("purchases.billedDebitsLabel")}
                 </p>
-                <p className="font-mono text-xs font-semibold tabular-nums">
+                <p className="erp-type-body-strong">
                   {formatMoneyDisplay(stmt.totalDebits, currencyScale, currency)}
                 </p>
               </div>
-              <div>
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {t("table.paidCredited")}
-                </p>
-                <p className="font-mono text-xs font-semibold tabular-nums">
+              <div className="min-w-0">
+                <p className="erp-type-label text-[var(--text-muted)]">{t("table.paidCredited")}</p>
+                <p className="erp-type-body-strong">
                   {formatMoneyDisplay(stmt.totalCredits, currencyScale, currency)}
                 </p>
               </div>
-              <div>
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+              <div className="min-w-0">
+                <p className="erp-type-label text-[var(--text-muted)]">
                   {t("common.periodClosing")}
                 </p>
-                <p className="font-mono text-xs font-semibold tabular-nums">
+                <p className="erp-type-body-strong">
                   {formatMoneyDisplay(stmt.closingBalance, currencyScale, currency)}
                 </p>
               </div>
-              <div>
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+              <div className="col-span-2 min-w-0 sm:col-span-1">
+                <p className="erp-type-label text-[var(--text-muted)]">
                   {t("purchases.liveOpenApLabel")}
                 </p>
-                <p className="font-mono text-sm font-bold text-[var(--accent-interactive)] tabular-nums">
+                <p className="erp-type-financial-amount text-[var(--accent-interactive)]">
                   {formatMoneyDisplay(stmt.currentApBalance, currencyScale, currency)}
                 </p>
               </div>
@@ -186,79 +184,84 @@ export function SupplierStatementDrawer({
             {stmt.entries.length === 0 ? (
               <EmptyState title={t("purchases.noMovementsEmptyTitle")} />
             ) : (
-              <ResponsiveTableWrapper headingId="sup-stmt-table" mode="scroll" flush>
-                <table className="responsive-table" aria-labelledby="sup-stmt-table">
-                  <thead>
-                    <tr>
-                      <th>{t("table.date")}</th>
-                      <th>{t("table.type")}</th>
-                      <th>{t("table.documentNumber")}</th>
-                      <th>{t("table.description")}</th>
-                      <th className="text-end">{t("purchases.colBilled")}</th>
-                      <th className="text-end">{t("purchases.colSettled")}</th>
-                      <th className="text-end">{t("table.balance")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {stmt.entries.map((entry, idx) => (
-                      <tr key={`${entry.documentId}-${entry.entryType}-${idx}`}>
-                        <td
-                          data-label={t("table.date")}
-                          className="font-mono text-xs whitespace-nowrap"
-                        >
-                          {formatDisplayDate(entry.date, locale)}
-                        </td>
-                        <td data-label={t("table.type")}>
-                          <StatusBadge
-                            status={entry.entryType}
-                            label={localizeStatus(entry.entryType)}
-                          />
-                        </td>
-                        <td
-                          data-label={t("table.documentNumber")}
-                          className="font-mono text-xs font-semibold whitespace-nowrap"
-                        >
-                          {entry.documentNumber}
-                        </td>
-                        <td data-label={t("table.description")} className="text-xs">
-                          <p>{entry.description}</p>
-                          <p className="text-[11px] text-[var(--text-muted)]">
-                            {entry.branchName}
-                            {entry.dueDate
-                              ? ` · ${t("common.dueDatePrefix", { date: formatDisplayDate(entry.dueDate, locale) })}`
-                              : ""}
-                            {entry.referenceNo
-                              ? ` · ${t("common.refPrefix", { ref: entry.referenceNo })}`
-                              : ""}
-                          </p>
-                        </td>
-                        <td
-                          data-label={t("purchases.colBilled")}
-                          className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
-                        >
-                          {compareDecimal(entry.debit, "0") > 0
-                            ? formatMoneyDisplay(entry.debit, currencyScale, currency)
-                            : "—"}
-                        </td>
-                        <td
-                          data-label={t("purchases.colSettled")}
-                          className="text-end font-mono text-xs whitespace-nowrap text-[var(--status-success-fg)] tabular-nums"
-                        >
-                          {compareDecimal(entry.credit, "0") > 0
-                            ? formatMoneyDisplay(entry.credit, currencyScale, currency)
-                            : "—"}
-                        </td>
-                        <td
-                          data-label={t("table.balance")}
-                          className="text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums"
-                        >
-                          {formatMoneyDisplay(entry.runningBalance, currencyScale, currency)}
-                        </td>
+              <>
+                <h3 id="sup-stmt-table" className="sr-only">
+                  {t("common.statement")}
+                </h3>
+                <ResponsiveTableWrapper headingId="sup-stmt-table" mode="scroll" flush>
+                  <table className="responsive-table">
+                    <thead>
+                      <tr>
+                        <th>{t("table.date")}</th>
+                        <th>{t("table.type")}</th>
+                        <th>{t("table.documentNumber")}</th>
+                        <th>{t("table.description")}</th>
+                        <th className="text-end">{t("purchases.colBilled")}</th>
+                        <th className="text-end">{t("purchases.colSettled")}</th>
+                        <th className="text-end">{t("table.balance")}</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </ResponsiveTableWrapper>
+                    </thead>
+                    <tbody>
+                      {stmt.entries.map((entry, idx) => (
+                        <tr key={`${entry.documentId}-${entry.entryType}-${idx}`}>
+                          <td
+                            data-label={t("table.date")}
+                            className="erp-type-table-cell whitespace-nowrap"
+                          >
+                            {formatDisplayDate(entry.date, locale)}
+                          </td>
+                          <td data-label={t("table.type")}>
+                            <StatusBadge
+                              status={entry.entryType}
+                              label={localizeStatus(entry.entryType)}
+                            />
+                          </td>
+                          <td
+                            data-label={t("table.documentNumber")}
+                            className="erp-type-table-cell font-mono font-semibold whitespace-nowrap"
+                          >
+                            {entry.documentNumber}
+                          </td>
+                          <td data-label={t("table.description")} className="erp-type-table-cell">
+                            <p>{entry.description}</p>
+                            <p className="erp-type-caption text-[var(--text-muted)]">
+                              {entry.branchName}
+                              {entry.dueDate
+                                ? ` · ${t("common.dueDatePrefix", { date: formatDisplayDate(entry.dueDate, locale) })}`
+                                : ""}
+                              {entry.referenceNo
+                                ? ` · ${t("common.refPrefix", { ref: entry.referenceNo })}`
+                                : ""}
+                            </p>
+                          </td>
+                          <td
+                            data-label={t("purchases.colBilled")}
+                            className="erp-type-table-cell text-end whitespace-nowrap"
+                          >
+                            {compareDecimal(entry.debit, "0") > 0
+                              ? formatMoneyDisplay(entry.debit, currencyScale, currency)
+                              : "—"}
+                          </td>
+                          <td
+                            data-label={t("purchases.colSettled")}
+                            className="erp-type-table-cell text-end whitespace-nowrap text-[var(--status-success-fg)]"
+                          >
+                            {compareDecimal(entry.credit, "0") > 0
+                              ? formatMoneyDisplay(entry.credit, currencyScale, currency)
+                              : "—"}
+                          </td>
+                          <td
+                            data-label={t("table.balance")}
+                            className="erp-type-table-cell text-end font-semibold whitespace-nowrap"
+                          >
+                            {formatMoneyDisplay(entry.runningBalance, currencyScale, currency)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </ResponsiveTableWrapper>
+              </>
             )}
           </div>
         ) : null}

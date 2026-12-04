@@ -95,7 +95,10 @@ export interface UserProfileRecord {
 
 export interface UserSecurityCredentialRecord {
   readonly id: string;
+  readonly email: string;
   readonly passwordHash: string;
+  readonly mfaSecretEnc: string | null;
+  readonly platformRole: "NONE" | "SUPER_ADMIN";
   readonly isActive: boolean;
   readonly failedLoginAttempts: number;
   readonly lockedUntil: Date | null;
@@ -225,6 +228,27 @@ export interface UsersRepositoryPort {
     readonly targetTenantId?: string | null;
     readonly requestId?: string;
   }): Promise<number>;
+  revokeAllUserSessions(input: {
+    readonly userId: string;
+    readonly actorType?: "STAFF" | "PLATFORM";
+    readonly targetTenantId?: string | null;
+    readonly requestId?: string;
+  }): Promise<number>;
+  confirmUserMfaEnrollment(input: {
+    readonly userId: string;
+    readonly mfaSecretEnc: string;
+    readonly initialTotpCounter: number;
+    readonly actorType?: "STAFF" | "PLATFORM";
+    readonly targetTenantId?: string | null;
+    readonly requestId?: string;
+  }): Promise<boolean>;
+  disableUserMfa(input: {
+    readonly userId: string;
+    readonly totpCounter: number;
+    readonly actorType?: "STAFF" | "PLATFORM";
+    readonly targetTenantId?: string | null;
+    readonly requestId?: string;
+  }): Promise<boolean>;
 }
 
 export const USERS_REPOSITORY_PORT = Symbol("USERS_REPOSITORY_PORT");

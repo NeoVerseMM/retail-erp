@@ -872,7 +872,17 @@ function CatalogPageContent({
   }
 
   if (!canRead) {
-    return <PermissionDeniedAlert permission="products.read" />;
+    return (
+      <div className="space-y-2.5">
+        <PageHeader
+          compact
+          eyebrow={t("domains.supplyChain")}
+          title={t("pages.catalog.title")}
+          subtitle={t("pages.catalog.subtitle")}
+        />
+        <PermissionDeniedAlert permission="products.read" />
+      </div>
+    );
   }
 
   const queriedProducts = productsQuery.data?.data ?? [];
@@ -918,6 +928,7 @@ function CatalogPageContent({
     <div className="space-y-2.5">
       <PageHeader
         compact
+        eyebrow={t("domains.supplyChain")}
         title={t("pages.catalog.title")}
         subtitle={t("pages.catalog.subtitle")}
         actions={
@@ -997,7 +1008,11 @@ function CatalogPageContent({
 
       <Card variant="worklist">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
-          <div className="erp-tablist" role="tablist" aria-label={t("catalog.tabs.ariaLabel")}>
+          <div
+            className="erp-tablist erp-tablist--wrap max-w-full min-w-0 gap-y-1.5"
+            role="tablist"
+            aria-label={t("catalog.tabs.ariaLabel")}
+          >
             <button
               type="button"
               role="tab"
@@ -1008,7 +1023,7 @@ function CatalogPageContent({
             >
               <Boxes className="size-3.5" aria-hidden="true" />
               <span>{t("pos.productCatalog")}</span>
-              <span className="text-[11px] opacity-75 tabular-nums">
+              <span className="erp-type-caption text-current opacity-75">
                 ({productsMeta?.totalItems ?? products.length})
               </span>
             </button>
@@ -1137,19 +1152,21 @@ function CatalogPageContent({
                             }}
                           >
                             <td data-label={t("table.sku")} className="whitespace-nowrap">
-                              <div className="font-mono text-xs leading-tight font-semibold text-[var(--text-primary)]">
-                                {product.sku}
+                              <div className="min-w-0">
+                                <div className="erp-type-table-cell font-mono font-semibold text-[var(--text-primary)]">
+                                  {product.sku}
+                                </div>
+                                {product.barcode ? (
+                                  <div className="erp-type-caption mt-0.5 flex items-center gap-1 font-mono text-[var(--text-secondary)]">
+                                    <ScanBarcode className="size-3 shrink-0" aria-hidden="true" />
+                                    <span>{product.barcode}</span>
+                                  </div>
+                                ) : (
+                                  <div className="erp-type-caption mt-0.5 text-[var(--text-muted)]">
+                                    {t("catalog.products.noBarcode")}
+                                  </div>
+                                )}
                               </div>
-                              {product.barcode ? (
-                                <div className="mt-0.5 flex items-center gap-1 font-mono text-[10.5px] leading-tight text-[var(--text-secondary)]">
-                                  <ScanBarcode className="size-3 shrink-0" aria-hidden="true" />
-                                  <span>{product.barcode}</span>
-                                </div>
-                              ) : (
-                                <div className="mt-0.5 text-[10.5px] leading-tight text-[var(--text-muted)]">
-                                  {t("catalog.products.noBarcode")}
-                                </div>
-                              )}
                             </td>
                             <td
                               data-label={t("table.name")}
@@ -1164,7 +1181,7 @@ function CatalogPageContent({
                                   {prodLabel.primary}
                                 </div>
                                 <div
-                                  className="erp-cell-clamp text-[11px] text-[var(--text-muted)]"
+                                  className="erp-type-caption erp-cell-clamp text-[var(--text-muted)]"
                                   title={
                                     prodLabel.secondary
                                       ? `${prodLabel.secondary} · ${categoryBrandMeta}`
@@ -1180,16 +1197,21 @@ function CatalogPageContent({
                                 </div>
                               </div>
                             </td>
-                            <td data-label={t("table.unit")} className="text-xs whitespace-nowrap">
-                              <span className="font-mono font-semibold text-[var(--text-primary)]">
-                                {product.baseUnitCode}
-                              </span>{" "}
-                              <span className="text-[11px] text-[var(--text-muted)]">
-                                (
-                                {product.baseUnitAllowsDecimal
-                                  ? t("catalog.units.decimal")
-                                  : t("catalog.units.integer")}
-                                )
+                            <td
+                              data-label={t("table.unit")}
+                              className="erp-type-table-cell whitespace-nowrap"
+                            >
+                              <span className="min-w-0">
+                                <span className="font-mono font-semibold text-[var(--text-primary)]">
+                                  {product.baseUnitCode}
+                                </span>{" "}
+                                <span className="erp-type-caption text-[var(--text-muted)]">
+                                  (
+                                  {product.baseUnitAllowsDecimal
+                                    ? t("catalog.units.decimal")
+                                    : t("catalog.units.integer")}
+                                  )
+                                </span>
                               </span>
                             </td>
                             <td
@@ -1197,7 +1219,7 @@ function CatalogPageContent({
                               className="text-end whitespace-nowrap"
                             >
                               <div className="min-w-0">
-                                <div className="font-mono text-xs leading-tight font-semibold text-[var(--text-primary)] tabular-nums">
+                                <div className="erp-type-table-cell font-semibold text-[var(--text-primary)]">
                                   {formatMoneyDisplay(
                                     product.defaultSellingPrice,
                                     currencyScale,
@@ -1206,7 +1228,7 @@ function CatalogPageContent({
                                 </div>
                                 {marginPct ? (
                                   <div
-                                    className={`font-mono text-[10.5px] leading-tight tabular-nums ${
+                                    className={`erp-type-caption ${
                                       toDecimal(marginPct).gte(0)
                                         ? "text-[var(--status-success-fg)]"
                                         : "text-[var(--status-danger-fg)]"
@@ -1219,7 +1241,7 @@ function CatalogPageContent({
                             </td>
                             <td
                               data-label={t("table.wacCost")}
-                              className="text-end font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
+                              className="erp-type-table-cell text-end whitespace-nowrap text-[var(--text-secondary)]"
                             >
                               {formatMoneyDisplay(product.averageCost, currencyScale, currency)}
                             </td>
@@ -1236,7 +1258,7 @@ function CatalogPageContent({
                 </ResponsiveTableWrapper>
 
                 {productsMeta && productsMeta.totalPages > 1 ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">
+                  <div className="erp-type-caption flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-3 py-1.5 text-[var(--text-secondary)]">
                     <span className="tabular-nums">
                       {t("catalog.pagination.productsPageSummary", {
                         page: productsMeta.page,
@@ -1278,7 +1300,7 @@ function CatalogPageContent({
             <div className="grid gap-4 lg:grid-cols-3">
               <Card variant="inspector" className="overflow-hidden">
                 <CardHeader className="border-b border-[var(--border-subtle)]">
-                  <CardTitle className="text-sm sm:text-base">{t("common.categories")}</CardTitle>
+                  <CardTitle>{t("common.categories")}</CardTitle>
                   <CardDescription>{t("catalog.categories.description")}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 pt-3">
@@ -1347,7 +1369,7 @@ function CatalogPageContent({
                                     {catLabel.primary}
                                   </div>
                                   {catLabel.secondary ? (
-                                    <div className="font-myanmar erp-cell-clamp text-[11px] text-[var(--text-muted)]">
+                                    <div className="erp-type-caption font-myanmar erp-cell-clamp text-[var(--text-muted)]">
                                       {catLabel.secondary}
                                     </div>
                                   ) : null}
@@ -1378,7 +1400,7 @@ function CatalogPageContent({
 
               <Card variant="inspector" className="overflow-hidden">
                 <CardHeader className="border-b border-[var(--border-subtle)]">
-                  <CardTitle className="text-sm sm:text-base">{t("common.brands")}</CardTitle>
+                  <CardTitle>{t("common.brands")}</CardTitle>
                   <CardDescription>{t("catalog.brands.description")}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 pt-3">
@@ -1447,7 +1469,7 @@ function CatalogPageContent({
                                     {brandLabel.primary}
                                   </div>
                                   {brandLabel.secondary ? (
-                                    <div className="font-myanmar erp-cell-clamp text-[11px] text-[var(--text-muted)]">
+                                    <div className="erp-type-caption font-myanmar erp-cell-clamp text-[var(--text-muted)]">
                                       {brandLabel.secondary}
                                     </div>
                                   ) : null}
@@ -1478,9 +1500,7 @@ function CatalogPageContent({
 
               <Card variant="inspector" className="overflow-hidden">
                 <CardHeader className="border-b border-[var(--border-subtle)]">
-                  <CardTitle className="text-sm sm:text-base">
-                    {t("common.measurementUnits")}
-                  </CardTitle>
+                  <CardTitle>{t("common.measurementUnits")}</CardTitle>
                   <CardDescription>{t("catalog.units.description")}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 pt-3">
@@ -1521,7 +1541,7 @@ function CatalogPageContent({
                         onChange={(event) => setNewUnitNameSecondary(event.target.value)}
                         placeholder={t("common.secondaryNamePlaceholder")}
                       />
-                      <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
+                      <label className="erp-type-label flex cursor-pointer items-center gap-2 text-[var(--text-secondary)]">
                         <Checkbox
                           checked={newUnitAllowsDecimal}
                           onChange={(event) => setNewUnitAllowsDecimal(event.target.checked)}
@@ -1569,7 +1589,7 @@ function CatalogPageContent({
                             >
                               <td
                                 data-label={t("table.code")}
-                                className="font-mono text-xs font-semibold"
+                                className="erp-type-table-cell font-mono font-semibold"
                               >
                                 {unit.code}
                               </td>
@@ -1579,7 +1599,7 @@ function CatalogPageContent({
                                     {unitLabel.primary}
                                   </div>
                                   {unitLabel.secondary ? (
-                                    <div className="erp-cell-clamp text-[11px] text-[var(--text-muted)]">
+                                    <div className="erp-type-caption font-myanmar erp-cell-clamp text-[var(--text-muted)]">
                                       {unitLabel.secondary}
                                     </div>
                                   ) : null}
@@ -1587,7 +1607,7 @@ function CatalogPageContent({
                               </td>
                               <td
                                 data-label={t("catalog.units.precisionHeader")}
-                                className="text-xs"
+                                className="erp-type-table-cell"
                               >
                                 {unit.allowsDecimal
                                   ? t("catalog.units.decimal")
@@ -1703,7 +1723,7 @@ function CatalogPageContent({
                 className="shrink-0"
                 data-testid="create-product-scan-barcode-btn"
               >
-                <ScanBarcode className="mr-1.5 size-4" aria-hidden="true" />
+                <ScanBarcode className="me-1.5 size-4" aria-hidden="true" />
                 {t("actions.scan")}
               </Button>
             </div>
@@ -1756,7 +1776,7 @@ function CatalogPageContent({
               ))}
             </Select>
             {units.length === 0 ? (
-              <p className="text-[11px] text-[var(--status-warning-fg)]">
+              <p className="erp-type-helper-text text-[var(--status-warning-fg)]">
                 {t("catalog.createDrawer.noUnitsHint")}
               </p>
             ) : null}
@@ -1771,7 +1791,7 @@ function CatalogPageContent({
               value={defaultSellingPrice}
               onChange={(event) => setDefaultSellingPrice(event.target.value)}
               placeholder="850"
-              className="font-mono tabular-nums"
+              className="font-sans tabular-nums"
               required
             />
           </div>
@@ -1783,7 +1803,7 @@ function CatalogPageContent({
               value={taxRate}
               onChange={(event) => setTaxRate(event.target.value)}
               placeholder="0.00"
-              className="font-mono tabular-nums"
+              className="font-sans tabular-nums"
             />
           </div>
 
@@ -1794,7 +1814,7 @@ function CatalogPageContent({
               value={reorderLevel}
               onChange={(event) => setReorderLevel(event.target.value)}
               placeholder="10"
-              className="font-mono tabular-nums"
+              className="font-sans tabular-nums"
             />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
@@ -1812,7 +1832,7 @@ function CatalogPageContent({
               }}
             />
             {createAttachmentFilename ? (
-              <p className="text-xs text-[var(--text-secondary)]">
+              <p className="erp-type-helper-text text-[var(--text-secondary)]">
                 {t("catalog.createDrawer.uploadedPrefix")}{" "}
                 <span className="font-mono">{createAttachmentFilename}</span>
               </p>
@@ -1904,37 +1924,37 @@ function CatalogPageContent({
                 ) : null}
 
                 {/* Compact KPI & Stock Summary Strip */}
-                <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-[var(--radius-md)] px-3 py-2 text-xs">
+                <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-[var(--radius-md)] px-3 py-2">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <div>
-                      <span className="block text-[10.5px] font-medium text-[var(--text-muted)]">
+                      <span className="erp-type-label block text-[var(--text-muted)]">
                         {t("catalog.inspector.baseSellingPrice")}
                       </span>
-                      <span className="font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums">
+                      <span className="erp-type-body-strong text-[var(--text-primary)]">
                         {formatMoneyDisplay(detail.defaultSellingPrice, currencyScale, currency)} /{" "}
                         {detail.baseUnitCode}
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[10.5px] font-medium text-[var(--text-muted)]">
+                      <span className="erp-type-label block text-[var(--text-muted)]">
                         {t("table.wacCost")}
                       </span>
-                      <span className="font-mono text-xs font-medium text-[var(--text-secondary)] tabular-nums">
+                      <span className="erp-type-body-strong font-medium text-[var(--text-secondary)]">
                         {formatMoneyDisplay(detail.averageCost, currencyScale, currency)}
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[10.5px] font-medium text-[var(--text-muted)]">
+                      <span className="erp-type-label block text-[var(--text-muted)]">
                         {t("catalog.inspector.stockBalancesLabel")}
                       </span>
                       {detail.branchBalances.length > 0 ? (
-                        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] font-medium text-[var(--text-primary)] tabular-nums">
+                        <div className="erp-type-caption flex flex-wrap items-center gap-1.5 font-medium text-[var(--text-primary)]">
                           {detail.branchBalances.map((bal) => (
                             <span
                               key={bal.branchId}
                               className="rounded-[var(--radius-xs)] bg-[var(--bg-surface)] px-1.5 py-0.5 ring-1 ring-[var(--border-subtle)]"
                             >
-                              {bal.branchCode}:{" "}
+                              <span className="font-mono">{bal.branchCode}</span>:{" "}
                               <QuantityDisplay
                                 value={bal.quantityOnHand}
                                 scale={quantityScale}
@@ -1944,17 +1964,17 @@ function CatalogPageContent({
                           ))}
                         </div>
                       ) : (
-                        <span className="text-[11px] text-[var(--text-muted)]">
+                        <span className="erp-type-caption text-[var(--text-muted)]">
                           {t("catalog.inspector.noStockYet")}
                         </span>
                       )}
                     </div>
                     {derivedConversionPreview ? (
                       <div>
-                        <span className="block text-[10.5px] font-medium text-[var(--text-muted)]">
+                        <span className="erp-type-label block text-[var(--text-muted)]">
                           {t("catalog.inspector.derivedPackagePrice")}
                         </span>
-                        <span className="font-mono text-xs font-semibold text-[var(--accent-interactive)] tabular-nums">
+                        <span className="erp-type-body-strong text-[var(--accent-interactive)]">
                           {derivedConversionPreview}
                         </span>
                       </div>
@@ -1980,11 +2000,11 @@ function CatalogPageContent({
                     className="space-y-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-xs font-semibold text-[var(--text-primary)]">
+                      <h3 className="erp-type-subsection-title text-[var(--text-primary)]">
                         {t("catalog.inspector.detailsSectionTitle")}
                       </h3>
                       <div className="flex flex-wrap items-center gap-3">
-                        <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
+                        <label className="erp-type-label flex cursor-pointer items-center gap-1.5 text-[var(--text-secondary)]">
                           <Checkbox
                             id="edit-prod-active"
                             checked={editDraft.isActive}
@@ -1994,7 +2014,7 @@ function CatalogPageContent({
                           />
                           <span>{t("catalog.inspector.activeStatusLabel")}</span>
                         </label>
-                        <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
+                        <label className="erp-type-label flex cursor-pointer items-center gap-1.5 text-[var(--text-secondary)]">
                           <Checkbox
                             id="edit-prod-tax-exempt"
                             checked={editDraft.isTaxExempt}
@@ -2158,7 +2178,7 @@ function CatalogPageContent({
                               defaultSellingPrice: event.target.value,
                             })
                           }
-                          className="font-mono tabular-nums"
+                          className="font-sans tabular-nums"
                           required
                         />
                       </div>
@@ -2173,7 +2193,7 @@ function CatalogPageContent({
                             patchProductEditDraft(detail, { taxRate: event.target.value })
                           }
                           disabled={editDraft.isTaxExempt}
-                          className="font-mono tabular-nums"
+                          className="font-sans tabular-nums"
                         />
                       </div>
                       <div className="space-y-0.5 sm:col-span-2">
@@ -2186,7 +2206,7 @@ function CatalogPageContent({
                           onChange={(event) =>
                             patchProductEditDraft(detail, { reorderLevel: event.target.value })
                           }
-                          className="font-mono tabular-nums"
+                          className="font-sans tabular-nums"
                           required
                         />
                       </div>
@@ -2198,7 +2218,7 @@ function CatalogPageContent({
                     <DetailField
                       label={t("catalog.inspector.barcodeInputLabel")}
                       value={detail.barcode ?? t("catalog.products.noBarcode")}
-                      mono
+                      mono={Boolean(detail.barcode)}
                     />
                     <DetailField
                       label={t("catalog.createDrawer.nameLabel")}
@@ -2227,12 +2247,10 @@ function CatalogPageContent({
                           ? t("catalog.inspector.taxExemptLabel")
                           : `${detail.taxRate}%`
                       }
-                      mono
                     />
                     <DetailField
                       label={t("catalog.createDrawer.reorderLevelLabel")}
                       value={`${detail.reorderLevel} ${detail.baseUnitCode}`}
-                      mono
                     />
                   </DetailSummaryGrid>
                 )}
@@ -2245,16 +2263,16 @@ function CatalogPageContent({
                         className="size-3.5 shrink-0 text-[var(--text-muted)]"
                         aria-hidden="true"
                       />
-                      <h3 className="text-xs font-semibold text-[var(--text-primary)]">
+                      <h3 className="erp-type-subsection-title text-[var(--text-primary)]">
                         {t("catalog.inspector.attachmentTitle")}
                       </h3>
                       {detail.attachment ? (
-                        <span className="truncate font-mono text-[11px] text-[var(--text-secondary)]">
+                        <span className="erp-type-caption truncate font-mono text-[var(--text-secondary)]">
                           · {detail.attachment.filename} (
                           {(detail.attachment.byteSize / 1024).toFixed(1)} KB)
                         </span>
                       ) : (
-                        <span className="text-[11px] text-[var(--text-muted)]">
+                        <span className="erp-type-caption text-[var(--text-muted)]">
                           · {t("catalog.inspector.noAttachment")}
                         </span>
                       )}
@@ -2271,7 +2289,7 @@ function CatalogPageContent({
                             }
                           }}
                         >
-                          <Download className="mr-1 size-3" aria-hidden="true" />
+                          <Download className="me-1 size-3" aria-hidden="true" />
                           {t("catalog.inspector.downloadButton")}
                         </Button>
                         {canWrite ? (
@@ -2282,7 +2300,7 @@ function CatalogPageContent({
                             disabled={updateProductAttachmentMutation.isPending}
                             onClick={() => updateProductAttachmentMutation.mutate(null)}
                           >
-                            <Trash2 className="mr-1 size-3" aria-hidden="true" />
+                            <Trash2 className="me-1 size-3" aria-hidden="true" />
                             {t("actions.remove")}
                           </Button>
                         ) : null}
@@ -2319,7 +2337,7 @@ function CatalogPageContent({
                 <div className="space-y-2">
                   <h3
                     id="conversions-heading"
-                    className="text-xs font-semibold text-[var(--text-primary)]"
+                    className="erp-type-subsection-title text-[var(--text-primary)]"
                   >
                     {t("catalog.inspector.conversionsTitle")}
                   </h3>
@@ -2347,14 +2365,14 @@ function CatalogPageContent({
                               </td>
                               <td
                                 data-label={t("catalog.inspector.factorToBase")}
-                                className="font-mono whitespace-nowrap tabular-nums"
+                                className="erp-type-table-cell whitespace-nowrap"
                               >
                                 {formatConversionFactorDisplay(conv.factorToBase)}{" "}
                                 {detail.baseUnitCode}
                               </td>
                               <td
                                 data-label={t("catalog.inspector.optionalUnitPrice")}
-                                className="font-mono whitespace-nowrap tabular-nums"
+                                className="erp-type-table-cell whitespace-nowrap"
                               >
                                 {conv.defaultUnitPrice
                                   ? formatMoneyDisplay(
@@ -2408,7 +2426,7 @@ function CatalogPageContent({
                           value={convFactor}
                           onChange={(event) => setConvFactor(event.target.value)}
                           placeholder={t("catalog.inspector.factorPlaceholder")}
-                          className="font-mono tabular-nums"
+                          className="font-sans tabular-nums"
                           required
                         />
                       </div>
@@ -2422,7 +2440,7 @@ function CatalogPageContent({
                           value={convPrice}
                           onChange={(event) => setConvPrice(event.target.value)}
                           placeholder="72000"
-                          className="font-mono tabular-nums"
+                          className="font-sans tabular-nums"
                         />
                       </div>
 
@@ -2442,7 +2460,7 @@ function CatalogPageContent({
                   <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
                     <h3
                       id="product-suppliers-heading"
-                      className="text-xs font-semibold text-[var(--text-primary)]"
+                      className="erp-type-subsection-title text-[var(--text-primary)]"
                     >
                       {t("catalog.inspector.linkedSuppliersTitle")}
                     </h3>
@@ -2457,8 +2475,8 @@ function CatalogPageContent({
                           <tr>
                             <th>{t("table.supplier")}</th>
                             <th>{t("table.vendorSku")}</th>
-                            <th className="text-right">{t("table.lastCost")}</th>
-                            <th className="text-right">{t("table.lead")}</th>
+                            <th className="text-end">{t("table.lastCost")}</th>
+                            <th className="text-end">{t("table.lead")}</th>
                             <th>{t("table.preferred")}</th>
                             {canWriteSuppliers ? (
                               <th className="text-end">{t("table.actions")}</th>
@@ -2479,17 +2497,22 @@ function CatalogPageContent({
                             (productSuppliersQuery.data ?? []).map((link) => (
                               <tr key={link.id}>
                                 <td data-label={t("table.supplier")} data-stack-primary>
-                                  <span className="font-mono text-xs font-semibold">
-                                    {link.supplierCode}
-                                  </span>{" "}
-                                  — {link.supplierName}
+                                  <span className="min-w-0">
+                                    <span className="erp-type-table-cell font-mono font-semibold">
+                                      {link.supplierCode}
+                                    </span>{" "}
+                                    — {link.supplierName}
+                                  </span>
                                 </td>
-                                <td data-label={t("table.vendorSku")} className="font-mono text-xs">
+                                <td
+                                  data-label={t("table.vendorSku")}
+                                  className="erp-type-table-cell font-mono"
+                                >
                                   {link.supplierProductCode ?? "—"}
                                 </td>
                                 <td
                                   data-label={t("table.lastCost")}
-                                  className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                                  className="erp-type-table-cell text-end whitespace-nowrap"
                                 >
                                   {link.lastPurchasePrice
                                     ? formatMoneyDisplay(link.lastPurchasePrice, 4, currency)
@@ -2497,7 +2520,7 @@ function CatalogPageContent({
                                 </td>
                                 <td
                                   data-label={t("table.lead")}
-                                  className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                                  className="erp-type-table-cell text-end whitespace-nowrap"
                                 >
                                   {link.leadTimeDays !== null && link.leadTimeDays !== undefined
                                     ? t("common.daysShort", {
@@ -2509,7 +2532,7 @@ function CatalogPageContent({
                                   {link.isPreferred ? (
                                     <StatusBadge status="ACTIVE" label={t("table.preferred")} />
                                   ) : (
-                                    <span className="text-xs text-[var(--text-muted)]">
+                                    <span className="erp-type-table-cell text-[var(--text-muted)]">
                                       {t("common.no")}
                                     </span>
                                   )}
@@ -2607,7 +2630,7 @@ function CatalogPageContent({
                             value={linkLastPurchasePrice}
                             onChange={(event) => setLinkLastPurchasePrice(event.target.value)}
                             placeholder="500.0000"
-                            className="font-mono tabular-nums"
+                            className="font-sans tabular-nums"
                           />
                         </div>
                         <div className="space-y-0.5">
@@ -2619,7 +2642,7 @@ function CatalogPageContent({
                             value={linkLeadTimeDays}
                             onChange={(event) => setLinkLeadTimeDays(event.target.value)}
                             placeholder="3"
-                            className="font-mono tabular-nums"
+                            className="font-sans tabular-nums"
                           />
                         </div>
                         <div className="flex items-center gap-2 pt-1 pb-1 sm:pt-4">

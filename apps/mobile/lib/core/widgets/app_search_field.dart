@@ -1,12 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_l10n.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
 /// Shared pill-shaped search field (`DESIGN.md` Global Rounded Geometry)
 /// enforcing capsule borders, aligned search icon, comfortable internal padding,
 /// circular clear button, and explicit screen-reader semantics.
-class AppSearchField extends StatelessWidget {
+class AppSearchField extends StatefulWidget {
   const AppSearchField({
     super.key,
     required this.label,
@@ -15,11 +16,13 @@ class AppSearchField extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.onClear,
-    this.clearTooltip = 'Clear',
+    this.clearTooltip,
     this.showClearButton = false,
     this.enabled = true,
     this.focusNode,
   });
+
+  static final RegExp _myanmarScriptPattern = RegExp(r'[\u1000-\u109F\uAA60-\uAA7F\uA9E0-\uA9FF]');
 
   final String label;
   final TextEditingController? controller;
@@ -27,15 +30,87 @@ class AppSearchField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final VoidCallback? onClear;
-  final String clearTooltip;
+  final String? clearTooltip;
   final bool showClearButton;
   final bool enabled;
   final FocusNode? focusNode;
 
   @override
+  State<AppSearchField> createState() => _AppSearchFieldState();
+}
+
+class _AppSearchFieldState extends State<AppSearchField> {
+  String _uncontrolledText = '';
+  bool _hasMyanmarValue = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _attachController(widget.controller);
+    _syncMyanmarValue();
+  }
+
+  @override
+  void didUpdateWidget(covariant AppSearchField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller?.removeListener(_handleControllerChanged);
+      _attachController(widget.controller);
+      if (widget.controller != null) {
+        _uncontrolledText = '';
+      }
+      _syncMyanmarValue();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller?.removeListener(_handleControllerChanged);
+    super.dispose();
+  }
+
+  void _attachController(TextEditingController? controller) {
+    controller?.addListener(_handleControllerChanged);
+  }
+
+  void _handleControllerChanged() {
+    final nextMyanmar = AppSearchField._myanmarScriptPattern.hasMatch(
+      widget.controller?.text ?? '',
+    );
+    if (nextMyanmar != _hasMyanmarValue) {
+      setState(() {
+        _hasMyanmarValue = nextMyanmar;
+      });
+    }
+  }
+
+  void _syncMyanmarValue() {
+    final currentText = widget.controller?.text ?? _uncontrolledText;
+    _hasMyanmarValue = AppSearchField._myanmarScriptPattern.hasMatch(currentText);
+  }
+
+  void _handleChanged(String value) {
+    if (widget.controller == null) {
+      _uncontrolledText = value;
+      final nextMyanmar = AppSearchField._myanmarScriptPattern.hasMatch(value);
+      if (nextMyanmar != _hasMyanmarValue) {
+        setState(() {
+          _hasMyanmarValue = nextMyanmar;
+        });
+      }
+    }
+    widget.onChanged?.call(value);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final isMyanmar = context.isMyanmarLocale;
+    final textMyanmar = isMyanmar || _hasMyanmarValue;
+    final hintMyanmar =
+        widget.hintText != null &&
+        (isMyanmar || AppSearchField._myanmarScriptPattern.hasMatch(widget.hintText!));
+    final effectiveClearTooltip = widget.clearTooltip ?? context.l10n.clearSearchTooltip;
     final pillRadius = BorderRadius.circular(AppRadius.search);
     final outline = OutlineInputBorder(
       borderRadius: pillRadius,
@@ -44,29 +119,32 @@ class AppSearchField extends StatelessWidget {
 
     return Semantics(
       textField: true,
-      label: label,
+      label: widget.label,
       child: TextFormField(
-        controller: controller,
-        focusNode: focusNode,
-        enabled: enabled,
-        onChanged: onChanged,
-        onFieldSubmitted: onSubmitted,
+        controller: widget.controller,
+        focusNode: widget.focusNode,
+        enabled: widget.enabled,
+        onChanged: _handleChanged,
+        onFieldSubmitted: widget.onSubmitted,
         textInputAction: TextInputAction.search,
-        style: AppTypography.body(colors.textPrimary, myanmar: isMyanmar),
+        style: AppTypography.body(colors.textPrimary, myanmar: textMyanmar),
         decoration: InputDecoration(
-          hintText: hintText,
+          hintText: widget.hintText,
+          hintStyle: widget.hintText != null
+              ? AppTypography.body(colors.textMuted, myanmar: hintMyanmar)
+              : null,
           filled: true,
           fillColor: colors.surfaceSubtle,
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           prefixIcon: Icon(Icons.search, size: 18, color: colors.textMuted),
           prefixIconConstraints: const BoxConstraints(
-            minWidth: 44,
+            minWidth: AppTouchTarget.minSize,
             minHeight: AppTouchTarget.minSize,
           ),
-          suffixIcon: showClearButton && onClear != null
+          suffixIcon: widget.showClearButton && widget.onClear != null
               ? IconButton(
-                  tooltip: clearTooltip,
-                  onPressed: onClear,
+                  tooltip: effectiveClearTooltip,
+                  onPressed: widget.onClear,
                   constraints: const BoxConstraints(
                     minWidth: AppTouchTarget.minSize,
                     minHeight: AppTouchTarget.minSize,

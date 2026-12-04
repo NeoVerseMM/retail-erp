@@ -163,6 +163,7 @@ export function ManagerApprovalModal({
             disabled={approvers.length === 0 || authorizeMutation.isPending}
             value={effectiveMembershipId}
             onChange={(event) => setSelectedMembershipId(event.target.value)}
+            className="min-h-[max(2rem,var(--target-size))]"
           >
             {approvers.map((approver) => (
               <option key={approver.membershipId} value={approver.membershipId}>
@@ -179,14 +180,14 @@ export function ManagerApprovalModal({
             type="password"
             inputMode="numeric"
             autoComplete="off"
-            minLength={4}
+            minLength={6}
             maxLength={8}
             placeholder={t("common.pinPlaceholder")}
             value={approverPin}
             disabled={approvers.length === 0 || authorizeMutation.isPending}
             onChange={(event) => setApproverPin(event.target.value.replace(/\D/g, "").slice(0, 8))}
             required
-            className="font-mono"
+            className="min-h-[max(2rem,var(--target-size))] font-mono"
           />
         </div>
 
@@ -199,6 +200,7 @@ export function ManagerApprovalModal({
             value={effectiveReason}
             disabled={authorizeMutation.isPending}
             onChange={(event) => setReasonDraft(event.target.value)}
+            className="min-h-[max(2rem,var(--target-size))]"
             required
           />
         </div>
@@ -214,6 +216,7 @@ export function ManagerApprovalModal({
               setErrorMsg(null);
               onClose();
             }}
+            className="min-h-[max(2rem,var(--target-size))]"
           >
             {t("common.cancel")}
           </Button>
@@ -221,7 +224,7 @@ export function ManagerApprovalModal({
             type="submit"
             data-testid="manager-approval-submit"
             disabled={approvers.length === 0 || authorizeMutation.isPending}
-            className="gap-1.5"
+            className="min-h-[max(2rem,var(--target-size))] gap-1.5"
           >
             <KeyRound className="size-4 shrink-0" aria-hidden="true" />
             <span>

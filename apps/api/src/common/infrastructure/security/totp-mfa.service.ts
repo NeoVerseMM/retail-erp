@@ -88,19 +88,19 @@ export function generateTotpCode(base32Secret: string, timestampMs = Date.now())
   return computeTotpAtCounter(base32Secret, counter);
 }
 
-export function verifyTotp(
+export function verifyTotpWithCounter(
   base32Secret: string,
   candidateCode: string,
   timestampMs = Date.now(),
   windowSteps = 1,
-): boolean {
+): number | null {
   if (!/^\d{6}$/.test(candidateCode)) {
-    return false;
+    return null;
   }
 
   const candidateBuf = Buffer.from(candidateCode, "utf8");
   const currentCounter = Math.floor(timestampMs / 1000 / TOTP_STEP_SECONDS);
-  let matched = false;
+  let matchedCounter: number | null = null;
 
   for (let delta = -windowSteps; delta <= windowSteps; delta += 1) {
     const counter = currentCounter + delta;
@@ -109,11 +109,20 @@ export function verifyTotp(
     }
     const expectedBuf = Buffer.from(computeTotpAtCounter(base32Secret, counter), "utf8");
     if (expectedBuf.length === candidateBuf.length && timingSafeEqual(expectedBuf, candidateBuf)) {
-      matched = true;
+      matchedCounter = counter;
     }
   }
 
-  return matched;
+  return matchedCounter;
+}
+
+export function verifyTotp(
+  base32Secret: string,
+  candidateCode: string,
+  timestampMs = Date.now(),
+  windowSteps = 1,
+): boolean {
+  return verifyTotpWithCounter(base32Secret, candidateCode, timestampMs, windowSteps) !== null;
 }
 
 export function encryptTotpSecret(plainBase32Secret: string, keyMaterial: string): string {
@@ -160,11 +169,19 @@ export class TotpMfaService {
   }
 
   verifyEncryptedTotp(encryptedEnvelope: string, code: string, timestampMs = Date.now()): boolean {
+    return this.verifyEncryptedTotpWithCounter(encryptedEnvelope, code, timestampMs) !== null;
+  }
+
+  verifyEncryptedTotpWithCounter(
+    encryptedEnvelope: string,
+    code: string,
+    timestampMs = Date.now(),
+  ): number | null {
     try {
       const plainSecret = decryptTotpSecret(encryptedEnvelope, this.resolveEncryptionKey());
-      return verifyTotp(plainSecret, code, timestampMs, 1);
+      return verifyTotpWithCounter(plainSecret, code, timestampMs, 1);
     } catch {
-      return false;
+      return null;
     }
   }
 
@@ -174,8 +191,8 @@ export class TotpMfaService {
       return mfaKey;
     }
     const nodeEnv = this.configService.get<string>("NODE_ENV") ?? "development";
-    if (nodeEnv === "production" || nodeEnv === "staging") {
-      throw new Error("MFA_ENCRYPTION_KEY must be configured in staging and production.");
+    if (nodeEnv === "production" || nodeEnv === "staging" || nodeEnv === "uat") {
+      throw new Error("MFA_ENCRYPTION_KEY must be configured in uat, staging, and production.");
     }
     const fallback = this.configService.get<string>("JWT_ACCESS_SECRET")?.trim();
     if (!fallback) {

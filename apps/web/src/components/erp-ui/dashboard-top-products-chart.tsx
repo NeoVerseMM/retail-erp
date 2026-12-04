@@ -73,7 +73,7 @@ export function DashboardTopProductsChart({
 
   if (sortedProducts.length === 0) {
     return (
-      <p className="erp-surface-subtle m-4 rounded-[var(--radius-control)] px-4 py-8 text-center text-xs text-[var(--text-secondary)]">
+      <p className="erp-surface-subtle erp-type-body m-4 rounded-[var(--radius-control)] px-4 py-8 text-center text-[var(--text-secondary)]">
         {emptyLabel}
       </p>
     );
@@ -95,7 +95,7 @@ export function DashboardTopProductsChart({
     <div className="space-y-0">
       {!hideInlineToolbar ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-2">
-          <span className="text-[11px] font-medium text-[var(--text-muted)]">
+          <span className="erp-type-label text-[var(--text-muted)]">
             {metric === "revenue" ? revenueLabel : quantityLabel}
           </span>
           <SegmentedControl<TopProductMetric>
@@ -150,7 +150,7 @@ export function DashboardTopProductsChart({
                 <tr key={prod.productId}>
                   <td data-label={productLabel} className="min-w-[160px]">
                     <div className="font-medium text-[var(--text-primary)]">{label.primary}</div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
+                    <div className="erp-type-caption mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[var(--text-muted)]">
                       <span className="font-mono">{prod.sku}</span>
                       {label.secondary ? <span className="truncate">{label.secondary}</span> : null}
                     </div>
@@ -176,10 +176,10 @@ export function DashboardTopProductsChart({
                     data-label={metricColumnLabel}
                     className="text-right font-sans whitespace-nowrap tabular-nums"
                   >
-                    <div className="text-xs font-semibold text-[var(--text-primary)]">
+                    <div className="erp-type-body-strong text-[var(--text-primary)]">
                       {metric === "revenue" ? revenueDisplay : qtyDisplay}
                     </div>
-                    <div className="text-[11px] text-[var(--text-muted)]">
+                    <div className="erp-type-caption text-[var(--text-muted)] tabular-nums">
                       {metric === "revenue" ? qtyDisplay : revenueDisplay}
                     </div>
                   </td>

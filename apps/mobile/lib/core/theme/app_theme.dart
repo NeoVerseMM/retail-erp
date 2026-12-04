@@ -64,6 +64,8 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      fontFamily: AppTypography.latinFontFamily,
+      fontFamilyFallback: AppTypography.myanmarFontFallback,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: colors.canvas,
@@ -102,37 +104,42 @@ abstract final class AppTheme {
         }),
         labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((states) {
           if (states.contains(WidgetState.selected)) {
-            return AppTypography.label(colors.accent, myanmar: isMyanmar);
+            return AppTypography.navigationLabel(colors.accent, myanmar: isMyanmar);
           }
-          return AppTypography.caption(colors.textMuted, myanmar: isMyanmar);
+          return AppTypography.navigationLabel(colors.textMuted, myanmar: isMyanmar);
         }),
       ),
       chipTheme: ChipThemeData(
         brightness: brightness,
         color: WidgetStateProperty.resolveWith<Color?>((states) {
           if (states.contains(WidgetState.selected)) {
-            return colors.textPrimary;
+            return colors.accentSoft;
           }
           return colors.surfaceSubtle;
         }),
         backgroundColor: colors.surfaceSubtle,
-        selectedColor: colors.textPrimary,
-        secondarySelectedColor: colors.textPrimary,
-        checkmarkColor: colors.surface,
+        selectedColor: colors.accentSoft,
+        secondarySelectedColor: colors.accentSoft,
+        checkmarkColor: colors.accent,
         deleteIconColor: colors.textSecondary,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
         labelPadding: const EdgeInsets.symmetric(horizontal: 4),
         shape: AppRadius.pillShape,
-        side: WidgetStateBorderSide.resolveWith((states) => BorderSide.none),
+        side: WidgetStateBorderSide.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return BorderSide(color: colors.accentSoftBorder, width: 1);
+          }
+          return BorderSide(color: colors.border, width: 1);
+        }),
         labelStyle: AppTypography.label(colors.textPrimary, myanmar: isMyanmar).copyWith(
           color: WidgetStateColor.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
-              return colors.surface;
+              return colors.accent;
             }
             return colors.textPrimary;
           }),
         ),
-        secondaryLabelStyle: AppTypography.label(colors.surface, myanmar: isMyanmar),
+        secondaryLabelStyle: AppTypography.label(colors.accent, myanmar: isMyanmar),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
@@ -190,6 +197,8 @@ abstract final class AppTheme {
           borderSide: BorderSide(color: colors.danger, width: 1.5),
         ),
         hintStyle: AppTypography.body(colors.textMuted, myanmar: isMyanmar),
+        helperStyle: AppTypography.helperText(colors.textMuted, myanmar: isMyanmar),
+        errorStyle: AppTypography.helperText(colors.danger, myanmar: isMyanmar),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: colors.surfaceElevated,
@@ -283,11 +292,13 @@ abstract final class AppTheme {
         headlineSmall: AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
         titleLarge: AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
         titleMedium: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMyanmar),
-        titleSmall: AppTypography.bodyStrong(colors.textPrimary, myanmar: isMyanmar),
-        bodyLarge: AppTypography.bodyStrong(colors.textPrimary, myanmar: isMyanmar),
+        titleSmall: AppTypography.subsectionTitle(colors.textPrimary, myanmar: isMyanmar),
+        bodyLarge: AppTypography.bodyLarge(colors.textPrimary, myanmar: isMyanmar),
         bodyMedium: AppTypography.body(colors.textPrimary, myanmar: isMyanmar),
-        labelLarge: AppTypography.label(colors.textPrimary, myanmar: isMyanmar),
         bodySmall: AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
+        labelLarge: AppTypography.buttonLabel(colors.textPrimary, myanmar: isMyanmar),
+        labelMedium: AppTypography.label(colors.textPrimary, myanmar: isMyanmar),
+        labelSmall: AppTypography.helperText(colors.textMuted, myanmar: isMyanmar),
       ),
     );
   }

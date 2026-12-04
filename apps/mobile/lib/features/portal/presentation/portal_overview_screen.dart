@@ -21,8 +21,10 @@ class PortalOverviewScreen extends ConsumerWidget {
     final profileAsync = ref.watch(portalProfileProvider);
     final invoicesAsync = ref.watch(portalInvoicesProvider);
     final colors = context.appColors;
-    final theme = Theme.of(context);
     final l10n = context.l10n;
+    final horizontalPadding = AppBreakpoints.isTabletOrWider(MediaQuery.sizeOf(context).width)
+        ? AppSpacing.lg
+        : AppSpacing.md;
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -34,7 +36,7 @@ class PortalOverviewScreen extends ConsumerWidget {
         ]);
       },
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(AppSpacing.md, 10, AppSpacing.md, AppSpacing.md),
+        padding: EdgeInsets.fromLTRB(horizontalPadding, 10, horizontalPadding, AppSpacing.md),
         children: [
           profileAsync.when(
             loading: () => AppLoadingState(message: l10n.loadingOverview),
@@ -239,7 +241,7 @@ class PortalOverviewScreen extends ConsumerWidget {
                                 style: AppTypography.caption(
                                   colors.textSecondary,
                                   myanmar: isMyanmar,
-                                ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                                ),
                               ),
                             ],
                           ),
@@ -258,12 +260,8 @@ class PortalOverviewScreen extends ConsumerWidget {
                           AppBilingualName(
                             primary: profile.tenantName,
                             secondary: profile.tenantNameSecondary,
-                            primaryStyle: theme.textTheme.bodyMedium?.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                            secondaryStyle: theme.textTheme.bodySmall?.copyWith(
-                              color: colors.textMuted,
-                            ),
+                            primaryStyle: AppTypography.body(colors.textSecondary, myanmar: true),
+                            secondaryStyle: AppTypography.caption(colors.textMuted, myanmar: true),
                           ),
                         ],
                       ],
@@ -358,10 +356,7 @@ class _PortalRecentInvoiceCard extends StatelessWidget {
               amount: invoice.grandTotal,
               currency: currency,
               scale: scale,
-              style: AppTypography.sectionTitle(
-                colors.textPrimary,
-                myanmar: isMyanmar,
-              ).copyWith(fontWeight: FontWeight.w700),
+              style: AppTypography.financialAmount(colors.textPrimary, myanmar: isMyanmar),
             ),
           ),
           const SizedBox(height: 4),

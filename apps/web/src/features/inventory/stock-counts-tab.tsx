@@ -152,7 +152,7 @@ export function StockCountsTab({
             <div className="min-w-0">
               <h3
                 id="cycle-suggestions-title"
-                className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]"
+                className="erp-type-subsection-title flex items-center gap-1.5 text-[var(--text-primary)]"
               >
                 <Sparkles
                   className="size-4 shrink-0 text-[var(--accent-interactive)]"
@@ -160,7 +160,7 @@ export function StockCountsTab({
                 />
                 <span>{t("inventoryOps.cycleSuggestionsTitle")}</span>
               </h3>
-              <p className="text-xs text-[var(--text-secondary)]">
+              <p className="erp-type-helper-text text-[var(--text-secondary)]">
                 {t("inventoryOps.cycleSuggestionsDesc")}
               </p>
             </div>
@@ -192,7 +192,7 @@ export function StockCountsTab({
               <TableSkeleton rows={3} columns={5} label={t("actions.loading")} />
             </div>
           ) : suggestions.length === 0 ? (
-            <p className="px-4 py-3 text-xs text-[var(--text-secondary)]">
+            <p className="erp-type-helper-text px-4 py-3 text-[var(--text-secondary)]">
               {t("inventory.countsTab.noSuggestions")}
             </p>
           ) : (
@@ -235,12 +235,14 @@ export function StockCountsTab({
                           />
                         </td>
                         <td data-label={t("inventory.countsTab.skuItemHeader")} data-stack-primary>
-                          <span className="font-mono text-xs">{item.sku}</span> —{" "}
-                          <span className="font-medium">{item.name}</span>
+                          <div className="min-w-0">
+                            <span className="erp-type-table-cell font-mono">{item.sku}</span> —{" "}
+                            <span className="font-medium">{item.name}</span>
+                          </div>
                         </td>
                         <td
                           data-label={t("table.onHand")}
-                          className="text-end font-mono text-xs tabular-nums"
+                          className="erp-type-table-cell text-end font-sans tabular-nums"
                         >
                           <QuantityDisplay
                             value={item.quantityOnHand}
@@ -250,7 +252,7 @@ export function StockCountsTab({
                         </td>
                         <td
                           data-label={t("table.stockValue")}
-                          className="text-end font-mono text-xs tabular-nums"
+                          className="erp-type-table-cell text-end font-sans tabular-nums"
                         >
                           {formatMoneyDisplay(item.stockValue, currencyScale, currency)}
                         </td>
@@ -259,7 +261,7 @@ export function StockCountsTab({
                             {item.priorityReasons.map((reason) => (
                               <span
                                 key={reason}
-                                className="rounded-[var(--radius-sm)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]"
+                                className="erp-type-label rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 text-[var(--text-secondary)]"
                               >
                                 {localizePriorityReason(reason, t)}
                               </span>
@@ -268,7 +270,7 @@ export function StockCountsTab({
                         </td>
                         <td
                           data-label={t("inventory.countsTab.scoreHeader")}
-                          className="text-end font-mono text-xs font-semibold tabular-nums"
+                          className="erp-type-table-cell text-end font-sans font-semibold tabular-nums"
                         >
                           {item.priorityScore.toFixed(0)}
                         </td>
@@ -291,12 +293,12 @@ export function StockCountsTab({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5">
           <div
             id="stock-count-sessions-title"
-            className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]"
+            className="erp-type-subsection-title flex items-center gap-2 text-[var(--text-primary)]"
           >
             <ClipboardCheck className="size-4" aria-hidden="true" />
             <span>{t("inventoryOps.tabStockCounts")}</span>
           </div>
-          <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+          <span className="erp-type-caption text-[var(--text-secondary)] tabular-nums">
             {t("inventory.countsTab.sessionsCount", { count: meta?.totalItems ?? sessions.length })}
           </span>
         </div>
@@ -349,18 +351,22 @@ export function StockCountsTab({
                         <td
                           data-label={t("inventory.countsTab.countNumberHeader")}
                           data-stack-primary
-                          className="font-mono text-xs"
                         >
-                          <div className="font-semibold text-[var(--text-primary)]">
-                            {session.countNumber}
-                          </div>
-                          {session.title ? (
-                            <div className="font-sans text-[11px] text-[var(--text-secondary)]">
-                              {session.title}
+                          <div className="min-w-0">
+                            <div className="erp-type-table-cell font-mono font-semibold text-[var(--text-primary)]">
+                              {session.countNumber}
                             </div>
-                          ) : null}
+                            {session.title ? (
+                              <div className="erp-type-caption text-[var(--text-secondary)]">
+                                {session.title}
+                              </div>
+                            ) : null}
+                          </div>
                         </td>
-                        <td data-label={t("table.branch")} className="font-mono text-xs">
+                        <td
+                          data-label={t("table.branch")}
+                          className="erp-type-table-cell font-mono"
+                        >
                           {session.branchCode}
                         </td>
                         <td data-label={t("table.method")}>
@@ -370,7 +376,7 @@ export function StockCountsTab({
                               label={localizeStatus(session.countType)}
                             />
                             {session.isBlind ? (
-                              <span className="inline-flex items-center gap-0.5 text-[11px] text-[var(--text-muted)]">
+                              <span className="erp-type-caption inline-flex items-center gap-0.5 text-[var(--text-muted)]">
                                 <EyeOff className="size-3" aria-hidden="true" />
                                 {t("inventory.countsTab.blindShort")}
                               </span>
@@ -385,21 +391,23 @@ export function StockCountsTab({
                         </td>
                         <td
                           data-label={t("inventory.countsTab.progressHeader")}
-                          className="font-mono text-xs tabular-nums"
+                          className="erp-type-table-cell font-sans tabular-nums"
                         >
-                          {session.countedLines + session.adjustedLines}/{session.totalLines} ({pct}
-                          %)
-                          {session.recountLines > 0 ? (
-                            <span className="ml-1 text-[var(--status-danger-fg)]">
-                              {t("inventory.countsTab.recountInline", {
-                                count: session.recountLines,
-                              })}
-                            </span>
-                          ) : null}
+                          <span className="min-w-0">
+                            {session.countedLines + session.adjustedLines}/{session.totalLines} (
+                            {pct}%)
+                            {session.recountLines > 0 ? (
+                              <span className="ms-1 text-[var(--status-danger-fg)]">
+                                {t("inventory.countsTab.recountInline", {
+                                  count: session.recountLines,
+                                })}
+                              </span>
+                            ) : null}
+                          </span>
                         </td>
                         <td
                           data-label={t("inventory.countsTab.variancesHeader")}
-                          className="text-xs tabular-nums"
+                          className="erp-type-table-cell font-sans tabular-nums"
                         >
                           {session.blindMasked || typeof session.varianceLines !== "number"
                             ? t("inventory.countsTab.hiddenBlind")
@@ -423,7 +431,7 @@ export function StockCountsTab({
         )}
 
         {meta && meta.totalPages > 1 ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
+          <div className="erp-type-caption flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-[var(--text-secondary)]">
             <span>
               {t("pagination.pageOfTotal", {
                 page: meta.page,
@@ -481,12 +489,10 @@ export function StockCountsTab({
               <DetailField
                 label={t("inventory.countsTab.scoreHeader")}
                 value={inspectedSuggestion.priorityScore.toFixed(0)}
-                mono
               />
               <DetailField label={t("table.name")} value={inspectedSuggestion.name} fullWidth />
               <DetailField
                 label={t("table.onHand")}
-                mono
                 value={
                   <QuantityDisplay
                     value={inspectedSuggestion.quantityOnHand}
@@ -497,7 +503,6 @@ export function StockCountsTab({
               />
               <DetailField
                 label={t("table.stockValue")}
-                mono
                 value={formatMoneyDisplay(inspectedSuggestion.stockValue, currencyScale, currency)}
               />
               <DetailField
@@ -508,7 +513,7 @@ export function StockCountsTab({
                     {inspectedSuggestion.priorityReasons.map((reason) => (
                       <span
                         key={reason}
-                        className="rounded-[var(--radius-sm)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)] ring-1 ring-[var(--border-subtle)]"
+                        className="erp-type-label rounded-[var(--radius-sm)] bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--text-secondary)] ring-1 ring-[var(--border-subtle)]"
                       >
                         {localizePriorityReason(reason, t)}
                       </span>

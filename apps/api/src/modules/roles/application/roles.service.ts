@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { compareDecimal, roundMoney, toDecimal } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
@@ -13,6 +13,7 @@ import {
 } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { AuthSessionVerifierAdapter } from "../../auth/infrastructure/auth-session-verifier.adapter.js";
 import {
   ROLE_REPOSITORY_PORT,
   type RoleCallerAuthorityRecord,
@@ -89,6 +90,7 @@ export class RolesService {
     @Inject(UNIT_OF_WORK_PORT) private readonly unitOfWork: UnitOfWorkPort,
     @Inject(ROLE_REPOSITORY_PORT) private readonly roleRepo: RoleRepositoryPort,
     private readonly auditLogsFacade: AuditLogsFacade,
+    @Optional() private readonly sessionVerifier?: AuthSessionVerifierAdapter,
   ) {}
 
   async listRoles(principal: StaffTenantContext): Promise<readonly RoleRecord[]> {
@@ -211,109 +213,114 @@ export class RolesService {
         ? [...new Set(patch.permissionCodes.map((c) => c.trim()))].filter((c) => c.length > 0)
         : undefined;
 
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const caller = await this.roleRepo.getCallerAuthority(
-        principal.tenantId,
-        principal.membershipId,
-      );
-      if (!caller) {
-        throw new ForbiddenDomainError("Active staff membership is required.", "FORBIDDEN");
-      }
-
-      const existing = await this.roleRepo.findById(roleId);
-      if (!existing) {
-        throw new NotFoundDomainError(`Role "${roleId}" not found.`, "ROLE_NOT_FOUND");
-      }
-
-      if (existing.isSystem && trimmedName !== undefined && trimmedName !== existing.name) {
-        throw new ValidationDomainError(
-          "System role names cannot be renamed.",
-          "SYSTEM_ROLE_IMMUTABLE",
+    return this.unitOfWork
+      .runInTenantTransaction(principal, async () => {
+        const caller = await this.roleRepo.getCallerAuthority(
+          principal.tenantId,
+          principal.membershipId,
         );
-      }
+        if (!caller) {
+          throw new ForbiddenDomainError("Active staff membership is required.", "FORBIDDEN");
+        }
 
-      if (existing.isSystem && existing.name === "Owner") {
-        const permissionsChanged =
-          normalizedUniqueCodes !== undefined &&
-          !haveSamePermissionSet(existing.permissionCodes, normalizedUniqueCodes);
-        const discountChanged =
-          normalizedPercent !== undefined &&
-          compareDecimal(normalizedPercent, existing.maxDiscountPercent) !== 0;
-        if (permissionsChanged || discountChanged) {
+        const existing = await this.roleRepo.findById(roleId);
+        if (!existing) {
+          throw new NotFoundDomainError(`Role "${roleId}" not found.`, "ROLE_NOT_FOUND");
+        }
+
+        if (existing.isSystem && trimmedName !== undefined && trimmedName !== existing.name) {
           throw new ValidationDomainError(
-            "The built-in Owner role always retains full administrative access and cannot have its permissions or discount limit modified.",
-            "SYSTEM_OWNER_ROLE_IMMUTABLE",
+            "System role names cannot be renamed.",
+            "SYSTEM_ROLE_IMMUTABLE",
           );
         }
-      }
 
-      // Callers cannot modify roles exceeding their own permissions/discount cap,
-      // nor raise a role's privileges above their own.
-      assertNoRolePrivilegeEscalation(
-        caller,
-        existing.name,
-        existing.permissionCodes,
-        existing.maxDiscountPercent,
-      );
-
-      let permissionIds: string[] | undefined;
-      if (normalizedUniqueCodes !== undefined) {
-        const codeMap = await this.roleRepo.findPermissionIdsByCodes(normalizedUniqueCodes);
-        const missing = normalizedUniqueCodes.filter((code) => !codeMap.has(code));
-        if (missing.length > 0) {
-          throw new ValidationDomainError(
-            `Unknown permission code(s): ${missing.join(", ")}`,
-            "UNKNOWN_PERMISSIONS",
-          );
+        if (existing.isSystem && existing.name === "Owner") {
+          const permissionsChanged =
+            normalizedUniqueCodes !== undefined &&
+            !haveSamePermissionSet(existing.permissionCodes, normalizedUniqueCodes);
+          const discountChanged =
+            normalizedPercent !== undefined &&
+            compareDecimal(normalizedPercent, existing.maxDiscountPercent) !== 0;
+          if (permissionsChanged || discountChanged) {
+            throw new ValidationDomainError(
+              "The built-in Owner role always retains full administrative access and cannot have its permissions or discount limit modified.",
+              "SYSTEM_OWNER_ROLE_IMMUTABLE",
+            );
+          }
         }
-        permissionIds = normalizedUniqueCodes
-          .map((code) => codeMap.get(code))
-          .filter((id): id is string => typeof id === "string");
-      }
 
-      const nextName = trimmedName ?? existing.name;
-      const nextPermissionCodes = normalizedUniqueCodes ?? existing.permissionCodes;
-      const nextMaxDiscountPercent = normalizedPercent ?? existing.maxDiscountPercent;
-      assertNoRolePrivilegeEscalation(
-        caller,
-        nextName,
-        nextPermissionCodes,
-        nextMaxDiscountPercent,
-      );
+        // Callers cannot modify roles exceeding their own permissions/discount cap,
+        // nor raise a role's privileges above their own.
+        assertNoRolePrivilegeEscalation(
+          caller,
+          existing.name,
+          existing.permissionCodes,
+          existing.maxDiscountPercent,
+        );
 
-      const updated = await this.roleRepo.update(existing.id, principal.tenantId, {
-        ...(trimmedName !== undefined ? { name: trimmedName } : {}),
-        ...(patch.description !== undefined
-          ? { description: normalizeDescription(patch.description) }
-          : {}),
-        ...(normalizedPercent !== undefined ? { maxDiscountPercent: normalizedPercent } : {}),
-        ...(permissionIds !== undefined ? { permissionIds } : {}),
+        let permissionIds: string[] | undefined;
+        if (normalizedUniqueCodes !== undefined) {
+          const codeMap = await this.roleRepo.findPermissionIdsByCodes(normalizedUniqueCodes);
+          const missing = normalizedUniqueCodes.filter((code) => !codeMap.has(code));
+          if (missing.length > 0) {
+            throw new ValidationDomainError(
+              `Unknown permission code(s): ${missing.join(", ")}`,
+              "UNKNOWN_PERMISSIONS",
+            );
+          }
+          permissionIds = normalizedUniqueCodes
+            .map((code) => codeMap.get(code))
+            .filter((id): id is string => typeof id === "string");
+        }
+
+        const nextName = trimmedName ?? existing.name;
+        const nextPermissionCodes = normalizedUniqueCodes ?? existing.permissionCodes;
+        const nextMaxDiscountPercent = normalizedPercent ?? existing.maxDiscountPercent;
+        assertNoRolePrivilegeEscalation(
+          caller,
+          nextName,
+          nextPermissionCodes,
+          nextMaxDiscountPercent,
+        );
+
+        const updated = await this.roleRepo.update(existing.id, principal.tenantId, {
+          ...(trimmedName !== undefined ? { name: trimmedName } : {}),
+          ...(patch.description !== undefined
+            ? { description: normalizeDescription(patch.description) }
+            : {}),
+          ...(normalizedPercent !== undefined ? { maxDiscountPercent: normalizedPercent } : {}),
+          ...(permissionIds !== undefined ? { permissionIds } : {}),
+        });
+
+        await this.auditLogsFacade.recordInCurrentTx({
+          tenantId: principal.tenantId,
+          actorId: principal.actorId,
+          actorType: "STAFF",
+          action: "ROLE_UPDATED",
+          entityType: "ROLE",
+          entityId: updated.id,
+          oldValues: {
+            name: existing.name,
+            description: existing.description,
+            maxDiscountPercent: existing.maxDiscountPercent,
+            permissionCodes: existing.permissionCodes,
+          },
+          newValues: {
+            name: updated.name,
+            description: updated.description,
+            maxDiscountPercent: updated.maxDiscountPercent,
+            permissionCodes: updated.permissionCodes,
+          },
+          requestId: principal.requestId,
+        });
+
+        return updated;
+      })
+      .then((updated) => {
+        this.sessionVerifier?.invalidateTenant(principal.tenantId);
+        return updated;
       });
-
-      await this.auditLogsFacade.recordInCurrentTx({
-        tenantId: principal.tenantId,
-        actorId: principal.actorId,
-        actorType: "STAFF",
-        action: "ROLE_UPDATED",
-        entityType: "ROLE",
-        entityId: updated.id,
-        oldValues: {
-          name: existing.name,
-          description: existing.description,
-          maxDiscountPercent: existing.maxDiscountPercent,
-          permissionCodes: existing.permissionCodes,
-        },
-        newValues: {
-          name: updated.name,
-          description: updated.description,
-          maxDiscountPercent: updated.maxDiscountPercent,
-          permissionCodes: updated.permissionCodes,
-        },
-        requestId: principal.requestId,
-      });
-
-      return updated;
-    });
   }
 
   async deleteRole(principal: StaffTenantContext, roleId: string): Promise<void> {
@@ -324,70 +331,77 @@ export class RolesService {
       );
     }
 
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const caller = await this.roleRepo.getCallerAuthority(
-        principal.tenantId,
-        principal.membershipId,
-      );
-      if (!caller) {
-        throw new ForbiddenDomainError("Active staff membership is required.", "FORBIDDEN");
-      }
-
-      const existing = await this.roleRepo.findById(roleId);
-      if (!existing) {
-        throw new NotFoundDomainError(`Role "${roleId}" not found.`, "ROLE_NOT_FOUND");
-      }
-
-      if (existing.isSystem) {
-        throw new ValidationDomainError("System roles cannot be deleted.", "SYSTEM_ROLE_IMMUTABLE");
-      }
-
-      assertNoRolePrivilegeEscalation(
-        caller,
-        existing.name,
-        existing.permissionCodes,
-        existing.maxDiscountPercent,
-      );
-
-      const assignedCount = await this.roleRepo.countMemberAssignments(
-        principal.tenantId,
-        existing.id,
-      );
-      if (assignedCount > 0) {
-        throw new ConflictDomainError(
-          `Role "${existing.name}" is currently assigned to ${assignedCount} staff member(s). Reassign them before deleting.`,
-          "ROLE_IN_USE",
+    return this.unitOfWork
+      .runInTenantTransaction(principal, async () => {
+        const caller = await this.roleRepo.getCallerAuthority(
+          principal.tenantId,
+          principal.membershipId,
         );
-      }
+        if (!caller) {
+          throw new ForbiddenDomainError("Active staff membership is required.", "FORBIDDEN");
+        }
 
-      const hasPendingInvite = await this.roleRepo.hasPendingInvitationForRole(
-        principal.tenantId,
-        existing.id,
-      );
-      if (hasPendingInvite) {
-        throw new ConflictDomainError(
-          `Role "${existing.name}" is referenced by a pending staff invitation and cannot be deleted.`,
-          "ROLE_IN_USE",
+        const existing = await this.roleRepo.findById(roleId);
+        if (!existing) {
+          throw new NotFoundDomainError(`Role "${roleId}" not found.`, "ROLE_NOT_FOUND");
+        }
+
+        if (existing.isSystem) {
+          throw new ValidationDomainError(
+            "System roles cannot be deleted.",
+            "SYSTEM_ROLE_IMMUTABLE",
+          );
+        }
+
+        assertNoRolePrivilegeEscalation(
+          caller,
+          existing.name,
+          existing.permissionCodes,
+          existing.maxDiscountPercent,
         );
-      }
 
-      await this.roleRepo.delete(existing.id, principal.tenantId);
+        const assignedCount = await this.roleRepo.countMemberAssignments(
+          principal.tenantId,
+          existing.id,
+        );
+        if (assignedCount > 0) {
+          throw new ConflictDomainError(
+            `Role "${existing.name}" is currently assigned to ${assignedCount} staff member(s). Reassign them before deleting.`,
+            "ROLE_IN_USE",
+          );
+        }
 
-      await this.auditLogsFacade.recordInCurrentTx({
-        tenantId: principal.tenantId,
-        actorId: principal.actorId,
-        actorType: "STAFF",
-        action: "ROLE_DELETED",
-        entityType: "ROLE",
-        entityId: existing.id,
-        oldValues: {
-          name: existing.name,
-          description: existing.description,
-          maxDiscountPercent: existing.maxDiscountPercent,
-          permissionCodes: existing.permissionCodes,
-        },
-        requestId: principal.requestId,
+        const hasPendingInvite = await this.roleRepo.hasPendingInvitationForRole(
+          principal.tenantId,
+          existing.id,
+        );
+        if (hasPendingInvite) {
+          throw new ConflictDomainError(
+            `Role "${existing.name}" is referenced by a pending staff invitation and cannot be deleted.`,
+            "ROLE_IN_USE",
+          );
+        }
+
+        await this.roleRepo.delete(existing.id, principal.tenantId);
+
+        await this.auditLogsFacade.recordInCurrentTx({
+          tenantId: principal.tenantId,
+          actorId: principal.actorId,
+          actorType: "STAFF",
+          action: "ROLE_DELETED",
+          entityType: "ROLE",
+          entityId: existing.id,
+          oldValues: {
+            name: existing.name,
+            description: existing.description,
+            maxDiscountPercent: existing.maxDiscountPercent,
+            permissionCodes: existing.permissionCodes,
+          },
+          requestId: principal.requestId,
+        });
+      })
+      .then(() => {
+        this.sessionVerifier?.invalidateTenant(principal.tenantId);
       });
-    });
   }
 }

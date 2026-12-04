@@ -1,5 +1,5 @@
 /** Semantic version of the Retail ERP unified design system contract. */
-export const DESIGN_SYSTEM_VERSION = "3.1.0" as const;
+export const DESIGN_SYSTEM_VERSION = "3.3.0" as const;
 
 export interface FoundationSwatch {
   readonly id: string;
@@ -399,11 +399,34 @@ export const materials = {
   readonly dark: LiquidMistScheme;
 };
 
+export type TypographyFontRole = "latin" | "myanmar";
+export type TypographyColorRole = "textPrimary" | "textSecondary" | "textMuted";
+export type TypographyRoleKey =
+  | "displayHero"
+  | "pageTitle"
+  | "sectionTitle"
+  | "subsectionTitle"
+  | "bodyLarge"
+  | "body"
+  | "bodyStrong"
+  | "label"
+  | "caption"
+  | "helperText"
+  | "financialAmount"
+  | "tableHeader"
+  | "tableCell"
+  | "navigationLabel"
+  | "buttonLabel";
+
 export interface TypographyRoleToken {
+  readonly displayName: string;
+  readonly fontFamily: TypographyFontRole;
   readonly fontSizePx: number;
   readonly lineHeightPx: number;
-  readonly fontWeight: 400 | 600 | 700;
+  readonly myanmarLineHeight: number;
+  readonly fontWeight: 400 | 500 | 600 | 700;
   readonly letterSpacingPx: number;
+  readonly colorRole: TypographyColorRole;
   readonly tabularNums: boolean;
   readonly usage: string;
 }
@@ -412,72 +435,196 @@ export interface TypographyRoleToken {
 export const typography = {
   myanmarLineHeight: 1.6,
   latinFontStack:
-    'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif',
+    '"Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif',
   myanmarFontStack:
     '"Noto Sans Myanmar", "Pyidaungsu", "Myanmar Sangam MN", "Myanmar Text", ui-sans-serif, system-ui, sans-serif',
   scale: {
     displayHero: {
+      displayName: "Display/Hero",
+      fontFamily: "latin",
       fontSizePx: 24,
       lineHeightPx: 30,
+      myanmarLineHeight: 1.45,
       fontWeight: 700,
       letterSpacingPx: -0.5,
+      colorRole: "textPrimary",
       tabularNums: true,
       usage: "KPI hero balance and primary revenue metrics",
     },
     pageTitle: {
+      displayName: "Page Title",
+      fontFamily: "latin",
       fontSizePx: 20,
       lineHeightPx: 26,
+      myanmarLineHeight: 1.45,
       fontWeight: 600,
       letterSpacingPx: -0.3,
+      colorRole: "textPrimary",
       tabularNums: false,
       usage: "Web page headings and Mobile app bar titles",
     },
     sectionTitle: {
+      displayName: "Section Title",
+      fontFamily: "latin",
       fontSizePx: 15,
       lineHeightPx: 20,
+      myanmarLineHeight: 1.45,
       fontWeight: 600,
       letterSpacingPx: -0.1,
+      colorRole: "textPrimary",
       tabularNums: false,
       usage: "Card titles, drawer headers, and AppSectionHeader",
     },
-    bodyStrong: {
-      fontSizePx: 13.5,
-      lineHeightPx: 18,
+    subsectionTitle: {
+      displayName: "Subsection Title",
+      fontFamily: "latin",
+      fontSizePx: 14,
+      lineHeightPx: 20,
+      myanmarLineHeight: 1.45,
       fontWeight: 600,
-      letterSpacingPx: 0,
-      tabularNums: true,
-      usage: "Table row identifiers, SKUs, invoice numbers, and primary labels",
+      letterSpacingPx: -0.05,
+      colorRole: "textPrimary",
+      tabularNums: false,
+      usage: "Subgroup headers, filter panel titles, and secondary detail blocks",
     },
-    body: {
-      fontSizePx: 13.5,
-      lineHeightPx: 18,
+    bodyLarge: {
+      displayName: "Body Large",
+      fontFamily: "latin",
+      fontSizePx: 15,
+      lineHeightPx: 22,
+      myanmarLineHeight: 1.6,
       fontWeight: 400,
       letterSpacingPx: 0,
+      colorRole: "textPrimary",
+      tabularNums: false,
+      usage: "Lead descriptions, modal introductions, and primary customer summaries",
+    },
+    body: {
+      displayName: "Body",
+      fontFamily: "latin",
+      fontSizePx: 13.5,
+      lineHeightPx: 18,
+      myanmarLineHeight: 1.6,
+      fontWeight: 400,
+      letterSpacingPx: 0,
+      colorRole: "textPrimary",
       tabularNums: false,
       usage: "Standard operational copy, form values, and descriptions",
     },
+    bodyStrong: {
+      displayName: "Body Strong",
+      fontFamily: "latin",
+      fontSizePx: 13.5,
+      lineHeightPx: 18,
+      myanmarLineHeight: 1.6,
+      fontWeight: 600,
+      letterSpacingPx: 0,
+      colorRole: "textPrimary",
+      tabularNums: true,
+      usage: "Table row identifiers, SKUs, invoice numbers, and primary labels",
+    },
     label: {
+      displayName: "Label",
+      fontFamily: "latin",
       fontSizePx: 11.5,
       lineHeightPx: 15,
+      myanmarLineHeight: 1.6,
       fontWeight: 600,
       letterSpacingPx: 0.15,
+      colorRole: "textSecondary",
       tabularNums: false,
       usage: "Form field labels, badges, tabs, and filter chips",
     },
     caption: {
+      displayName: "Caption",
+      fontFamily: "latin",
       fontSizePx: 11.5,
       lineHeightPx: 15,
+      myanmarLineHeight: 1.6,
       fontWeight: 400,
       letterSpacingPx: 0.05,
+      colorRole: "textMuted",
       tabularNums: true,
-      usage: "Timestamps, branch codes, helper text, and secondary names",
+      usage: "Timestamps, branch codes, metadata counts, and secondary names",
+    },
+    helperText: {
+      displayName: "Helper Text",
+      fontFamily: "latin",
+      fontSizePx: 11.5,
+      lineHeightPx: 16,
+      myanmarLineHeight: 1.6,
+      fontWeight: 400,
+      letterSpacingPx: 0.05,
+      colorRole: "textMuted",
+      tabularNums: false,
+      usage: "Form guidance, field validation messages, and recovery hints",
+    },
+    financialAmount: {
+      displayName: "Financial Amount",
+      fontFamily: "latin",
+      fontSizePx: 16,
+      lineHeightPx: 22,
+      myanmarLineHeight: 1.6,
+      fontWeight: 700,
+      letterSpacingPx: -0.2,
+      colorRole: "textPrimary",
+      tabularNums: true,
+      usage: "Grand totals, payment balances, and server-authoritative MMK amounts",
+    },
+    tableHeader: {
+      displayName: "Table Header",
+      fontFamily: "latin",
+      fontSizePx: 11.5,
+      lineHeightPx: 15,
+      myanmarLineHeight: 1.6,
+      fontWeight: 600,
+      letterSpacingPx: 0.2,
+      colorRole: "textSecondary",
+      tabularNums: false,
+      usage: "Data table column headers and sticky register headings",
+    },
+    tableCell: {
+      displayName: "Table Cell",
+      fontFamily: "latin",
+      fontSizePx: 12.5,
+      lineHeightPx: 18,
+      myanmarLineHeight: 1.6,
+      fontWeight: 400,
+      letterSpacingPx: 0,
+      colorRole: "textPrimary",
+      tabularNums: true,
+      usage: "Operational ledger cells, stock quantities, and line-item amounts",
+    },
+    navigationLabel: {
+      displayName: "Navigation Label",
+      fontFamily: "latin",
+      fontSizePx: 12.5,
+      lineHeightPx: 17,
+      myanmarLineHeight: 1.6,
+      fontWeight: 500,
+      letterSpacingPx: 0.05,
+      colorRole: "textSecondary",
+      tabularNums: false,
+      usage: "Top navigation menus, mobile bottom navigation bar labels, and breadcrumbs",
+    },
+    buttonLabel: {
+      displayName: "Button Label",
+      fontFamily: "latin",
+      fontSizePx: 13,
+      lineHeightPx: 18,
+      myanmarLineHeight: 1.6,
+      fontWeight: 600,
+      letterSpacingPx: 0.05,
+      colorRole: "textPrimary",
+      tabularNums: false,
+      usage: "Primary, secondary, ghost, and destructive action button labels",
     },
   },
 } as const satisfies {
   readonly myanmarLineHeight: number;
   readonly latinFontStack: string;
   readonly myanmarFontStack: string;
-  readonly scale: Record<string, TypographyRoleToken>;
+  readonly scale: Record<TypographyRoleKey, TypographyRoleToken>;
 };
 
 /** Strictly 4-based spatial scale shared across Web (px/rem) and Flutter (dp). */
@@ -490,6 +637,68 @@ export const spacing = {
   xxl: 24,
   xxxl: 32,
 } as const;
+
+export interface BreakpointTierSpec {
+  readonly id: "phone" | "large-phone" | "tablet" | "desktop" | "wide";
+  readonly key: "xs" | "sm" | "md" | "lg" | "wide";
+  readonly label: string;
+  readonly minWidthPx: number;
+  readonly maxWidthPx: number | null;
+  readonly usage: string;
+}
+
+/** Canonical 5-tier responsive breakpoints shared across Web and Flutter (`v3.3.0`). */
+export const breakpoints = {
+  sm: 640,
+  md: 768,
+  lg: 1024,
+  xl: 1280,
+  wide: 1440,
+} as const;
+
+/** Ordered 5-tier responsive layout contract (`<640`, `640-767`, `768-1023`, `1024-1439`, `1440+`). */
+export const breakpointTiers: readonly BreakpointTierSpec[] = [
+  {
+    id: "phone",
+    key: "xs",
+    label: "<640px",
+    minWidthPx: 0,
+    maxWidthPx: 639,
+    usage: "Single-column phone layouts, bottom sheets, and stacked worklist cards",
+  },
+  {
+    id: "large-phone",
+    key: "sm",
+    label: "640-767px",
+    minWidthPx: breakpoints.sm,
+    maxWidthPx: 767,
+    usage: "Two-column compact cards, inline toolbar filters, and landscape phone views",
+  },
+  {
+    id: "tablet",
+    key: "md",
+    label: "768-1023px",
+    minWidthPx: breakpoints.md,
+    maxWidthPx: 1023,
+    usage: "Tablet POS portrait split views and compact multi-column operational grids",
+  },
+  {
+    id: "desktop",
+    key: "lg",
+    label: "1024-1439px",
+    minWidthPx: breakpoints.lg,
+    maxWidthPx: 1439,
+    usage: "Standard laptop/desktop ERP tables, side-by-side POS cart, and drawers",
+  },
+  {
+    id: "wide",
+    key: "wide",
+    label: "1440px+",
+    minWidthPx: breakpoints.wide,
+    maxWidthPx: null,
+    usage: "Wide desktop multi-pane analytics, full-density registers, and utility chrome",
+  },
+] as const;
 
 export interface RadiusTokenSpec {
   readonly id: "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "pill" | "circle";

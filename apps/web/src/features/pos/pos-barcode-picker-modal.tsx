@@ -73,40 +73,40 @@ export function PosBarcodePickerModal({
             >
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono text-[10px] font-semibold text-[var(--text-muted)]">
+                  <span className="erp-type-caption font-mono font-semibold text-[var(--text-muted)]">
                     {item.sku}
                   </span>
                   {item.barcode ? (
-                    <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                    <span className="erp-type-caption font-mono text-[var(--text-muted)]">
                       #{item.barcode}
                     </span>
                   ) : null}
                   {isOutOfStock ? (
-                    <span className="rounded-[var(--radius-pill)] bg-[var(--status-danger-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--status-danger-fg)]">
+                    <span className="erp-type-label rounded-[var(--radius-pill)] bg-[var(--status-danger-bg)] px-1.5 py-0.5 text-[var(--status-danger-fg)]">
                       {t("common.outOfStockLower")}
                     </span>
                   ) : null}
                 </div>
-                <p className="text-xs font-semibold text-[var(--text-primary)]">
+                <p className="erp-type-body-strong text-[var(--text-primary)]">
                   {bilingual.primary}
                 </p>
                 {bilingual.secondary ? (
-                  <p className="font-myanmar text-[11px] text-[var(--text-secondary)]">
+                  <p className="font-myanmar erp-type-caption text-[var(--text-secondary)]">
                     {bilingual.secondary}
                   </p>
                 ) : null}
               </div>
 
               <div className="shrink-0 text-right">
-                <p className="font-mono text-xs font-bold text-[var(--text-primary)] tabular-nums">
+                <p className="erp-type-body-strong font-bold text-[var(--text-primary)] tabular-nums">
                   {formatMoneyDisplay(defaultSale.unitPrice, currencyScale, currency)}
-                  <span className="ml-1 text-[10px] font-normal text-[var(--text-muted)]">
+                  <span className="erp-type-caption ml-1 font-normal text-[var(--text-muted)]">
                     / {defaultSale.unitCode}
                   </span>
                 </p>
                 {typeof item.branchQuantityOnHand === "string" ? (
                   <p
-                    className={`font-mono text-[10px] tabular-nums ${
+                    className={`erp-type-caption tabular-nums ${
                       isOutOfStock
                         ? "font-semibold text-[var(--status-danger-fg)]"
                         : "text-[var(--text-secondary)]"
@@ -124,7 +124,13 @@ export function PosBarcodePickerModal({
         })}
       </div>
       <div className="flex justify-end pt-3">
-        <Button type="button" variant="outline" size="sm" onClick={onClose}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onClose}
+          className="min-h-[max(1.75rem,var(--target-size))]"
+        >
           {t("common.close")}
         </Button>
       </div>

@@ -422,7 +422,17 @@ function AdminInventoryContent({
   }
 
   if (!canRead) {
-    return <PermissionDeniedAlert permission="inventory.read" />;
+    return (
+      <div className="space-y-3">
+        <PageHeader
+          compact
+          eyebrow={t("domains.supplyChain")}
+          title={t("pages.inventory.title")}
+          subtitle={t("pages.inventory.subtitle")}
+        />
+        <PermissionDeniedAlert permission="inventory.read" />
+      </div>
+    );
   }
 
   const allBalances = inventoryQuery.data?.data ?? [];
@@ -504,6 +514,7 @@ function AdminInventoryContent({
     <div className="space-y-2.5">
       <PageHeader
         compact
+        eyebrow={t("domains.supplyChain")}
         title={t("pages.inventory.title")}
         subtitle={t("pages.inventory.subtitle")}
         actions={
@@ -600,7 +611,7 @@ function AdminInventoryContent({
       <Card variant="worklist">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
           <div
-            className="erp-tablist max-w-full min-w-0"
+            className="erp-tablist erp-tablist--wrap max-w-full min-w-0 gap-y-1.5"
             role="tablist"
             aria-label={t("inventory.tabs.ariaLabel")}
           >
@@ -612,7 +623,7 @@ function AdminInventoryContent({
               className="erp-tab"
             >
               <span>{t("inventoryOps.tabBalances")}</span>
-              <span className="ml-1.5 text-[11px] font-medium opacity-75 tabular-nums">
+              <span className="erp-type-caption ms-1.5 text-current opacity-75 tabular-nums">
                 ({totalBranchSkus})
               </span>
             </button>
@@ -626,7 +637,7 @@ function AdminInventoryContent({
               <ArrowUpDown className="size-3.5" aria-hidden="true" />
               <span>{t("inventoryOps.tabMovements")}</span>
               {movementsMeta ? (
-                <span className="text-[11px] font-medium opacity-75 tabular-nums">
+                <span className="erp-type-caption text-current opacity-75 tabular-nums">
                   ({movementsMeta.totalItems})
                 </span>
               ) : null}
@@ -642,7 +653,7 @@ function AdminInventoryContent({
               <Sliders className="size-3.5" aria-hidden="true" />
               <span>{t("inventoryOps.tabAdjustments")}</span>
               {(pendingAdjustmentsQuery.data ?? 0) > 0 ? (
-                <span className="rounded-full bg-[var(--status-warning-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--status-warning-fg)] tabular-nums">
+                <span className="erp-type-label rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-1.5 py-0.5 text-[var(--status-warning-fg)] tabular-nums">
                   {pendingAdjustmentsQuery.data}
                 </span>
               ) : null}
@@ -774,7 +785,7 @@ function AdminInventoryContent({
                 </button>
               ) : null}
             </div>
-            <p className="text-xs text-[var(--text-secondary)] tabular-nums">
+            <p className="erp-type-caption text-[var(--text-secondary)] tabular-nums">
               {t("inventory.movements.entriesCount", {
                 count: movementsMeta?.totalItems ?? movements.length,
               })}
@@ -826,6 +837,7 @@ function AdminInventoryContent({
                   <ResponsiveTableWrapper
                     headingId="stock-balances-heading"
                     mode="stack"
+                    stackBelow="lg"
                     flush
                     stickyHeader
                   >
@@ -834,12 +846,12 @@ function AdminInventoryContent({
                         <tr>
                           <th>{t("table.branch")}</th>
                           <th>{t("table.sku")}</th>
-                          <th className="min-w-[150px]">{t("table.name")}</th>
+                          <th className="min-w-[110px]">{t("table.name")}</th>
                           <th className="text-end">{t("table.onHand")}</th>
                           <th className="text-end">{t("table.reorder")}</th>
                           <th className="text-end">{t("table.wacCost")}</th>
                           <th className="text-end">{t("table.stockValue")}</th>
-                          <th className="w-8" aria-label={t("actions.viewDetails")} />
+                          <th className="w-6" aria-label={t("actions.viewDetails")} />
                         </tr>
                       </thead>
                       <tbody>
@@ -874,20 +886,20 @@ function AdminInventoryContent({
                             >
                               <td
                                 data-label={t("table.branch")}
-                                className="font-mono text-xs whitespace-nowrap"
+                                className="erp-type-table-cell font-mono whitespace-nowrap"
                               >
                                 {bal.branchCode}
                               </td>
                               <td
                                 data-label={t("table.sku")}
-                                className="font-mono text-xs font-semibold whitespace-nowrap"
+                                className="erp-type-table-cell font-mono font-semibold whitespace-nowrap"
                               >
                                 {bal.sku}
                               </td>
                               <td
                                 data-label={t("table.name")}
                                 data-stack-primary
-                                className="min-w-[150px] max-w-[260px]"
+                                className="min-w-[110px] max-w-[260px]"
                               >
                                 <div className="min-w-0">
                                   <p
@@ -898,7 +910,7 @@ function AdminInventoryContent({
                                   </p>
                                   {bilingual.secondary ? (
                                     <p
-                                      className="erp-cell-clamp font-myanmar text-[11px] text-[var(--text-muted)]"
+                                      className="erp-type-caption erp-cell-clamp font-myanmar text-[var(--text-muted)]"
                                       title={bilingual.secondary}
                                     >
                                       {bilingual.secondary}
@@ -910,7 +922,7 @@ function AdminInventoryContent({
                                 data-label={t("table.onHand")}
                                 className="text-end whitespace-nowrap"
                               >
-                                <div className="flex flex-wrap items-center justify-end gap-2 font-mono text-xs whitespace-nowrap tabular-nums">
+                                <div className="erp-type-table-cell flex flex-wrap items-center justify-end gap-2 font-sans whitespace-nowrap tabular-nums">
                                   <span
                                     className={
                                       isOut
@@ -936,7 +948,7 @@ function AdminInventoryContent({
                               </td>
                               <td
                                 data-label={t("table.reorder")}
-                                className="text-end font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
+                                className="erp-type-table-cell text-end font-sans whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                               >
                                 <QuantityDisplay
                                   value={bal.reorderLevel}
@@ -946,13 +958,13 @@ function AdminInventoryContent({
                               </td>
                               <td
                                 data-label={t("table.wacCost")}
-                                className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
+                                className="erp-type-table-cell text-end font-sans whitespace-nowrap tabular-nums"
                               >
                                 {formatMoneyDisplay(bal.averageCost, currencyScale, currency)}
                               </td>
                               <td
                                 data-label={t("table.stockValue")}
-                                className="text-end font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
+                                className="erp-type-table-cell text-end font-sans whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                               >
                                 {formatMoneyDisplay(rowValue, currencyScale, currency)}
                               </td>
@@ -969,7 +981,7 @@ function AdminInventoryContent({
                   </ResponsiveTableWrapper>
 
                   {balancesMeta && balancesMeta.totalPages > 1 ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">
+                    <div className="erp-type-caption flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-3 py-1.5 text-[var(--text-secondary)]">
                       <span className="tabular-nums">
                         {t("inventory.pagination.skusPageSummary", {
                           page: balancesMeta.page,
@@ -1064,13 +1076,13 @@ function AdminInventoryContent({
                             >
                               <td
                                 data-label={t("table.date")}
-                                className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
+                                className="erp-type-table-cell whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                               >
                                 {formatDisplayDateTime(mov.createdAt, locale)}
                               </td>
                               <td
                                 data-label={t("table.branch")}
-                                className="font-mono text-xs whitespace-nowrap"
+                                className="erp-type-table-cell font-mono whitespace-nowrap"
                               >
                                 {mov.branchCode}
                               </td>
@@ -1081,11 +1093,11 @@ function AdminInventoryContent({
                               >
                                 <div className="min-w-0">
                                   <p className="erp-cell-clamp font-medium text-[var(--text-primary)]">
-                                    <span className="font-mono text-xs">{mov.sku}</span> —{" "}
-                                    {bilingual.primary}
+                                    <span className="erp-type-table-cell font-mono">{mov.sku}</span>{" "}
+                                    — {bilingual.primary}
                                   </p>
                                   {bilingual.secondary ? (
-                                    <p className="erp-cell-clamp font-myanmar text-[11px] text-[var(--text-muted)]">
+                                    <p className="erp-type-caption erp-cell-clamp font-myanmar text-[var(--text-muted)]">
                                       {bilingual.secondary}
                                     </p>
                                   ) : null}
@@ -1101,10 +1113,10 @@ function AdminInventoryContent({
                                 data-label={t("table.delta")}
                                 className={
                                   deltaSign > 0
-                                    ? "font-mono text-xs font-semibold whitespace-nowrap text-[var(--status-success-fg)] tabular-nums"
+                                    ? "erp-type-table-cell font-sans font-semibold whitespace-nowrap text-[var(--status-success-fg)] tabular-nums"
                                     : deltaSign < 0
-                                      ? "font-mono text-xs font-semibold whitespace-nowrap text-[var(--status-danger-fg)] tabular-nums"
-                                      : "font-mono text-xs whitespace-nowrap tabular-nums"
+                                      ? "erp-type-table-cell font-sans font-semibold whitespace-nowrap text-[var(--status-danger-fg)] tabular-nums"
+                                      : "erp-type-table-cell font-sans whitespace-nowrap tabular-nums"
                                 }
                               >
                                 <QuantityDisplay
@@ -1115,19 +1127,19 @@ function AdminInventoryContent({
                               </td>
                               <td
                                 data-label={t("table.balanceAfter")}
-                                className="font-mono text-xs whitespace-nowrap tabular-nums"
+                                className="erp-type-table-cell font-sans whitespace-nowrap tabular-nums"
                               >
                                 <QuantityDisplay value={mov.balanceAfter} scale={quantityScale} />
                               </td>
                               <td
                                 data-label={t("table.unitCost")}
-                                className="font-mono text-xs whitespace-nowrap tabular-nums"
+                                className="erp-type-table-cell font-sans whitespace-nowrap tabular-nums"
                               >
                                 {formatMoneyDisplay(mov.unitCost, currencyScale, currency)}
                               </td>
                               <td
                                 data-label={t("table.reference")}
-                                className="font-mono text-[11px] whitespace-nowrap text-[var(--text-muted)]"
+                                className="erp-type-caption font-mono whitespace-nowrap text-[var(--text-muted)]"
                               >
                                 {mov.referenceType}
                               </td>
@@ -1144,7 +1156,7 @@ function AdminInventoryContent({
                   </ResponsiveTableWrapper>
 
                   {movementsMeta && movementsMeta.totalPages > 1 ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
+                    <div className="erp-type-caption flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-[var(--text-secondary)]">
                       <span className="tabular-nums">
                         {t("inventory.pagination.movementsPageSummary", {
                           page: movementsMeta.page,
@@ -1190,7 +1202,7 @@ function AdminInventoryContent({
         size="lg"
         footer={
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs text-[var(--text-muted)]">
+            <span className="erp-type-helper-text text-[var(--text-muted)]">
               {canApproveAdjust
                 ? t("inventory.adjustDrawer.footerHint")
                 : t("inventoryOps.submitForApprovalNote")}
@@ -1227,10 +1239,10 @@ function AdminInventoryContent({
           ) : null}
           <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] px-3.5 py-2.5 sm:col-span-2">
             <div className="space-y-0.5">
-              <p className="text-[11px] font-medium text-[var(--text-muted)]">
+              <p className="erp-type-label text-[var(--text-muted)]">
                 {t("inventory.adjustDrawer.currentOnHand")}
               </p>
-              <p className="font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+              <p className="erp-type-body-strong text-[var(--text-primary)] tabular-nums">
                 {selectedBalance ? (
                   <QuantityDisplay
                     value={selectedBalance.quantityOnHand}
@@ -1243,20 +1255,20 @@ function AdminInventoryContent({
               </p>
             </div>
             <div className="space-y-0.5">
-              <p className="text-[11px] font-medium text-[var(--text-muted)]">
+              <p className="erp-type-label text-[var(--text-muted)]">
                 {t("inventory.adjustDrawer.currentWac")}
               </p>
-              <p className="font-mono text-sm font-medium text-[var(--text-secondary)] tabular-nums">
+              <p className="erp-type-body-strong font-medium text-[var(--text-secondary)] tabular-nums">
                 {selectedBalance
                   ? formatMoneyDisplay(selectedBalance.averageCost, currencyScale, currency)
                   : "—"}
               </p>
             </div>
             <div className="space-y-0.5">
-              <p className="text-[11px] font-medium text-[var(--text-muted)]">
+              <p className="erp-type-label text-[var(--text-muted)]">
                 {t("inventory.adjustDrawer.baseDeltaProjected")}
               </p>
-              <div className="font-mono text-sm font-semibold text-[var(--accent-interactive)] tabular-nums">
+              <div className="erp-type-body-strong text-[var(--accent-interactive)] tabular-nums">
                 {convertedDeltaRaw ? (
                   <span className="inline-flex flex-wrap items-center gap-1">
                     <QuantityDisplay
@@ -1365,7 +1377,7 @@ function AdminInventoryContent({
               value={quantityDelta}
               onChange={(event) => setQuantityDelta(event.target.value)}
               placeholder={t("inventory.adjustDrawer.quantityDeltaPlaceholder")}
-              className="font-mono tabular-nums"
+              className="font-sans tabular-nums"
               required
             />
           </div>
@@ -1379,7 +1391,7 @@ function AdminInventoryContent({
               value={unitCost}
               onChange={(event) => setUnitCost(event.target.value)}
               placeholder={t("inventory.adjustDrawer.unitCostPlaceholder")}
-              className="font-mono tabular-nums"
+              className="font-sans tabular-nums"
             />
           </div>
 
@@ -1444,7 +1456,7 @@ function AdminInventoryContent({
                       inspectedBalance.productName,
                       inspectedBalance.productNameSecondary,
                     ).secondary ? (
-                      <p className="font-myanmar text-xs text-[var(--text-muted)]">
+                      <p className="erp-type-caption font-myanmar text-[var(--text-muted)]">
                         {
                           formatBilingualName(
                             inspectedBalance.productName,
@@ -1458,7 +1470,6 @@ function AdminInventoryContent({
               />
               <DetailField
                 label={t("table.onHand")}
-                mono
                 value={
                   <div className="flex flex-wrap items-center gap-2">
                     <QuantityDisplay
@@ -1474,7 +1485,6 @@ function AdminInventoryContent({
               />
               <DetailField
                 label={t("table.reorder")}
-                mono
                 value={
                   <QuantityDisplay
                     value={inspectedBalance.reorderLevel}
@@ -1485,12 +1495,10 @@ function AdminInventoryContent({
               />
               <DetailField
                 label={t("table.wacCost")}
-                mono
                 value={formatMoneyDisplay(inspectedBalance.averageCost, currencyScale, currency)}
               />
               <DetailField
                 label={t("table.stockValue")}
-                mono
                 value={formatMoneyDisplay(
                   computeLineStockValue(
                     inspectedBalance.quantityOnHand,
@@ -1594,7 +1602,7 @@ function AdminInventoryContent({
                       inspectedMovement.productName,
                       inspectedMovement.productNameSecondary,
                     ).secondary ? (
-                      <p className="font-myanmar text-xs text-[var(--text-muted)]">
+                      <p className="erp-type-caption font-myanmar text-[var(--text-muted)]">
                         {
                           formatBilingualName(
                             inspectedMovement.productName,
@@ -1621,7 +1629,6 @@ function AdminInventoryContent({
               />
               <DetailField
                 label={t("table.delta")}
-                mono
                 value={
                   <QuantityDisplay
                     value={inspectedMovement.quantityDelta}
@@ -1632,14 +1639,12 @@ function AdminInventoryContent({
               />
               <DetailField
                 label={t("table.balanceAfter")}
-                mono
                 value={
                   <QuantityDisplay value={inspectedMovement.balanceAfter} scale={quantityScale} />
                 }
               />
               <DetailField
                 label={t("table.unitCost")}
-                mono
                 value={formatMoneyDisplay(inspectedMovement.unitCost, currencyScale, currency)}
               />
               <DetailField

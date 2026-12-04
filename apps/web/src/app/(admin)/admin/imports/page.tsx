@@ -500,15 +500,19 @@ export default function AdminImportsPage() {
                 <StepIcon className="size-3.5" aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[var(--text-primary)]">{item.title}</p>
-                <p className="text-[11px] text-[var(--text-muted)]">{item.desc}</p>
+                <p className="erp-type-label text-[var(--text-primary)]">{item.title}</p>
+                <p className="erp-type-helper-text">{item.desc}</p>
               </div>
             </div>
           );
         })}
       </div>
 
-      <div role="tablist" aria-label={t("imports.tablistLabel")} className="erp-tablist">
+      <div
+        role="tablist"
+        aria-label={t("imports.tablistLabel")}
+        className="erp-tablist erp-tablist--wrap max-w-full min-w-0 gap-y-1.5"
+      >
         <button
           type="button"
           role="tab"
@@ -617,7 +621,7 @@ export default function AdminImportsPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-semibold text-[var(--text-primary)]">
+                        <p className="erp-type-subsection-title">
                           {t("imports.previewBatchTitle", { filename: previewBatch.filename })}
                         </p>
                         <StatusBadge
@@ -629,7 +633,7 @@ export default function AdminImportsPage() {
                           }
                         />
                       </div>
-                      <p className="text-xs text-[var(--text-secondary)] tabular-nums">
+                      <p className="erp-type-caption text-[var(--text-secondary)]">
                         {t("imports.previewSummary", {
                           validRows: previewBatch.validRows,
                           totalRows: previewBatch.totalRows,
@@ -652,28 +656,47 @@ export default function AdminImportsPage() {
                   </div>
 
                   {previewBatch.errorSummary.length > 0 ? (
-                    <ResponsiveTableWrapper headingId="import-errors-heading">
-                      <table className="responsive-table">
-                        <thead>
-                          <tr>
-                            <th>{t("imports.colRowNumber")}</th>
-                            <th>{t("imports.colColumn")}</th>
-                            <th>{t("table.error")}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {previewBatch.errorSummary.map((err, idx) => (
-                            <tr key={`${err.rowNumber}-${err.field}-${idx}`}>
-                              <th scope="row" className="font-medium">
-                                {err.rowNumber}
-                              </th>
-                              <td className="font-mono text-xs">{err.field}</td>
-                              <td className="text-[var(--status-danger-fg)]">{err.message}</td>
+                    <>
+                      <h3 id="import-errors-heading" className="sr-only">
+                        {t("table.error")}
+                      </h3>
+                      <ResponsiveTableWrapper headingId="import-errors-heading" mode="stack" flush>
+                        <table className="responsive-table">
+                          <thead>
+                            <tr>
+                              <th>{t("imports.colRowNumber")}</th>
+                              <th>{t("imports.colColumn")}</th>
+                              <th>{t("table.error")}</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </ResponsiveTableWrapper>
+                          </thead>
+                          <tbody>
+                            {previewBatch.errorSummary.map((err, idx) => (
+                              <tr key={`${err.rowNumber}-${err.field}-${idx}`}>
+                                <td
+                                  data-label={t("imports.colRowNumber")}
+                                  data-stack-primary
+                                  className="erp-type-table-cell font-medium"
+                                >
+                                  {err.rowNumber}
+                                </td>
+                                <td
+                                  data-label={t("imports.colColumn")}
+                                  className="erp-type-table-cell font-mono"
+                                >
+                                  {err.field}
+                                </td>
+                                <td
+                                  data-label={t("table.error")}
+                                  className="erp-type-table-cell text-[var(--status-danger-fg)]"
+                                >
+                                  {err.message}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </ResponsiveTableWrapper>
+                    </>
                   ) : null}
                 </div>
               ) : null}
@@ -682,22 +705,22 @@ export default function AdminImportsPage() {
 
           <Card className="lg:col-span-4">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-sm">
+              <CardTitle className="flex items-center gap-2">
                 <Info className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
                 <span>{t("imports.columnGuideTitle", { label: activeGuide.label })}</span>
               </CardTitle>
               <CardDescription>{activeGuide.tip}</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-3 text-xs">
+            <CardContent className="space-y-3">
               <div className="space-y-1.5">
-                <p className="font-semibold text-[var(--text-muted)]">
+                <p className="erp-type-label text-[var(--text-muted)]">
                   {t("imports.requiredColumnsHeading")}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {activeGuide.requiredColumns.map((col) => (
                     <span
                       key={col}
-                      className="rounded-[var(--radius-xs)] border border-transparent bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--text-secondary)]"
+                      className="erp-type-caption rounded-[var(--radius-xs)] border border-transparent bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono font-medium text-[var(--text-secondary)]"
                     >
                       {col}
                     </span>
@@ -706,14 +729,14 @@ export default function AdminImportsPage() {
               </div>
 
               <div className="space-y-1.5">
-                <p className="font-semibold text-[var(--text-muted)]">
+                <p className="erp-type-label text-[var(--text-muted)]">
                   {t("imports.optionalColumnsHeading")}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {activeGuide.optionalColumns.map((col) => (
                     <span
                       key={col}
-                      className="rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
+                      className="erp-type-caption rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[var(--text-secondary)]"
                     >
                       {col}
                     </span>
@@ -721,7 +744,7 @@ export default function AdminImportsPage() {
                 </div>
               </div>
 
-              <div className="erp-surface-subtle flex items-start gap-2 rounded-[var(--radius-md)] p-2.5 text-[11px] text-[var(--text-secondary)]">
+              <div className="erp-surface-subtle erp-type-helper-text flex items-start gap-2 rounded-[var(--radius-md)] p-2.5 text-[var(--text-secondary)]">
                 <ShieldCheck
                   className="mt-0.5 size-3.5 shrink-0 text-[var(--status-success-fg)]"
                   aria-hidden="true"
@@ -740,7 +763,9 @@ export default function AdminImportsPage() {
             <CardContent className="p-0">
               <ResponsiveTableWrapper
                 headingId="import-batches-heading"
-                className="erp-table-flush"
+                mode="stack"
+                flush
+                stickyHeader
               >
                 <table className="responsive-table">
                   <thead>
@@ -756,7 +781,11 @@ export default function AdminImportsPage() {
                   <tbody>
                     {batches.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-4 py-6 text-center text-[var(--text-muted)]">
+                        <td
+                          colSpan={6}
+                          data-stack-primary
+                          className="erp-type-body px-4 py-6 text-center text-[var(--text-muted)]"
+                        >
                           {t("imports.noBatchesEmpty")}
                         </td>
                       </tr>
@@ -772,24 +801,34 @@ export default function AdminImportsPage() {
                             }
                           }}
                         >
-                          <th scope="row" className="font-medium text-[var(--text-primary)]">
+                          <td
+                            data-label={t("imports.colFilename")}
+                            data-stack-primary
+                            className="erp-type-body-strong"
+                          >
                             {b.filename}
-                          </th>
-                          <td>
-                            <span className="rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                          </td>
+                          <td data-label={t("imports.colDataset")}>
+                            <span className="erp-type-caption rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[var(--text-secondary)]">
                               {b.importType}
                             </span>
                           </td>
-                          <td>
+                          <td data-label={t("table.status")}>
                             <StatusBadge
                               status={b.status}
                               label={locale === "MY" ? localizeStatus(b.status) : b.status}
                             />
                           </td>
-                          <td className="text-end tabular-nums">
+                          <td
+                            data-label={t("imports.colRows")}
+                            className="erp-type-table-cell text-end"
+                          >
                             {b.validRows} / {b.totalRows}
                           </td>
-                          <td className="text-xs text-[var(--text-secondary)] tabular-nums">
+                          <td
+                            data-label={t("imports.colCreated")}
+                            className="erp-type-table-cell text-[var(--text-secondary)]"
+                          >
                             {formatDisplayDateTime(b.createdAt, locale)}
                           </td>
                           <RowChevronCell
@@ -908,9 +947,7 @@ export default function AdminImportsPage() {
                   </div>
 
                   <fieldset className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] p-3">
-                    <legend className="px-1 text-xs font-semibold text-[var(--text-secondary)]">
-                      {t("imports.lineItemLegend")}
-                    </legend>
+                    <legend className="erp-type-label px-1">{t("imports.lineItemLegend")}</legend>
                     <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
                       <div className="min-w-0 space-y-1.5">
                         <Label htmlFor="hist-product">
@@ -1020,7 +1057,7 @@ export default function AdminImportsPage() {
                         : t("actions.uploadVerifyReceipt")}
                     </Button>
                     {verifiedAttachmentId ? (
-                      <span className="text-xs font-medium text-[var(--status-success-fg)]">
+                      <span className="erp-type-helper-text font-medium text-[var(--status-success-fg)]">
                         {t("imports.attachedVerifiedText", {
                           id: verifiedAttachmentId.slice(0, 8),
                         })}
@@ -1041,15 +1078,13 @@ export default function AdminImportsPage() {
           <Card className="lg:sticky lg:top-20 lg:col-span-4">
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle className="text-sm">{t("imports.voucherSummaryTitle")}</CardTitle>
-                <span className="rounded-[var(--radius-pill)] bg-[var(--status-info-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--status-info-fg)]">
-                  {t("imports.zeroStockBadge")}
-                </span>
+                <CardTitle>{t("imports.voucherSummaryTitle")}</CardTitle>
+                <StatusBadge status="INFO" tone="info" label={t("imports.zeroStockBadge")} />
               </div>
               <CardDescription>{t("imports.voucherSummaryDesc")}</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-3 text-xs">
-              <div className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-3">
+            <CardContent className="space-y-3">
+              <div className="erp-surface-subtle erp-type-caption space-y-1.5 rounded-[var(--radius-md)] p-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[var(--text-muted)]">{t("imports.paperRefLabel")}</span>
                   <span className="font-mono font-medium text-[var(--text-primary)]">
@@ -1076,7 +1111,7 @@ export default function AdminImportsPage() {
                 </div>
               </div>
 
-              <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-3">
+              <div className="erp-type-caption space-y-1.5 border-t border-[var(--border-subtle)] pt-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[var(--text-secondary)]">
                     {t("imports.calculatedLineTotalLabel")}
@@ -1096,10 +1131,8 @@ export default function AdminImportsPage() {
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
-                  <span className="font-semibold text-[var(--text-primary)]">
-                    {t("imports.migratedOpenArLabel")}
-                  </span>
-                  <span className="text-sm font-bold text-[var(--accent-interactive)] tabular-nums">
+                  <span className="erp-type-body-strong">{t("imports.migratedOpenArLabel")}</span>
+                  <span className="erp-type-financial-amount text-[var(--accent-interactive)]">
                     {historicalSummary
                       ? formatMoneyDisplay(historicalSummary.openBalance, currencyScale, currency)
                       : "—"}
@@ -1107,7 +1140,7 @@ export default function AdminImportsPage() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2.5">
+              <div className="erp-type-caption flex items-center justify-between border-t border-[var(--border-subtle)] pt-2.5">
                 <span className="text-[var(--text-muted)]">{t("imports.scannedProofLabel")}</span>
                 <span
                   className={
@@ -1172,7 +1205,6 @@ export default function AdminImportsPage() {
               <DetailField
                 label={t("imports.colRows")}
                 value={`${inspectedBatch.validRows} / ${inspectedBatch.totalRows}`}
-                mono
               />
               <DetailField
                 label={t("imports.colCreated")}
@@ -1198,20 +1230,20 @@ export default function AdminImportsPage() {
 
             {(inspectedBatch.errorSummary?.length ?? 0) > 0 ? (
               <div className="space-y-2">
-                <p className="text-xs font-semibold text-[var(--status-danger-fg)]">
+                <p className="erp-type-label text-[var(--status-danger-fg)]">
                   {t("imports.previewSummary", {
                     validRows: inspectedBatch.validRows,
                     totalRows: inspectedBatch.totalRows,
                     errorCount: inspectedBatch.errorSummary.length,
                   })}
                 </p>
-                <ul className="space-y-1.5 text-xs">
+                <ul className="erp-type-caption space-y-1.5">
                   {inspectedBatch.errorSummary.slice(0, 20).map((err, idx) => (
                     <li
                       key={`${err.rowNumber}-${err.field}-${idx}`}
                       className="erp-surface-subtle rounded-[var(--radius-sm)] px-2.5 py-1.5"
                     >
-                      <span className="font-mono font-semibold">#{err.rowNumber}</span>{" "}
+                      <span className="font-semibold tabular-nums">#{err.rowNumber}</span>{" "}
                       <span className="font-mono text-[var(--text-muted)]">({err.field})</span>:{" "}
                       <span className="text-[var(--status-danger-fg)]">{err.message}</span>
                     </li>

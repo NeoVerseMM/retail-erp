@@ -6,6 +6,7 @@ import {
   usePageHeaderSlot,
   type HeaderInlineBreakpoint,
 } from "@/components/erp-shell/page-header-context";
+import { cn } from "@/lib/utils";
 
 interface PageHeaderProps {
   readonly title?: string;
@@ -18,29 +19,49 @@ interface PageHeaderProps {
   readonly compact?: boolean;
   /** Minimum viewport breakpoint at which `actions` mount directly inside `AdminUtilityBar`. Defaults to `"md"` (768px). */
   readonly headerBreakpoint?: HeaderInlineBreakpoint;
+  readonly className?: string;
 }
 
 export function PageHeader({
+  title,
+  subtitle,
+  eyebrow,
   badge,
   actions,
   filters,
+  titleId,
   compact = false,
   headerBreakpoint = "md",
+  className,
 }: PageHeaderProps) {
   const headerSlot = usePageHeaderSlot();
-
-  if (!badge && !actions && !filters) {
-    return null;
-  }
 
   const portalActions = Boolean(
     actions && headerSlot?.actionsHost && headerSlot.matchesBreakpoint(headerBreakpoint),
   );
-  const portalBadge = Boolean(badge && headerSlot?.badgeHost);
+  const portalBadge = Boolean(badge && headerSlot?.badgeHost && headerSlot.matchesBreakpoint("xl"));
 
   const inlineBadge = portalBadge ? null : badge;
   const inlineActions = portalActions ? null : actions;
-  const hasInlineContent = Boolean(inlineBadge || inlineActions || filters);
+  const hasStandaloneTitle = Boolean(!headerSlot && title);
+  const needsSrTitle = Boolean(headerSlot && title && titleId);
+  const hasInlineHeaderMeta = Boolean(eyebrow || subtitle || hasStandaloneTitle);
+  const hasTopRow = Boolean(hasInlineHeaderMeta || inlineBadge || inlineActions);
+  const hasInlineContent = Boolean(hasTopRow || filters);
+
+  if (
+    !eyebrow &&
+    !subtitle &&
+    !inlineBadge &&
+    !inlineActions &&
+    !filters &&
+    (headerSlot || !title) &&
+    !portalBadge &&
+    !portalActions &&
+    !needsSrTitle
+  ) {
+    return null;
+  }
 
   return (
     <>
@@ -48,19 +69,48 @@ export function PageHeader({
       {portalActions && headerSlot?.actionsHost
         ? createPortal(actions, headerSlot.actionsHost)
         : null}
+      {needsSrTitle ? (
+        <span id={titleId} className="sr-only">
+          {title}
+        </span>
+      ) : null}
       {hasInlineContent ? (
         <div
           data-testid="page-header-subbar"
-          className={`flex flex-col gap-1.5 ${compact ? "pb-0.5" : "pb-1"}`}
+          className={cn("flex flex-col gap-1.5", compact ? "pb-0.5" : "pb-1", className)}
         >
-          {inlineBadge || inlineActions ? (
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              {inlineBadge ? (
-                <div className="flex min-w-0 flex-wrap items-center gap-1.5">{inlineBadge}</div>
+          {hasTopRow ? (
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-3 sm:gap-y-1.5">
+              {hasInlineHeaderMeta ? (
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  {eyebrow ? (
+                    <p className="erp-type-label text-[var(--text-muted)]">{eyebrow}</p>
+                  ) : null}
+                  {hasStandaloneTitle ? (
+                    <h1 id={titleId} className="erp-type-page-title text-[var(--text-primary)]">
+                      {title}
+                    </h1>
+                  ) : null}
+                  {subtitle ? (
+                    <div className="erp-type-caption text-[var(--text-secondary)]">{subtitle}</div>
+                  ) : null}
+                </div>
               ) : null}
-              {inlineActions ? (
-                <div className="ms-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-1.5">
-                  {inlineActions}
+              {inlineBadge || inlineActions ? (
+                <div
+                  className={cn(
+                    "flex max-w-full min-w-0 flex-wrap items-center gap-1.5",
+                    hasInlineHeaderMeta ? "sm:ms-auto sm:justify-end" : "w-full justify-between",
+                  )}
+                >
+                  {inlineBadge ? (
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">{inlineBadge}</div>
+                  ) : null}
+                  {inlineActions ? (
+                    <div className="ms-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-1.5">
+                      {inlineActions}
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </div>

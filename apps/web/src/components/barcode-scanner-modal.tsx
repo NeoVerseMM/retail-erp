@@ -13,6 +13,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
@@ -466,24 +467,24 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
 
   const guideBorderClass =
     frameFlash === "success"
-      ? "border-emerald-300 bg-emerald-400/20 scale-[1.02]"
+      ? "border-[var(--status-success-border)] bg-[color-mix(in_oklab,var(--status-success-fg)_20%,transparent)] scale-[1.02] motion-reduce:scale-100"
       : frameFlash === "warning"
-        ? "border-amber-400 bg-amber-500/20"
-        : "border-emerald-400/95";
+        ? "border-[var(--status-warning-border)] bg-[color-mix(in_oklab,var(--status-warning-fg)_20%,transparent)]"
+        : "border-[var(--status-success-fg)]";
 
   return (
     <div className="space-y-3.5">
       {/* Live In-App Camera Barcode Scanner */}
-      <div className="space-y-2.5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-3">
+      <div className="space-y-2.5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+            <span className="erp-type-body-strong flex items-center gap-1.5 text-[var(--text-primary)]">
               <Camera className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
               {t("pos.scannerCameraTitle")}
             </span>
             {mode === "pos" && addedCount > 0 ? (
               <span
-                className="rounded-[var(--radius-pill)] bg-[var(--status-success-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-success-fg)] tabular-nums"
+                className="erp-type-label rounded-[var(--radius-pill)] bg-[var(--status-success-bg)] px-2 py-0.5 text-[var(--status-success-fg)] tabular-nums"
                 data-testid="barcode-scanner-added-count"
               >
                 {t("pos.scannerScanCountBadge", { count: addedCount })}
@@ -531,8 +532,8 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
         </div>
 
         {isInsecureHttpOrigin && !canStreamLiveVideo ? (
-          <div className="space-y-2.5 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-panel)] p-3">
-            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+          <div className="space-y-2.5 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+            <p className="erp-type-body text-[var(--text-secondary)]">
               {t("pos.scannerHttpsRequiredHint", {
                 origin: currentOrigin,
                 httpsUrl: `https://${typeof window !== "undefined" ? window.location.hostname : ""}:${DEFAULT_DEV_HTTPS_PORT}`,
@@ -553,7 +554,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
             </Button>
           </div>
         ) : !canStreamLiveVideo ? (
-          <p className="text-xs text-[var(--text-secondary)]">
+          <p className="erp-type-body text-[var(--text-secondary)]">
             {t("pos.scannerCameraUnsupported")}
           </p>
         ) : null}
@@ -581,11 +582,11 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
           />
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-4">
             <div
-              className={`relative h-28 w-4/5 max-w-xs rounded-lg border-2 shadow-[0_0_0_9999px_rgba(0,0,0,0.38)] transition-all duration-150 ${guideBorderClass}`}
+              className={`relative h-28 w-4/5 max-w-xs rounded-[var(--radius-sm)] border-2 shadow-[0_0_0_9999px_rgba(0,0,0,0.38)] transition-all duration-[var(--motion-fast)] motion-reduce:transition-none ${guideBorderClass}`}
             >
-              <div className="absolute inset-x-2 top-1/2 h-0.5 -translate-y-1/2 bg-emerald-400/80 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
+              <div className="absolute inset-x-2 top-1/2 h-0.5 -translate-y-1/2 bg-[var(--status-success-fg)] opacity-85 shadow-[0_0_8px_var(--status-success-fg)]" />
             </div>
-            <span className="mt-2 rounded-full bg-black/70 px-2.5 py-0.5 text-[11px] font-medium text-white">
+            <span className="erp-type-caption mt-2 rounded-[var(--radius-pill)] bg-black/70 px-2.5 py-0.5 text-white">
               {t("pos.scannerCameraGuide")}
             </span>
           </div>
@@ -596,9 +597,9 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
       {mode === "pos" ? (
         <div role="status" aria-live="polite" data-testid="barcode-scanner-status-banner">
           {feedback.kind === "looking_up" ? (
-            <div className="flex items-center gap-2.5 rounded-[var(--radius-control)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3 py-2.5 text-xs text-[var(--text-primary)]">
+            <div className="erp-type-body flex items-center gap-2.5 rounded-[var(--radius-control)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3 py-2.5 text-[var(--text-primary)]">
               <Loader2
-                className="size-4 shrink-0 animate-spin text-[var(--accent-interactive)]"
+                className="size-4 shrink-0 animate-spin motion-reduce:animate-none text-[var(--accent-interactive)]"
                 aria-hidden="true"
               />
               <span className="font-medium">
@@ -607,7 +608,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
             </div>
           ) : feedback.kind === "success" ? (
             <div
-              className="flex items-start gap-2.5 rounded-[var(--radius-control)] border border-[var(--status-success-border,rgba(16,185,129,0.35))] bg-[var(--status-success-bg)] px-3 py-2.5 text-xs"
+              className="erp-type-body flex items-start gap-2.5 rounded-[var(--radius-control)] border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3 py-2.5"
               data-testid="barcode-scanner-last-scanned"
             >
               <CheckCircle2
@@ -615,11 +616,11 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
                 aria-hidden="true"
               />
               <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="leading-snug font-semibold break-words text-[var(--status-success-fg)]">
+                <p className="erp-type-body-strong break-words text-[var(--status-success-fg)]">
                   {feedback.title}
                 </p>
                 {feedback.subtitle ? (
-                  <p className="font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
+                  <p className="erp-type-caption text-[var(--text-secondary)] tabular-nums">
                     {feedback.subtitle}
                   </p>
                 ) : null}
@@ -627,7 +628,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
             </div>
           ) : feedback.kind === "warning" ? (
             <div
-              className="flex items-start gap-2.5 rounded-[var(--radius-control)] border border-[var(--status-warning-border,rgba(245,158,11,0.4))] bg-[var(--status-warning-bg)] px-3 py-2.5 text-xs"
+              className="erp-type-body flex items-start gap-2.5 rounded-[var(--radius-control)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-2.5"
               data-testid="barcode-scanner-not-found"
             >
               <AlertTriangle
@@ -635,18 +636,18 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
                 aria-hidden="true"
               />
               <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="leading-snug font-semibold break-words text-[var(--status-warning-fg)]">
+                <p className="erp-type-body-strong break-words text-[var(--status-warning-fg)]">
                   {feedback.title}
                 </p>
                 {feedback.subtitle ? (
-                  <p className="leading-relaxed text-[11px] text-[var(--text-secondary)]">
+                  <p className="erp-type-helper-text text-[var(--text-secondary)]">
                     {feedback.subtitle}
                   </p>
                 ) : null}
               </div>
             </div>
           ) : (
-            <div className="flex items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+            <div className="erp-type-body flex items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3 py-2 text-[var(--text-secondary)]">
               <ScanBarcode
                 className="size-4 shrink-0 text-[var(--text-muted)]"
                 aria-hidden="true"
@@ -696,12 +697,10 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         {mode === "pos" ? (
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]">
-            <input
-              type="checkbox"
+          <label className="erp-type-body flex cursor-pointer items-center gap-2 text-[var(--text-secondary)]">
+            <Checkbox
               checked={continuous}
               onChange={(event) => setContinuous(event.target.checked)}
-              className="size-4 rounded border-[var(--border-default)] accent-[var(--accent-interactive)]"
               data-testid="barcode-scanner-continuous-checkbox"
             />
             <span>{t("pos.scannerContinuousLabel")}</span>

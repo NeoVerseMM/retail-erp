@@ -27,10 +27,22 @@ export type ThemePreference = UserPreferences["themeMode"];
 export type AppLocale = UserPreferences["locale"];
 export type TableDensity = UserPreferences["tableDensity"];
 
+export class ApiRequestError extends Error {
+  readonly code?: string;
+  readonly statusCode?: number;
+
+  constructor(message: string, code?: string, statusCode?: number) {
+    super(message);
+    this.name = "ApiRequestError";
+    this.code = code;
+    this.statusCode = statusCode;
+  }
+}
+
 export interface PinLoginInput {
   readonly domainCode: string;
   readonly terminalId: string;
-  readonly deviceToken: string;
+  readonly deviceToken?: string;
   readonly membershipId: string;
   readonly pin: string;
 }
@@ -38,7 +50,12 @@ export interface PinLoginInput {
 interface AuthContextValue {
   readonly session: AuthSession | null;
   readonly isLoading: boolean;
-  readonly login: (domainCode: string, email: string, password: string) => Promise<AuthSession>;
+  readonly login: (
+    domainCode: string,
+    email: string,
+    password: string,
+    mfaCode?: string,
+  ) => Promise<AuthSession>;
   readonly loginWithPin: (input: PinLoginInput) => Promise<AuthSession>;
   readonly applyRotatedSession: (nextSession: AuthSession) => void;
   readonly applySessionPreferences: (preferences: UserPreferences) => void;
@@ -137,18 +154,33 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
   }, []);
 
   const login = useCallback(
-    async (domainCode: string, email: string, password: string): Promise<AuthSession> => {
+    async (
+      domainCode: string,
+      email: string,
+      password: string,
+      mfaCode?: string,
+    ): Promise<AuthSession> => {
+      const trimmedMfaCode = mfaCode?.trim();
       const { data, error } = await apiClient.POST("/api/v1/auth/staff/login", {
         body: {
           domainCode: domainCode.trim().toUpperCase(),
           email,
           password,
           surface: "staff",
+          ...(trimmedMfaCode ? { mfaCode: trimmedMfaCode } : {}),
         },
       });
 
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, "Invalid domain code, email, or password."));
+        const envelope =
+          typeof error === "object" && error !== null
+            ? (error as { readonly code?: unknown; readonly statusCode?: unknown })
+            : null;
+        throw new ApiRequestError(
+          extractApiErrorMessage(error, "Invalid domain code, email, or password."),
+          typeof envelope?.code === "string" ? envelope.code : undefined,
+          typeof envelope?.statusCode === "number" ? envelope.statusCode : undefined,
+        );
       }
 
       applyRotatedSession(data);
@@ -159,11 +191,12 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
 
   const loginWithPin = useCallback(
     async (input: PinLoginInput): Promise<AuthSession> => {
+      const trimmedDeviceToken = input.deviceToken?.trim();
       const { data, error } = await apiClient.POST("/api/v1/auth/staff/pin-login", {
         body: {
           domainCode: input.domainCode.trim().toUpperCase(),
           terminalId: input.terminalId.trim(),
-          deviceToken: input.deviceToken.trim(),
+          ...(trimmedDeviceToken ? { deviceToken: trimmedDeviceToken } : {}),
           membershipId: input.membershipId,
           pin: input.pin,
         },

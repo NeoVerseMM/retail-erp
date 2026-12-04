@@ -1,15 +1,27 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post, Put, Req } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Patch,
+  Post,
+  Put,
+  Req,
+  Res,
+} from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiForbiddenResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
-import { Throttle } from "../../../common/presentation/guards/throttle.decorator.js";
+import type { Response } from "express";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { getAuthCookieNames } from "../../../common/presentation/cookie.config.js";
 import {
@@ -17,6 +29,7 @@ import {
   RequireAudience,
 } from "../../../common/presentation/decorators/auth.decorators.js";
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
+import { Throttle } from "../../../common/presentation/guards/throttle.decorator.js";
 import type { RequestWithContext } from "../../../common/presentation/http-request.types.js";
 import { PosAccessFacade } from "../../cash-management/application/pos-access.facade.js";
 import { type UserSelfPrincipal, UsersService } from "../application/users.service.js";
@@ -24,9 +37,16 @@ import type { UserProfileRecord } from "../domain/users.repository.js";
 import {
   ChangePasswordDto,
   ChangePasswordResponseDto,
+  ConfirmMfaDto,
+  DisableMfaDto,
+  EnrollMfaDto,
+  EnrollMfaResponseDto,
+  MfaToggleResponseDto,
   PosPinStatusResponseDto,
+  RevokeAllSessionsResponseDto,
   SetMyPosPinDto,
   UpdateUserProfileDto,
+  UserMfaStatusResponseDto,
   UserProfileResponseDto,
 } from "./users.dto.js";
 
@@ -107,6 +127,86 @@ export class UserProfileController {
       newPassword: body.newPassword,
       currentRefreshToken,
     });
+  }
+
+  @Post("revoke-all-sessions")
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 }, identity: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({
+    summary: "Revoke all active refresh sessions and immediately invalidate access tokens",
+  })
+  @ApiOkResponse({ type: RevokeAllSessionsResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  async revokeAllSessions(
+    @CurrentPrincipal() principal: UserSelfPrincipal,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<RevokeAllSessionsResponseDto> {
+    const result = await this.usersService.revokeAllSessions(principal);
+    const { refreshCookieName, csrfCookieName, secure } = getAuthCookieNames(this.configService);
+    res.clearCookie(refreshCookieName, { httpOnly: true, secure, sameSite: "lax", path: "/" });
+    res.clearCookie(csrfCookieName, { httpOnly: false, secure, sameSite: "lax", path: "/" });
+    return result;
+  }
+
+  @Get("mfa")
+  @ApiOperation({ summary: "Get TOTP two-factor authentication status for current user" })
+  @ApiOkResponse({ type: UserMfaStatusResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  async getMfaStatus(
+    @CurrentPrincipal() principal: UserSelfPrincipal,
+  ): Promise<UserMfaStatusResponseDto> {
+    return this.usersService.getMyMfaStatus(principal);
+  }
+
+  @Post("mfa/enroll")
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 }, identity: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({
+    summary: "Start TOTP MFA enrollment (requires password verification and password session)",
+  })
+  @ApiOkResponse({ type: EnrollMfaResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiConflictResponse({ type: ApiErrorResponseDto })
+  async enrollMfa(
+    @CurrentPrincipal() principal: UserSelfPrincipal,
+    @Body() body: EnrollMfaDto,
+  ): Promise<EnrollMfaResponseDto> {
+    return this.usersService.enrollMyMfa(principal, body.currentPassword);
+  }
+
+  @Post("mfa/confirm")
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 }, identity: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({
+    summary: "Verify initial 6-digit TOTP code and enable MFA for the authenticated user",
+  })
+  @ApiOkResponse({ type: MfaToggleResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiConflictResponse({ type: ApiErrorResponseDto })
+  async confirmMfa(
+    @CurrentPrincipal() principal: UserSelfPrincipal,
+    @Body() body: ConfirmMfaDto,
+  ): Promise<MfaToggleResponseDto> {
+    return this.usersService.confirmMyMfa(principal, body);
+  }
+
+  @Post("mfa/disable")
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 }, identity: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({
+    summary: "Disable optional staff TOTP MFA using current password and live TOTP code",
+  })
+  @ApiOkResponse({ type: MfaToggleResponseDto })
+  @ApiBadRequestResponse({ type: ApiErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async disableMfa(
+    @CurrentPrincipal() principal: UserSelfPrincipal,
+    @Body() body: DisableMfaDto,
+  ): Promise<MfaToggleResponseDto> {
+    return this.usersService.disableMyMfa(principal, body);
   }
 
   @Put("pos-pin")

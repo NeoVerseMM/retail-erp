@@ -156,6 +156,7 @@ export function CashMovementDialog({
               onChange={(event) =>
                 setMovementType(event.target.value as "CASH_DROP" | "OTHER_CASH_IN")
               }
+              className="min-h-[max(2rem,var(--target-size))]"
             >
               <option value="CASH_DROP">{localizeStatus("CASH_DROP")}</option>
               <option value="OTHER_CASH_IN">{localizeStatus("OTHER_CASH_IN")}</option>
@@ -179,7 +180,7 @@ export function CashMovementDialog({
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
               placeholder={t("cash.movement.amountPlaceholder")}
-              className="font-mono tabular-nums"
+              className="min-h-[max(2rem,var(--target-size))] tabular-nums"
               required
             />
           </div>
@@ -197,6 +198,7 @@ export function CashMovementDialog({
                   ? t("cash.movement.cashDropPlaceholder")
                   : t("cash.movement.otherCashInPlaceholder")
               }
+              className="min-h-[max(2rem,var(--target-size))]"
               required
             />
           </div>
@@ -207,6 +209,7 @@ export function CashMovementDialog({
               variant="outline"
               disabled={recordMutation.isPending}
               onClick={onClose}
+              className="min-h-[max(2rem,var(--target-size))]"
             >
               {t("common.cancel")}
             </Button>
@@ -214,6 +217,7 @@ export function CashMovementDialog({
               type="submit"
               data-testid="cash-movement-submit"
               disabled={recordMutation.isPending || !sessionId}
+              className="min-h-[max(2rem,var(--target-size))]"
             >
               {recordMutation.isPending ? t("actions.recording") : t("actions.submit")}
             </Button>

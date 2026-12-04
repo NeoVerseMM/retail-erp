@@ -153,11 +153,11 @@ export function MobileNavDrawer({
             <div className="flex min-w-0 items-center gap-2.5">
               <ShopBrandMark name={tenantName} logoUrl={tenantLogoUrl} size="md" />
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                <p className="erp-type-subsection-title truncate text-[var(--text-primary)]">
                   {tenantName}
                 </p>
                 {roleName ? (
-                  <p className="truncate text-xs text-[var(--text-muted)]">{roleName}</p>
+                  <p className="erp-type-caption truncate text-[var(--text-muted)]">{roleName}</p>
                 ) : null}
               </div>
             </div>
@@ -179,7 +179,7 @@ export function MobileNavDrawer({
               >
                 {domainGroups.map((group) => (
                   <div key={group.domain} className="space-y-0.5">
-                    <p className="px-2 pb-0.5 text-[11px] font-medium text-[var(--text-muted)]">
+                    <p className="erp-type-label px-2 pb-0.5 font-medium text-[var(--text-muted)]">
                       {t(`domains.${group.domain}`)}
                     </p>
                     <ul className="space-y-0.5">
@@ -193,7 +193,7 @@ export function MobileNavDrawer({
                               data-erp-control="true"
                               aria-current={active ? "page" : undefined}
                               onClick={() => dialogRef.current?.close("navigate")}
-                              className={`relative flex min-h-10 items-center gap-2.5 rounded-[var(--radius-control-web)] px-2.5 py-2 text-[13px] transition-colors ${
+                              className={`erp-type-body relative flex min-h-10 items-center gap-2.5 rounded-[var(--radius-control-web)] px-2.5 py-2 transition-colors ${
                                 active
                                   ? "bg-[var(--bg-surface-muted)] font-semibold text-[var(--text-primary)]"
                                   : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -203,9 +203,7 @@ export function MobileNavDrawer({
                                 className={`size-4 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
                                 aria-hidden="true"
                               />
-                              <span className="line-clamp-2 leading-snug">
-                                {t(`nav.${mod.key}`)}
-                              </span>
+                              <span className="line-clamp-2">{t(`nav.${mod.key}`)}</span>
                             </Link>
                           </li>
                         );
@@ -227,11 +225,11 @@ export function MobileNavDrawer({
                     aria-hidden="true"
                   />
                   <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-[var(--text-primary)]">
+                    <span className="erp-type-navigation-label block truncate font-semibold text-[var(--text-primary)]">
                       {userName || roleName || t("nav.profile")}
                     </span>
                     {userEmail ? (
-                      <span className="block truncate text-[11px] text-[var(--text-muted)]">
+                      <span className="erp-type-caption block truncate text-[var(--text-muted)]">
                         {userEmail}
                       </span>
                     ) : null}

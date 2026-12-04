@@ -1,0 +1,814 @@
+import 'package:flutter/semantics.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:retail_erp_mobile/app.dart';
+import 'package:retail_erp_mobile/core/di/core_providers.dart';
+import 'package:retail_erp_mobile/core/l10n/app_l10n.dart';
+import 'package:retail_erp_mobile/core/preferences/preferences_models.dart';
+import 'package:retail_erp_mobile/core/preferences/preferences_repository.dart';
+import 'package:retail_erp_mobile/core/security/token_storage.dart';
+import 'package:retail_erp_mobile/core/theme/app_theme.dart';
+import 'package:retail_erp_mobile/core/theme/app_tokens.dart';
+import 'package:retail_erp_mobile/core/widgets/app_widgets.dart';
+import 'package:retail_erp_mobile/features/auth/domain/auth_models.dart';
+import 'package:retail_erp_mobile/features/auth/domain/auth_repository.dart';
+import 'package:retail_erp_mobile/features/portal/domain/portal_models.dart';
+import 'package:retail_erp_mobile/features/portal/domain/portal_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'a11y_test_helper.dart';
+
+class _MockAuthRepository extends Mock implements AuthRepository {}
+
+class _MockPortalRepository extends Mock implements PortalRepository {}
+
+class _MockPreferencesRepository extends Mock implements PreferencesRepository {}
+
+AuthSession _customerSession({
+  AppThemePreference themeMode = AppThemePreference.light,
+  AppLocaleCode locale = AppLocaleCode.en,
+}) => AuthSession(
+  actorType: AppActorType.customer,
+  audience: 'retail-erp:portal',
+  user: const AuthUser(id: 'cu-1', fullName: 'U Kyaw Min', phone: '09400000001'),
+  tenant: const AuthTenant(
+    id: 't-1',
+    slug: 'duwun-star',
+    domainCode: 'DUWUNSTAR',
+    name: 'Duwun Star Electronic Shop',
+    status: 'ACTIVE',
+    defaultCurrency: 'MMK',
+    currencyScale: 0,
+    timezone: 'Asia/Yangon',
+  ),
+  customer: const AuthCustomerSummary(
+    id: 'c-1',
+    code: 'CUST-0001',
+    name: 'U Kyaw Min',
+    phone: '09400000001',
+  ),
+  portalPreferences: PortalPreferences(themeMode: themeMode, locale: locale),
+);
+
+void _stubPortal(
+  _MockAuthRepository authRepo,
+  _MockPortalRepository portalRepo, {
+  AppThemePreference themeMode = AppThemePreference.light,
+  AppLocaleCode locale = AppLocaleCode.en,
+}) {
+  when(() => authRepo.restoreSession())
+      .thenAnswer((_) async => _customerSession(themeMode: themeMode, locale: locale));
+  when(() => portalRepo.getProfile()).thenAnswer(
+    (_) async => const PortalProfile(
+      customerId: 'c-1',
+      customerUserId: 'cu-1',
+      tenantId: 't-1',
+      tenantSlug: 'duwun-star',
+      tenantName: 'Duwun Star Electronic Shop',
+      defaultCurrency: 'MMK',
+      currencyScale: 0,
+      code: 'CUST-0001',
+      name: 'U Kyaw Min',
+      phone: '09400000001',
+      creditLimit: '500000.0000',
+      outstandingArBalance: '125000.0000',
+      loyaltyBalance: '340.0000',
+      isActive: true,
+    ),
+  );
+  when(
+    () => portalRepo.listInvoices(
+      status: any(named: 'status'),
+      unpaidOnly: any(named: 'unpaidOnly'),
+      page: any(named: 'page'),
+      limit: any(named: 'limit'),
+    ),
+  ).thenAnswer(
+    (_) async => const <PortalInvoiceSummary>[
+      PortalInvoiceSummary(
+        id: 'inv-1',
+        invoiceNumber: 'INV-2026-0001',
+        sourceType: 'LIVE_SALE',
+        status: 'FINALIZED',
+        issuedAt: '2026-11-20T10:00:00.000Z',
+        subtotal: '125000.0000',
+        discountTotal: '0.0000',
+        taxTotal: '0.0000',
+        grandTotal: '125000.0000',
+        paidTotal: '0.0000',
+        creditedTotal: '0.0000',
+        returnedTotal: '0.0000',
+        outstandingAmount: '125000.0000',
+      ),
+    ],
+  );
+  when(() => portalRepo.getInvoiceDetail('inv-1')).thenAnswer(
+    (_) async => const PortalInvoiceDetail(
+      id: 'inv-1',
+      invoiceNumber: 'INV-2026-0001',
+      sourceType: 'LIVE_SALE',
+      status: 'FINALIZED',
+      issuedAt: '2026-11-20T10:00:00.000Z',
+      subtotal: '125000.0000',
+      discountTotal: '0.0000',
+      taxTotal: '0.0000',
+      grandTotal: '125000.0000',
+      paidTotal: '0.0000',
+      creditedTotal: '0.0000',
+      returnedTotal: '0.0000',
+      outstandingAmount: '125000.0000',
+    ),
+  );
+  when(
+    () => portalRepo.listReceipts(
+      page: any(named: 'page'),
+      limit: any(named: 'limit'),
+    ),
+  ).thenAnswer(
+    (_) async => const <PortalReceiptSummary>[
+      PortalReceiptSummary(
+        id: 'rcp-1',
+        paymentId: 'pay-1',
+        receiptNumber: 'RCP-2026-0001',
+        paymentNumber: 'PAY-2026-0001',
+        paymentMethod: 'CASH',
+        paymentStatus: 'POSTED',
+        amount: '50000.0000',
+        issuedAt: '2026-11-19T09:00:00.000Z',
+      ),
+    ],
+  );
+  when(() => portalRepo.getReceiptDetail('rcp-1')).thenAnswer(
+    (_) async => const PortalReceiptDetail(
+      id: 'rcp-1',
+      paymentId: 'pay-1',
+      receiptNumber: 'RCP-2026-0001',
+      paymentNumber: 'PAY-2026-0001',
+      paymentMethod: 'CASH',
+      paymentStatus: 'POSTED',
+      amount: '50000.0000',
+      issuedAt: '2026-11-19T09:00:00.000Z',
+      unallocatedAmount: '0.0000',
+      allocations: <PortalReceiptAllocation>[
+        PortalReceiptAllocation(
+          invoiceId: 'inv-1',
+          invoiceNumber: 'INV-2026-0001',
+          allocatedAmount: '50000.0000',
+          invoiceGrandTotal: '125000.0000',
+        ),
+      ],
+    ),
+  );
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
+  group('Liquid Mist v3.3 — M4 Shared Widgets & Screen Refinements', () {
+    testWidgets(
+      'AppButtonVariant.tertiary & buttonLabel typography work across Light/Dark/HighContrast with >=48dp targets',
+      (WidgetTester tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          for (final ({ThemeData theme, AppSemanticColors colors}) entry
+              in <({ThemeData theme, AppSemanticColors colors})>[
+                (theme: AppTheme.light(), colors: AppSemanticColors.light),
+                (theme: AppTheme.dark(), colors: AppSemanticColors.dark),
+                (theme: AppTheme.highContrastLight(), colors: AppSemanticColors.highContrastLight),
+                (theme: AppTheme.highContrastDark(), colors: AppSemanticColors.highContrastDark),
+              ]) {
+            await tester.pumpWidget(
+              MaterialApp(
+                themeAnimationDuration: Duration.zero,
+                theme: entry.theme,
+                home: Scaffold(
+                  body: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        AppButton(
+                          label: 'View Details',
+                          variant: AppButtonVariant.tertiary,
+                          onPressed: () {},
+                        ),
+                        const SizedBox(height: 12),
+                        AppButton(
+                          label: 'ဘောင်ချာ ကြည့်မည်',
+                          variant: AppButtonVariant.tertiary,
+                          compact: true,
+                          onPressed: () {},
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            final FilledButton tertiaryBtn = tester.widget<FilledButton>(
+              find.byType(FilledButton).first,
+            );
+            final ButtonStyle? style = tertiaryBtn.style;
+            expect(style?.backgroundColor?.resolve(<WidgetState>{}), entry.colors.accentSoft);
+            expect(style?.foregroundColor?.resolve(<WidgetState>{}), entry.colors.accent);
+            expect(style?.side?.resolve(<WidgetState>{})?.color, entry.colors.accentSoftBorder);
+            expect(style?.shape?.resolve(<WidgetState>{}), isA<StadiumBorder>());
+
+            final TextStyle? btnTextStyle = style?.textStyle?.resolve(<WidgetState>{});
+            expect(btnTextStyle?.fontSize, AppTypography.buttonLabel(entry.colors.accent).fontSize);
+            expect(
+              btnTextStyle?.fontWeight,
+              AppTypography.buttonLabel(entry.colors.accent).fontWeight,
+            );
+            expect(
+              tester.getSize(find.byType(FilledButton).first).height,
+              greaterThanOrEqualTo(48),
+            );
+
+            final FilledButton compactMyBtn = tester.widget<FilledButton>(
+              find.byType(FilledButton).last,
+            );
+            final TextStyle? myStyle = compactMyBtn.style?.textStyle?.resolve(<WidgetState>{});
+            expect(myStyle?.height, greaterThanOrEqualTo(1.55));
+            expect(
+              myStyle?.fontFamilyFallback,
+              anyElement(anyOf('NotoSansMyanmar', 'Noto Sans Myanmar')),
+            );
+
+            await expectAccessible(tester);
+          }
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'AppMetricTile uses financialAmount typography with tabularFigures and Myanmar safety',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: const Scaffold(
+              body: Column(
+                children: <Widget>[
+                  AppMetricTile(
+                    label: 'Credit Limit',
+                    value: '500,000 MMK',
+                    icon: Icons.credit_score_outlined,
+                  ),
+                  AppMetricTile(
+                    label: 'သစ္စာရှိ အမှတ်',
+                    value: '340 မှတ်',
+                    icon: Icons.stars_outlined,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        final Text valueText = tester.widget<Text>(find.text('500,000 MMK'));
+        expect(valueText.style?.fontSize, AppTypography.financialAmount(Colors.black).fontSize);
+        expect(valueText.style?.fontWeight, AppTypography.financialAmount(Colors.black).fontWeight);
+        expect(valueText.style?.fontFeatures, contains(const FontFeature.tabularFigures()));
+
+        final Text myValueText = tester.widget<Text>(find.text('340 မှတ်'));
+        expect(myValueText.style?.height, greaterThanOrEqualTo(1.55));
+        expect(myValueText.style?.fontFeatures, contains(const FontFeature.tabularFigures()));
+      },
+    );
+
+    testWidgets(
+      'AppTextField supports helperMaxLines/errorMaxLines=3, errorText, readOnly, and Myanmar 2.0x a11y',
+      (WidgetTester tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          final controller = TextEditingController(text: '၀၉၄၀၀၀၀၀၀၀၁');
+          addTearDown(controller.dispose);
+
+          for (final ThemeData theme in <ThemeData>[
+            AppTheme.light(),
+            AppTheme.dark(),
+            AppTheme.highContrastLight(),
+          ]) {
+            await tester.pumpWidget(
+              MaterialApp(
+                themeAnimationDuration: Duration.zero,
+                theme: theme,
+                home: MediaQuery(
+                  data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+                  child: Scaffold(
+                    body: SingleChildScrollView(
+                      padding: const EdgeInsets.all(16),
+                      child: AppTextField(
+                        label: 'ဖုန်းနံပါတ်',
+                        controller: controller,
+                        readOnly: true,
+                        helperText: 'ဖုန်းနံပါတ်ကို ပြင်ဆင်၍ မရပါ — ဆိုင်သို့ ဆက်သွယ်ပါ။',
+                        errorText: 'မှန်ကန်သော ဖုန်းနံပါတ် မဟုတ်ပါ — ထပ်မံစစ်ဆေးပါ။',
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            final TextField innerField = tester.widget<TextField>(find.byType(TextField));
+            expect(innerField.readOnly, isTrue);
+            expect(innerField.decoration?.helperMaxLines, 3);
+            expect(innerField.decoration?.errorMaxLines, 3);
+            expect(innerField.style?.height, greaterThanOrEqualTo(1.55));
+            expect(find.text('မှန်ကန်သော ဖုန်းနံပါတ် မဟုတ်ပါ — ထပ်မံစစ်ဆေးပါ။'), findsOneWidget);
+            await expectAccessible(tester);
+          }
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'AppSearchField uses localized clearSearchTooltip in EN and MY with >=48dp targets',
+      (WidgetTester tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          final controller = TextEditingController(text: 'INV-2026');
+          addTearDown(controller.dispose);
+
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.light(),
+              locale: const Locale('en'),
+              localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                AppL10n.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              supportedLocales: const <Locale>[Locale('en'), Locale('my')],
+              home: Scaffold(
+                body: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: AppSearchField(
+                    label: 'Search invoices',
+                    controller: controller,
+                    showClearButton: true,
+                    onClear: () {},
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.byTooltip(AppL10n.en.clearSearchTooltip), findsOneWidget);
+          await expectAccessible(tester);
+
+          await tester.pumpWidget(
+            MaterialApp(
+              themeAnimationDuration: Duration.zero,
+              theme: AppTheme.dark(locale: AppLocaleCode.my),
+              locale: const Locale('my'),
+              localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                AppL10n.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              supportedLocales: const <Locale>[Locale('en'), Locale('my')],
+              home: Scaffold(
+                body: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: AppSearchField(
+                    label: 'ဘောင်ချာ ရှာရန်',
+                    controller: controller,
+                    showClearButton: true,
+                    onClear: () {},
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.byTooltip(AppL10n.my.clearSearchTooltip), findsOneWidget);
+          await expectAccessible(tester);
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'AppStatusBadge, AppSectionHeader, AppCard RTL stripe, and AppReceiptSections bind v3.3 tokens',
+      (WidgetTester tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.light(),
+              localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                AppL10n.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              supportedLocales: const <Locale>[Locale('en'), Locale('my')],
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      const AppStatusBadge(
+                        label: 'အတည်ပြုပြီး',
+                        icon: Icons.check_circle_outline,
+                        tone: AppStatusTone.success,
+                      ),
+                      const SizedBox(height: 8),
+                      AppSectionHeader(
+                        title: 'Recent Invoices',
+                        actionLabel: 'View All',
+                        onActionPressed: () {},
+                      ),
+                      const SizedBox(height: 8),
+                      Directionality(
+                        textDirection: TextDirection.rtl,
+                        child: AppCard(
+                          accentStripeColor: AppSemanticColors.light.accent,
+                          child: const Text('RTL Stripe Card'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const AppReceiptShopHeader(
+                        shopTitle: 'Duwun Star Electronic Shop',
+                        shopSecondary: 'ဓူ၀ံကြယ် လျှပ်စစ်ဆိုင်',
+                        tagline: 'လျှပ်စစ်နှင့် အီလက်ထရောနစ်',
+                        phone: '09777000111',
+                        address: 'ရန်ကုန်မြို့',
+                        headerNote: 'Official Receipt',
+                      ),
+                      const SizedBox(height: 12),
+                      const AppReceiptWalletCard(
+                        kbzPayPhone: '09777111222',
+                        kbzPayName: 'Duwun Official',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final Text badgeText = tester.widget<Text>(find.text('အတည်ပြုပြီး'));
+          expect(badgeText.style?.height, greaterThanOrEqualTo(1.55));
+          expect(
+            badgeText.style?.fontFamilyFallback,
+            anyElement(anyOf('NotoSansMyanmar', 'Noto Sans Myanmar')),
+          );
+
+          final TextButton sectionAction = tester.widget<TextButton>(
+            find.widgetWithText(TextButton, 'View All'),
+          );
+          expect(
+            sectionAction.style?.textStyle?.resolve(<WidgetState>{})?.fontSize,
+            AppTypography.buttonLabel(AppSemanticColors.light.accent).fontSize,
+          );
+
+          final PositionedDirectional stripe = tester.widget<PositionedDirectional>(
+            find.byType(PositionedDirectional),
+          );
+          expect(stripe.start, 0);
+
+          final Text walletTitle = tester.widget<Text>(find.text(AppL10n.en.walletInfoTitle));
+          expect(
+            walletTitle.style?.fontSize,
+            AppTypography.subsectionTitle(AppSemanticColors.light.textPrimary).fontSize,
+          );
+
+          await expectAccessible(tester);
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'PortalShellScreen uses NavigationBar + 840dp constraint at 820x1180 and NavigationRail at 1024x768',
+      (WidgetTester tester) async {
+        final authRepo = _MockAuthRepository();
+        final portalRepo = _MockPortalRepository();
+        _stubPortal(authRepo, portalRepo);
+
+        // Tablet portrait (820x1180): keeps Wave 3A opaque NavigationBar + 840dp ConstrainedBox.
+        tester.view.physicalSize = const Size(820, 1180);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authRepositoryProvider.overrideWithValue(authRepo),
+              portalRepositoryProvider.overrideWithValue(portalRepo),
+              tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+            ],
+            child: const RetailErpApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(NavigationBar), findsOneWidget);
+        expect(find.byType(NavigationRail), findsNothing);
+        expect(
+          find.byWidgetPredicate((w) => w is ConstrainedBox && w.constraints.maxWidth == 840),
+          findsOneWidget,
+        );
+
+        // Wide tablet landscape (1024x768): adapts to opaque NavigationRail + 840dp ConstrainedBox.
+        tester.view.physicalSize = const Size(1024, 768);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(NavigationRail), findsOneWidget);
+        expect(find.byType(NavigationBar), findsNothing);
+        expect(
+          find.byWidgetPredicate((w) => w is ConstrainedBox && w.constraints.maxWidth == 840),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('PortalReceiptDetailScreen exposes labeled allocation button semantics', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final handle = tester.ensureSemantics();
+      try {
+        final authRepo = _MockAuthRepository();
+        final portalRepo = _MockPortalRepository();
+        _stubPortal(authRepo, portalRepo);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authRepositoryProvider.overrideWithValue(authRepo),
+              portalRepositoryProvider.overrideWithValue(portalRepo),
+              tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+            ],
+            child: const RetailErpApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text(AppL10n.en.portalNavReceipts).last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('RCP-2026-0001').first);
+        await tester.pumpAndSettle();
+
+        final Finder allocNode = find.bySemanticsLabel(RegExp('INV-2026-0001 50,000 MMK'));
+        expect(allocNode, findsOneWidget);
+        expect(
+          tester.getSemantics(allocNode).getSemanticsData().hasAction(SemanticsAction.tap),
+          isTrue,
+        );
+        await expectAccessible(tester);
+      } finally {
+        handle.dispose();
+      }
+    });
+  });
+
+  group('Liquid Mist v3.3 — Tier 5 Adversarial Regression Guards', () {
+    testWidgets(
+      'AppTextField & AppSearchField dynamically update EditableText style.height to 1.6 on runtime EN -> MY transition without parent rebuild',
+      (WidgetTester tester) async {
+        final textController = TextEditingController(text: 'Hello');
+        final searchController = TextEditingController(text: 'INV-2026');
+        addTearDown(textController.dispose);
+        addTearDown(searchController.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(locale: AppLocaleCode.en),
+            locale: const Locale('en'),
+            localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+              AppL10n.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: const <Locale>[Locale('en'), Locale('my')],
+            home: Scaffold(
+              body: Column(
+                children: <Widget>[
+                  AppTextField(label: 'Customer Name', controller: textController),
+                  AppSearchField(label: 'Search invoices', controller: searchController),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final EditableText initialTextEditable = tester.widget<EditableText>(
+          find.descendant(of: find.byType(AppTextField), matching: find.byType(EditableText)),
+        );
+        final EditableText initialSearchEditable = tester.widget<EditableText>(
+          find.descendant(of: find.byType(AppSearchField), matching: find.byType(EditableText)),
+        );
+        expect(initialTextEditable.style.height, lessThan(1.55));
+        expect(initialSearchEditable.style.height, lessThan(1.55));
+
+        // Mutate controllers without rebuilding the parent widget.
+        textController.text = 'ဦးကျော်မင်း';
+        searchController.text = 'ဘောင်ချာ';
+        await tester.pump();
+
+        final EditableText myTextEditable = tester.widget<EditableText>(
+          find.descendant(of: find.byType(AppTextField), matching: find.byType(EditableText)),
+        );
+        final EditableText mySearchEditable = tester.widget<EditableText>(
+          find.descendant(of: find.byType(AppSearchField), matching: find.byType(EditableText)),
+        );
+        expect(myTextEditable.style.height, 1.6);
+        expect(mySearchEditable.style.height, 1.6);
+
+        // Transition back MY -> EN also restores Latin line height.
+        textController.text = 'U Kyaw Min';
+        searchController.text = 'INV-2026';
+        await tester.pump();
+
+        final EditableText revertedTextEditable = tester.widget<EditableText>(
+          find.descendant(of: find.byType(AppTextField), matching: find.byType(EditableText)),
+        );
+        final EditableText revertedSearchEditable = tester.widget<EditableText>(
+          find.descendant(of: find.byType(AppSearchField), matching: find.byType(EditableText)),
+        );
+        expect(revertedTextEditable.style.height, lessThan(1.55));
+        expect(revertedSearchEditable.style.height, lessThan(1.55));
+      },
+    );
+
+    testWidgets(
+      'AppTextField & AppSearchField without external controller track onChanged EN -> MY transition',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(locale: AppLocaleCode.en),
+            locale: const Locale('en'),
+            localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+              AppL10n.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: const <Locale>[Locale('en'), Locale('my')],
+            home: const Scaffold(
+              body: Column(
+                children: <Widget>[
+                  AppTextField(label: 'Notes'),
+                  AppSearchField(label: 'Search'),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.descendant(of: find.byType(AppTextField), matching: find.byType(TextFormField)),
+          'မြန်မာစာ',
+        );
+        await tester.enterText(
+          find.descendant(of: find.byType(AppSearchField), matching: find.byType(TextFormField)),
+          'ကုန်ပစ္စည်း',
+        );
+        await tester.pump();
+
+        final EditableText textEditable = tester.widget<EditableText>(
+          find.descendant(of: find.byType(AppTextField), matching: find.byType(EditableText)),
+        );
+        final EditableText searchEditable = tester.widget<EditableText>(
+          find.descendant(of: find.byType(AppSearchField), matching: find.byType(EditableText)),
+        );
+        expect(textEditable.style.height, 1.6);
+        expect(searchEditable.style.height, 1.6);
+      },
+    );
+
+    testWidgets(
+      'AppTextField validator returning Myanmar error renders error Text with style.height == 1.6 even under EN locale',
+      (WidgetTester tester) async {
+        final formKey = GlobalKey<FormState>();
+        const myError = 'မှန်ကန်သော ဖုန်းနံပါတ် ထည့်သွင်းပါ';
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(locale: AppLocaleCode.en),
+            locale: const Locale('en'),
+            localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+              AppL10n.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: const <Locale>[Locale('en'), Locale('my')],
+            home: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Form(
+                  key: formKey,
+                  child: AppTextField(label: 'Phone Number', validator: (_) => myError),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(formKey.currentState!.validate(), isFalse);
+        await tester.pumpAndSettle();
+
+        final Text errorWidget = tester.widget<Text>(find.text(myError));
+        expect(errorWidget.style?.height, 1.6);
+        expect(
+          errorWidget.style?.fontFamilyFallback,
+          anyElement(anyOf('NotoSansMyanmar', 'Noto Sans Myanmar')),
+        );
+      },
+    );
+
+    testWidgets(
+      'PortalShellScreen keeps NavigationRail compact (<= 220dp) at 1024x768 MY 2.0x and prevents NavigationBar label clipping at 320x568 MY 2.0x',
+      (WidgetTester tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          final authRepo = _MockAuthRepository();
+          final portalRepo = _MockPortalRepository();
+          final prefsRepo = _MockPreferencesRepository();
+          _stubPortal(
+            authRepo,
+            portalRepo,
+            themeMode: AppThemePreference.light,
+            locale: AppLocaleCode.my,
+          );
+
+          // 1. Wide tablet landscape 1024x768 MY 2.0x: NavigationRail width stays <= 220dp.
+          tester.view.physicalSize = const Size(1024, 768);
+          tester.view.devicePixelRatio = 1.0;
+          tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                authRepositoryProvider.overrideWithValue(authRepo),
+                portalRepositoryProvider.overrideWithValue(portalRepo),
+                preferencesRepositoryProvider.overrideWithValue(prefsRepo),
+                tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+              ],
+              child: const RetailErpApp(),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          final Finder railFinder = find.byType(NavigationRail);
+          expect(railFinder, findsOneWidget);
+          expect(tester.getSize(railFinder).width, lessThanOrEqualTo(220.0));
+          await expectAccessible(tester);
+
+          // 2. Narrow phone 320x568 MY 2.0x: preserves 72dp opaque NavigationBar with zero bottom label clipping.
+          tester.view.physicalSize = const Size(320, 568);
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          final Finder navBarFinder = find.byType(NavigationBar);
+          expect(navBarFinder, findsOneWidget);
+          expect(tester.getSize(navBarFinder).height, 72.0);
+          expect(
+            find.descendant(of: navBarFinder, matching: find.byType(BackdropFilter)),
+            findsNothing,
+          );
+
+          for (final String label in <String>[
+            AppL10n.my.portalNavOverview,
+            AppL10n.my.portalNavInvoices,
+            AppL10n.my.portalNavReceipts,
+            AppL10n.my.portalNavLoyalty,
+          ]) {
+            final Rect labelRect = tester.getRect(
+              find.descendant(of: navBarFinder, matching: find.text(label)),
+            );
+            expect(labelRect.top, greaterThanOrEqualTo(496.0), reason: '$label top inside bar');
+            expect(
+              labelRect.bottom,
+              lessThanOrEqualTo(568.0),
+              reason: '$label must not clip below 568.0 viewport',
+            );
+          }
+          await expectAccessible(tester);
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+  });
+}

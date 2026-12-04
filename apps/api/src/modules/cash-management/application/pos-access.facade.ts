@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 import { compareDecimal } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
@@ -19,7 +20,9 @@ import {
   STAFF_LOCKOUT_MINUTES,
   STAFF_MAX_FAILED_ATTEMPTS,
 } from "../../../common/infrastructure/security/user-lockout.util.js";
+import { AUTH_SESSION_VERIFIER_PORT } from "../../../common/application/auth-session-verifier.port.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import type { AuthSessionVerifierAdapter } from "../../auth/infrastructure/auth-session-verifier.adapter.js";
 import {
   CASH_MANAGEMENT_REPOSITORY_PORT,
   type CashManagementRepositoryPort,
@@ -100,6 +103,7 @@ export class PosAccessFacade {
     private readonly repo: CashManagementRepositoryPort,
     private readonly passwordHasher: PasswordHasherService,
     private readonly auditLogsFacade: AuditLogsFacade,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   async verifyTerminalInCurrentTx(
@@ -473,5 +477,9 @@ export class PosAccessFacade {
         requestId: principal.requestId,
       });
     });
+
+    this.moduleRef
+      ?.get<AuthSessionVerifierAdapter>(AUTH_SESSION_VERIFIER_PORT, { strict: false })
+      ?.invalidateUser(member.userId);
   }
 }

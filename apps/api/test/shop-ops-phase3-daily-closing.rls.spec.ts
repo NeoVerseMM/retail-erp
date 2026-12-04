@@ -36,6 +36,7 @@ const ADMIN_SEED_PASSWORD = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026
 describe("Phase 3 — Daily Closing, Reconciliation, Period Lock, Reopen & RLS", () => {
   let app: INestApplication;
   let pgPool: Pool;
+  let platformPool: Pool;
   const runSuffix = `p3-${Date.now().toString(36)}-${Math.floor(Math.random() * 1000)}`;
   const todayYangon = toBusinessDate(new Date(), "Asia/Yangon");
 
@@ -85,6 +86,11 @@ describe("Phase 3 — Daily Closing, Reconciliation, Period Lock, Reopen & RLS",
     await app.init();
 
     pgPool = new Pool({ connectionString: RUNTIME_DB_URL });
+    platformPool = new Pool({ connectionString: PLATFORM_RUNTIME_DB_URL });
+
+    await platformPool.query(
+      "UPDATE platform.users SET last_totp_counter = NULL WHERE email = 'superadmin@retail-erp.local'",
+    );
 
     const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
     const platformLogin = await request(app.getHttpServer())
@@ -262,17 +268,17 @@ describe("Phase 3 — Daily Closing, Reconciliation, Period Lock, Reopen & RLS",
     await request(app.getHttpServer())
       .put("/api/v1/users/me/pos-pin")
       .set("Authorization", `Bearer ${managerAToken}`)
-      .send({ currentPassword: "StaffPassword#2026!", pin: "3690" })
+      .send({ currentPassword: "StaffPassword#2026!", pin: "369025" })
       .expect(200);
     await request(app.getHttpServer())
       .put("/api/v1/users/me/pos-pin")
       .set("Authorization", `Bearer ${cashier1Token}`)
-      .send({ currentPassword: "StaffPassword#2026!", pin: "4829" })
+      .send({ currentPassword: "StaffPassword#2026!", pin: "482910" })
       .expect(200);
     await request(app.getHttpServer())
       .put("/api/v1/users/me/pos-pin")
       .set("Authorization", `Bearer ${cashier2Token}`)
-      .send({ currentPassword: "StaffPassword#2026!", pin: "5917" })
+      .send({ currentPassword: "StaffPassword#2026!", pin: "591738" })
       .expect(200);
 
     drawer1Id = (
@@ -304,7 +310,7 @@ describe("Phase 3 — Daily Closing, Reconciliation, Period Lock, Reopen & RLS",
           terminalId: terminal1Id,
           deviceToken: terminal1DeviceToken,
           membershipId: cashier1MembershipId,
-          pin: "4829",
+          pin: "482910",
         })
         .expect(200)
     ).body.accessToken as string;
@@ -317,7 +323,7 @@ describe("Phase 3 — Daily Closing, Reconciliation, Period Lock, Reopen & RLS",
           terminalId: terminal1Id,
           deviceToken: terminal1DeviceToken,
           membershipId: cashier2MembershipId,
-          pin: "5917",
+          pin: "591738",
         })
         .expect(200)
     ).body.accessToken as string;
@@ -415,6 +421,12 @@ describe("Phase 3 — Daily Closing, Reconciliation, Period Lock, Reopen & RLS",
   });
 
   afterAll(async () => {
+    await platformPool
+      ?.query(
+        "UPDATE platform.users SET last_totp_counter = NULL WHERE email = 'superadmin@retail-erp.local'",
+      )
+      .catch(() => undefined);
+    await platformPool?.end();
     await pgPool.end();
     await app.close();
   });
@@ -579,7 +591,7 @@ describe("Phase 3 — Daily Closing, Reconciliation, Period Lock, Reopen & RLS",
         branchId: branchA1Id,
         binding: { cashierSessionId: session1Id, amount: "50000" },
         approverMembershipId: managerAMembershipId,
-        approverPin: "3690",
+        approverPin: "369025",
         reason: "Mid-day cash drop to safe",
       })
       .expect(201);
@@ -650,7 +662,7 @@ describe("Phase 3 — Daily Closing, Reconciliation, Period Lock, Reopen & RLS",
         branchId: branchA1Id,
         binding: { invoiceId: sale1InvoiceId, itemsHash },
         approverMembershipId: managerAMembershipId,
-        approverPin: "3690",
+        approverPin: "369025",
         reason: "Customer swapped bulb wattage",
       })
       .expect(201);
@@ -776,7 +788,7 @@ describe("Phase 3 — Daily Closing, Reconciliation, Period Lock, Reopen & RLS",
         await request(app.getHttpServer())
           .put("/api/v1/users/me/pos-pin")
           .set("Authorization", `Bearer ${ownerAToken}`)
-          .send({ currentPassword: "TenantPassword#2026!", pin: "2580" })
+          .send({ currentPassword: "TenantPassword#2026!", pin: "258014" })
           .expect(200);
         const ownerMembershipId = (
           await request(app.getHttpServer())
@@ -796,7 +808,7 @@ describe("Phase 3 — Daily Closing, Reconciliation, Period Lock, Reopen & RLS",
             terminalId: terminal1Id,
             deviceToken: terminal1DeviceToken,
             membershipId: ownerMembershipId,
-            pin: "2580",
+            pin: "258014",
           })
           .expect(200);
       })()

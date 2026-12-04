@@ -199,13 +199,19 @@ export function CashSessionCloseDialog({
                 size="sm"
                 variant="outline"
                 onClick={() => void summaryQuery.refetch()}
+                className="min-h-[max(1.75rem,var(--target-size))]"
               >
                 {t("actions.retry")}
               </Button>
             </AlertDescription>
           </Alert>
           <div className="flex justify-end">
-            <Button type="button" variant="outline" onClick={handleCloseDialog}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleCloseDialog}
+              className="min-h-[max(2rem,var(--target-size))]"
+            >
               {t("common.close")}
             </Button>
           </div>
@@ -233,10 +239,8 @@ export function CashSessionCloseDialog({
                     : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-muted)]"
                 }`}
               >
-                <p className="text-xs font-semibold text-[var(--text-primary)]">
-                  {t("cash.handoverOptionTitle")}
-                </p>
-                <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                <p className="erp-type-body-strong">{t("cash.handoverOptionTitle")}</p>
+                <p className="erp-type-helper-text mt-0.5 text-[var(--text-secondary)]">
                   {t("cash.handoverOptionDesc")}
                 </p>
               </button>
@@ -251,10 +255,8 @@ export function CashSessionCloseDialog({
                     : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-muted)]"
                 }`}
               >
-                <p className="text-xs font-semibold text-[var(--text-primary)]">
-                  {t("status.END_OF_DAY")}
-                </p>
-                <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                <p className="erp-type-body-strong">{t("status.END_OF_DAY")}</p>
+                <p className="erp-type-helper-text mt-0.5 text-[var(--text-secondary)]">
                   {t("cash.endOfDayOptionDesc")}
                 </p>
               </button>
@@ -265,15 +267,15 @@ export function CashSessionCloseDialog({
           {breakdown ? (
             <div
               data-testid="close-cash-breakdown"
-              className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-xs"
+              className="erp-type-body rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3"
             >
-              <div className="mb-2 flex items-center justify-between">
-                <p className="font-semibold text-[var(--text-primary)]">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="erp-type-body-strong">
                   {t("cash.closeDialog.formulaBreakdownTitle", {
                     label: t("cash.expectedCashLabel"),
                   })}
                 </p>
-                <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                <span className="erp-type-caption">
                   {t("cash.closeDialog.nonCashExcluded", {
                     amount: formatMoneyDisplay(nonCashTotal, currencyScale, currency),
                   })}
@@ -282,7 +284,7 @@ export function CashSessionCloseDialog({
               <div className="grid gap-1.5 sm:grid-cols-2">
                 <div className="flex justify-between">
                   <span className="text-[var(--text-secondary)]">{t("table.openingFloat")}</span>
-                  <span className="font-mono tabular-nums">
+                  <span className="erp-type-table-cell font-medium">
                     {formatMoneyDisplay(breakdown.openingFloat, currencyScale, currency)}
                   </span>
                 </div>
@@ -290,7 +292,7 @@ export function CashSessionCloseDialog({
                   <span className="text-[var(--text-secondary)]">
                     {t("cash.closeDialog.plusCashSales")}
                   </span>
-                  <span className="font-mono text-[var(--status-success-fg)] tabular-nums">
+                  <span className="erp-type-table-cell font-medium text-[var(--status-success-fg)]">
                     +{formatMoneyDisplay(breakdown.cashSales, currencyScale, currency)}
                   </span>
                 </div>
@@ -298,7 +300,7 @@ export function CashSessionCloseDialog({
                   <span className="text-[var(--text-secondary)]">
                     {t("cash.closeDialog.plusCustomerCollections")}
                   </span>
-                  <span className="font-mono text-[var(--status-success-fg)] tabular-nums">
+                  <span className="erp-type-table-cell font-medium text-[var(--status-success-fg)]">
                     +
                     {formatMoneyDisplay(breakdown.customerCashCollections, currencyScale, currency)}
                   </span>
@@ -307,7 +309,7 @@ export function CashSessionCloseDialog({
                   <span className="text-[var(--text-secondary)]">
                     {t("cash.closeDialog.plusOtherCashIn")}
                   </span>
-                  <span className="font-mono text-[var(--status-success-fg)] tabular-nums">
+                  <span className="erp-type-table-cell font-medium text-[var(--status-success-fg)]">
                     +{formatMoneyDisplay(breakdown.otherCashIn, currencyScale, currency)}
                   </span>
                 </div>
@@ -315,7 +317,7 @@ export function CashSessionCloseDialog({
                   <span className="text-[var(--text-secondary)]">
                     {t("cash.closeDialog.minusCashRefunds")}
                   </span>
-                  <span className="font-mono text-[var(--status-danger-fg)] tabular-nums">
+                  <span className="erp-type-table-cell font-medium text-[var(--status-danger-fg)]">
                     -{formatMoneyDisplay(breakdown.cashRefunds, currencyScale, currency)}
                   </span>
                 </div>
@@ -323,7 +325,7 @@ export function CashSessionCloseDialog({
                   <span className="text-[var(--text-secondary)]">
                     {t("cash.closeDialog.minusCashExpenses")}
                   </span>
-                  <span className="font-mono text-[var(--status-danger-fg)] tabular-nums">
+                  <span className="erp-type-table-cell font-medium text-[var(--status-danger-fg)]">
                     -{formatMoneyDisplay(breakdown.cashExpenses, currencyScale, currency)}
                   </span>
                 </div>
@@ -331,7 +333,7 @@ export function CashSessionCloseDialog({
                   <span className="text-[var(--text-secondary)]">
                     {t("cash.closeDialog.minusSupplierPayments")}
                   </span>
-                  <span className="font-mono text-[var(--status-danger-fg)] tabular-nums">
+                  <span className="erp-type-table-cell font-medium text-[var(--status-danger-fg)]">
                     -{formatMoneyDisplay(breakdown.supplierCashPayments, currencyScale, currency)}
                   </span>
                 </div>
@@ -339,7 +341,7 @@ export function CashSessionCloseDialog({
                   <span className="text-[var(--text-secondary)]">
                     {t("cash.closeDialog.minusCashDrops")}
                   </span>
-                  <span className="font-mono text-[var(--status-danger-fg)] tabular-nums">
+                  <span className="erp-type-table-cell font-medium text-[var(--status-danger-fg)]">
                     -{formatMoneyDisplay(breakdown.cashDrops, currencyScale, currency)}
                   </span>
                 </div>
@@ -348,7 +350,7 @@ export function CashSessionCloseDialog({
                     <span className="text-[var(--text-secondary)]">
                       {t("cash.closeDialog.minusPaymentReversals")}
                     </span>
-                    <span className="font-mono text-[var(--status-danger-fg)] tabular-nums">
+                    <span className="erp-type-table-cell font-medium text-[var(--status-danger-fg)]">
                       -{formatMoneyDisplay(breakdown.cashPaymentReversals, currencyScale, currency)}
                     </span>
                   </div>
@@ -356,7 +358,7 @@ export function CashSessionCloseDialog({
               </div>
               <div className="mt-2 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2 font-semibold">
                 <span>{t("cash.expectedCashLabel")}</span>
-                <span className="font-mono text-sm tabular-nums">
+                <span className="erp-type-body-strong">
                   {formatMoneyDisplay(breakdown.expectedClosingCash, currencyScale, currency)}
                 </span>
               </div>
@@ -379,30 +381,30 @@ export function CashSessionCloseDialog({
                   ? t("cash.closeDialog.actualCashPlaceholderInt")
                   : t("cash.closeDialog.actualCashPlaceholderDec")
               }
-              className="h-11 font-mono text-base font-semibold tabular-nums"
+              className="erp-type-financial-amount h-11"
               required
             />
             {actualCashInput.trim() && !parsedActual.valid && parsedActual.error ? (
-              <p className="text-[11px] text-[var(--status-danger-fg)]">{parsedActual.error}</p>
+              <p className="erp-type-helper-text text-[var(--status-danger-fg)]">
+                {parsedActual.error}
+              </p>
             ) : null}
           </div>
 
           {/* Live Expected vs Actual vs Variance Reconciliation Strip */}
           <div className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-3">
             <div>
-              <p className="text-[11px] font-medium text-[var(--text-muted)]">
+              <p className="erp-type-label text-[var(--text-muted)]">
                 {t("cash.expectedCashLabel")}
               </p>
-              <p className="font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+              <p className="erp-type-financial-amount">
                 {formatMoneyDisplay(summary.expectedCash, currencyScale, currency)}
               </p>
             </div>
 
             <div>
-              <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                {t("cash.actualCashLabel")}
-              </p>
-              <p className="font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+              <p className="erp-type-label text-[var(--text-muted)]">{t("cash.actualCashLabel")}</p>
+              <p className="erp-type-financial-amount">
                 {variancePreview
                   ? formatMoneyDisplay(variancePreview.actualCash, currencyScale, currency)
                   : "—"}
@@ -410,12 +412,10 @@ export function CashSessionCloseDialog({
             </div>
 
             <div>
-              <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                {t("cash.varianceLabel")}
-              </p>
+              <p className="erp-type-label text-[var(--text-muted)]">{t("cash.varianceLabel")}</p>
               <p
                 data-testid="close-variance-amount"
-                className={`font-mono text-sm font-bold tabular-nums ${
+                className={`erp-type-financial-amount ${
                   !variancePreview
                     ? "text-[var(--text-muted)]"
                     : variancePreview.isBalanced
@@ -434,7 +434,7 @@ export function CashSessionCloseDialog({
                     )}`}
               </p>
               {variancePreview ? (
-                <p className="text-[10px] text-[var(--text-muted)]">
+                <p className="erp-type-caption">
                   {variancePreview.isBalanced
                     ? t("cash.varianceBalanced")
                     : variancePreview.isShort
@@ -457,20 +457,18 @@ export function CashSessionCloseDialog({
                 value={designatedNextFloatInput}
                 onChange={(event) => setDesignatedNextFloatInput(event.target.value)}
                 placeholder={t("cash.closeDialog.nextFloatPlaceholder")}
-                className="font-mono tabular-nums"
+                className="min-h-[max(2rem,var(--target-size))] tabular-nums"
               />
               {invalidNextFloatError ? (
-                <p className="text-[11px] text-[var(--status-danger-fg)]">
+                <p className="erp-type-helper-text text-[var(--status-danger-fg)]">
                   {invalidNextFloatError}
                 </p>
               ) : nextFloatExceedsActual ? (
-                <p className="text-[11px] text-[var(--status-danger-fg)]">
+                <p className="erp-type-helper-text text-[var(--status-danger-fg)]">
                   {t("cash.closeDialog.nextFloatExceedsHint")}
                 </p>
               ) : (
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  {t("cash.designatedNextFloatHint")}
-                </p>
+                <p className="erp-type-helper-text">{t("cash.designatedNextFloatHint")}</p>
               )}
             </div>
           ) : null}
@@ -491,9 +489,10 @@ export function CashSessionCloseDialog({
               maxLength={500}
               onChange={(event) => setVarianceReason(event.target.value)}
               placeholder={t("cash.varianceReasonRequiredHint")}
+              className="min-h-[max(2rem,var(--target-size))]"
             />
             {variancePreview && !variancePreview.isBalanced ? (
-              <p className="text-[11px] text-[var(--status-warning-fg)]">
+              <p className="erp-type-helper-text text-[var(--status-warning-fg)]">
                 {t("cash.varianceReasonRequiredHint")}
               </p>
             ) : null}
@@ -507,6 +506,7 @@ export function CashSessionCloseDialog({
               maxLength={500}
               onChange={(event) => setClosingNote(event.target.value)}
               placeholder={t("cash.closingNotePlaceholder")}
+              className="min-h-[max(2rem,var(--target-size))]"
             />
           </div>
 
@@ -516,6 +516,7 @@ export function CashSessionCloseDialog({
               variant="outline"
               disabled={closeMutation.isPending}
               onClick={handleCloseDialog}
+              className="min-h-[max(2rem,var(--target-size))]"
             >
               {t("common.cancel")}
             </Button>
@@ -528,6 +529,7 @@ export function CashSessionCloseDialog({
                 Boolean(invalidNextFloatError) ||
                 Boolean(nextFloatExceedsActual)
               }
+              className="min-h-[max(2rem,var(--target-size))]"
             >
               {closeMutation.isPending
                 ? t("cash.closeDialog.closingButton")

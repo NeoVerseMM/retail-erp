@@ -185,9 +185,7 @@ export function ProfitLossTab({
       <div className="grid gap-4 lg:grid-cols-12">
         <Card variant="worklist" className="lg:col-span-5">
           <CardHeader className="py-2.5">
-            <CardTitle id="pnl-statement-heading" className="text-sm sm:text-base">
-              {t("reports.pnlStatementTitle")}
-            </CardTitle>
+            <CardTitle id="pnl-statement-heading">{t("reports.pnlStatementTitle")}</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <ResponsiveTableWrapper headingId="pnl-statement-heading" flush>
@@ -210,7 +208,7 @@ export function ProfitLossTab({
                         {row.label}
                       </td>
                       <td
-                        className={`text-end font-mono whitespace-nowrap tabular-nums ${
+                        className={`text-end font-sans whitespace-nowrap tabular-nums ${
                           row.emphasize ? "font-semibold" : "font-medium"
                         } ${row.toneClass ?? ""}`}
                       >
@@ -226,7 +224,7 @@ export function ProfitLossTab({
 
         <Card variant="worklist" className="lg:col-span-7">
           <CardHeader className="py-2.5">
-            <CardTitle id="pnl-expense-cat-heading" className="text-sm sm:text-base">
+            <CardTitle id="pnl-expense-cat-heading">
               {t("reports.pnlExpenseBreakdownTitle")}
             </CardTitle>
           </CardHeader>
@@ -257,10 +255,10 @@ export function ProfitLossTab({
                         <td className="text-end whitespace-nowrap tabular-nums">
                           {cat.expenseCount}
                         </td>
-                        <td className="text-end font-mono font-medium whitespace-nowrap tabular-nums">
+                        <td className="text-end font-sans font-medium whitespace-nowrap tabular-nums">
                           {formatMoneyDisplay(cat.totalAmount, currencyScale, currency)}
                         </td>
-                        <td className="text-end font-mono whitespace-nowrap tabular-nums">
+                        <td className="text-end font-sans whitespace-nowrap tabular-nums">
                           {cat.sharePercent}%
                         </td>
                       </tr>
@@ -275,9 +273,7 @@ export function ProfitLossTab({
 
       <Card variant="worklist">
         <CardHeader className="py-2.5">
-          <CardTitle id="pnl-monthly-heading" className="text-sm sm:text-base">
-            {t("reports.pnlMonthlyTitle")}
-          </CardTitle>
+          <CardTitle id="pnl-monthly-heading">{t("reports.pnlMonthlyTitle")}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <ResponsiveTableWrapper headingId="pnl-monthly-heading" flush stickyHeader>
@@ -303,27 +299,27 @@ export function ProfitLossTab({
                 ) : (
                   data.monthlySeries.map((row) => (
                     <tr key={row.month}>
-                      <td className="font-mono text-xs font-medium whitespace-nowrap">
+                      <td className="font-sans font-medium whitespace-nowrap tabular-nums">
                         {row.month}
                       </td>
-                      <td className="text-end font-mono whitespace-nowrap tabular-nums">
+                      <td className="text-end font-sans whitespace-nowrap tabular-nums">
                         {formatMoneyDisplay(row.netRevenueExTax, currencyScale, currency)}
                       </td>
-                      <td className="text-end font-mono whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
+                      <td className="text-end font-sans whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
                         {formatMoneyDisplay(row.netCogs, currencyScale, currency)}
                       </td>
-                      <td className="text-end font-mono font-medium whitespace-nowrap tabular-nums">
+                      <td className="text-end font-sans font-medium whitespace-nowrap tabular-nums">
                         {formatMoneyDisplay(row.grossProfit, currencyScale, currency)}
                       </td>
-                      <td className="text-end font-mono whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
+                      <td className="text-end font-sans whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
                         {formatMoneyDisplay(row.operatingExpenses, currencyScale, currency)}
                       </td>
                       <td
-                        className={`text-end font-mono font-semibold whitespace-nowrap tabular-nums ${signedMoneyClass(row.netOperatingProfit)}`}
+                        className={`text-end font-sans font-semibold whitespace-nowrap tabular-nums ${signedMoneyClass(row.netOperatingProfit)}`}
                       >
                         {formatMoneyDisplay(row.netOperatingProfit, currencyScale, currency)}
                       </td>
-                      <td className="text-end font-mono whitespace-nowrap tabular-nums">
+                      <td className="text-end font-sans whitespace-nowrap tabular-nums">
                         {row.netMarginPercent}%
                       </td>
                     </tr>
@@ -435,9 +431,7 @@ export function PurchasesReportTab({
 
       <Card variant="worklist">
         <CardHeader className="py-2.5">
-          <CardTitle id="pur-upcoming-dues-heading" className="text-sm sm:text-base">
-            {t("reports.upcomingDuesTitle")}
-          </CardTitle>
+          <CardTitle id="pur-upcoming-dues-heading">{t("reports.upcomingDuesTitle")}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <ResponsiveTableWrapper headingId="pur-upcoming-dues-heading" flush stickyHeader>
@@ -464,21 +458,20 @@ export function PurchasesReportTab({
                 ) : (
                   upcomingDues.items.map((item) => (
                     <tr key={`${item.documentType}-${item.documentId}`}>
-                      <td className="font-mono text-xs font-semibold whitespace-nowrap">
+                      <td className="font-mono font-semibold whitespace-nowrap">
                         {item.documentNumber}
                       </td>
                       <td className="font-medium text-[var(--text-primary)]">
-                        <span className="font-mono text-xs">{item.supplierCode}</span> —{" "}
-                        {item.supplierName}
+                        <span className="font-mono">{item.supplierCode}</span> — {item.supplierName}
                       </td>
-                      <td className="font-mono text-xs whitespace-nowrap">{item.branchCode}</td>
-                      <td className="font-mono text-xs whitespace-nowrap">
+                      <td className="font-mono whitespace-nowrap">{item.branchCode}</td>
+                      <td className="font-sans whitespace-nowrap tabular-nums">
                         {item.dueDate ? formatDisplayDate(item.dueDate, locale) : "—"}
                       </td>
                       <td className="whitespace-nowrap">
                         <StatusBadge status={item.urgency} label={localizeStatus(item.urgency)} />
                       </td>
-                      <td className="text-end font-mono font-semibold whitespace-nowrap tabular-nums">
+                      <td className="text-end font-sans font-semibold whitespace-nowrap tabular-nums">
                         {formatMoneyDisplay(item.outstandingAmount, currencyScale, currency)}
                       </td>
                     </tr>
@@ -492,9 +485,7 @@ export function PurchasesReportTab({
 
       <Card variant="worklist">
         <CardHeader className="py-2.5">
-          <CardTitle id="pur-by-supplier-heading" className="text-sm sm:text-base">
-            {t("reports.bySupplierTitle")}
-          </CardTitle>
+          <CardTitle id="pur-by-supplier-heading">{t("reports.bySupplierTitle")}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <ResponsiveTableWrapper headingId="pur-by-supplier-heading" flush stickyHeader>
@@ -522,26 +513,25 @@ export function PurchasesReportTab({
                   data.bySupplier.map((sup) => (
                     <tr key={sup.supplierId}>
                       <td className="font-medium text-[var(--text-primary)]">
-                        <span className="font-mono text-xs">{sup.supplierCode}</span> —{" "}
-                        {sup.supplierName}
+                        <span className="font-mono">{sup.supplierCode}</span> — {sup.supplierName}
                       </td>
                       <td className="text-end whitespace-nowrap tabular-nums">
                         {sup.purchaseCount}
                       </td>
                       <td className="text-end whitespace-nowrap tabular-nums">{sup.grnCount}</td>
-                      <td className="text-end font-mono whitespace-nowrap tabular-nums">
+                      <td className="text-end font-sans whitespace-nowrap tabular-nums">
                         {formatMoneyDisplay(sup.grossPurchasesTotal, currencyScale, currency)}
                       </td>
-                      <td className="text-end font-mono whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
+                      <td className="text-end font-sans whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
                         {formatMoneyDisplay(sup.returnsTotal, currencyScale, currency)}
                       </td>
-                      <td className="text-end font-mono font-semibold whitespace-nowrap tabular-nums">
+                      <td className="text-end font-sans font-semibold whitespace-nowrap tabular-nums">
                         {formatMoneyDisplay(sup.netPurchasesTotal, currencyScale, currency)}
                       </td>
-                      <td className="text-end font-mono whitespace-nowrap tabular-nums">
+                      <td className="text-end font-sans whitespace-nowrap tabular-nums">
                         {formatMoneyDisplay(sup.paidInPeriodTotal, currencyScale, currency)}
                       </td>
-                      <td className="text-end font-mono font-medium whitespace-nowrap tabular-nums">
+                      <td className="text-end font-sans font-medium whitespace-nowrap tabular-nums">
                         {formatMoneyDisplay(sup.currentOutstandingAp, currencyScale, currency)}
                       </td>
                     </tr>
@@ -556,7 +546,7 @@ export function PurchasesReportTab({
       <div className="grid gap-4 lg:grid-cols-2">
         <Card variant="worklist">
           <CardHeader className="py-2.5">
-            <CardTitle id="pur-top-products-heading" className="text-sm sm:text-base">
+            <CardTitle id="pur-top-products-heading">
               {t("reports.topPurchasedProductsTitle")}
             </CardTitle>
           </CardHeader>
@@ -581,20 +571,18 @@ export function PurchasesReportTab({
                   ) : (
                     data.topProducts.map((prod) => (
                       <tr key={prod.productId}>
-                        <td className="font-mono text-xs font-semibold whitespace-nowrap">
-                          {prod.sku}
-                        </td>
+                        <td className="font-mono font-semibold whitespace-nowrap">{prod.sku}</td>
                         <td className="font-medium text-[var(--text-primary)]">
                           {prod.productName}
                         </td>
-                        <td className="text-end font-mono whitespace-nowrap tabular-nums">
+                        <td className="text-end font-sans whitespace-nowrap tabular-nums">
                           <QuantityDisplay
                             value={prod.quantityReceived}
                             scale={quantityScale}
                             unitCode={prod.baseUnitCode}
                           />
                         </td>
-                        <td className="text-end font-mono font-medium whitespace-nowrap tabular-nums">
+                        <td className="text-end font-sans font-medium whitespace-nowrap tabular-nums">
                           {formatMoneyDisplay(prod.totalSpend, currencyScale, currency)}
                         </td>
                       </tr>
@@ -608,7 +596,7 @@ export function PurchasesReportTab({
 
         <Card variant="worklist">
           <CardHeader className="py-2.5">
-            <CardTitle id="pur-pay-methods-heading" className="text-sm sm:text-base">
+            <CardTitle id="pur-pay-methods-heading">
               {t("reports.supplierPaymentsByMethodTitle")}
             </CardTitle>
           </CardHeader>
@@ -636,7 +624,7 @@ export function PurchasesReportTab({
                           {localizeStatus(pm.paymentMethod)}
                         </td>
                         <td className="text-end whitespace-nowrap tabular-nums">{pm.count}</td>
-                        <td className="text-end font-mono font-medium whitespace-nowrap tabular-nums">
+                        <td className="text-end font-sans font-medium whitespace-nowrap tabular-nums">
                           {formatMoneyDisplay(pm.totalAmount, currencyScale, currency)}
                         </td>
                       </tr>
@@ -752,9 +740,7 @@ export function CashFlowTab({
       <div className="grid gap-4 lg:grid-cols-3">
         <Card variant="worklist">
           <CardHeader className="py-2.5">
-            <CardTitle id="cf-inflows-heading" className="text-sm sm:text-base">
-              {t("reports.inflowsByMethodTitle")}
-            </CardTitle>
+            <CardTitle id="cf-inflows-heading">{t("reports.inflowsByMethodTitle")}</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <ResponsiveTableWrapper headingId="cf-inflows-heading" flush>
@@ -780,7 +766,7 @@ export function CashFlowTab({
                           {localizeStatus(item.paymentMethod)}
                         </td>
                         <td className="text-end whitespace-nowrap tabular-nums">{item.count}</td>
-                        <td className="text-end font-mono font-medium whitespace-nowrap tabular-nums">
+                        <td className="text-end font-sans font-medium whitespace-nowrap tabular-nums">
                           {formatMoneyDisplay(item.totalAmount, currencyScale, currency)}
                         </td>
                       </tr>
@@ -794,9 +780,7 @@ export function CashFlowTab({
 
         <Card variant="worklist">
           <CardHeader className="py-2.5">
-            <CardTitle id="cf-outflows-heading" className="text-sm sm:text-base">
-              {t("reports.outflowsByCategoryTitle")}
-            </CardTitle>
+            <CardTitle id="cf-outflows-heading">{t("reports.outflowsByCategoryTitle")}</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <ResponsiveTableWrapper headingId="cf-outflows-heading" flush>
@@ -822,11 +806,11 @@ export function CashFlowTab({
                         <td className="font-medium text-[var(--text-primary)]">
                           {resolveOutflowCategoryLabel(item.category, t)}
                         </td>
-                        <td className="text-xs text-[var(--text-secondary)]">
+                        <td className="text-[var(--text-secondary)]">
                           {localizeStatus(item.paymentMethod)}
                         </td>
                         <td className="text-end whitespace-nowrap tabular-nums">{item.count}</td>
-                        <td className="text-end font-mono font-medium whitespace-nowrap tabular-nums">
+                        <td className="text-end font-sans font-medium whitespace-nowrap tabular-nums">
                           {formatMoneyDisplay(item.totalAmount, currencyScale, currency)}
                         </td>
                       </tr>
@@ -840,9 +824,7 @@ export function CashFlowTab({
 
         <Card variant="worklist">
           <CardHeader className="py-2.5">
-            <CardTitle id="cf-drawer-heading" className="text-sm sm:text-base">
-              {t("reports.drawerMovementsTitle")}
-            </CardTitle>
+            <CardTitle id="cf-drawer-heading">{t("reports.drawerMovementsTitle")}</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <ResponsiveTableWrapper headingId="cf-drawer-heading" flush>
@@ -880,7 +862,7 @@ export function CashFlowTab({
                           />
                         </td>
                         <td className="text-end whitespace-nowrap tabular-nums">{dm.count}</td>
-                        <td className="text-end font-mono font-medium whitespace-nowrap tabular-nums">
+                        <td className="text-end font-sans font-medium whitespace-nowrap tabular-nums">
                           {formatMoneyDisplay(dm.totalAmount, currencyScale, currency)}
                         </td>
                       </tr>
@@ -895,9 +877,7 @@ export function CashFlowTab({
 
       <Card variant="worklist">
         <CardHeader className="py-2.5">
-          <CardTitle id="cf-sessions-heading" className="text-sm sm:text-base">
-            {t("reports.cashierSessionsTitle")}
-          </CardTitle>
+          <CardTitle id="cf-sessions-heading">{t("reports.cashierSessionsTitle")}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <ResponsiveTableWrapper headingId="cf-sessions-heading" flush stickyHeader>
@@ -926,36 +906,35 @@ export function CashFlowTab({
                 ) : (
                   data.sessions.map((sess) => (
                     <tr key={sess.sessionId}>
-                      <td className="font-mono text-xs whitespace-nowrap">
+                      <td className="font-sans whitespace-nowrap tabular-nums">
                         {formatDisplayDate(sess.businessDate, locale)}
                       </td>
-                      <td className="font-mono text-xs font-semibold whitespace-nowrap">
+                      <td className="font-mono font-semibold whitespace-nowrap">
                         {sess.sessionNumber}
                       </td>
                       <td className="whitespace-nowrap">{sess.branchName}</td>
                       <td className="whitespace-nowrap">
-                        <span className="font-mono text-xs">{sess.drawerCode}</span> —{" "}
-                        {sess.drawerName}
+                        <span className="font-mono">{sess.drawerCode}</span> — {sess.drawerName}
                       </td>
                       <td className="font-medium text-[var(--text-primary)]">{sess.cashierName}</td>
                       <td className="whitespace-nowrap">
                         <StatusBadge status={sess.status} label={localizeStatus(sess.status)} />
                       </td>
-                      <td className="text-end font-mono whitespace-nowrap tabular-nums">
+                      <td className="text-end font-sans whitespace-nowrap tabular-nums">
                         {formatMoneyDisplay(sess.openingFloat, currencyScale, currency)}
                       </td>
-                      <td className="text-end font-mono whitespace-nowrap tabular-nums">
+                      <td className="text-end font-sans whitespace-nowrap tabular-nums">
                         {sess.expectedClosingCash != null
                           ? formatMoneyDisplay(sess.expectedClosingCash, currencyScale, currency)
                           : "—"}
                       </td>
-                      <td className="text-end font-mono whitespace-nowrap tabular-nums">
+                      <td className="text-end font-sans whitespace-nowrap tabular-nums">
                         {sess.actualClosingCash != null
                           ? formatMoneyDisplay(sess.actualClosingCash, currencyScale, currency)
                           : "—"}
                       </td>
                       <td
-                        className={`text-end font-mono font-semibold whitespace-nowrap tabular-nums ${
+                        className={`text-end font-sans font-semibold whitespace-nowrap tabular-nums ${
                           sess.cashVariance != null ? signedMoneyClass(sess.cashVariance) : ""
                         }`}
                       >
@@ -974,9 +953,7 @@ export function CashFlowTab({
 
       <Card variant="worklist">
         <CardHeader className="py-2.5">
-          <CardTitle id="cf-closings-heading" className="text-sm sm:text-base">
-            {t("reports.dailyClosingsTitle")}
-          </CardTitle>
+          <CardTitle id="cf-closings-heading">{t("reports.dailyClosingsTitle")}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <ResponsiveTableWrapper headingId="cf-closings-heading" flush stickyHeader>
@@ -1006,10 +983,10 @@ export function CashFlowTab({
                 ) : (
                   data.dailyClosings.map((dc) => (
                     <tr key={dc.id}>
-                      <td className="font-mono text-xs whitespace-nowrap">
+                      <td className="font-sans whitespace-nowrap tabular-nums">
                         {formatDisplayDate(dc.businessDate, locale)}
                       </td>
-                      <td className="font-mono text-xs font-semibold whitespace-nowrap">
+                      <td className="font-mono font-semibold whitespace-nowrap">
                         {dc.closingNumber}
                       </td>
                       <td className="whitespace-nowrap">{dc.branchName}</td>
@@ -1017,23 +994,23 @@ export function CashFlowTab({
                         <StatusBadge status={dc.status} label={localizeStatus(dc.status)} />
                       </td>
                       <td className="text-end whitespace-nowrap tabular-nums">{dc.sessionCount}</td>
-                      <td className="text-end font-mono whitespace-nowrap tabular-nums">
+                      <td className="text-end font-sans whitespace-nowrap tabular-nums">
                         {formatMoneyDisplay(dc.totalSales, currencyScale, currency)}
                       </td>
-                      <td className="text-end font-mono whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
+                      <td className="text-end font-sans whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
                         {formatMoneyDisplay(dc.expensesTotal, currencyScale, currency)}
                       </td>
-                      <td className="text-end font-mono whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
+                      <td className="text-end font-sans whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
                         {formatMoneyDisplay(dc.supplierPaymentsTotal, currencyScale, currency)}
                       </td>
-                      <td className="text-end font-mono whitespace-nowrap tabular-nums">
+                      <td className="text-end font-sans whitespace-nowrap tabular-nums">
                         {formatMoneyDisplay(dc.expectedClosingCash, currencyScale, currency)}
                       </td>
-                      <td className="text-end font-mono whitespace-nowrap tabular-nums">
+                      <td className="text-end font-sans whitespace-nowrap tabular-nums">
                         {formatMoneyDisplay(dc.actualClosingCash, currencyScale, currency)}
                       </td>
                       <td
-                        className={`text-end font-mono font-semibold whitespace-nowrap tabular-nums ${signedMoneyClass(dc.cashVariance)}`}
+                        className={`text-end font-sans font-semibold whitespace-nowrap tabular-nums ${signedMoneyClass(dc.cashVariance)}`}
                       >
                         {formatMoneyDisplay(dc.cashVariance, currencyScale, currency)}
                       </td>
@@ -1135,9 +1112,7 @@ export function StockMovementsTab({
       <div className="grid gap-4 lg:grid-cols-12">
         <Card variant="worklist" className="lg:col-span-6">
           <CardHeader className="py-2.5">
-            <CardTitle id="sm-by-type-heading" className="text-sm sm:text-base">
-              {t("reports.movementsByTypeTitle")}
-            </CardTitle>
+            <CardTitle id="sm-by-type-heading">{t("reports.movementsByTypeTitle")}</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <ResponsiveTableWrapper headingId="sm-by-type-heading" flush stickyHeader>
@@ -1172,23 +1147,23 @@ export function StockMovementsTab({
                         <td className="text-end whitespace-nowrap tabular-nums">
                           {row.movementCount}
                         </td>
-                        <td className="text-end font-mono whitespace-nowrap tabular-nums">
+                        <td className="text-end font-sans whitespace-nowrap tabular-nums">
                           <QuantityDisplay value={row.quantityIn} scale={quantityScale} />
                         </td>
-                        <td className="text-end font-mono whitespace-nowrap tabular-nums">
+                        <td className="text-end font-sans whitespace-nowrap tabular-nums">
                           <QuantityDisplay value={row.quantityOut} scale={quantityScale} />
                         </td>
-                        <td className="text-end font-mono font-medium whitespace-nowrap tabular-nums">
+                        <td className="text-end font-sans font-medium whitespace-nowrap tabular-nums">
                           <QuantityDisplay
                             value={row.netQuantityDelta}
                             scale={quantityScale}
                             showPositiveSign
                           />
                         </td>
-                        <td className="text-end font-mono whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
+                        <td className="text-end font-sans whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
                           {formatMoneyDisplay(row.inCostValue, currencyScale, currency)}
                         </td>
-                        <td className="text-end font-mono whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
+                        <td className="text-end font-sans whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
                           {formatMoneyDisplay(row.outCostValue, currencyScale, currency)}
                         </td>
                       </tr>
@@ -1202,9 +1177,7 @@ export function StockMovementsTab({
 
         <Card variant="worklist" className="lg:col-span-6">
           <CardHeader className="py-2.5">
-            <CardTitle id="sm-top-moved-heading" className="text-sm sm:text-base">
-              {t("reports.topMovedProductsTitle")}
-            </CardTitle>
+            <CardTitle id="sm-top-moved-heading">{t("reports.topMovedProductsTitle")}</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <ResponsiveTableWrapper headingId="sm-top-moved-heading" flush stickyHeader>
@@ -1229,26 +1202,24 @@ export function StockMovementsTab({
                   ) : (
                     data.topMovedProducts.map((prod) => (
                       <tr key={prod.productId}>
-                        <td className="font-mono text-xs font-semibold whitespace-nowrap">
-                          {prod.sku}
-                        </td>
+                        <td className="font-mono font-semibold whitespace-nowrap">{prod.sku}</td>
                         <td className="font-medium text-[var(--text-primary)]">
                           {prod.productName}
                         </td>
-                        <td className="text-end font-mono whitespace-nowrap tabular-nums">
+                        <td className="text-end font-sans whitespace-nowrap tabular-nums">
                           <QuantityDisplay value={prod.quantityIn} scale={quantityScale} />
                         </td>
-                        <td className="text-end font-mono font-medium whitespace-nowrap tabular-nums">
+                        <td className="text-end font-sans font-medium whitespace-nowrap tabular-nums">
                           <QuantityDisplay value={prod.quantityOut} scale={quantityScale} />
                         </td>
-                        <td className="text-end font-mono whitespace-nowrap tabular-nums">
+                        <td className="text-end font-sans whitespace-nowrap tabular-nums">
                           <QuantityDisplay
                             value={prod.netQuantityDelta}
                             scale={quantityScale}
                             showPositiveSign
                           />
                         </td>
-                        <td className="text-end font-mono whitespace-nowrap tabular-nums">
+                        <td className="text-end font-sans whitespace-nowrap tabular-nums">
                           <QuantityDisplay
                             value={prod.currentOnHand}
                             scale={quantityScale}
@@ -1267,9 +1238,7 @@ export function StockMovementsTab({
 
       <Card variant="worklist">
         <CardHeader className="py-2.5">
-          <CardTitle id="sm-dead-stock-heading" className="text-sm sm:text-base">
-            {t("reports.deadStockTitle")}
-          </CardTitle>
+          <CardTitle id="sm-dead-stock-heading">{t("reports.deadStockTitle")}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <ResponsiveTableWrapper headingId="sm-dead-stock-heading" flush stickyHeader>
@@ -1294,31 +1263,31 @@ export function StockMovementsTab({
                 ) : (
                   data.deadStockItems.map((item) => (
                     <tr key={item.productId}>
-                      <td className="font-mono text-xs font-semibold whitespace-nowrap">
-                        {item.sku}
-                      </td>
+                      <td className="font-mono font-semibold whitespace-nowrap">{item.sku}</td>
                       <td>
                         <div className="font-medium text-[var(--text-primary)]">
                           {item.productName}
                         </div>
                         {item.categoryName ? (
-                          <p className="text-xs text-[var(--text-muted)]">{item.categoryName}</p>
+                          <p className="erp-type-caption text-[var(--text-muted)]">
+                            {item.categoryName}
+                          </p>
                         ) : null}
                       </td>
-                      <td className="text-end font-mono whitespace-nowrap tabular-nums">
+                      <td className="text-end font-sans whitespace-nowrap tabular-nums">
                         <QuantityDisplay
                           value={item.quantityOnHand}
                           scale={quantityScale}
                           unitCode={item.baseUnitCode}
                         />
                       </td>
-                      <td className="text-end font-mono whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
+                      <td className="text-end font-sans whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
                         {formatMoneyDisplay(item.averageCost, currencyScale, currency)}
                       </td>
-                      <td className="text-end font-mono font-semibold whitespace-nowrap text-[var(--status-warning-fg)] tabular-nums">
+                      <td className="text-end font-sans font-semibold whitespace-nowrap text-[var(--status-warning-fg)] tabular-nums">
                         {formatMoneyDisplay(item.wacValue, currencyScale, currency)}
                       </td>
-                      <td className="text-end font-mono text-xs whitespace-nowrap text-[var(--text-secondary)]">
+                      <td className="text-end font-sans whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
                         {item.lastSoldAt
                           ? formatDisplayDate(item.lastSoldAt, locale)
                           : t("reports.neverSold")}

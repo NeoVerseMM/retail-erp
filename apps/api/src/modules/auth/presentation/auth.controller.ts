@@ -9,13 +9,16 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
-import { Throttle } from "../../../common/presentation/guards/throttle.decorator.js";
 import type { Response } from "express";
+import { UnauthorizedDomainError } from "../../../common/domain/domain-error.js";
 import type {
   AuthenticatedPrincipal,
   StaffTenantContext,
 } from "../../../common/domain/tenant-context.js";
-import { getAuthCookieNames } from "../../../common/presentation/cookie.config.js";
+import {
+  buildPosDeviceCookieOptions,
+  getAuthCookieNames,
+} from "../../../common/presentation/cookie.config.js";
 import {
   CurrentPrincipal,
   Public,
@@ -23,6 +26,7 @@ import {
   RequireCsrfWhenCookie,
 } from "../../../common/presentation/decorators/auth.decorators.js";
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
+import { Throttle } from "../../../common/presentation/guards/throttle.decorator.js";
 import type { RequestWithContext } from "../../../common/presentation/http-request.types.js";
 import { AuthService } from "../application/auth.service.js";
 import {
@@ -35,14 +39,35 @@ import {
   StaffMembershipDto,
   StaffPinLoginDto,
   StaffPinRosterRequestDto,
+  TerminalUnbindResponseDto,
 } from "./auth.dto.js";
 import {
-  isNativeMobileRequest,
   setWebAuthCookies,
   toAuthMeResponse,
   toAuthSessionResponse,
   toStaffMembershipDto,
 } from "./auth-response.helper.js";
+
+function extractPosDeviceToken(
+  req: RequestWithContext,
+  posDeviceCookieName: string,
+  bodyDeviceToken?: string,
+): { readonly deviceToken: string; readonly fromBody: boolean } {
+  const trimmedBody = bodyDeviceToken?.trim() ?? "";
+  if (trimmedBody.length > 0) {
+    return { deviceToken: trimmedBody, fromBody: true };
+  }
+  const cookies = (req.cookies ?? {}) as Record<string, unknown>;
+  const cookieToken =
+    typeof cookies[posDeviceCookieName] === "string" ? cookies[posDeviceCookieName].trim() : "";
+  if (cookieToken.length > 0) {
+    return { deviceToken: cookieToken, fromBody: false };
+  }
+  throw new UnauthorizedDomainError(
+    "POS terminal credentials are missing or invalid.",
+    "INVALID_TERMINAL_CREDENTIALS",
+  );
+}
 
 @ApiTags("Authentication & Sessions")
 @Controller("auth")
@@ -63,14 +88,10 @@ export class AuthController {
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   @ApiForbiddenResponse({ type: ApiErrorResponseDto })
   async staffLogin(
-    @Req() req: RequestWithContext,
     @Body() body: StaffLoginDto,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthSessionResponseDto> {
     const session = await this.authService.staffLogin(body);
-    if (isNativeMobileRequest(req) && session.actorType !== "PLATFORM") {
-      return toAuthSessionResponse(session, true);
-    }
     setWebAuthCookies(this.configService, res, session);
     return toAuthSessionResponse(session, false);
   }
@@ -84,8 +105,25 @@ export class AuthController {
   })
   @ApiOkResponse({ type: [PinRosterMemberDto] })
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
-  async getPinRoster(@Body() body: StaffPinRosterRequestDto): Promise<PinRosterMemberDto[]> {
-    const members = await this.authService.getPinRoster(body);
+  async getPinRoster(
+    @Req() req: RequestWithContext,
+    @Body() body: StaffPinRosterRequestDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<PinRosterMemberDto[]> {
+    const { posDeviceCookieName, secure } = getAuthCookieNames(this.configService);
+    const { deviceToken, fromBody } = extractPosDeviceToken(
+      req,
+      posDeviceCookieName,
+      body.deviceToken,
+    );
+    const members = await this.authService.getPinRoster({
+      domainCode: body.domainCode,
+      terminalId: body.terminalId,
+      deviceToken,
+    });
+    if (fromBody) {
+      res.cookie(posDeviceCookieName, deviceToken, buildPosDeviceCookieOptions(secure));
+    }
     return members.map((m) => ({ ...m }));
   }
 
@@ -100,12 +138,37 @@ export class AuthController {
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   @ApiForbiddenResponse({ type: ApiErrorResponseDto })
   async staffPinLogin(
+    @Req() req: RequestWithContext,
     @Body() body: StaffPinLoginDto,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthSessionResponseDto> {
-    const session = await this.authService.staffPinLogin(body);
+    const { posDeviceCookieName } = getAuthCookieNames(this.configService);
+    const { deviceToken } = extractPosDeviceToken(req, posDeviceCookieName, body.deviceToken);
+    const session = await this.authService.staffPinLogin({
+      domainCode: body.domainCode,
+      terminalId: body.terminalId,
+      deviceToken,
+      membershipId: body.membershipId,
+      pin: body.pin,
+    });
     setWebAuthCookies(this.configService, res, session);
     return toAuthSessionResponse(session, false);
+  }
+
+  @Public()
+  @Post("staff/terminal-unbind")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Clear bound POS terminal HttpOnly device cookie" })
+  @ApiOkResponse({ type: TerminalUnbindResponseDto })
+  terminalUnbind(@Res({ passthrough: true }) res: Response): TerminalUnbindResponseDto {
+    const { posDeviceCookieName, secure } = getAuthCookieNames(this.configService);
+    res.clearCookie(posDeviceCookieName, {
+      httpOnly: true,
+      secure,
+      sameSite: "strict",
+      path: "/",
+    });
+    return { success: true };
   }
 
   @ApiBearerAuth()
@@ -139,7 +202,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({
-    summary: "Rotate refresh token using browser HttpOnly cookie or mobile JSON token",
+    summary: "Rotate refresh token using browser HttpOnly cookie or Customer Portal JSON token",
   })
   @ApiOkResponse({ type: AuthSessionResponseDto })
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
@@ -157,10 +220,6 @@ export class AuthController {
     const session = await this.authService.refreshSession(rawToken);
 
     if (session.actorType === "CUSTOMER") {
-      return toAuthSessionResponse(session, true);
-    }
-
-    if (!cookieToken && isNativeMobileRequest(req) && session.actorType !== "PLATFORM") {
       return toAuthSessionResponse(session, true);
     }
 

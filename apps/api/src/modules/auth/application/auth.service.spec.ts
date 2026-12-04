@@ -61,7 +61,7 @@ describe("AuthService", () => {
     expect(parseDurationToSeconds("7d", 600)).toBe(604_800);
   });
 
-  it("enforces mandatory TOTP MFA on Platform Super-Admin login and logs audit", async () => {
+  it("enforces mandatory TOTP MFA on Platform Super-Admin login and prevents TOTP replay", async () => {
     const hasher = new PasswordHasherService();
     const passwordHash = await hasher.hashSecret("SuperAdmin#2026!");
     const totpSecret = "JBSWY3DPEHPK3PXP";
@@ -73,6 +73,7 @@ describe("AuthService", () => {
         fullName: "Platform Super Admin",
         platformRole: "SUPER_ADMIN",
         mfaSecretEnc: null,
+        tokenVersion: 1,
         isActive: true,
         failedLoginAttempts: 0,
         lockedUntil: null,
@@ -94,6 +95,7 @@ describe("AuthService", () => {
     const resetStaffFailedLogin = vi.fn().mockResolvedValue(undefined);
     const recordPlatformLoginAudit = vi.fn().mockResolvedValue(undefined);
     const createStaffRefreshToken = vi.fn().mockResolvedValue(undefined);
+    const claimTotpCounter = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
 
     const { service: mfaService } = createTestAuthService({
       findStaffUserByEmail: vi.fn().mockResolvedValue({
@@ -103,6 +105,7 @@ describe("AuthService", () => {
         fullName: "Platform Super Admin",
         platformRole: "SUPER_ADMIN",
         mfaSecretEnc,
+        tokenVersion: 3,
         isActive: true,
         failedLoginAttempts: 0,
         lockedUntil: null,
@@ -113,6 +116,7 @@ describe("AuthService", () => {
       resetStaffFailedLogin,
       recordPlatformLoginAudit,
       createStaffRefreshToken,
+      claimTotpCounter,
     });
 
     await expect(
@@ -146,11 +150,88 @@ describe("AuthService", () => {
     expect(session.actorType).toBe("PLATFORM");
     expect(recordPlatformLoginAudit).toHaveBeenCalledOnce();
     expect(createStaffRefreshToken).toHaveBeenCalledOnce();
+    const jwtPayload = JSON.parse(
+      Buffer.from(session.accessToken.split(".")[1]!, "base64url").toString("utf8"),
+    ) as { tv?: number };
+    expect(jwtPayload.tv).toBe(3);
+
+    // Replaying the same TOTP code within the same window fails once counter claim returns false
+    await expect(
+      mfaService.staffLogin({
+        email: "superadmin@retail-erp.local",
+        password: "SuperAdmin#2026!",
+        surface: "platform",
+        mfaCode: liveCode,
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_MFA_CODE", statusCode: 401 });
+  });
+
+  it("prevents login enumeration & email-only lockout DoS on unknown tenant, non-member, or non-superadmin", async () => {
+    const hasher = new PasswordHasherService();
+    const passwordHash = await hasher.hashSecret("Correct#2026!");
+    const lockedUser: StaffUserRecord = {
+      id: "01930000-0000-7000-8000-000000000001",
+      email: "owner@pilot-electronics.local",
+      passwordHash,
+      fullName: "Owner",
+      platformRole: "NONE",
+      mfaSecretEnc: null,
+      tokenVersion: 1,
+      isActive: true,
+      failedLoginAttempts: 5,
+      lockedUntil: new Date(Date.now() + 10 * 60_000),
+      preference: null,
+      memberships: [
+        {
+          membershipId: "01930000-0000-7000-8000-000000000010",
+          tenantId: "01930000-0000-7000-8000-000000000020",
+          tenantSlug: "pilot-electronics",
+          tenantDomainCode: "PILOT",
+          tenantName: "Pilot Electronics",
+          tenantNameSecondary: null,
+          tenantStatus: "ACTIVE",
+          workspaceMode: "LIVE",
+          organizationGroupSlug: null,
+          isArchivedWorkspace: false,
+          defaultCurrency: "MMK",
+          currencyScale: 0,
+          timezone: "Asia/Yangon",
+          isOwner: true,
+          status: "ACTIVE",
+        },
+      ],
+    };
+    const recordStaffFailedLogin = vi.fn();
+    const { service } = createTestAuthService({
+      findStaffUserByEmail: vi.fn().mockResolvedValue(lockedUser),
+      findTenantByDomainCode: vi.fn().mockResolvedValue(null),
+      recordStaffFailedLogin,
+    });
+
+    await expect(
+      service.staffLogin({
+        domainCode: "WRONG_TENANT",
+        email: lockedUser.email,
+        password: "WrongPassword!",
+        surface: "staff",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_CREDENTIALS", statusCode: 401 });
+
+    await expect(
+      service.staffLogin({
+        email: lockedUser.email,
+        password: "Correct#2026!",
+        surface: "platform",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_CREDENTIALS", statusCode: 401 });
+
+    expect(recordStaffFailedLogin).not.toHaveBeenCalled();
   });
 
   it("locks staff user on 5th failed password attempt and emits 423", async () => {
     const hasher = new PasswordHasherService();
     const passwordHash = await hasher.hashSecret("Correct#2026!");
+    const tenantId = "01930000-0000-7000-8000-000000000020";
     const staffUser: StaffUserRecord = {
       id: "01930000-0000-7000-8000-000000000001",
       email: "owner@pilot-electronics.local",
@@ -158,16 +239,49 @@ describe("AuthService", () => {
       fullName: "Owner",
       platformRole: "NONE",
       mfaSecretEnc: null,
+      tokenVersion: 1,
       isActive: true,
       failedLoginAttempts: 4,
       lockedUntil: null,
       preference: null,
-      memberships: [],
+      memberships: [
+        {
+          membershipId: "01930000-0000-7000-8000-000000000010",
+          tenantId,
+          tenantSlug: "pilot-electronics",
+          tenantDomainCode: "PILOT",
+          tenantName: "Pilot Electronics",
+          tenantNameSecondary: null,
+          tenantStatus: "ACTIVE",
+          workspaceMode: "LIVE",
+          organizationGroupSlug: null,
+          isArchivedWorkspace: false,
+          defaultCurrency: "MMK",
+          currencyScale: 0,
+          timezone: "Asia/Yangon",
+          isOwner: true,
+          status: "ACTIVE",
+        },
+      ],
     };
 
     const recordStaffFailedLogin = vi.fn().mockResolvedValue(true);
     const { service } = createTestAuthService({
       findStaffUserByEmail: vi.fn().mockResolvedValue(staffUser),
+      findTenantByDomainCode: vi.fn().mockResolvedValue({
+        id: tenantId,
+        slug: "pilot-electronics",
+        domainCode: "PILOT",
+        name: "Pilot Electronics",
+        nameSecondary: null,
+        status: "ACTIVE",
+        workspaceMode: "LIVE",
+        organizationGroupSlug: null,
+        isArchivedWorkspace: false,
+        defaultCurrency: "MMK",
+        currencyScale: 0,
+        timezone: "Asia/Yangon",
+      }),
       recordStaffFailedLogin,
     });
 
@@ -216,6 +330,7 @@ describe("AuthService", () => {
       fullName: "Owner",
       platformRole: "NONE",
       mfaSecretEnc: null,
+      tokenVersion: 1,
       isActive: true,
       failedLoginAttempts: 0,
       lockedUntil: null,
@@ -471,6 +586,7 @@ describe("AuthService", () => {
         fullName: "U Aung Owner",
         platformRole: "NONE",
         mfaSecretEnc: null,
+        tokenVersion: 1,
         isActive: true,
         failedLoginAttempts: 0,
         lockedUntil: null,
@@ -553,6 +669,7 @@ describe("AuthService", () => {
       fullName: "U Aung Owner",
       platformRole: "NONE",
       mfaSecretEnc: null,
+      tokenVersion: 1,
       isActive: true,
       failedLoginAttempts: 0,
       lockedUntil: null,

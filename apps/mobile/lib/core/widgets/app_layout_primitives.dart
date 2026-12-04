@@ -67,6 +67,8 @@ class AppResponsiveHeader extends StatelessWidget {
 class AppSectionHeader extends StatelessWidget {
   const AppSectionHeader({super.key, required this.title, this.actionLabel, this.onActionPressed});
 
+  static final RegExp _myanmarScriptPattern = RegExp(r'[\u1000-\u109F\uAA60-\uAA7F\uA9E0-\uA9FF]');
+
   final String title;
   final String? actionLabel;
   final VoidCallback? onActionPressed;
@@ -75,6 +77,9 @@ class AppSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final isMyanmar = context.isMyanmarLocale;
+    final titleMyanmar = isMyanmar || _myanmarScriptPattern.hasMatch(title);
+    final actionMyanmar =
+        actionLabel != null && (isMyanmar || _myanmarScriptPattern.hasMatch(actionLabel!));
     return AppResponsiveHeader(
       rowCrossAxisAlignment: CrossAxisAlignment.center,
       verticalSpacing: AppSpacing.xs,
@@ -82,7 +87,7 @@ class AppSectionHeader extends StatelessWidget {
         header: true,
         child: Text(
           title,
-          style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMyanmar),
+          style: AppTypography.sectionTitle(colors.textPrimary, myanmar: titleMyanmar),
         ),
       ),
       trailing: actionLabel != null && onActionPressed != null
@@ -94,7 +99,7 @@ class AppSectionHeader extends StatelessWidget {
                 tapTargetSize: MaterialTapTargetSize.padded,
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 0),
                 shape: AppRadius.pillShape,
-                textStyle: AppTypography.bodyStrong(colors.accent, myanmar: isMyanmar),
+                textStyle: AppTypography.buttonLabel(colors.accent, myanmar: actionMyanmar),
               ),
               child: Text(actionLabel!),
             )

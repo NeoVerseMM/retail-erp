@@ -190,23 +190,17 @@ class _DiagnosticsSheetState extends ConsumerState<DiagnosticsSheet> {
                   const SizedBox(height: 2),
                   Text(
                     serverState.activeUrl,
-                    style: AppTypography.bodyStrong(
-                      colors.textPrimary,
-                      myanmar: isMyanmar,
-                    ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                    style: AppTypography.bodyStrong(colors.textPrimary, myanmar: isMyanmar),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     '${l10n.configuredTenantCodeLabel}: ${config.tenantCode}',
-                    style: AppTypography.caption(
-                      colors.textSecondary,
-                      myanmar: isMyanmar,
-                    ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                    style: AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     l10n.serverUrlLanHelper,
-                    style: AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
+                    style: AppTypography.helperText(colors.textSecondary, myanmar: isMyanmar),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Form(
@@ -476,10 +470,7 @@ class _LogEntryCard extends StatelessWidget {
             ),
             trailing: Text(
               _formatTimestamp(entry.timestamp),
-              style: AppTypography.caption(
-                colors.textMuted,
-                myanmar: isMyanmar,
-              ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+              style: AppTypography.caption(colors.textMuted, myanmar: isMyanmar),
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -493,10 +484,7 @@ class _LogEntryCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.xs),
             Text(
               metaParts.join(' • '),
-              style: AppTypography.caption(
-                colors.textSecondary,
-                myanmar: isMyanmar,
-              ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+              style: AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
             ),
           ],
           if (entry.url != null) ...<Widget>[
@@ -510,10 +498,7 @@ class _LogEntryCard extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               'req: ${entry.requestId!}',
-              style: AppTypography.caption(
-                colors.textMuted,
-                myanmar: isMyanmar,
-              ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+              style: AppTypography.caption(colors.textMuted, myanmar: isMyanmar),
             ),
           ],
           if (entry.errorType != null || entry.errorDetail != null) ...<Widget>[

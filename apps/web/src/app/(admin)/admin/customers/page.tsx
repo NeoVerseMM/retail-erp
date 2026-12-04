@@ -347,7 +347,17 @@ export default function CustomersPage() {
   }
 
   if (!canRead) {
-    return <PermissionDeniedAlert permission="customers.read" />;
+    return (
+      <div className="space-y-3">
+        <PageHeader
+          compact
+          eyebrow={t("domains.crm")}
+          title={t("pages.customers.title")}
+          subtitle={t("pages.customers.subtitle")}
+        />
+        <PermissionDeniedAlert permission="customers.read" />
+      </div>
+    );
   }
 
   const customers = customersQuery.data?.data ?? [];
@@ -472,13 +482,10 @@ export default function CustomersPage() {
       <Card variant="worklist">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-            <h2
-              id="customers-table-heading"
-              className="text-sm font-semibold text-[var(--text-primary)]"
-            >
+            <h2 id="customers-table-heading" className="erp-type-section-title">
               {t("customers.accountsTitle")}
             </h2>
-            <p className="hidden text-xs text-[var(--text-secondary)] md:inline">
+            <p className="erp-type-caption hidden text-[var(--text-secondary)] md:inline">
               {t("customers.directorySubheading")}
             </p>
           </div>
@@ -516,7 +523,7 @@ export default function CustomersPage() {
             total: customers.length,
           })}
           filters={
-            <label className="erp-surface-subtle flex cursor-pointer items-center gap-2 rounded-[var(--radius-pill)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)]">
+            <label className="erp-surface-subtle erp-type-label flex cursor-pointer items-center gap-2 rounded-[var(--radius-pill)] px-3 py-1">
               <Checkbox
                 checked={includeArchived}
                 onChange={(event) => setIncludeArchived(event.target.checked)}
@@ -587,12 +594,12 @@ export default function CustomersPage() {
                       >
                         <td
                           data-label={t("table.code")}
-                          className="font-mono text-xs font-semibold whitespace-nowrap"
+                          className="font-mono font-semibold whitespace-nowrap"
                         >
                           <div className="flex flex-wrap items-center justify-end gap-1 sm:justify-start">
                             <span>{customer.code}</span>
                             {customer.isWalkIn ? (
-                              <span className="erp-surface-subtle rounded-[var(--radius-pill)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                              <span className="erp-surface-subtle erp-type-label rounded-[var(--radius-pill)] px-1.5 py-0.5 font-medium">
                                 {t("common.walkInBadge")}
                               </span>
                             ) : null}
@@ -601,7 +608,7 @@ export default function CustomersPage() {
                         <td
                           data-label={t("table.name")}
                           data-stack-primary
-                          className="min-w-[150px] max-w-[260px] font-medium text-[var(--text-primary)]"
+                          className="min-w-[150px] font-medium text-[var(--text-primary)] sm:max-w-[260px]"
                         >
                           <div className="min-w-0">
                             <div className="flex items-center justify-start gap-1.5">
@@ -614,7 +621,7 @@ export default function CustomersPage() {
                             </div>
                             {custLabel.secondary ? (
                               <div
-                                className="font-myanmar erp-cell-clamp text-[11px] text-[var(--text-muted)]"
+                                className="erp-type-caption font-myanmar erp-cell-clamp"
                                 title={custLabel.secondary}
                               >
                                 {custLabel.secondary}
@@ -624,7 +631,7 @@ export default function CustomersPage() {
                         </td>
                         <td
                           data-label={t("table.phone")}
-                          className="font-mono text-xs whitespace-nowrap tabular-nums"
+                          className="font-mono whitespace-nowrap tabular-nums"
                         >
                           {customer.phone ?? "—"}
                         </td>
@@ -633,7 +640,7 @@ export default function CustomersPage() {
                           className="whitespace-nowrap"
                         >
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1 font-mono text-xs whitespace-nowrap tabular-nums">
+                            <div className="flex flex-wrap items-center gap-1 font-sans whitespace-nowrap tabular-nums">
                               <span>
                                 {customer.creditLimit
                                   ? formatMoneyDisplay(
@@ -644,7 +651,7 @@ export default function CustomersPage() {
                                   : t("customers.unrestricted")}
                               </span>
                               {customer.creditDays > 0 ? (
-                                <span className="erp-surface-subtle rounded-[var(--radius-pill)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                                <span className="erp-surface-subtle erp-type-label rounded-[var(--radius-pill)] px-1.5 py-0.5 font-medium">
                                   {t("common.netDays", { days: customer.creditDays })}
                                 </span>
                               ) : null}
@@ -663,7 +670,7 @@ export default function CustomersPage() {
                                     }`}
                                   />
                                 </div>
-                                <p className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+                                <p className="erp-type-caption tabular-nums">
                                   {t("customers.utilizedPct", { pct: utilPct })}
                                 </p>
                               </div>
@@ -672,7 +679,7 @@ export default function CustomersPage() {
                         </td>
                         <td
                           data-label={t("table.openAr")}
-                          className={`text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                          className={`text-end font-sans font-semibold whitespace-nowrap tabular-nums ${
                             hasAr ? "text-[var(--status-warning-fg)]" : "text-[var(--text-muted)]"
                           }`}
                         >
@@ -684,7 +691,7 @@ export default function CustomersPage() {
                         </td>
                         <td
                           data-label={t("table.storeCredit")}
-                          className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
+                          className="text-end font-sans whitespace-nowrap tabular-nums"
                         >
                           {formatMoneyDisplay(
                             customer.availableCreditBalance,
@@ -694,7 +701,7 @@ export default function CustomersPage() {
                         </td>
                         <td
                           data-label={t("customers.colMobilePortal")}
-                          className="text-xs whitespace-nowrap"
+                          className="whitespace-nowrap"
                         >
                           {customer.isWalkIn ? (
                             <span className="text-[var(--text-muted)]">
@@ -708,7 +715,7 @@ export default function CustomersPage() {
                                   customer.portalAccount.isActive ? "ACTIVE" : "SUSPENDED",
                                 )}
                               />
-                              <span className="font-mono text-[10.5px] text-[var(--text-muted)]">
+                              <span className="erp-type-caption font-mono tabular-nums">
                                 {customer.portalAccount.phone}
                               </span>
                             </div>
@@ -829,7 +836,7 @@ export default function CustomersPage() {
               value={creditLimit}
               onChange={(event) => setCreditLimit(event.target.value)}
               placeholder={t("customers.creditLimitPlaceholder")}
-              className="font-mono tabular-nums"
+              className="font-sans tabular-nums"
             />
           </div>
 
@@ -844,7 +851,7 @@ export default function CustomersPage() {
               value={creditDays}
               onChange={(event) => setCreditDays(event.target.value)}
               placeholder={t("customers.creditDaysPlaceholder")}
-              className="font-mono tabular-nums"
+              className="font-sans tabular-nums"
             />
           </div>
 
@@ -925,7 +932,7 @@ export default function CustomersPage() {
             </div>
 
             {portalTarget.portalAccount ? (
-              <label className="flex cursor-pointer items-center gap-2 text-sm text-[var(--text-secondary)]">
+              <label className="erp-type-body flex cursor-pointer items-center gap-2 text-[var(--text-secondary)]">
                 <Checkbox
                   checked={portalActive}
                   onChange={(event) => setPortalActive(event.target.checked)}
@@ -956,9 +963,13 @@ export default function CustomersPage() {
         description={t("customers.creditsModalDesc")}
       >
         {creditsQuery.isLoading ? (
-          <p className="text-sm text-[var(--text-secondary)]">{t("customers.loadingCredits")}</p>
+          <p className="erp-type-body text-[var(--text-secondary)]">
+            {t("customers.loadingCredits")}
+          </p>
         ) : creditsQuery.isError ? (
-          <p className="text-sm text-[var(--status-danger-fg)]">{creditsQuery.error.message}</p>
+          <p className="erp-type-body text-[var(--status-danger-fg)]">
+            {creditsQuery.error.message}
+          </p>
         ) : (creditsQuery.data?.length ?? 0) === 0 ? (
           <EmptyState title={t("customers.noActiveCredits")} />
         ) : (
@@ -966,25 +977,25 @@ export default function CustomersPage() {
             {creditsQuery.data!.map((credit) => (
               <div
                 key={credit.id}
-                className="erp-surface-subtle flex items-center justify-between rounded-[var(--radius-md)] px-3 py-2 text-xs sm:text-[13px]"
+                className="erp-surface-subtle erp-type-table-cell flex items-center justify-between rounded-[var(--radius-md)] px-3 py-2"
               >
                 <div>
                   <p className="font-medium text-[var(--text-primary)]">
                     {localizeStatus(credit.sourceType)}
                   </p>
-                  <p className="text-xs text-[var(--text-muted)]">
+                  <p className="erp-type-caption">
                     {t("customers.creditIssuedDate", {
                       date: formatDisplayDate(credit.createdAt, locale),
                     })}
                   </p>
                 </div>
-                <div className="text-right font-mono tabular-nums">
+                <div className="text-end font-sans tabular-nums">
                   <p className="font-semibold text-[var(--text-primary)]">
                     {t("customers.creditRemaining", {
                       amount: formatMoneyDisplay(credit.remainingAmount, currencyScale, currency),
                     })}
                   </p>
-                  <p className="text-xs text-[var(--text-muted)]">
+                  <p className="erp-type-caption">
                     {t("customers.creditOriginal", {
                       amount: formatMoneyDisplay(credit.originalAmount, currencyScale, currency),
                     })}
@@ -1065,7 +1076,6 @@ export default function CustomersPage() {
               />
               <DetailField
                 label={t("table.openAr")}
-                mono
                 value={formatMoneyDisplay(
                   inspectedCustomer.outstandingArBalance,
                   currencyScale,
@@ -1074,7 +1084,6 @@ export default function CustomersPage() {
               />
               <DetailField
                 label={t("table.storeCredit")}
-                mono
                 value={formatMoneyDisplay(
                   inspectedCustomer.availableCreditBalance,
                   currencyScale,
@@ -1083,7 +1092,6 @@ export default function CustomersPage() {
               />
               <DetailField
                 label={t("customers.colCreditLimit")}
-                mono
                 value={
                   inspectedCustomer.creditLimit
                     ? formatMoneyDisplay(inspectedCustomer.creditLimit, currencyScale, currency)
@@ -1103,7 +1111,7 @@ export default function CustomersPage() {
                           inspectedCustomer.portalAccount.isActive ? "ACTIVE" : "SUSPENDED",
                         )}
                       />
-                      <span className="font-mono text-xs text-[var(--text-muted)]">
+                      <span className="erp-type-caption font-mono tabular-nums">
                         {inspectedCustomer.portalAccount.phone}
                       </span>
                     </div>
@@ -1225,7 +1233,7 @@ export default function CustomersPage() {
                     id="edit-cust-limit"
                     value={editCreditLimit}
                     onChange={(event) => setEditCreditLimit(event.target.value)}
-                    className="font-mono tabular-nums"
+                    className="font-sans tabular-nums"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -1238,7 +1246,7 @@ export default function CustomersPage() {
                     max={3650}
                     value={editCreditDays}
                     onChange={(event) => setEditCreditDays(event.target.value)}
-                    className="font-mono tabular-nums"
+                    className="font-sans tabular-nums"
                   />
                 </div>
                 <div className="space-y-1.5 sm:col-span-2">

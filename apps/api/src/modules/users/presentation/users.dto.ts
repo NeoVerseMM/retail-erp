@@ -363,16 +363,16 @@ export class SetMyPosPinDto {
   @MaxLength(128)
   readonly currentPassword!: string;
 
-  @ApiProperty({ minLength: 4, maxLength: 8, example: "4829" })
+  @ApiProperty({ minLength: 6, maxLength: 8, example: "482910" })
   @IsString()
-  @Matches(/^\d{4,8}$/, { message: "pin must be 4 to 8 digits." })
+  @Matches(/^\d{6,8}$/, { message: "pin must be 6 to 8 digits." })
   readonly pin!: string;
 }
 
 export class AdminSetPosPinDto {
-  @ApiProperty({ minLength: 4, maxLength: 8, example: "4829" })
+  @ApiProperty({ minLength: 6, maxLength: 8, example: "482910" })
   @IsString()
-  @Matches(/^\d{4,8}$/, { message: "pin must be 4 to 8 digits." })
+  @Matches(/^\d{6,8}$/, { message: "pin must be 6 to 8 digits." })
   readonly pin!: string;
 }
 
@@ -382,4 +382,73 @@ export class PosPinStatusResponseDto {
 
   @ApiProperty({ format: "date-time" })
   readonly pinSetAt!: string;
+}
+
+export class RevokeAllSessionsResponseDto {
+  @ApiProperty({ example: true })
+  readonly success!: boolean;
+
+  @ApiProperty({ example: 2 })
+  readonly revokedSessionsCount!: number;
+}
+
+export class UserMfaStatusResponseDto {
+  @ApiProperty({ example: false })
+  readonly enabled!: boolean;
+
+  @ApiProperty({ example: false })
+  readonly required!: boolean;
+}
+
+export class EnrollMfaDto {
+  @ApiProperty({ minLength: 1, maxLength: 128 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  readonly currentPassword!: string;
+}
+
+export class EnrollMfaResponseDto {
+  @ApiProperty()
+  readonly enrollmentToken!: string;
+
+  @ApiProperty({ example: "JBSWY3DPEHPK3PXP" })
+  readonly secret!: string;
+
+  @ApiProperty()
+  readonly otpauthUrl!: string;
+
+  @ApiProperty({ example: 600 })
+  readonly expiresInSeconds!: number;
+}
+
+export class ConfirmMfaDto {
+  @ApiProperty()
+  @IsString()
+  @MinLength(20)
+  @MaxLength(2048)
+  readonly enrollmentToken!: string;
+
+  @ApiProperty({ example: "123456" })
+  @IsString()
+  @Matches(/^\d{6}$/, { message: "code must be a 6-digit TOTP code." })
+  readonly code!: string;
+}
+
+export class DisableMfaDto {
+  @ApiProperty({ minLength: 1, maxLength: 128 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  readonly currentPassword!: string;
+
+  @ApiProperty({ example: "123456" })
+  @IsString()
+  @Matches(/^\d{6}$/, { message: "code must be a 6-digit TOTP code." })
+  readonly code!: string;
+}
+
+export class MfaToggleResponseDto {
+  @ApiProperty({ example: true })
+  readonly enabled!: boolean;
 }

@@ -2,6 +2,8 @@
 
 import {
   DESIGN_SYSTEM_VERSION,
+  breakpoints,
+  breakpointTiers,
   componentSpecs,
   designPrinciples,
   foundationSwatches,
@@ -11,11 +13,20 @@ import {
   spacing,
   touchTargets,
   typography,
+  type TypographyRoleKey,
 } from "@retail-erp/design-tokens";
 import { CheckCircle2, Compass, Layers, Palette, ShieldCheck, Smartphone } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, type CSSProperties } from "react";
-import { EmptyState, FilterToolbar, PageHeader, StatusBadge } from "@/components/erp-ui";
+import {
+  EmptyState,
+  FilterToolbar,
+  MetricStrip,
+  PageHeader,
+  QuantityDisplay,
+  StatusBadge,
+  TableSkeleton,
+} from "@/components/erp-ui";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -26,18 +37,27 @@ import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Radio } from "@/components/ui/radio";
 import { SearchInput } from "@/components/ui/search-input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
+import { usePreferences } from "@/providers/preferences-provider";
 import { useToast } from "@/providers/toast-provider";
 import {
+  TYPOGRAPHY_ROLE_CLASS_MAP,
+  TYPOGRAPHY_ROLE_ORDER,
   buildContrastAudit,
   buildMaterialContrastAudit,
+  createInitialStageSchemeState,
+  reconcileStageSchemeWithGlobal,
+  resolveEffectiveStageSchemeMode,
+  selectStageSchemeOverride,
   type MistLayerTier,
   type PaletteSchemeMode,
+  type StageSchemeState,
 } from "./design-system-helpers";
 import { RoundedGeometryShowcase } from "./rounded-geometry-showcase";
 
@@ -59,7 +79,7 @@ const MIST_TIER_META: Record<
     id: "chrome",
     label: "Chrome Bar",
     className: "erp-mist-bar relative isolate border",
-    summary: "Sticky utility bar & SlideOverDrawer header/footer",
+    summary: "Sticky utility bar & SlideOverDrawer header",
   },
   floating: {
     id: "floating",
@@ -132,18 +152,67 @@ const STATE_MATRIX_ROWS = [
   },
 ] as const;
 
+const TABULAR_ALIGNMENT_SAMPLES = [
+  { label: "Wholesale Cable Order (INV-2026-0412)", amount: "1,250,000.00 MMK" },
+  { label: "Retail Counter Sale (INV-2026-0413)", amount: "12,450.50 MMK" },
+  { label: "Service Fee Adjustment", amount: "990.00 MMK" },
+  { label: "Credit Note Reversal", amount: "-2,500.00 MMK" },
+] as const;
+
+const LIVE_TABLE_PREVIEW_ROWS = [
+  {
+    sku: "DW-CBL-25",
+    nameEn: "2.5mm Pure Copper Cable",
+    nameMy: "၂.၅ မီလီမီတာ ကြေးနီဝါယာကြိုး",
+    qty: "148.0",
+    unitCode: "MTR",
+    total: "177,600.00 MMK",
+    status: "ACTIVE" as const,
+    statusLabel: "In Stock",
+    tone: "success" as const,
+  },
+  {
+    sku: "DW-SW-02G",
+    nameEn: "2-Gang Flush Wall Switch",
+    nameMy: "နံရံကပ် ခလုတ် ၂ ခုတွဲ",
+    qty: "12.3456",
+    unitCode: "BOX",
+    total: "45,600.00 MMK",
+    status: "LOW_STOCK" as const,
+    statusLabel: "Low Stock",
+    tone: "warning" as const,
+  },
+] as const;
+
 export function DesignSystemExplorer() {
   const { hasPermission } = useAuth();
   const { locale, t } = useI18n();
+  const { resolvedTheme } = usePreferences();
   const { pushToast } = useToast();
   const isMy = locale === "MY";
   const canReadSettings = hasPermission("settings.read");
 
   const [activeTab, setActiveTab] = useState<ExplorerTabId>("foundations");
-  const [schemeMode, setSchemeMode] = useState<PaletteSchemeMode>("light");
+  const globalSchemeMode: PaletteSchemeMode = resolvedTheme === "DARK" ? "dark" : "light";
+  const [schemeState, setSchemeState] = useState<StageSchemeState>(() =>
+    createInitialStageSchemeState(globalSchemeMode),
+  );
+  const reconciledSchemeState = reconcileStageSchemeWithGlobal(schemeState, globalSchemeMode);
+  if (reconciledSchemeState !== schemeState) {
+    setSchemeState(reconciledSchemeState);
+  }
+  const schemeMode: PaletteSchemeMode = resolveEffectiveStageSchemeMode(
+    reconciledSchemeState,
+    globalSchemeMode,
+  );
+
+  function setSchemeMode(nextMode: PaletteSchemeMode): void {
+    setSchemeState(selectStageSchemeOverride(globalSchemeMode, nextMode));
+  }
   const [mistMode, setMistMode] = useState<MistFallbackSimulationMode>("standard");
   const [activeMistTier, setActiveMistTier] = useState<MistLayerTier>("chrome");
   const [previewInputValue, setPreviewInputValue] = useState("DW-CBL-25");
+  const [previewInputInvalid, setPreviewInputInvalid] = useState(false);
   const [previewSearchValue, setPreviewSearchValue] = useState("Copper Cable");
   const [previewTextareaValue, setPreviewTextareaValue] = useState(
     "Verified closing balance notes for Yangon Main branch.",
@@ -153,6 +222,12 @@ export function DesignSystemExplorer() {
   const [previewPaymentMethod, setPreviewPaymentMethod] = useState<"cash" | "kbzpay">("cash");
   const [previewAutoPrint, setPreviewAutoPrint] = useState(true);
   const [previewToolbarQuery, setPreviewToolbarQuery] = useState("");
+  const [previewButtonLoading, setPreviewButtonLoading] = useState(false);
+  const [previewSegmentedScope, setPreviewSegmentedScope] = useState<"7d" | "30d" | "90d">("30d");
+  const [previewLiveTab, setPreviewLiveTab] = useState<"overview" | "ledger" | "audit">("overview");
+  const [previewFilterChips, setPreviewFilterChips] = useState<readonly string[]>(["low-stock"]);
+  const [previewTableMode, setPreviewTableMode] = useState<"stack" | "scroll">("stack");
+  const [previewShowSkeleton, setPreviewShowSkeleton] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const mistPopoverTriggerRef = useRef<HTMLButtonElement>(null);
@@ -220,31 +295,49 @@ export function DesignSystemExplorer() {
         }
       />
 
-      {/* Unified Horizontal Tablist */}
-      <div
-        role="tablist"
-        aria-label={isMy ? "ဒီဇိုင်းစနစ် ကဏ္ဍများ" : "Design System sections"}
-        className="erp-tablist"
-        data-testid="design-system-tablist"
-      >
-        {TAB_ITEMS.map((tab) => {
-          const selected = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              id={`ds-tab-${tab.id}`}
-              aria-selected={selected}
-              aria-controls={`ds-panel-${tab.id}`}
-              data-testid={`ds-tab-${tab.id}`}
-              className="erp-tab"
-              onClick={() => setActiveTab(tab.id)}
-            >
-              {isMy ? tab.labelMy : tab.labelEn}
-            </button>
-          );
-        })}
+      {/* Unified Horizontal Tablist (wraps cleanly across 390px and 768px) */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div
+          role="tablist"
+          aria-label={isMy ? "ဒီဇိုင်းစနစ် ကဏ္ဍများ" : "Design System sections"}
+          className="erp-tablist erp-tablist--wrap gap-y-1.5"
+          data-testid="design-system-tablist"
+        >
+          {TAB_ITEMS.map((tab) => {
+            const selected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                id={`ds-tab-${tab.id}`}
+                aria-selected={selected}
+                aria-controls={`ds-panel-${tab.id}`}
+                data-testid={`ds-tab-${tab.id}`}
+                className="erp-tab"
+                onClick={() => setActiveTab(tab.id)}
+              >
+                {isMy ? tab.labelMy : tab.labelEn}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2" data-testid="ds-global-scheme-bar">
+          <span className="erp-type-label text-[var(--text-secondary)]">
+            {isMy ? "အရောင်အပြင်အဆင် နမူနာ" : "Stage Theme Preview"}
+          </span>
+          <SegmentedControl
+            size="sm"
+            ariaLabel={isMy ? "အရောင်အပြင်အဆင် ရွေးချယ်ရန်" : "Preview theme mode"}
+            value={schemeMode}
+            onChange={setSchemeMode}
+            options={[
+              { value: "light", label: "Light Mode", testId: "ds-scheme-light" },
+              { value: "dark", label: "Dark Mode", testId: "ds-scheme-dark" },
+            ]}
+          />
+        </div>
       </div>
 
       {/* TAB 1: Foundations & Tokens */}
@@ -253,7 +346,8 @@ export function DesignSystemExplorer() {
           id="ds-panel-foundations"
           role="tabpanel"
           aria-labelledby="ds-tab-foundations"
-          className="space-y-3.5"
+          data-theme-preview={schemeMode}
+          className="space-y-3.5 rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-[var(--text-primary)] sm:p-4"
           data-testid="ds-panel-foundations"
         >
           <Card variant="surface" data-testid="ds-foundation-swatches">
@@ -280,14 +374,14 @@ export function DesignSystemExplorer() {
                     />
                     <div className="mt-2 space-y-0.5">
                       <div className="flex items-center justify-between gap-1">
-                        <p className="text-xs font-semibold text-[var(--text-primary)]">
+                        <p className="erp-type-body-strong text-[var(--text-primary)]">
                           {swatch.name}
                         </p>
-                        <code className="font-mono text-[11px] font-semibold text-[var(--accent-interactive)]">
+                        <code className="erp-type-label font-mono text-[var(--accent-interactive)]">
                           {swatch.hex}
                         </code>
                       </div>
-                      <p className="text-[11px] leading-snug text-[var(--text-secondary)]">
+                      <p className="erp-type-helper-text text-[var(--text-secondary)]">
                         {swatch.role}
                       </p>
                     </div>
@@ -302,8 +396,8 @@ export function DesignSystemExplorer() {
               <div>
                 <CardTitle>
                   {isMy
-                    ? "Liquid Mist v3.0 ဖန်သားအလွှာများနှင့် Opaque စာရင်းဇယားစနစ်"
-                    : "Liquid Mist v3.0 Materials & Opaque Ledger Architecture"}
+                    ? `Liquid Mist v${DESIGN_SYSTEM_VERSION} ဖန်သားအလွှာများနှင့် Opaque စာရင်းဇယားစနစ်`
+                    : `Liquid Mist v${DESIGN_SYSTEM_VERSION} Materials & Opaque Ledger Architecture`}
                 </CardTitle>
                 <CardDescription>
                   {isMy
@@ -311,65 +405,40 @@ export function DesignSystemExplorer() {
                     : "Scoped Material Contract (ADR-0011): 100% opaque operational data paired with bounded Liquid Mist floating chrome and solid fallbacks."}
                 </CardDescription>
               </div>
-              <div
-                className="erp-segmented max-w-full shrink-0 overflow-x-auto whitespace-nowrap"
-                role="group"
-                aria-label="Liquid Mist fallback mode"
-              >
-                <Button
-                  type="button"
-                  size="sm"
-                  className="shrink-0 whitespace-nowrap"
-                  variant={mistMode === "standard" ? "default" : "ghost"}
-                  data-testid="ds-mist-mode-standard"
-                  onClick={() => setMistMode("standard")}
-                >
-                  Standard Mist
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  className="shrink-0 whitespace-nowrap"
-                  variant={mistMode === "reduced-transparency" ? "default" : "ghost"}
-                  data-testid="ds-mist-mode-reduced-transparency"
-                  onClick={() => setMistMode("reduced-transparency")}
-                >
-                  Reduced Transparency
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  className="shrink-0 whitespace-nowrap"
-                  variant={mistMode === "high-contrast" ? "default" : "ghost"}
-                  data-testid="ds-mist-mode-high-contrast"
-                  onClick={() => setMistMode("high-contrast")}
-                >
-                  High Contrast
-                </Button>
-              </div>
+              <SegmentedControl
+                size="sm"
+                ariaLabel="Liquid Mist fallback mode"
+                value={mistMode}
+                onChange={setMistMode}
+                options={[
+                  { value: "standard", label: "Standard Mist", testId: "ds-mist-mode-standard" },
+                  {
+                    value: "reduced-transparency",
+                    label: "Reduced Transparency",
+                    testId: "ds-mist-mode-reduced-transparency",
+                  },
+                  {
+                    value: "high-contrast",
+                    label: "High Contrast",
+                    testId: "ds-mist-mode-high-contrast",
+                  },
+                ]}
+              />
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div
-                  className="erp-segmented max-w-full shrink-0 overflow-x-auto whitespace-nowrap"
-                  role="group"
-                  aria-label="Preview Liquid Mist layer"
-                >
-                  {MIST_TIER_OPTIONS.map((tierOption) => (
-                    <Button
-                      key={tierOption.id}
-                      type="button"
-                      size="sm"
-                      className="shrink-0 whitespace-nowrap"
-                      variant={activeMistTier === tierOption.id ? "default" : "ghost"}
-                      data-testid={`ds-mist-tier-${tierOption.id}`}
-                      onClick={() => setActiveMistTier(tierOption.id)}
-                    >
-                      {tierOption.label}
-                    </Button>
-                  ))}
-                </div>
-                <p className="font-mono text-[11px] text-[var(--text-secondary)]">
+                <SegmentedControl
+                  size="sm"
+                  ariaLabel="Preview Liquid Mist layer"
+                  value={activeMistTier}
+                  onChange={setActiveMistTier}
+                  options={MIST_TIER_OPTIONS.map((tierOption) => ({
+                    value: tierOption.id,
+                    label: tierOption.label,
+                    testId: `ds-mist-tier-${tierOption.id}`,
+                  }))}
+                />
+                <p className="erp-type-caption font-mono text-[var(--text-secondary)]">
                   Active mode:{" "}
                   <span className="font-semibold text-[var(--text-primary)]">{mistMode}</span> ·{" "}
                   Layer cap: &le; {materials.maxActiveBlurRegions} blur regions/viewport
@@ -393,20 +462,22 @@ export function DesignSystemExplorer() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <StatusBadge status="FINALIZED" label="Layer A · 100% Opaque" tone="info" />
-                      <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                      <span className="erp-type-caption font-mono text-[var(--text-muted)]">
                         blur: 0px
                       </span>
                     </div>
-                    <p className="font-myanmar mt-2 text-sm font-semibold text-[var(--text-primary)]">
+                    <p className="erp-type-body-strong font-myanmar mt-2 text-[var(--text-primary)]">
                       ဓူ၀ံကြယ် လျှပ်စစ်ပစ္စည်း
                     </p>
-                    <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                    <p className="erp-type-helper-text mt-0.5 text-[var(--text-secondary)]">
                       POS product cards, financial tables, invoices, and inputs always stay 100%
                       solid for daylight legibility.
                     </p>
-                    <div className="mt-2.5 flex items-baseline justify-between border-t border-[var(--border-subtle)] pt-2 tabular-nums">
-                      <span className="text-xs text-[var(--text-secondary)]">Line Subtotal</span>
-                      <span className="font-mono text-base font-bold text-[var(--text-primary)]">
+                    <div className="mt-2.5 flex items-baseline justify-between border-t border-[var(--border-subtle)] pt-2">
+                      <span className="erp-type-label text-[var(--text-secondary)]">
+                        Line Subtotal
+                      </span>
+                      <span className="erp-type-financial-amount text-[var(--text-primary)]">
                         102,000 MMK
                       </span>
                     </div>
@@ -422,21 +493,21 @@ export function DesignSystemExplorer() {
                         label={`Layer B · ${activeTierMeta.label}`}
                         tone="success"
                       />
-                      <span className="font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
+                      <span className="erp-type-caption font-mono text-[var(--text-secondary)] tabular-nums">
                         {mistMode === "standard"
                           ? `Web ${activeTierTokens.webBlurPx}px · σ${activeTierTokens.flutterBlurSigma}`
                           : "Opaque Fallback (0px)"}
                       </span>
                     </div>
-                    <p className="mt-2 text-sm font-semibold text-[var(--text-primary)]">
+                    <p className="erp-type-body-strong mt-2 text-[var(--text-primary)]">
                       {activeTierMeta.label} Material Preview
                     </p>
-                    <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                    <p className="erp-type-helper-text mt-0.5 text-[var(--text-secondary)]">
                       {activeTierMeta.summary}. Alpha={activeTierTokens.alpha} ({schemeMode}) with
                       mandatory solid surface fallback when reduced transparency or high contrast is
                       enabled.
                     </p>
-                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2 font-mono text-[11px] text-[var(--text-primary)] tabular-nums">
+                    <div className="erp-type-caption mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2 font-mono text-[var(--text-primary)] tabular-nums">
                       <span>Base {activeTierTokens.baseHex}</span>
                       <span>Fallback {activeTierTokens.fallbackHex}</span>
                     </div>
@@ -450,17 +521,17 @@ export function DesignSystemExplorer() {
                   return (
                     <div
                       key={tierOption.id}
-                      className="erp-surface-subtle rounded-[var(--radius-control)] p-2.5 text-xs"
+                      className="erp-surface-subtle rounded-[var(--radius-control)] p-2.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-[var(--text-primary)]">
+                        <span className="erp-type-body-strong text-[var(--text-primary)]">
                           {tierOption.label}
                         </span>
-                        <code className="font-mono text-[11px] text-[var(--accent-interactive)]">
+                        <code className="erp-type-caption font-mono text-[var(--accent-interactive)]">
                           .{tierOption.className.split(" ")[0]}
                         </code>
                       </div>
-                      <p className="mt-1 font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
+                      <p className="erp-type-caption mt-1 font-mono text-[var(--text-secondary)] tabular-nums">
                         α={layer.alpha} · Web {layer.webBlurPx}px · Flutter σ
                         {layer.flutterBlurSigma}
                       </p>
@@ -469,7 +540,7 @@ export function DesignSystemExplorer() {
                 })}
               </div>
 
-              <p className="erp-surface-subtle rounded-[var(--radius-control-web)] px-3 py-2 font-mono text-[11px] text-[var(--text-secondary)]">
+              <p className="erp-surface-subtle erp-type-caption rounded-[var(--radius-control-web)] px-3 py-2 font-mono text-[var(--text-secondary)]">
                 Guardrails: Web blur &le; {materials.webMaxBlurPx}px · Flutter &sigma; &le;{" "}
                 {materials.flutterMaxBlurSigma} · Max {materials.maxActiveBlurRegions} active blur
                 regions/viewport · Never animate backdrop-filter
@@ -494,28 +565,11 @@ export function DesignSystemExplorer() {
                     : "Single canonical token set compiled to Web CSS custom properties and Flutter Material 3 Color constants."}
                 </CardDescription>
               </div>
-              <div className="erp-segmented max-w-full shrink-0 overflow-x-auto whitespace-nowrap">
-                <Button
-                  type="button"
-                  size="sm"
-                  className="shrink-0 whitespace-nowrap"
-                  variant={schemeMode === "light" ? "default" : "ghost"}
-                  data-testid="ds-scheme-light"
-                  onClick={() => setSchemeMode("light")}
-                >
-                  Light Mode
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  className="shrink-0 whitespace-nowrap"
-                  variant={schemeMode === "dark" ? "default" : "ghost"}
-                  data-testid="ds-scheme-dark"
-                  onClick={() => setSchemeMode("dark")}
-                >
-                  Dark Mode
-                </Button>
-              </div>
+              <StatusBadge
+                status="ACTIVE"
+                label={`Preview: ${schemeMode === "dark" ? "Dark Mode" : "Light Mode"}`}
+                tone="info"
+              />
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -530,19 +584,19 @@ export function DesignSystemExplorer() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold leading-snug">{entry.label}</p>
-                        <p className="mt-0.5 font-mono text-[11px] opacity-90">
+                        <p className="erp-type-body-strong text-inherit">{entry.label}</p>
+                        <p className="erp-type-caption mt-0.5 font-mono text-inherit opacity-90">
                           {entry.foregroundName} / {entry.backgroundName}
                         </p>
                       </div>
                       <span
-                        className="inline-flex shrink-0 items-center rounded-[var(--radius-pill)] border border-current/25 px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums"
+                        className="erp-type-label inline-flex shrink-0 items-center rounded-[var(--radius-pill)] border border-current/25 px-1.5 py-0.5 font-mono text-inherit tabular-nums"
                         data-testid={`contrast-pill-${entry.id}`}
                       >
                         {entry.ratioFormatted} {entry.levelLabel}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between font-mono text-[10px] opacity-85">
+                    <div className="erp-type-caption flex items-center justify-between font-mono text-inherit opacity-85">
                       <span>FG {entry.foregroundHex}</span>
                       <span>BG {entry.backgroundHex}</span>
                     </div>
@@ -555,10 +609,10 @@ export function DesignSystemExplorer() {
                 data-testid="ds-material-contrast-audit"
               >
                 <div>
-                  <p className="text-xs font-semibold text-[var(--text-primary)]">
+                  <p className="erp-type-subsection-title text-[var(--text-primary)]">
                     Alpha-Composited Liquid Mist WCAG 2.1 AA Audit
                   </p>
-                  <p className="text-[11px] text-[var(--text-secondary)]">
+                  <p className="erp-type-helper-text text-[var(--text-secondary)]">
                     Translucent Chrome, Floating, and Overlay layers blended over worst-case Light (
                     #0D1B31 / #2D43D6) and Dark (#F4F6FB / #2D43D6) underlays.
                   </p>
@@ -575,23 +629,23 @@ export function DesignSystemExplorer() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-[10px] font-bold tracking-wide uppercase opacity-80">
+                          <p className="erp-type-label text-inherit opacity-85">
                             {entry.tierLabel} · Web {entry.webBlurPx}px / Flutter σ
                             {entry.flutterBlurSigma}
                           </p>
-                          <p className="mt-0.5 text-xs font-semibold leading-snug">{entry.label}</p>
-                          <p className="mt-0.5 font-mono text-[11px] opacity-90">
+                          <p className="erp-type-body-strong mt-0.5 text-inherit">{entry.label}</p>
+                          <p className="erp-type-caption mt-0.5 font-mono text-inherit opacity-90">
                             {entry.foregroundName} @ α={entry.alpha} over {entry.underlayName}
                           </p>
                         </div>
                         <span
-                          className="inline-flex shrink-0 items-center rounded-[var(--radius-pill)] border border-current/25 px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums"
+                          className="erp-type-label inline-flex shrink-0 items-center rounded-[var(--radius-pill)] border border-current/25 px-1.5 py-0.5 font-mono text-inherit tabular-nums"
                           data-testid={`material-contrast-pill-${entry.id}`}
                         >
                           {entry.ratioFormatted} {entry.levelLabel}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between font-mono text-[10px] opacity-85">
+                      <div className="erp-type-caption flex items-center justify-between font-mono text-inherit opacity-85">
                         <span>FG {entry.foregroundHex}</span>
                         <span>Blended {entry.compositedHex}</span>
                       </div>
@@ -602,63 +656,148 @@ export function DesignSystemExplorer() {
             </CardContent>
           </Card>
 
-          <div className="grid gap-3.5 lg:grid-cols-12">
-            <Card variant="surface" className="lg:col-span-7">
-              <CardHeader>
-                <CardTitle>
-                  {isMy
-                    ? "စာလုံးအရွယ်အစားစကေးနှင့် မြန်မာစာ 1.6 Line Height"
-                    : "Typography Scale, Tabular Numerals & Myanmar Safety"}
-                </CardTitle>
-                <CardDescription>
-                  Myanmar line height locked at {typography.myanmarLineHeight} to keep stacked
-                  diacritics clean, paired with{" "}
-                  <code className="font-mono text-[11px]">tabular-nums</code> for MMK ledgers.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2.5">
-                <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] p-3">
-                  <div>
-                    <p className="font-myanmar text-sm font-semibold text-[var(--text-primary)]">
-                      ဓူ၀ံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်
-                    </p>
-                    <p className="text-xs text-[var(--text-secondary)]">
-                      2.5mm Pure Copper Cable · line-height {typography.myanmarLineHeight}
-                    </p>
-                  </div>
-                  <div className="text-right tabular-nums">
-                    <p className="text-lg font-bold text-[var(--text-primary)]">102,000 MMK</p>
-                    <p className="text-xs text-[var(--text-secondary)]">1,200 MMK / MTR</p>
-                  </div>
+          {/* Typography Scale (All 15 Roles) + EN vs MY + Tabular Alignment */}
+          <Card variant="surface" data-testid="ds-typography-showcase">
+            <CardHeader>
+              <CardTitle>
+                {isMy
+                  ? "v3.3 စာလုံးပုံစံ ၁၅ မျိုး (Inter + Noto Sans Myanmar) နှင့် ကိန်းဂဏန်းညီညာမှု"
+                  : "Typography Scale (15 Semantic Roles), EN/MY Script Parity & Tabular Numerals"}
+              </CardTitle>
+              <CardDescription>
+                Latin renders in <code className="font-mono">Inter</code> and Myanmar renders in{" "}
+                <code className="font-mono">Noto Sans Myanmar</code> with heading line-height 1.45
+                and body line-height {typography.myanmarLineHeight} to keep stacked diacritics
+                unclipped.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Live EN vs MY & Mixed-Script Side-by-Side Comparison */}
+              <div
+                data-testid="ds-typography-en-my-comparison"
+                className="grid gap-3 md:grid-cols-3"
+              >
+                <div className="erp-surface-subtle rounded-[var(--radius-control)] p-3">
+                  <p className="erp-type-label text-[var(--accent-interactive)]">English (Inter)</p>
+                  <p className="erp-type-section-title mt-1 text-[var(--text-primary)]">
+                    2.5mm Pure Copper Cable
+                  </p>
+                  <p className="erp-type-body mt-1 text-[var(--text-secondary)]">
+                    Authoritative server pricing and branch stock ledger with balanced letter
+                    spacing.
+                  </p>
+                  <p className="erp-type-financial-amount mt-2 text-[var(--text-primary)]">
+                    125,000.00 MMK
+                  </p>
                 </div>
-                <div className="divide-y divide-[var(--border-subtle)] rounded-[var(--radius-card)] border border-[var(--border-subtle)]">
-                  {Object.entries(typography.scale).map(([tokenName, token]) => (
+
+                <div className="erp-surface-subtle rounded-[var(--radius-control)] p-3">
+                  <p className="erp-type-label text-[var(--accent-interactive)]">
+                    Myanmar (Noto Sans Myanmar · 1.45 / 1.6)
+                  </p>
+                  <p className="erp-type-section-title font-myanmar mt-1 text-[var(--text-primary)]">
+                    ၂.၅ မီလီမီတာ ကြေးနီဝါယာကြိုး
+                  </p>
+                  <p className="erp-type-body font-myanmar mt-1 text-[var(--text-secondary)]">
+                    ဓူ၀ံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင် — ထပ်ဆင့်ဗျည်းများ မပြတ်တောက်စေရန် 1.6 line-height
+                    သုံးထားသည်။
+                  </p>
+                  <p className="erp-type-financial-amount font-myanmar mt-2 text-[var(--text-primary)]">
+                    ၁၂၅,၀၀၀ ကျပ်
+                  </p>
+                </div>
+
+                <div className="erp-surface-subtle rounded-[var(--radius-control)] p-3">
+                  <p className="erp-type-label text-[var(--accent-interactive)]">
+                    Mixed Script (EN + MY Fallback)
+                  </p>
+                  <p className="erp-type-section-title font-myanmar mt-1 text-[var(--text-primary)]">
+                    INV-2026-0412 · ဓူ၀ံကြယ် လျှပ်စစ်ပစ္စည်း
+                  </p>
+                  <p className="erp-type-body font-myanmar mt-1 text-[var(--text-secondary)]">
+                    Branch YGN-MAIN · ဝယ်ယူသူ ကုန်ပစ္စည်းစာရင်း (48.0 MTR)
+                  </p>
+                  <p className="erp-type-financial-amount mt-2 text-[var(--text-primary)]">
+                    1,250,000.00 MMK
+                  </p>
+                </div>
+              </div>
+
+              {/* Tabular Numeral & Decimal Alignment Specimen */}
+              <div
+                data-testid="ds-typography-tabular-specimen"
+                className="erp-surface-subtle rounded-[var(--radius-control)] p-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
+                  <div>
+                    <p className="erp-type-subsection-title text-[var(--text-primary)]">
+                      Tabular Numeral &amp; Decimal Alignment
+                    </p>
+                    <p className="erp-type-helper-text text-[var(--text-secondary)]">
+                      <code className="font-mono">.erp-type-financial-amount</code> enforces{" "}
+                      <code className="font-mono">Inter</code> +{" "}
+                      <code className="font-mono">tabular-nums</code> so MMK decimals align
+                      vertically.
+                    </p>
+                  </div>
+                  <StatusBadge status="FINALIZED" label="NUMERIC(18,2)" tone="info" />
+                </div>
+                <div className="mt-2 divide-y divide-[var(--border-subtle)]">
+                  {TABULAR_ALIGNMENT_SAMPLES.map((row) => (
                     <div
-                      key={tokenName}
-                      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+                      key={row.label}
+                      className="flex flex-wrap items-baseline justify-between gap-2 py-1.5"
                     >
-                      <div className="min-w-0">
-                        <p
-                          className="text-[var(--text-primary)]"
-                          style={{
-                            fontSize: `${token.fontSizePx}px`,
-                            lineHeight: `${token.lineHeightPx}px`,
-                            fontWeight: token.fontWeight,
-                          }}
-                        >
-                          {tokenName} — 125,000 MMK
-                        </p>
-                        <p className="text-[11px] text-[var(--text-secondary)]">{token.usage}</p>
-                      </div>
-                      <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
-                        {token.fontSizePx}/{token.lineHeightPx}px · w{token.fontWeight}
+                      <span className="erp-type-body text-[var(--text-secondary)]">
+                        {row.label}
+                      </span>
+                      <span className="erp-type-financial-amount text-right text-[var(--text-primary)]">
+                        {row.amount}
                       </span>
                     </div>
                   ))}
                 </div>
-              </CardContent>
-            </Card>
+              </div>
 
+              {/* All 15 Canonical Semantic Roles */}
+              <div className="divide-y divide-[var(--border-subtle)] rounded-[var(--radius-card)] border border-[var(--border-subtle)]">
+                {TYPOGRAPHY_ROLE_ORDER.map((roleKey: TypographyRoleKey) => {
+                  const token = typography.scale[roleKey];
+                  const cssClass = TYPOGRAPHY_ROLE_CLASS_MAP[roleKey];
+                  return (
+                    <div
+                      key={roleKey}
+                      data-testid={`ds-type-role-${roleKey}`}
+                      className="flex flex-col gap-1.5 px-3 py-2.5 lg:flex-row lg:items-center lg:justify-between"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p className={cssClass}>
+                          {token.displayName} —{" "}
+                          {token.tabularNums ? "1,250,000.00 MMK" : "2.5mm Pure Copper Cable"}
+                        </p>
+                        <p className="erp-type-helper-text text-[var(--text-secondary)]">
+                          {token.usage}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 lg:justify-end">
+                        <code className="erp-type-caption rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[var(--accent-interactive)]">
+                          .{cssClass}
+                        </code>
+                        <span className="erp-type-caption font-mono text-[var(--text-muted)] tabular-nums">
+                          {roleKey} · {token.fontSizePx}/{token.lineHeightPx}px · w
+                          {token.fontWeight} · track {token.letterSpacingPx}px · {token.colorRole} ·
+                          MY {token.myanmarLineHeight} ·{" "}
+                          {token.tabularNums ? "tabular-nums" : "proportional"}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="grid gap-3.5 lg:grid-cols-12">
             <Card variant="surface" className="lg:col-span-5">
               <CardHeader>
                 <CardTitle>
@@ -667,36 +806,41 @@ export function DesignSystemExplorer() {
                     : "4px Spatial Grid, Radii, Motion & Touch Floors"}
                 </CardTitle>
                 <CardDescription>
-                  Consistent rhythm from compact Web desktop grids to 48 dp mobile touch targets.
+                  Consistent rhythm from compact Web desktop grids to {touchTargets.mobileMinDp}dp
+                  mobile touch targets.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="space-y-1.5">
                   {Object.entries(spacing).map(([key, px]) => (
-                    <div key={key} className="flex items-center gap-2 text-xs">
-                      <span className="w-12 font-mono text-[var(--text-secondary)]">{key}</span>
-                      <span className="w-10 font-mono text-[var(--text-muted)] tabular-nums">
+                    <div key={key} className="flex items-center gap-2">
+                      <span className="erp-type-caption w-12 font-mono text-[var(--text-secondary)]">
+                        {key}
+                      </span>
+                      <span className="erp-type-caption w-10 font-mono text-[var(--text-muted)] tabular-nums">
                         {px}px
                       </span>
                       <div
-                        className="h-3 rounded-[var(--radius-xs)] bg-[var(--accent-primary)]"
+                        className="h-3 max-w-full rounded-[var(--radius-xs)] bg-[var(--accent-primary)]"
                         style={{ width: `${px * 4}px` }}
                       />
                     </div>
                   ))}
                 </div>
-                <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+                <div className="grid grid-cols-2 gap-2 pt-1">
                   <div className="erp-surface-subtle rounded-[var(--radius-control)] p-2.5">
-                    <p className="font-semibold text-[var(--text-primary)]">Radii</p>
-                    <p className="mt-1 font-mono text-[11px] text-[var(--text-secondary)]">
+                    <p className="erp-type-body-strong text-[var(--text-primary)]">Radii</p>
+                    <p className="erp-type-caption mt-1 font-mono text-[var(--text-secondary)]">
                       Scale: {radii.xs}–{radii["2xl"]}px · pill
                       <br />
                       Card {radii.card}px · Dialog {radii.dialog}px · Sheet {radii.sheet}px
                     </p>
                   </div>
                   <div className="erp-surface-subtle rounded-[var(--radius-control)] p-2.5">
-                    <p className="font-semibold text-[var(--text-primary)]">Motion & Targets</p>
-                    <p className="mt-1 font-mono text-[11px] text-[var(--text-secondary)]">
+                    <p className="erp-type-body-strong text-[var(--text-primary)]">
+                      Motion &amp; Targets
+                    </p>
+                    <p className="erp-type-caption mt-1 font-mono text-[var(--text-secondary)]">
                       {motion.fastMs}ms / {motion.normalMs}ms / {motion.slowMs}ms
                       <br />
                       Mobile min: {touchTargets.mobileMinDp}dp
@@ -705,7 +849,196 @@ export function DesignSystemExplorer() {
                 </div>
               </CardContent>
             </Card>
+
+            {/* 5-Tier Responsive Breakpoint Showcase */}
+            <Card variant="surface" className="lg:col-span-7" data-testid="ds-responsive-tiers">
+              <CardHeader>
+                <CardTitle>
+                  {isMy
+                    ? "Responsive Breakpoint အဆင့် ၅ ဆင့် (<640px မှ 1440px+)"
+                    : "5-Tier Responsive Breakpoint Contract"}
+                </CardTitle>
+                <CardDescription>
+                  Canonical layout tiers from{" "}
+                  <code className="font-mono">@retail-erp/design-tokens</code> including{" "}
+                  <code className="font-mono">wide:</code> ({breakpoints.wide}px+).
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="divide-y divide-[var(--border-subtle)] rounded-[var(--radius-card)] border border-[var(--border-subtle)]">
+                  {breakpointTiers.map((tier) => (
+                    <div
+                      key={tier.id}
+                      data-testid={`ds-breakpoint-tier-${tier.id}`}
+                      className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="erp-type-body-strong text-[var(--text-primary)]">
+                            {tier.label}
+                          </span>
+                          <code className="erp-type-caption rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[var(--accent-interactive)]">
+                            {tier.key} ({tier.id})
+                          </code>
+                        </div>
+                        <p className="erp-type-helper-text text-[var(--text-secondary)]">
+                          {tier.usage}
+                        </p>
+                      </div>
+                      <span className="erp-type-caption shrink-0 font-mono text-[var(--text-muted)] tabular-nums">
+                        {tier.maxWidthPx === null
+                          ? `>= ${tier.minWidthPx}px`
+                          : `${tier.minWidthPx}–${tier.maxWidthPx}px`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div>
+                  <p className="erp-type-label mb-1.5 text-[var(--text-secondary)]">
+                    Live Responsive Grid (1 → 2 → 3 → 4 → 5 columns via{" "}
+                    <code className="font-mono">wide:grid-cols-5</code>)
+                  </p>
+                  <div
+                    data-testid="ds-responsive-live-grid"
+                    className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 wide:grid-cols-5"
+                  >
+                    {breakpointTiers.map((tier) => (
+                      <div
+                        key={tier.id}
+                        className="erp-surface-subtle rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] p-2"
+                      >
+                        <p className="erp-type-label text-[var(--accent-interactive)]">
+                          {tier.key}
+                        </p>
+                        <p className="erp-type-caption text-[var(--text-primary)]">{tier.label}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           </div>
+
+          {/* Dedicated Accessibility Specimens */}
+          <Card variant="surface" data-testid="ds-accessibility-specimens">
+            <CardHeader>
+              <CardTitle>
+                {isMy
+                  ? "Accessibility စံနှုန်း နမူနာများ (Focus, Touch Targets, Reduced Motion & Myanmar)"
+                  : "Accessibility Specimens: Focus Rings, Touch Floors, Fallbacks & Myanmar Clearance"}
+              </CardTitle>
+              <CardDescription>
+                Interactive verification for keyboard focus visibility, coarse/fine touch targets,
+                reduced-motion/transparency fallbacks, and Myanmar stacked diacritic clearance.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 md:grid-cols-2">
+              <div
+                data-testid="ds-a11y-focus-ring"
+                className="erp-surface-subtle space-y-2 rounded-[var(--radius-control)] p-3"
+              >
+                <p className="erp-type-subsection-title text-[var(--text-primary)]">
+                  Keyboard :focus-visible Ring (--focus-ring)
+                </p>
+                <p className="erp-type-helper-text text-[var(--text-secondary)]">
+                  Tab across interactive controls to verify high-contrast 2px outline with 2px
+                  offset in both Light and Dark themes.
+                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Button type="button" size="sm">
+                    Tab Focus Target
+                  </Button>
+                  <Input
+                    aria-label="Focus ring specimen input"
+                    defaultValue="Focus Ring Check"
+                    className="max-w-44"
+                  />
+                </div>
+              </div>
+
+              <div
+                data-testid="ds-a11y-touch-targets"
+                className="erp-surface-subtle space-y-2 rounded-[var(--radius-control)] p-3"
+              >
+                <p className="erp-type-subsection-title text-[var(--text-primary)]">
+                  Pointer &amp; Touch Target Floors
+                </p>
+                <p className="erp-type-helper-text text-[var(--text-secondary)]">
+                  Fine desktop pointer floor {touchTargets.webFinePx}px, coarse web touch floor{" "}
+                  {touchTargets.webCoarsePx}px, Flutter mobile minimum {touchTargets.mobileMinDp}dp.
+                </p>
+                <div className="flex flex-wrap items-end gap-3 pt-1">
+                  <div className="flex flex-col items-center gap-1">
+                    <span className="erp-type-caption inline-flex size-6 items-center justify-center rounded-[var(--radius-xs)] border border-[var(--accent-interactive)] bg-[var(--accent-soft-bg)] font-mono text-[var(--accent-interactive)]">
+                      {touchTargets.webFinePx}
+                    </span>
+                    <span className="erp-type-caption text-[var(--text-muted)]">Fine px</span>
+                  </div>
+                  <div className="flex flex-col items-center gap-1">
+                    <span className="erp-type-caption inline-flex size-11 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--accent-interactive)] bg-[var(--accent-soft-bg)] font-mono text-[var(--accent-interactive)]">
+                      {touchTargets.webCoarsePx}
+                    </span>
+                    <span className="erp-type-caption text-[var(--text-muted)]">Coarse px</span>
+                  </div>
+                  <div className="flex flex-col items-center gap-1">
+                    <span className="erp-type-caption inline-flex size-12 items-center justify-center rounded-[var(--radius-md)] border border-[var(--accent-interactive)] bg-[var(--accent-soft-bg)] font-mono text-[var(--accent-interactive)]">
+                      {touchTargets.mobileMinDp}
+                    </span>
+                    <span className="erp-type-caption text-[var(--text-muted)]">Mobile dp</span>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                data-testid="ds-a11y-reduced-motion"
+                className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-control)] p-3"
+              >
+                <p className="erp-type-subsection-title text-[var(--text-primary)]">
+                  Reduced Motion, Reduced Transparency &amp; Forced Colors
+                </p>
+                <p className="erp-type-helper-text text-[var(--text-secondary)]">
+                  Calm transitions ({motion.fastMs}ms / {motion.normalMs}ms / {motion.slowMs}ms)
+                  collapse cleanly under <code className="font-mono">prefers-reduced-motion</code>;
+                  mist surfaces switch to solid{" "}
+                  <code className="font-mono">--bg-surface-solid</code> under{" "}
+                  <code className="font-mono">prefers-reduced-transparency</code>,{" "}
+                  <code className="font-mono">prefers-contrast: more</code>, and{" "}
+                  <code className="font-mono">forced-colors: active</code>.
+                </p>
+              </div>
+
+              <div
+                data-testid="ds-a11y-myanmar-clearance"
+                className="erp-surface-subtle space-y-2 rounded-[var(--radius-control)] p-3"
+              >
+                <p className="erp-type-subsection-title text-[var(--text-primary)]">
+                  Myanmar Stacked Diacritic Clearance
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-[var(--radius-sm)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-2">
+                    <p className="erp-type-label text-[var(--status-danger-fg)]">
+                      Avoid: line-height 1.0
+                    </p>
+                    <p
+                      className="font-myanmar mt-1 overflow-hidden text-[var(--text-primary)]"
+                      style={{ fontSize: "15px", lineHeight: 1.0 }}
+                    >
+                      ကြေးနီဝါယာကြိုး · ဓူ၀ံကြယ်
+                    </p>
+                  </div>
+                  <div className="rounded-[var(--radius-sm)] border border-[var(--status-success-border)] bg-[var(--status-success-bg)] p-2">
+                    <p className="erp-type-label text-[var(--status-success-fg)]">
+                      Safe: 1.45 Heading / 1.6 Body
+                    </p>
+                    <p className="erp-type-section-title font-myanmar mt-1 text-[var(--text-primary)]">
+                      ကြေးနီဝါယာကြိုး · ဓူ၀ံကြယ်
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
         </section>
       ) : null}
 
@@ -728,18 +1061,19 @@ export function DesignSystemExplorer() {
           id="ds-panel-components"
           role="tabpanel"
           aria-labelledby="ds-tab-components"
-          className="space-y-3.5"
+          data-theme-preview={schemeMode}
+          className="space-y-3.5 rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-[var(--text-primary)] sm:p-4"
           data-testid="ds-panel-components"
         >
           <div className="grid gap-3.5 lg:grid-cols-2">
             <Card variant="surface">
               <CardHeader>
-                <CardTitle>Button Hierarchy & Sizes</CardTitle>
+                <CardTitle>Button Hierarchy, Loading &amp; Overlay Triggers</CardTitle>
                 <CardDescription>
-                  Bound to <code className="font-mono text-[11px]">--accent-primary</code>,{" "}
-                  <code className="font-mono text-[11px]">--status-danger-solid</code>,{" "}
-                  <code className="font-mono text-[11px]">--border-default</code>, and{" "}
-                  <code className="font-mono text-[11px]">--focus-ring</code>.
+                  Bound to <code className="erp-type-caption font-mono">--accent-primary</code>,{" "}
+                  <code className="erp-type-caption font-mono">--status-danger-solid</code>,{" "}
+                  <code className="erp-type-caption font-mono">--border-default</code>, and{" "}
+                  <code className="erp-type-caption font-mono">--focus-ring</code>.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -759,6 +1093,15 @@ export function DesignSystemExplorer() {
                   </Button>
                   <Button type="button" variant="destructive">
                     Destructive
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    loading={previewButtonLoading}
+                    data-testid="ds-preview-loading-btn"
+                    onClick={() => setPreviewButtonLoading((prev) => !prev)}
+                  >
+                    {previewButtonLoading ? "Saving..." : "Toggle Loading"}
                   </Button>
                   <Button type="button" disabled>
                     Disabled
@@ -830,16 +1173,16 @@ export function DesignSystemExplorer() {
                   data-erp-popover="true"
                   style={mistPopoverStyle}
                   data-testid="ds-mist-popover"
-                  className="erp-mist-overlay w-64 max-w-[calc(100vw-2rem)] space-y-1.5 p-3 text-xs"
+                  className="erp-mist-overlay w-64 max-w-[calc(100vw-2rem)] space-y-1.5 p-3"
                 >
-                  <p className="font-semibold text-[var(--text-primary)]">
+                  <p className="erp-type-body-strong text-[var(--text-primary)]">
                     Native HTML Mist Popover
                   </p>
-                  <p className="leading-relaxed text-[var(--text-secondary)]">
+                  <p className="erp-type-helper-text text-[var(--text-secondary)]">
                     Uses top-layer{" "}
-                    <code className="font-mono text-[11px]">[popover=&quot;auto&quot;]</code> with{" "}
-                    <code className="font-mono text-[11px]">.erp-mist-overlay</code> blur (
-                    {materials[schemeMode].overlay.webBlurPx}px) and Escape dismissal.
+                    <code className="erp-type-caption font-mono">[popover=&quot;auto&quot;]</code>{" "}
+                    with <code className="erp-type-caption font-mono">.erp-mist-overlay</code> blur
+                    ({materials[schemeMode].overlay.webBlurPx}px) and Escape dismissal.
                   </p>
                 </div>
               </CardContent>
@@ -871,16 +1214,256 @@ export function DesignSystemExplorer() {
             </Card>
           </div>
 
+          {/* Navigation, SegmentedControl, FilterChips & MetricStrip */}
+          <div className="grid gap-3.5 lg:grid-cols-12">
+            <Card variant="surface" className="lg:col-span-5" data-testid="ds-live-navigation-card">
+              <CardHeader>
+                <CardTitle>SegmentedControl, Tabs &amp; FilterChips</CardTitle>
+                <CardDescription>
+                  Interactive view toggles, capsule tabs, and filter chips from{" "}
+                  <code className="erp-type-caption font-mono">ui/segmented-control.tsx</code> and{" "}
+                  <code className="erp-type-caption font-mono">globals.css</code>.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="space-y-1.5" data-testid="ds-live-segmented-demo">
+                  <p className="erp-type-label text-[var(--text-secondary)]">
+                    SegmentedControl ({previewSegmentedScope})
+                  </p>
+                  <SegmentedControl
+                    ariaLabel="Live period scope"
+                    value={previewSegmentedScope}
+                    onChange={setPreviewSegmentedScope}
+                    options={[
+                      { value: "7d", label: "7 Days", testId: "ds-live-seg-7d" },
+                      { value: "30d", label: "30 Days", testId: "ds-live-seg-30d" },
+                      { value: "90d", label: "90 Days", testId: "ds-live-seg-90d" },
+                    ]}
+                  />
+                </div>
+
+                <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-2.5">
+                  <p className="erp-type-label text-[var(--text-secondary)]">
+                    Interactive Tabs (.erp-tablist + .erp-tab)
+                  </p>
+                  <div
+                    role="tablist"
+                    aria-label="Live component preview tabs"
+                    className="erp-tablist erp-tablist--wrap gap-y-1"
+                    data-testid="ds-live-tabs-demo"
+                  >
+                    {(
+                      [
+                        { id: "overview", label: "Overview" },
+                        { id: "ledger", label: "Ledger Lines" },
+                        { id: "audit", label: "Audit Trail" },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={previewLiveTab === tab.id}
+                        data-testid={`ds-live-tab-${tab.id}`}
+                        className="erp-tab"
+                        onClick={() => setPreviewLiveTab(tab.id)}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-2.5">
+                  <p className="erp-type-label text-[var(--text-secondary)]">
+                    Interactive FilterChips (.erp-chip)
+                  </p>
+                  <div
+                    role="group"
+                    aria-label="Live filter chips"
+                    className="flex flex-wrap items-center gap-1.5"
+                    data-testid="ds-live-chips-demo"
+                  >
+                    {(
+                      [
+                        { id: "low-stock", label: "Low Stock" },
+                        { id: "credit-hold", label: "Credit Due" },
+                        { id: "myanmar-sku", label: "Myanmar SKU" },
+                      ] as const
+                    ).map((chip) => {
+                      const active = previewFilterChips.includes(chip.id);
+                      return (
+                        <button
+                          key={chip.id}
+                          type="button"
+                          aria-pressed={active}
+                          data-testid={`ds-live-chip-${chip.id}`}
+                          className="erp-chip"
+                          onClick={() =>
+                            setPreviewFilterChips((prev) =>
+                              prev.includes(chip.id)
+                                ? prev.filter((item) => item !== chip.id)
+                                : [...prev, chip.id],
+                            )
+                          }
+                        >
+                          {chip.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <div className="space-y-2.5 lg:col-span-7" data-testid="ds-live-metric-strip-card">
+              <MetricStrip
+                ariaLabel="Live KPI summary strip"
+                items={[
+                  {
+                    id: "revenue",
+                    label: "Net Sales Today",
+                    value: "1,250,000.00 MMK",
+                    detail: `Scope: ${previewSegmentedScope} · ${previewBranch}`,
+                    tone: "accent",
+                    testId: "ds-live-metric-revenue",
+                  },
+                  {
+                    id: "paid",
+                    label: "Settled Payments",
+                    value: "980,500.00 MMK",
+                    detail: "18 finalized receipts",
+                    tone: "success",
+                    testId: "ds-live-metric-paid",
+                  },
+                  {
+                    id: "low-stock",
+                    label: "Low-Stock SKUs",
+                    value: "4 Items",
+                    detail: "Below reorder point",
+                    tone: "warning",
+                    testId: "ds-live-metric-warning",
+                  },
+                  {
+                    id: "voids",
+                    label: "Overdue Credit",
+                    value: "12,450.50 MMK",
+                    detail: "2 customer balances",
+                    tone: "danger",
+                    testId: "ds-live-metric-danger",
+                  },
+                ]}
+              />
+
+              {/* ResponsiveTableWrapper + QuantityDisplay + TableSkeleton */}
+              <Card variant="worklist" data-testid="ds-live-table-card">
+                <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <CardTitle>ResponsiveTable, QuantityDisplay &amp; TableSkeleton</CardTitle>
+                    <CardDescription>
+                      Toggle <code className="erp-type-caption font-mono">stack</code> vs{" "}
+                      <code className="erp-type-caption font-mono">scroll</code> mode and inspect
+                      fractional precision.
+                    </CardDescription>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <SegmentedControl
+                      size="sm"
+                      ariaLabel="Table responsive mode"
+                      value={previewTableMode}
+                      onChange={setPreviewTableMode}
+                      options={[
+                        { value: "stack", label: "Stack Mode", testId: "ds-live-table-mode-stack" },
+                        {
+                          value: "scroll",
+                          label: "Scroll Mode",
+                          testId: "ds-live-table-mode-scroll",
+                        },
+                      ]}
+                    />
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="outline"
+                      data-testid="ds-live-skeleton-toggle"
+                      onClick={() => setPreviewShowSkeleton((prev) => !prev)}
+                    >
+                      {previewShowSkeleton ? "Show Rows" : "Preview Skeleton"}
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {previewShowSkeleton ? (
+                    <TableSkeleton rows={2} columns={4} label="Loading sample inventory rows" />
+                  ) : (
+                    <ResponsiveTableWrapper
+                      headingId="ds-live-table-caption"
+                      mode={previewTableMode}
+                    >
+                      <table className="responsive-table" aria-label="Live component table sample">
+                        <caption id="ds-live-table-caption" className="sr-only">
+                          Live component ResponsiveTableWrapper demonstration
+                        </caption>
+                        <thead>
+                          <tr>
+                            <th>SKU / Item</th>
+                            <th>Quantity</th>
+                            <th>Total (MMK)</th>
+                            <th>Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {LIVE_TABLE_PREVIEW_ROWS.map((row) => (
+                            <tr key={row.sku}>
+                              <td data-label="SKU / Item">
+                                <p className="erp-type-body-strong text-[var(--text-primary)]">
+                                  {row.nameEn}
+                                </p>
+                                <p className="erp-type-caption font-myanmar text-[var(--text-secondary)]">
+                                  <span className="font-mono">{row.sku}</span> · {row.nameMy}
+                                </p>
+                              </td>
+                              <td data-label="Quantity">
+                                <QuantityDisplay
+                                  value={row.qty}
+                                  unitCode={row.unitCode}
+                                  className="erp-type-table-cell text-[var(--text-primary)]"
+                                />
+                              </td>
+                              <td
+                                data-label="Total (MMK)"
+                                className="erp-type-table-cell font-semibold text-[var(--text-primary)]"
+                              >
+                                {row.total}
+                              </td>
+                              <td data-label="Status">
+                                <StatusBadge
+                                  status={row.status}
+                                  label={row.statusLabel}
+                                  tone={row.tone}
+                                />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </ResponsiveTableWrapper>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+
           <div className="grid gap-3.5 lg:grid-cols-2">
             <Card variant="surface">
               <CardHeader>
-                <CardTitle>Inline Alerts & Recovery Feedback</CardTitle>
+                <CardTitle>Inline Alerts &amp; Recovery Feedback</CardTitle>
                 <CardDescription>
                   Semantic variants using{" "}
-                  <code className="font-mono text-[11px]">--status-info-*</code>,{" "}
-                  <code className="font-mono text-[11px]">--status-success-*</code>,{" "}
-                  <code className="font-mono text-[11px]">--status-warning-*</code>, and{" "}
-                  <code className="font-mono text-[11px]">--status-danger-*</code>.
+                  <code className="erp-type-caption font-mono">--status-info-*</code>,{" "}
+                  <code className="erp-type-caption font-mono">--status-success-*</code>,{" "}
+                  <code className="erp-type-caption font-mono">--status-warning-*</code>, and{" "}
+                  <code className="erp-type-caption font-mono">--status-danger-*</code>.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-2">
@@ -913,11 +1496,26 @@ export function DesignSystemExplorer() {
 
             <Card variant="form">
               <CardHeader>
-                <CardTitle>Search, Form Controls &amp; EmptyState</CardTitle>
-                <CardDescription>
-                  100% opaque controls following Global Rounded Geometry without unnecessary nested
-                  field cards.
-                </CardDescription>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <CardTitle>Search, Form Validation &amp; EmptyState</CardTitle>
+                    <CardDescription>
+                      100% opaque controls using v3.3{" "}
+                      <code className="erp-type-caption font-mono">helperText</code>,{" "}
+                      <code className="erp-type-caption font-mono">errorText</code>, and{" "}
+                      <code className="erp-type-caption font-mono">invalid</code> props.
+                    </CardDescription>
+                  </div>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    data-testid="ds-preview-input-error-toggle"
+                    onClick={() => setPreviewInputInvalid((prev) => !prev)}
+                  >
+                    {previewInputInvalid ? "Clear Error State" : "Simulate Validation Error"}
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="space-y-1.5">
@@ -937,7 +1535,15 @@ export function DesignSystemExplorer() {
                     <Label htmlFor="ds-preview-sku">Product SKU Filter (10px)</Label>
                     <Input
                       id="ds-preview-sku"
+                      data-testid="ds-preview-sku"
                       value={previewInputValue}
+                      invalid={previewInputInvalid}
+                      helperText="Enter exact SKU prefix or Burmese product name."
+                      errorText={
+                        previewInputInvalid
+                          ? "SKU must match registered catalog pattern (e.g. DW-CBL-25)."
+                          : undefined
+                      }
                       onChange={(event) => setPreviewInputValue(event.target.value)}
                       placeholder="Enter SKU or Burmese product name..."
                     />
@@ -948,6 +1554,7 @@ export function DesignSystemExplorer() {
                       id="ds-preview-branch"
                       data-testid="ds-preview-branch"
                       value={previewBranch}
+                      helperText="Filters branch stock levels and sales registers."
                       onChange={(event) =>
                         setPreviewBranch(event.target.value as "YGN-MAIN" | "MDY-01" | "NPT-02")
                       }
@@ -966,6 +1573,7 @@ export function DesignSystemExplorer() {
                     data-testid="ds-preview-textarea"
                     rows={2}
                     value={previewTextareaValue}
+                    helperText="Auditable closing note attached to shift ledger."
                     onChange={(event) => setPreviewTextareaValue(event.target.value)}
                   />
                 </div>
@@ -980,12 +1588,12 @@ export function DesignSystemExplorer() {
                       />
                       <label
                         htmlFor="ds-preview-low-stock"
-                        className="cursor-pointer text-xs font-medium text-[var(--text-primary)]"
+                        className="erp-type-body cursor-pointer font-medium text-[var(--text-primary)]"
                       >
                         Low-stock only ({previewBranch})
                       </label>
                     </div>
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[var(--text-primary)]">
+                    <label className="erp-type-body inline-flex cursor-pointer items-center gap-1.5 text-[var(--text-primary)]">
                       <Radio
                         data-testid="ds-preview-radio-cash"
                         name="ds-preview-method"
@@ -994,7 +1602,7 @@ export function DesignSystemExplorer() {
                       />
                       <span>Cash</span>
                     </label>
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[var(--text-primary)]">
+                    <label className="erp-type-body inline-flex cursor-pointer items-center gap-1.5 text-[var(--text-primary)]">
                       <Radio
                         data-testid="ds-preview-radio-kbzpay"
                         name="ds-preview-method"
@@ -1014,7 +1622,7 @@ export function DesignSystemExplorer() {
                     />
                     <label
                       htmlFor="ds-preview-switch"
-                      className="cursor-pointer text-xs font-medium text-[var(--text-primary)]"
+                      className="erp-type-body cursor-pointer font-medium text-[var(--text-primary)]"
                     >
                       Auto-print
                     </label>
@@ -1026,6 +1634,7 @@ export function DesignSystemExplorer() {
                   actionLabel="Reset filter"
                   onAction={() => {
                     setPreviewInputValue("DW-CBL-25");
+                    setPreviewInputInvalid(false);
                     setPreviewSearchValue("Copper Cable");
                     setPreviewBranch("YGN-MAIN");
                     setPreviewLowStockOnly(true);
@@ -1086,7 +1695,7 @@ export function DesignSystemExplorer() {
                     <CardTitle>Card · variant=&quot;{variant}&quot;</CardTitle>
                     <CardDescription>Semantic ERP container contract</CardDescription>
                   </CardHeader>
-                  <CardContent className="text-xs text-[var(--text-secondary)]">
+                  <CardContent className="erp-type-helper-text text-[var(--text-secondary)]">
                     Distinguishes purpose cleanly without identical generic card grids.
                   </CardContent>
                 </Card>
@@ -1102,7 +1711,8 @@ export function DesignSystemExplorer() {
           id="ds-panel-patterns"
           role="tabpanel"
           aria-labelledby="ds-tab-patterns"
-          className="space-y-3.5"
+          data-theme-preview={schemeMode}
+          className="space-y-3.5 rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-[var(--text-primary)] sm:p-4"
           data-testid="ds-panel-patterns"
         >
           <Card variant="surface">
@@ -1133,11 +1743,12 @@ export function DesignSystemExplorer() {
                     <tr>
                       <th>Component</th>
                       <th>
-                        Web Implementation (<code className="font-mono text-[11px]">apps/web</code>)
+                        Web Implementation (
+                        <code className="erp-type-caption font-mono">apps/web</code>)
                       </th>
                       <th>
                         Mobile Implementation (
-                        <code className="font-mono text-[11px]">apps/mobile</code>)
+                        <code className="erp-type-caption font-mono">apps/mobile</code>)
                       </th>
                       <th>Supported Variants</th>
                     </tr>
@@ -1145,14 +1756,16 @@ export function DesignSystemExplorer() {
                   <tbody>
                     {componentSpecs.map((spec) => (
                       <tr key={spec.id}>
-                        <td className="font-semibold text-[var(--text-primary)]">{spec.name}</td>
-                        <td className="font-mono text-xs text-[var(--text-secondary)]">
+                        <td className="erp-type-table-cell font-semibold text-[var(--text-primary)]">
+                          {spec.name}
+                        </td>
+                        <td className="erp-type-table-cell font-mono text-[var(--text-secondary)]">
                           {spec.webSymbol}
                         </td>
-                        <td className="font-mono text-xs text-[var(--text-secondary)]">
+                        <td className="erp-type-table-cell font-mono text-[var(--text-secondary)]">
                           {spec.mobileSymbol}
                         </td>
-                        <td className="text-xs text-[var(--text-secondary)]">
+                        <td className="erp-type-table-cell text-[var(--text-secondary)]">
                           {spec.variants.join(", ")}
                         </td>
                       </tr>
@@ -1175,17 +1788,18 @@ export function DesignSystemExplorer() {
                 {STATE_MATRIX_ROWS.map((row) => (
                   <div
                     key={row.state}
-                    className="erp-surface-subtle rounded-[var(--radius-control)] p-3 text-xs"
+                    className="erp-surface-subtle rounded-[var(--radius-control)] p-3"
                   >
-                    <p className="font-semibold text-[var(--text-primary)]">{row.state}</p>
-                    <p className="mt-1 text-[var(--text-secondary)]">
-                      <span className="font-medium text-[var(--text-primary)]">Web:</span> {row.web}
+                    <p className="erp-type-body-strong text-[var(--text-primary)]">{row.state}</p>
+                    <p className="erp-type-body mt-1 text-[var(--text-secondary)]">
+                      <span className="font-semibold text-[var(--text-primary)]">Web:</span>{" "}
+                      {row.web}
                     </p>
-                    <p className="mt-0.5 text-[var(--text-secondary)]">
-                      <span className="font-medium text-[var(--text-primary)]">Mobile:</span>{" "}
+                    <p className="erp-type-body mt-0.5 text-[var(--text-secondary)]">
+                      <span className="font-semibold text-[var(--text-primary)]">Mobile:</span>{" "}
                       {row.mobile}
                     </p>
-                    <p className="mt-1 text-[11px] text-[var(--accent-interactive)]">
+                    <p className="erp-type-helper-text mt-1 text-[var(--accent-interactive)]">
                       Recovery: {row.recovery}
                     </p>
                   </div>
@@ -1202,7 +1816,8 @@ export function DesignSystemExplorer() {
           id="ds-panel-governance"
           role="tabpanel"
           aria-labelledby="ds-tab-governance"
-          className="space-y-3.5"
+          data-theme-preview={schemeMode}
+          className="space-y-3.5 rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-[var(--text-primary)] sm:p-4"
           data-testid="ds-panel-governance"
         >
           <Card variant="surface">
@@ -1212,7 +1827,8 @@ export function DesignSystemExplorer() {
                 <span>Core Product-Design Principles</span>
               </CardTitle>
               <CardDescription>
-                Design systems encode shared engineering & product decisions—not just visual kits.
+                Design systems encode shared engineering &amp; product decisions—not just visual
+                kits.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -1220,13 +1836,15 @@ export function DesignSystemExplorer() {
                 {designPrinciples.map((principle) => (
                   <div
                     key={principle.id}
-                    className="erp-surface-subtle rounded-[var(--radius-control)] p-3 text-xs"
+                    className="erp-surface-subtle rounded-[var(--radius-control)] p-3"
                   >
-                    <p className="font-semibold text-[var(--text-primary)]">{principle.title}</p>
-                    <p className="mt-1 leading-relaxed text-[var(--text-secondary)]">
+                    <p className="erp-type-body-strong text-[var(--text-primary)]">
+                      {principle.title}
+                    </p>
+                    <p className="erp-type-body mt-1 text-[var(--text-secondary)]">
                       {principle.summary}
                     </p>
-                    <p className="mt-1.5 border-t border-[var(--border-subtle)] pt-1.5 text-[11px] font-medium text-[var(--accent-interactive)]">
+                    <p className="erp-type-helper-text mt-1.5 border-t border-[var(--border-subtle)] pt-1.5 font-medium text-[var(--accent-interactive)]">
                       Enforcement: {principle.enforcement}
                     </p>
                   </div>
@@ -1250,17 +1868,21 @@ export function DesignSystemExplorer() {
                 {componentSpecs.map((spec) => (
                   <div
                     key={spec.id}
-                    className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-xs"
+                    className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3"
                   >
-                    <p className="text-sm font-semibold text-[var(--text-primary)]">{spec.name}</p>
-                    <p className="mt-1 text-[var(--text-secondary)]">{spec.purpose}</p>
-                    <p className="mt-1.5 text-[var(--status-success-fg)]">
+                    <p className="erp-type-subsection-title text-[var(--text-primary)]">
+                      {spec.name}
+                    </p>
+                    <p className="erp-type-body mt-1 text-[var(--text-secondary)]">
+                      {spec.purpose}
+                    </p>
+                    <p className="erp-type-body mt-1.5 text-[var(--status-success-fg)]">
                       <strong>Do:</strong> {spec.whenToUse}
                     </p>
-                    <p className="mt-1 text-[var(--status-danger-fg)]">
+                    <p className="erp-type-body mt-1 text-[var(--status-danger-fg)]">
                       <strong>Avoid:</strong> {spec.whenToAvoid}
                     </p>
-                    <ul className="mt-1.5 space-y-0.5 border-t border-[var(--border-subtle)] pt-1.5 text-[11px] text-[var(--text-muted)]">
+                    <ul className="erp-type-helper-text mt-1.5 space-y-0.5 border-t border-[var(--border-subtle)] pt-1.5 text-[var(--text-muted)]">
                       {spec.a11yRequirements.map((req) => (
                         <li key={req} className="flex items-start gap-1">
                           <CheckCircle2
@@ -1288,14 +1910,15 @@ export function DesignSystemExplorer() {
               </CardTitle>
               <CardDescription>
                 Required CI gates keeping{" "}
-                <code className="font-mono text-[11px]">packages/design-tokens</code>,{" "}
-                <code className="font-mono text-[11px]">apps/web</code>, and{" "}
-                <code className="font-mono text-[11px]">apps/mobile</code> in lockstep (
-                <code className="font-mono text-[11px]">ADR-0010</code> &amp;{" "}
-                <code className="font-mono text-[11px]">ADR-0011</code> Scoped Material Contract).
+                <code className="erp-type-caption font-mono">packages/design-tokens</code>,{" "}
+                <code className="erp-type-caption font-mono">apps/web</code>, and{" "}
+                <code className="erp-type-caption font-mono">apps/mobile</code> in lockstep (
+                <code className="erp-type-caption font-mono">ADR-0010</code> &amp;{" "}
+                <code className="erp-type-caption font-mono">ADR-0011</code> Scoped Material
+                Contract).
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-1.5 font-mono text-xs text-[var(--text-secondary)]">
+            <CardContent className="erp-type-caption space-y-1.5 font-mono text-[var(--text-secondary)]">
               <p>1. Edit canonical values in packages/design-tokens/src/tokens.ts</p>
               <p>
                 2. Run pnpm --filter @retail-erp/design-tokens generate (updates tokens.css &amp;
@@ -1327,11 +1950,11 @@ export function DesignSystemExplorer() {
         description="Uses native HTML <dialog>.showModal() with Escape handling, calm backdrop scrim, and scroll containment."
         testId="ds-preview-modal"
       >
-        <div className="space-y-3 text-xs text-[var(--text-secondary)]">
-          <p>
+        <div className="space-y-3">
+          <p className="erp-type-body text-[var(--text-secondary)]">
             Dialogs trap focus naturally in the browser top-layer without brittle third-party portal
             hacks and inherit semantic elevation tokens (
-            <code className="font-mono text-[11px]">--bg-surface-elevated</code>).
+            <code className="erp-type-caption font-mono">--bg-surface-elevated</code>).
           </p>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => setModalOpen(false)}>
@@ -1345,7 +1968,7 @@ export function DesignSystemExplorer() {
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         title="SlideOverDrawer Liquid Mist Chrome"
-        description="Sticky erp-mist-bar header & footer framing 100% opaque form fields."
+        description="Sticky erp-mist-bar header and opaque erp-surface-bar footer framing 100% opaque form fields."
         testId="ds-preview-drawer"
         footer={
           <div className="flex justify-end gap-2">
@@ -1355,12 +1978,13 @@ export function DesignSystemExplorer() {
           </div>
         }
       >
-        <div className="space-y-3 text-xs">
+        <div className="space-y-3">
           <Alert>
             <AlertTitle>Scoped Material Separation</AlertTitle>
             <AlertDescription>
-              The drawer header and footer use <code>.erp-mist-bar</code>, while all inputs,
-              selects, and invoice/branch details inside the scrollable body stay 100% solid.
+              The drawer header uses <code>.erp-mist-bar</code> and its footer uses opaque{" "}
+              <code>.erp-surface-bar</code> (keeping active blur regions &le; 2), while all inputs,
+              selects, and branch details inside the scrollable body stay 100% solid.
             </AlertDescription>
           </Alert>
           <div className="space-y-1.5">
@@ -1386,11 +2010,11 @@ export function DesignSystemExplorer() {
               <option value="NPT-02">Naypyidaw Depot</option>
             </Select>
           </div>
-          <div className="erp-surface-subtle space-y-2 rounded-[var(--radius-control)] p-3 text-[var(--text-secondary)]">
-            <p className="font-semibold text-[var(--text-primary)]">
+          <div className="erp-surface-subtle space-y-2 rounded-[var(--radius-control)] p-3">
+            <p className="erp-type-body-strong text-[var(--text-primary)]">
               Scroll Containment &amp; Accessibility Verification Notes
             </p>
-            <p>
+            <p className="erp-type-helper-text text-[var(--text-secondary)]">
               Backdrop scrim uses <code>--mist-scrim-bg</code> and subtle{" "}
               <code>--mist-blur-scrim</code> ({materials.light.scrim.webBlurPx}px), automatically
               disabling blur under <code>prefers-reduced-transparency: reduce</code> and{" "}

@@ -9,6 +9,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../src/app.module.js";
 import { configureApp } from "../src/app.setup.js";
+import { PlatformPrismaService } from "../src/common/infrastructure/database/platform-prisma.service.js";
 import { generateTotpCode } from "../src/common/infrastructure/security/totp-mfa.service.js";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
@@ -97,6 +98,11 @@ describe("Phase 6 — Credit Terms, PO Approval, Multi-Invoice Supplier Payments
     await app.init();
 
     pgPool = new Pool({ connectionString: RUNTIME_DB_URL });
+
+    await app.get(PlatformPrismaService).user.updateMany({
+      where: { email: "superadmin@retail-erp.local" },
+      data: { lastTotpCounter: null },
+    });
 
     const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
     const platformLogin = await request(app.getHttpServer())
@@ -276,7 +282,7 @@ describe("Phase 6 — Credit Terms, PO Approval, Multi-Invoice Supplier Payments
     await request(app.getHttpServer())
       .put("/api/v1/users/me/pos-pin")
       .set("Authorization", `Bearer ${managerAToken}`)
-      .send({ currentPassword: "StaffPassword#2026!", pin: "3690" })
+      .send({ currentPassword: "StaffPassword#2026!", pin: "369025" })
       .expect(200);
 
     // Setup drawer + open cashier session so supplier CASH payment & POS checkout post cash movements
@@ -660,7 +666,7 @@ describe("Phase 6 — Credit Terms, PO Approval, Multi-Invoice Supplier Payments
           projectedTotalAr: "12000.00",
         },
         approverMembershipId: managerAMembershipId,
-        approverPin: "3690",
+        approverPin: "369025",
         reason: "Trusted electrical contractor short-term overrun",
       })
       .expect(201);

@@ -3,7 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const alertVariants = cva(
-  "relative w-full rounded-[var(--radius-control)] border border-transparent px-3 py-2.5 text-xs sm:text-[13px]",
+  "erp-type-body relative w-full rounded-[var(--radius-control)] border border-transparent px-3 py-2.5",
   {
     variants: {
       variant: {
@@ -27,12 +27,12 @@ export function Alert({ className, variant, ...props }: AlertProps) {
 }
 
 export function AlertTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
-  return <h3 className={cn("mb-0.5 font-semibold leading-snug", className)} {...props} />;
+  return <h3 className={cn("erp-type-body-strong mb-0.5 text-inherit", className)} {...props} />;
 }
 
 export function AlertDescription({
   className,
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <div className={cn("text-xs leading-relaxed sm:text-[13px]", className)} {...props} />;
+  return <div className={cn("erp-type-body text-inherit", className)} {...props} />;
 }

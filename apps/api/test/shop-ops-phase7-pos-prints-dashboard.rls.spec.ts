@@ -9,6 +9,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../src/app.module.js";
 import { configureApp } from "../src/app.setup.js";
+import { PlatformPrismaService } from "../src/common/infrastructure/database/platform-prisma.service.js";
 import { generateTotpCode } from "../src/common/infrastructure/security/totp-mfa.service.js";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
@@ -99,6 +100,11 @@ describe("Phase 7 — Product Lookup, Thermal Invoice Print Data, Print Logs, Ow
     await app.init();
 
     pgPool = new Pool({ connectionString: RUNTIME_DB_URL });
+
+    await app.get(PlatformPrismaService).user.updateMany({
+      where: { email: "superadmin@retail-erp.local" },
+      data: { lastTotpCounter: null },
+    });
 
     const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
     const platformLogin = await request(app.getHttpServer())
@@ -281,7 +287,7 @@ describe("Phase 7 — Product Lookup, Thermal Invoice Print Data, Print Logs, Ow
     await request(app.getHttpServer())
       .put("/api/v1/users/me/pos-pin")
       .set("Authorization", `Bearer ${managerToken}`)
-      .send({ currentPassword: "StaffPassword#2026!", pin: "4826" })
+      .send({ currentPassword: "StaffPassword#2026!", pin: "482619" })
       .expect(200);
 
     // Drawer + open cashier session for Cashier A
@@ -594,7 +600,7 @@ describe("Phase 7 — Product Lookup, Thermal Invoice Print Data, Print Logs, Ow
           documentId: splitInvoiceId,
         },
         approverMembershipId: managerAMembershipId,
-        approverPin: "4826",
+        approverPin: "482619",
         reason: "Customer requested duplicate receipt",
       })
       .expect(201);

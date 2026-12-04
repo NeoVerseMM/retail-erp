@@ -59,7 +59,7 @@ describe("PosAccessFacade", () => {
       });
 
       await expect(
-        facade.adminSetStaffPosPin(scopedCaller, "01930000-0000-7000-8000-000000000202", "4829"),
+        facade.adminSetStaffPosPin(scopedCaller, "01930000-0000-7000-8000-000000000202", "482910"),
       ).rejects.toMatchObject({ code: "BRANCH_SCOPE_RESTRICTED", statusCode: 403 });
 
       await expect(
@@ -106,7 +106,7 @@ describe("PosAccessFacade", () => {
       });
 
       await expect(
-        facade.adminSetStaffPosPin(caller, targetMembershipId, "4829"),
+        facade.adminSetStaffPosPin(caller, targetMembershipId, "482910"),
       ).rejects.toMatchObject({ code: "OWNER_PRIVILEGE_REQUIRED", statusCode: 403 });
 
       await expect(
@@ -164,11 +164,11 @@ describe("PosAccessFacade", () => {
       });
 
       await expect(
-        facade.adminSetStaffPosPin(caller, targetMembershipId, "4829"),
+        facade.adminSetStaffPosPin(caller, targetMembershipId, "482910"),
       ).rejects.toMatchObject({ code: "PRIVILEGE_ESCALATION_FORBIDDEN", statusCode: 403 });
 
       await expect(
-        facade.adminSetStaffPosPin(caller, targetMembershipId, "4829"),
+        facade.adminSetStaffPosPin(caller, targetMembershipId, "482910"),
       ).rejects.toMatchObject({ code: "PRIVILEGE_ESCALATION_FORBIDDEN", statusCode: 403 });
 
       expect(upsertCredential).not.toHaveBeenCalled();
@@ -219,7 +219,7 @@ describe("PosAccessFacade", () => {
         upsertCredential,
       });
 
-      const result = await facade.adminSetStaffPosPin(caller, targetMembershipId, "4829");
+      const result = await facade.adminSetStaffPosPin(caller, targetMembershipId, "482910");
       expect(result).toEqual({
         membershipId: targetMembershipId,
         pinSetAt: pinSetAt.toISOString(),
@@ -248,7 +248,7 @@ describe("PosAccessFacade", () => {
       await expect(
         lockedFacade.setMyPosPin(principal, {
           currentPassword: "CorrectPassword#2026!",
-          pin: "4829",
+          pin: "482910",
         }),
       ).rejects.toMatchObject({ code: "ACCOUNT_LOCKED", statusCode: 423 });
       expect(recordPlatformUserFailedAttempt).not.toHaveBeenCalled();
@@ -270,14 +270,14 @@ describe("PosAccessFacade", () => {
       await expect(
         facade.setMyPosPin(principal, {
           currentPassword: "WrongPassword#1!",
-          pin: "4829",
+          pin: "482910",
         }),
       ).rejects.toMatchObject({ code: "INVALID_PASSWORD", statusCode: 401 });
 
       await expect(
         facade.setMyPosPin(principal, {
           currentPassword: "WrongPassword#2!",
-          pin: "4829",
+          pin: "482910",
         }),
       ).rejects.toMatchObject({ code: "ACCOUNT_LOCKED", statusCode: 423 });
 
@@ -316,7 +316,7 @@ describe("PosAccessFacade", () => {
 
       const res = await facade.setMyPosPin(principal, {
         currentPassword: "CorrectPassword#2026!",
-        pin: "4829",
+        pin: "482910",
       });
 
       expect(resetPlatformUserFailedAttempts).toHaveBeenCalledWith(principal.actorId);
@@ -330,7 +330,7 @@ describe("PosAccessFacade", () => {
   describe("verifyPinForMembershipInCurrentTx & non-nested failure recording", () => {
     it("throws InvalidPosPinDomainError without calling recordPinFailedAttempt inside the active transaction", async () => {
       const hasher = new PasswordHasherService();
-      const pinHash = await hasher.hashSecret("4829");
+      const pinHash = await hasher.hashSecret("482910");
       const recordPinFailedAttempt = vi.fn().mockImplementation(async () => {
         txOrder.push("recordPinFailedAttempt");
       });
@@ -352,7 +352,7 @@ describe("PosAccessFacade", () => {
       });
 
       await expect(
-        facade.verifyPinForMembershipInCurrentTx("tenant-1", "mem-approver", "9999"),
+        facade.verifyPinForMembershipInCurrentTx("tenant-1", "mem-approver", "999911"),
       ).rejects.toBeInstanceOf(InvalidPosPinDomainError);
       expect(recordPinFailedAttempt).not.toHaveBeenCalled();
 
@@ -372,7 +372,7 @@ describe("PosAccessFacade", () => {
           branchId: "branch-1",
           binding: { cashierSessionId: "sess-1", amount: "10000" },
           approverMembershipId: "mem-approver",
-          approverPin: "9999",
+          approverPin: "999911",
           reason: "Safe drop",
         }),
       ).rejects.toMatchObject({ code: "INVALID_PIN", statusCode: 401 });

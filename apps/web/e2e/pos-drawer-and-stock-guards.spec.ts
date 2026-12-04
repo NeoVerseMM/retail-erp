@@ -50,67 +50,70 @@ test("POS Counter E2E guards: blocks 0-stock & stock overflow, alerts on closed 
     },
   });
   expect(createUserRes.ok(), `Create temp user failed: ${await createUserRes.text()}`).toBe(true);
-
-  const createDrawerRes = await apiRequest.post(`${apiBaseUrl}/api/v1/cash/drawers`, {
-    headers: ownerHeaders,
-    data: {
-      branchId,
-      code: drawerCode,
-      name: `POS Guard Drawer ${uniqueSuffix}`,
-      defaultOpeningFloat: "50000",
-    },
-  });
-  expect(createDrawerRes.ok(), `Create drawer failed: ${await createDrawerRes.text()}`).toBe(true);
-
-  const unitsRes = await apiRequest.get(`${apiBaseUrl}/api/v1/units`, { headers: ownerHeaders });
-  expect(unitsRes.ok()).toBe(true);
-  const units = (await unitsRes.json()) as Array<{ id: string; code: string }>;
-  const pcsUnitId = (units.find((u) => u.code === "PCS") ?? units[0])!.id;
-
-  const createZeroRes = await apiRequest.post(`${apiBaseUrl}/api/v1/products`, {
-    headers: ownerHeaders,
-    data: {
-      sku: zeroSku,
-      barcode: zeroBarcode,
-      name: `Zero Stock Switch ${uniqueSuffix}`,
-      baseUnitId: pcsUnitId,
-      defaultSellingPrice: "3500.00",
-      taxRate: "0.00",
-    },
-  });
-  expect(createZeroRes.ok(), `Create 0-stock product failed: ${await createZeroRes.text()}`).toBe(
-    true,
-  );
-
-  const createScarceRes = await apiRequest.post(`${apiBaseUrl}/api/v1/products`, {
-    headers: ownerHeaders,
-    data: {
-      sku: scarceSku,
-      name: `Scarce Breaker ${uniqueSuffix}`,
-      baseUnitId: pcsUnitId,
-      defaultSellingPrice: "4000.00",
-      taxRate: "0.00",
-    },
-  });
-  expect(
-    createScarceRes.ok(),
-    `Create scarce product failed: ${await createScarceRes.text()}`,
-  ).toBe(true);
-  const scarceProd = (await createScarceRes.json()) as { id: string };
-
-  const adjustRes = await apiRequest.post(`${apiBaseUrl}/api/v1/stock-adjustments`, {
-    headers: { ...ownerHeaders, "Idempotency-Key": randomUUID() },
-    data: {
-      branchId,
-      productId: scarceProd.id,
-      reasonCode: "OPENING",
-      quantityDelta: "2",
-      unitCost: "2500.0000",
-    },
-  });
-  expect(adjustRes.ok(), `Seed scarce stock failed: ${await adjustRes.text()}`).toBe(true);
+  const createdUser = (await createUserRes.json()) as { membershipId: string };
 
   try {
+    const createDrawerRes = await apiRequest.post(`${apiBaseUrl}/api/v1/cash/drawers`, {
+      headers: ownerHeaders,
+      data: {
+        branchId,
+        code: drawerCode,
+        name: `POS Guard Drawer ${uniqueSuffix}`,
+        defaultOpeningFloat: "50000",
+      },
+    });
+    expect(createDrawerRes.ok(), `Create drawer failed: ${await createDrawerRes.text()}`).toBe(
+      true,
+    );
+
+    const unitsRes = await apiRequest.get(`${apiBaseUrl}/api/v1/units`, { headers: ownerHeaders });
+    expect(unitsRes.ok()).toBe(true);
+    const units = (await unitsRes.json()) as Array<{ id: string; code: string }>;
+    const pcsUnitId = (units.find((u) => u.code === "PCS") ?? units[0])!.id;
+
+    const createZeroRes = await apiRequest.post(`${apiBaseUrl}/api/v1/products`, {
+      headers: ownerHeaders,
+      data: {
+        sku: zeroSku,
+        barcode: zeroBarcode,
+        name: `Zero Stock Switch ${uniqueSuffix}`,
+        baseUnitId: pcsUnitId,
+        defaultSellingPrice: "3500.00",
+        taxRate: "0.00",
+      },
+    });
+    expect(createZeroRes.ok(), `Create 0-stock product failed: ${await createZeroRes.text()}`).toBe(
+      true,
+    );
+
+    const createScarceRes = await apiRequest.post(`${apiBaseUrl}/api/v1/products`, {
+      headers: ownerHeaders,
+      data: {
+        sku: scarceSku,
+        name: `Scarce Breaker ${uniqueSuffix}`,
+        baseUnitId: pcsUnitId,
+        defaultSellingPrice: "4000.00",
+        taxRate: "0.00",
+      },
+    });
+    expect(
+      createScarceRes.ok(),
+      `Create scarce product failed: ${await createScarceRes.text()}`,
+    ).toBe(true);
+    const scarceProd = (await createScarceRes.json()) as { id: string };
+
+    const adjustRes = await apiRequest.post(`${apiBaseUrl}/api/v1/stock-adjustments`, {
+      headers: { ...ownerHeaders, "Idempotency-Key": randomUUID() },
+      data: {
+        branchId,
+        productId: scarceProd.id,
+        reasonCode: "OPENING",
+        quantityDelta: "2",
+        unitCost: "2500.0000",
+      },
+    });
+    expect(adjustRes.ok(), `Seed scarce stock failed: ${await adjustRes.text()}`).toBe(true);
+
     // 2. Sign in as the isolated temp manager (guaranteed NO open cash drawer session)
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/login");
@@ -263,5 +266,12 @@ test("POS Counter E2E guards: blocks 0-stock & stock overflow, alerts on closed 
         }
       }
     }
+
+    await apiRequest
+      .patch(`${apiBaseUrl}/api/v1/users/${createdUser.membershipId}`, {
+        headers: ownerHeaders,
+        data: { status: "SUSPENDED" },
+      })
+      .catch(() => undefined);
   }
 });

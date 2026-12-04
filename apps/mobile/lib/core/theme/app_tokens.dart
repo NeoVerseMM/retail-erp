@@ -38,6 +38,28 @@ abstract final class AppRadius {
   static const OutlinedBorder pillShape = StadiumBorder();
 }
 
+enum AppBreakpointTier { compact, sm, md, lg, wide }
+
+abstract final class AppBreakpoints {
+  static const double sm = GeneratedDesignTokens.breakpointSm;
+  static const double md = GeneratedDesignTokens.breakpointMd;
+  static const double lg = GeneratedDesignTokens.breakpointLg;
+  static const double xl = GeneratedDesignTokens.breakpointXl;
+  static const double wide = GeneratedDesignTokens.breakpointWide;
+
+  static AppBreakpointTier tierForWidth(double width) {
+    if (width >= wide) return AppBreakpointTier.wide;
+    if (width >= lg) return AppBreakpointTier.lg;
+    if (width >= md) return AppBreakpointTier.md;
+    if (width >= sm) return AppBreakpointTier.sm;
+    return AppBreakpointTier.compact;
+  }
+
+  static bool isCompact(double width) => width < sm;
+  static bool isTabletOrWider(double width) => width >= md;
+  static bool isDesktopOrWider(double width) => width >= lg;
+}
+
 abstract final class AppTouchTarget {
   static const double minSize = GeneratedDesignTokens.touchTargetMinSize;
 }
@@ -535,84 +557,218 @@ class AppMaterialTokens extends ThemeExtension<AppMaterialTokens> {
 }
 
 abstract final class AppTypography {
+  static const String latinFontFamily = GeneratedDesignTokens.latinFontFamily;
   static const List<FontFeature> tabularFeatures = <FontFeature>[FontFeature.tabularFigures()];
   static const List<String> myanmarFontFallback = <String>[
-    'Pyidaungsu',
+    GeneratedDesignTokens.myanmarFontFamily,
     'Noto Sans Myanmar',
+    'Pyidaungsu',
     'Myanmar Sangam MN',
   ];
   static const double myanmarLineHeight = GeneratedDesignTokens.myanmarLineHeight;
 
-  /// Enforces relaxed Myanmar line height (`>= 1.55`) and Myanmar Unicode font fallback
+  /// Enforces relaxed Myanmar line height (`>= 1.6`) and Myanmar Unicode font fallback
   /// so stacked Burmese consonants and diacritics never clip vertically.
   static TextStyle withMyanmarSafety(TextStyle style, {bool forceLineHeight = true}) {
-    final currentHeight = style.height;
-    final safeHeight =
+    final double? currentHeight = style.height;
+    final double? safeHeight =
         forceLineHeight && (currentHeight == null || currentHeight < myanmarLineHeight)
         ? myanmarLineHeight
         : currentHeight;
-    return style.copyWith(height: safeHeight, fontFamilyFallback: myanmarFontFallback);
+    return style.copyWith(
+      fontFamily: style.fontFamily ?? latinFontFamily,
+      height: safeHeight,
+      fontFamilyFallback: myanmarFontFallback,
+    );
   }
 
-  static TextStyle displayHero(Color color, {bool myanmar = false}) => TextStyle(
-    fontSize: 24,
-    height: myanmar ? myanmarLineHeight : 30 / 24,
-    fontWeight: FontWeight.w700,
-    letterSpacing: -0.5,
+  static TextStyle _role({
+    required Color color,
+    required double fontSize,
+    required double lineHeight,
+    required double roleMyLineHeight,
+    required FontWeight fontWeight,
+    required double letterSpacing,
+    required bool tabular,
+    required bool myanmar,
+  }) {
+    final double safeMyHeight = roleMyLineHeight >= myanmarLineHeight
+        ? roleMyLineHeight
+        : myanmarLineHeight;
+    return TextStyle(
+      fontFamily: latinFontFamily,
+      fontFamilyFallback: myanmarFontFallback,
+      fontSize: fontSize,
+      height: myanmar ? safeMyHeight : lineHeight / fontSize,
+      fontWeight: fontWeight,
+      letterSpacing: letterSpacing,
+      color: color,
+      fontFeatures: tabular ? tabularFeatures : null,
+    );
+  }
+
+  static TextStyle displayHero(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontFeatures: tabularFeatures,
-    fontFamilyFallback: myanmarFontFallback,
+    fontSize: GeneratedDesignTokens.typeDisplayHeroSize,
+    lineHeight: GeneratedDesignTokens.typeDisplayHeroLineHeight,
+    roleMyLineHeight: GeneratedDesignTokens.typeDisplayHeroMyLineHeight,
+    fontWeight: GeneratedDesignTokens.typeDisplayHeroWeight,
+    letterSpacing: GeneratedDesignTokens.typeDisplayHeroTracking,
+    tabular: GeneratedDesignTokens.typeDisplayHeroTabular,
+    myanmar: myanmar,
   );
 
-  static TextStyle pageTitle(Color color, {bool myanmar = false}) => TextStyle(
-    fontSize: 18,
-    height: myanmar ? myanmarLineHeight : 23 / 18,
-    fontWeight: FontWeight.w700,
-    letterSpacing: -0.25,
+  static TextStyle pageTitle(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontFamilyFallback: myanmarFontFallback,
+    fontSize: GeneratedDesignTokens.typePageTitleSize,
+    lineHeight: GeneratedDesignTokens.typePageTitleLineHeight,
+    roleMyLineHeight: GeneratedDesignTokens.typePageTitleMyLineHeight,
+    fontWeight: GeneratedDesignTokens.typePageTitleWeight,
+    letterSpacing: GeneratedDesignTokens.typePageTitleTracking,
+    tabular: GeneratedDesignTokens.typePageTitleTabular,
+    myanmar: myanmar,
   );
 
-  static TextStyle sectionTitle(Color color, {bool myanmar = false}) => TextStyle(
-    fontSize: 15,
-    height: myanmar ? myanmarLineHeight : 20 / 15,
-    fontWeight: FontWeight.w600,
-    letterSpacing: -0.1,
+  static TextStyle sectionTitle(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontFamilyFallback: myanmarFontFallback,
+    fontSize: GeneratedDesignTokens.typeSectionTitleSize,
+    lineHeight: GeneratedDesignTokens.typeSectionTitleLineHeight,
+    roleMyLineHeight: GeneratedDesignTokens.typeSectionTitleMyLineHeight,
+    fontWeight: GeneratedDesignTokens.typeSectionTitleWeight,
+    letterSpacing: GeneratedDesignTokens.typeSectionTitleTracking,
+    tabular: GeneratedDesignTokens.typeSectionTitleTabular,
+    myanmar: myanmar,
   );
 
-  static TextStyle bodyStrong(Color color, {bool myanmar = false}) => TextStyle(
-    fontSize: 13.5,
-    height: myanmar ? myanmarLineHeight : 18 / 13.5,
-    fontWeight: FontWeight.w600,
+  static TextStyle subsectionTitle(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontFamilyFallback: myanmarFontFallback,
+    fontSize: GeneratedDesignTokens.typeSubsectionTitleSize,
+    lineHeight: GeneratedDesignTokens.typeSubsectionTitleLineHeight,
+    roleMyLineHeight: GeneratedDesignTokens.typeSubsectionTitleMyLineHeight,
+    fontWeight: GeneratedDesignTokens.typeSubsectionTitleWeight,
+    letterSpacing: GeneratedDesignTokens.typeSubsectionTitleTracking,
+    tabular: GeneratedDesignTokens.typeSubsectionTitleTabular,
+    myanmar: myanmar,
   );
 
-  static TextStyle body(Color color, {bool myanmar = false}) => TextStyle(
-    fontSize: 13.5,
-    height: myanmar ? myanmarLineHeight : 18 / 13.5,
-    fontWeight: FontWeight.w400,
+  static TextStyle bodyLarge(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontFamilyFallback: myanmarFontFallback,
+    fontSize: GeneratedDesignTokens.typeBodyLargeSize,
+    lineHeight: GeneratedDesignTokens.typeBodyLargeLineHeight,
+    roleMyLineHeight: GeneratedDesignTokens.typeBodyLargeMyLineHeight,
+    fontWeight: GeneratedDesignTokens.typeBodyLargeWeight,
+    letterSpacing: GeneratedDesignTokens.typeBodyLargeTracking,
+    tabular: GeneratedDesignTokens.typeBodyLargeTabular,
+    myanmar: myanmar,
   );
 
-  static TextStyle label(Color color, {bool myanmar = false}) => TextStyle(
-    fontSize: 11.5,
-    height: myanmar ? myanmarLineHeight : 15 / 11.5,
-    fontWeight: FontWeight.w600,
-    letterSpacing: 0.15,
+  static TextStyle body(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontFamilyFallback: myanmarFontFallback,
+    fontSize: GeneratedDesignTokens.typeBodySize,
+    lineHeight: GeneratedDesignTokens.typeBodyLineHeight,
+    roleMyLineHeight: GeneratedDesignTokens.typeBodyMyLineHeight,
+    fontWeight: GeneratedDesignTokens.typeBodyWeight,
+    letterSpacing: GeneratedDesignTokens.typeBodyTracking,
+    tabular: GeneratedDesignTokens.typeBodyTabular,
+    myanmar: myanmar,
   );
 
-  static TextStyle caption(Color color, {bool myanmar = false}) => TextStyle(
-    fontSize: 11.5,
-    height: myanmar ? myanmarLineHeight : 15 / 11.5,
-    fontWeight: FontWeight.w400,
-    letterSpacing: 0.05,
+  static TextStyle bodyStrong(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontFamilyFallback: myanmarFontFallback,
+    fontSize: GeneratedDesignTokens.typeBodyStrongSize,
+    lineHeight: GeneratedDesignTokens.typeBodyStrongLineHeight,
+    roleMyLineHeight: GeneratedDesignTokens.typeBodyStrongMyLineHeight,
+    fontWeight: GeneratedDesignTokens.typeBodyStrongWeight,
+    letterSpacing: GeneratedDesignTokens.typeBodyStrongTracking,
+    tabular: GeneratedDesignTokens.typeBodyStrongTabular,
+    myanmar: myanmar,
+  );
+
+  static TextStyle label(Color color, {bool myanmar = false}) => _role(
+    color: color,
+    fontSize: GeneratedDesignTokens.typeLabelSize,
+    lineHeight: GeneratedDesignTokens.typeLabelLineHeight,
+    roleMyLineHeight: GeneratedDesignTokens.typeLabelMyLineHeight,
+    fontWeight: GeneratedDesignTokens.typeLabelWeight,
+    letterSpacing: GeneratedDesignTokens.typeLabelTracking,
+    tabular: GeneratedDesignTokens.typeLabelTabular,
+    myanmar: myanmar,
+  );
+
+  static TextStyle caption(Color color, {bool myanmar = false}) => _role(
+    color: color,
+    fontSize: GeneratedDesignTokens.typeCaptionSize,
+    lineHeight: GeneratedDesignTokens.typeCaptionLineHeight,
+    roleMyLineHeight: GeneratedDesignTokens.typeCaptionMyLineHeight,
+    fontWeight: GeneratedDesignTokens.typeCaptionWeight,
+    letterSpacing: GeneratedDesignTokens.typeCaptionTracking,
+    tabular: GeneratedDesignTokens.typeCaptionTabular,
+    myanmar: myanmar,
+  );
+
+  static TextStyle helperText(Color color, {bool myanmar = false}) => _role(
+    color: color,
+    fontSize: GeneratedDesignTokens.typeHelperTextSize,
+    lineHeight: GeneratedDesignTokens.typeHelperTextLineHeight,
+    roleMyLineHeight: GeneratedDesignTokens.typeHelperTextMyLineHeight,
+    fontWeight: GeneratedDesignTokens.typeHelperTextWeight,
+    letterSpacing: GeneratedDesignTokens.typeHelperTextTracking,
+    tabular: GeneratedDesignTokens.typeHelperTextTabular,
+    myanmar: myanmar,
+  );
+
+  static TextStyle financialAmount(Color color, {bool myanmar = false}) => _role(
+    color: color,
+    fontSize: GeneratedDesignTokens.typeFinancialAmountSize,
+    lineHeight: GeneratedDesignTokens.typeFinancialAmountLineHeight,
+    roleMyLineHeight: GeneratedDesignTokens.typeFinancialAmountMyLineHeight,
+    fontWeight: GeneratedDesignTokens.typeFinancialAmountWeight,
+    letterSpacing: GeneratedDesignTokens.typeFinancialAmountTracking,
+    tabular: GeneratedDesignTokens.typeFinancialAmountTabular,
+    myanmar: myanmar,
+  );
+
+  static TextStyle tableHeader(Color color, {bool myanmar = false}) => _role(
+    color: color,
+    fontSize: GeneratedDesignTokens.typeTableHeaderSize,
+    lineHeight: GeneratedDesignTokens.typeTableHeaderLineHeight,
+    roleMyLineHeight: GeneratedDesignTokens.typeTableHeaderMyLineHeight,
+    fontWeight: GeneratedDesignTokens.typeTableHeaderWeight,
+    letterSpacing: GeneratedDesignTokens.typeTableHeaderTracking,
+    tabular: GeneratedDesignTokens.typeTableHeaderTabular,
+    myanmar: myanmar,
+  );
+
+  static TextStyle tableCell(Color color, {bool myanmar = false}) => _role(
+    color: color,
+    fontSize: GeneratedDesignTokens.typeTableCellSize,
+    lineHeight: GeneratedDesignTokens.typeTableCellLineHeight,
+    roleMyLineHeight: GeneratedDesignTokens.typeTableCellMyLineHeight,
+    fontWeight: GeneratedDesignTokens.typeTableCellWeight,
+    letterSpacing: GeneratedDesignTokens.typeTableCellTracking,
+    tabular: GeneratedDesignTokens.typeTableCellTabular,
+    myanmar: myanmar,
+  );
+
+  static TextStyle navigationLabel(Color color, {bool myanmar = false}) => _role(
+    color: color,
+    fontSize: GeneratedDesignTokens.typeNavigationLabelSize,
+    lineHeight: GeneratedDesignTokens.typeNavigationLabelLineHeight,
+    roleMyLineHeight: GeneratedDesignTokens.typeNavigationLabelMyLineHeight,
+    fontWeight: GeneratedDesignTokens.typeNavigationLabelWeight,
+    letterSpacing: GeneratedDesignTokens.typeNavigationLabelTracking,
+    tabular: GeneratedDesignTokens.typeNavigationLabelTabular,
+    myanmar: myanmar,
+  );
+
+  static TextStyle buttonLabel(Color color, {bool myanmar = false}) => _role(
+    color: color,
+    fontSize: GeneratedDesignTokens.typeButtonLabelSize,
+    lineHeight: GeneratedDesignTokens.typeButtonLabelLineHeight,
+    roleMyLineHeight: GeneratedDesignTokens.typeButtonLabelMyLineHeight,
+    fontWeight: GeneratedDesignTokens.typeButtonLabelWeight,
+    letterSpacing: GeneratedDesignTokens.typeButtonLabelTracking,
+    tabular: GeneratedDesignTokens.typeButtonLabelTabular,
+    myanmar: myanmar,
   );
 }

@@ -396,14 +396,25 @@ function UsersPageContent() {
   }, [roles, roleSearch]);
 
   if (!canReadUsers && !canReadRoles) {
-    return <PermissionDeniedAlert permission="users.read" />;
+    return (
+      <div className="space-y-2.5">
+        <PageHeader
+          compact
+          headerBreakpoint="none"
+          eyebrow={t("domains.admin")}
+          title={t("pages.users.title")}
+          subtitle={t("pages.users.subtitle")}
+        />
+        <PermissionDeniedAlert permission="users.read" />
+      </div>
+    );
   }
 
   return (
     <div className="space-y-2.5">
       <PageHeader
         compact
-        headerBreakpoint="xl"
+        headerBreakpoint="none"
         eyebrow={t("domains.admin")}
         title={t("pages.users.title")}
         subtitle={t("pages.users.subtitle")}
@@ -543,7 +554,7 @@ function UsersPageContent() {
             <div
               role="tablist"
               aria-label={t("staffPermissions.tablistLabel")}
-              className="erp-tablist"
+              className="erp-tablist erp-tablist--wrap max-w-full min-w-0 gap-y-1.5"
             >
               <button
                 ref={staffTabRef}
@@ -582,7 +593,7 @@ function UsersPageContent() {
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <div className="erp-type-subsection-title flex items-center gap-2">
               {canReadUsers ? (
                 <>
                   <Users className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
@@ -597,22 +608,23 @@ function UsersPageContent() {
             </div>
           )}
 
-          {activeTab === "staff" ? (
+          {canReadUsers ? (
             <h2
               id="staff-table-heading"
-              className="hidden text-xs font-medium text-[var(--text-muted)] md:block"
+              className={`erp-type-caption font-medium ${activeTab === "staff" ? "hidden md:block" : "hidden"}`}
             >
               {t("users.staffDirectoryHeading")}
             </h2>
-          ) : (
+          ) : null}
+          {canReadRoles ? (
             <h2
               id="roles-table-heading"
-              className="hidden text-xs font-medium text-[var(--text-muted)] md:block"
+              className={`erp-type-caption font-medium ${activeTab === "roles" ? "hidden md:block" : "hidden"}`}
             >
               {t("staffPermissions.rolesDirectoryTitle")} ·{" "}
               {t("staffPermissions.rolesDirectoryDesc")}
             </h2>
-          )}
+          ) : null}
         </div>
 
         <CardContent className="p-0">
@@ -624,7 +636,7 @@ function UsersPageContent() {
               tabIndex={activeTab === "staff" && members.length === 0 ? 0 : undefined}
             >
               {pendingInvites.length > 0 ? (
-                <div className="border-b border-[var(--border-subtle)] bg-[var(--status-warning-bg)]/45 px-4 py-2 text-xs text-[var(--text-secondary)]">
+                <div className="erp-type-helper-text border-b border-[var(--border-subtle)] bg-[var(--status-warning-bg)]/45 px-4 py-2 text-[var(--text-secondary)]">
                   <span className="font-semibold text-[var(--status-warning-fg)]">
                     {t("users.pendingInvitesBanner", { count: pendingInvites.length })}
                   </span>{" "}
@@ -753,29 +765,32 @@ function UsersPageContent() {
                                 : undefined
                             }
                           >
-                            <td data-label={t("table.email")} className="font-mono text-xs">
+                            <td
+                              data-label={t("table.email")}
+                              className="erp-type-table-cell font-mono"
+                            >
                               {member.email}
                             </td>
                             <td
                               data-label={t("table.name")}
                               data-stack-primary
-                              className="min-w-[140px] font-medium"
+                              className="erp-type-body-strong min-w-[140px]"
                             >
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span>{member.fullName}</span>
                                 {member.isOwner ? (
-                                  <span className="rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+                                  <span className="erp-type-label rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5">
                                     {t("users.ownerTag")}
                                   </span>
                                 ) : null}
                               </div>
                             </td>
-                            <td data-label={t("table.role")} className="text-xs">
+                            <td data-label={t("table.role")} className="erp-type-table-cell">
                               <div className="flex flex-wrap gap-1">
                                 {member.roleAssignments.map((r, idx) => (
                                   <span
                                     key={`${r.roleId}-${r.branchId ?? "all"}-${idx}`}
-                                    className="rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)]"
+                                    className="erp-type-caption rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 text-[var(--text-secondary)]"
                                   >
                                     {r.branchCode ? `${r.roleName} @ ${r.branchCode}` : r.roleName}
                                   </span>
@@ -785,7 +800,7 @@ function UsersPageContent() {
                             {canReadRoles ? (
                               <td
                                 data-label={t("staffPermissions.accessSummaryHeader")}
-                                className="text-xs text-[var(--text-secondary)] tabular-nums"
+                                className="erp-type-table-cell text-[var(--text-secondary)]"
                               >
                                 {accessSummary
                                   ? `${accessSummary.permissionCodes.length} ${t("staffPermissions.permissionCountSuffix")} · ${t("staffPermissions.maxDiscountPrefix")} ${accessSummary.maxDiscountPercent}%`
@@ -867,7 +882,7 @@ function UsersPageContent() {
               ) : (
                 <ResponsiveTableWrapper
                   headingId="roles-table-heading"
-                  mode="scroll"
+                  mode="stack"
                   flush
                   stickyHeader
                 >
@@ -918,24 +933,27 @@ function UsersPageContent() {
                               }
                             }}
                           >
-                            <td data-label={t("table.role")}>
-                              <div className="flex flex-wrap items-center gap-1.5 font-medium text-[var(--text-primary)]">
+                            <td data-label={t("table.role")} data-stack-primary>
+                              <div className="erp-type-body-strong flex flex-wrap items-center gap-1.5">
                                 <span>{role.name}</span>
                                 {ownerRole ? (
-                                  <span className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-muted)]">
+                                  <span className="erp-type-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 text-[var(--text-muted)]">
                                     <Lock className="size-2.5 shrink-0" aria-hidden="true" />
                                     {t("staffPermissions.protectedLabel")}
                                   </span>
                                 ) : null}
                               </div>
                               {role.description ? (
-                                <p className="erp-cell-clamp text-xs text-[var(--text-muted)]">
+                                <p className="erp-cell-clamp erp-type-caption">
                                   {role.description}
                                 </p>
                               ) : null}
                             </td>
-                            <td data-label={t("table.type")} className="text-xs whitespace-nowrap">
-                              <span className="inline-flex items-center whitespace-nowrap rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                            <td
+                              data-label={t("table.type")}
+                              className="erp-type-table-cell whitespace-nowrap"
+                            >
+                              <span className="erp-type-label inline-flex items-center whitespace-nowrap rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5">
                                 {role.isSystem
                                   ? t("staffPermissions.systemRoleBadge")
                                   : t("staffPermissions.customRoleBadge")}
@@ -944,14 +962,14 @@ function UsersPageContent() {
                             {canReadUsers ? (
                               <td
                                 data-label={t("staffPermissions.assignedStaffHeader")}
-                                className="text-xs font-medium tabular-nums"
+                                className="erp-type-table-cell font-medium"
                               >
                                 {assignedCount}
                               </td>
                             ) : null}
                             <td
                               data-label={t("staffPermissions.maxDiscountHeader")}
-                              className="whitespace-nowrap"
+                              className="erp-type-table-cell whitespace-nowrap"
                             >
                               <div className="flex items-center gap-2 font-medium tabular-nums">
                                 <span className="whitespace-nowrap">
@@ -970,7 +988,7 @@ function UsersPageContent() {
                             </td>
                             <td data-label={t("table.permissions")}>
                               <div className="space-y-1">
-                                <span className="text-xs font-semibold text-[var(--text-secondary)] tabular-nums">
+                                <span className="erp-type-label tabular-nums">
                                   {role.permissionCodes.length}
                                   {permissionsCatalog.length > 0
                                     ? ` / ${permissionsCatalog.length}`
@@ -981,13 +999,13 @@ function UsersPageContent() {
                                   {previewCodes.map((code) => (
                                     <span
                                       key={code}
-                                      className="rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
+                                      className="erp-type-caption rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[var(--text-secondary)]"
                                     >
                                       {code}
                                     </span>
                                   ))}
                                   {remainingCount > 0 ? (
-                                    <span className="rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                                    <span className="erp-type-label rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5">
                                       {t("users.morePermissionsBadge", {
                                         count: remainingCount,
                                       })}

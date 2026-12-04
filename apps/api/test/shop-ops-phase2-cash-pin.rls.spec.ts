@@ -48,6 +48,7 @@ function extractCookieValue(setCookieHeader: unknown, name: string): string {
 describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approvals & RLS", () => {
   let app: INestApplication;
   let pgPool: Pool;
+  let platformPool: Pool;
   const runSuffix = `p2a-${Date.now().toString(36)}-${Math.floor(Math.random() * 1000)}`;
 
   let platformToken = "";
@@ -99,6 +100,11 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
     await app.init();
 
     pgPool = new Pool({ connectionString: RUNTIME_DB_URL });
+    platformPool = new Pool({ connectionString: PLATFORM_RUNTIME_DB_URL });
+
+    await platformPool.query(
+      "UPDATE platform.users SET last_totp_counter = NULL WHERE email = 'superadmin@retail-erp.local'",
+    );
 
     const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
     const platformLogin = await request(app.getHttpServer())
@@ -359,6 +365,12 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
   });
 
   afterAll(async () => {
+    await platformPool
+      ?.query(
+        "UPDATE platform.users SET last_totp_counter = NULL WHERE email = 'superadmin@retail-erp.local'",
+      )
+      .catch(() => undefined);
+    await platformPool?.end();
     await pgPool.end();
     await app.close();
   });
@@ -439,51 +451,65 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
     const revokeTerminalId = regRevokeRes.body.terminal.id as string;
     const revokeDeviceToken = regRevokeRes.body.deviceToken as string;
 
-    // Weak / sequential PINs rejected (1234, 1111)
+    // 4-digit, weak, and sequential PINs rejected (4829, 123456, 111111)
     await request(app.getHttpServer())
       .put("/api/v1/users/me/pos-pin")
       .set("Authorization", `Bearer ${cashierAToken}`)
-      .send({ currentPassword: "StaffPassword#2026!", pin: "1234" })
+      .send({ currentPassword: "StaffPassword#2026!", pin: "4829" })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .put("/api/v1/users/me/pos-pin")
+      .set("Authorization", `Bearer ${cashierAToken}`)
+      .send({ currentPassword: "StaffPassword#2026!", pin: "123456" })
       .expect(422);
 
     await request(app.getHttpServer())
       .put(`/api/v1/users/${lockoutCashierMembershipId}/pos-pin`)
       .set("Authorization", `Bearer ${ownerAToken}`)
-      .send({ pin: "1111" })
+      .send({ pin: "111111" })
       .expect(422);
 
-    // Valid PINs set: self-service + admin reset
+    // Valid 6-digit PINs set: self-service + admin reset
     await request(app.getHttpServer())
       .put("/api/v1/users/me/pos-pin")
       .set("Authorization", `Bearer ${ownerAToken}`)
-      .send({ currentPassword: "TenantPassword#2026!", pin: "2580" })
+      .send({ currentPassword: "TenantPassword#2026!", pin: "258014" })
       .expect(200);
 
     await request(app.getHttpServer())
       .put("/api/v1/users/me/pos-pin")
       .set("Authorization", `Bearer ${managerAToken}`)
-      .send({ currentPassword: "StaffPassword#2026!", pin: "3690" })
+      .send({ currentPassword: "StaffPassword#2026!", pin: "369025" })
       .expect(200);
 
     await request(app.getHttpServer())
       .put("/api/v1/users/me/pos-pin")
       .set("Authorization", `Bearer ${cashierAToken}`)
-      .send({ currentPassword: "StaffPassword#2026!", pin: "4829" })
+      .send({ currentPassword: "StaffPassword#2026!", pin: "482910" })
       .expect(200);
 
     await request(app.getHttpServer())
       .put(`/api/v1/users/${cashierB2MembershipId}/pos-pin`)
       .set("Authorization", `Bearer ${ownerAToken}`)
-      .send({ pin: "5917" })
+      .send({ pin: "591738" })
       .expect(200);
 
     await request(app.getHttpServer())
       .put(`/api/v1/users/${lockoutCashierMembershipId}/pos-pin`)
       .set("Authorization", `Bearer ${ownerAToken}`)
-      .send({ pin: "7391" })
+      .send({ pin: "739104" })
       .expect(200);
 
-    // Pin roster requires valid deviceToken
+    // Pin roster requires valid deviceToken (in body or HttpOnly cookie)
+    await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/pin-roster")
+      .send({
+        domainCode: tenantADomainCode,
+        terminalId: terminal1Id,
+      })
+      .expect(401);
+
     await request(app.getHttpServer())
       .post("/api/v1/auth/staff/pin-roster")
       .send({
@@ -503,27 +529,42 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
       .expect(200);
     expect(rosterRes.body.length).toBeGreaterThanOrEqual(5);
 
+    const posDtCookie =
+      extractCookieValue(rosterRes.headers["set-cookie"], "pos_dt") ||
+      extractCookieValue(rosterRes.headers["set-cookie"], "__Host-pos_dt");
+    expect(posDtCookie).toBe(terminal1DeviceToken);
+
+    // Subsequent pin-roster & pin-login succeed using only the HttpOnly pos_dt cookie
+    await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/pin-roster")
+      .set("Cookie", [`pos_dt=${posDtCookie}`])
+      .send({
+        domainCode: tenantADomainCode,
+        terminalId: terminal1Id,
+      })
+      .expect(200);
+
     // 5 failed attempts lock out on 6th try (423)
     for (let i = 0; i < 5; i += 1) {
       await request(app.getHttpServer())
         .post("/api/v1/auth/staff/pin-login")
+        .set("Cookie", [`pos_dt=${posDtCookie}`])
         .send({
           domainCode: tenantADomainCode,
           terminalId: terminal1Id,
-          deviceToken: terminal1DeviceToken,
           membershipId: lockoutCashierMembershipId,
-          pin: "9999",
+          pin: "999911",
         })
         .expect(401);
     }
     const lockRes = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/pin-login")
+      .set("Cookie", [`pos_dt=${posDtCookie}`])
       .send({
         domainCode: tenantADomainCode,
         terminalId: terminal1Id,
-        deviceToken: terminal1DeviceToken,
         membershipId: lockoutCashierMembershipId,
-        pin: "7391",
+        pin: "739104",
       })
       .expect(423);
     expect(lockRes.body.code).toBe("ACCOUNT_LOCKED");
@@ -532,7 +573,7 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
     await request(app.getHttpServer())
       .put(`/api/v1/users/${lockoutCashierMembershipId}/pos-pin`)
       .set("Authorization", `Bearer ${ownerAToken}`)
-      .send({ pin: "7392" })
+      .send({ pin: "739205" })
       .expect(200);
 
     await request(app.getHttpServer())
@@ -542,9 +583,15 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
         terminalId: terminal1Id,
         deviceToken: terminal1DeviceToken,
         membershipId: lockoutCashierMembershipId,
-        pin: "7392",
+        pin: "739205",
       })
       .expect(200);
+
+    // terminal-unbind clears pos_dt cookie
+    const unbindRes = await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/terminal-unbind")
+      .expect(200);
+    expect(unbindRes.body.success).toBe(true);
 
     // Owner logs in via PIN -> POS_PIN session intersection strips Owner-only backoffice permissions!
     const ownerPinRes = await request(app.getHttpServer())
@@ -554,7 +601,7 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
         terminalId: terminal1Id,
         deviceToken: terminal1DeviceToken,
         membershipId: ownerAMembershipId,
-        pin: "2580",
+        pin: "258014",
       })
       .expect(200);
     ownerPinToken = ownerPinRes.body.accessToken as string;
@@ -578,7 +625,7 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
         terminalId: terminal1Id,
         deviceToken: terminal1DeviceToken,
         membershipId: cashierAMembershipId,
-        pin: "4829",
+        pin: "482910",
       })
       .expect(200);
     cashier1PinToken = cash1PinRes.body.accessToken as string;
@@ -608,7 +655,7 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
         terminalId: revokeTerminalId,
         deviceToken: revokeDeviceToken,
         membershipId: cashierAMembershipId,
-        pin: "4829",
+        pin: "482910",
       })
       .expect(200);
     const tempPinToken = tempPinRes.body.accessToken as string;
@@ -912,7 +959,7 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
         branchId: branchA1Id,
         binding: { cashierSessionId: session1Id, amount: "15000" },
         approverMembershipId: managerAMembershipId,
-        approverPin: "3690",
+        approverPin: "369025",
         reason: "Mid-day cash drop to safe",
       })
       .expect(201);
@@ -965,7 +1012,7 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
         branchId: branchA1Id,
         binding: { paymentId: collectionPayId },
         approverMembershipId: managerAMembershipId,
-        approverPin: "3690",
+        approverPin: "369025",
         reason: "Mistyped receipt reversal",
       })
       .expect(201);
@@ -990,7 +1037,7 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
         branchId: branchA1Id,
         binding: { invoiceId: returnTargetInvoiceId, itemsHash },
         approverMembershipId: managerAMembershipId,
-        approverPin: "3690",
+        approverPin: "369025",
         reason: "Cash return requires open drawer",
       })
       .expect(201);
@@ -1019,7 +1066,7 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
         branchId: branchA1Id,
         binding: { invoiceId: returnTargetInvoiceId, itemsHash },
         approverMembershipId: managerAMembershipId,
-        approverPin: "3690",
+        approverPin: "369025",
         reason: "Customer returned 1 switch",
       })
       .expect(201);
@@ -1061,7 +1108,7 @@ describe("Phase 2A — Cashier Sessions, Cash Float, POS PIN Terminals, Approval
         branchId: branchA1Id,
         binding: { invoiceId: unpaidInvId },
         approverMembershipId: managerAMembershipId,
-        approverPin: "3690",
+        approverPin: "369025",
         reason: "Wrong customer on unpaid invoice",
       })
       .expect(201);

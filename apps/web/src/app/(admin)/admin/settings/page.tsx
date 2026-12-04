@@ -580,16 +580,14 @@ export default function AdminSettingsPage() {
           <Card>
             <CardHeader className="pb-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-[var(--text-primary)]">
-                  {t("nav.settings")}
-                </p>
+                <p className="erp-type-subsection-title">{t("nav.settings")}</p>
                 {activeTenant ? (
-                  <span className="rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+                  <span className="erp-type-label rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5">
                     {localizeStatus(activeTenant.workspaceMode)}
                   </span>
                 ) : null}
               </div>
-              <CardDescription className="truncate text-xs">
+              <CardDescription className="truncate">
                 {activeTenant?.name ?? t("settings.workspaceFallback")}
               </CardDescription>
             </CardHeader>
@@ -602,7 +600,7 @@ export default function AdminSettingsPage() {
                       key={item.href}
                       href={item.href}
                       data-erp-control="true"
-                      className="flex min-h-[38px] items-center gap-2 rounded-[var(--radius-pill)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                      className="erp-type-navigation-label flex min-h-[38px] items-center gap-2 rounded-[var(--radius-pill)] px-3 py-1.5 transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                     >
                       <Icon
                         className="size-3.5 shrink-0 text-[var(--text-muted)]"
@@ -629,7 +627,7 @@ export default function AdminSettingsPage() {
             </CardHeader>
             <CardContent className="space-y-3.5">
               {!canWriteSettings ? (
-                <p className="erp-surface-subtle rounded-[var(--radius-md)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+                <p className="erp-surface-subtle erp-type-helper-text rounded-[var(--radius-md)] px-3 py-2 text-[var(--text-secondary)]">
                   {t("shopProfile.readOnlyHint")}
                 </p>
               ) : null}
@@ -647,7 +645,7 @@ export default function AdminSettingsPage() {
                     className="space-y-4 xl:col-span-7"
                   >
                     <fieldset className="space-y-2.5">
-                      <legend className="text-xs font-semibold text-[var(--text-muted)]">
+                      <legend className="erp-type-label text-[var(--text-muted)]">
                         {t("shopProfile.identityGroupTitle")}
                       </legend>
 
@@ -681,6 +679,7 @@ export default function AdminSettingsPage() {
                                 data-testid="upload-shop-logo-button"
                                 disabled={!canWriteSettings || isProcessingLogo}
                                 onClick={() => logoFileInputRef.current?.click()}
+                                className="min-h-[max(1.75rem,var(--target-size))]"
                               >
                                 <ImagePlus className="size-3.5" aria-hidden="true" />
                                 <span>
@@ -700,22 +699,21 @@ export default function AdminSettingsPage() {
                                     setLogoError(null);
                                     setShopDraft((prev) => ({ ...prev, logoUrl: "" }));
                                   }}
+                                  className="min-h-[max(1.75rem,var(--target-size))]"
                                 >
                                   <Trash2 className="size-3.5" aria-hidden="true" />
                                   <span>{t("shopProfile.removeLogoButton")}</span>
                                 </Button>
                               ) : null}
                             </div>
-                            <p className="text-[11px] text-[var(--text-muted)]">
-                              {t("shopProfile.logoHint")}
-                            </p>
+                            <p className="erp-type-helper-text">{t("shopProfile.logoHint")}</p>
                           </div>
                         </div>
                         {logoError ? (
                           <p
                             role="alert"
                             data-testid="shop-logo-error"
-                            className="text-xs font-medium text-[var(--status-danger-fg)]"
+                            className="erp-type-helper-text font-medium text-[var(--status-danger-fg)]"
                           >
                             {logoError}
                           </p>
@@ -788,7 +786,7 @@ export default function AdminSettingsPage() {
                     </fieldset>
 
                     <fieldset className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3.5">
-                      <legend className="text-xs font-semibold text-[var(--text-muted)]">
+                      <legend className="erp-type-label text-[var(--text-muted)]">
                         {t("shopProfile.contactGroupTitle")}
                       </legend>
                       <div className="grid gap-2.5 sm:grid-cols-2">
@@ -863,7 +861,7 @@ export default function AdminSettingsPage() {
                     </fieldset>
 
                     <fieldset className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3.5">
-                      <legend className="text-xs font-semibold text-[var(--text-muted)]">
+                      <legend className="erp-type-label text-[var(--text-muted)]">
                         {t("shopProfile.walletsGroupTitle")}
                       </legend>
                       <div className="grid gap-2.5 sm:grid-cols-2">
@@ -933,7 +931,7 @@ export default function AdminSettingsPage() {
                     </fieldset>
 
                     <fieldset className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3.5">
-                      <legend className="text-xs font-semibold text-[var(--text-muted)]">
+                      <legend className="erp-type-label text-[var(--text-muted)]">
                         {t("shopProfile.receiptNotesGroupTitle")}
                       </legend>
                       <div className="grid gap-2.5">
@@ -993,9 +991,9 @@ export default function AdminSettingsPage() {
                   {/* Compact Live Receipt Header Preview */}
                   <div
                     data-testid="shop-receipt-preview"
-                    className="space-y-2 text-xs xl:sticky xl:top-20 xl:col-span-5"
+                    className="space-y-2 xl:sticky xl:top-20 xl:col-span-5"
                   >
-                    <p className="text-xs font-semibold text-[var(--text-muted)]">
+                    <p className="erp-type-label text-[var(--text-muted)]">
                       {t("shopProfile.previewTitle")}
                     </p>
                     <div className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-3.5 text-center text-[var(--text-secondary)]">
@@ -1010,50 +1008,52 @@ export default function AdminSettingsPage() {
                           className="mx-auto mb-1 max-h-14 max-w-28 object-contain"
                         />
                       ) : null}
-                      <p className="text-sm font-bold text-[var(--text-primary)]">
+                      <p className="erp-type-subsection-title font-bold">
                         {shopName || t("settings.workspaceFallback")}
                       </p>
                       {shopNameSecondary ? (
-                        <p className="font-myanmar text-xs font-semibold text-[var(--text-secondary)]">
-                          {shopNameSecondary}
-                        </p>
+                        <p className="erp-type-label font-myanmar">{shopNameSecondary}</p>
                       ) : null}
                       {shopTagline.trim() &&
                       !areEquivalentBilingualLabels(shopTagline, shopNameSecondary) ? (
-                        <p className="text-[11px] text-[var(--text-secondary)]">{shopTagline}</p>
+                        <p className="erp-type-caption text-[var(--text-secondary)]">
+                          {shopTagline}
+                        </p>
                       ) : null}
                       {shopReceiptHeaderNote ? (
-                        <p className="inline-block rounded-[var(--radius-pill)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                        <p className="erp-type-label inline-block rounded-[var(--radius-pill)] bg-[var(--bg-surface)] px-2.5 py-0.5">
                           {shopReceiptHeaderNote}
                         </p>
                       ) : null}
-                      <div className="space-y-0.5 pt-1 text-[11px] text-[var(--text-muted)]">
+                      <div className="erp-type-caption space-y-0.5 pt-1">
                         {shopAddress ? <p>{shopAddress}</p> : null}
                         {shopPhone ? <p>{t("common.telPrefix", { phone: shopPhone })}</p> : null}
                         {shopTaxId ? <p>{t("common.regTaxPrefix", { taxId: shopTaxId })}</p> : null}
                         {shopFacebookPage ? <p>{shopFacebookPage}</p> : null}
                       </div>
                       {shopKbzPayPhone || shopWavePayPhone ? (
-                        <div className="mt-1.5 border-t border-[var(--border-subtle)] pt-1.5 text-left text-[11px]">
+                        <div className="erp-type-caption mt-1.5 border-t border-[var(--border-subtle)] pt-1.5 text-start text-[var(--text-secondary)]">
                           <p className="font-semibold text-[var(--text-secondary)]">
                             {t("shopProfile.previewWalletHeading")}
                           </p>
                           {shopKbzPayPhone ? (
-                            <p className="font-mono text-[var(--text-secondary)]">
-                              {t("settings.previewKbzPayPrefix")} {shopKbzPayPhone}
+                            <p className="erp-type-caption text-[var(--text-secondary)]">
+                              {t("settings.previewKbzPayPrefix")}{" "}
+                              <span className="font-mono tabular-nums">{shopKbzPayPhone}</span>
                               {shopKbzPayName ? ` (${shopKbzPayName})` : ""}
                             </p>
                           ) : null}
                           {shopWavePayPhone ? (
-                            <p className="font-mono text-[var(--text-secondary)]">
-                              {t("settings.previewWavePayPrefix")} {shopWavePayPhone}
+                            <p className="erp-type-caption text-[var(--text-secondary)]">
+                              {t("settings.previewWavePayPrefix")}{" "}
+                              <span className="font-mono tabular-nums">{shopWavePayPhone}</span>
                               {shopWavePayName ? ` (${shopWavePayName})` : ""}
                             </p>
                           ) : null}
                         </div>
                       ) : null}
                       {shopReceiptFooterNote ? (
-                        <p className="mt-1.5 border-t border-[var(--border-subtle)] pt-1.5 text-[11px] italic text-[var(--text-muted)]">
+                        <p className="erp-type-caption mt-1.5 border-t border-[var(--border-subtle)] pt-1.5 italic">
                           {shopReceiptFooterNote}
                         </p>
                       ) : null}
@@ -1073,11 +1073,17 @@ export default function AdminSettingsPage() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {canReadSettings ? (
-                  <Button asChild variant="outline" size="sm" data-testid="open-design-system-link">
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    data-testid="open-design-system-link"
+                    className="min-h-[max(1.75rem,var(--target-size))]"
+                  >
                     <Link href="/admin/design-system">{t("nav.designSystem")}</Link>
                   </Button>
                 ) : null}
-                <span className="erp-surface-subtle inline-flex items-center rounded-[var(--radius-pill)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                <span className="erp-surface-subtle erp-type-label inline-flex items-center rounded-[var(--radius-pill)] px-2.5 py-0.5">
                   {isSaving ? t("settings.savingPreferences") : t("settings.preferencesSaved")}
                 </span>
               </div>
@@ -1158,7 +1164,7 @@ export default function AdminSettingsPage() {
 
               <label
                 htmlFor="pref-sidebar-collapsed"
-                className="flex cursor-pointer items-center gap-2 text-sm text-[var(--text-secondary)]"
+                className="erp-type-body flex cursor-pointer items-center gap-2 text-[var(--text-secondary)]"
               >
                 <Checkbox
                   id="pref-sidebar-collapsed"
@@ -1249,9 +1255,7 @@ export default function AdminSettingsPage() {
                               }))
                             }
                           />
-                          <p className="text-[11px] text-[var(--text-muted)]">
-                            {t("common.quantityScaleHelper")}
-                          </p>
+                          <p className="erp-type-helper-text">{t("common.quantityScaleHelper")}</p>
                         </div>
                         <div className="space-y-1.5">
                           <Label htmlFor="set-tax">{t("settings.defaultTaxRateLabel")}</Label>
@@ -1312,7 +1316,7 @@ export default function AdminSettingsPage() {
                       <div className="flex flex-wrap gap-6 pt-1">
                         <label
                           htmlFor="set-neg-stock"
-                          className="flex cursor-pointer items-center gap-2 text-sm text-[var(--text-primary)]"
+                          className="erp-type-body flex cursor-pointer items-center gap-2"
                         >
                           <Checkbox
                             id="set-neg-stock"
@@ -1330,7 +1334,7 @@ export default function AdminSettingsPage() {
 
                         <label
                           htmlFor="set-mgr-pin"
-                          className="flex cursor-pointer items-center gap-2 text-sm text-[var(--text-primary)]"
+                          className="erp-type-body flex cursor-pointer items-center gap-2"
                         >
                           <Checkbox
                             id="set-mgr-pin"
@@ -1369,7 +1373,9 @@ export default function AdminSettingsPage() {
                 <CardContent className="p-0">
                   <ResponsiveTableWrapper
                     headingId="number-sequences-heading"
-                    className="erp-table-flush"
+                    mode="stack"
+                    flush
+                    stickyHeader
                   >
                     <table className="responsive-table">
                       <thead>
@@ -1395,7 +1401,8 @@ export default function AdminSettingsPage() {
                         {(sequencesQuery.data ?? []).length === 0 ? (
                           <tr>
                             <td
-                              colSpan={7}
+                              colSpan={canWriteSettings ? 7 : 6}
+                              data-stack-primary
                               className="px-3 py-4 text-center text-[var(--text-muted)]"
                             >
                               {sequencesQuery.isLoading
@@ -1428,13 +1435,14 @@ export default function AdminSettingsPage() {
                               >
                                 <td
                                   data-label={t("settings.colDocumentType")}
-                                  className="font-medium"
+                                  data-stack-primary
+                                  className="erp-type-body-strong"
                                 >
                                   {seq.entityType}
                                 </td>
                                 <td
                                   data-label={t("settings.colScopeBranch")}
-                                  className="text-xs text-[var(--text-secondary)]"
+                                  className="erp-type-table-cell text-[var(--text-secondary)]"
                                 >
                                   {seq.branchId
                                     ? (branchById.get(seq.branchId) ?? seq.branchId)
@@ -1442,20 +1450,25 @@ export default function AdminSettingsPage() {
                                 </td>
                                 <td
                                   data-label={t("settings.colPrefix")}
-                                  className="font-mono text-xs"
+                                  className="erp-type-table-cell font-mono"
                                 >
                                   {seq.prefix}
                                 </td>
-                                <td data-label={t("settings.colResetPolicy")}>{seq.resetPeriod}</td>
+                                <td
+                                  data-label={t("settings.colResetPolicy")}
+                                  className="erp-type-table-cell"
+                                >
+                                  {seq.resetPeriod}
+                                </td>
                                 <td
                                   data-label={t("settings.colCurrentPeriod")}
-                                  className="font-mono text-xs"
+                                  className="erp-type-table-cell font-mono"
                                 >
                                   {seq.currentPeriodKey}
                                 </td>
                                 <td
                                   data-label={t("settings.colNextValue")}
-                                  className="text-end font-mono font-medium tabular-nums"
+                                  className="erp-type-table-cell text-end font-semibold"
                                 >
                                   {seq.nextValue}
                                 </td>
@@ -1499,7 +1512,12 @@ export default function AdminSettingsPage() {
                       clearLabel={t("settings.clearRoleFilterLabel")}
                     />
                   </div>
-                  <Button asChild variant="outline" size="sm">
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="min-h-[max(1.75rem,var(--target-size))]"
+                  >
                     <Link href="/admin/users?tab=roles">
                       {t("staffPermissions.manageInUsersLink")}
                     </Link>
@@ -1510,7 +1528,7 @@ export default function AdminSettingsPage() {
                       size="sm"
                       data-testid="settings-create-role-button"
                       onClick={() => setRoleDrawerState({ open: true, mode: "create", role: null })}
-                      className="gap-1.5"
+                      className="min-h-[max(1.75rem,var(--target-size))] gap-1.5"
                     >
                       <Plus className="size-4" aria-hidden="true" />
                       <span>{t("staffPermissions.createRoleButton")}</span>
@@ -1529,7 +1547,9 @@ export default function AdminSettingsPage() {
                 ) : (
                   <ResponsiveTableWrapper
                     headingId="roles-overview-heading"
-                    className="erp-table-flush"
+                    mode="stack"
+                    flush
+                    stickyHeader
                   >
                     <table className="responsive-table">
                       <thead>
@@ -1546,6 +1566,7 @@ export default function AdminSettingsPage() {
                           <tr>
                             <td
                               colSpan={5}
+                              data-stack-primary
                               className="px-3 py-4 text-center text-[var(--text-muted)]"
                             >
                               {rolesQuery.isLoading
@@ -1577,22 +1598,22 @@ export default function AdminSettingsPage() {
                                   }
                                 }}
                               >
-                                <td data-label={t("table.role")}>
-                                  <div className="font-medium">{role.name}</div>
+                                <td data-label={t("table.role")} data-stack-primary>
+                                  <div className="erp-type-body-strong">{role.name}</div>
                                   {role.description ? (
-                                    <p className="erp-cell-clamp text-xs text-[var(--text-muted)]">
+                                    <p className="erp-cell-clamp erp-type-caption">
                                       {role.description}
                                     </p>
                                   ) : null}
                                 </td>
-                                <td data-label={t("table.type")} className="text-xs">
+                                <td data-label={t("table.type")} className="erp-type-table-cell">
                                   {role.isSystem
                                     ? t("staffPermissions.systemRoleBadge")
                                     : t("staffPermissions.customRoleBadge")}
                                 </td>
                                 <td
                                   data-label={t("staffPermissions.maxDiscountHeader")}
-                                  className="tabular-nums font-medium"
+                                  className="erp-type-table-cell font-medium"
                                 >
                                   {role.maxDiscountPercent}%
                                 </td>
@@ -1601,13 +1622,13 @@ export default function AdminSettingsPage() {
                                     {role.permissionCodes.slice(0, 5).map((code) => (
                                       <span
                                         key={code}
-                                        className="erp-surface-subtle rounded-[var(--radius-xs)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
+                                        className="erp-surface-subtle erp-type-caption rounded-[var(--radius-xs)] px-1.5 py-0.5 font-mono text-[var(--text-secondary)]"
                                       >
                                         {code}
                                       </span>
                                     ))}
                                     {role.permissionCodes.length > 5 ? (
-                                      <span className="erp-surface-subtle rounded-[var(--radius-xs)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                                      <span className="erp-surface-subtle erp-type-label rounded-[var(--radius-xs)] px-1.5 py-0.5">
                                         +{role.permissionCodes.length - 5}
                                       </span>
                                     ) : null}

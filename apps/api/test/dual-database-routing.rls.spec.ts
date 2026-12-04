@@ -56,6 +56,10 @@ describe("Dual-Database Separation & Backend TenantConnectionManager Routing", (
     platformPrisma = app.get(PlatformPrismaService);
     tenantConnectionManager = app.get(TenantConnectionManager);
 
+    await platformPool.query(
+      "UPDATE platform.users SET last_totp_counter = NULL WHERE email = 'superadmin@retail-erp.local'",
+    );
+
     const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
     const platformLogin = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")

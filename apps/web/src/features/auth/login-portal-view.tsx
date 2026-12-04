@@ -6,6 +6,7 @@ import {
   Check,
   Eye,
   EyeOff,
+  KeyRound,
   Layers,
   ShieldCheck,
   ShoppingCart,
@@ -13,7 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,7 @@ import {
   readBoundTerminal,
   subscribeBoundTerminal,
 } from "@/lib/pos-terminal-storage";
-import { useAuth } from "@/providers/auth-provider";
+import { ApiRequestError, useAuth } from "@/providers/auth-provider";
 import {
   hasAdminManagementAccess,
   resolvePostLoginDestination,
@@ -61,12 +62,15 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
     !routeSyncMode && initialModeParam === "staff" ? "staff" : initialMode,
   );
   const [showPassword, setShowPassword] = useState(false);
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaCode, setMfaCode] = useState("");
   const [serverError, setServerError] = useState<string | null>(null);
   const [cashierNotice, setCashierNotice] = useState<{
     readonly domainCode: string;
     readonly email: string;
   } | null>(null);
   const [isEnforcingRole, setIsEnforcingRole] = useState(false);
+  const mfaInputRef = useRef<HTMLInputElement>(null);
 
   const boundTerminal = useSyncExternalStore(
     subscribeBoundTerminal,
@@ -117,6 +121,12 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
     }
   }, [explicitRedirect, isEnforcingRole, isLoading, mode, router, session]);
 
+  useEffect(() => {
+    if (mfaRequired) {
+      mfaInputRef.current?.focus();
+    }
+  }, [mfaRequired, serverError]);
+
   const liveErrorMessage = [
     errors.domainCode?.message,
     errors.email?.message,
@@ -151,10 +161,18 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
   function handleSelectMode(nextMode: LoginPortalMode): void {
     setServerError(null);
     setCashierNotice(null);
+    setMfaRequired(false);
+    setMfaCode("");
     setMode(nextMode);
     if (routeSyncMode) {
       router.replace(buildLoginUrl(nextMode === "staff" ? "/login/staff" : "/login/admin"));
     }
+  }
+
+  function handleCancelMfa(): void {
+    setMfaRequired(false);
+    setMfaCode("");
+    setServerError(null);
   }
 
   async function enforceRoleAndNavigate(
@@ -189,16 +207,40 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
   async function onSubmit(values: StaffLoginFormValues): Promise<void> {
     setServerError(null);
     setCashierNotice(null);
+    const trimmedMfaCode = mfaCode.replace(/\D/g, "");
+    if (mfaRequired && trimmedMfaCode.length !== 6) {
+      setServerError(t("auth.mfaCodeInvalidError"));
+      return;
+    }
+
     const normalizedDomainCode = values.domainCode.trim().toUpperCase();
     const trimmedEmail = values.email.trim();
     setValue("domainCode", normalizedDomainCode);
     setIsEnforcingRole(mode === "admin");
 
     try {
-      const nextSession = await login(normalizedDomainCode, trimmedEmail, values.password);
+      const nextSession = await login(
+        normalizedDomainCode,
+        trimmedEmail,
+        values.password,
+        mfaRequired ? trimmedMfaCode : undefined,
+      );
       await enforceRoleAndNavigate(nextSession, mode, normalizedDomainCode, trimmedEmail);
     } catch (error) {
       setIsEnforcingRole(false);
+      const errorCode = error instanceof ApiRequestError ? error.code : undefined;
+      if (errorCode === "MFA_CODE_REQUIRED") {
+        setMfaRequired(true);
+        setMfaCode("");
+        setServerError(null);
+        return;
+      }
+      if (errorCode === "INVALID_MFA_CODE") {
+        setMfaRequired(true);
+        setMfaCode("");
+        setServerError(error instanceof Error ? error.message : t("auth.mfaCodeInvalidError"));
+        return;
+      }
       setServerError(error instanceof Error ? error.message : t("auth.signInFailedTitle"));
     }
   }
@@ -229,10 +271,8 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
               <Layers className="size-4.5" />
             </span>
             <div className="min-w-0">
-              <h1 className="truncate text-base font-bold tracking-tight text-[var(--text-primary)]">
-                {t("auth.brandTitle")}
-              </h1>
-              <p className="truncate text-[11px] text-[var(--text-secondary)]">
+              <h1 className="erp-type-page-title truncate">{t("auth.brandTitle")}</h1>
+              <p className="erp-type-caption truncate text-[var(--text-secondary)]">
                 {t("auth.brandSubtitle")}
               </p>
             </div>
@@ -263,7 +303,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                 data-testid="login-mode-admin"
                 aria-pressed={mode === "admin"}
                 onClick={() => handleSelectMode("admin")}
-                className={`flex min-h-[40px] items-center justify-between gap-1.5 rounded-[var(--radius-control)] border px-2.5 py-2 text-left text-xs font-semibold transition-colors ${
+                className={`erp-type-label flex min-h-[44px] items-center justify-between gap-1.5 rounded-[var(--radius-control)] border px-2.5 py-2 text-left transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
                   mode === "admin"
                     ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)]"
                     : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -271,7 +311,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
               >
                 <span className="flex min-w-0 items-center gap-1.5">
                   <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{t("auth.adminModeTitle")}</span>
+                  <span className="min-w-0 leading-snug">{t("auth.adminModeTitle")}</span>
                 </span>
                 {mode === "admin" ? (
                   <Check className="size-3.5 shrink-0" aria-hidden="true" />
@@ -283,7 +323,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                 data-testid="login-mode-staff"
                 aria-pressed={mode === "staff"}
                 onClick={() => handleSelectMode("staff")}
-                className={`flex min-h-[40px] items-center justify-between gap-1.5 rounded-[var(--radius-control)] border px-2.5 py-2 text-left text-xs font-semibold transition-colors ${
+                className={`erp-type-label flex min-h-[44px] items-center justify-between gap-1.5 rounded-[var(--radius-control)] border px-2.5 py-2 text-left transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
                   mode === "staff"
                     ? "border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)]"
                     : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -291,7 +331,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
               >
                 <span className="flex min-w-0 items-center gap-1.5">
                   <ShoppingCart className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{t("auth.staffModeTitle")}</span>
+                  <span className="min-w-0 leading-snug">{t("auth.staffModeTitle")}</span>
                 </span>
                 {mode === "staff" ? (
                   <Check className="size-3.5 shrink-0" aria-hidden="true" />
@@ -299,7 +339,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
               </button>
             </div>
 
-            <p className="text-[11px] leading-snug text-[var(--text-secondary)]">
+            <p className="erp-type-helper-text text-[var(--text-secondary)]">
               {mode === "admin" ? t("auth.adminModeDesc") : t("auth.staffModeDesc")}
             </p>
           </div>
@@ -324,7 +364,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                   type="button"
                   size="sm"
                   data-testid="switch-to-staff-login"
-                  className="gap-1.5"
+                  className="min-h-[max(1.75rem,var(--target-size))] gap-1.5"
                   onClick={() =>
                     router.push(
                       buildLoginUrl("/login/staff", {
@@ -350,7 +390,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
             <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-3.5">
               <div className="space-y-1">
                 <Label htmlFor="staff-domain-code">{t("auth.domainCodeLabel")}</Label>
-                <p id="staff-domain-code-hint" className="text-[11px] text-[var(--text-muted)]">
+                <p id="staff-domain-code-hint" className="erp-type-helper-text">
                   {t("auth.domainCodeHint")}
                 </p>
                 <Input
@@ -362,7 +402,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                   autoCorrect="off"
                   enterKeyHint="next"
                   placeholder={t("auth.domainCodePlaceholder")}
-                  className="font-mono uppercase"
+                  className="font-mono"
                   required
                   aria-invalid={Boolean(errors.domainCode)}
                   aria-describedby={
@@ -373,7 +413,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                 {errors.domainCode?.message ? (
                   <p
                     id="staff-domain-code-error"
-                    className="text-xs font-medium text-[var(--status-danger-fg)]"
+                    className="erp-type-helper-text font-medium text-[var(--status-danger-fg)]"
                   >
                     {errors.domainCode.message}
                   </p>
@@ -382,7 +422,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
 
               <div className="space-y-1">
                 <Label htmlFor="staff-email">{t("common.workEmail")}</Label>
-                <p id="staff-email-hint" className="text-[11px] text-[var(--text-muted)]">
+                <p id="staff-email-hint" className="erp-type-helper-text">
                   {t("auth.workEmailHint")}
                 </p>
                 <Input
@@ -401,7 +441,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                 {errors.email?.message ? (
                   <p
                     id="staff-email-error"
-                    className="text-xs font-medium text-[var(--status-danger-fg)]"
+                    className="erp-type-helper-text font-medium text-[var(--status-danger-fg)]"
                   >
                     {errors.email.message}
                   </p>
@@ -410,7 +450,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
 
               <div className="space-y-1">
                 <Label htmlFor="staff-password">{t("status.PASSWORD")}</Label>
-                <p id="staff-password-hint" className="text-[11px] text-[var(--text-muted)]">
+                <p id="staff-password-hint" className="erp-type-helper-text">
                   {t("auth.passwordHint")}
                 </p>
                 <div className="relative">
@@ -431,7 +471,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="absolute top-1 right-1 size-7 rounded-[var(--radius-circle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    className="absolute top-1/2 right-0.5 size-7 -translate-y-1/2 rounded-[var(--radius-circle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                     aria-pressed={showPassword}
                     aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                     aria-describedby="staff-password-toggle-warning"
@@ -453,24 +493,83 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                 {errors.password?.message ? (
                   <p
                     id="staff-password-error"
-                    className="text-xs font-medium text-[var(--status-danger-fg)]"
+                    className="erp-type-helper-text font-medium text-[var(--status-danger-fg)]"
                   >
                     {errors.password.message}
                   </p>
                 ) : null}
               </div>
 
+              {mfaRequired ? (
+                <div
+                  data-testid="login-mfa-stepup"
+                  className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] border border-[var(--accent-soft-border)] p-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2">
+                      <KeyRound
+                        className="mt-0.5 size-4 shrink-0 text-[var(--accent-interactive)]"
+                        aria-hidden="true"
+                      />
+                      <div>
+                        <p className="erp-type-label text-[var(--text-primary)]">
+                          {t("auth.mfaStepUpTitle")}
+                        </p>
+                        <p className="erp-type-helper-text text-[var(--text-secondary)]">
+                          {t("auth.mfaStepUpDesc")}
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      data-testid="login-mfa-cancel-button"
+                      onClick={handleCancelMfa}
+                      className="min-h-[max(1.75rem,var(--target-size))] px-2"
+                    >
+                      {t("common.cancel")}
+                    </Button>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="staff-mfa-code">{t("auth.mfaCodeLabel")}</Label>
+                    <Input
+                      ref={mfaInputRef}
+                      id="staff-mfa-code"
+                      data-testid="login-mfa-code-input"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      pattern="[0-9]{6}"
+                      maxLength={6}
+                      enterKeyHint="done"
+                      placeholder={t("auth.mfaCodePlaceholder")}
+                      className="erp-type-body-large text-center font-mono tracking-[0.28em]"
+                      value={mfaCode}
+                      onChange={(event) => {
+                        setServerError(null);
+                        setMfaCode(event.target.value.replace(/\D/g, "").slice(0, 6));
+                      }}
+                      required
+                    />
+                  </div>
+                </div>
+              ) : null}
+
               <Button
                 type="submit"
                 data-testid="login-submit-button"
-                className="min-h-[42px] w-full rounded-[var(--radius-pill)]"
+                className="erp-touch-primary min-h-[44px] w-full rounded-[var(--radius-pill)]"
                 disabled={isSubmitting}
               >
                 {isSubmitting
                   ? t("auth.signingIn")
-                  : mode === "admin"
-                    ? t("auth.signInAdminButton")
-                    : t("auth.signInStaffButton")}
+                  : mfaRequired
+                    ? t("auth.verifyMfaSignInButton")
+                    : mode === "admin"
+                      ? t("auth.signInAdminButton")
+                      : t("auth.signInStaffButton")}
               </Button>
 
               {boundTerminal ? (
@@ -478,7 +577,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
                   <Link
                     href="/counter"
                     data-testid="login-counter-lock-link"
-                    className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface)]"
+                    className="erp-type-button-label erp-touch-primary inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-4 py-2 text-[var(--text-primary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                   >
                     <Tablet
                       className="size-3.5 shrink-0 text-[var(--accent-interactive)]"
@@ -497,9 +596,7 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
           </CardContent>
         </Card>
 
-        <p className="text-center text-[11px] text-[var(--text-muted)]">
-          {t("auth.loginBrandingHint")}
-        </p>
+        <p className="erp-type-caption text-center">{t("auth.loginBrandingHint")}</p>
       </div>
     </main>
   );

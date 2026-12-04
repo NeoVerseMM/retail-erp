@@ -173,7 +173,7 @@ export function AdminUtilityBar({
           {/* Left cluster: menu trigger / collapse + page title + inline badge slot */}
           <div
             data-testid="header-left-cluster"
-            className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden sm:gap-2"
+            className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-hidden sm:gap-2"
           >
             {onOpenMobileDrawer ? (
               <Button
@@ -218,17 +218,17 @@ export function AdminUtilityBar({
               </Button>
             ) : null}
 
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden sm:gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-hidden sm:gap-2">
               <h1
                 data-testid="header-page-title"
-                className="min-w-0 truncate text-[13.5px] font-semibold tracking-[-0.2px] text-[var(--text-primary)] sm:text-[15px]"
+                className="erp-type-section-title min-w-0 py-1 break-words sm:truncate text-[var(--text-primary)]"
               >
                 {t(`pages.${activeModuleKey}.title`)}
               </h1>
               {posPinActive ? (
                 <span
                   data-testid="header-pos-pin-badge"
-                  className="shrink-0 rounded-[var(--radius-pill)] border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--status-info-fg)]"
+                  className="erp-type-label shrink-0 rounded-[var(--radius-pill)] border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-2 py-0.5 text-[var(--status-info-fg)]"
                 >
                   {t("status.POS_PIN")}
                 </span>
@@ -259,7 +259,7 @@ export function AdminUtilityBar({
                 data-testid="header-switch-staff-button"
                 disabled={isSigningOut}
                 onClick={() => void handleSwitchStaff()}
-                className="min-h-7 gap-1.5 px-2.5 text-xs"
+                className="erp-type-navigation-label min-h-[max(1.75rem,var(--target-size))] gap-1.5 px-2.5 text-[var(--text-primary)]"
               >
                 <ArrowLeftRight className="size-3.5 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">{t("counter.switchStaffButton")}</span>
@@ -273,11 +273,13 @@ export function AdminUtilityBar({
               onClick={onOpenCommandPalette}
               aria-label={t("shell.commandPaletteTitle")}
               title={t("shell.commandPaletteTitle")}
-              className="size-7 shrink-0 px-0 text-xs leading-snug 2xl:size-auto 2xl:min-h-7 2xl:gap-1.5 2xl:px-2.5"
+              className="size-7 min-h-[max(1.75rem,var(--target-size))] min-w-[max(1.75rem,var(--target-size))] shrink-0 px-0 wide:size-auto wide:min-h-[max(1.75rem,var(--target-size))] wide:min-w-[var(--target-size)] wide:gap-1.5 wide:px-2.5"
             >
               <Search className="size-3.5 shrink-0" aria-hidden="true" />
-              <span className="hidden 2xl:inline">{t("shell.commandPaletteButton")}</span>
-              <kbd className="erp-surface-subtle hidden rounded-[var(--radius-xs)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)] 2xl:inline">
+              <span className="erp-type-navigation-label hidden text-[var(--text-primary)] wide:inline">
+                {t("shell.commandPaletteButton").replace(/\s*\(⌘K\)\s*$/, "")}
+              </span>
+              <kbd className="erp-surface-subtle erp-type-caption hidden rounded-[var(--radius-xs)] px-1.5 py-0.5 font-mono text-[var(--text-secondary)] wide:inline">
                 ⌘K
               </kbd>
             </Button>
@@ -299,8 +301,8 @@ export function AdminUtilityBar({
                   aria-hidden="true"
                   className={
                     isMyanmar
-                      ? "font-myanmar text-[10px] leading-none font-semibold"
-                      : "text-xs leading-none font-bold tracking-tight"
+                      ? "erp-type-label font-myanmar leading-none font-semibold text-[var(--accent-primary-ink)]"
+                      : "erp-type-label leading-none font-bold tracking-tight text-[var(--accent-primary-ink)]"
                   }
                 >
                   {initials}
@@ -319,10 +321,10 @@ export function AdminUtilityBar({
               >
                 {/* 1. Compact User Identity */}
                 <div className="px-2 py-1">
-                  <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                  <p className="erp-type-navigation-label truncate font-semibold text-[var(--text-primary)]">
                     {displayName}
                   </p>
-                  <p className="truncate text-[11px] text-[var(--text-muted)]">
+                  <p className="erp-type-caption truncate text-[var(--text-muted)]">
                     {roleLabel} · {session.user.email}
                   </p>
                 </div>
@@ -332,8 +334,9 @@ export function AdminUtilityBar({
                   <Link
                     href="/admin/profile"
                     data-testid="popover-user-profile-link"
+                    data-erp-control
                     onClick={hideUserPopover}
-                    className="flex min-h-7 items-center justify-between gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                    className="erp-type-navigation-label flex min-h-[max(1.75rem,var(--target-size))] items-center justify-between gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <User
@@ -352,7 +355,7 @@ export function AdminUtilityBar({
                 {/* 3. Minimal Display Controls */}
                 <div className="space-y-1.5 border-t border-[var(--border-subtle)] px-2 py-1.5">
                   <div className="space-y-1">
-                    <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                    <p className="erp-type-label font-medium text-[var(--text-muted)]">
                       {t("shell.layoutLabel")}
                     </p>
                     <div
@@ -376,7 +379,7 @@ export function AdminUtilityBar({
                               void updatePreferences({ navigationLayout: opt.value });
                               hideUserPopover();
                             }}
-                            className={`inline-flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-[calc(var(--radius-control-web)-2px)] px-1.5 py-1 text-[11px] transition-colors ${
+                            className={`erp-type-label inline-flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-[calc(var(--radius-control-web)-2px)] px-1.5 py-1 transition-colors ${
                               active
                                 ? "bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-2xs ring-1 ring-[var(--border-subtle)]"
                                 : "font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -394,7 +397,7 @@ export function AdminUtilityBar({
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                    <span className="erp-type-label font-medium text-[var(--text-muted)]">
                       {t("shell.themeLabel")}
                     </span>
                     <div
@@ -429,7 +432,7 @@ export function AdminUtilityBar({
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                    <span className="erp-type-label font-medium text-[var(--text-muted)]">
                       {t("shell.localeLabel")}
                     </span>
                     <div
@@ -443,7 +446,7 @@ export function AdminUtilityBar({
                         aria-pressed={preferences.locale === "EN"}
                         disabled={isSaving}
                         onClick={() => void updatePreferences({ locale: "EN" })}
-                        className={`inline-flex cursor-pointer items-center justify-center rounded-[calc(var(--radius-control-web)-2px)] px-2.5 py-0.5 text-[11px] transition-colors ${
+                        className={`erp-type-label inline-flex cursor-pointer items-center justify-center rounded-[calc(var(--radius-control-web)-2px)] px-2.5 py-0.5 transition-colors ${
                           preferences.locale === "EN"
                             ? "bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-2xs ring-1 ring-[var(--border-subtle)]"
                             : "font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -457,7 +460,7 @@ export function AdminUtilityBar({
                         aria-pressed={preferences.locale === "MY"}
                         disabled={isSaving}
                         onClick={() => void updatePreferences({ locale: "MY" })}
-                        className={`font-myanmar inline-flex cursor-pointer items-center justify-center rounded-[calc(var(--radius-control-web)-2px)] px-2.5 py-0.5 text-[11px] leading-snug transition-colors ${
+                        className={`erp-type-label font-myanmar inline-flex cursor-pointer items-center justify-center rounded-[calc(var(--radius-control-web)-2px)] px-2.5 py-0.5 transition-colors ${
                           preferences.locale === "MY"
                             ? "bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-2xs ring-1 ring-[var(--border-subtle)]"
                             : "font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -480,7 +483,7 @@ export function AdminUtilityBar({
                         hideUserPopover();
                         void handleSwitchStaff();
                       }}
-                      className="flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-start text-xs font-medium text-[var(--accent-interactive)] transition-colors hover:bg-[var(--accent-soft-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                      className="erp-type-navigation-label flex min-h-[max(1.75rem,var(--target-size))] w-full cursor-pointer items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-start text-[var(--accent-interactive)] transition-colors hover:bg-[var(--accent-soft-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                     >
                       <ArrowLeftRight className="size-3.5 shrink-0" aria-hidden="true" />
                       <span>{t("counter.switchStaffButton")}</span>
@@ -493,7 +496,7 @@ export function AdminUtilityBar({
                       hideUserPopover();
                       setSignOutDialogOpen(true);
                     }}
-                    className="flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-start text-xs font-medium text-[var(--status-danger-fg)] transition-colors hover:bg-[var(--status-danger-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                    className="erp-type-navigation-label flex min-h-[max(1.75rem,var(--target-size))] w-full cursor-pointer items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-start text-[var(--status-danger-fg)] transition-colors hover:bg-[var(--status-danger-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                   >
                     <LogOut className="size-3.5 shrink-0" aria-hidden="true" />
                     <span>{t("common.signOut")}</span>

@@ -1,3 +1,5 @@
+import { ConfigService } from "@nestjs/config";
+import { JwtService } from "@nestjs/jwt";
 import { describe, expect, it, vi } from "vitest";
 import type { UnitOfWorkPort } from "../../../common/application/unit-of-work.port.js";
 import type {
@@ -5,7 +7,12 @@ import type {
   StaffTenantContext,
 } from "../../../common/domain/tenant-context.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
+import {
+  generateTotpCode,
+  TotpMfaService,
+} from "../../../common/infrastructure/security/totp-mfa.service.js";
 import type { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import type { AuthSessionVerifierAdapter } from "../../auth/infrastructure/auth-session-verifier.adapter.js";
 import type { UsersRepositoryPort } from "../domain/users.repository.js";
 import type { InvitationDeliveryPort } from "./invitation-delivery.port.js";
 import { UsersService } from "./users.service.js";
@@ -25,6 +32,21 @@ function createTestUsersService(repoOverrides: Partial<UsersRepositoryPort>) {
   const auditLogsFacade = {
     recordInCurrentTx: vi.fn().mockResolvedValue(undefined),
   } as unknown as AuditLogsFacade;
+  const sessionVerifier = {
+    invalidateUser: vi.fn(),
+    invalidateTenant: vi.fn(),
+    invalidateAll: vi.fn(),
+  } as unknown as AuthSessionVerifierAdapter;
+  const configService = new ConfigService({
+    NODE_ENV: "test",
+    JWT_ACCESS_SECRET: "unit-test-jwt-secret-at-least-32-chars!!",
+    MFA_ENCRYPTION_KEY: "unit-test-mfa-encryption-key-at-least-32-chars!!",
+  });
+  const totpMfa = new TotpMfaService(configService);
+  const jwtService = new JwtService({
+    secret: "unit-test-jwt-secret-at-least-32-chars!!",
+    signOptions: { issuer: "retail-erp-api" },
+  });
 
   const service = new UsersService(
     unitOfWork,
@@ -32,9 +54,13 @@ function createTestUsersService(repoOverrides: Partial<UsersRepositoryPort>) {
     invitationDelivery,
     passwordHasher,
     auditLogsFacade,
+    sessionVerifier,
+    totpMfa,
+    jwtService,
+    configService,
   );
 
-  return { service, passwordHasher, auditLogsFacade, tenantTxCalls };
+  return { service, passwordHasher, auditLogsFacade, sessionVerifier, totpMfa, tenantTxCalls };
 }
 
 const staffPrincipal: StaffTenantContext = {
@@ -160,10 +186,13 @@ describe("UsersService self-profile & password security", () => {
     const updatePasswordAndRevokeOtherSessions = vi.fn().mockResolvedValue(2);
     const recordFailedPasswordVerification = vi.fn().mockResolvedValue(false);
 
-    const { service, passwordHasher, auditLogsFacade } = createTestUsersService({
+    const { service, passwordHasher, auditLogsFacade, sessionVerifier } = createTestUsersService({
       findUserSecurityCredential: vi.fn().mockResolvedValue({
         id: staffPrincipal.actorId,
+        email: "owner@duwun-star.local",
         passwordHash: oldHash,
+        mfaSecretEnc: null,
+        platformRole: "NONE",
         isActive: true,
         failedLoginAttempts: 0,
         lockedUntil: null,
@@ -195,6 +224,7 @@ describe("UsersService self-profile & password security", () => {
     });
 
     expect(result).toEqual({ success: true, revokedOtherSessionsCount: 2 });
+    expect(sessionVerifier.invalidateUser).toHaveBeenCalledWith(staffPrincipal.actorId);
     const callArg = updatePasswordAndRevokeOtherSessions.mock.calls[0]?.[0] as {
       userId: string;
       newPasswordHash: string;
@@ -227,7 +257,10 @@ describe("UsersService self-profile & password security", () => {
     const { service: lockedService } = createTestUsersService({
       findUserSecurityCredential: vi.fn().mockResolvedValue({
         id: staffPrincipal.actorId,
+        email: "owner@duwun-star.local",
         passwordHash: oldHash,
+        mfaSecretEnc: null,
+        platformRole: "NONE",
         isActive: true,
         failedLoginAttempts: 5,
         lockedUntil: new Date(Date.now() + 10 * 60_000),
@@ -246,7 +279,10 @@ describe("UsersService self-profile & password security", () => {
     const { service: thresholdService } = createTestUsersService({
       findUserSecurityCredential: vi.fn().mockResolvedValue({
         id: platformPrincipal.actorId,
+        email: "admin@retail-erp.local",
         passwordHash: oldHash,
+        mfaSecretEnc: null,
+        platformRole: "SUPER_ADMIN",
         isActive: true,
         failedLoginAttempts: 4,
         lockedUntil: null,
@@ -271,7 +307,10 @@ describe("UsersService self-profile & password security", () => {
     const { service, auditLogsFacade, tenantTxCalls } = createTestUsersService({
       findUserSecurityCredential: vi.fn().mockResolvedValue({
         id: platformPrincipal.actorId,
+        email: "admin@retail-erp.local",
         passwordHash: oldHash,
+        mfaSecretEnc: null,
+        platformRole: "SUPER_ADMIN",
         isActive: true,
         failedLoginAttempts: 5,
         lockedUntil: new Date(Date.now() - 60_000),
@@ -463,5 +502,119 @@ describe("UsersService.updateUser privilege protection", () => {
 
     expect(result.status).toBe("SUSPENDED");
     expect(updateMember).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("UsersService revokeAllSessions & optional Staff TOTP MFA", () => {
+  it("revokes all sessions and invalidates auth cache", async () => {
+    const revokeAllUserSessions = vi.fn().mockResolvedValue(3);
+    const { service, sessionVerifier, auditLogsFacade } = createTestUsersService({
+      revokeAllUserSessions,
+    });
+
+    const result = await service.revokeAllSessions(staffPrincipal);
+    expect(result).toEqual({ success: true, revokedSessionsCount: 3 });
+    expect(revokeAllUserSessions).toHaveBeenCalledWith({
+      userId: staffPrincipal.actorId,
+      actorType: "STAFF",
+      targetTenantId: staffPrincipal.tenantId,
+      requestId: staffPrincipal.requestId,
+    });
+    expect(sessionVerifier.invalidateUser).toHaveBeenCalledWith(staffPrincipal.actorId);
+    expect(auditLogsFacade.recordInCurrentTx).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "USER_SESSIONS_REVOKED" }),
+    );
+  });
+
+  it("enrolls, confirms, and disables Staff TOTP MFA while blocking POS_PIN and SUPER_ADMIN disable", async () => {
+    const hasher = new PasswordHasherService();
+    const passwordHash = await hasher.hashSecret("StaffPassword#2026!");
+    const confirmUserMfaEnrollment = vi.fn().mockResolvedValue(true);
+    const disableUserMfa = vi.fn().mockResolvedValue(true);
+    const findUserSecurityCredential = vi
+      .fn()
+      .mockResolvedValueOnce({
+        id: staffPrincipal.actorId,
+        email: "cashier@duwun-star.local",
+        passwordHash,
+        mfaSecretEnc: null,
+        platformRole: "NONE",
+        isActive: true,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+      })
+      .mockResolvedValueOnce({
+        id: staffPrincipal.actorId,
+        email: "cashier@duwun-star.local",
+        passwordHash,
+        mfaSecretEnc: null,
+        platformRole: "NONE",
+        isActive: true,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+      });
+
+    const { service, totpMfa, sessionVerifier } = createTestUsersService({
+      findUserSecurityCredential,
+      confirmUserMfaEnrollment,
+      disableUserMfa,
+    });
+
+    const statusBefore = await service.getMyMfaStatus(staffPrincipal);
+    expect(statusBefore).toEqual({ enabled: false, required: false });
+
+    await expect(
+      service.enrollMyMfa({ ...staffPrincipal, sessionKind: "POS_PIN" }, "StaffPassword#2026!"),
+    ).rejects.toMatchObject({ code: "PASSWORD_SESSION_REQUIRED", statusCode: 403 });
+
+    const enrolled = await service.enrollMyMfa(staffPrincipal, "StaffPassword#2026!");
+    expect(enrolled.secret).toMatch(/^[A-Z2-7]+$/);
+    expect(enrolled.otpauthUrl).toContain("otpauth://totp/");
+
+    const code = generateTotpCode(enrolled.secret);
+    await expect(
+      service.confirmMyMfa(staffPrincipal, {
+        enrollmentToken: enrolled.enrollmentToken,
+        code,
+      }),
+    ).resolves.toEqual({ enabled: true });
+    expect(confirmUserMfaEnrollment).toHaveBeenCalledOnce();
+    expect(sessionVerifier.invalidateUser).toHaveBeenCalledWith(staffPrincipal.actorId);
+
+    const encrypted = totpMfa.encryptSecret(enrolled.secret);
+    findUserSecurityCredential.mockResolvedValueOnce({
+      id: staffPrincipal.actorId,
+      email: "cashier@duwun-star.local",
+      passwordHash,
+      mfaSecretEnc: encrypted,
+      platformRole: "NONE",
+      isActive: true,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+    });
+    await expect(
+      service.disableMyMfa(staffPrincipal, {
+        currentPassword: "StaffPassword#2026!",
+        code,
+      }),
+    ).resolves.toEqual({ enabled: false });
+    expect(disableUserMfa).toHaveBeenCalledOnce();
+
+    findUserSecurityCredential.mockResolvedValueOnce({
+      id: platformPrincipal.actorId,
+      email: "superadmin@retail-erp.local",
+      passwordHash,
+      mfaSecretEnc: encrypted,
+      platformRole: "SUPER_ADMIN",
+      isActive: true,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+    });
+    await expect(
+      service.disableMyMfa(platformPrincipal, {
+        currentPassword: "StaffPassword#2026!",
+        code,
+      }),
+    ).rejects.toMatchObject({ code: "MFA_REQUIRED_FOR_PLATFORM", statusCode: 403 });
   });
 });

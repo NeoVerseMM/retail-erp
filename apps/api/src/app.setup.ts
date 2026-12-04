@@ -1,10 +1,11 @@
 import { type INestApplication, Logger, ValidationPipe, VersioningType } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from "@nestjs/swagger";
 import { REQUEST_ID_HEADER } from "@retail-erp/shared-utils";
 import cookieParser from "cookie-parser";
 import type { NextFunction, Request, Response } from "express";
 import helmet from "helmet";
-import { parseTrustProxyHops } from "./common/infrastructure/config/env.validation.js";
+import { isStrictEnv, parseTrustProxyHops } from "./common/infrastructure/config/env.validation.js";
 import { MetricsRegistryService } from "./common/infrastructure/observability/metrics-registry.service.js";
 import { HttpExceptionFilter } from "./common/presentation/filters/http-exception.filter.js";
 import { APPROVAL_TOKEN_HEADER } from "./common/presentation/guards/permission.guard.js";
@@ -76,8 +77,23 @@ export function configureApp(app: INestApplication): void {
     requestIdMiddleware.use(typedReq, res, next);
   });
 
+  // Shop logo base64 payloads can reach ~136 KB, exceeding Express's 100 KB default; keep limit tight at 256 KB.
+  const bodyParserApp = app as INestApplication & {
+    useBodyParser?: (type: "json" | "urlencoded", options?: { limit?: string }) => unknown;
+  };
+  bodyParserApp.useBodyParser?.("json", { limit: "256kb" });
+
   app.use(helmet());
   app.use(cookieParser());
+
+  if (
+    "useBodyParser" in app &&
+    typeof (app as NestExpressApplication).useBodyParser === "function"
+  ) {
+    const expressNestApp = app as NestExpressApplication;
+    expressNestApp.useBodyParser("json", { limit: "256kb" });
+    expressNestApp.useBodyParser("urlencoded", { extended: true, limit: "256kb" });
+  }
 
   const corsOrigins = process.env["CORS_ORIGIN"]
     ?.split(",")
@@ -89,10 +105,7 @@ export function configureApp(app: INestApplication): void {
   }
 
   const nodeEnv = process.env["NODE_ENV"] ?? "development";
-  if (
-    (nodeEnv === "production" || nodeEnv === "staging") &&
-    (!corsOrigins || corsOrigins.length === 0)
-  ) {
+  if (isStrictEnv(nodeEnv) && (!corsOrigins || corsOrigins.length === 0)) {
     throw new Error(`CORS_ORIGIN must be configured in ${nodeEnv}.`);
   }
 

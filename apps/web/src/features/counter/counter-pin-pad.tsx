@@ -23,7 +23,7 @@ interface CounterPinPadProps {
 
 const KEYPAD_DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 const MAX_PIN_LENGTH = 8;
-const MIN_PIN_LENGTH = 4;
+const MIN_PIN_LENGTH = 6;
 
 export function CounterPinPad({
   selectedStaffName,
@@ -98,17 +98,13 @@ export function CounterPinPad({
         {selectedStaffName ? (
           <div className="flex items-center justify-between gap-2">
             <div>
-              <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                {selectedStaffLabel}
-              </p>
-              <p className="font-myanmar text-base font-semibold text-[var(--text-primary)]">
-                {selectedStaffName}
-              </p>
+              <p className="erp-type-label text-[var(--text-muted)]">{selectedStaffLabel}</p>
+              <p className="erp-type-subsection-title font-myanmar">{selectedStaffName}</p>
             </div>
             <KeyRound className="size-5 text-[var(--accent-interactive)]" aria-hidden="true" />
           </div>
         ) : (
-          <p className="text-xs font-medium text-[var(--text-muted)]">{selectStaffHint}</p>
+          <p className="erp-type-helper-text">{selectStaffHint}</p>
         )}
       </div>
 
@@ -119,14 +115,12 @@ export function CounterPinPad({
         className="flex min-h-[56px] items-center justify-center gap-2.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4"
       >
         {pin.length === 0 ? (
-          <span className="text-xs font-medium tracking-wide text-[var(--text-muted)]">
-            {pinPlaceholder}
-          </span>
+          <span className="erp-type-caption">{pinPlaceholder}</span>
         ) : (
           Array.from({ length: pin.length }, (_, idx) => (
             <span
               key={idx}
-              className="size-3.5 rounded-[var(--radius-circle)] bg-[var(--accent-primary)] transition-transform"
+              className="size-3.5 rounded-[var(--radius-circle)] bg-[var(--accent-primary)] transition-transform motion-reduce:transition-none"
             />
           ))
         )}
@@ -141,7 +135,7 @@ export function CounterPinPad({
             disabled={!canInteract}
             data-testid={`counter-pin-key-${digit}`}
             onClick={() => handleDigitPress(digit)}
-            className="flex min-h-[56px] cursor-pointer items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] font-mono text-xl font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-muted)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            className="erp-type-display-hero flex min-h-[56px] cursor-pointer items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] font-mono transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {digit}
           </button>
@@ -153,7 +147,7 @@ export function CounterPinPad({
           data-testid="counter-pin-clear"
           aria-label={clearLabel}
           onClick={() => onChangePin("")}
-          className="flex min-h-[56px] cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+          className="erp-type-button-label flex min-h-[56px] cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] transition-colors motion-reduce:transition-none hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Eraser className="size-4 shrink-0" aria-hidden="true" />
           <span>{clearLabel}</span>
@@ -164,7 +158,7 @@ export function CounterPinPad({
           disabled={!canInteract}
           data-testid="counter-pin-key-0"
           onClick={() => handleDigitPress("0")}
-          className="flex min-h-[56px] cursor-pointer items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] font-mono text-xl font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-muted)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+          className="erp-type-display-hero flex min-h-[56px] cursor-pointer items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] font-mono transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50"
         >
           0
         </button>
@@ -175,7 +169,7 @@ export function CounterPinPad({
           data-testid="counter-pin-backspace"
           aria-label={backspaceLabel}
           onClick={() => onChangePin(pin.slice(0, -1))}
-          className="flex min-h-[56px] cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+          className="erp-type-button-label flex min-h-[56px] cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] transition-colors motion-reduce:transition-none hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Delete className="size-4 shrink-0" aria-hidden="true" />
           <span>{backspaceLabel}</span>
@@ -187,7 +181,7 @@ export function CounterPinPad({
         data-testid="counter-unlock-button"
         disabled={!canSubmit}
         onClick={onSubmit}
-        className="min-h-[48px] w-full gap-2 rounded-[var(--radius-pill)] text-sm font-semibold"
+        className="erp-touch-primary min-h-[48px] w-full gap-2 rounded-[var(--radius-pill)]"
       >
         <Unlock className="size-4 shrink-0" aria-hidden="true" />
         <span>{isSubmitting ? unlockingLabel : unlockLabel}</span>

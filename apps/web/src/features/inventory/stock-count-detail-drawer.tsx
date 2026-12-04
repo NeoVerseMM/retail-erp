@@ -528,12 +528,12 @@ export function StockCountDetailDrawer({
               <StatusBadge status={summary.status} label={localizeStatus(summary.status)} />
               <StatusBadge status={summary.countType} label={localizeStatus(summary.countType)} />
               {summary.isBlind ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
+                <span className="erp-type-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2.5 py-0.5 text-[var(--text-secondary)]">
                   <EyeOff className="size-3" aria-hidden="true" />
                   {t("inventoryOps.blindCountBadge")}
                 </span>
               ) : null}
-              <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+              <span className="erp-type-caption text-[var(--text-secondary)] tabular-nums">
                 {t("inventory.countDrawer.progressBase", {
                   pct: progressPct,
                   counted: summary.countedLines + summary.adjustedLines,
@@ -705,16 +705,16 @@ export function StockCountDetailDrawer({
                             <td data-label={t("table.name")} data-stack-primary>
                               <div className="min-w-0">
                                 <p className="font-medium text-[var(--text-primary)]">
-                                  <span className="font-mono text-xs">{line.sku}</span> —{" "}
-                                  {bilingual.primary}
+                                  <span className="erp-type-table-cell font-mono">{line.sku}</span>{" "}
+                                  — {bilingual.primary}
                                 </p>
                                 {bilingual.secondary ? (
-                                  <p className="truncate font-myanmar text-xs text-[var(--text-muted)]">
+                                  <p className="erp-type-caption erp-cell-clamp font-myanmar text-[var(--text-muted)]">
                                     {bilingual.secondary}
                                   </p>
                                 ) : null}
                                 {line.recountReason ? (
-                                  <p className="mt-0.5 text-[11px] font-medium text-[var(--status-danger-fg)]">
+                                  <p className="erp-type-helper-text mt-0.5 font-medium text-[var(--status-danger-fg)]">
                                     {t("inventory.countDrawer.recountNotePrefix", {
                                       reason: line.recountReason,
                                     })}
@@ -731,7 +731,7 @@ export function StockCountDetailDrawer({
                             {!summary.blindMasked ? (
                               <td
                                 data-label={t("inventory.countDrawer.systemHeader")}
-                                className="text-end font-mono text-xs tabular-nums"
+                                className="erp-type-table-cell text-end font-sans tabular-nums"
                               >
                                 {line.systemQuantitySnapshot ? (
                                   <div>
@@ -741,7 +741,7 @@ export function StockCountDetailDrawer({
                                       unitCode={line.baseUnitCode}
                                     />
                                     {line.hasStockChangedSinceCount && line.liveQuantityOnHand ? (
-                                      <div className="mt-0.5 text-[11px] text-[var(--status-warning-fg)]">
+                                      <div className="erp-type-caption mt-0.5 text-[var(--status-warning-fg)]">
                                         {t("inventory.countDrawer.livePrefix")}{" "}
                                         <QuantityDisplay
                                           value={line.liveQuantityOnHand}
@@ -768,7 +768,7 @@ export function StockCountDetailDrawer({
                                     })}
                                     value={draft.unitId}
                                     onChange={(e) => updateDraft(line, { unitId: e.target.value })}
-                                    className="min-h-[40px] w-24 text-xs"
+                                    className="w-24"
                                   >
                                     {line.availableUnits.map((u) => (
                                       <option key={u.unitId} value={u.unitId}>
@@ -787,33 +787,32 @@ export function StockCountDetailDrawer({
                                       updateDraft(line, { enteredQuantity: e.target.value })
                                     }
                                     placeholder="0"
-                                    className="min-h-[40px] w-24 font-mono text-xs tabular-nums"
+                                    className="w-24 font-sans tabular-nums"
                                   />
                                   <Button
                                     type="submit"
                                     size="sm"
                                     data-testid={`save-count-${line.sku}`}
                                     disabled={recordCountMutation.isPending}
-                                    className="min-h-[40px]"
                                   >
                                     {t("actions.save")}
                                   </Button>
                                 </form>
                               ) : line.countedBaseQuantity ? (
-                                <div className="font-mono text-xs tabular-nums">
+                                <div className="erp-type-table-cell font-sans tabular-nums">
                                   <QuantityDisplay
                                     value={line.countedBaseQuantity}
                                     scale={quantityScale}
                                     unitCode={line.baseUnitCode}
                                   />
                                   {line.enteredQuantity && line.countedUnitCode ? (
-                                    <span className="ml-1 text-[11px] text-[var(--text-muted)]">
+                                    <span className="erp-type-caption ms-1 text-[var(--text-muted)]">
                                       ({line.enteredQuantity} {line.countedUnitCode})
                                     </span>
                                   ) : null}
                                 </div>
                               ) : (
-                                <span className="text-xs text-[var(--text-muted)]">
+                                <span className="erp-type-caption text-[var(--text-muted)]">
                                   {t("inventory.countDrawer.notCounted")}
                                 </span>
                               )}
@@ -823,10 +822,10 @@ export function StockCountDetailDrawer({
                                 data-label={t("table.variance")}
                                 className={
                                   varianceSign > 0
-                                    ? "text-end font-mono text-xs font-semibold text-[var(--status-success-fg)] tabular-nums"
+                                    ? "erp-type-table-cell text-end font-sans font-semibold text-[var(--status-success-fg)] tabular-nums"
                                     : varianceSign < 0
-                                      ? "text-end font-mono text-xs font-semibold text-[var(--status-danger-fg)] tabular-nums"
-                                      : "text-end font-mono text-xs text-[var(--text-secondary)] tabular-nums"
+                                      ? "erp-type-table-cell text-end font-sans font-semibold text-[var(--status-danger-fg)] tabular-nums"
+                                      : "erp-type-table-cell text-end font-sans text-[var(--text-secondary)] tabular-nums"
                                 }
                               >
                                 {line.varianceBaseQuantity ? (
@@ -838,7 +837,7 @@ export function StockCountDetailDrawer({
                                       showPositiveSign
                                     />
                                     {line.varianceValue ? (
-                                      <div className="text-[11px] font-normal text-[var(--text-muted)]">
+                                      <div className="erp-type-caption font-normal text-[var(--text-muted)]">
                                         {formatMoneyDisplay(
                                           line.varianceValue,
                                           currencyScale,
@@ -861,15 +860,15 @@ export function StockCountDetailDrawer({
                                   <button
                                     type="button"
                                     onClick={() => toggleHistory(line.id)}
-                                    className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-interactive)] hover:underline"
+                                    className="erp-type-label inline-flex items-center gap-1 text-[var(--accent-interactive)] hover:underline"
                                   >
                                     <History className="size-3" aria-hidden="true" />
                                     <span>{line.entries.length}x</span>
                                   </button>
                                   {expandedHistoryIds.has(line.id) ? (
-                                    <div className="mt-1 space-y-1 rounded-[var(--radius-sm)] bg-[var(--bg-subtle)] p-2 text-start text-[11px]">
+                                    <div className="erp-type-caption mt-1 space-y-1 rounded-[var(--radius-sm)] bg-[var(--bg-surface-muted)] p-2 text-start text-[var(--text-secondary)]">
                                       {line.entries.map((entry) => (
-                                        <div key={entry.id} className="font-mono">
+                                        <div key={entry.id} className="font-sans tabular-nums">
                                           {t("inventory.countDrawer.attemptEntry", {
                                             attempt: entry.attemptNumber,
                                             qty: entry.enteredQuantity,
@@ -884,7 +883,9 @@ export function StockCountDetailDrawer({
                                   ) : null}
                                 </div>
                               ) : (
-                                <span className="text-xs text-[var(--text-muted)]">0</span>
+                                <span className="erp-type-table-cell text-[var(--text-muted)]">
+                                  0
+                                </span>
                               )}
                             </td>
                           </tr>
@@ -897,7 +898,7 @@ export function StockCountDetailDrawer({
             )}
 
             {linesMeta && linesMeta.totalPages > 1 ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+              <div className="erp-type-caption flex flex-wrap items-center justify-between gap-2 text-[var(--text-secondary)]">
                 <span>
                   {t("inventory.pagination.skusPageSummary", {
                     page: linesMeta.page,

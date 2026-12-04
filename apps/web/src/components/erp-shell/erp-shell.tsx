@@ -95,6 +95,14 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent): void {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        // Do not open CommandPalette over an already-open modal dialog (drawer, confirmation modal, etc.),
+        // while still allowing Cmd/Ctrl+K to toggle/close CommandPalette when it is the active dialog.
+        const otherOpenModal = document.querySelector(
+          'dialog:modal[open]:not([data-testid="command-palette-dialog"])',
+        );
+        if (otherOpenModal !== null) {
+          return;
+        }
         event.preventDefault();
         setPaletteOpen((prev) => !prev);
       }
@@ -191,7 +199,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
             <div className="flex min-h-10 items-center border-b border-[var(--border-subtle)] px-2 py-1">
               <Link
                 href="/admin"
-                className={`flex min-w-0 items-center gap-2 rounded-[var(--radius-control-web)] px-1 py-0.5 text-xs font-semibold text-[var(--text-primary)] ${
+                className={`erp-type-navigation-label flex min-w-0 items-center gap-2 rounded-[var(--radius-control-web)] px-1 py-0.5 font-semibold text-[var(--text-primary)] ${
                   isCollapsed ? "mx-auto justify-center" : ""
                 }`}
                 title={tenantName}
@@ -208,7 +216,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
               {domainGroups.map((group) => (
                 <div key={group.domain} className="space-y-0.5">
                   {!isCollapsed ? (
-                    <p className="px-2 pb-0.5 text-[10.5px] font-medium text-[var(--text-muted)]">
+                    <p className="erp-type-label px-2 pb-0.5 font-medium text-[var(--text-muted)]">
                       {t(`domains.${group.domain}`)}
                     </p>
                   ) : null}
@@ -223,19 +231,19 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                             title={t(`nav.${mod.key}`)}
                             aria-label={isCollapsed ? t(`nav.${mod.key}`) : undefined}
                             aria-current={active ? "page" : undefined}
-                            className={`relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-[12.5px] transition-colors ${
+                            className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 transition-colors ${
                               isCollapsed ? "justify-center" : ""
                             } ${
                               active
                                 ? "bg-[var(--bg-surface-muted)] font-semibold text-[var(--text-primary)]"
-                                : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                                : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                             }`}
                           >
                             <Icon
                               className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
                               aria-hidden="true"
                             />
-                            <span className={isCollapsed ? "sr-only" : "line-clamp-2 leading-snug"}>
+                            <span className={isCollapsed ? "sr-only" : "line-clamp-2"}>
                               {t(`nav.${mod.key}`)}
                             </span>
                           </Link>
@@ -253,12 +261,12 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                   href="/admin/profile"
                   data-testid="sidebar-user-profile-link"
                   title={t("nav.profile")}
-                  className="block rounded-[var(--radius-sm)] px-2 py-1 text-xs text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                  className="block rounded-[var(--radius-sm)] px-2 py-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                 >
-                  <p className="truncate font-semibold text-[var(--text-primary)]">
+                  <p className="erp-type-navigation-label truncate font-semibold text-[var(--text-primary)]">
                     {session.user.fullName}
                   </p>
-                  <p className="truncate text-[10.5px] text-[var(--text-muted)]">
+                  <p className="erp-type-caption truncate text-[var(--text-muted)]">
                     {roleLabel} · {session.user.email}
                   </p>
                 </Link>

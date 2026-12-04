@@ -1,9 +1,22 @@
-import { DESIGN_SYSTEM_VERSION, radii, radiusTokenCatalog } from "@retail-erp/design-tokens";
+import {
+  DESIGN_SYSTEM_VERSION,
+  breakpoints,
+  breakpointTiers,
+  radii,
+  radiusTokenCatalog,
+  typography,
+} from "@retail-erp/design-tokens";
 import { describe, expect, it } from "vitest";
 import {
+  TYPOGRAPHY_ROLE_CLASS_MAP,
+  TYPOGRAPHY_ROLE_ORDER,
   buildContrastAudit,
   buildMaterialContrastAudit,
+  createInitialStageSchemeState,
   evaluateDesignSystemIntegrity,
+  reconcileStageSchemeWithGlobal,
+  resolveEffectiveStageSchemeMode,
+  selectStageSchemeOverride,
 } from "./design-system-helpers";
 
 describe("design system explorer helpers", () => {
@@ -17,7 +30,7 @@ describe("design system explorer helpers", () => {
     }
   });
 
-  it("verifies every alpha-composited Liquid Mist v3.0 material pair passes WCAG AA", () => {
+  it("verifies every alpha-composited Liquid Mist v3.3.0 material pair passes WCAG AA", () => {
     for (const mode of ["light", "dark"] as const) {
       const materialResults = buildMaterialContrastAudit(mode);
       expect(materialResults.length).toBeGreaterThanOrEqual(9);
@@ -32,7 +45,7 @@ describe("design system explorer helpers", () => {
 
   it("verifies complete component governance specs, 4px grid, and Myanmar typography floor", () => {
     const integrity = evaluateDesignSystemIntegrity();
-    expect(DESIGN_SYSTEM_VERSION).toBe("3.1.0");
+    expect(DESIGN_SYSTEM_VERSION).toBe("3.3.0");
     expect(integrity.allSpecsComplete).toBe(true);
     expect(integrity.incompleteIds).toEqual([]);
     expect(integrity.componentCount).toBeGreaterThanOrEqual(10);
@@ -40,6 +53,34 @@ describe("design system explorer helpers", () => {
     expect(integrity.spacingGridValid).toBe(true);
     expect(integrity.mobileTouchFloorDp).toBeGreaterThanOrEqual(48);
     expect(integrity.myanmarLineHeight).toBeGreaterThanOrEqual(1.6);
+    expect(integrity.typographyRoleCount).toBe(15);
+    expect(integrity.breakpointTierCount).toBe(5);
+  });
+
+  it("verifies all 15 v3.3.0 semantic typography roles, Inter + Myanmar line-height contract, and CSS mappings", () => {
+    expect(TYPOGRAPHY_ROLE_ORDER).toHaveLength(15);
+    expect(Object.keys(typography.scale)).toHaveLength(15);
+    expect(typography.latinFontStack).toContain("Inter");
+    expect(typography.myanmarFontStack).toContain("Noto Sans Myanmar");
+
+    for (const roleKey of TYPOGRAPHY_ROLE_ORDER) {
+      const role = typography.scale[roleKey];
+      expect(role).toBeDefined();
+      expect(role.myanmarLineHeight).toBeGreaterThanOrEqual(1.45);
+      expect(TYPOGRAPHY_ROLE_CLASS_MAP[roleKey]).toMatch(/^erp-type-/);
+    }
+  });
+
+  it("verifies the 5-tier responsive breakpoint contract including wide 1440px+", () => {
+    expect(breakpoints.wide).toBe(1440);
+    expect(breakpointTiers).toHaveLength(5);
+    expect(breakpointTiers.map((tier) => tier.label)).toEqual([
+      "<640px",
+      "640-767px",
+      "768-1023px",
+      "1024-1439px",
+      "1440px+",
+    ]);
   });
 
   it("verifies the canonical 8-step Global Rounded Geometry scale and semantic aliases", () => {
@@ -70,5 +111,59 @@ describe("design system explorer helpers", () => {
     expect(radii.card).toBe(radii.lg);
     expect(radii.dialog).toBe(radii.xl);
     expect(radii.sheet).toBe(radii["2xl"]);
+  });
+
+  it("clears prior manual schemeOverride on global theme round-trip (LIGHT -> ds-scheme-dark -> global DARK -> global LIGHT)", () => {
+    // 1. Initial global LIGHT -> stage preview tracks "light"
+    let state = createInitialStageSchemeState("light");
+    expect(resolveEffectiveStageSchemeMode(state, "light")).toBe("light");
+
+    // 2. Manual toggle to ds-scheme-dark while global is LIGHT
+    state = selectStageSchemeOverride("light", "dark");
+    expect(state.schemeOverride).toBe("dark");
+    expect(resolveEffectiveStageSchemeMode(state, "light")).toBe("dark");
+
+    // 3. Global switches to DARK -> clears manual override and tracks "dark"
+    state = reconcileStageSchemeWithGlobal(state, "dark");
+    expect(state.schemeOverride).toBeNull();
+    expect(state.prevGlobalSchemeMode).toBe("dark");
+    expect(resolveEffectiveStageSchemeMode(state, "dark")).toBe("dark");
+
+    // 4. Global returns to LIGHT -> must NOT re-activate stale override; returns "light"
+    state = reconcileStageSchemeWithGlobal(state, "light");
+    expect(state.schemeOverride).toBeNull();
+    expect(resolveEffectiveStageSchemeMode(state, "light")).toBe("light");
+  });
+
+  it("clears prior manual schemeOverride on symmetric global theme round-trip (DARK -> ds-scheme-light -> global LIGHT -> global DARK)", () => {
+    // 1. Initial global DARK -> stage preview tracks "dark"
+    let state = createInitialStageSchemeState("dark");
+    expect(resolveEffectiveStageSchemeMode(state, "dark")).toBe("dark");
+
+    // 2. Manual toggle to ds-scheme-light while global is DARK
+    state = selectStageSchemeOverride("dark", "light");
+    expect(state.schemeOverride).toBe("light");
+    expect(resolveEffectiveStageSchemeMode(state, "dark")).toBe("light");
+
+    // 3. Global switches to LIGHT -> clears manual override and tracks "light"
+    state = reconcileStageSchemeWithGlobal(state, "light");
+    expect(state.schemeOverride).toBeNull();
+    expect(state.prevGlobalSchemeMode).toBe("light");
+    expect(resolveEffectiveStageSchemeMode(state, "light")).toBe("light");
+
+    // 4. Global returns to DARK -> must NOT re-activate stale override; returns "dark"
+    state = reconcileStageSchemeWithGlobal(state, "dark");
+    expect(state.schemeOverride).toBeNull();
+    expect(resolveEffectiveStageSchemeMode(state, "dark")).toBe("dark");
+  });
+
+  it("clears override when manual selection returns to current global scheme mode", () => {
+    let state = createInitialStageSchemeState("light");
+    state = selectStageSchemeOverride("light", "dark");
+    expect(state.schemeOverride).toBe("dark");
+
+    state = selectStageSchemeOverride("light", "light");
+    expect(state.schemeOverride).toBeNull();
+    expect(resolveEffectiveStageSchemeMode(state, "light")).toBe("light");
   });
 });

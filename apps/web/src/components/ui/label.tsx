@@ -11,7 +11,7 @@ export const Label = React.forwardRef<
   <LabelPrimitive.Root
     ref={ref}
     className={cn(
-      "text-xs font-medium leading-snug text-[var(--text-secondary)] peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
+      "erp-type-label text-[var(--text-secondary)] peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
       className,
     )}
     {...props}

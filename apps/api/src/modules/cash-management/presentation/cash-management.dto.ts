@@ -811,9 +811,9 @@ export class CreateManagerApprovalDto {
   @IsUUID()
   readonly approverMembershipId!: string;
 
-  @ApiProperty({ minLength: 4, maxLength: 8, example: "4829" })
+  @ApiProperty({ minLength: 6, maxLength: 8, example: "482910" })
   @IsString()
-  @Matches(/^\d{4,8}$/, { message: "approverPin must be 4 to 8 digits." })
+  @Matches(/^\d{6,8}$/, { message: "approverPin must be 6 to 8 digits." })
   readonly approverPin!: string;
 
   @ApiProperty({ example: "Mid-day cash drop to safe" })

@@ -174,7 +174,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-2.5">
           <div className="flex items-center gap-2">
             <Search className="h-4 w-4 text-[var(--accent-interactive)]" aria-hidden="true" />
-            <h2 id={headingId} className="text-sm font-semibold text-[var(--text-primary)]">
+            <h2 id={headingId} className="erp-type-subsection-title text-[var(--text-primary)]">
               {t("shell.commandPaletteTitle")}
             </h2>
           </div>
@@ -223,7 +223,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
         <div className="erp-surface-subtle max-h-72 overflow-y-auto divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)]">
           {filtered.length === 0 ? (
-            <p className="p-3 text-center text-xs text-[var(--text-muted)]">
+            <p className="erp-type-caption p-3 text-center text-[var(--text-muted)]">
               {t("shell.commandPaletteEmpty")}
             </p>
           ) : (
@@ -236,7 +236,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                   data-testid={`command-item-${item.id}`}
                   onClick={() => void item.run()}
                   onMouseEnter={() => setActiveIndex(idx)}
-                  className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-[13px] transition-colors ${
+                  className={`erp-type-body flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors ${
                     isSelected
                       ? "bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)]"
                       : "bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
@@ -246,14 +246,16 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                     {renderIcon(item.icon)}
                     <span className="font-medium">{item.label}</span>
                   </span>
-                  <span className="text-[11px] text-[var(--text-muted)]">{item.category}</span>
+                  <span className="erp-type-caption text-[var(--text-muted)]">{item.category}</span>
                 </button>
               );
             })
           )}
         </div>
 
-        <p className="text-[11px] text-[var(--text-muted)]">{t("shell.commandPaletteHint")}</p>
+        <p className="erp-type-helper-text text-[var(--text-muted)]">
+          {t("shell.commandPaletteHint")}
+        </p>
       </div>
     </dialog>
   );

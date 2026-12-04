@@ -9,6 +9,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../src/app.module.js";
 import { configureApp } from "../src/app.setup.js";
+import { PlatformPrismaService } from "../src/common/infrastructure/database/platform-prisma.service.js";
 import { generateTotpCode } from "../src/common/infrastructure/security/totp-mfa.service.js";
 import { computeSalesReturnItemsHash } from "../src/modules/invoices/domain/sales-return-calculator.js";
 
@@ -59,6 +60,11 @@ describe("Phase 5 — Unit Conversion Precision (Yard/Meter/Roll), Currency Roun
     await app.init();
 
     pgPool = new Pool({ connectionString: RUNTIME_DB_URL });
+
+    await app.get(PlatformPrismaService).user.updateMany({
+      where: { email: "superadmin@retail-erp.local" },
+      data: { lastTotpCounter: null },
+    });
 
     const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
     const platformLogin = await request(app.getHttpServer())
@@ -184,7 +190,7 @@ describe("Phase 5 — Unit Conversion Precision (Yard/Meter/Roll), Currency Roun
     await request(app.getHttpServer())
       .put("/api/v1/users/me/pos-pin")
       .set("Authorization", `Bearer ${managerAToken}`)
-      .send({ currentPassword: "StaffPassword#2026!", pin: "3690" })
+      .send({ currentPassword: "StaffPassword#2026!", pin: "369025" })
       .expect(200);
 
     await request(app.getHttpServer())
@@ -436,7 +442,7 @@ describe("Phase 5 — Unit Conversion Precision (Yard/Meter/Roll), Currency Roun
           itemsHash: computeSalesReturnItemsHash(retItems),
         },
         approverMembershipId: managerAMembershipId,
-        approverPin: "3690",
+        approverPin: "369025",
         reason: "Customer returned unused cut",
       })
       .expect(201);

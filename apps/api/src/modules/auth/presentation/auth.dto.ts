@@ -46,7 +46,8 @@ export class StaffLoginDto {
 
   @ApiPropertyOptional({
     example: "123456",
-    description: "Mandatory 6-digit TOTP authenticator code when surface is 'platform'",
+    description:
+      "6-digit TOTP authenticator code (mandatory when surface is 'platform', or for Staff accounts with MFA enabled)",
   })
   @IsOptional()
   @IsString()
@@ -198,8 +199,7 @@ export class AuthSessionResponseDto {
   readonly accessToken!: string;
 
   @ApiPropertyOptional({
-    description:
-      "Returned only for Customer Portal clients or native mobile Staff clients (`x-client-platform: mobile` without browser Origin)",
+    description: "Returned only for Customer Portal clients",
   })
   readonly refreshToken?: string;
 
@@ -311,12 +311,18 @@ export class StaffPinRosterRequestDto {
   @IsUUID()
   readonly terminalId!: string;
 
-  @ApiProperty({ minLength: 16, maxLength: 512 })
+  @ApiPropertyOptional({
+    minLength: 16,
+    maxLength: 512,
+    description:
+      "Optional when the bound HttpOnly terminal device cookie is already present on the browser.",
+  })
+  @IsOptional()
   @TrimString()
   @IsString()
   @MinLength(16)
   @MaxLength(512)
-  readonly deviceToken!: string;
+  readonly deviceToken?: string;
 }
 
 export class PinRosterMemberDto {
@@ -335,8 +341,13 @@ export class StaffPinLoginDto extends StaffPinRosterRequestDto {
   @IsUUID()
   readonly membershipId!: string;
 
-  @ApiProperty({ minLength: 4, maxLength: 8, example: "4829" })
+  @ApiProperty({ minLength: 6, maxLength: 8, example: "482910" })
   @IsString()
-  @Matches(/^\d{4,8}$/, { message: "pin must be 4 to 8 digits." })
+  @Matches(/^\d{6,8}$/, { message: "pin must be 6 to 8 digits." })
   readonly pin!: string;
+}
+
+export class TerminalUnbindResponseDto {
+  @ApiProperty({ example: true })
+  readonly success!: boolean;
 }

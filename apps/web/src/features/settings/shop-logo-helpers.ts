@@ -1,7 +1,7 @@
 export const ALLOWED_LOGO_MIME_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 export const MAX_LOGO_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_LOGO_DIMENSION = 256;
-export const MAX_LOGO_DATA_URL_LENGTH = 150_000;
+export const MAX_LOGO_DATA_URL_LENGTH = 136_000;
 
 const DATA_URL_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
 

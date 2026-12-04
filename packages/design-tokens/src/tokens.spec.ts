@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import { compositedContrastRatio, contrastRatio, relativeLuminance } from "./contrast.js";
 import { generateFlutterTokensDart, generateWebTokensCss } from "./generators.js";
 import {
+  breakpoints,
+  breakpointTiers,
   componentSpecs,
   DESIGN_SYSTEM_VERSION,
   designPrinciples,
@@ -117,7 +119,7 @@ describe("@retail-erp/design-tokens", () => {
   });
 
   it("exposes the 5 approved foundation swatches with >= 3:1 Ocean Teal chart contrast", () => {
-    expect(DESIGN_SYSTEM_VERSION).toBe("3.1.0");
+    expect(DESIGN_SYSTEM_VERSION).toBe("3.3.0");
     expect(foundationSwatches.map((swatch) => swatch.hex)).toEqual([
       "#2D43D6",
       "#6898F9",
@@ -126,6 +128,96 @@ describe("@retail-erp/design-tokens", () => {
       "#283347",
     ]);
     expect(contrastRatio("#2A97A6", semanticColors.light.surface)).toBeGreaterThanOrEqual(3.0);
+  });
+
+  it("defines Inter + Noto Sans Myanmar stacks, all 15 semantic typography roles, and 5-tier breakpoints", () => {
+    expect(typography.latinFontStack.startsWith('"Inter"')).toBe(true);
+    expect(typography.myanmarFontStack.startsWith('"Noto Sans Myanmar"')).toBe(true);
+
+    const expectedRoles = [
+      "displayHero",
+      "pageTitle",
+      "sectionTitle",
+      "subsectionTitle",
+      "bodyLarge",
+      "body",
+      "bodyStrong",
+      "label",
+      "caption",
+      "helperText",
+      "financialAmount",
+      "tableHeader",
+      "tableCell",
+      "navigationLabel",
+      "buttonLabel",
+    ] as const;
+
+    expect(Object.keys(typography.scale)).toEqual([...expectedRoles]);
+    expect(typography.scale.pageTitle.fontSizePx).toBe(20);
+    expect(typography.scale.pageTitle.lineHeightPx).toBe(26);
+    expect(typography.scale.pageTitle.fontWeight).toBe(600);
+
+    const headingRoles = new Set(["displayHero", "pageTitle", "sectionTitle", "subsectionTitle"]);
+    const tabularRoles = new Set([
+      "displayHero",
+      "bodyStrong",
+      "caption",
+      "financialAmount",
+      "tableCell",
+    ]);
+
+    for (const roleKey of expectedRoles) {
+      const token = typography.scale[roleKey];
+      expect(token.displayName.length).toBeGreaterThan(2);
+      expect(token.fontFamily).toBe("latin");
+      expect(token.fontSizePx).toBeGreaterThan(0);
+      expect(token.lineHeightPx).toBeGreaterThanOrEqual(token.fontSizePx);
+      expect([400, 500, 600, 700]).toContain(token.fontWeight);
+      expect(["textPrimary", "textSecondary", "textMuted"]).toContain(token.colorRole);
+      expect(token.myanmarLineHeight).toBe(headingRoles.has(roleKey) ? 1.45 : 1.6);
+      expect(token.tabularNums).toBe(tabularRoles.has(roleKey));
+    }
+
+    expect(breakpoints).toEqual({
+      sm: 640,
+      md: 768,
+      lg: 1024,
+      xl: 1280,
+      wide: 1440,
+    });
+    expect(breakpoints.sm).toBeLessThan(breakpoints.md);
+    expect(breakpoints.md).toBeLessThan(breakpoints.lg);
+    expect(breakpoints.lg).toBeLessThan(breakpoints.xl);
+    expect(breakpoints.xl).toBeLessThan(breakpoints.wide);
+    expect(breakpointTiers).toHaveLength(5);
+  });
+
+  it("emits Prettier-safe CSS variables and dart-format-safe Dart constants for all 15 roles and 5 breakpoints", () => {
+    const css = generateWebTokensCss();
+    expect(css).toContain("--bp-sm: 640px;");
+    expect(css).toContain("--bp-md: 768px;");
+    expect(css).toContain("--bp-lg: 1024px;");
+    expect(css).toContain("--bp-xl: 1280px;");
+    expect(css).toContain("--bp-wide: 1440px;");
+    expect(css).toContain("--type-display-hero-size: 24px;");
+    expect(css).toContain("--type-page-title-size: 20px;");
+    expect(css).toContain("--type-financial-amount-size: 16px;");
+    expect(css).toContain("--type-button-label-weight: 600;");
+    for (const line of css.split("\n")) {
+      expect(line.length, `CSS line exceeds 100 chars: ${line}`).toBeLessThanOrEqual(100);
+    }
+
+    const dart = generateFlutterTokensDart();
+    expect(dart).toContain("static const String latinFontFamily = 'Inter';");
+    expect(dart).toContain("static const String myanmarFontFamily = 'NotoSansMyanmar';");
+    expect(dart).toContain("static const double breakpointSm = 640;");
+    expect(dart).toContain("static const double breakpointWide = 1440;");
+    expect(dart).toContain("static const double typePageTitleSize = 20;");
+    expect(dart).toContain("static const FontWeight typeNavigationLabelWeight = FontWeight.w500;");
+    expect(dart).toContain("static const bool typeFinancialAmountTabular = true;");
+    for (const line of dart.split("\n")) {
+      expect(line.length, `Dart line exceeds 80 chars: ${line}`).toBeLessThanOrEqual(80);
+    }
   });
 
   it("enforces bounded blur caps and >= 4.5:1 alpha-composited WCAG AA contrast for Liquid Mist materials", () => {

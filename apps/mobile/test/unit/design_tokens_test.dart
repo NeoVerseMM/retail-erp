@@ -117,5 +117,117 @@ void main() {
       expect(AppMaterialTokens.highContrastLight.overlayBlurSigma, 0);
       expect(AppMaterialTokens.highContrastDark.floatingBlurSigma, 0);
     });
+
+    test('AppBreakpoints matches canonical 5-tier scale and boundary helpers', () {
+      expect(AppBreakpoints.sm, 640);
+      expect(AppBreakpoints.md, 768);
+      expect(AppBreakpoints.lg, 1024);
+      expect(AppBreakpoints.xl, 1280);
+      expect(AppBreakpoints.wide, 1440);
+
+      expect(AppBreakpoints.tierForWidth(390), AppBreakpointTier.compact);
+      expect(AppBreakpoints.tierForWidth(640), AppBreakpointTier.sm);
+      expect(AppBreakpoints.tierForWidth(768), AppBreakpointTier.md);
+      expect(AppBreakpoints.tierForWidth(1024), AppBreakpointTier.lg);
+      expect(AppBreakpoints.tierForWidth(1440), AppBreakpointTier.wide);
+
+      expect(AppBreakpoints.isCompact(639), isTrue);
+      expect(AppBreakpoints.isCompact(640), isFalse);
+      expect(AppBreakpoints.isTabletOrWider(768), isTrue);
+      expect(AppBreakpoints.isDesktopOrWider(1024), isTrue);
+    });
+
+    test(
+      'AppTypography exposes all 15 semantic roles with Inter + NotoSansMyanmar + tabular numerals',
+      () {
+        const Color fg = AppPalette.lightTextPrimary;
+        final List<TextStyle> allEnRoles = <TextStyle>[
+          AppTypography.displayHero(fg),
+          AppTypography.pageTitle(fg),
+          AppTypography.sectionTitle(fg),
+          AppTypography.subsectionTitle(fg),
+          AppTypography.bodyLarge(fg),
+          AppTypography.body(fg),
+          AppTypography.bodyStrong(fg),
+          AppTypography.label(fg),
+          AppTypography.caption(fg),
+          AppTypography.helperText(fg),
+          AppTypography.financialAmount(fg),
+          AppTypography.tableHeader(fg),
+          AppTypography.tableCell(fg),
+          AppTypography.navigationLabel(fg),
+          AppTypography.buttonLabel(fg),
+        ];
+
+        expect(allEnRoles, hasLength(15));
+        for (final TextStyle style in allEnRoles) {
+          expect(style.fontFamily, 'Inter');
+          expect(style.fontFamilyFallback?.first, 'NotoSansMyanmar');
+        }
+
+        expect(AppTypography.pageTitle(fg).fontSize, 20);
+        expect(AppTypography.pageTitle(fg).fontWeight, FontWeight.w600);
+        expect(
+          AppTypography.displayHero(fg).fontFeatures,
+          contains(const FontFeature.tabularFigures()),
+        );
+        expect(
+          AppTypography.bodyStrong(fg).fontFeatures,
+          contains(const FontFeature.tabularFigures()),
+        );
+        expect(
+          AppTypography.caption(fg).fontFeatures,
+          contains(const FontFeature.tabularFigures()),
+        );
+        expect(
+          AppTypography.financialAmount(fg).fontFeatures,
+          contains(const FontFeature.tabularFigures()),
+        );
+        expect(
+          AppTypography.tableCell(fg).fontFeatures,
+          contains(const FontFeature.tabularFigures()),
+        );
+
+        final List<TextStyle> allMyRoles = <TextStyle>[
+          AppTypography.displayHero(fg, myanmar: true),
+          AppTypography.pageTitle(fg, myanmar: true),
+          AppTypography.sectionTitle(fg, myanmar: true),
+          AppTypography.subsectionTitle(fg, myanmar: true),
+          AppTypography.bodyLarge(fg, myanmar: true),
+          AppTypography.body(fg, myanmar: true),
+          AppTypography.bodyStrong(fg, myanmar: true),
+          AppTypography.label(fg, myanmar: true),
+          AppTypography.caption(fg, myanmar: true),
+          AppTypography.helperText(fg, myanmar: true),
+          AppTypography.financialAmount(fg, myanmar: true),
+          AppTypography.tableHeader(fg, myanmar: true),
+          AppTypography.tableCell(fg, myanmar: true),
+          AppTypography.navigationLabel(fg, myanmar: true),
+          AppTypography.buttonLabel(fg, myanmar: true),
+        ];
+
+        for (final TextStyle style in allMyRoles) {
+          expect(style.height, greaterThanOrEqualTo(1.55));
+        }
+      },
+    );
+
+    test(
+      'Selected ChoiceChip/FilterChip tokens pass >= 4.5:1 WCAG AA contrast across all 4 schemes',
+      () {
+        for (final AppSemanticColors scheme in <AppSemanticColors>[
+          AppSemanticColors.light,
+          AppSemanticColors.dark,
+          AppSemanticColors.highContrastLight,
+          AppSemanticColors.highContrastDark,
+        ]) {
+          expect(_contrastRatio(scheme.accent, scheme.accentSoft), greaterThanOrEqualTo(4.5));
+          expect(
+            _contrastRatio(scheme.textPrimary, scheme.surfaceSubtle),
+            greaterThanOrEqualTo(4.5),
+          );
+        }
+      },
+    );
   });
 }

@@ -56,6 +56,7 @@ export default function CounterLockScreenPage() {
   const [isUnlocking, setIsUnlocking] = useState(false);
 
   const [unbindDialogOpen, setUnbindDialogOpen] = useState(false);
+  const [isUnbinding, setIsUnbinding] = useState(false);
   const [showManualBind, setShowManualBind] = useState(false);
   const [manualDomainCode, setManualDomainCode] = useState("");
   const [manualTerminalId, setManualTerminalId] = useState("");
@@ -82,7 +83,6 @@ export default function CounterLockScreenPage() {
         body: {
           domainCode: boundTerminal.domainCode,
           terminalId: boundTerminal.terminalId,
-          deviceToken: boundTerminal.deviceToken,
         },
       });
       if (error || !data) {
@@ -119,7 +119,6 @@ export default function CounterLockScreenPage() {
         branchName: t("counter.defaultBranchName"),
         cashDrawerId: "",
         cashDrawerName: t("counter.defaultDrawerName"),
-        deviceToken: trimmedToken,
         boundAt: new Date().toISOString(),
       });
       return data;
@@ -140,7 +139,7 @@ export default function CounterLockScreenPage() {
   const activeMembershipId = selectedMember?.membershipId ?? "";
 
   async function handleUnlock(): Promise<void> {
-    if (!boundTerminal || !selectedMember || pin.length < 4 || isUnlocking) {
+    if (!boundTerminal || !selectedMember || pin.length < 6 || isUnlocking) {
       return;
     }
     setLoginError(null);
@@ -149,7 +148,6 @@ export default function CounterLockScreenPage() {
       await loginWithPin({
         domainCode: boundTerminal.domainCode,
         terminalId: boundTerminal.terminalId,
-        deviceToken: boundTerminal.deviceToken,
         membershipId: selectedMember.membershipId,
         pin,
       });
@@ -160,6 +158,22 @@ export default function CounterLockScreenPage() {
       setLoginError(err instanceof Error ? err.message : t("counter.invalidPin"));
     } finally {
       setIsUnlocking(false);
+    }
+  }
+
+  async function handleUnbindTerminal(): Promise<void> {
+    if (isUnbinding) {
+      return;
+    }
+    setIsUnbinding(true);
+    try {
+      await apiClient.POST("/api/v1/auth/staff/terminal-unbind", {}).catch(() => undefined);
+    } finally {
+      clearBoundTerminal();
+      setSelectedMembershipId("");
+      setPin("");
+      setUnbindDialogOpen(false);
+      setIsUnbinding(false);
     }
   }
 
@@ -186,16 +200,14 @@ export default function CounterLockScreenPage() {
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="truncate text-base font-bold text-[var(--text-primary)] sm:text-lg">
-                  {t("counter.title")}
-                </h1>
+                <h1 className="erp-type-page-title min-w-0 break-words">{t("counter.title")}</h1>
                 {boundTerminal ? (
-                  <span className="erp-surface-subtle rounded-[var(--radius-pill)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent-interactive)]">
+                  <span className="erp-surface-subtle erp-type-label rounded-[var(--radius-pill)] px-2.5 py-0.5 font-mono text-[var(--accent-interactive)]">
                     {boundTerminal.domainCode}
                   </span>
                 ) : null}
               </div>
-              <p className="text-xs text-[var(--text-secondary)]">
+              <p className="erp-type-caption text-[var(--text-secondary)]">
                 {boundTerminal
                   ? t("counter.terminalHeaderMeta", {
                       terminalName: boundTerminal.terminalName,
@@ -229,7 +241,7 @@ export default function CounterLockScreenPage() {
                   className="min-h-9 gap-1.5"
                 >
                   <RefreshCw
-                    className={`size-3.5 ${rosterQuery.isFetching ? "animate-spin" : ""}`}
+                    className={`size-3.5 ${rosterQuery.isFetching ? "animate-spin motion-reduce:animate-none" : ""}`}
                     aria-hidden="true"
                   />
                   <span className="hidden sm:inline">{t("counter.refreshRoster")}</span>
@@ -254,7 +266,7 @@ export default function CounterLockScreenPage() {
         {!boundTerminal ? (
           <Card className="mx-auto max-w-2xl rounded-[var(--radius-2xl)]">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
+              <CardTitle className="flex items-center gap-2">
                 <MonitorSmartphone
                   className="size-5 text-[var(--accent-interactive)]"
                   aria-hidden="true"
@@ -268,7 +280,7 @@ export default function CounterLockScreenPage() {
                 <Link
                   href="/login/admin?redirect=/admin/cash"
                   data-testid="counter-go-admin-bind"
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-pill)] bg-[var(--accent-primary)] px-5 py-2 text-sm font-semibold text-[var(--accent-primary-ink)] transition-colors hover:bg-[var(--accent-primary-hover)]"
+                  className="erp-type-button-label erp-touch-primary inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-pill)] bg-[var(--accent-primary)] px-5 py-2 text-[var(--accent-primary-ink)] transition-colors motion-reduce:transition-none hover:bg-[var(--accent-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                 >
                   <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
                   <span>{t("counter.goAdminBindButton")}</span>
@@ -277,7 +289,7 @@ export default function CounterLockScreenPage() {
                   type="button"
                   variant="outline"
                   onClick={() => setShowManualBind((prev) => !prev)}
-                  className="min-h-[44px]"
+                  className="erp-touch-primary min-h-[44px]"
                 >
                   {t("counter.manualBindToggle")}
                 </Button>
@@ -288,9 +300,7 @@ export default function CounterLockScreenPage() {
                   onSubmit={handleManualBindSubmit}
                   className="erp-surface-subtle space-y-3 rounded-[var(--radius-lg)] p-4"
                 >
-                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                    {t("counter.manualBindTitle")}
-                  </h2>
+                  <h2 className="erp-type-subsection-title">{t("counter.manualBindTitle")}</h2>
 
                   {manualError ? (
                     <Alert variant="destructive" role="alert">
@@ -305,9 +315,9 @@ export default function CounterLockScreenPage() {
                       <Input
                         id="manual-domain-code"
                         value={manualDomainCode}
-                        onChange={(e) => setManualDomainCode(e.target.value)}
+                        onChange={(e) => setManualDomainCode(e.target.value.toUpperCase())}
                         placeholder={t("auth.domainCodePlaceholder")}
-                        className="font-mono uppercase"
+                        className="font-mono"
                         required
                       />
                     </div>
@@ -329,7 +339,7 @@ export default function CounterLockScreenPage() {
                         value={manualTerminalId}
                         onChange={(e) => setManualTerminalId(e.target.value)}
                         placeholder={t("counter.terminalIdPlaceholder")}
-                        className="font-mono text-xs"
+                        className="erp-type-table-cell font-mono"
                         required
                       />
                     </div>
@@ -341,7 +351,7 @@ export default function CounterLockScreenPage() {
                         value={manualDeviceToken}
                         onChange={(e) => setManualDeviceToken(e.target.value)}
                         placeholder={t("counter.deviceTokenPlaceholder")}
-                        className="font-mono text-xs"
+                        className="erp-type-table-cell font-mono"
                         required
                       />
                     </div>
@@ -351,7 +361,7 @@ export default function CounterLockScreenPage() {
                     <Button
                       type="submit"
                       disabled={manualBindMutation.isPending}
-                      className="min-h-[44px]"
+                      className="erp-touch-primary min-h-[44px]"
                     >
                       {manualBindMutation.isPending
                         ? t("counter.verifyingTerminal")
@@ -373,7 +383,9 @@ export default function CounterLockScreenPage() {
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={() => clearBoundTerminal()}
+                    disabled={isUnbinding}
+                    onClick={() => void handleUnbindTerminal()}
+                    className="min-h-[max(1.75rem,var(--target-size))]"
                   >
                     {t("counter.clearStaleBinding")}
                   </Button>
@@ -385,7 +397,7 @@ export default function CounterLockScreenPage() {
               {/* Left Panel: Touch-Friendly Staff Roster */}
               <Card className="lg:col-span-7">
                 <CardHeader className="pb-3">
-                  <CardTitle className="flex items-center gap-2 text-base">
+                  <CardTitle className="flex items-center gap-2">
                     <Users className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
                     <span>{t("counter.staffRosterTitle")}</span>
                   </CardTitle>
@@ -417,7 +429,7 @@ export default function CounterLockScreenPage() {
                               setPin("");
                               setLoginError(null);
                             }}
-                            className={`flex min-h-[68px] cursor-pointer items-center gap-3 rounded-[var(--radius-lg)] border px-3.5 py-2.5 text-left transition-colors ${
+                            className={`flex min-h-[68px] cursor-pointer items-center gap-3 rounded-[var(--radius-lg)] border px-3.5 py-2.5 text-left transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
                               selected
                                 ? "border-[var(--accent-primary)] bg-[var(--accent-soft-bg)]"
                                 : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-muted)]"
@@ -425,20 +437,16 @@ export default function CounterLockScreenPage() {
                           >
                             <span
                               aria-hidden="true"
-                              className={`flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-circle)] ${
+                              className={`erp-type-label flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-circle)] ${
                                 selected
                                   ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
                                   : "bg-[var(--bg-surface-muted)] text-[var(--text-primary)]"
-                              } ${
-                                isMyanmar
-                                  ? "font-myanmar text-xs font-semibold"
-                                  : "text-xs font-bold"
-                              }`}
+                              } ${isMyanmar ? "font-myanmar" : "font-bold"}`}
                             >
                               {initials}
                             </span>
                             <span className="min-w-0 flex-1">
-                              <span className="font-myanmar block truncate text-sm font-semibold text-[var(--text-primary)]">
+                              <span className="erp-type-body-strong font-myanmar block truncate">
                                 {member.displayName}
                               </span>
                             </span>
@@ -459,7 +467,7 @@ export default function CounterLockScreenPage() {
               {/* Right Panel: Personal PIN Pad */}
               <Card className="lg:col-span-5">
                 <CardHeader className="pb-3">
-                  <CardTitle className="text-base">{t("counter.pinPadTitle")}</CardTitle>
+                  <CardTitle>{t("counter.pinPadTitle")}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {loginError ? (
@@ -498,7 +506,7 @@ export default function CounterLockScreenPage() {
       </div>
 
       {/* Footer link back to full Admin Password Sign-In */}
-      <footer className="mx-auto mt-6 flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+      <footer className="erp-type-caption mx-auto mt-6 flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 text-[var(--text-secondary)]">
         <span>
           {t("counter.footerBrand", {
             brandTitle: t("auth.brandTitle"),
@@ -507,7 +515,7 @@ export default function CounterLockScreenPage() {
         </span>
         <Link
           href="/login/admin"
-          className="font-semibold text-[var(--accent-interactive)] hover:underline"
+          className="erp-type-navigation-label rounded-[var(--radius-xs)] font-semibold text-[var(--accent-interactive)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
         >
           {t("counter.ownerPasswordSignIn")}
         </Link>
@@ -522,19 +530,20 @@ export default function CounterLockScreenPage() {
         testId="counter-unbind-confirm-dialog"
       >
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="outline" onClick={() => setUnbindDialogOpen(false)}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isUnbinding}
+            onClick={() => setUnbindDialogOpen(false)}
+          >
             {t("common.cancel")}
           </Button>
           <Button
             type="button"
             variant="destructive"
             data-testid="counter-unbind-confirm-button"
-            onClick={() => {
-              clearBoundTerminal();
-              setSelectedMembershipId("");
-              setPin("");
-              setUnbindDialogOpen(false);
-            }}
+            disabled={isUnbinding}
+            onClick={() => void handleUnbindTerminal()}
           >
             {t("actions.unbindTablet")}
           </Button>

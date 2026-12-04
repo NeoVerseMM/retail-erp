@@ -146,7 +146,7 @@ export function DailyClosingDetailDrawer({
         ) : !detail ? (
           <EmptyState title={t("emptyStates.noRecords")} />
         ) : (
-          <div className="space-y-4 text-xs">
+          <div className="erp-type-body space-y-4">
             <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={detail.status} label={localizeStatus(detail.status)} />
@@ -156,7 +156,7 @@ export function DailyClosingDetailDrawer({
                     label={`${t("cash.dailyClosing.managerReviewStatusLabel")}: ${localizeStatus(snapshot.metrics.managerReviewStatus)}`}
                   />
                 ) : null}
-                <span className="text-[11px] text-[var(--text-secondary)]">
+                <span className="erp-type-caption text-[var(--text-secondary)]">
                   {t("cash.dailyClosing.reopenCountLabel")}: {detail.reopenCount} · v
                   {detail.version}
                 </span>
@@ -171,7 +171,7 @@ export function DailyClosingDetailDrawer({
                     setReopenError(null);
                     setReopenModalOpen(true);
                   }}
-                  className="gap-1.5"
+                  className="min-h-[max(1.75rem,var(--target-size))] gap-1.5"
                 >
                   <RotateCcw className="size-3.5" aria-hidden="true" />
                   <span>{t("cash.dailyClosing.reopenButton")}</span>
@@ -181,7 +181,7 @@ export function DailyClosingDetailDrawer({
 
             {detail.notes ? (
               <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
-                <p className="text-[11px] font-semibold text-[var(--text-muted)]">
+                <p className="erp-type-label text-[var(--text-muted)]">
                   {t("cash.dailyClosing.closingNotesLabel")}
                 </p>
                 <p className="mt-1 text-[var(--text-primary)]">{detail.notes}</p>
@@ -218,12 +218,12 @@ export function DailyClosingDetailDrawer({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
-                <p className="font-semibold text-[var(--text-primary)]">
+                <p className="erp-type-subsection-title">
                   {t("cash.dailyClosing.salesSectionTitle")}
                 </p>
                 <div className="flex justify-between">
                   <span className="text-[var(--text-secondary)]">{t("dashboard.cashSales")}</span>
-                  <span className="font-mono tabular-nums">
+                  <span className="erp-type-table-cell font-medium">
                     {formatMoneyDisplay(detail.cashSales, currencyScale, currency)}
                   </span>
                 </div>
@@ -231,7 +231,7 @@ export function DailyClosingDetailDrawer({
                   <span className="text-[var(--text-secondary)]">
                     {t("cash.dailyClosing.mmqrSalesLabel")}
                   </span>
-                  <span className="font-mono tabular-nums">
+                  <span className="erp-type-table-cell font-medium">
                     {formatMoneyDisplay(detail.mmqrSales, currencyScale, currency)}
                   </span>
                 </div>
@@ -239,7 +239,7 @@ export function DailyClosingDetailDrawer({
                   <span className="text-[var(--text-secondary)]">
                     {t("cash.dailyClosing.kpaySalesLabel")}
                   </span>
-                  <span className="font-mono tabular-nums">
+                  <span className="erp-type-table-cell font-medium">
                     {formatMoneyDisplay(detail.kpaySales, currencyScale, currency)}
                   </span>
                 </div>
@@ -247,7 +247,7 @@ export function DailyClosingDetailDrawer({
                   <span className="text-[var(--text-secondary)]">
                     {t("cash.dailyClosing.bankCardSalesLabel")}
                   </span>
-                  <span className="font-mono tabular-nums">
+                  <span className="erp-type-table-cell font-medium">
                     {formatMoneyDisplay(detail.bankCardSales, currencyScale, currency)}
                   </span>
                 </div>
@@ -255,7 +255,7 @@ export function DailyClosingDetailDrawer({
                   <span className="text-[var(--text-secondary)]">
                     {t("cash.dailyClosing.creditSalesLabel")}
                   </span>
-                  <span className="font-mono tabular-nums">
+                  <span className="erp-type-table-cell font-medium">
                     {formatMoneyDisplay(detail.creditSales, currencyScale, currency)}
                   </span>
                 </div>
@@ -263,21 +263,21 @@ export function DailyClosingDetailDrawer({
                   <span className="text-[var(--text-secondary)]">
                     {t("cash.dailyClosing.customerCollectionsLabel")}
                   </span>
-                  <span className="font-mono tabular-nums">
+                  <span className="erp-type-table-cell font-medium">
                     {formatMoneyDisplay(detail.customerCollections, currencyScale, currency)}
                   </span>
                 </div>
               </div>
 
               <div className="space-y-1.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
-                <p className="font-semibold text-[var(--text-primary)]">
+                <p className="erp-type-subsection-title">
                   {t("cash.dailyClosing.cashEquationTitle")}
                 </p>
                 <div className="flex justify-between">
                   <span className="text-[var(--text-secondary)]">
                     {t("cash.dailyClosing.openingCashLabel")}
                   </span>
-                  <span className="font-mono tabular-nums">
+                  <span className="erp-type-table-cell font-medium">
                     {formatMoneyDisplay(detail.openingCashTotal, currencyScale, currency)}
                   </span>
                 </div>
@@ -285,7 +285,7 @@ export function DailyClosingDetailDrawer({
                   <span className="text-[var(--text-secondary)]">
                     {t("cash.dailyClosing.discountsLabel")}
                   </span>
-                  <span className="font-mono tabular-nums">
+                  <span className="erp-type-table-cell font-medium">
                     {formatMoneyDisplay(detail.discountsTotal, currencyScale, currency)}
                   </span>
                 </div>
@@ -293,7 +293,7 @@ export function DailyClosingDetailDrawer({
                   <span className="text-[var(--text-secondary)]">
                     {t("cash.dailyClosing.refundsLabel")}
                   </span>
-                  <span className="font-mono tabular-nums">
+                  <span className="erp-type-table-cell font-medium">
                     {formatMoneyDisplay(detail.refundsTotal, currencyScale, currency)}
                   </span>
                 </div>
@@ -301,7 +301,7 @@ export function DailyClosingDetailDrawer({
                   <span className="text-[var(--text-secondary)]">
                     {t("cash.dailyClosing.expensesLabel")}
                   </span>
-                  <span className="font-mono tabular-nums">
+                  <span className="erp-type-table-cell font-medium">
                     {formatMoneyDisplay(detail.expensesTotal, currencyScale, currency)}
                   </span>
                 </div>
@@ -309,7 +309,7 @@ export function DailyClosingDetailDrawer({
                   <span className="text-[var(--text-secondary)]">
                     {t("cash.dailyClosing.supplierPaymentsLabel")}
                   </span>
-                  <span className="font-mono tabular-nums">
+                  <span className="erp-type-table-cell font-medium">
                     {formatMoneyDisplay(detail.supplierPaymentsTotal, currencyScale, currency)}
                   </span>
                 </div>
@@ -318,15 +318,12 @@ export function DailyClosingDetailDrawer({
 
             {snapshot && snapshot.cashierSummaries.length > 0 ? (
               <div className="space-y-2">
-                <h3
-                  id="drawer-cashier-summary-heading"
-                  className="font-semibold text-[var(--text-primary)]"
-                >
+                <h3 id="drawer-cashier-summary-heading" className="erp-type-subsection-title">
                   {t("cash.dailyClosing.cashierSummaryTitle")}
                 </h3>
                 <ResponsiveTableWrapper
                   headingId="drawer-cashier-summary-heading"
-                  mode="scroll"
+                  mode="stack"
                   flush
                 >
                   <table className="responsive-table">
@@ -342,19 +339,28 @@ export function DailyClosingDetailDrawer({
                     <tbody>
                       {snapshot.cashierSummaries.map((cs) => (
                         <tr key={cs.cashierUserId}>
-                          <td className="font-medium">{cs.cashierName}</td>
-                          <td className="text-end font-mono tabular-nums">
+                          <td
+                            data-label={t("table.cashier")}
+                            data-stack-primary
+                            className="font-medium"
+                          >
+                            {cs.cashierName}
+                          </td>
+                          <td data-label={t("cash.dailyClosingUi.colSales")} className="text-end">
                             {formatMoneyDisplay(cs.salesTotal, currencyScale, currency)}
                           </td>
-                          <td className="text-end font-mono tabular-nums">
+                          <td data-label={t("cash.expectedCashLabel")} className="text-end">
                             {formatMoneyDisplay(cs.expectedClosingCash, currencyScale, currency)}
                           </td>
-                          <td className="text-end font-mono tabular-nums">
+                          <td data-label={t("cash.actualCashLabel")} className="text-end">
                             {cs.actualClosingCash != null
                               ? formatMoneyDisplay(cs.actualClosingCash, currencyScale, currency)
                               : "—"}
                           </td>
-                          <td className="text-end font-mono font-semibold tabular-nums">
+                          <td
+                            data-label={t("cash.varianceLabel")}
+                            className="text-end font-semibold"
+                          >
                             {cs.cashVariance != null
                               ? formatMoneyDisplay(cs.cashVariance, currencyScale, currency)
                               : "—"}
@@ -368,7 +374,7 @@ export function DailyClosingDetailDrawer({
             ) : null}
 
             <div className="space-y-2">
-              <h3 className="font-semibold text-[var(--text-primary)]">
+              <h3 className="erp-type-subsection-title">
                 {t("cash.dailyClosing.auditTimelineTitle")}
               </h3>
               <div className="space-y-2">
@@ -387,7 +393,7 @@ export function DailyClosingDetailDrawer({
                           {snap.actorName}
                         </span>
                       </div>
-                      <span className="text-[11px] text-[var(--text-muted)]">
+                      <span className="erp-type-caption">
                         {formatDisplayDateTime(snap.createdAt, locale)}
                       </span>
                     </div>
@@ -433,13 +439,19 @@ export function DailyClosingDetailDrawer({
           </div>
 
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setReopenModalOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setReopenModalOpen(false)}
+              className="min-h-[max(2rem,var(--target-size))]"
+            >
               {t("common.cancel")}
             </Button>
             <Button
               type="submit"
               disabled={reopenMutation.isPending || reopenReason.trim().length < 5}
               data-testid="drawer-submit-reopen-closing"
+              className="min-h-[max(2rem,var(--target-size))]"
             >
               {reopenMutation.isPending
                 ? t("cash.dailyClosing.reopening")

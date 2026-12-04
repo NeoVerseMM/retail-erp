@@ -141,7 +141,7 @@ export function DashboardTrendChart({
 
   if (aggregated.length === 0) {
     return (
-      <p className="erp-surface-subtle rounded-[var(--radius-control)] border border-dashed px-4 py-8 text-center text-xs text-[var(--text-secondary)]">
+      <p className="erp-surface-subtle erp-type-body rounded-[var(--radius-control)] border border-dashed px-4 py-8 text-center text-[var(--text-secondary)]">
         {emptyLabel}
       </p>
     );
@@ -184,13 +184,13 @@ export function DashboardTrendChart({
 
   return (
     <div className="relative space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="erp-type-caption flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-0.5 sm:gap-1">
           <button
             type="button"
             aria-pressed={showSales}
             onClick={() => setShowSales((prev) => !prev)}
-            className={`inline-flex h-6.5 items-center gap-1.5 rounded-[var(--radius-button)] px-2 text-[11px] font-medium transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] sm:h-7 sm:px-2.5 sm:text-xs ${
+            className={`erp-type-label inline-flex h-6.5 items-center gap-1.5 rounded-[var(--radius-button)] px-2 transition-colors duration-[var(--motion-fast)] motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] sm:h-7 sm:px-2.5 ${
               showSales ? "text-[var(--text-primary)]" : "text-[var(--text-muted)] opacity-55"
             }`}
           >
@@ -206,7 +206,7 @@ export function DashboardTrendChart({
               type="button"
               aria-pressed={showCollections}
               onClick={() => setShowCollections((prev) => !prev)}
-              className={`inline-flex h-6.5 items-center gap-1.5 rounded-[var(--radius-button)] px-2 text-[11px] font-medium transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] sm:h-7 sm:px-2.5 sm:text-xs ${
+              className={`erp-type-label inline-flex h-6.5 items-center gap-1.5 rounded-[var(--radius-button)] px-2 transition-colors duration-[var(--motion-fast)] motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] sm:h-7 sm:px-2.5 ${
                 showCollections
                   ? "text-[var(--text-primary)]"
                   : "text-[var(--text-muted)] opacity-55"
@@ -224,7 +224,7 @@ export function DashboardTrendChart({
             type="button"
             aria-pressed={showExpenses}
             onClick={() => setShowExpenses((prev) => !prev)}
-            className={`inline-flex h-6.5 items-center gap-1.5 rounded-[var(--radius-button)] px-2 text-[11px] font-medium transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] sm:h-7 sm:px-2.5 sm:text-xs ${
+            className={`erp-type-label inline-flex h-6.5 items-center gap-1.5 rounded-[var(--radius-button)] px-2 transition-colors duration-[var(--motion-fast)] motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] sm:h-7 sm:px-2.5 ${
               showExpenses ? "text-[var(--text-primary)]" : "text-[var(--text-muted)] opacity-55"
             }`}
           >
@@ -254,8 +254,8 @@ export function DashboardTrendChart({
       </div>
 
       {activePoint ? (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-y border-[var(--border-subtle)] py-1.5 text-[11px]">
-          <span className="font-sans font-medium text-[var(--text-secondary)] tabular-nums">
+        <div className="erp-type-caption flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-y border-[var(--border-subtle)] py-1.5">
+          <span className="erp-type-label text-[var(--text-secondary)] tabular-nums">
             {activePoint.rangeLabel}
           </span>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-sans tabular-nums">
@@ -263,7 +263,7 @@ export function DashboardTrendChart({
               <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
                 <span
                   aria-hidden="true"
-                  className="size-1.5 shrink-0 rounded-full bg-[var(--accent-interactive)]"
+                  className="size-1.5 shrink-0 rounded-[var(--radius-pill)] bg-[var(--accent-interactive)]"
                 />
                 <span>{salesLabel}</span>
                 <strong className="font-semibold text-[var(--text-primary)]">
@@ -275,7 +275,7 @@ export function DashboardTrendChart({
               <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
                 <span
                   aria-hidden="true"
-                  className="size-1.5 shrink-0 rounded-full bg-[var(--status-success-fg)]"
+                  className="size-1.5 shrink-0 rounded-[var(--radius-pill)] bg-[var(--status-success-fg)]"
                 />
                 <span>{collectionsLabel}</span>
                 <strong className="font-semibold text-[var(--text-primary)]">
@@ -287,7 +287,7 @@ export function DashboardTrendChart({
               <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
                 <span
                   aria-hidden="true"
-                  className="size-1.5 shrink-0 rounded-full bg-[var(--status-warning-fg)]"
+                  className="size-1.5 shrink-0 rounded-[var(--radius-pill)] bg-[var(--status-warning-fg)]"
                 />
                 <span>{expensesLabel}</span>
                 <strong className="font-semibold text-[var(--text-primary)]">
@@ -300,7 +300,7 @@ export function DashboardTrendChart({
       ) : null}
 
       <div>
-        <div className="mb-1 flex items-center justify-between font-sans text-[11px] text-[var(--text-muted)] tabular-nums">
+        <div className="erp-type-caption mb-1 flex items-center justify-between text-[var(--text-muted)] tabular-nums">
           <span>{formatMessage(halfLabelTemplate, { value: midLabel })}</span>
           <span>{formatMessage(maxLabelTemplate, { value: maxLabel })}</span>
         </div>
@@ -468,7 +468,7 @@ export function DashboardTrendChart({
 
         <div
           aria-hidden="true"
-          className="mt-1.5 flex items-center justify-between gap-1 text-[10px] text-[var(--text-muted)] tabular-nums sm:gap-2 sm:text-[11px]"
+          className="erp-type-caption mt-1.5 flex items-center justify-between gap-1 text-[var(--text-muted)] tabular-nums sm:gap-2"
         >
           {tickIndices.map((idx) => {
             const point = aggregated[idx];

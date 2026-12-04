@@ -6,6 +6,8 @@ import '../theme/app_tokens.dart';
 import 'app_button.dart';
 import 'app_card.dart';
 
+final RegExp _myanmarScriptPattern = RegExp(r'[\u1000-\u109F\uAA60-\uAA7F\uA9E0-\uA9FF]');
+
 class AppLoadingState extends StatelessWidget {
   const AppLoadingState({super.key, this.message});
 
@@ -15,6 +17,7 @@ class AppLoadingState extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final resolvedMessage = message ?? context.l10n.loadingLabel;
+    final hasMyanmar = context.isMyanmarLocale || _myanmarScriptPattern.hasMatch(resolvedMessage);
     return Center(
       child: Semantics(
         container: true,
@@ -29,7 +32,7 @@ class AppLoadingState extends StatelessWidget {
               Text(
                 resolvedMessage,
                 textAlign: TextAlign.center,
-                style: AppTypography.body(colors.textSecondary, myanmar: context.isMyanmarLocale),
+                style: AppTypography.body(colors.textSecondary, myanmar: hasMyanmar),
               ),
             ],
           ),
@@ -59,6 +62,8 @@ class AppEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final isMyanmar = context.isMyanmarLocale;
+    final titleMyanmar = isMyanmar || _myanmarScriptPattern.hasMatch(title);
+    final messageMyanmar = isMyanmar || _myanmarScriptPattern.hasMatch(message);
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl, vertical: AppSpacing.xxl),
@@ -74,13 +79,13 @@ class AppEmptyState extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMyanmar),
+              style: AppTypography.sectionTitle(colors.textPrimary, myanmar: titleMyanmar),
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: AppTypography.body(colors.textSecondary, myanmar: isMyanmar),
+              style: AppTypography.body(colors.textSecondary, myanmar: messageMyanmar),
             ),
             if (actionLabel != null && onAction != null) ...<Widget>[
               const SizedBox(height: AppSpacing.md),
@@ -109,7 +114,7 @@ class AppErrorBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final l10n = context.l10n;
-    final isMyanmar = context.isMyanmarLocale;
+    final hasMyanmar = context.isMyanmarLocale || _myanmarScriptPattern.hasMatch(message);
     return AppCard(
       backgroundColor: colors.dangerSoft,
       borderColor: colors.danger,
@@ -128,7 +133,10 @@ class AppErrorBanner extends StatelessWidget {
                   liveRegion: true,
                   child: Text(
                     message,
-                    style: AppTypography.bodyStrong(colors.danger, myanmar: isMyanmar),
+                    style: AppTypography.withMyanmarSafety(
+                      AppTypography.bodyStrong(colors.danger, myanmar: hasMyanmar),
+                      forceLineHeight: hasMyanmar,
+                    ),
                   ),
                 ),
               ),

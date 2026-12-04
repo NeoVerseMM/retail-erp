@@ -24,9 +24,9 @@ export function EmptyState({
       <div className="mb-2 flex size-9 items-center justify-center rounded-[var(--radius-circle)] bg-[var(--bg-surface)] text-[var(--text-muted)]">
         {icon ?? <Inbox className="size-4" aria-hidden="true" />}
       </div>
-      <h3 className="text-xs font-semibold text-[var(--text-primary)] sm:text-sm">{title}</h3>
+      <h3 className="erp-type-subsection-title text-[var(--text-primary)]">{title}</h3>
       {description ? (
-        <p className="mt-0.5 max-w-md text-xs text-[var(--text-secondary)]">{description}</p>
+        <p className="erp-type-body mt-0.5 max-w-md text-[var(--text-secondary)]">{description}</p>
       ) : null}
       {actionLabel && onAction ? (
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">

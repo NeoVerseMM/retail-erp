@@ -130,6 +130,10 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
     pgPool = new Pool({ connectionString: RUNTIME_DB_URL });
     platformPool = new Pool({ connectionString: PLATFORM_RUNTIME_DB_URL });
 
+    await platformPool.query(
+      "UPDATE platform.users SET last_totp_counter = NULL WHERE email = 'superadmin@retail-erp.local'",
+    );
+
     const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
     const platformLogin = await request(app.getHttpServer())
       .post("/api/v1/auth/staff/login")
@@ -303,6 +307,11 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
           });
       }
     } finally {
+      await platformPool
+        ?.query(
+          "UPDATE platform.users SET last_totp_counter = NULL WHERE email = 'superadmin@retail-erp.local'",
+        )
+        .catch(() => undefined);
       await platformPool?.end();
       await pgPool?.end();
       await app?.close();
@@ -794,6 +803,7 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
           surface: "staff",
         })
         .expect(200);
+      const sessionBToken = loginSessionB.body.accessToken as string;
       const sessionBCookies = extractSessionCookies(loginSessionB.headers["set-cookie"]);
       expect(sessionBCookies.refreshCookie).not.toBe("");
       expect(sessionBCookies.refreshCookie).not.toBe(sessionACookies.refreshCookie);
@@ -808,6 +818,17 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
         })
         .expect(400);
       expect(samePwdRes.body.code).toBe("PASSWORD_UNCHANGED");
+
+      // Rejects weak/denylisted passwords with 422 WEAK_PASSWORD
+      const weakPwdRes = await request(app.getHttpServer())
+        .post("/api/v1/users/me/change-password")
+        .set("Authorization", `Bearer ${sessionAToken}`)
+        .send({
+          currentPassword: SEED_ADMIN_PASSWORD,
+          newPassword: "password1234",
+        })
+        .expect(422);
+      expect(weakPwdRes.body.code).toBe("WEAK_PASSWORD");
 
       // Rejects wrong currentPassword with 401
       const wrongPwdRes = await request(app.getHttpServer())
@@ -836,6 +857,12 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
       passwordChangedToTemp = true;
       expect(changeRes.body.success).toBe(true);
       expect(changeRes.body.revokedOtherSessionsCount).toBeGreaterThanOrEqual(1);
+
+      // Session B's already-issued access token is IMMEDIATELY invalidated via tokenVersion + cache invalidation
+      await request(app.getHttpServer())
+        .get("/api/v1/users/me/profile")
+        .set("Authorization", `Bearer ${sessionBToken}`)
+        .expect(401);
 
       // Session A CAN still refresh cleanly via POST /api/v1/auth/refresh
       const refreshARes = await request(app.getHttpServer())
@@ -888,6 +915,83 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
           surface: "staff",
         })
         .expect(200);
+
+      // 3. Optional Staff TOTP MFA + revoke-all-sessions on isolated Tenant B owner
+      const mfaStatusBefore = await request(app.getHttpServer())
+        .get("/api/v1/users/me/mfa")
+        .set("Authorization", `Bearer ${ownerBToken}`)
+        .expect(200);
+      expect(mfaStatusBefore.body).toEqual({ enabled: false, required: false });
+
+      const enrollRes = await request(app.getHttpServer())
+        .post("/api/v1/users/me/mfa/enroll")
+        .set("Authorization", `Bearer ${ownerBToken}`)
+        .send({ currentPassword: "TenantPassword#2026!" })
+        .expect(200);
+      expect(enrollRes.body.secret).toMatch(/^[A-Z2-7]+$/);
+      expect(enrollRes.body.otpauthUrl).toContain("otpauth://totp/");
+
+      const enrollCode = generateTotpCode(enrollRes.body.secret as string);
+      await request(app.getHttpServer())
+        .post("/api/v1/users/me/mfa/confirm")
+        .set("Authorization", `Bearer ${ownerBToken}`)
+        .send({ enrollmentToken: enrollRes.body.enrollmentToken, code: enrollCode })
+        .expect(200);
+
+      const tenantBRow = await platformPool.query<{ domain_code: string }>(
+        "SELECT domain_code FROM platform.tenants WHERE id = $1",
+        [tenantBId],
+      );
+      const tenantBDomain = tenantBRow.rows[0]!.domain_code;
+
+      const missingMfaStaff = await request(app.getHttpServer())
+        .post("/api/v1/auth/staff/login")
+        .send({
+          domainCode: tenantBDomain,
+          email: ownerBEmail,
+          password: "TenantPassword#2026!",
+          surface: "staff",
+        })
+        .expect(401);
+      expect(missingMfaStaff.body.code).toBe("MFA_CODE_REQUIRED");
+
+      // Replaying the enrollment confirmation code at login fails with 401 INVALID_MFA_CODE
+      const replayEnrollCode = await request(app.getHttpServer())
+        .post("/api/v1/auth/staff/login")
+        .send({
+          domainCode: tenantBDomain,
+          email: ownerBEmail,
+          password: "TenantPassword#2026!",
+          surface: "staff",
+          mfaCode: enrollCode,
+        })
+        .expect(401);
+      expect(replayEnrollCode.body.code).toBe("INVALID_MFA_CODE");
+
+      // Disable MFA using a fresh counter step (resetting last_totp_counter or using next step +1)
+      await platformPool.query(
+        "UPDATE platform.users SET last_totp_counter = NULL WHERE email = $1",
+        [ownerBEmail],
+      );
+      const disableCode = generateTotpCode(enrollRes.body.secret as string);
+      await request(app.getHttpServer())
+        .post("/api/v1/users/me/mfa/disable")
+        .set("Authorization", `Bearer ${ownerBToken}`)
+        .send({ currentPassword: "TenantPassword#2026!", code: disableCode })
+        .expect(200);
+
+      // POST /api/v1/users/me/revoke-all-sessions immediately invalidates access & refresh tokens
+      const revokeAllRes = await request(app.getHttpServer())
+        .post("/api/v1/users/me/revoke-all-sessions")
+        .set("Authorization", `Bearer ${ownerBToken}`)
+        .expect(200);
+      expect(revokeAllRes.body.success).toBe(true);
+      expect(revokeAllRes.body.revokedSessionsCount).toBeGreaterThanOrEqual(1);
+
+      await request(app.getHttpServer())
+        .get("/api/v1/users/me/profile")
+        .set("Authorization", `Bearer ${ownerBToken}`)
+        .expect(401);
     } finally {
       if (passwordChangedToTemp) {
         const recoveryLogin = await request(app.getHttpServer())

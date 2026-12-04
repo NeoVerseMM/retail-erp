@@ -56,6 +56,7 @@ class AppL10n {
     required this.savingPreferences,
     required this.preferencesSaveErrorFallback,
     required this.closeTooltip,
+    required this.clearSearchTooltip,
     required this.dismissErrorTooltip,
     required this.retryLabel,
     required this.loadingLabel,
@@ -224,6 +225,7 @@ class AppL10n {
   final String savingPreferences;
   final String preferencesSaveErrorFallback;
   final String closeTooltip;
+  final String clearSearchTooltip;
   final String dismissErrorTooltip;
   final String retryLabel;
   final String loadingLabel;
@@ -439,6 +441,7 @@ class AppL10n {
     savingPreferences: 'Saving preferences...',
     preferencesSaveErrorFallback: 'Unable to save preferences. Reverted to previous settings.',
     closeTooltip: 'Close',
+    clearSearchTooltip: 'Clear search',
     dismissErrorTooltip: 'Dismiss error',
     retryLabel: 'Retry',
     loadingLabel: 'Loading...',
@@ -601,12 +604,13 @@ class AppL10n {
     preferencesSaveErrorFallback:
         'အပြင်အဆင် သိမ်းဆည်း၍ မရပါ။ ယခင်အပြင်အဆင်သို့ ပြန်ပြောင်းထားပါသည်။',
     closeTooltip: 'ပိတ်ရန်',
+    clearSearchTooltip: 'ရှာဖွေမှု ရှင်းမည်',
     dismissErrorTooltip: 'အကြောင်းကြားချက် ပိတ်ရန်',
     retryLabel: 'ထပ်စမ်းမည်',
     loadingLabel: 'ဖွင့်နေပါသည်...',
     portalNavOverview: 'ခြုံငုံသုံးသပ်ချက်',
     portalNavInvoices: 'ဘောင်ချာများ',
-    portalNavReceipts: 'ငွေလက်ခံဖြတ်ပိုင်း',
+    portalNavReceipts: 'ဖြတ်ပိုင်းများ',
     portalNavLoyalty: 'သစ္စာရှိ အမှတ်',
     statusFinalized: 'အတည်ပြုပြီး',
     statusMigrated: 'ယခင်စာရင်းဟောင်း',

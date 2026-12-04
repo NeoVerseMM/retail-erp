@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
-enum AppButtonVariant { primary, secondary, destructive, ghost }
+enum AppButtonVariant { primary, secondary, tertiary, destructive, ghost }
 
 /// Shared `DESIGN.md` capsule button enforcing >= 48 dp accessible tap targets,
 /// pill (`StadiumBorder`) corners, compact density option, and accessible loading feedback.
@@ -20,6 +20,8 @@ class AppButton extends StatelessWidget {
     this.semanticLabel,
   });
 
+  static final RegExp _myanmarScriptPattern = RegExp(r'[\u1000-\u109F\uAA60-\uAA7F\uA9E0-\uA9FF]');
+
   final String label;
   final VoidCallback? onPressed;
   final AppButtonVariant variant;
@@ -32,10 +34,15 @@ class AppButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final isMyanmar = context.isMyanmarLocale;
+    final hasMyanmar = context.isMyanmarLocale || _myanmarScriptPattern.hasMatch(label);
     final effectivePressed = isLoading ? null : onPressed;
     final iconSize = compact ? 16.0 : 18.0;
     final iconGap = compact ? 6.0 : AppSpacing.sm;
+
+    TextStyle buttonTextStyle(Color fg) => AppTypography.withMyanmarSafety(
+      AppTypography.buttonLabel(fg, myanmar: hasMyanmar),
+      forceLineHeight: hasMyanmar,
+    );
 
     final Widget content = Row(
       mainAxisSize: fullWidth ? MainAxisSize.max : MainAxisSize.min,
@@ -65,8 +72,10 @@ class AppButton extends StatelessWidget {
 
     const shape = AppRadius.pillShape;
     final minSize = compact
-        ? (fullWidth ? const Size(double.infinity, 38) : const Size(AppTouchTarget.minSize, 36))
-        : (fullWidth ? const Size(double.infinity, 46) : const Size(AppTouchTarget.minSize, 44));
+        ? (fullWidth ? const Size(double.infinity, 40) : const Size(AppTouchTarget.minSize, 38))
+        : (fullWidth
+              ? const Size(double.infinity, AppTouchTarget.minSize)
+              : const Size(AppTouchTarget.minSize, AppTouchTarget.minSize));
     final buttonPadding = compact
         ? const EdgeInsets.symmetric(horizontal: 14, vertical: 6)
         : const EdgeInsets.symmetric(horizontal: 18, vertical: 10);
@@ -81,9 +90,7 @@ class AppButton extends StatelessWidget {
           tapTargetSize: MaterialTapTargetSize.padded,
           padding: buttonPadding,
           shape: shape,
-          textStyle: compact
-              ? AppTypography.label(colors.onPrimary, myanmar: isMyanmar)
-              : AppTypography.bodyStrong(colors.onPrimary, myanmar: isMyanmar),
+          textStyle: buttonTextStyle(colors.onPrimary),
         ),
         child: buttonChild,
       ),
@@ -97,9 +104,21 @@ class AppButton extends StatelessWidget {
           tapTargetSize: MaterialTapTargetSize.padded,
           padding: buttonPadding,
           shape: shape,
-          textStyle: compact
-              ? AppTypography.label(colors.textPrimary, myanmar: isMyanmar)
-              : AppTypography.bodyStrong(colors.textPrimary, myanmar: isMyanmar),
+          textStyle: buttonTextStyle(colors.textPrimary),
+        ),
+        child: buttonChild,
+      ),
+      AppButtonVariant.tertiary => FilledButton(
+        onPressed: effectivePressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: colors.accentSoft,
+          foregroundColor: colors.accent,
+          side: BorderSide(color: colors.accentSoftBorder),
+          minimumSize: minSize,
+          tapTargetSize: MaterialTapTargetSize.padded,
+          padding: buttonPadding,
+          shape: shape,
+          textStyle: buttonTextStyle(colors.accent),
         ),
         child: buttonChild,
       ),
@@ -112,9 +131,7 @@ class AppButton extends StatelessWidget {
           tapTargetSize: MaterialTapTargetSize.padded,
           padding: buttonPadding,
           shape: shape,
-          textStyle: compact
-              ? AppTypography.label(colors.onDanger, myanmar: isMyanmar)
-              : AppTypography.bodyStrong(colors.onDanger, myanmar: isMyanmar),
+          textStyle: buttonTextStyle(colors.onDanger),
         ),
         child: buttonChild,
       ),
@@ -128,9 +145,7 @@ class AppButton extends StatelessWidget {
               ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
               : const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
           shape: shape,
-          textStyle: compact
-              ? AppTypography.label(colors.accent, myanmar: isMyanmar)
-              : AppTypography.bodyStrong(colors.accent, myanmar: isMyanmar),
+          textStyle: buttonTextStyle(colors.accent),
         ),
         child: buttonChild,
       ),
@@ -140,6 +155,7 @@ class AppButton extends StatelessWidget {
   Color _foregroundFor(AppSemanticColors colors) => switch (variant) {
     AppButtonVariant.primary => colors.onPrimary,
     AppButtonVariant.secondary => colors.textPrimary,
+    AppButtonVariant.tertiary => colors.accent,
     AppButtonVariant.destructive => colors.onDanger,
     AppButtonVariant.ghost => colors.accent,
   };

@@ -6,7 +6,6 @@ export interface BoundPosTerminal {
   readonly branchName: string;
   readonly cashDrawerId: string;
   readonly cashDrawerName: string;
-  readonly deviceToken: string;
   readonly boundAt: string;
 }
 
@@ -16,25 +15,44 @@ const TERMINAL_CHANGED_EVENT = "retail-erp:terminal-changed";
 let cachedRaw: string | null | undefined;
 let cachedParsed: BoundPosTerminal | null = null;
 
-function isValidBoundTerminal(candidate: unknown): candidate is BoundPosTerminal {
+function sanitizeBoundTerminal(candidate: unknown): {
+  readonly terminal: BoundPosTerminal | null;
+  readonly hadLegacySecret: boolean;
+} {
   if (typeof candidate !== "object" || candidate === null) {
-    return false;
+    return { terminal: null, hadLegacySecret: false };
   }
   const obj = candidate as Record<string, unknown>;
-  return (
-    typeof obj["domainCode"] === "string" &&
-    obj["domainCode"].trim().length > 0 &&
-    typeof obj["terminalId"] === "string" &&
-    obj["terminalId"].trim().length > 0 &&
-    typeof obj["terminalName"] === "string" &&
-    typeof obj["branchId"] === "string" &&
-    typeof obj["branchName"] === "string" &&
-    typeof obj["cashDrawerId"] === "string" &&
-    typeof obj["cashDrawerName"] === "string" &&
-    typeof obj["deviceToken"] === "string" &&
-    obj["deviceToken"].trim().length >= 16 &&
-    typeof obj["boundAt"] === "string"
-  );
+  const hadLegacySecret = Object.prototype.hasOwnProperty.call(obj, "deviceToken");
+
+  if (
+    typeof obj["domainCode"] !== "string" ||
+    obj["domainCode"].trim().length === 0 ||
+    typeof obj["terminalId"] !== "string" ||
+    obj["terminalId"].trim().length === 0 ||
+    typeof obj["terminalName"] !== "string" ||
+    typeof obj["branchId"] !== "string" ||
+    typeof obj["branchName"] !== "string" ||
+    typeof obj["cashDrawerId"] !== "string" ||
+    typeof obj["cashDrawerName"] !== "string" ||
+    typeof obj["boundAt"] !== "string"
+  ) {
+    return { terminal: null, hadLegacySecret };
+  }
+
+  return {
+    terminal: {
+      domainCode: obj["domainCode"].trim().toUpperCase(),
+      terminalId: obj["terminalId"].trim(),
+      terminalName: obj["terminalName"].trim() || "Counter Terminal",
+      branchId: obj["branchId"],
+      branchName: obj["branchName"].trim() || "Main Branch",
+      cashDrawerId: obj["cashDrawerId"],
+      cashDrawerName: obj["cashDrawerName"].trim() || "Counter Drawer",
+      boundAt: obj["boundAt"],
+    },
+    hadLegacySecret,
+  };
 }
 
 export function readBoundTerminal(): BoundPosTerminal | null {
@@ -52,7 +70,23 @@ export function readBoundTerminal(): BoundPosTerminal | null {
       return null;
     }
     const parsed: unknown = JSON.parse(raw);
-    cachedParsed = isValidBoundTerminal(parsed) ? parsed : null;
+    const { terminal, hadLegacySecret } = sanitizeBoundTerminal(parsed);
+    if (!terminal) {
+      if (hadLegacySecret) {
+        window.localStorage.removeItem(STORAGE_KEY);
+        cachedRaw = null;
+      }
+      cachedParsed = null;
+      return null;
+    }
+
+    // Scrub any legacy plaintext deviceToken from localStorage immediately on read.
+    if (hadLegacySecret) {
+      const sanitizedRaw = JSON.stringify(terminal);
+      window.localStorage.setItem(STORAGE_KEY, sanitizedRaw);
+      cachedRaw = sanitizedRaw;
+    }
+    cachedParsed = terminal;
     return cachedParsed;
   } catch {
     cachedRaw = null;
@@ -70,13 +104,14 @@ export function saveBoundTerminal(binding: BoundPosTerminal): void {
     return;
   }
   const normalized: BoundPosTerminal = {
-    ...binding,
     domainCode: binding.domainCode.trim().toUpperCase(),
     terminalId: binding.terminalId.trim(),
     terminalName: binding.terminalName.trim() || "Counter Terminal",
+    branchId: binding.branchId,
     branchName: binding.branchName.trim() || "Main Branch",
+    cashDrawerId: binding.cashDrawerId,
     cashDrawerName: binding.cashDrawerName.trim() || "Counter Drawer",
-    deviceToken: binding.deviceToken.trim(),
+    boundAt: binding.boundAt,
   };
   const serialized = JSON.stringify(normalized);
   window.localStorage.setItem(STORAGE_KEY, serialized);

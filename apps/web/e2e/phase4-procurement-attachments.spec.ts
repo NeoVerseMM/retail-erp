@@ -117,7 +117,9 @@ test("Phase 4 (ADR-0015) Staff Admin ERP workflow: Product Attachments, M:N Supp
 
   await poInspector.locator("#po-grn-notes").fill("Delivered Box 1");
   await poInspector.getByLabel(`Receive quantity for ${sku}`).fill("6");
-  await poInspector.getByRole("button", { name: "Receive Goods", exact: true }).click();
+  await poInspector
+    .getByRole("button", { name: "Post Partial Receive (Create GRN)", exact: true })
+    .click();
   await expect(page.getByText(/status to PARTIALLY_RECEIVED\./).first()).toBeVisible();
   await expect(poInspector.getByText(/GRN-/).first()).toBeVisible();
   await expect(poInspector.getByText(/Delivered Box 1/).first()).toBeVisible();

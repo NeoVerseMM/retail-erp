@@ -1,8 +1,14 @@
 import type { ExecutionContext } from "@nestjs/common";
+import type { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
 import type { Request } from "express";
-import { describe, expect, it } from "vitest";
-import { extractIdentityTracker, IdentityThrottlerGuard } from "./identity-throttler.guard.js";
+import { describe, expect, it, vi } from "vitest";
+import type { RedisRateLimitStore } from "../../infrastructure/security/redis-rate-limit.store.js";
+import {
+  extractIdentityTracker,
+  IdentityThrottlerGuard,
+  MAX_TRACKED_BUCKETS,
+} from "./identity-throttler.guard.js";
 import { RateLimitExceededException, type ThrottleOverrides } from "./throttle.decorator.js";
 
 function makeFakeJwt(payload: Record<string, unknown>): string {
@@ -12,55 +18,47 @@ function makeFakeJwt(payload: Record<string, unknown>): string {
 }
 
 describe("extractIdentityTracker", () => {
-  it("tracks /users/me/change-password by JWT sub across token refreshes and falls back safely when malformed", () => {
-    const token1 = makeFakeJwt({ sub: "user-001", iat: 1000 });
-    const token2 = makeFakeJwt({ sub: "user-001", iat: 2000 });
+  it("tracks /users/me/change-password by hashed Authorization header without trusting unverified JWT claims", () => {
+    const forgedJwt1 = makeFakeJwt({ sub: "victim-user-001", iat: 1000 });
+    const forgedJwt2 = makeFakeJwt({ sub: "victim-user-001", iat: 2000 });
+
     const reqJwt1 = {
       originalUrl: "/api/v1/users/me/change-password",
-      headers: { authorization: `Bearer ${token1}` },
+      headers: { authorization: `Bearer ${forgedJwt1}` },
+      ip: "127.0.0.1",
+      body: {},
+    } as unknown as Request;
+    const reqJwt1Repeat = {
+      originalUrl: "/api/v1/users/me/change-password",
+      headers: { authorization: `Bearer ${forgedJwt1}` },
       ip: "127.0.0.1",
       body: {},
     } as unknown as Request;
     const reqJwt2 = {
       originalUrl: "/api/v1/users/me/change-password",
-      headers: { authorization: `Bearer ${token2}` },
+      headers: { authorization: `Bearer ${forgedJwt2}` },
       ip: "127.0.0.1",
       body: {},
     } as unknown as Request;
-    const reqWithBearer = {
-      originalUrl: "/api/v1/users/me/change-password",
-      headers: { authorization: "Bearer token-abc-123" },
-      ip: "127.0.0.1",
-      body: {},
-    } as unknown as Request;
-
-    const reqWithOtherBearer = {
-      originalUrl: "/api/v1/users/me/change-password",
-      headers: { authorization: "Bearer token-xyz-789" },
-      ip: "127.0.0.1",
-      body: {},
-    } as unknown as Request;
-
     const reqWithoutBearer = {
       originalUrl: "/api/v1/users/me/change-password",
       headers: {},
       ip: "203.0.113.42",
     } as unknown as Request;
 
-    expect(extractIdentityTracker(reqJwt1)).toBe("change-password-sub:user-001");
-    expect(extractIdentityTracker(reqJwt2)).toBe("change-password-sub:user-001");
-
-    const trackerA = extractIdentityTracker(reqWithBearer);
-    const trackerB = extractIdentityTracker(reqWithOtherBearer);
+    const tracker1 = extractIdentityTracker(reqJwt1);
+    const tracker1Repeat = extractIdentityTracker(reqJwt1Repeat);
+    const tracker2 = extractIdentityTracker(reqJwt2);
     const trackerIp = extractIdentityTracker(reqWithoutBearer);
 
-    expect(trackerA).toMatch(/^change-password-actor:[0-9a-f]{16}$/);
-    expect(trackerB).toMatch(/^change-password-actor:[0-9a-f]{16}$/);
-    expect(trackerA).not.toBe(trackerB);
+    expect(tracker1).toMatch(/^change-password-actor:[0-9a-f]{16}$/);
+    expect(tracker1).toBe(tracker1Repeat);
+    expect(tracker2).toMatch(/^change-password-actor:[0-9a-f]{16}$/);
+    expect(tracker1).not.toBe(tracker2);
     expect(trackerIp).toMatch(/^change-password-ip:[0-9a-f]{16}$/);
   });
 
-  it("tracks /users/me/pos-pin by JWT sub across refreshes and falls back safely", () => {
+  it("tracks /users/me/pos-pin by hashed Authorization header and falls back to IP when absent", () => {
     const token1 = makeFakeJwt({ sub: "user-pin-1", jti: "a" });
     const token2 = makeFakeJwt({ sub: "user-pin-1", jti: "b" });
     const req1 = {
@@ -75,20 +73,17 @@ describe("extractIdentityTracker", () => {
       ip: "127.0.0.1",
       body: {},
     } as unknown as Request;
-    const reqMalformed = {
-      originalUrl: "/api/v1/users/me/pos-pin",
-      headers: { authorization: "Bearer not-a-jwt" },
-      ip: "127.0.0.1",
-    } as unknown as Request;
     const reqNoAuth = {
       originalUrl: "/api/v1/users/me/pos-pin",
       headers: {},
       ip: "198.51.100.7",
     } as unknown as Request;
 
-    expect(extractIdentityTracker(req1)).toBe("pos-pin-sub:user-pin-1");
-    expect(extractIdentityTracker(req2)).toBe("pos-pin-sub:user-pin-1");
-    expect(extractIdentityTracker(reqMalformed)).toMatch(/^pos-pin-actor:[0-9a-f]{16}$/);
+    const tracker1 = extractIdentityTracker(req1);
+    const tracker2 = extractIdentityTracker(req2);
+    expect(tracker1).toMatch(/^pos-pin-actor:[0-9a-f]{16}$/);
+    expect(tracker2).toMatch(/^pos-pin-actor:[0-9a-f]{16}$/);
+    expect(tracker1).not.toBe(tracker2);
     expect(extractIdentityTracker(reqNoAuth)).toMatch(/^pos-pin-ip:[0-9a-f]{16}$/);
   });
 
@@ -197,7 +192,7 @@ describe("IdentityThrottlerGuard", () => {
     } as unknown as ExecutionContext;
   }
 
-  it("enforces per-route default and identity throttle limits and throws RateLimitExceededException", () => {
+  it("enforces per-route default and identity throttle limits and throws RateLimitExceededException", async () => {
     const overrides: ThrottleOverrides = {
       default: { limit: 10, ttl: 60_000 },
       identity: { limit: 2, ttl: 60_000 },
@@ -220,9 +215,121 @@ describe("IdentityThrottlerGuard", () => {
         headers,
       );
 
-    expect(guard.canActivate(makeCtx("10.0.0.1"))).toBe(true);
-    expect(guard.canActivate(makeCtx("10.0.0.2"))).toBe(true);
-    expect(() => guard.canActivate(makeCtx("10.0.0.3"))).toThrow(RateLimitExceededException);
+    await expect(guard.canActivate(makeCtx("10.0.0.1"))).resolves.toBe(true);
+    await expect(guard.canActivate(makeCtx("10.0.0.2"))).resolves.toBe(true);
+    await expect(guard.canActivate(makeCtx("10.0.0.3"))).rejects.toThrow(
+      RateLimitExceededException,
+    );
     expect(headers["Retry-After"]).toBeDefined();
+  });
+
+  it("isolates default and identity buckets and preserves active throttled buckets on eviction", async () => {
+    const overrides: ThrottleOverrides = {
+      default: { limit: 2, ttl: 60_000 },
+      identity: { limit: 2, ttl: 60_000 },
+    };
+    const reflector = {
+      getAllAndOverride: () => overrides,
+    } as unknown as Reflector;
+
+    const guard = new IdentityThrottlerGuard(reflector);
+    const headers: Record<string, string> = {};
+
+    const makeLoginCtx = (ip: string, email: string) =>
+      createHttpContext(
+        {
+          originalUrl: "/api/v1/auth/staff/login",
+          ip,
+          headers: {},
+          body: { domainCode: "DUWUNSTAR", email },
+        },
+        headers,
+      );
+
+    const makePublicCtx = (ip: string) =>
+      createHttpContext(
+        {
+          originalUrl: "/api/v1/health",
+          ip,
+          headers: {},
+        },
+        headers,
+      );
+
+    // Exhaust identity bucket for victim@duwunstar.local (now throttled: count=3 > limit=2)
+    await expect(
+      guard.canActivate(makeLoginCtx("10.0.0.1", "victim@duwunstar.local")),
+    ).resolves.toBe(true);
+    await expect(
+      guard.canActivate(makeLoginCtx("10.0.0.2", "victim@duwunstar.local")),
+    ).resolves.toBe(true);
+    await expect(
+      guard.canActivate(makeLoginCtx("10.0.0.3", "victim@duwunstar.local")),
+    ).rejects.toThrow(RateLimitExceededException);
+
+    // Exhaust default bucket for attacker IP 192.0.2.99 (throttled: count=3 > limit=2)
+    await expect(guard.canActivate(makePublicCtx("192.0.2.99"))).resolves.toBe(true);
+    await expect(guard.canActivate(makePublicCtx("192.0.2.99"))).resolves.toBe(true);
+    await expect(guard.canActivate(makePublicCtx("192.0.2.99"))).rejects.toThrow(
+      RateLimitExceededException,
+    );
+
+    // Flood defaultBuckets beyond MAX_TRACKED_BUCKETS with single-hit spoofed IPs
+    for (let i = 0; i < MAX_TRACKED_BUCKETS + 5; i += 1) {
+      await guard.canActivate(makePublicCtx(`10.1.${Math.floor(i / 256)}.${i % 256}`));
+    }
+
+    // Both the throttled default bucket and throttled identity bucket must still reject
+    await expect(guard.canActivate(makePublicCtx("192.0.2.99"))).rejects.toThrow(
+      RateLimitExceededException,
+    );
+    await expect(
+      guard.canActivate(makeLoginCtx("10.0.0.4", "victim@duwunstar.local")),
+    ).rejects.toThrow(RateLimitExceededException);
+  });
+
+  it("uses RedisRateLimitStore with rl: prefix when available and falls back to memory when Redis returns null", async () => {
+    const overrides: ThrottleOverrides = {
+      default: { limit: 2, ttl: 60_000 },
+      identity: { limit: 2, ttl: 60_000 },
+    };
+    const reflector = {
+      getAllAndOverride: () => overrides,
+    } as unknown as Reflector;
+
+    const consume = vi
+      .fn<RedisRateLimitStore["consume"]>()
+      .mockResolvedValueOnce({ count: 3, resetAt: Date.now() + 30_000 })
+      .mockResolvedValue(null);
+
+    const mockRedisStore = { consume } as unknown as RedisRateLimitStore;
+    const mockConfig = {
+      get: () => "redis://127.0.0.1:6379",
+    } as unknown as ConfigService;
+
+    const guard = new IdentityThrottlerGuard(reflector, mockConfig, mockRedisStore);
+    const headers: Record<string, string> = {};
+
+    const ctx = createHttpContext(
+      {
+        originalUrl: "/api/v1/health",
+        ip: "10.0.0.10",
+        headers: {},
+      },
+      headers,
+    );
+
+    // First hit uses Redis result (count=3 > limit=2 -> throttled)
+    await expect(guard.canActivate(ctx)).rejects.toThrow(RateLimitExceededException);
+    expect(consume).toHaveBeenCalledWith(
+      "rl:default:TestController:handle:10.0.0.10",
+      60_000,
+      expect.any(Number),
+    );
+
+    // Subsequent hits fail open to in-memory buckets when Redis returns null
+    await expect(guard.canActivate(ctx)).resolves.toBe(true);
+    await expect(guard.canActivate(ctx)).resolves.toBe(true);
+    await expect(guard.canActivate(ctx)).rejects.toThrow(RateLimitExceededException);
   });
 });

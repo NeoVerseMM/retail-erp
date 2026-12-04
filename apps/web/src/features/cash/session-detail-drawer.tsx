@@ -233,7 +233,7 @@ export function SessionDetailDrawer({
         ) : !summary || !sessionRow ? (
           <EmptyState title={t("emptyStates.noRecords")} />
         ) : (
-          <div className="space-y-4 text-xs">
+          <div className="erp-type-body space-y-4">
             {actionError ? (
               <Alert variant="destructive" role="alert">
                 <AlertTitle>{t("cash.detailDrawer.reviewErrorTitle")}</AlertTitle>
@@ -244,7 +244,7 @@ export function SessionDetailDrawer({
             {/* Reconciliation Summary Cards */}
             <div className="erp-surface-subtle grid gap-3 rounded-[var(--radius-md)] p-3 sm:grid-cols-4">
               <div>
-                <p className="text-[11px] text-[var(--text-muted)]">{t("table.status")}</p>
+                <p className="erp-type-label text-[var(--text-muted)]">{t("table.status")}</p>
                 <div className="mt-1">
                   <StatusBadge
                     status={sessionRow.status}
@@ -253,16 +253,16 @@ export function SessionDetailDrawer({
                 </div>
               </div>
               <div>
-                <p className="text-[11px] text-[var(--text-muted)]">{t("table.openingFloat")}</p>
-                <p className="mt-1 font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+                <p className="erp-type-label text-[var(--text-muted)]">{t("table.openingFloat")}</p>
+                <p className="erp-type-financial-amount mt-1">
                   {formatMoneyDisplay(sessionRow.openingFloat, currencyScale, currency)}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-[var(--text-muted)]">
+                <p className="erp-type-label text-[var(--text-muted)]">
                   {t("cash.expectedCashLabel")}
                 </p>
-                <p className="mt-1 font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+                <p className="erp-type-financial-amount mt-1">
                   {formatMoneyDisplay(
                     sessionRow.expectedClosingCash ?? summary.expectedCash,
                     currencyScale,
@@ -271,12 +271,12 @@ export function SessionDetailDrawer({
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-[var(--text-muted)]">{t("cash.varianceLabel")}</p>
+                <p className="erp-type-label text-[var(--text-muted)]">{t("cash.varianceLabel")}</p>
                 {(() => {
                   const cashVariance = sessionRow.cashVariance ?? null;
                   return (
                     <p
-                      className={`mt-1 font-mono text-sm font-bold tabular-nums ${
+                      className={`erp-type-financial-amount mt-1 ${
                         cashVariance === null
                           ? "text-[var(--text-muted)]"
                           : compareDecimal(cashVariance, "0") === 0
@@ -319,7 +319,7 @@ export function SessionDetailDrawer({
                 {sessionRow.actualClosingCash != null ? (
                   <p>
                     <span className="font-semibold">{t("cash.actualCashLabel")}: </span>
-                    <span className="font-mono tabular-nums">
+                    <span className="tabular-nums">
                       {formatMoneyDisplay(sessionRow.actualClosingCash, currencyScale, currency)}
                     </span>
                     {sessionRow.closeReason ? ` (${localizeStatus(sessionRow.closeReason)})` : ""}
@@ -328,7 +328,7 @@ export function SessionDetailDrawer({
                 {sessionRow.designatedNextFloat != null ? (
                   <p>
                     <span className="font-semibold">{t("cash.designatedNextFloatLabel")}: </span>
-                    <span className="font-mono tabular-nums">
+                    <span className="tabular-nums">
                       {formatMoneyDisplay(sessionRow.designatedNextFloat, currencyScale, currency)}
                     </span>
                   </p>
@@ -351,7 +351,7 @@ export function SessionDetailDrawer({
                       {t("cash.detailDrawer.handoverDiffLabel")}{" "}
                     </span>
                     {sessionRow.handoverExpectedAmount != null ? (
-                      <span className="font-mono tabular-nums">
+                      <span className="tabular-nums">
                         {t("table.expected")}{" "}
                         {formatMoneyDisplay(
                           sessionRow.handoverExpectedAmount,
@@ -361,7 +361,7 @@ export function SessionDetailDrawer({
                         · {t("cash.detailDrawer.diffShortLabel")}{" "}
                       </span>
                     ) : null}
-                    <span className="font-mono tabular-nums">
+                    <span className="tabular-nums">
                       {formatMoneyDisplay(sessionRow.handoverDifference, currencyScale, currency)}
                     </span>
                     {sessionRow.handoverNote ? ` — ${sessionRow.handoverNote}` : ""}
@@ -383,15 +383,15 @@ export function SessionDetailDrawer({
             {/* Non-Cash & Digital Methods Breakdown */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
+                <h3 className="erp-type-label text-[var(--text-secondary)]">
                   {t("cash.nonCashBreakdownTitle")}
                 </h3>
-                <span className="font-mono text-xs font-semibold text-[var(--accent-interactive)] tabular-nums">
+                <span className="erp-type-label font-semibold text-[var(--accent-interactive)] tabular-nums">
                   {t("cash.nonCashTotalLabel")}:{" "}
                   {formatMoneyDisplay(nonCashTotal, currencyScale, currency)}
                 </span>
               </div>
-              <p className="text-[11px] text-[var(--text-muted)]">{t("cash.nonCashNote")}</p>
+              <p className="erp-type-caption">{t("cash.nonCashNote")}</p>
               {summary.paymentsByMethod.length === 0 ? (
                 <p className="erp-surface-subtle rounded-[var(--radius-md)] p-2.5 text-[var(--text-muted)]">
                   {t("cash.detailDrawer.noPaymentsRecorded")}
@@ -403,10 +403,10 @@ export function SessionDetailDrawer({
                       key={pm.paymentMethod}
                       className="erp-surface-subtle rounded-[var(--radius-md)] px-3 py-2"
                     >
-                      <p className="text-[11px] font-medium text-[var(--text-secondary)]">
+                      <p className="erp-type-label text-[var(--text-secondary)]">
                         {localizeStatus(pm.paymentMethod)} ({pm.count})
                       </p>
-                      <p className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
+                      <p className="erp-type-financial-amount">
                         {formatMoneyDisplay(pm.totalAmount, currencyScale, currency)}
                       </p>
                     </div>
@@ -417,7 +417,7 @@ export function SessionDetailDrawer({
 
             {/* Cash Movements */}
             <div className="space-y-1.5">
-              <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
+              <h3 className="erp-type-label text-[var(--text-secondary)]">
                 {t("cash.movementsTitle")} ({summary.movements.length})
               </h3>
               {summary.movements.length === 0 ? (
@@ -434,18 +434,18 @@ export function SessionDetailDrawer({
                             status={mov.movementType}
                             label={localizeStatus(mov.movementType)}
                           />
-                          <span className="text-[11px] text-[var(--text-muted)]">
+                          <span className="erp-type-caption">
                             {formatDisplayDateTime(mov.occurredAt, locale)}
                           </span>
                         </div>
                         {mov.reason ? (
-                          <p className="mt-0.5 truncate text-[11px] text-[var(--text-secondary)]">
+                          <p className="erp-type-helper-text mt-0.5 truncate text-[var(--text-secondary)]">
                             {mov.reason}
                           </p>
                         ) : null}
                       </div>
                       <span
-                        className={`shrink-0 font-mono text-xs font-bold tabular-nums ${
+                        className={`erp-type-body-strong shrink-0 ${
                           mov.direction === "IN"
                             ? "text-[var(--status-success-fg)]"
                             : "text-[var(--status-danger-fg)]"
@@ -462,7 +462,7 @@ export function SessionDetailDrawer({
 
             {/* Count Audit History */}
             <div className="space-y-1.5">
-              <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
+              <h3 className="erp-type-label text-[var(--text-secondary)]">
                 {t("cash.countsHistoryTitle")} ({summary.counts.length})
               </h3>
               <div className="space-y-2">
@@ -476,15 +476,17 @@ export function SessionDetailDrawer({
                         {localizeStatus(cnt.countType)} ·{" "}
                         {formatDisplayDateTime(cnt.countedAt, locale)}
                       </span>
-                      <span className="font-mono font-bold tabular-nums">
+                      <span className="erp-type-body-strong">
                         {formatMoneyDisplay(cnt.totalAmount, currencyScale, currency)}
                       </span>
                     </summary>
                     {cnt.notes ? (
-                      <p className="mt-1 text-[11px] text-[var(--text-secondary)]">{cnt.notes}</p>
+                      <p className="erp-type-helper-text mt-1 text-[var(--text-secondary)]">
+                        {cnt.notes}
+                      </p>
                     ) : null}
                     {cnt.lines.some((l) => l.quantity > 0) ? (
-                      <div className="mt-2 grid grid-cols-2 gap-1 border-t border-[var(--border-subtle)] pt-2 font-mono text-[11px] sm:grid-cols-3">
+                      <div className="erp-type-caption mt-2 grid grid-cols-2 gap-1 border-t border-[var(--border-subtle)] pt-2 sm:grid-cols-3">
                         {cnt.lines
                           .filter((l) => l.quantity > 0)
                           .map((l) => (
@@ -504,7 +506,7 @@ export function SessionDetailDrawer({
             {/* Manager Review & Closing Correction Controls */}
             {canApplyCorrection ? (
               <section className="space-y-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
-                <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
+                <h3 className="erp-type-label text-[var(--text-secondary)]">
                   {t("cash.detailDrawer.managerReconciliationHeading")}
                 </h3>
                 {canPerformReviewDecision && isBlockedBySelfReview ? (
@@ -524,6 +526,7 @@ export function SessionDetailDrawer({
                         value={reviewNotes}
                         onChange={(event) => setReviewNotes(event.target.value)}
                         placeholder={t("cash.detailDrawer.reviewNotesPlaceholder")}
+                        className="min-h-[max(2rem,var(--target-size))]"
                       />
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -536,7 +539,7 @@ export function SessionDetailDrawer({
                           setCorrectionError(null);
                           setCorrectionModalOpen(true);
                         }}
-                        className="gap-1.5"
+                        className="min-h-[max(1.75rem,var(--target-size))] gap-1.5"
                       >
                         <ClipboardEdit className="size-3.5" aria-hidden="true" />
                         <span>{t("cash.correctionButton")}</span>
@@ -550,7 +553,7 @@ export function SessionDetailDrawer({
                           data-testid="session-review-reject-button"
                           disabled={reviewMutation.isPending}
                           onClick={() => reviewMutation.mutate("REJECTED")}
-                          className="gap-1.5 text-[var(--status-danger-fg)]"
+                          className="min-h-[max(1.75rem,var(--target-size))] gap-1.5 text-[var(--status-danger-fg)]"
                         >
                           <XCircle className="size-3.5" aria-hidden="true" />
                           <span>{t("cash.reviewRejectButton")}</span>
@@ -562,7 +565,7 @@ export function SessionDetailDrawer({
                           data-testid="session-review-approve-button"
                           disabled={reviewMutation.isPending}
                           onClick={() => reviewMutation.mutate("APPROVED")}
-                          className="gap-1.5"
+                          className="min-h-[max(1.75rem,var(--target-size))] gap-1.5"
                         >
                           <CheckCircle2 className="size-3.5" aria-hidden="true" />
                           <span>
@@ -582,7 +585,7 @@ export function SessionDetailDrawer({
                       size="sm"
                       data-testid="session-closing-correction-trigger"
                       onClick={() => setCorrectionModalOpen(true)}
-                      className="gap-1.5"
+                      className="min-h-[max(1.75rem,var(--target-size))] gap-1.5"
                     >
                       <ClipboardEdit className="size-3.5" aria-hidden="true" />
                       <span>{t("cash.correctionButton")}</span>
@@ -596,10 +599,8 @@ export function SessionDetailDrawer({
               <section className="space-y-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="space-y-0.5">
-                    <h4 className="font-semibold text-[var(--text-primary)]">
-                      {t("cash.closeHandoverButton")}
-                    </h4>
-                    <p className="text-[11px] text-[var(--text-secondary)]">
+                    <h4 className="erp-type-subsection-title">{t("cash.closeHandoverButton")}</h4>
+                    <p className="erp-type-helper-text text-[var(--text-secondary)]">
                       {sessionRow.cashierUserId === authSession?.user.id
                         ? t("cash.detailDrawer.closeSelfHint")
                         : t("cash.detailDrawer.closeOtherHint", {
@@ -612,7 +613,7 @@ export function SessionDetailDrawer({
                     size="sm"
                     data-testid="session-detail-close-trigger"
                     onClick={() => setCloseModalOpen(true)}
-                    className="gap-1.5"
+                    className="min-h-[max(1.75rem,var(--target-size))] gap-1.5"
                   >
                     <Clock className="size-3.5" aria-hidden="true" />
                     <span>{t("cash.closeHandoverButton")}</span>
@@ -675,13 +676,13 @@ export function SessionDetailDrawer({
                   ? t("cash.detailDrawer.correctionCashPlaceholderInt")
                   : t("cash.closeDialog.actualCashPlaceholderDec")
               }
-              className="h-11 font-mono text-base font-semibold tabular-nums"
+              className="erp-type-financial-amount h-11"
               required
             />
             {correctedActualCashInput.trim() &&
             !parsedCorrectionCash.valid &&
             parsedCorrectionCash.error ? (
-              <p className="text-[11px] text-[var(--status-danger-fg)]">
+              <p className="erp-type-helper-text text-[var(--status-danger-fg)]">
                 {parsedCorrectionCash.error}
               </p>
             ) : null}
@@ -697,6 +698,7 @@ export function SessionDetailDrawer({
               maxLength={500}
               onChange={(event) => setCorrectionReason(event.target.value)}
               placeholder={t("cash.detailDrawer.correctionReasonPlaceholder")}
+              className="min-h-[max(2rem,var(--target-size))]"
               required
             />
           </div>
@@ -707,6 +709,7 @@ export function SessionDetailDrawer({
               variant="outline"
               disabled={correctionMutation.isPending}
               onClick={() => setCorrectionModalOpen(false)}
+              className="min-h-[max(2rem,var(--target-size))]"
             >
               {t("common.cancel")}
             </Button>
@@ -714,6 +717,7 @@ export function SessionDetailDrawer({
               type="submit"
               data-testid="correction-submit-button"
               disabled={correctionMutation.isPending || !parsedCorrectionCash.valid}
+              className="min-h-[max(2rem,var(--target-size))]"
             >
               {correctionMutation.isPending ? t("actions.saving") : t("cash.correctionButton")}
             </Button>

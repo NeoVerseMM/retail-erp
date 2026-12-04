@@ -79,21 +79,23 @@ export function SlideOverDrawer({
           <div className="min-w-0">
             <h2
               id={headingId}
-              className="truncate text-sm font-semibold leading-tight text-[var(--text-primary)]"
+              className="erp-type-subsection-title py-1 truncate text-[var(--text-primary)]"
             >
               {title}
             </h2>
             {description ? (
-              <p className="mt-0.5 truncate text-[11px] leading-snug text-[var(--text-secondary)]">
+              <p className="erp-type-caption mt-0.5 truncate text-[var(--text-secondary)]">
                 {description}
               </p>
             ) : null}
           </div>
         </header>
 
-        <div className="flex-1 px-3.5 py-2.5 text-xs">{children}</div>
+        <div className="erp-type-body flex-1 px-3.5 py-2.5 text-[var(--text-primary)]">
+          {children}
+        </div>
 
-        <footer className="erp-mist-bar sticky bottom-0 z-10 border-t border-[var(--border-subtle)] px-3.5 py-2 print-hidden">
+        <footer className="erp-surface-bar sticky bottom-0 z-10 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-3.5 py-2 print-hidden">
           {resolvedFooter}
         </footer>
       </div>

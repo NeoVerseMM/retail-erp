@@ -22,6 +22,8 @@ String? dedupDistinctText(String? candidate, Iterable<String?> existing) {
   return trimmed;
 }
 
+final RegExp _myanmarScriptPattern = RegExp(r'[\u1000-\u109F\uAA60-\uAA7F\uA9E0-\uA9FF]');
+
 class AppReceiptShopHeader extends StatelessWidget {
   const AppReceiptShopHeader({
     super.key,
@@ -43,7 +45,6 @@ class AppReceiptShopHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final theme = Theme.of(context);
     final l10n = context.l10n;
     final isMyanmar = context.isMyanmarLocale;
 
@@ -55,6 +56,8 @@ class AppReceiptShopHeader extends StatelessWidget {
       shopSecondary,
       distinctTagline,
     ]);
+    final addressMyanmar =
+        cleanAddress != null && (isMyanmar || _myanmarScriptPattern.hasMatch(cleanAddress));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -62,18 +65,12 @@ class AppReceiptShopHeader extends StatelessWidget {
         AppBilingualName(
           primary: shopTitle,
           secondary: shopSecondary,
-          primaryStyle: theme.textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
-          secondaryStyle: theme.textTheme.bodySmall?.copyWith(color: colors.textMuted),
+          primaryStyle: AppTypography.body(colors.textSecondary, myanmar: true),
+          secondaryStyle: AppTypography.caption(colors.textMuted, myanmar: true),
         ),
         if (distinctTagline != null) ...[
           const SizedBox(height: 2),
-          Text(
-            distinctTagline,
-            style: AppTypography.withMyanmarSafety(
-              theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary) ??
-                  AppTypography.caption(colors.textSecondary, myanmar: true),
-            ),
-          ),
+          Text(distinctTagline, style: AppTypography.caption(colors.textSecondary, myanmar: true)),
         ],
         if (cleanPhone != null) ...[
           const SizedBox(height: AppSpacing.xs),
@@ -84,8 +81,8 @@ class AppReceiptShopHeader extends StatelessWidget {
           Text(
             '${l10n.shopAddressLabel}: $cleanAddress',
             style: AppTypography.withMyanmarSafety(
-              theme.textTheme.bodySmall?.copyWith(color: colors.textMuted) ??
-                  AppTypography.caption(colors.textMuted, myanmar: isMyanmar),
+              AppTypography.caption(colors.textMuted, myanmar: addressMyanmar),
+              forceLineHeight: addressMyanmar,
             ),
           ),
         ],
@@ -101,10 +98,7 @@ class AppReceiptShopHeader extends StatelessWidget {
             ),
             child: Text(
               cleanHeaderNote,
-              style: AppTypography.withMyanmarSafety(
-                theme.textTheme.bodySmall?.copyWith(color: colors.textSecondary) ??
-                    AppTypography.caption(colors.textSecondary, myanmar: true),
-              ),
+              style: AppTypography.caption(colors.textSecondary, myanmar: true),
             ),
           ),
         ],
@@ -148,9 +142,9 @@ class AppReceiptWalletCard extends StatelessWidget {
     }
 
     final colors = context.appColors;
-    final theme = Theme.of(context);
     final l10n = context.l10n;
-    final isMyanmar = context.isMyanmarLocale;
+    final titleText = title ?? l10n.walletInfoTitle;
+    final titleMyanmar = context.isMyanmarLocale || _myanmarScriptPattern.hasMatch(titleText);
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -163,11 +157,10 @@ class AppReceiptWalletCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            title ?? l10n.walletInfoTitle,
+            titleText,
             style: AppTypography.withMyanmarSafety(
-              theme.textTheme.labelLarge?.copyWith(color: colors.textPrimary) ??
-                  AppTypography.label(colors.textPrimary, myanmar: isMyanmar),
-              forceLineHeight: isMyanmar,
+              AppTypography.subsectionTitle(colors.textPrimary, myanmar: titleMyanmar),
+              forceLineHeight: titleMyanmar,
             ),
           ),
           const SizedBox(height: AppSpacing.xs),

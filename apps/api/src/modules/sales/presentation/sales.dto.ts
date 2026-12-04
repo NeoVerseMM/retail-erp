@@ -87,10 +87,10 @@ export class RequestDiscountOverrideDto extends CalculateSalesCartDto {
   @IsUUID()
   readonly approverMembershipId?: string;
 
-  @ApiPropertyOptional({ example: "2580" })
+  @ApiPropertyOptional({ minLength: 6, maxLength: 8, example: "258014" })
   @IsOptional()
   @IsString()
-  @Matches(/^\d{4,8}$/, { message: "approverPin must be 4 to 8 digits." })
+  @Matches(/^\d{6,8}$/, { message: "approverPin must be 6 to 8 digits." })
   readonly approverPin?: string;
 }
 

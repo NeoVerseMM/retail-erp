@@ -38,6 +38,7 @@ describe("PrismaUsersRepository security & platform audit persistence", () => {
       where: { id: "01930000-0000-7000-8000-000000000099" },
       data: {
         passwordHash: "$argon2id$hash",
+        tokenVersion: { increment: 1 },
         failedLoginAttempts: 0,
         lockedUntil: null,
       },

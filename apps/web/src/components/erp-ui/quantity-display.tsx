@@ -52,13 +52,13 @@ export function QuantityDisplay({
   }, [open]);
 
   if (!model.hasExtraPrecision) {
-    return <span className={cn("font-mono tabular-nums", className)}>{model.displayText}</span>;
+    return <span className={cn("font-sans tabular-nums", className)}>{model.displayText}</span>;
   }
 
   return (
     <span
       ref={containerRef}
-      className={cn("relative inline-flex items-center gap-1 font-mono tabular-nums", className)}
+      className={cn("relative inline-flex items-center gap-1 font-sans tabular-nums", className)}
     >
       <span>{model.displayText}</span>
       <button
@@ -71,7 +71,7 @@ export function QuantityDisplay({
           event.stopPropagation();
           setOpen((prev) => !prev);
         }}
-        className="inline-flex h-4 min-w-4 items-center justify-center rounded border border-[var(--border-default)] bg-[var(--bg-surface-muted)] px-1 text-[10px] leading-none font-semibold text-[var(--accent-interactive)] transition-colors hover:border-[var(--accent-interactive)] focus-visible:ring-2 focus-visible:ring-[var(--accent-interactive)] focus-visible:outline-none"
+        className="erp-type-label inline-flex h-4 min-w-4 items-center justify-center rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-surface-muted)] px-1 leading-none text-[var(--accent-interactive)] transition-colors duration-[var(--motion-fast)] hover:border-[var(--accent-interactive)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] motion-reduce:transition-none"
       >
         ≈
       </button>
@@ -80,10 +80,10 @@ export function QuantityDisplay({
           id={popoverId}
           role="status"
           onClick={(event) => event.stopPropagation()}
-          className="absolute right-0 top-full z-30 mt-1 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-left text-[11px] font-medium whitespace-nowrap text-[var(--text-primary)] shadow-md"
+          className="erp-type-caption absolute right-0 top-full z-30 mt-1 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-left whitespace-nowrap text-[var(--text-primary)] shadow-md"
         >
           <span className="text-[var(--text-muted)]">{t("common.exactStoredValue")}: </span>
-          <span className="font-mono font-semibold tabular-nums">{model.exactText}</span>
+          <span className="font-sans font-semibold tabular-nums">{model.exactText}</span>
         </span>
       ) : null}
     </span>

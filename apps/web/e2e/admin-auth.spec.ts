@@ -19,7 +19,7 @@ test("Staff Admin ERP login, workspace verification, branches view, and sign-out
     page.getByText("Pilot Electronics & Electrical Shop", { exact: true }).first(),
   ).toBeVisible();
   await expect(page.getByText("(2 decimals)")).toBeVisible();
-  await expect(page.getByText("· Asia/Yangon")).toBeVisible();
+  await expect(page.getByText("· Asia/Yangon", { exact: true })).toBeVisible();
 
   const userMenuTrigger = page.getByTestId("header-user-menu-trigger");
   const userMenuPopover = page.getByTestId("header-user-menu-popover");

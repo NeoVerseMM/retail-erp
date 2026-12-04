@@ -217,7 +217,17 @@ function CashManagementPageContent() {
   });
 
   if (!hasAnyCashAccess) {
-    return <PermissionDeniedAlert permission="cash.session.operate or cash.session.view_all" />;
+    return (
+      <div className="space-y-2.5">
+        <PageHeader
+          compact
+          eyebrow={t("domains.sales")}
+          title={t("pages.cash.title")}
+          subtitle={t("pages.cash.subtitle")}
+        />
+        <PermissionDeniedAlert permission="cash.session.operate or cash.session.view_all" />
+      </div>
+    );
   }
 
   const summary = currentSummaryQuery.data;
@@ -244,6 +254,9 @@ function CashManagementPageContent() {
     void queryClient.invalidateQueries({ queryKey: ["owner-dashboard"] });
   }
 
+  const showCashBranchFilter = branches.length > 1 && activeTab === "my-session";
+  const showPosCounterLink = hasPermission("sales.create");
+
   return (
     <div className="space-y-2.5">
       <PageHeader
@@ -252,37 +265,47 @@ function CashManagementPageContent() {
         title={t("pages.cash.title")}
         subtitle={t("pages.cash.subtitle")}
         actions={
-          <div className="flex flex-wrap items-center gap-1.5">
-            {branches.length > 1 && activeTab === "my-session" ? (
-              <Select
-                aria-label={t("table.branch")}
-                value={effectiveBranchId}
-                onChange={(event) => setSelectedBranchId(event.target.value)}
-                className="h-7 min-h-7 w-40 text-xs"
-              >
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.code} — {b.name}
-                  </option>
-                ))}
-              </Select>
-            ) : null}
+          showCashBranchFilter || showPosCounterLink ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {showCashBranchFilter ? (
+                <Select
+                  aria-label={t("table.branch")}
+                  value={effectiveBranchId}
+                  onChange={(event) => setSelectedBranchId(event.target.value)}
+                  className="min-h-[max(1.75rem,var(--target-size))] w-40"
+                >
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.code} — {b.name}
+                    </option>
+                  ))}
+                </Select>
+              ) : null}
 
-            {hasPermission("sales.create") ? (
-              <Link
-                href="/admin/pos"
-                className="inline-flex min-h-7 items-center gap-1.5 rounded-[var(--radius-button)] border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-muted)]"
-              >
-                <ShoppingCart className="size-3.5" aria-hidden="true" />
-                <span>{t("actions.openPosCounter")}</span>
-              </Link>
-            ) : null}
-          </div>
+              {showPosCounterLink ? (
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="min-h-[max(1.75rem,var(--target-size))]"
+                >
+                  <Link href="/admin/pos" data-erp-control>
+                    <ShoppingCart className="size-3.5" aria-hidden="true" />
+                    <span>{t("actions.openPosCounter")}</span>
+                  </Link>
+                </Button>
+              ) : null}
+            </div>
+          ) : undefined
         }
       />
 
       {/* Module Tabs */}
-      <div role="tablist" aria-label={t("pages.cash.title")} className="erp-tablist">
+      <div
+        role="tablist"
+        aria-label={t("pages.cash.title")}
+        className="erp-tablist erp-tablist--wrap gap-y-1.5"
+      >
         {canOperate ? (
           <button
             type="button"
@@ -356,7 +379,7 @@ function CashManagementPageContent() {
                 <AlertTriangle className="size-4" aria-hidden="true" />
                 <AlertTitle>{t("cash.drawerOpenByOtherTitle")}</AlertTitle>
                 <AlertDescription className="space-y-1.5">
-                  <ul className="space-y-1 text-xs">
+                  <ul className="erp-type-body space-y-1">
                     {drawerOccupancy.otherOpenSessions.map((openItem) => (
                       <li key={openItem.sessionId}>
                         <span className="font-mono font-semibold">{openItem.cashDrawerCode}</span> —{" "}
@@ -368,7 +391,7 @@ function CashManagementPageContent() {
                       </li>
                     ))}
                   </ul>
-                  <p className="text-xs">{t("cash.drawerOpenByOtherDesc")}</p>
+                  <p className="erp-type-body">{t("cash.drawerOpenByOtherDesc")}</p>
                 </AlertDescription>
               </Alert>
             ) : null}
@@ -416,7 +439,7 @@ function CashManagementPageContent() {
               <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3.5">
                 <div className="space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-sm font-bold text-[var(--text-primary)]">
+                    <span className="erp-type-subsection-title font-mono font-bold">
                       {currentSession.sessionNumber}
                     </span>
                     <StatusBadge
@@ -424,7 +447,7 @@ function CashManagementPageContent() {
                       label={localizeStatus(currentSession.status)}
                     />
                   </div>
-                  <p className="text-xs text-[var(--text-secondary)]">
+                  <p className="erp-type-caption text-[var(--text-secondary)]">
                     {t("cash.activeSessionOpenedMeta", {
                       drawerCode: currentSession.cashDrawerCode,
                       drawerName: currentSession.cashDrawerName,
@@ -505,9 +528,7 @@ function CashManagementPageContent() {
             <div className="grid gap-4 lg:grid-cols-12">
               <Card variant="worklist" className="lg:col-span-7">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-semibold">
-                    {t("cash.movementsTitle")}
-                  </CardTitle>
+                  <CardTitle>{t("cash.movementsTitle")}</CardTitle>
                   <CardDescription>{t("cash.movementsDesc")}</CardDescription>
                 </CardHeader>
                 <CardContent className="p-0">
@@ -526,7 +547,7 @@ function CashManagementPageContent() {
                       </h3>
                       <ResponsiveTableWrapper
                         headingId="my-session-movements-heading"
-                        mode="scroll"
+                        mode="stack"
                         flush
                       >
                         <table className="responsive-table">
@@ -553,22 +574,29 @@ function CashManagementPageContent() {
                                   }
                                 }}
                               >
-                                <td className="text-xs whitespace-nowrap text-[var(--text-secondary)]">
+                                <td
+                                  data-label={t("cash.colTime")}
+                                  className="whitespace-nowrap text-[var(--text-secondary)]"
+                                >
                                   {formatDisplayDateTime(mov.occurredAt, locale)}
                                 </td>
-                                <td>
+                                <td data-label={t("table.type")} data-stack-primary>
                                   <StatusBadge
                                     status={mov.movementType}
                                     label={localizeStatus(mov.movementType)}
                                   />
                                 </td>
-                                <td className="max-w-[180px] text-xs text-[var(--text-secondary)]">
+                                <td
+                                  data-label={t("cash.colReasonSource")}
+                                  className="max-w-[180px] text-[var(--text-secondary)]"
+                                >
                                   <span className="erp-cell-clamp">
                                     {mov.reason ?? mov.sourceType}
                                   </span>
                                 </td>
                                 <td
-                                  className={`text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                                  data-label={t("table.amount")}
+                                  className={`text-end font-semibold whitespace-nowrap ${
                                     mov.direction === "IN"
                                       ? "text-[var(--status-success-fg)]"
                                       : "text-[var(--status-danger-fg)]"
@@ -594,12 +622,10 @@ function CashManagementPageContent() {
 
               <Card className="lg:col-span-5">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-semibold">
-                    {t("cash.nonCashBreakdownTitle")}
-                  </CardTitle>
+                  <CardTitle>{t("cash.nonCashBreakdownTitle")}</CardTitle>
                   <CardDescription>{t("cash.nonCashNote")}</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-2.5 text-xs">
+                <CardContent className="erp-type-body space-y-2.5">
                   {(summary?.paymentsByMethod ?? []).length === 0 ? (
                     <p className="text-[var(--text-muted)]">{t("cash.noPaymentsPosted")}</p>
                   ) : (
@@ -609,14 +635,12 @@ function CashManagementPageContent() {
                         className="erp-surface-subtle flex items-center justify-between rounded-[var(--radius-md)] px-3 py-2"
                       >
                         <div>
-                          <p className="font-semibold text-[var(--text-primary)]">
-                            {localizeStatus(pm.paymentMethod)}
-                          </p>
-                          <p className="text-[11px] text-[var(--text-muted)]">
+                          <p className="erp-type-body-strong">{localizeStatus(pm.paymentMethod)}</p>
+                          <p className="erp-type-caption">
                             {t("common.receiptsCount", { count: pm.count })}
                           </p>
                         </div>
-                        <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
+                        <span className="erp-type-financial-amount">
                           {formatMoneyDisplay(pm.totalAmount, currencyScale, currency)}
                         </span>
                       </div>
@@ -674,7 +698,7 @@ function CashManagementPageContent() {
                     <Select
                       id="filter-sess-branch"
                       value={listBranchId}
-                      className="w-40"
+                      className="min-h-[max(2rem,var(--target-size))] w-40"
                       onChange={(event) => {
                         setListBranchId(event.target.value);
                         setPage(1);
@@ -693,7 +717,7 @@ function CashManagementPageContent() {
                 <Input
                   type="date"
                   aria-label={t("filters.fromDate")}
-                  className="w-36"
+                  className="min-h-[max(2rem,var(--target-size))] w-36"
                   value={fromDate}
                   onChange={(event) => {
                     setFromDate(event.target.value);
@@ -703,7 +727,7 @@ function CashManagementPageContent() {
                 <Input
                   type="date"
                   aria-label={t("filters.toDate")}
-                  className="w-36"
+                  className="min-h-[max(2rem,var(--target-size))] w-36"
                   value={toDate}
                   onChange={(event) => {
                     setToDate(event.target.value);
@@ -737,7 +761,7 @@ function CashManagementPageContent() {
               <>
                 <ResponsiveTableWrapper
                   headingId="cash-sessions-list-heading"
-                  mode="scroll"
+                  mode="stack"
                   flush
                   stickyHeader
                 >
@@ -774,32 +798,46 @@ function CashManagementPageContent() {
                               }
                             }}
                           >
-                            <td className="font-mono text-xs font-semibold whitespace-nowrap">
+                            <td
+                              data-label={t("table.sessionNumber")}
+                              data-stack-primary
+                              className="font-mono font-semibold whitespace-nowrap"
+                            >
                               {row.sessionNumber}
                             </td>
-                            <td className="text-xs whitespace-nowrap">{row.cashierName}</td>
-                            <td className="text-xs whitespace-nowrap">{row.cashDrawerName}</td>
-                            <td className="font-mono text-xs whitespace-nowrap">
+                            <td data-label={t("table.cashier")}>{row.cashierName}</td>
+                            <td data-label={t("table.drawer")}>{row.cashDrawerName}</td>
+                            <td data-label={t("table.date")} className="whitespace-nowrap">
                               {row.businessDate}
                             </td>
-                            <td>
+                            <td data-label={t("table.status")}>
                               <StatusBadge status={row.status} label={localizeStatus(row.status)} />
                             </td>
-                            <td className="text-end font-mono text-xs whitespace-nowrap tabular-nums">
+                            <td
+                              data-label={t("table.openingFloat")}
+                              className="text-end whitespace-nowrap"
+                            >
                               {formatMoneyDisplay(row.openingFloat, currencyScale, currency)}
                             </td>
-                            <td className="text-end font-mono text-xs whitespace-nowrap tabular-nums">
+                            <td
+                              data-label={t("cash.expectedCashLabel")}
+                              className="text-end whitespace-nowrap"
+                            >
                               {expectedClosingCash !== null
                                 ? formatMoneyDisplay(expectedClosingCash, currencyScale, currency)
                                 : "—"}
                             </td>
-                            <td className="text-end font-mono text-xs whitespace-nowrap tabular-nums">
+                            <td
+                              data-label={t("cash.actualCashLabel")}
+                              className="text-end whitespace-nowrap"
+                            >
                               {actualClosingCash !== null
                                 ? formatMoneyDisplay(actualClosingCash, currencyScale, currency)
                                 : "—"}
                             </td>
                             <td
-                              className={`text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                              data-label={t("cash.varianceLabel")}
+                              className={`text-end font-semibold whitespace-nowrap ${
                                 cashVariance === null
                                   ? "text-[var(--text-muted)]"
                                   : hasVar
@@ -827,7 +865,7 @@ function CashManagementPageContent() {
                 </ResponsiveTableWrapper>
 
                 {sessionsMeta && sessionsMeta.totalPages > 1 ? (
-                  <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
+                  <div className="erp-type-caption flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-2.5 text-[var(--text-secondary)]">
                     <span>
                       {t("pagination.pageOfTotal", {
                         page: sessionsMeta.page,
@@ -841,6 +879,7 @@ function CashManagementPageContent() {
                         size="sm"
                         disabled={!sessionsMeta.hasPreviousPage}
                         onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        className="min-h-[max(1.75rem,var(--target-size))]"
                       >
                         {t("pagination.previous")}
                       </Button>
@@ -850,6 +889,7 @@ function CashManagementPageContent() {
                         size="sm"
                         disabled={!sessionsMeta.hasNextPage}
                         onClick={() => setPage((p) => p + 1)}
+                        className="min-h-[max(1.75rem,var(--target-size))]"
                       >
                         {t("pagination.next")}
                       </Button>
@@ -954,6 +994,7 @@ function CashManagementPageContent() {
               variant="outline"
               size="sm"
               onClick={() => setSelectedCashMovementId(null)}
+              className="min-h-[max(1.75rem,var(--target-size))]"
             >
               {t("common.close")}
             </Button>
@@ -977,7 +1018,6 @@ function CashManagementPageContent() {
             />
             <DetailField
               label={t("table.amount")}
-              mono
               value={`${inspectedCashMovement.direction === "IN" ? "+" : "-"}${formatMoneyDisplay(
                 inspectedCashMovement.amount,
                 currencyScale,

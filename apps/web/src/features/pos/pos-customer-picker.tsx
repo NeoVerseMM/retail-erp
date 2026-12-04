@@ -114,13 +114,13 @@ export function PosCustomerPicker({
         title={triggerTooltip}
         data-testid="pos-customer-picker-trigger"
         onClick={() => setOpen(true)}
-        className="flex h-7 min-h-7 w-full min-w-0 items-center justify-between gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2.5 py-0.5 text-left text-xs text-[var(--text-primary)] transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-60"
+        className="erp-type-table-cell flex h-7 min-h-[max(1.75rem,var(--target-size))] w-full min-w-0 items-center justify-between gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2.5 py-0.5 text-left text-[var(--text-primary)] transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-60"
       >
         <span className="flex min-w-0 items-center gap-1.5 truncate">
           <UserRound className="size-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
           <span className="truncate font-medium">{compactTriggerLabel}</span>
           {hasOpenAr ? (
-            <span className="shrink-0 rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-1.5 py-0 font-mono text-[10px] font-semibold text-[var(--status-warning-fg)] tabular-nums">
+            <span className="erp-type-label shrink-0 rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-1.5 py-0 text-[var(--status-warning-fg)] tabular-nums">
               {t("pos.arBadge", {
                 amount: formatMoneyDisplay(activeAr, currencyScale, currency),
               })}
@@ -148,17 +148,18 @@ export function PosCustomerPicker({
             onChange={(event) => setSearch(event.target.value)}
             onClear={() => setSearch("")}
             placeholder={t("pos.customerSearchPlaceholder")}
+            className="min-h-[max(2rem,var(--target-size))]"
             autoFocus
           />
 
           {walkInCustomer && trimmedSearch.length === 0 ? (
             <div className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3 py-2">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[var(--text-primary)]">
+                <p className="erp-type-body-strong text-[var(--text-primary)]">
                   {walkInCustomer.code} —{" "}
                   {formatBilingualName(walkInCustomer.name, walkInCustomer.nameSecondary).primary}
                 </p>
-                <p className="text-[11px] text-[var(--text-secondary)]">
+                <p className="erp-type-helper-text text-[var(--text-secondary)]">
                   {t("pos.walkInHelperText")}
                 </p>
               </div>
@@ -167,7 +168,7 @@ export function PosCustomerPicker({
                 size="sm"
                 variant={selectedCustomerId === walkInCustomer.id ? "default" : "outline"}
                 onClick={() => handleChoose(walkInCustomer)}
-                className="shrink-0 gap-1"
+                className="min-h-[max(1.75rem,var(--target-size))] shrink-0 gap-1"
               >
                 <UserCheck className="size-3.5" aria-hidden="true" />
                 <span>{t("common.walkInBadge")}</span>
@@ -177,11 +178,11 @@ export function PosCustomerPicker({
 
           <div className="max-h-72 space-y-1.5 overflow-y-auto pr-0.5">
             {searchQuery.isLoading && listItems.length === 0 ? (
-              <p className="py-4 text-center text-xs text-[var(--text-secondary)]">
+              <p className="erp-type-caption py-4 text-center text-[var(--text-secondary)]">
                 {t("pos.searchingCustomers")}
               </p>
             ) : searchQuery.isError ? (
-              <p className="py-4 text-center text-xs text-[var(--status-danger-fg)]">
+              <p className="erp-type-caption py-4 text-center text-[var(--status-danger-fg)]">
                 {searchQuery.error.message}
               </p>
             ) : listItems.length === 0 ? (
@@ -215,18 +216,18 @@ export function PosCustomerPicker({
                     }`}
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                      <p className="erp-type-body-strong truncate text-[var(--text-primary)]">
                         <span className="font-mono text-[var(--text-secondary)]">
                           {customer.code}
                         </span>{" "}
                         — {bilingual.primary}
                       </p>
                       {bilingual.secondary ? (
-                        <p className="font-myanmar truncate text-[11px] text-[var(--text-secondary)]">
+                        <p className="font-myanmar erp-type-caption truncate text-[var(--text-secondary)]">
                           {bilingual.secondary}
                         </p>
                       ) : null}
-                      <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
+                      <div className="erp-type-helper-text mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[var(--text-muted)]">
                         {customer.phone ? (
                           <span className="font-mono">{customer.phone}</span>
                         ) : null}
@@ -238,7 +239,7 @@ export function PosCustomerPicker({
                           </span>
                         ) : null}
                         {customer.creditLimit ? (
-                          <span className="font-mono tabular-nums">
+                          <span className="font-sans tabular-nums">
                             {t("pos.creditLimitCue", {
                               amount: formatMoneyDisplay(
                                 customer.creditLimit,
@@ -253,13 +254,13 @@ export function PosCustomerPicker({
 
                     <div className="shrink-0 text-right">
                       {customerHasAr ? (
-                        <span className="inline-block rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--status-warning-fg)] tabular-nums">
+                        <span className="erp-type-label inline-block rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-2 py-0.5 text-[var(--status-warning-fg)] tabular-nums">
                           {t("pos.arLabel", {
                             amount: formatMoneyDisplay(openAr, currencyScale, currency),
                           })}
                         </span>
                       ) : (
-                        <span className="text-[11px] text-[var(--text-muted)]">
+                        <span className="erp-type-caption text-[var(--text-muted)]">
                           {t("pos.noOpenAr")}
                         </span>
                       )}
@@ -275,6 +276,7 @@ export function PosCustomerPicker({
               type="button"
               variant="outline"
               size="sm"
+              className="min-h-[max(1.75rem,var(--target-size))]"
               onClick={() => {
                 setOpen(false);
                 setSearch("");

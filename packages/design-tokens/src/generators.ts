@@ -1,5 +1,6 @@
 import { toCssRgbAlpha, toDartColorWithAlphaLiteral } from "./contrast.js";
 import {
+  breakpoints,
   materials,
   motion,
   radii,
@@ -230,12 +231,36 @@ function formatCssDeclaration(decl: string, indentStr: string): string {
   return full;
 }
 
+function toKebabCase(value: string): string {
+  return value.replace(/[A-Z]/g, (match) => `-${match.toLowerCase()}`);
+}
+
+function toPascalCase(value: string): string {
+  return value.slice(0, 1).toUpperCase() + value.slice(1);
+}
+
 /**
  * Generates Web CSS custom properties (`packages/design-tokens/generated/tokens.css`)
  * in a Prettier-consistent format ready for direct `@import` inside `apps/web`.
  */
 export function generateWebTokensCss(): string {
+  const typographyVars = Object.entries(typography.scale).flatMap(([roleKey, token]) => {
+    const kebab = toKebabCase(roleKey);
+    return [
+      `--type-${kebab}-size: ${token.fontSizePx}px;`,
+      `--type-${kebab}-line: ${token.lineHeightPx}px;`,
+      `--type-${kebab}-my-line: ${token.myanmarLineHeight};`,
+      `--type-${kebab}-weight: ${token.fontWeight};`,
+      `--type-${kebab}-tracking: ${token.letterSpacingPx}px;`,
+    ];
+  });
+
   const foundationVars = [
+    `--bp-sm: ${breakpoints.sm}px;`,
+    `--bp-md: ${breakpoints.md}px;`,
+    `--bp-lg: ${breakpoints.lg}px;`,
+    `--bp-xl: ${breakpoints.xl}px;`,
+    `--bp-wide: ${breakpoints.wide}px;`,
     `--space-xs: ${spacing.xs}px;`,
     `--space-sm: ${spacing.sm}px;`,
     `--space-md: ${spacing.md}px;`,
@@ -271,6 +296,7 @@ export function generateWebTokensCss(): string {
     `--font-sans: ${typography.latinFontStack};`,
     `--font-myanmar: ${typography.myanmarFontStack};`,
     `--line-height-myanmar: ${typography.myanmarLineHeight};`,
+    ...typographyVars,
   ];
 
   const lightVars = emitSchemeVars(semanticColors.light, surfacePresets.light, materials.light);
@@ -333,6 +359,18 @@ export function generateFlutterTokensDart(): string {
   const ml = materials.light;
   const md = materials.dark;
 
+  const typographyDartLines = Object.entries(typography.scale).flatMap(([roleKey, token]) => {
+    const pascal = toPascalCase(roleKey);
+    return [
+      `  static const double type${pascal}Size = ${token.fontSizePx};`,
+      `  static const double type${pascal}LineHeight = ${token.lineHeightPx};`,
+      `  static const double type${pascal}MyLineHeight = ${token.myanmarLineHeight};`,
+      `  static const FontWeight type${pascal}Weight = FontWeight.w${token.fontWeight};`,
+      `  static const double type${pascal}Tracking = ${token.letterSpacingPx};`,
+      `  static const bool type${pascal}Tabular = ${token.tabularNums};`,
+    ];
+  });
+
   return [
     "// GENERATED CODE — DO NOT MODIFY BY HAND.",
     "// Source: packages/design-tokens/src/tokens.ts",
@@ -341,6 +379,15 @@ export function generateFlutterTokensDart(): string {
     "part of 'app_tokens.dart';",
     "",
     "abstract final class GeneratedDesignTokens {",
+    `  static const String latinFontFamily = 'Inter';`,
+    `  static const String myanmarFontFamily = 'NotoSansMyanmar';`,
+    "",
+    `  static const double breakpointSm = ${breakpoints.sm};`,
+    `  static const double breakpointMd = ${breakpoints.md};`,
+    `  static const double breakpointLg = ${breakpoints.lg};`,
+    `  static const double breakpointXl = ${breakpoints.xl};`,
+    `  static const double breakpointWide = ${breakpoints.wide};`,
+    "",
     `  static const double spaceXs = ${spacing.xs};`,
     `  static const double spaceSm = ${spacing.sm};`,
     `  static const double spaceMd = ${spacing.md};`,
@@ -369,6 +416,7 @@ export function generateFlutterTokensDart(): string {
     "",
     `  static const double touchTargetMinSize = ${touchTargets.mobileMinDp};`,
     `  static const double myanmarLineHeight = ${typography.myanmarLineHeight};`,
+    ...typographyDartLines,
     `  static const double mistBlurFloatingSigma = ${ml.floating.flutterBlurSigma};`,
     `  static const double mistBlurChromeSigma = ${ml.chrome.flutterBlurSigma};`,
     `  static const double mistBlurOverlaySigma = ${ml.overlay.flutterBlurSigma};`,

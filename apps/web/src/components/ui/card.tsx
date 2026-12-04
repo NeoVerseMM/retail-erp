@@ -41,13 +41,7 @@ export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDiv
 
 export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h2
-      className={cn(
-        "text-[13.5px] font-semibold leading-snug tracking-tight text-[var(--text-primary)] sm:text-[15px]",
-        className,
-      )}
-      {...props}
-    />
+    <h2 className={cn("erp-type-section-title text-[var(--text-primary)]", className)} {...props} />
   );
 }
 
@@ -55,7 +49,9 @@ export function CardDescription({
   className,
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn("text-xs text-[var(--text-secondary)]", className)} {...props} />;
+  return (
+    <p className={cn("erp-type-helper-text text-[var(--text-secondary)]", className)} {...props} />
+  );
 }
 
 export function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {

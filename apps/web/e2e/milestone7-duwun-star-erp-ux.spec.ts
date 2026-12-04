@@ -115,7 +115,13 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await closeViewDisplayIfOpen(page);
     await expect(page.locator("html")).toHaveAttribute("data-locale", "MY");
     await expect(page.getByRole("heading", { name: "ဆိုင်ခြုံငုံသုံးသပ်ချက်", level: 1 })).toBeVisible();
-    await expect(page.getByRole("link", { name: /အရောင်းကောင်တာ/ }).first()).toBeVisible();
+    const topMenuBarMy = page.getByTestId("erp-top-menu-bar");
+    const salesTriggerMy = topMenuBarMy.getByRole("button", { name: /အရောင်းကောင်တာ/ });
+    await expect(salesTriggerMy).toBeVisible();
+    await salesTriggerMy.click();
+    await expect(topMenuBarMy.getByRole("link", { name: /အရောင်းကောင်တာ/ }).first()).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("link", { name: /POS ကောင်တာ ဖွင့်မည်/ }).first()).toBeVisible();
 
     await page.evaluate(() => {
       window.localStorage.clear();
@@ -125,7 +131,8 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
     await expect(page.locator("html")).toHaveAttribute("data-locale", "MY");
     await expect(page.getByRole("heading", { name: "ဆိုင်ခြုံငုံသုံးသပ်ချက်", level: 1 })).toBeVisible();
-    await expect(page.getByRole("link", { name: /အရောင်းကောင်တာ/ }).first()).toBeVisible();
+    await expect(topMenuBarMy.getByRole("button", { name: /အရောင်းကောင်တာ/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /POS ကောင်တာ ဖွင့်မည်/ }).first()).toBeVisible();
 
     // Switch back to EN + DRAWER + LIGHT cleanly via UI controls
     await ensureViewDisplayOpen(page);

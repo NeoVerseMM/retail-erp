@@ -150,7 +150,7 @@ test("Milestone 2 Staff Admin ERP workflow: Staff, Catalog, Inventory, and Procu
   // PO Inspector Drawer auto-opens on draft creation: receive goods & settle AP payment
   const poInspectorDrawer = page.getByTestId("purchases-inspector-drawer");
   await expect(poInspectorDrawer).toBeVisible();
-  await poInspectorDrawer.getByRole("button", { name: "Receive Goods" }).click();
+  await poInspectorDrawer.getByRole("button", { name: "Post Full Receive (Create GRN)" }).click();
   await expect(page.getByText(/status to RECEIVED\./).first()).toBeVisible();
 
   await poInspectorDrawer.getByLabel(/Payment amount/i).fill("54000");

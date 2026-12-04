@@ -134,7 +134,7 @@ export function StatusBadge({ status, label, tone, className = "" }: StatusBadge
 
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-[var(--radius-badge)] border px-2 py-0.5 text-[11px] leading-tight font-semibold whitespace-nowrap ${TONE_CLASSES[resolvedTone]} ${className}`.trim()}
+      className={`erp-type-label inline-flex items-center gap-1 rounded-[var(--radius-badge)] border px-2 py-0.5 whitespace-nowrap ${TONE_CLASSES[resolvedTone]} ${className}`.trim()}
     >
       {normalized === "INACTIVE" || normalized === "ARCHIVED" ? (
         <MinusCircle className="size-3 shrink-0" aria-hidden="true" />

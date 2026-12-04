@@ -140,12 +140,14 @@ describe("cash management helpers and terminal storage", () => {
     expect(sha256HexSync("abc")).toBe(createHash("sha256").update("abc", "utf8").digest("hex"));
   });
 
-  it("validates 4-8 digit numeric POS PINs and parses handover conflict metadata", () => {
-    expect(validatePosPinInput("4829")).toBe(true);
+  it("validates 6-8 digit numeric POS PINs and parses handover conflict metadata", () => {
+    expect(validatePosPinInput("482910")).toBe(true);
     expect(validatePosPinInput("12345678")).toBe(true);
+    expect(validatePosPinInput("4829")).toBe(false);
+    expect(validatePosPinInput("12345")).toBe(false);
     expect(validatePosPinInput("123")).toBe(false);
     expect(validatePosPinInput("123456789")).toBe(false);
-    expect(validatePosPinInput("12ab")).toBe(false);
+    expect(validatePosPinInput("12abcd")).toBe(false);
 
     expect(
       extractPendingHandoverFromConflictError({
@@ -198,13 +200,33 @@ describe("cash management helpers and terminal storage", () => {
       branchName: "Main Showroom",
       cashDrawerId: "drawer-1",
       cashDrawerName: "Main Drawer",
-      deviceToken: "secret-device-token-12345",
       boundAt: "2026-11-26T10:00:00.000Z",
     });
 
     const read = readBoundTerminal();
     expect(read?.domainCode).toBe("DUWUNSTAR");
     expect(read?.terminalId).toBe("term-1");
+    expect("deviceToken" in (read ?? {})).toBe(false);
+
+    // Legacy entries with plaintext deviceToken are scrubbed on read.
+    store.set(
+      "retail-erp:bound-pos-terminal",
+      JSON.stringify({
+        domainCode: "duwunstar",
+        terminalId: "term-legacy",
+        terminalName: "Legacy Tablet",
+        branchId: "branch-1",
+        branchName: "Main Showroom",
+        cashDrawerId: "drawer-1",
+        cashDrawerName: "Main Drawer",
+        deviceToken: "legacy-secret-token-should-be-stripped",
+        boundAt: "2026-11-26T10:00:00.000Z",
+      }),
+    );
+    const scrubbed = readBoundTerminal();
+    expect(scrubbed?.terminalId).toBe("term-legacy");
+    expect("deviceToken" in (scrubbed ?? {})).toBe(false);
+    expect(store.get("retail-erp:bound-pos-terminal")).not.toContain("deviceToken");
 
     store.set("retail-erp:bound-pos-terminal", "{corrupt-json");
     expect(readBoundTerminal()).toBeNull();

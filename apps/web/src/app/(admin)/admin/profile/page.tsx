@@ -1,23 +1,29 @@
 "use client";
 
+import type { components } from "@retail-erp/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
   Columns2,
+  Copy,
+  ExternalLink,
   Eye,
   EyeOff,
   KeyRound,
+  LogOut,
   Monitor,
   Moon,
   PanelLeft,
   ShieldCheck,
+  Smartphone,
   Store,
   Sun,
   UserCircle,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { getUserInitials } from "@/components/erp-shell/user-initials";
-import { PageHeader } from "@/components/erp-ui";
+import { PageHeader, StatusBadge } from "@/components/erp-ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,12 +39,24 @@ import type { NavigationLayout, ThemePreference } from "@/providers/preferences-
 import { usePreferences } from "@/providers/preferences-provider";
 import { useToast } from "@/providers/toast-provider";
 
+type EnrollMfaResponseDto = components["schemas"]["EnrollMfaResponseDto"];
+type UserMfaStatusResponseDto = components["schemas"]["UserMfaStatusResponseDto"];
+
+function formatTotpSecret(secret: string): string {
+  return secret
+    .replace(/\s+/g, "")
+    .replace(/(.{4})/g, "$1 ")
+    .trim();
+}
+
 export default function MyProfilePage() {
+  const router = useRouter();
   const queryClient = useQueryClient();
-  const { session, applyUserProfile } = useAuth();
+  const { session, applyUserProfile, logout } = useAuth();
   const { preferences, isSaving: isSavingPreferences, updatePreferences } = usePreferences();
   const { t, locale } = useI18n();
   const { pushToast } = useToast();
+  const posPinActive = isPosPinSession(session);
 
   const [profileDraft, setProfileDraft] = useState<{
     fullName?: string;
@@ -62,6 +80,17 @@ export default function MyProfilePage() {
   const [showPosPin, setShowPosPin] = useState(false);
   const [posPinError, setPosPinError] = useState<string | null>(null);
   const [posPinSuccess, setPosPinSuccess] = useState<string | null>(null);
+  const [revokeAllError, setRevokeAllError] = useState<string | null>(null);
+
+  const [mfaPassword, setMfaPassword] = useState("");
+  const [mfaEnrollment, setMfaEnrollment] = useState<EnrollMfaResponseDto | null>(null);
+  const [mfaConfirmCode, setMfaConfirmCode] = useState("");
+  const [copiedMfaSecret, setCopiedMfaSecret] = useState(false);
+  const [showDisableMfaForm, setShowDisableMfaForm] = useState(false);
+  const [mfaDisablePassword, setMfaDisablePassword] = useState("");
+  const [mfaDisableCode, setMfaDisableCode] = useState("");
+  const [mfaError, setMfaError] = useState<string | null>(null);
+  const [mfaSuccess, setMfaSuccess] = useState<string | null>(null);
 
   const fullNameRef = useRef<HTMLInputElement>(null);
   const currentPwdRef = useRef<HTMLInputElement>(null);
@@ -75,6 +104,18 @@ export default function MyProfilePage() {
       const { data, error } = await apiClient.GET("/api/v1/users/me/profile");
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, t("profile.loadProfileError")));
+      }
+      return data;
+    },
+  });
+
+  const mfaStatusQuery = useQuery({
+    queryKey: ["my-mfa-status"],
+    enabled: Boolean(session) && !posPinActive,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/users/me/mfa");
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, t("profile.mfaLoadError")));
       }
       return data;
     },
@@ -175,6 +216,155 @@ export default function MyProfilePage() {
       setPosPinError(err instanceof Error ? err.message : t("errors.unableUpdatePosPin"));
     },
   });
+
+  const revokeAllSessionsMutation = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await apiClient.POST("/api/v1/users/me/revoke-all-sessions", {});
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, t("profile.revokeAllError")));
+      }
+      return data;
+    },
+    onSuccess: async () => {
+      setRevokeAllError(null);
+      pushToast({ title: t("profile.revokeAllSuccessToast"), variant: "info" });
+      await logout().catch(() => undefined);
+      router.replace("/login/admin");
+    },
+    onError: (err) => {
+      setRevokeAllError(err instanceof Error ? err.message : t("profile.revokeAllError"));
+    },
+  });
+
+  const enrollMfaMutation = useMutation({
+    mutationFn: async (currentPasswordInput: string) => {
+      const { data, error } = await apiClient.POST("/api/v1/users/me/mfa/enroll", {
+        body: { currentPassword: currentPasswordInput },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, t("profile.mfaEnrollError")));
+      }
+      return data;
+    },
+    onSuccess: (res) => {
+      setMfaEnrollment(res);
+      setMfaPassword("");
+      setMfaConfirmCode("");
+      setCopiedMfaSecret(false);
+      setMfaError(null);
+      setMfaSuccess(null);
+    },
+    onError: (err) => {
+      setMfaSuccess(null);
+      setMfaError(err instanceof Error ? err.message : t("profile.mfaEnrollError"));
+    },
+  });
+
+  const confirmMfaMutation = useMutation({
+    mutationFn: async (input: { readonly enrollmentToken: string; readonly code: string }) => {
+      const { data, error } = await apiClient.POST("/api/v1/users/me/mfa/confirm", {
+        body: input,
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, t("profile.mfaConfirmError")));
+      }
+      return data;
+    },
+    onSuccess: (res) => {
+      setMfaEnrollment(null);
+      setMfaConfirmCode("");
+      setCopiedMfaSecret(false);
+      setMfaError(null);
+      setMfaSuccess(t("profile.mfaEnabledToast"));
+      queryClient.setQueryData<UserMfaStatusResponseDto>(["my-mfa-status"], (prev) => ({
+        enabled: res.enabled,
+        required: prev?.required ?? false,
+      }));
+      void queryClient.invalidateQueries({ queryKey: ["my-mfa-status"] });
+      pushToast({ title: t("profile.mfaEnabledToast"), variant: "success" });
+    },
+    onError: (err) => {
+      setMfaSuccess(null);
+      setMfaError(err instanceof Error ? err.message : t("profile.mfaConfirmError"));
+    },
+  });
+
+  const disableMfaMutation = useMutation({
+    mutationFn: async (input: { readonly currentPassword: string; readonly code: string }) => {
+      const { data, error } = await apiClient.POST("/api/v1/users/me/mfa/disable", {
+        body: input,
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, t("profile.mfaDisableError")));
+      }
+      return data;
+    },
+    onSuccess: (res) => {
+      setMfaDisablePassword("");
+      setMfaDisableCode("");
+      setShowDisableMfaForm(false);
+      setMfaError(null);
+      setMfaSuccess(t("profile.mfaDisabledToast"));
+      queryClient.setQueryData<UserMfaStatusResponseDto>(["my-mfa-status"], (prev) => ({
+        enabled: res.enabled,
+        required: prev?.required ?? false,
+      }));
+      void queryClient.invalidateQueries({ queryKey: ["my-mfa-status"] });
+      pushToast({ title: t("profile.mfaDisabledToast"), variant: "info" });
+    },
+    onError: (err) => {
+      setMfaSuccess(null);
+      setMfaError(err instanceof Error ? err.message : t("profile.mfaDisableError"));
+    },
+  });
+
+  function handleEnrollMfaSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    setMfaError(null);
+    setMfaSuccess(null);
+    if (!mfaPassword) {
+      setMfaError(t("profile.currentPasswordRequiredError"));
+      return;
+    }
+    enrollMfaMutation.mutate(mfaPassword);
+  }
+
+  function handleConfirmMfaSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    setMfaError(null);
+    setMfaSuccess(null);
+    if (!mfaEnrollment) {
+      return;
+    }
+    const cleanCode = mfaConfirmCode.replace(/\D/g, "");
+    if (cleanCode.length !== 6) {
+      setMfaError(t("auth.mfaCodeInvalidError"));
+      return;
+    }
+    confirmMfaMutation.mutate({
+      enrollmentToken: mfaEnrollment.enrollmentToken,
+      code: cleanCode,
+    });
+  }
+
+  function handleDisableMfaSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    setMfaError(null);
+    setMfaSuccess(null);
+    if (!mfaDisablePassword) {
+      setMfaError(t("profile.currentPasswordRequiredError"));
+      return;
+    }
+    const cleanCode = mfaDisableCode.replace(/\D/g, "");
+    if (cleanCode.length !== 6) {
+      setMfaError(t("auth.mfaCodeInvalidError"));
+      return;
+    }
+    disableMfaMutation.mutate({
+      currentPassword: mfaDisablePassword,
+      code: cleanCode,
+    });
+  }
 
   function handlePosPinSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -296,30 +486,30 @@ export default function MyProfilePage() {
               aria-hidden="true"
               className={`flex size-12 shrink-0 items-center justify-center rounded-[var(--radius-circle)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] ${
                 isMyanmarInitials
-                  ? "font-myanmar text-xs font-semibold"
-                  : "text-sm font-bold tracking-tight"
+                  ? "erp-type-label font-myanmar text-[var(--accent-primary-ink)]"
+                  : "erp-type-subsection-title font-bold text-[var(--accent-primary-ink)]"
               }`}
             >
               {userInitials}
             </div>
             <div className="min-w-0">
-              <p className="truncate text-base font-semibold text-[var(--text-primary)]">
+              <p className="erp-type-section-title truncate">
                 {fullNameValue || session?.user.email || "-"}
               </p>
-              <p className="truncate font-mono text-xs text-[var(--text-muted)]">
+              <p className="erp-type-caption truncate">
                 <span className="sr-only">{t("profile.emailLabel")}: </span>
                 {serverProfile?.email ?? session?.user.email ?? "-"}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-transparent bg-[var(--bg-surface-muted)] px-2.5 py-1 font-semibold whitespace-nowrap text-[var(--text-secondary)]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="erp-type-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-transparent bg-[var(--bg-surface-muted)] px-2.5 py-1 whitespace-nowrap">
               <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="sr-only">{t("profile.roleLabel")}: </span>
               <span>{roleDisplay}</span>
             </span>
-            <span className="erp-surface-subtle inline-flex max-w-full items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-1 font-medium text-[var(--text-primary)]">
+            <span className="erp-surface-subtle erp-type-label inline-flex max-w-full items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-1 font-medium text-[var(--text-primary)]">
               <Store className="size-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
               <span className="sr-only">{t("profile.workspaceLabel")}: </span>
               <span className="truncate">{activeTenant?.name ?? "-"}</span>
@@ -332,7 +522,7 @@ export default function MyProfilePage() {
         {/* Card 1: Personal Information */}
         <Card className="lg:col-span-5">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+            <CardTitle className="flex items-center gap-2">
               <UserCircle className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
               <span>{t("profile.personalCardTitle")}</span>
             </CardTitle>
@@ -418,7 +608,7 @@ export default function MyProfilePage() {
         {/* Card 2: Security & Password */}
         <Card className="lg:col-span-7">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+            <CardTitle className="flex items-center gap-2">
               <KeyRound className="size-4 text-[var(--text-muted)]" aria-hidden="true" />
               <span>{t("profile.securityCardTitle")}</span>
             </CardTitle>
@@ -466,8 +656,8 @@ export default function MyProfilePage() {
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className="absolute top-1/2 right-1.5 size-8 -translate-y-1/2 rounded-[var(--radius-circle)] p-0 text-[var(--text-secondary)]"
+                    size="icon"
+                    className="absolute top-1/2 right-0.5 size-7 min-h-[max(1.75rem,var(--target-size))] min-w-[max(1.75rem,var(--target-size))] -translate-y-1/2 rounded-[var(--radius-circle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                     aria-pressed={showCurrentPassword}
                     aria-label={
                       showCurrentPassword ? t("auth.hidePassword") : t("auth.showPassword")
@@ -507,8 +697,8 @@ export default function MyProfilePage() {
                     <Button
                       type="button"
                       variant="ghost"
-                      size="sm"
-                      className="absolute top-1/2 right-1.5 size-8 -translate-y-1/2 rounded-[var(--radius-circle)] p-0 text-[var(--text-secondary)]"
+                      size="icon"
+                      className="absolute top-1/2 right-0.5 size-7 min-h-[max(1.75rem,var(--target-size))] min-w-[max(1.75rem,var(--target-size))] -translate-y-1/2 rounded-[var(--radius-circle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                       aria-pressed={showNewPassword}
                       aria-label={showNewPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                       onClick={() => setShowNewPassword((prev) => !prev)}
@@ -520,7 +710,7 @@ export default function MyProfilePage() {
                       )}
                     </Button>
                   </div>
-                  <p id="new-password-hint" className="text-xs text-[var(--text-muted)]">
+                  <p id="new-password-hint" className="erp-type-helper-text">
                     {t("errors.passwordTooShort")}
                   </p>
                   {newPassword.length > 0 ? (
@@ -530,8 +720,8 @@ export default function MyProfilePage() {
                           key={check.key}
                           className={
                             check.met
-                              ? "inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--status-success-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--status-success-fg)]"
-                              : "inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] text-[var(--text-muted)]"
+                              ? "erp-type-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--status-success-bg)] px-2 py-0.5 font-medium text-[var(--status-success-fg)]"
+                              : "erp-type-caption inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5"
                           }
                         >
                           {check.met ? <Check className="size-3" aria-hidden="true" /> : null}
@@ -564,8 +754,8 @@ export default function MyProfilePage() {
                     <Button
                       type="button"
                       variant="ghost"
-                      size="sm"
-                      className="absolute top-1/2 right-1.5 size-8 -translate-y-1/2 rounded-[var(--radius-circle)] p-0 text-[var(--text-secondary)]"
+                      size="icon"
+                      className="absolute top-1/2 right-0.5 size-7 min-h-[max(1.75rem,var(--target-size))] min-w-[max(1.75rem,var(--target-size))] -translate-y-1/2 rounded-[var(--radius-circle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                       aria-pressed={showConfirmPassword}
                       aria-label={
                         showConfirmPassword ? t("auth.hidePassword") : t("auth.showPassword")
@@ -583,8 +773,8 @@ export default function MyProfilePage() {
                     <p
                       className={
                         confirmNewPassword === newPassword
-                          ? "text-xs font-medium text-[var(--status-success-fg)]"
-                          : "text-xs font-medium text-[var(--status-danger-fg)]"
+                          ? "erp-type-helper-text font-medium text-[var(--status-success-fg)]"
+                          : "erp-type-helper-text font-medium text-[var(--status-danger-fg)]"
                       }
                     >
                       {confirmNewPassword === newPassword
@@ -606,6 +796,45 @@ export default function MyProfilePage() {
                   : t("profile.changePasswordButton")}
               </Button>
             </form>
+
+            {!posPinActive ? (
+              <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-4">
+                {revokeAllError ? (
+                  <Alert variant="destructive" role="alert">
+                    <AlertTitle>{t("errors.title")}</AlertTitle>
+                    <AlertDescription>{revokeAllError}</AlertDescription>
+                  </Alert>
+                ) : null}
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="erp-type-label text-[var(--text-primary)]">
+                      {t("profile.revokeAllTitle")}
+                    </p>
+                    <p className="erp-type-helper-text">{t("profile.revokeAllDesc")}</p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-testid="revoke-all-sessions-button"
+                    disabled={revokeAllSessionsMutation.isPending}
+                    onClick={() => {
+                      setRevokeAllError(null);
+                      revokeAllSessionsMutation.mutate();
+                    }}
+                    className="min-h-[max(1.75rem,var(--target-size))] gap-1.5 text-[var(--status-danger-fg)]"
+                  >
+                    <LogOut className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {revokeAllSessionsMutation.isPending
+                        ? t("profile.revokingAllButton")
+                        : t("profile.revokeAllButton")}
+                    </span>
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </CardContent>
         </Card>
       </div>
@@ -613,14 +842,14 @@ export default function MyProfilePage() {
       {/* Card 3: Counter POS PIN */}
       <Card data-testid="profile-pos-pin-card">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
+          <CardTitle className="flex items-center gap-2">
             <ShieldCheck className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
             <span>{t("profile.posPinCardTitle")}</span>
           </CardTitle>
           <CardDescription>{t("profile.posPinCardDesc")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          {isPosPinSession(session) ? (
+          {posPinActive ? (
             <Alert>
               <AlertTitle>{t("status.POS_PIN")}</AlertTitle>
               <AlertDescription>{t("profile.posPinRequiresPasswordNotice")}</AlertDescription>
@@ -667,7 +896,7 @@ export default function MyProfilePage() {
                       type={showPosPin ? "text" : "password"}
                       inputMode="numeric"
                       autoComplete="off"
-                      minLength={4}
+                      minLength={6}
                       maxLength={8}
                       placeholder={t("common.pinPlaceholder")}
                       value={posPin}
@@ -681,8 +910,8 @@ export default function MyProfilePage() {
                     <Button
                       type="button"
                       variant="ghost"
-                      size="sm"
-                      className="absolute top-1/2 right-1.5 size-8 -translate-y-1/2 rounded-[var(--radius-circle)] p-0 text-[var(--text-secondary)]"
+                      size="icon"
+                      className="absolute top-1/2 right-0.5 size-7 min-h-[max(1.75rem,var(--target-size))] min-w-[max(1.75rem,var(--target-size))] -translate-y-1/2 rounded-[var(--radius-circle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                       aria-pressed={showPosPin}
                       aria-label={showPosPin ? t("auth.hidePassword") : t("auth.showPassword")}
                       onClick={() => setShowPosPin((prev) => !prev)}
@@ -703,7 +932,7 @@ export default function MyProfilePage() {
                     type={showPosPin ? "text" : "password"}
                     inputMode="numeric"
                     autoComplete="off"
-                    minLength={4}
+                    minLength={6}
                     maxLength={8}
                     placeholder={t("profile.posPinConfirmPlaceholder")}
                     value={confirmPosPin}
@@ -717,7 +946,7 @@ export default function MyProfilePage() {
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-3">
-                  <p className="text-xs text-[var(--text-muted)]">{t("profile.posPinHint")}</p>
+                  <p className="erp-type-helper-text">{t("profile.posPinHint")}</p>
                   <Button
                     type="submit"
                     data-testid="save-pos-pin-button"
@@ -735,22 +964,313 @@ export default function MyProfilePage() {
         </CardContent>
       </Card>
 
-      {/* Card 4: Quick Display & Language Preferences */}
+      {/* Card 4: Two-Factor Authentication (Authenticator App) */}
+      <Card data-testid="profile-mfa-card">
+        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Smartphone className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+              <span>{t("profile.mfaCardTitle")}</span>
+            </CardTitle>
+            <CardDescription>{t("profile.mfaCardDesc")}</CardDescription>
+          </div>
+          {!posPinActive && mfaStatusQuery.data ? (
+            <StatusBadge
+              status={mfaStatusQuery.data.enabled ? "ACTIVE" : "INACTIVE"}
+              label={
+                mfaStatusQuery.data.enabled
+                  ? t("profile.mfaStatusEnabled")
+                  : t("profile.mfaStatusDisabled")
+              }
+            />
+          ) : null}
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {posPinActive ? (
+            <Alert>
+              <AlertTitle>{t("status.POS_PIN")}</AlertTitle>
+              <AlertDescription>{t("profile.mfaRequiresPasswordNotice")}</AlertDescription>
+            </Alert>
+          ) : (
+            <>
+              {mfaStatusQuery.isError ? (
+                <Alert variant="destructive" role="alert">
+                  <AlertTitle>{t("errors.title")}</AlertTitle>
+                  <AlertDescription>{mfaStatusQuery.error.message}</AlertDescription>
+                </Alert>
+              ) : null}
+
+              {mfaError ? (
+                <Alert variant="destructive" role="alert" data-testid="mfa-error-alert">
+                  <AlertTitle>{t("errors.title")}</AlertTitle>
+                  <AlertDescription>{mfaError}</AlertDescription>
+                </Alert>
+              ) : null}
+
+              {mfaSuccess ? (
+                <Alert role="status" aria-live="polite" data-testid="mfa-success-alert">
+                  <AlertTitle>{t("profile.mfaCardTitle")}</AlertTitle>
+                  <AlertDescription>{mfaSuccess}</AlertDescription>
+                </Alert>
+              ) : null}
+
+              {mfaStatusQuery.isLoading ? (
+                <p className="erp-type-caption">{t("actions.loading")}</p>
+              ) : mfaStatusQuery.data?.enabled ? (
+                <div className="space-y-3">
+                  <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] p-3">
+                    <p className="erp-type-helper-text text-[var(--text-secondary)]">
+                      {t("profile.mfaActiveDescription")}
+                    </p>
+                    {!showDisableMfaForm ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        data-testid="mfa-disable-start-button"
+                        onClick={() => {
+                          setMfaError(null);
+                          setMfaSuccess(null);
+                          setShowDisableMfaForm(true);
+                        }}
+                        className="min-h-[max(1.75rem,var(--target-size))] text-[var(--status-danger-fg)]"
+                      >
+                        {t("profile.mfaDisableButton")}
+                      </Button>
+                    ) : null}
+                  </div>
+
+                  {showDisableMfaForm ? (
+                    <form
+                      onSubmit={handleDisableMfaSubmit}
+                      noValidate
+                      className="erp-surface-subtle grid gap-3 rounded-[var(--radius-md)] p-3.5 sm:grid-cols-2"
+                    >
+                      <div className="space-y-1.5">
+                        <Label htmlFor="mfa-disable-password">
+                          {t("profile.currentPasswordLabel")}
+                        </Label>
+                        <Input
+                          id="mfa-disable-password"
+                          data-testid="mfa-disable-password"
+                          type="password"
+                          autoComplete="current-password"
+                          value={mfaDisablePassword}
+                          onChange={(event) => {
+                            setMfaError(null);
+                            setMfaDisablePassword(event.target.value);
+                          }}
+                          required
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="mfa-disable-code">{t("auth.mfaCodeLabel")}</Label>
+                        <Input
+                          id="mfa-disable-code"
+                          data-testid="mfa-disable-code"
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          maxLength={6}
+                          placeholder={t("auth.mfaCodePlaceholder")}
+                          value={mfaDisableCode}
+                          onChange={(event) => {
+                            setMfaError(null);
+                            setMfaDisableCode(event.target.value.replace(/\D/g, "").slice(0, 6));
+                          }}
+                          className="font-mono"
+                          required
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap justify-end gap-2 sm:col-span-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={disableMfaMutation.isPending}
+                          onClick={() => {
+                            setShowDisableMfaForm(false);
+                            setMfaDisablePassword("");
+                            setMfaDisableCode("");
+                            setMfaError(null);
+                          }}
+                          className="min-h-[max(1.75rem,var(--target-size))]"
+                        >
+                          {t("common.cancel")}
+                        </Button>
+                        <Button
+                          type="submit"
+                          size="sm"
+                          variant="destructive"
+                          data-testid="mfa-disable-submit"
+                          disabled={disableMfaMutation.isPending}
+                          className="min-h-[max(1.75rem,var(--target-size))]"
+                        >
+                          {disableMfaMutation.isPending
+                            ? t("profile.mfaDisablingButton")
+                            : t("profile.mfaConfirmDisableButton")}
+                        </Button>
+                      </div>
+                    </form>
+                  ) : null}
+                </div>
+              ) : mfaEnrollment ? (
+                <div className="erp-surface-subtle space-y-3 rounded-[var(--radius-md)] p-3.5">
+                  <p className="erp-type-body-strong">{t("profile.mfaSetupInstructions")}</p>
+
+                  <div className="space-y-1.5">
+                    <p className="erp-type-label text-[var(--text-muted)]">
+                      {t("profile.mfaManualSecretLabel")}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <code
+                        data-testid="mfa-manual-secret"
+                        className="erp-type-table-cell rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono font-semibold tracking-wider"
+                      >
+                        {formatTotpSecret(mfaEnrollment.secret)}
+                      </code>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        data-testid="mfa-copy-secret-button"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(mfaEnrollment.secret);
+                          setCopiedMfaSecret(true);
+                        }}
+                        className="min-h-[max(2rem,var(--target-size))] gap-1.5"
+                      >
+                        {copiedMfaSecret ? (
+                          <Check className="size-3.5" aria-hidden="true" />
+                        ) : (
+                          <Copy className="size-3.5" aria-hidden="true" />
+                        )}
+                        <span>
+                          {copiedMfaSecret
+                            ? t("profile.mfaSecretCopied")
+                            : t("profile.mfaCopySecretButton")}
+                        </span>
+                      </Button>
+                      {mfaEnrollment.otpauthUrl.startsWith("otpauth://") ? (
+                        <a
+                          href={mfaEnrollment.otpauthUrl}
+                          data-testid="mfa-otpauth-link"
+                          data-erp-control="true"
+                          className="erp-type-button-label inline-flex min-h-[max(2rem,var(--target-size))] items-center gap-1.5 rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[var(--accent-interactive)] hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                        >
+                          <ExternalLink className="size-3.5" aria-hidden="true" />
+                          <span>{t("profile.mfaOpenAppLink")}</span>
+                        </a>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <form
+                    onSubmit={handleConfirmMfaSubmit}
+                    noValidate
+                    className="flex flex-wrap items-end gap-2.5 border-t border-[var(--border-subtle)] pt-3"
+                  >
+                    <div className="min-w-[180px] flex-1 space-y-1">
+                      <Label htmlFor="mfa-confirm-code">{t("profile.mfaConfirmCodeLabel")}</Label>
+                      <Input
+                        id="mfa-confirm-code"
+                        data-testid="mfa-confirm-code-input"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        placeholder={t("auth.mfaCodePlaceholder")}
+                        value={mfaConfirmCode}
+                        onChange={(event) => {
+                          setMfaError(null);
+                          setMfaConfirmCode(event.target.value.replace(/\D/g, "").slice(0, 6));
+                        }}
+                        className="font-mono"
+                        required
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={confirmMfaMutation.isPending}
+                      onClick={() => {
+                        setMfaEnrollment(null);
+                        setMfaConfirmCode("");
+                        setCopiedMfaSecret(false);
+                        setMfaError(null);
+                      }}
+                      className="min-h-[max(1.75rem,var(--target-size))]"
+                    >
+                      {t("common.cancel")}
+                    </Button>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      data-testid="mfa-confirm-submit"
+                      disabled={confirmMfaMutation.isPending}
+                      className="min-h-[max(1.75rem,var(--target-size))]"
+                    >
+                      {confirmMfaMutation.isPending
+                        ? t("actions.verifying")
+                        : t("profile.mfaConfirmButton")}
+                    </Button>
+                  </form>
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleEnrollMfaSubmit}
+                  noValidate
+                  className="flex flex-wrap items-end gap-3"
+                >
+                  <div className="min-w-[220px] flex-1 space-y-1.5">
+                    <Label htmlFor="mfa-enroll-password">{t("profile.currentPasswordLabel")}</Label>
+                    <Input
+                      id="mfa-enroll-password"
+                      data-testid="mfa-enroll-password"
+                      type="password"
+                      autoComplete="current-password"
+                      value={mfaPassword}
+                      onChange={(event) => {
+                        setMfaError(null);
+                        setMfaPassword(event.target.value);
+                      }}
+                      required
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    data-testid="mfa-enroll-submit"
+                    className="erp-touch-primary"
+                    disabled={enrollMfaMutation.isPending}
+                  >
+                    {enrollMfaMutation.isPending
+                      ? t("profile.mfaEnrollingButton")
+                      : t("profile.mfaEnrollButton")}
+                  </Button>
+                </form>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Card 5: Quick Display & Language Preferences */}
       <Card data-testid="profile-quick-preferences">
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <CardTitle className="text-base">{t("profile.quickPreferencesTitle")}</CardTitle>
+            <CardTitle>{t("profile.quickPreferencesTitle")}</CardTitle>
             <CardDescription>{t("profile.quickPreferencesDesc")}</CardDescription>
           </div>
-          <span className="erp-surface-subtle inline-flex items-center self-start rounded-[var(--radius-pill)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
+          <span className="erp-surface-subtle erp-type-label inline-flex items-center self-start rounded-[var(--radius-pill)] px-2.5 py-0.5">
             {isSavingPreferences ? t("settings.savingPreferences") : t("settings.preferencesSaved")}
           </span>
         </CardHeader>
         <CardContent className="divide-y divide-[var(--border-subtle)]">
           <div className="flex flex-col gap-2 py-2.5 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-[13px] font-medium text-[var(--text-primary)]">
-              {t("settings.navigationLayoutLabel")}
-            </span>
+            <span className="erp-type-body font-medium">{t("settings.navigationLayoutLabel")}</span>
             <div className="erp-segmented" role="group" aria-label={t("shell.layoutLabel")}>
               {layoutOptions.map((opt) => {
                 const Icon = opt.icon;
@@ -763,7 +1283,7 @@ export default function MyProfilePage() {
                     aria-pressed={active}
                     disabled={isSavingPreferences}
                     onClick={() => void updatePreferences({ navigationLayout: opt.value })}
-                    className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 text-xs font-medium transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
+                    className="erp-type-label inline-flex min-h-[max(2rem,var(--target-size))] cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
                   >
                     <Icon
                       className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
@@ -777,9 +1297,7 @@ export default function MyProfilePage() {
           </div>
 
           <div className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-[13px] font-medium text-[var(--text-primary)]">
-              {t("settings.themeModeLabel")}
-            </span>
+            <span className="erp-type-body font-medium">{t("settings.themeModeLabel")}</span>
             <div className="erp-segmented" role="group" aria-label={t("shell.themeLabel")}>
               {themeOptions.map((opt) => {
                 const Icon = opt.icon;
@@ -792,7 +1310,7 @@ export default function MyProfilePage() {
                     aria-pressed={active}
                     disabled={isSavingPreferences}
                     onClick={() => void updatePreferences({ themeMode: opt.value })}
-                    className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 text-xs font-medium transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
+                    className="erp-type-label inline-flex min-h-[max(2rem,var(--target-size))] cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
                   >
                     <Icon
                       className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
@@ -806,9 +1324,7 @@ export default function MyProfilePage() {
           </div>
 
           <div className="flex flex-col gap-2 py-2.5 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-[13px] font-medium text-[var(--text-primary)]">
-              {t("settings.languageLabel")}
-            </span>
+            <span className="erp-type-body font-medium">{t("settings.languageLabel")}</span>
             <div className="erp-segmented" role="group" aria-label={t("shell.localeLabel")}>
               <button
                 type="button"
@@ -816,7 +1332,7 @@ export default function MyProfilePage() {
                 aria-pressed={preferences.locale === "EN"}
                 disabled={isSavingPreferences}
                 onClick={() => void updatePreferences({ locale: "EN" })}
-                className="inline-flex min-h-8 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-3 py-1 text-xs font-medium transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
+                className="erp-type-label inline-flex min-h-[max(2rem,var(--target-size))] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-3 py-1 transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
               >
                 {t("auth.localeOptionEn")}
               </button>
@@ -826,7 +1342,7 @@ export default function MyProfilePage() {
                 aria-pressed={preferences.locale === "MY"}
                 disabled={isSavingPreferences}
                 onClick={() => void updatePreferences({ locale: "MY" })}
-                className="font-myanmar inline-flex min-h-8 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-3 py-1 text-xs font-medium transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
+                className="erp-type-label font-myanmar inline-flex min-h-[max(2rem,var(--target-size))] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-3 py-1 transition-[background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
               >
                 {t("auth.localeOptionMy")}
               </button>

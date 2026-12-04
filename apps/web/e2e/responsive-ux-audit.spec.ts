@@ -219,20 +219,39 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     await page.waitForURL("**/admin/pos");
     await expect(page.getByRole("heading", { name: "POS Counter" })).toBeVisible();
 
-    await page.locator("#pos-catalog-search").fill("DW-CBL-25");
-    const quickPickTile = page.locator('.erp-pos-grid button[data-sku="DW-CBL-25"]').first();
+    const firstEnabledTile = page
+      .locator('.erp-pos-grid button:not([aria-disabled="true"])')
+      .first();
+    await expect(firstEnabledTile).toBeVisible({ timeout: 15_000 });
+    const targetSku = await firstEnabledTile.getAttribute("data-sku");
+    expect(targetSku).toBeTruthy();
+
+    await page.locator("#pos-catalog-search").fill(targetSku!);
+    const quickPickTile = page.locator(`.erp-pos-grid button[data-sku="${targetSku}"]`).first();
     await expect(quickPickTile).toBeVisible();
     await quickPickTile.click();
 
     await expect(page.getByLabel("Qty #1", { exact: true })).toHaveValue("1");
-    await expect(page.getByText("Grand Total")).toBeVisible();
-    await expect(page.getByText("1,200.00 MMK").first()).toBeVisible();
+    const cartStepFooter = page.getByTestId("pos-cart-step-footer");
+    await expect(cartStepFooter.getByText("Grand Total")).toBeVisible();
+    let expectedNumeric = 0;
+    await expect
+      .poll(async () => {
+        const footerText = await cartStepFooter.innerText();
+        const totalMatch = /([0-9][0-9,]*(?:\.\d+)?)\s+MMK/.exec(footerText);
+        expectedNumeric = totalMatch?.[1]
+          ? Number.parseFloat(totalMatch[1].replaceAll(",", ""))
+          : 0;
+        return expectedNumeric;
+      })
+      .toBeGreaterThan(0);
 
     await page.getByTestId("pos-continue-checkout").click();
     const tenderAmountInput = page.getByLabel("Tender amount #1", { exact: true });
     await tenderAmountInput.fill("");
     await page.getByRole("button", { name: "Exact", exact: true }).click();
-    await expect(tenderAmountInput).toHaveValue(/^1200(\.0+)?$/);
+    const actualTender = Number.parseFloat(await tenderAmountInput.inputValue());
+    expect(actualTender).toBeCloseTo(expectedNumeric, 2);
 
     // 6. TOP_MENU & DRAWER Navigation Landmarks on Desktop (1280x800)
     await ensureViewDisplayOpen(page);

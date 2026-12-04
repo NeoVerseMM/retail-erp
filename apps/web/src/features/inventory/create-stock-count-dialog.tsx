@@ -264,7 +264,7 @@ export function CreateStockCountDialog({
         </div>
 
         {countType === "CYCLE" && effectiveSelectedProducts.length > 0 ? (
-          <p className="rounded-[var(--radius-md)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+          <p className="erp-type-helper-text rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)] px-3 py-2 text-[var(--text-secondary)]">
             {t("inventory.createCountDialog.usingSelectedSkus", {
               count: effectiveSelectedProducts.length,
             })}
@@ -285,15 +285,15 @@ export function CreateStockCountDialog({
                 className="w-full sm:w-56"
               />
             </div>
-            <div className="max-h-44 space-y-1 overflow-y-auto pr-1">
+            <div className="max-h-44 space-y-1 overflow-y-auto pe-1">
               {(productsQuery.data ?? []).map((p) => (
                 <label
                   key={p.id}
-                  className="flex cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 text-xs hover:bg-[var(--bg-subtle)]"
+                  className="erp-type-table-cell flex cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 hover:bg-[var(--bg-surface-muted)]"
                 >
                   <Checkbox checked={spotSet.has(p.id)} onChange={() => toggleSpotProduct(p.id)} />
                   <span className="font-mono">{p.sku}</span>
-                  <span className="truncate text-[var(--text-primary)]">{p.name}</span>
+                  <span className="erp-cell-clamp text-[var(--text-primary)]">{p.name}</span>
                 </label>
               ))}
             </div>
@@ -307,10 +307,10 @@ export function CreateStockCountDialog({
             className="mt-0.5"
           />
           <div>
-            <p className="text-xs font-semibold text-[var(--text-primary)]">
+            <p className="erp-type-body-strong text-[var(--text-primary)]">
               {t("inventory.createCountDialog.blindLabel")}
             </p>
-            <p className="text-[11px] text-[var(--text-secondary)]">
+            <p className="erp-type-helper-text text-[var(--text-secondary)]">
               {t("inventory.createCountDialog.blindHint")}
             </p>
           </div>

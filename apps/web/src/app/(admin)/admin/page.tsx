@@ -373,12 +373,12 @@ export default function AdminDashboardPage() {
           </span>
         }
         badge={
-          <span className="erp-surface-subtle inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+          <span className="erp-surface-subtle erp-type-label inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-2 py-0.5">
             <span className="font-mono font-semibold text-[var(--text-primary)]">
               {tenant.defaultCurrency}
             </span>
             <span>{t("dashboard.currencyDecimalsMeta", { scale: tenant.currencyScale })}</span>
-            <span className="hidden opacity-75 2xl:inline">· {tenant.timezone}</span>
+            <span className="hidden opacity-75 xl:inline">· {tenant.timezone}</span>
           </span>
         }
         actions={
@@ -404,13 +404,13 @@ export default function AdminDashboardPage() {
               />
 
               {canReadBranches && hasMultipleBranches(branchesQuery.data) ? (
-                <label className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
+                <label className="erp-type-label flex min-w-0 items-center gap-1.5">
                   <span className="sr-only">{t("dashboard.branchFilter")}</span>
                   <Select
                     aria-label={t("dashboard.branchFilter")}
                     value={branchId}
                     onChange={(event) => setBranchId(event.target.value)}
-                    className="h-7 min-h-7 w-40 text-xs sm:w-44"
+                    className="w-40 sm:w-44"
                   >
                     <option value="">{t("common.allBranches")}</option>
                     {(branchesQuery.data ?? []).map((b) => (
@@ -432,8 +432,9 @@ export default function AdminDashboardPage() {
             >
               {primaryQuickAction ? (
                 <Link
+                  data-erp-control
                   href={primaryQuickAction.href}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-[var(--radius-button)] bg-[var(--accent-primary)] px-2.5 text-[11.5px] font-medium text-[var(--accent-primary-ink)] transition-opacity motion-reduce:transition-none hover:opacity-90 sm:px-3 sm:text-xs"
+                  className="erp-type-button-label inline-flex min-h-[max(1.75rem,var(--target-size))] items-center gap-1.5 rounded-[var(--radius-button)] bg-[var(--accent-primary)] px-2.5 py-1 text-[var(--accent-primary-ink)] transition-opacity motion-reduce:transition-none hover:opacity-90 sm:px-3"
                 >
                   <primaryQuickAction.icon className="size-3.5 shrink-0" aria-hidden="true" />
                   <span>{primaryQuickAction.label}</span>
@@ -451,9 +452,10 @@ export default function AdminDashboardPage() {
                 const ActionIcon = action.icon;
                 return (
                   <Link
+                    data-erp-control
                     key={action.href}
                     href={action.href}
-                    className="inline-flex h-7 items-center gap-1.5 rounded-[var(--radius-button)] px-2 text-[11.5px] font-medium text-[var(--text-secondary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] sm:px-2.5 sm:text-xs"
+                    className="erp-type-navigation-label inline-flex min-h-[max(1.75rem,var(--target-size))] items-center gap-1.5 rounded-[var(--radius-button)] px-2 py-1 transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] sm:px-2.5"
                   >
                     <ActionIcon
                       className="size-3.5 shrink-0 text-[var(--text-muted)]"
@@ -480,9 +482,12 @@ export default function AdminDashboardPage() {
           {dashboardQuery.isLoading ? (
             <div className="space-y-3">
               <Card variant="metric" className="overflow-hidden p-0">
-                <div className="grid grid-cols-2 divide-y divide-[var(--border-subtle)] sm:divide-x sm:divide-y-0 md:grid-cols-3 2xl:grid-cols-6">
+                <div className="grid grid-cols-2 gap-px bg-[var(--border-subtle)] md:grid-cols-3 wide:grid-cols-6">
                   {Array.from({ length: 6 }, (_, idx) => (
-                    <div key={`kpi-skeleton-${idx}`} className="space-y-2 px-3.5 py-3">
+                    <div
+                      key={`kpi-skeleton-${idx}`}
+                      className="space-y-2 bg-[var(--bg-surface)] px-3.5 py-3"
+                    >
                       <div className="h-3 w-20 animate-pulse rounded-[var(--radius-xs)] bg-[var(--border-subtle)] motion-reduce:animate-none" />
                       <div className="h-5 w-28 animate-pulse rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
                       <div className="h-3 w-16 animate-pulse rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
@@ -498,7 +503,7 @@ export default function AdminDashboardPage() {
             <>
               <MetricStrip
                 ariaLabel={t("pages.dashboard.title")}
-                columnsClassName="grid-cols-2 md:grid-cols-3 2xl:grid-cols-6"
+                columnsClassName="grid-cols-2 md:grid-cols-3 wide:grid-cols-6"
                 items={[
                   {
                     id: "net-sales",
@@ -531,7 +536,7 @@ export default function AdminDashboardPage() {
                     ),
                     detail: (
                       <div className="flex min-w-0 items-center gap-2">
-                        <span className="truncate font-sans tabular-nums">
+                        <span className="line-clamp-2 break-words font-sans tabular-nums">
                           {t("dashboard.collectionRateDetail", {
                             percent: collectionRatePercent,
                           })}
@@ -556,7 +561,7 @@ export default function AdminDashboardPage() {
                     label: t("dashboard.kpis.grossMargin"),
                     value: `${dashboard.kpis.grossMarginPercent}%`,
                     detail: (
-                      <span className="block truncate font-sans tabular-nums">
+                      <span className="line-clamp-2 block break-words font-sans tabular-nums">
                         {formatMoneyDisplay(
                           dashboard.kpis.estimatedGrossProfit,
                           currencyScale,
@@ -579,7 +584,7 @@ export default function AdminDashboardPage() {
                       />
                     ),
                     detail: (
-                      <span className="block truncate font-sans tabular-nums">
+                      <span className="line-clamp-2 block break-words font-sans tabular-nums">
                         {t("dashboard.outstandingApDetail", {
                           amount: formatMoneyDisplay(
                             dashboard.kpis.outstandingAp,
@@ -610,7 +615,7 @@ export default function AdminDashboardPage() {
                             aria-hidden="true"
                             className="size-1.5 shrink-0 rounded-full bg-[var(--status-danger-fg)]"
                           />
-                          <span className="truncate">
+                          <span className="line-clamp-2 break-words">
                             {t("dashboard.overdueInvoicesDetail", {
                               count: dashboard.kpis.overdueInvoiceCount,
                             })}
@@ -642,7 +647,7 @@ export default function AdminDashboardPage() {
                             aria-hidden="true"
                             className="size-1.5 shrink-0 rounded-full bg-[var(--status-warning-fg)]"
                           />
-                          <span className="truncate">
+                          <span className="line-clamp-2 break-words">
                             {t("dashboard.inventoryAlertsDetail", {
                               lowStock: dashboard.kpis.lowStockCount,
                               pendingPo: dashboard.kpis.pendingPurchaseCount,
@@ -663,9 +668,7 @@ export default function AdminDashboardPage() {
               <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-12">
                 <Card variant="worklist" className="xl:col-span-8">
                   <CardHeader className="border-b border-[var(--border-subtle)] px-4 py-2.5">
-                    <CardTitle className="text-sm font-semibold">
-                      {t("dashboard.sections.dailyTrendTitle")}
-                    </CardTitle>
+                    <CardTitle>{t("dashboard.sections.dailyTrendTitle")}</CardTitle>
                     <CardDescription>{t("dashboard.sections.dailyTrendDesc")}</CardDescription>
                   </CardHeader>
                   <CardContent className="p-4">
@@ -689,7 +692,7 @@ export default function AdminDashboardPage() {
                   </CardContent>
                 </Card>
 
-                <div className="xl:col-span-4">
+                <div className="order-first xl:order-none xl:col-span-4">
                   <NeedsAttentionCard
                     data={ownerDashboardQuery.data}
                     isLoading={ownerDashboardQuery.isLoading}
@@ -709,7 +712,7 @@ export default function AdminDashboardPage() {
               <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
                 <Card variant="worklist" className="lg:col-span-7">
                   <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-2.5">
-                    <CardTitle id="dash-top-products-heading" className="text-sm font-semibold">
+                    <CardTitle id="dash-top-products-heading">
                       {t("dashboard.sections.topProductsTitle")}
                     </CardTitle>
                     <SegmentedControl<TopProductMetric>
@@ -752,9 +755,7 @@ export default function AdminDashboardPage() {
 
                 <Card variant="worklist" className="lg:col-span-5">
                   <CardHeader className="border-b border-[var(--border-subtle)] px-4 py-2.5">
-                    <CardTitle className="text-sm font-semibold">
-                      {t("dashboard.sections.paymentMixTitle")}
-                    </CardTitle>
+                    <CardTitle>{t("dashboard.sections.paymentMixTitle")}</CardTitle>
                     <CardDescription>{t("dashboard.sections.paymentMixDesc")}</CardDescription>
                   </CardHeader>
                   <CardContent className="p-4">
@@ -781,14 +782,14 @@ export default function AdminDashboardPage() {
               <Card variant="worklist">
                 <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-2.5">
                   <div>
-                    <CardTitle id="dash-low-stock-heading" className="text-sm font-semibold">
+                    <CardTitle id="dash-low-stock-heading">
                       {t("dashboard.sections.inventoryHealthTitle")}
                     </CardTitle>
                     <CardDescription>{t("dashboard.sections.inventoryHealthDesc")}</CardDescription>
                   </div>
                   <Link
                     href="/admin/inventory"
-                    className="inline-flex shrink-0 items-center gap-0.5 text-xs font-medium text-[var(--accent-interactive)] hover:underline"
+                    className="erp-type-navigation-label inline-flex shrink-0 items-center gap-0.5 text-[var(--accent-interactive)] hover:underline"
                   >
                     <span>{t("dashboard.sections.viewInventory")}</span>
                     <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -817,7 +818,7 @@ export default function AdminDashboardPage() {
                             valueColumnLabel={t("dashboard.donutValueColumn")}
                             shareColumnLabel={t("table.share")}
                           />
-                          <p className="text-[11px] text-[var(--text-muted)]">
+                          <p className="erp-type-helper-text">
                             {t("dashboard.sections.clickToFilterHint")}
                           </p>
                         </div>
@@ -828,14 +829,14 @@ export default function AdminDashboardPage() {
 
                     <div className="min-w-0 lg:col-span-7">
                       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+                        <span className="erp-type-subsection-title inline-flex items-center gap-1.5">
                           <span
                             aria-hidden="true"
                             className="size-1.5 shrink-0 rounded-full bg-[var(--status-warning-fg)]"
                           />
                           <span>{t("dashboard.sections.lowStockTitle")}</span>
                         </span>
-                        <span className="rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-sans text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums">
+                        <span className="erp-type-label rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 tabular-nums">
                           {dashboard.lowStockItems.length}
                         </span>
                       </div>
@@ -857,10 +858,10 @@ export default function AdminDashboardPage() {
                                 <th scope="col" className="min-w-[140px]">
                                   {t("table.name")}
                                 </th>
-                                <th scope="col" className="text-right">
+                                <th scope="col" className="text-end">
                                   {t("table.stock")}
                                 </th>
-                                <th scope="col" className="text-right">
+                                <th scope="col" className="text-end">
                                   {t("table.reorder")}
                                 </th>
                               </tr>
@@ -872,7 +873,7 @@ export default function AdminDashboardPage() {
                                   <tr key={`${item.branchId}-${item.productId}`}>
                                     <td
                                       data-label={t("table.branch")}
-                                      className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
+                                      className="whitespace-nowrap text-[var(--text-secondary)]"
                                     >
                                       {item.branchName}
                                     </td>
@@ -880,13 +881,13 @@ export default function AdminDashboardPage() {
                                       <div className="font-medium text-[var(--text-primary)]">
                                         {label.primary}
                                       </div>
-                                      <div className="font-mono text-[11px] whitespace-nowrap text-[var(--text-muted)]">
+                                      <div className="erp-type-caption font-mono whitespace-nowrap">
                                         {item.sku}
                                       </div>
                                     </td>
                                     <td
                                       data-label={t("table.stock")}
-                                      className="text-right font-sans text-xs font-semibold whitespace-nowrap text-[var(--status-warning-fg)] tabular-nums"
+                                      className="text-end font-sans font-semibold whitespace-nowrap text-[var(--status-warning-fg)] tabular-nums"
                                     >
                                       <QuantityDisplay
                                         value={item.quantityOnHand}
@@ -895,7 +896,7 @@ export default function AdminDashboardPage() {
                                     </td>
                                     <td
                                       data-label={t("table.reorder")}
-                                      className="text-right font-sans text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
+                                      className="text-end font-sans whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                                     >
                                       <QuantityDisplay
                                         value={item.reorderLevel}
@@ -916,12 +917,12 @@ export default function AdminDashboardPage() {
 
               <Card variant="worklist">
                 <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-2.5">
-                  <CardTitle id="dash-recent-invoices-heading" className="text-sm font-semibold">
+                  <CardTitle id="dash-recent-invoices-heading">
                     {t("dashboard.sections.recentInvoicesTitle")}
                   </CardTitle>
                   <Link
                     href="/admin/invoices"
-                    className="inline-flex items-center gap-0.5 text-xs font-medium text-[var(--accent-interactive)] hover:underline"
+                    className="erp-type-navigation-label inline-flex items-center gap-0.5 text-[var(--accent-interactive)] hover:underline"
                   >
                     <span>{t("dashboard.sections.viewAllInvoices")}</span>
                     <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -947,10 +948,10 @@ export default function AdminDashboardPage() {
                             </th>
                             <th scope="col">{t("table.date")}</th>
                             <th scope="col">{t("table.status")}</th>
-                            <th scope="col" className="text-right">
+                            <th scope="col" className="text-end">
                               {t("table.total")}
                             </th>
-                            <th scope="col" className="text-right">
+                            <th scope="col" className="text-end">
                               {t("table.balance")}
                             </th>
                           </tr>
@@ -966,7 +967,7 @@ export default function AdminDashboardPage() {
                               <tr key={inv.id}>
                                 <td
                                   data-label={t("table.invoiceNumber")}
-                                  className="font-mono text-xs font-medium whitespace-nowrap"
+                                  className="font-mono font-medium whitespace-nowrap"
                                 >
                                   <Link
                                     href="/admin/invoices"
@@ -980,14 +981,14 @@ export default function AdminDashboardPage() {
                                     {customerLabel.primary}
                                   </div>
                                   {customerLabel.secondary ? (
-                                    <div className="text-[11px] text-[var(--text-muted)]">
+                                    <div className="erp-type-caption font-myanmar">
                                       {customerLabel.secondary}
                                     </div>
                                   ) : null}
                                 </td>
                                 <td
                                   data-label={t("table.date")}
-                                  className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
+                                  className="whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
                                 >
                                   {formatDisplayDate(inv.issuedAt, locale, tenant.timezone)}
                                 </td>
@@ -999,13 +1000,13 @@ export default function AdminDashboardPage() {
                                 </td>
                                 <td
                                   data-label={t("table.total")}
-                                  className="text-right font-sans text-xs font-medium whitespace-nowrap tabular-nums"
+                                  className="text-end font-sans font-medium whitespace-nowrap tabular-nums"
                                 >
                                   {formatMoneyDisplay(inv.grandTotal, currencyScale, currency)}
                                 </td>
                                 <td
                                   data-label={t("table.balance")}
-                                  className={`text-right font-sans text-xs font-semibold whitespace-nowrap tabular-nums ${
+                                  className={`text-end font-sans font-semibold whitespace-nowrap tabular-nums ${
                                     hasBalance
                                       ? "text-[var(--status-danger-fg)]"
                                       : "text-[var(--text-muted)]"
@@ -1037,10 +1038,7 @@ export default function AdminDashboardPage() {
         >
           <Card variant="worklist">
             <CardHeader className="border-b border-[var(--border-subtle)] pb-2.5">
-              <CardTitle
-                id="counter-launchpad-heading"
-                className="flex items-center gap-2 text-base"
-              >
+              <CardTitle id="counter-launchpad-heading" className="flex items-center gap-2">
                 <ShoppingCart
                   className="size-4 text-[var(--accent-interactive)]"
                   aria-hidden="true"
@@ -1072,7 +1070,7 @@ export default function AdminDashboardPage() {
                       return (
                         <div
                           data-testid="staff-dashboard-cash-status"
-                          className="flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-card)] border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3.5 py-2.5 text-xs text-[var(--status-success-fg)]"
+                          className="erp-type-table-cell flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-card)] border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3.5 py-2.5 text-[var(--status-success-fg)]"
                         >
                           <div className="space-y-0.5">
                             <p className="flex flex-wrap items-center gap-1.5 font-semibold">
@@ -1097,8 +1095,9 @@ export default function AdminDashboardPage() {
                           </div>
                           {canOperateDrawer ? (
                             <Link
+                              data-erp-control
                               href="/admin/cash?tab=my-session"
-                              className="inline-flex h-8 items-center rounded-[var(--radius-control-web)] border border-[var(--status-success-border)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
+                              className="erp-type-button-label inline-flex min-h-[max(2rem,var(--target-size))] items-center rounded-[var(--radius-control-web)] border border-[var(--status-success-border)] bg-[var(--bg-surface)] px-2.5 py-1.5 transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
                             >
                               {t("cash.closeHandoverButton")}
                             </Link>
@@ -1111,7 +1110,7 @@ export default function AdminDashboardPage() {
                       return (
                         <div
                           data-testid="staff-dashboard-cash-status"
-                          className="flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-card)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-2.5 text-xs text-[var(--status-danger-fg)]"
+                          className="erp-type-table-cell flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-card)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-2.5 text-[var(--status-danger-fg)]"
                         >
                           <div className="space-y-0.5">
                             <p className="flex flex-wrap items-center gap-1.5 font-semibold">
@@ -1129,8 +1128,9 @@ export default function AdminDashboardPage() {
                           </div>
                           {canInspectSessions || canOperateDrawer ? (
                             <Link
+                              data-erp-control
                               href={canInspectSessions ? "/admin/cash?tab=sessions" : "/admin/cash"}
-                              className="inline-flex h-8 items-center rounded-[var(--radius-control-web)] border border-[var(--status-danger-border)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
+                              className="erp-type-button-label inline-flex min-h-[max(2rem,var(--target-size))] items-center rounded-[var(--radius-control-web)] border border-[var(--status-danger-border)] bg-[var(--bg-surface)] px-2.5 py-1.5 transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
                             >
                               {canInspectSessions
                                 ? t("cash.manageOpenSessionsButton")
@@ -1145,7 +1145,7 @@ export default function AdminDashboardPage() {
                       return (
                         <div
                           data-testid="staff-dashboard-cash-status"
-                          className="flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-card)] border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-3.5 py-2.5 text-xs text-[var(--status-info-fg)]"
+                          className="erp-type-table-cell flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-card)] border border-[var(--status-info-border)] bg-[var(--status-info-bg)] px-3.5 py-2.5 text-[var(--status-info-fg)]"
                         >
                           <div className="space-y-0.5">
                             <p className="flex flex-wrap items-center gap-1.5 font-semibold">
@@ -1162,8 +1162,9 @@ export default function AdminDashboardPage() {
                           </div>
                           {canOperateDrawer ? (
                             <Link
+                              data-erp-control
                               href="/admin/cash"
-                              className="inline-flex h-8 items-center rounded-[var(--radius-control-web)] border border-[var(--status-info-border)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
+                              className="erp-type-button-label inline-flex min-h-[max(2rem,var(--target-size))] items-center rounded-[var(--radius-control-web)] border border-[var(--status-info-border)] bg-[var(--bg-surface)] px-2.5 py-1.5 transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
                             >
                               {t("cash.openSessionButton")}
                             </Link>
@@ -1175,7 +1176,7 @@ export default function AdminDashboardPage() {
                     return (
                       <div
                         data-testid="staff-dashboard-cash-status"
-                        className="flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-card)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3.5 py-2.5 text-xs text-[var(--status-warning-fg)]"
+                        className="erp-type-table-cell flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-card)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3.5 py-2.5 text-[var(--status-warning-fg)]"
                       >
                         <div className="space-y-0.5">
                           <p className="flex flex-wrap items-center gap-1.5 font-semibold">
@@ -1194,8 +1195,9 @@ export default function AdminDashboardPage() {
                         </div>
                         {canOperateDrawer ? (
                           <Link
+                            data-erp-control
                             href="/admin/cash"
-                            className="inline-flex h-8 items-center rounded-[var(--radius-control-web)] border border-[var(--status-warning-border)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
+                            className="erp-type-button-label inline-flex min-h-[max(2rem,var(--target-size))] items-center rounded-[var(--radius-control-web)] border border-[var(--status-warning-border)] bg-[var(--bg-surface)] px-2.5 py-1.5 transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
                           >
                             {t("cash.openSessionButton")}
                           </Link>
@@ -1219,15 +1221,13 @@ export default function AdminDashboardPage() {
                         <ShoppingCart className="size-4" />
                       </span>
                       <div className="space-y-0.5">
-                        <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                          {t("actions.openPosCounter")}
-                        </h3>
-                        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                        <h3 className="erp-type-subsection-title">{t("actions.openPosCounter")}</h3>
+                        <p className="erp-type-helper-text text-[var(--text-secondary)]">
                           {t("pages.pos.subtitle")}
                         </p>
                       </div>
                     </div>
-                    <div className="mt-3 flex items-center justify-between pt-2 text-xs font-semibold text-[var(--accent-interactive)]">
+                    <div className="erp-type-navigation-label mt-3 flex items-center justify-between pt-2 font-semibold text-[var(--accent-interactive)]">
                       <span>{t("nav.pos")}</span>
                       <ArrowUpRight className="size-4" aria-hidden="true" />
                     </div>
@@ -1254,10 +1254,10 @@ export default function AdminDashboardPage() {
                           <Users className="size-4" />
                         </span>
                         <div className="min-w-0">
-                          <h3 className="text-xs font-semibold text-[var(--text-primary)] sm:text-sm">
+                          <h3 className="erp-type-subsection-title">
                             {t("dashboard.sections.openCustomersAction")}
                           </h3>
-                          <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-[var(--text-secondary)]">
+                          <p className="erp-type-helper-text mt-0.5 line-clamp-2 text-[var(--text-secondary)]">
                             {t("pages.customers.subtitle")}
                           </p>
                         </div>
@@ -1281,10 +1281,8 @@ export default function AdminDashboardPage() {
                         <UserCircle className="size-4" />
                       </span>
                       <div className="min-w-0">
-                        <h3 className="text-xs font-semibold text-[var(--text-primary)] sm:text-sm">
-                          {t("nav.profile")}
-                        </h3>
-                        <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-[var(--text-secondary)]">
+                        <h3 className="erp-type-subsection-title">{t("nav.profile")}</h3>
+                        <p className="erp-type-helper-text mt-0.5 line-clamp-2 text-[var(--text-secondary)]">
                           {t("pages.profile.subtitle")}
                         </p>
                       </div>
@@ -1326,10 +1324,8 @@ export default function AdminDashboardPage() {
                             aria-hidden="true"
                           />
                           <div className="min-w-0">
-                            <p className="text-xs font-semibold text-[var(--text-primary)] sm:text-[13px]">
-                              {t(`nav.${mod.key}`)}
-                            </p>
-                            <p className="mt-0.5 line-clamp-2 text-[11px] text-[var(--text-secondary)]">
+                            <p className="erp-type-body-strong">{t(`nav.${mod.key}`)}</p>
+                            <p className="erp-type-helper-text mt-0.5 line-clamp-2 text-[var(--text-secondary)]">
                               {t(`pages.${mod.key}.subtitle`)}
                             </p>
                           </div>

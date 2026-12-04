@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { roundMoney, type PaginatedResponse } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
@@ -6,6 +6,7 @@ import { requestCorrelationStorage } from "../../../common/application/request-c
 import { NotFoundDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 import type { PlatformAdminPrincipal } from "../../../common/domain/tenant-context.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
+import { AuthSessionVerifierAdapter } from "../../auth/infrastructure/auth-session-verifier.adapter.js";
 import {
   PLATFORM_REPOSITORY_PORT,
   type AssignSubscriptionInput,
@@ -43,6 +44,7 @@ export class PlatformService {
     @Inject(PLATFORM_REPOSITORY_PORT)
     private readonly platformRepo: PlatformRepositoryPort,
     private readonly passwordHasher: PasswordHasherService,
+    @Optional() private readonly sessionVerifier?: AuthSessionVerifierAdapter,
   ) {}
 
   async listTenants(
@@ -82,6 +84,8 @@ export class PlatformService {
       );
     }
 
+    this.passwordHasher.validateStaffPasswordStrength(command.ownerPassword);
+
     const ownerPasswordHash = await this.passwordHasher.hashSecret(command.ownerPassword);
     const correlation = requestCorrelationStorage.getStore();
 
@@ -114,13 +118,15 @@ export class PlatformService {
     status: TenantStatusValue,
     reason?: string,
   ): Promise<PlatformTenantRecord> {
-    return this.platformRepo.updateTenantStatus({
+    const updated = await this.platformRepo.updateTenantStatus({
       tenantId,
       actorUserId: principal.actorId,
       status,
       reason: reason?.trim(),
       requestId: principal.requestId,
     });
+    this.sessionVerifier?.invalidateTenant(tenantId);
+    return updated;
   }
 
   async listPlans(): Promise<readonly PlatformPlanRecord[]> {

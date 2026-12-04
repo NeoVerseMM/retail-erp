@@ -552,7 +552,17 @@ export default function InvoicesPage() {
   }
 
   if (!canRead) {
-    return <PermissionDeniedAlert permission="invoices.read" />;
+    return (
+      <div className="space-y-2.5">
+        <PageHeader
+          compact
+          eyebrow={t("domains.sales")}
+          title={t("pages.invoices.title")}
+          subtitle={t("pages.invoices.subtitle")}
+        />
+        <PermissionDeniedAlert permission="invoices.read" />
+      </div>
+    );
   }
 
   const invoices = invoicesQuery.data?.data ?? [];
@@ -583,6 +593,7 @@ export default function InvoicesPage() {
     <div className="space-y-2.5">
       <PageHeader
         compact
+        eyebrow={t("domains.sales")}
         title={t("pages.invoices.title")}
         subtitle={t("pages.invoices.subtitle")}
         actions={
@@ -592,7 +603,7 @@ export default function InvoicesPage() {
               size="sm"
               data-testid="invoices-new-draft-button"
               onClick={() => setShowDraftDrawer(true)}
-              className="gap-1.5"
+              className="min-h-[max(1.75rem,var(--target-size))] gap-1.5"
             >
               <FilePlus2 className="size-3.5" aria-hidden="true" />
               <span>{t("invoices.newDraftButton")}</span>
@@ -786,7 +797,7 @@ export default function InvoicesPage() {
                           <td
                             data-label={t("table.invoiceNumber")}
                             data-stack-primary
-                            className="font-mono text-xs font-semibold whitespace-nowrap"
+                            className="font-mono font-semibold whitespace-nowrap"
                           >
                             {inv.invoiceNumber ?? t("invoices.draftMarker")}
                           </td>
@@ -803,7 +814,7 @@ export default function InvoicesPage() {
                               </div>
                               {custLabel.secondary ? (
                                 <div
-                                  className="font-myanmar erp-cell-clamp text-[11px] text-[var(--text-muted)]"
+                                  className="font-myanmar erp-cell-clamp erp-type-caption"
                                   title={custLabel.secondary}
                                 >
                                   {custLabel.secondary}
@@ -813,7 +824,7 @@ export default function InvoicesPage() {
                           </td>
                           <td
                             data-label={t("table.date")}
-                            className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
+                            className="whitespace-nowrap text-[var(--text-secondary)]"
                           >
                             {inv.issuedAt
                               ? formatDisplayDate(inv.issuedAt, locale)
@@ -824,13 +835,13 @@ export default function InvoicesPage() {
                           </td>
                           <td
                             data-label={t("table.total")}
-                            className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
+                            className="text-end whitespace-nowrap tabular-nums"
                           >
                             {formatMoneyDisplay(inv.grandTotal, currencyScale, currency)}
                           </td>
                           <td
                             data-label={t("table.balance")}
-                            className={`text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                            className={`text-end font-semibold whitespace-nowrap tabular-nums ${
                               inv.status === "DRAFT"
                                 ? "text-[var(--text-muted)]"
                                 : hasBalance
@@ -855,7 +866,7 @@ export default function InvoicesPage() {
               </ResponsiveTableWrapper>
 
               {invoicesMeta && invoicesMeta.totalPages > 1 ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">
+                <div className="erp-type-caption flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-3 py-1.5 text-[var(--text-secondary)]">
                   <span className="tabular-nums">
                     {t("invoices.paginationSummary", {
                       page: invoicesMeta.page,
@@ -870,6 +881,7 @@ export default function InvoicesPage() {
                       size="sm"
                       disabled={!invoicesMeta.hasPreviousPage}
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="min-h-[max(1.75rem,var(--target-size))]"
                     >
                       {t("pagination.previous")}
                     </Button>
@@ -879,6 +891,7 @@ export default function InvoicesPage() {
                       size="sm"
                       disabled={!invoicesMeta.hasNextPage}
                       onClick={() => setPage((p) => p + 1)}
+                      className="min-h-[max(1.75rem,var(--target-size))]"
                     >
                       {t("pagination.next")}
                     </Button>
@@ -900,13 +913,19 @@ export default function InvoicesPage() {
         size="lg"
         footer={
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setShowDraftDrawer(false)}>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setShowDraftDrawer(false)}
+              className="min-h-[max(2rem,var(--target-size))]"
+            >
               {t("common.cancel")}
             </Button>
             <Button
               type="submit"
               form="invoices-create-draft-form"
               disabled={createDraftMutation.isPending}
+              className="min-h-[max(2rem,var(--target-size))]"
             >
               {createDraftMutation.isPending ? t("actions.saving") : t("invoices.saveDraftButton")}
             </Button>
@@ -929,6 +948,7 @@ export default function InvoicesPage() {
                   id="draft-inv-branch"
                   value={effectiveBranchId}
                   onChange={(event) => setDraftBranchId(event.target.value)}
+                  className="min-h-[max(2rem,var(--target-size))]"
                 >
                   {branches.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -944,6 +964,7 @@ export default function InvoicesPage() {
                 id="draft-inv-customer"
                 value={effectiveCustomerId}
                 onChange={(event) => setDraftCustomerId(event.target.value)}
+                className="min-h-[max(2rem,var(--target-size))]"
               >
                 {customers.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -965,13 +986,14 @@ export default function InvoicesPage() {
                 value={draftNotes}
                 onChange={(event) => setDraftNotes(event.target.value)}
                 placeholder={t("invoices.notesPlaceholder")}
+                className="min-h-[max(2rem,var(--target-size))]"
               />
             </div>
           </div>
 
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[var(--text-secondary)]">
+              <span className="erp-type-label text-[var(--text-secondary)]">
                 {t("invoices.lineItemsLabel")}
               </span>
               <Button
@@ -992,6 +1014,7 @@ export default function InvoicesPage() {
                     },
                   ]);
                 }}
+                className="min-h-[max(1.75rem,var(--target-size))]"
               >
                 + {t("actions.addLine")}
               </Button>
@@ -1050,6 +1073,7 @@ export default function InvoicesPage() {
                           ),
                         );
                       }}
+                      className="min-h-[max(2rem,var(--target-size))]"
                     >
                       {products.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -1086,6 +1110,7 @@ export default function InvoicesPage() {
                           ),
                         );
                       }}
+                      className="min-h-[max(2rem,var(--target-size))]"
                     >
                       {unitOptions.map((opt) => (
                         <option key={opt.unitId} value={opt.unitId}>
@@ -1110,7 +1135,7 @@ export default function InvoicesPage() {
                           ),
                         )
                       }
-                      className="font-mono tabular-nums"
+                      className="min-h-[max(2rem,var(--target-size))] tabular-nums"
                     />
                   </div>
 
@@ -1142,7 +1167,7 @@ export default function InvoicesPage() {
                             ),
                           )
                         }
-                        className="font-mono tabular-nums"
+                        className="min-h-[max(2rem,var(--target-size))] tabular-nums"
                       />
                       {draftLines.length > 1 ? (
                         <Button
@@ -1153,7 +1178,7 @@ export default function InvoicesPage() {
                           onClick={() =>
                             setDraftLines((prev) => prev.filter((row) => row.key !== line.key))
                           }
-                          className="shrink-0 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
+                          className="min-h-[max(1.75rem,var(--target-size))] shrink-0 text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
                         >
                           <Trash2 className="size-4" aria-hidden="true" />
                         </Button>
@@ -1191,7 +1216,7 @@ export default function InvoicesPage() {
           selectedDetail ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <strong
-                className={`font-mono text-xs tabular-nums ${
+                className={`erp-type-body-strong ${
                   selectedDetail.status === "DRAFT"
                     ? "text-[var(--text-secondary)]"
                     : "text-[var(--accent-interactive)]"
@@ -1221,7 +1246,7 @@ export default function InvoicesPage() {
                     variant="outline"
                     data-testid="invoice-inspector-print-button"
                     onClick={() => setPrintInvoiceId(selectedDetail.id)}
-                    className="gap-1.5"
+                    className="min-h-[max(1.75rem,var(--target-size))] gap-1.5"
                   >
                     <Printer className="size-3.5" aria-hidden="true" />
                     <span>{t("invoices.printReprintButton")}</span>
@@ -1235,6 +1260,7 @@ export default function InvoicesPage() {
                     data-testid="invoice-discard-draft-button"
                     disabled={discardDraftMutation.isPending || finalizeMutation.isPending}
                     onClick={() => setDiscardDraftTarget(selectedDetail)}
+                    className="min-h-[max(1.75rem,var(--target-size))]"
                   >
                     {t("invoices.discardDraftButton")}
                   </Button>
@@ -1245,6 +1271,7 @@ export default function InvoicesPage() {
                     size="sm"
                     disabled={finalizeMutation.isPending}
                     onClick={() => finalizeMutation.mutate(selectedDetail.id)}
+                    className="min-h-[max(1.75rem,var(--target-size))]"
                   >
                     {finalizeMutation.isPending
                       ? t("invoices.finalizing")
@@ -1261,6 +1288,7 @@ export default function InvoicesPage() {
                     size="sm"
                     variant="destructive"
                     onClick={() => setVoidTarget(selectedDetail)}
+                    className="min-h-[max(1.75rem,var(--target-size))]"
                   >
                     {t("invoices.voidInvoiceButton")}
                   </Button>
@@ -1276,6 +1304,7 @@ export default function InvoicesPage() {
                       setReturnQtyByItem({});
                       setRefundPaymentMethod("CASH");
                     }}
+                    className="min-h-[max(1.75rem,var(--target-size))]"
                   >
                     {t("invoices.issueSalesReturnButton")}
                   </Button>
@@ -1286,6 +1315,7 @@ export default function InvoicesPage() {
                   variant="ghost"
                   onClick={() => setSelectedInvoiceId(null)}
                   aria-label={`${t("common.close")} ${selectedDetail.invoiceNumber ?? t("invoices.inspectorFallbackTitle")}`}
+                  className="min-h-[max(1.75rem,var(--target-size))]"
                 >
                   {t("common.close")}
                 </Button>
@@ -1299,7 +1329,7 @@ export default function InvoicesPage() {
         ) : !selectedDetail ? (
           <EmptyState title={t("invoices.noInvoiceSelected")} />
         ) : (
-          <div className="space-y-3.5 text-xs sm:text-[13px]">
+          <div className="erp-type-body space-y-3.5">
             {feedbackError ? (
               <Alert variant="destructive">
                 <AlertTitle>{t("invoices.errorAlertTitle")}</AlertTitle>
@@ -1308,42 +1338,38 @@ export default function InvoicesPage() {
             ) : null}
             <div className="erp-surface-subtle grid gap-3 rounded-[var(--radius-md)] p-3 sm:grid-cols-4">
               <div className="space-y-1">
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {t("table.status")}
-                </p>
+                <p className="erp-type-label text-[var(--text-muted)]">{t("table.status")}</p>
                 <StatusBadge
                   status={selectedDetail.status}
                   label={localizeStatus(selectedDetail.status)}
                 />
               </div>
               <div className="space-y-0.5">
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {t("table.grandTotal")}
-                </p>
-                <p className="font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+                <p className="erp-type-label text-[var(--text-muted)]">{t("table.grandTotal")}</p>
+                <p className="erp-type-financial-amount">
                   {formatMoneyDisplay(selectedDetail.grandTotal, currencyScale, currency)}
                 </p>
               </div>
               <div className="space-y-0.5">
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                <p className="erp-type-label text-[var(--text-muted)]">
                   {t("invoices.paidReturnedLabel")}
                 </p>
-                <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                <p className="erp-type-table-cell text-[var(--text-secondary)]">
                   {formatMoneyDisplay(selectedDetail.paidTotal, currencyScale, currency)} /{" "}
                   {formatMoneyDisplay(selectedDetail.returnedTotal, currencyScale, currency)}
                 </p>
                 {compareDecimal(selectedDetail.creditedTotal, "0") > 0 ? (
-                  <p className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+                  <p className="erp-type-caption">
                     {t("table.credited")}:{" "}
                     {formatMoneyDisplay(selectedDetail.creditedTotal, currencyScale, currency)}
                   </p>
                 ) : null}
               </div>
               <div className="space-y-0.5">
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                <p className="erp-type-label text-[var(--text-muted)]">
                   {t("invoices.outstandingBalanceLabel")}
                 </p>
-                <p className="font-mono text-sm font-bold text-[var(--accent-interactive)] tabular-nums">
+                <p className="erp-type-financial-amount text-[var(--accent-interactive)]">
                   {formatMoneyDisplay(selectedDetail.outstandingAmount, currencyScale, currency)}
                 </p>
               </div>
@@ -1354,7 +1380,7 @@ export default function InvoicesPage() {
               className="erp-surface-subtle grid gap-x-4 gap-y-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-2 lg:grid-cols-3"
             >
               <div className="space-y-0.5">
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                <p className="erp-type-label text-[var(--text-muted)]">
                   {t("invoices.cashierLabel")}
                 </p>
                 <p className="font-medium text-[var(--text-primary)]">
@@ -1362,9 +1388,7 @@ export default function InvoicesPage() {
                 </p>
               </div>
               <div className="space-y-0.5">
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {t("table.customer")}
-                </p>
+                <p className="erp-type-label text-[var(--text-muted)]">{t("table.customer")}</p>
                 <p className="font-medium text-[var(--text-primary)]">
                   <span className="font-mono text-[var(--text-secondary)]">
                     {selectedDetail.customerCode}
@@ -1373,9 +1397,7 @@ export default function InvoicesPage() {
                 </p>
               </div>
               <div className="space-y-0.5">
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {t("table.branch")}
-                </p>
+                <p className="erp-type-label text-[var(--text-muted)]">{t("table.branch")}</p>
                 <p className="font-medium text-[var(--text-primary)]">
                   <span className="font-mono text-[var(--text-secondary)]">
                     {selectedDetail.branchCode}
@@ -1384,7 +1406,7 @@ export default function InvoicesPage() {
                 </p>
               </div>
               <div className="space-y-0.5">
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                <p className="erp-type-label text-[var(--text-muted)]">
                   {t("invoices.sourceLabel")}
                 </p>
                 <p className="font-medium text-[var(--text-primary)]">
@@ -1392,56 +1414,52 @@ export default function InvoicesPage() {
                 </p>
               </div>
               <div className="space-y-0.5">
-                <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                  {t("table.issuedAt")}
-                </p>
-                <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                <p className="erp-type-label text-[var(--text-muted)]">{t("table.issuedAt")}</p>
+                <p className="erp-type-table-cell text-[var(--text-secondary)]">
                   {formatDisplayDateTime(selectedDetail.issuedAt, locale)}
                 </p>
               </div>
               {selectedDetail.finalizedAt ? (
                 <div className="space-y-0.5">
-                  <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                  <p className="erp-type-label text-[var(--text-muted)]">
                     {t("invoices.finalizedAtLabel")}
                   </p>
-                  <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                  <p className="erp-type-table-cell text-[var(--text-secondary)]">
                     {formatDisplayDateTime(selectedDetail.finalizedAt, locale)}
                   </p>
                 </div>
               ) : null}
               {selectedDetail.dueAt ? (
                 <div className="space-y-0.5">
-                  <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                    {t("table.dueDate")}
-                  </p>
-                  <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                  <p className="erp-type-label text-[var(--text-muted)]">{t("table.dueDate")}</p>
+                  <p className="erp-type-table-cell text-[var(--text-secondary)]">
                     {formatDisplayDate(selectedDetail.dueAt, locale)}
                   </p>
                 </div>
               ) : null}
               {selectedDetail.originalInvoiceNumber ? (
                 <div className="space-y-0.5">
-                  <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                  <p className="erp-type-label text-[var(--text-muted)]">
                     {t("invoices.originalInvoiceLabel")}
                   </p>
-                  <p className="font-mono text-xs font-medium text-[var(--text-primary)]">
+                  <p className="erp-type-body-strong font-mono">
                     {selectedDetail.originalInvoiceNumber}
                   </p>
                 </div>
               ) : null}
               {selectedDetail.voidedAt ? (
                 <div className="space-y-0.5">
-                  <p className="text-[11px] font-medium text-[var(--status-danger-fg)]">
+                  <p className="erp-type-label text-[var(--status-danger-fg)]">
                     {t("invoices.voidedAtLabel")}
                   </p>
-                  <p className="font-mono text-xs text-[var(--status-danger-fg)] tabular-nums">
+                  <p className="erp-type-table-cell text-[var(--status-danger-fg)]">
                     {formatDisplayDateTime(selectedDetail.voidedAt, locale)}
                   </p>
                 </div>
               ) : null}
               {selectedDetail.voidedByName ? (
                 <div className="space-y-0.5">
-                  <p className="text-[11px] font-medium text-[var(--status-danger-fg)]">
+                  <p className="erp-type-label text-[var(--status-danger-fg)]">
                     {t("invoices.voidedByLabel")}
                   </p>
                   <p className="font-medium text-[var(--status-danger-fg)]">
@@ -1452,14 +1470,14 @@ export default function InvoicesPage() {
             </div>
 
             {selectedDetail.voidReason ? (
-              <div className="rounded-[var(--radius-md)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-fg)]">
+              <div className="erp-type-body rounded-[var(--radius-md)] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-[var(--status-danger-fg)]">
                 <span className="font-semibold">{t("invoices.voidReasonLabel")}: </span>
                 <span>{selectedDetail.voidReason}</span>
               </div>
             ) : null}
 
             {selectedDetail.notes ? (
-              <div className="erp-surface-subtle rounded-[var(--radius-md)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+              <div className="erp-surface-subtle erp-type-body rounded-[var(--radius-md)] px-3 py-2 text-[var(--text-secondary)]">
                 <span className="font-semibold text-[var(--text-primary)]">
                   {t("table.notes")}:{" "}
                 </span>
@@ -1467,7 +1485,7 @@ export default function InvoicesPage() {
               </div>
             ) : null}
 
-            <div className="flex flex-wrap gap-x-4 gap-y-1 px-1 font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+            <div className="erp-type-caption flex flex-wrap gap-x-4 gap-y-1 px-1">
               <span>
                 {t("invoices.subtotalSummary", {
                   amount: formatMoneyDisplay(selectedDetail.subtotal, currencyScale, currency),
@@ -1486,7 +1504,7 @@ export default function InvoicesPage() {
             </div>
 
             <div>
-              <h3 className="mb-1.5 text-xs font-semibold text-[var(--text-muted)]">
+              <h3 className="erp-type-label mb-1.5 text-[var(--text-muted)]">
                 {t("invoices.lineItemsCountHeading", {
                   count: selectedDetail.items.length,
                 })}
@@ -1498,7 +1516,7 @@ export default function InvoicesPage() {
                       <p className="font-medium text-[var(--text-primary)]">
                         {item.descriptionSnapshot}
                       </p>
-                      <p className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                      <p className="erp-type-caption">
                         <QuantityDisplay
                           value={item.quantity}
                           scale={quantityScale}
@@ -1510,7 +1528,7 @@ export default function InvoicesPage() {
                         })}
                       </p>
                     </div>
-                    <span className="shrink-0 font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+                    <span className="erp-type-body-strong shrink-0">
                       {formatMoneyDisplay(item.lineTotal, currencyScale, currency)}
                     </span>
                   </li>
@@ -1520,12 +1538,12 @@ export default function InvoicesPage() {
 
             {selectedDetail.discounts.length > 0 ? (
               <div>
-                <h3 className="mb-1.5 text-xs font-semibold text-[var(--text-muted)]">
+                <h3 className="erp-type-label mb-1.5 text-[var(--text-muted)]">
                   {t("invoices.discountsHeading", {
                     count: selectedDetail.discounts.length,
                   })}
                 </h3>
-                <ul className="erp-surface-subtle divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)] text-xs">
+                <ul className="erp-surface-subtle erp-type-body divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)]">
                   {selectedDetail.discounts.map((disc) => (
                     <li key={disc.id} className="flex items-center justify-between gap-3 px-3 py-2">
                       <div className="min-w-0">
@@ -1534,11 +1552,9 @@ export default function InvoicesPage() {
                             ? `${disc.discountValue}%`
                             : formatMoneyDisplay(disc.discountValue, currencyScale, currency)}
                         </p>
-                        {disc.reason ? (
-                          <p className="text-[11px] text-[var(--text-muted)]">{disc.reason}</p>
-                        ) : null}
+                        {disc.reason ? <p className="erp-type-helper-text">{disc.reason}</p> : null}
                       </div>
-                      <span className="shrink-0 font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+                      <span className="erp-type-body-strong shrink-0">
                         -{formatMoneyDisplay(disc.computedAmount, currencyScale, currency)}
                       </span>
                     </li>
@@ -1549,32 +1565,32 @@ export default function InvoicesPage() {
 
             {selectedDetail.paymentAllocations.length > 0 ? (
               <div>
-                <h3 className="mb-1.5 text-xs font-semibold text-[var(--text-muted)]">
+                <h3 className="erp-type-label mb-1.5 text-[var(--text-muted)]">
                   {t("invoices.paymentsHeading", {
                     count: selectedDetail.paymentAllocations.length,
                   })}
                 </h3>
-                <ul className="erp-surface-subtle divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)] text-xs">
+                <ul className="erp-surface-subtle erp-type-body divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)]">
                   {selectedDetail.paymentAllocations.map((alloc) => (
                     <li
                       key={alloc.id}
                       className="flex items-center justify-between gap-3 px-3 py-2"
                     >
                       <div className="min-w-0">
-                        <p className="flex flex-wrap items-center gap-1.5 font-mono font-medium text-[var(--text-primary)]">
+                        <p className="erp-type-body-strong flex flex-wrap items-center gap-1.5 font-mono">
                           <span>{alloc.paymentNumber}</span>
-                          <span className="font-sans text-[11px] font-normal text-[var(--text-secondary)]">
+                          <span className="erp-type-caption font-sans font-normal text-[var(--text-secondary)]">
                             · {localizeStatus(alloc.paymentMethod)}
                           </span>
                           {alloc.reversedAt ? (
                             <StatusBadge status="VOIDED" label={t("status.REVERSED")} />
                           ) : null}
                         </p>
-                        <p className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                        <p className="erp-type-caption">
                           {formatDisplayDateTime(alloc.createdAt, locale)}
                         </p>
                       </div>
-                      <span className="shrink-0 font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+                      <span className="erp-type-body-strong shrink-0">
                         {formatMoneyDisplay(alloc.allocatedAmount, currencyScale, currency)}
                       </span>
                     </li>
@@ -1585,16 +1601,19 @@ export default function InvoicesPage() {
 
             {selectedDetail.returns.length > 0 ? (
               <div>
-                <h3 className="mb-1.5 text-xs font-semibold text-[var(--text-muted)]">
+                <h3 className="erp-type-label mb-1.5 text-[var(--text-muted)]">
                   {t("invoices.salesReturnsHeading")}
                 </h3>
-                <ul className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-2.5 text-xs">
+                <ul className="erp-surface-subtle erp-type-body space-y-1.5 rounded-[var(--radius-md)] p-2.5">
                   {selectedDetail.returns.map((ret) => (
                     <li key={ret.id} className="flex items-center justify-between gap-3">
-                      <span className="font-mono font-medium">
-                        {ret.returnNumber} ({localizeStatus(ret.settlementType)})
+                      <span className="erp-type-table-cell flex flex-wrap items-center gap-1.5 font-mono font-semibold">
+                        <span>{ret.returnNumber}</span>
+                        <span className="font-sans font-normal text-[var(--text-secondary)]">
+                          ({localizeStatus(ret.settlementType)})
+                        </span>
                       </span>
-                      <span className="font-mono font-semibold tabular-nums">
+                      <span className="erp-type-body-strong">
                         {formatMoneyDisplay(ret.totalRefundAmount, currencyScale, currency)}
                       </span>
                     </li>
@@ -1631,6 +1650,7 @@ export default function InvoicesPage() {
               variant="ghost"
               disabled={discardDraftMutation.isPending}
               onClick={() => setDiscardDraftTarget(null)}
+              className="min-h-[max(2rem,var(--target-size))]"
             >
               {t("common.cancel")}
             </Button>
@@ -1644,6 +1664,7 @@ export default function InvoicesPage() {
                   discardDraftMutation.mutate(discardDraftTarget.id);
                 }
               }}
+              className="min-h-[max(2rem,var(--target-size))]"
             >
               {discardDraftMutation.isPending
                 ? t("invoices.discardingDraft")
@@ -1678,15 +1699,26 @@ export default function InvoicesPage() {
               value={voidReason}
               onChange={(event) => setVoidReason(event.target.value)}
               placeholder={t("invoices.voidReasonPlaceholder")}
+              className="min-h-[max(2rem,var(--target-size))]"
               required
               minLength={3}
             />
           </div>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setVoidTarget(null)}>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setVoidTarget(null)}
+              className="min-h-[max(2rem,var(--target-size))]"
+            >
               {t("common.cancel")}
             </Button>
-            <Button type="submit" variant="destructive" disabled={voidMutation.isPending}>
+            <Button
+              type="submit"
+              variant="destructive"
+              disabled={voidMutation.isPending}
+              className="min-h-[max(2rem,var(--target-size))]"
+            >
               {voidMutation.isPending
                 ? t("actions.voiding")
                 : canVoid
@@ -1721,10 +1753,8 @@ export default function InvoicesPage() {
                   className="erp-surface-subtle flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] p-2.5"
                 >
                   <div>
-                    <p className="text-sm font-medium text-[var(--text-primary)]">
-                      {item.descriptionSnapshot}
-                    </p>
-                    <p className="font-mono text-xs text-[var(--text-muted)]">
+                    <p className="erp-type-body-strong">{item.descriptionSnapshot}</p>
+                    <p className="erp-type-caption">
                       {t("invoices.soldLabel")}{" "}
                       <QuantityDisplay
                         value={item.quantity}
@@ -1734,7 +1764,7 @@ export default function InvoicesPage() {
                     </p>
                   </div>
                   <div className="w-36 space-y-1">
-                    <Label htmlFor={`ret-qty-${item.id}`} className="text-xs">
+                    <Label htmlFor={`ret-qty-${item.id}`}>
                       {t("invoices.returnQtyLabel", { unitCode: item.unitCode })}
                     </Label>
                     <Input
@@ -1747,7 +1777,7 @@ export default function InvoicesPage() {
                         }))
                       }
                       placeholder="0"
-                      className="font-mono tabular-nums"
+                      className="min-h-[max(2rem,var(--target-size))] tabular-nums"
                     />
                   </div>
                 </div>
@@ -1762,6 +1792,7 @@ export default function InvoicesPage() {
                 onChange={(event) =>
                   setReturnSettlementType(event.target.value as "CREDIT_NOTE" | "CASH_REFUND")
                 }
+                className="min-h-[max(2rem,var(--target-size))]"
               >
                 <option value="CREDIT_NOTE">{t("invoices.settlementCreditNote")}</option>
                 <option value="CASH_REFUND">{t("invoices.settlementCashRefund")}</option>
@@ -1777,6 +1808,7 @@ export default function InvoicesPage() {
                   onChange={(event) =>
                     setRefundPaymentMethod(event.target.value as RefundPayMethod)
                   }
+                  className="min-h-[max(2rem,var(--target-size))]"
                 >
                   <option value="CASH">{localizeStatus("CASH")}</option>
                   <option value="MMQR">{localizeStatus("MMQR")}</option>
@@ -1785,9 +1817,7 @@ export default function InvoicesPage() {
                   <option value="OTHER">{localizeStatus("OTHER")}</option>
                 </Select>
                 {refundPaymentMethod === "CASH" ? (
-                  <p className="text-[11px] text-[var(--text-muted)]">
-                    {t("invoices.cashRefundHint")}
-                  </p>
+                  <p className="erp-type-helper-text">{t("invoices.cashRefundHint")}</p>
                 ) : null}
               </div>
             ) : null}
@@ -1799,16 +1829,26 @@ export default function InvoicesPage() {
                 value={returnReason}
                 onChange={(event) => setReturnReason(event.target.value)}
                 placeholder={t("invoices.returnReasonPlaceholder")}
+                className="min-h-[max(2rem,var(--target-size))]"
                 required
                 minLength={3}
               />
             </div>
 
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setReturnTarget(null)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setReturnTarget(null)}
+                className="min-h-[max(2rem,var(--target-size))]"
+              >
                 {t("common.cancel")}
               </Button>
-              <Button type="submit" disabled={createReturnMutation.isPending}>
+              <Button
+                type="submit"
+                disabled={createReturnMutation.isPending}
+                className="min-h-[max(2rem,var(--target-size))]"
+              >
                 {createReturnMutation.isPending
                   ? t("invoices.recordingReturn")
                   : canVoid

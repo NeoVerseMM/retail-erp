@@ -3,6 +3,11 @@
  */
 
 :root {
+  --bp-sm: 640px;
+  --bp-md: 768px;
+  --bp-lg: 1024px;
+  --bp-xl: 1280px;
+  --bp-wide: 1440px;
   --space-xs: 4px;
   --space-sm: 8px;
   --space-md: 12px;
@@ -36,12 +41,87 @@
   --mist-blur-overlay: 16px;
   --mist-blur-scrim: 4px;
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans",
-    sans-serif;
+    "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Noto Sans", sans-serif;
   --font-myanmar:
     "Noto Sans Myanmar", "Pyidaungsu", "Myanmar Sangam MN", "Myanmar Text", ui-sans-serif,
     system-ui, sans-serif;
   --line-height-myanmar: 1.6;
+  --type-display-hero-size: 24px;
+  --type-display-hero-line: 30px;
+  --type-display-hero-my-line: 1.45;
+  --type-display-hero-weight: 700;
+  --type-display-hero-tracking: -0.5px;
+  --type-page-title-size: 20px;
+  --type-page-title-line: 26px;
+  --type-page-title-my-line: 1.45;
+  --type-page-title-weight: 600;
+  --type-page-title-tracking: -0.3px;
+  --type-section-title-size: 15px;
+  --type-section-title-line: 20px;
+  --type-section-title-my-line: 1.45;
+  --type-section-title-weight: 600;
+  --type-section-title-tracking: -0.1px;
+  --type-subsection-title-size: 14px;
+  --type-subsection-title-line: 20px;
+  --type-subsection-title-my-line: 1.45;
+  --type-subsection-title-weight: 600;
+  --type-subsection-title-tracking: -0.05px;
+  --type-body-large-size: 15px;
+  --type-body-large-line: 22px;
+  --type-body-large-my-line: 1.6;
+  --type-body-large-weight: 400;
+  --type-body-large-tracking: 0px;
+  --type-body-size: 13.5px;
+  --type-body-line: 18px;
+  --type-body-my-line: 1.6;
+  --type-body-weight: 400;
+  --type-body-tracking: 0px;
+  --type-body-strong-size: 13.5px;
+  --type-body-strong-line: 18px;
+  --type-body-strong-my-line: 1.6;
+  --type-body-strong-weight: 600;
+  --type-body-strong-tracking: 0px;
+  --type-label-size: 11.5px;
+  --type-label-line: 15px;
+  --type-label-my-line: 1.6;
+  --type-label-weight: 600;
+  --type-label-tracking: 0.15px;
+  --type-caption-size: 11.5px;
+  --type-caption-line: 15px;
+  --type-caption-my-line: 1.6;
+  --type-caption-weight: 400;
+  --type-caption-tracking: 0.05px;
+  --type-helper-text-size: 11.5px;
+  --type-helper-text-line: 16px;
+  --type-helper-text-my-line: 1.6;
+  --type-helper-text-weight: 400;
+  --type-helper-text-tracking: 0.05px;
+  --type-financial-amount-size: 16px;
+  --type-financial-amount-line: 22px;
+  --type-financial-amount-my-line: 1.6;
+  --type-financial-amount-weight: 700;
+  --type-financial-amount-tracking: -0.2px;
+  --type-table-header-size: 11.5px;
+  --type-table-header-line: 15px;
+  --type-table-header-my-line: 1.6;
+  --type-table-header-weight: 600;
+  --type-table-header-tracking: 0.2px;
+  --type-table-cell-size: 12.5px;
+  --type-table-cell-line: 18px;
+  --type-table-cell-my-line: 1.6;
+  --type-table-cell-weight: 400;
+  --type-table-cell-tracking: 0px;
+  --type-navigation-label-size: 12.5px;
+  --type-navigation-label-line: 17px;
+  --type-navigation-label-my-line: 1.6;
+  --type-navigation-label-weight: 500;
+  --type-navigation-label-tracking: 0.05px;
+  --type-button-label-size: 13px;
+  --type-button-label-line: 18px;
+  --type-button-label-my-line: 1.6;
+  --type-button-label-weight: 600;
+  --type-button-label-tracking: 0.05px;
   --bg-canvas: #f8f9fc;
   --bg-surface: #ffffff;
   --bg-surface-solid: #ffffff;

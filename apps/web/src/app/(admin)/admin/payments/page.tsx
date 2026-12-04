@@ -440,7 +440,17 @@ export default function PaymentsPage() {
   }
 
   if (!canReadReceipts) {
-    return <PermissionDeniedAlert permission="receipts.read" />;
+    return (
+      <div className="space-y-2.5">
+        <PageHeader
+          compact
+          eyebrow={t("domains.sales")}
+          title={t("pages.payments.title")}
+          subtitle={t("pages.payments.subtitle")}
+        />
+        <PermissionDeniedAlert permission="receipts.read" />
+      </div>
+    );
   }
 
   const openInvoices = openInvoicesQuery.data ?? [];
@@ -498,10 +508,15 @@ export default function PaymentsPage() {
     <div className="space-y-2.5">
       <PageHeader
         compact
+        eyebrow={t("domains.sales")}
         title={t("pages.payments.title")}
         subtitle={t("pages.payments.subtitle")}
         actions={
-          <div role="tablist" aria-label={t("payments.tabsAria")} className="erp-tablist">
+          <div
+            role="tablist"
+            aria-label={t("payments.tabsAria")}
+            className="erp-tablist erp-tablist--wrap max-w-full min-w-0 gap-y-1.5"
+          >
             <button
               type="button"
               role="tab"
@@ -586,7 +601,7 @@ export default function PaymentsPage() {
           {canWritePayment ? (
             <Card variant="form" className="xl:sticky xl:top-12 xl:col-span-5">
               <CardHeader className="border-b border-[var(--border-subtle)] py-2">
-                <CardTitle className="text-sm">{t("payments.collectionDeskTitle")}</CardTitle>
+                <CardTitle>{t("payments.collectionDeskTitle")}</CardTitle>
                 <CardDescription>{t("payments.collectionDeskDesc")}</CardDescription>
               </CardHeader>
               <CardContent className="pt-2.5">
@@ -601,6 +616,7 @@ export default function PaymentsPage() {
                           setPayCustomerId(event.target.value);
                           setAllocByInvoice({});
                         }}
+                        className="min-h-[max(2rem,var(--target-size))]"
                       >
                         {customers.map((c) => (
                           <option key={c.id} value={c.id}>
@@ -609,7 +625,7 @@ export default function PaymentsPage() {
                         ))}
                       </Select>
                       {selectedCustomer && !selectedCustomer.isWalkIn ? (
-                        <p className="text-xs text-[var(--text-muted)]">
+                        <p className="erp-type-helper-text">
                           {loyaltyAccountQuery.data?.programActive
                             ? t("payments.loyaltyBalanceHint", {
                                 points: loyaltyAccountQuery.data.currentBalance,
@@ -626,6 +642,7 @@ export default function PaymentsPage() {
                           id="pay-branch"
                           value={effectiveBranchId}
                           onChange={(event) => setPayBranchId(event.target.value)}
+                          className="min-h-[max(2rem,var(--target-size))]"
                         >
                           {branches.map((b) => (
                             <option key={b.id} value={b.id}>
@@ -642,6 +659,7 @@ export default function PaymentsPage() {
                         id="pay-method"
                         value={payMethod}
                         onChange={(event) => setPayMethod(event.target.value as PayMethod)}
+                        className="min-h-[max(2rem,var(--target-size))]"
                       >
                         <option value="CASH">{localizeStatus("CASH")}</option>
                         <option value="MMQR">{localizeStatus("MMQR")}</option>
@@ -664,7 +682,7 @@ export default function PaymentsPage() {
                         placeholder={t("common.amountExamplePlaceholder")}
                         value={payAmount}
                         onChange={(event) => setPayAmount(event.target.value)}
-                        className="font-mono tabular-nums"
+                        className="min-h-[max(2rem,var(--target-size))] tabular-nums"
                         required
                       />
                     </div>
@@ -676,6 +694,7 @@ export default function PaymentsPage() {
                         placeholder={t("payments.referenceNoPlaceholder")}
                         value={payReference}
                         onChange={(event) => setPayReference(event.target.value)}
+                        className="min-h-[max(2rem,var(--target-size))]"
                       />
                     </div>
 
@@ -686,6 +705,7 @@ export default function PaymentsPage() {
                         placeholder={t("payments.paymentNotesPlaceholder")}
                         value={payNotes}
                         onChange={(event) => setPayNotes(event.target.value)}
+                        className="min-h-[max(2rem,var(--target-size))]"
                       />
                     </div>
                   </div>
@@ -693,11 +713,11 @@ export default function PaymentsPage() {
                   {openInvoices.length > 0 ? (
                     <div className="erp-surface-subtle space-y-2 rounded-[var(--radius-md)] p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs font-semibold text-[var(--text-secondary)]">
+                        <p className="erp-type-label text-[var(--text-secondary)]">
                           {t("payments.openInvoicesHeading", { count: openInvoices.length })}
                         </p>
                         {remainingUnallocatedDraft !== null ? (
-                          <span className="font-mono text-[11px] text-[var(--accent-interactive)] tabular-nums">
+                          <span className="erp-type-label text-[var(--accent-interactive)] tabular-nums">
                             {t("payments.unallocatedInline", {
                               amount: formatMoneyDisplay(
                                 remainingUnallocatedDraft,
@@ -708,7 +728,7 @@ export default function PaymentsPage() {
                           </span>
                         ) : null}
                       </div>
-                      <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+                      <label className="erp-type-body-strong flex cursor-pointer items-center gap-2 font-medium">
                         <Checkbox
                           checked={autoAllocate}
                           onChange={(event) => setAutoAllocate(event.target.checked)}
@@ -719,7 +739,7 @@ export default function PaymentsPage() {
                         {openInvoices.map((inv) => (
                           <div
                             key={inv.id}
-                            className="grid items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2 text-xs sm:grid-cols-12"
+                            className="erp-type-body grid items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2 sm:grid-cols-12"
                           >
                             <div className="min-w-0 sm:col-span-7">
                               <div className="flex items-center justify-between gap-1.5">
@@ -738,13 +758,13 @@ export default function PaymentsPage() {
                                         setPayAmount(inv.outstandingAmount);
                                       }
                                     }}
-                                    className="text-[11px] font-semibold text-[var(--accent-interactive)] hover:underline"
+                                    className="erp-type-label text-[var(--accent-interactive)] hover:underline"
                                   >
                                     {t("payments.fillOpenButton")}
                                   </button>
                                 ) : null}
                               </div>
-                              <p className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                              <p className="erp-type-caption">
                                 {t("payments.openAmountInline", {
                                   amount: formatMoneyDisplay(
                                     inv.outstandingAmount,
@@ -760,7 +780,7 @@ export default function PaymentsPage() {
                               </p>
                             </div>
                             {autoAllocate ? (
-                              <div className="text-end font-mono text-xs font-semibold tabular-nums sm:col-span-5">
+                              <div className="erp-type-table-cell text-end font-semibold sm:col-span-5">
                                 {autoAllocatePreviewByInvoice[inv.id] ? (
                                   <span className="text-[var(--status-success-fg)]">
                                     {t("payments.autoPrefix", {
@@ -789,7 +809,7 @@ export default function PaymentsPage() {
                                     [inv.id]: event.target.value,
                                   }))
                                 }
-                                className="font-mono tabular-nums sm:col-span-5"
+                                className="min-h-[max(2rem,var(--target-size))] tabular-nums sm:col-span-5"
                               />
                             )}
                           </div>
@@ -800,7 +820,7 @@ export default function PaymentsPage() {
 
                   <Button
                     type="submit"
-                    className="w-full"
+                    className="min-h-[max(2rem,var(--target-size))] w-full"
                     disabled={createPaymentMutation.isPending}
                   >
                     {createPaymentMutation.isPending
@@ -814,13 +834,12 @@ export default function PaymentsPage() {
 
           <Card variant="worklist" className={canWritePayment ? "xl:col-span-7" : "xl:col-span-12"}>
             <div className="border-b border-[var(--border-subtle)] px-4 pt-3 pb-2">
-              <h2
-                id="payments-table-heading"
-                className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
-              >
+              <h2 id="payments-table-heading" className="erp-type-section-title">
                 {t("payments.ledgerHeading")}
               </h2>
-              <p className="text-xs text-[var(--text-secondary)]">{t("payments.ledgerDesc")}</p>
+              <p className="erp-type-helper-text text-[var(--text-secondary)]">
+                {t("payments.ledgerDesc")}
+              </p>
             </div>
 
             <FilterToolbar
@@ -885,33 +904,30 @@ export default function PaymentsPage() {
                             <td
                               data-label={t("table.paymentNumber")}
                               data-stack-primary
-                              className="font-mono text-xs font-semibold whitespace-nowrap"
+                              className="font-mono font-semibold whitespace-nowrap"
                             >
                               {p.paymentNumber}
                             </td>
                             <td
                               data-label={t("table.customer")}
-                              className="min-w-[130px] max-w-[220px] text-xs"
+                              className="min-w-[130px] max-w-[220px]"
                             >
                               <span className="erp-cell-clamp" title={p.customerName}>
                                 {p.customerName}
                               </span>
                             </td>
-                            <td
-                              data-label={t("table.method")}
-                              className="text-xs whitespace-nowrap"
-                            >
+                            <td data-label={t("table.method")} className="whitespace-nowrap">
                               {localizeStatus(p.paymentMethod)}
                             </td>
                             <td
                               data-label={t("table.amount")}
-                              className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
+                              className="text-end whitespace-nowrap tabular-nums"
                             >
                               {formatMoneyDisplay(p.amount, currencyScale, currency)}
                             </td>
                             <td
                               data-label={t("payments.colUnallocated")}
-                              className={`text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                              className={`text-end font-semibold whitespace-nowrap tabular-nums ${
                                 hasUnallocated
                                   ? "text-[var(--status-warning-fg)]"
                                   : "text-[var(--text-muted)]"
@@ -940,13 +956,10 @@ export default function PaymentsPage() {
       ) : (
         <Card variant="worklist">
           <div className="border-b border-[var(--border-subtle)] px-4 pt-3 pb-2">
-            <h2
-              id="receipts-table-heading"
-              className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
-            >
+            <h2 id="receipts-table-heading" className="erp-type-section-title">
               {t("payments.issuedReceiptsTitle")}
             </h2>
-            <p className="text-xs text-[var(--text-secondary)]">
+            <p className="erp-type-helper-text text-[var(--text-secondary)]">
               {t("payments.issuedReceiptsDesc")}
             </p>
           </div>
@@ -1005,36 +1018,36 @@ export default function PaymentsPage() {
                         <td
                           data-label={t("payments.colReceiptNumber")}
                           data-stack-primary
-                          className="font-mono text-xs font-semibold whitespace-nowrap"
+                          className="font-mono font-semibold whitespace-nowrap"
                         >
                           {rcp.receiptNumber}
                         </td>
                         <td
                           data-label={t("table.paymentNumber")}
-                          className="font-mono text-xs whitespace-nowrap"
+                          className="font-mono whitespace-nowrap"
                         >
                           {rcp.paymentNumber}
                         </td>
                         <td
                           data-label={t("table.customer")}
-                          className="min-w-[130px] max-w-[220px] text-xs"
+                          className="min-w-[130px] max-w-[220px]"
                         >
                           <span className="erp-cell-clamp" title={rcp.customerName}>
                             {rcp.customerName}
                           </span>
                         </td>
-                        <td data-label={t("table.method")} className="text-xs whitespace-nowrap">
+                        <td data-label={t("table.method")} className="whitespace-nowrap">
                           {localizeStatus(rcp.paymentMethod)}
                         </td>
                         <td
                           data-label={t("table.amount")}
-                          className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
+                          className="text-end whitespace-nowrap tabular-nums"
                         >
                           {formatMoneyDisplay(rcp.amount, currencyScale, currency)}
                         </td>
                         <td
                           data-label={t("table.issuedAt")}
-                          className="text-xs whitespace-nowrap text-[var(--text-secondary)]"
+                          className="whitespace-nowrap text-[var(--text-secondary)]"
                         >
                           {formatDisplayDateTime(rcp.issuedAt, locale)}
                         </td>
@@ -1082,7 +1095,7 @@ export default function PaymentsPage() {
                     status={selectedPayment.status}
                     label={localizeStatus(selectedPayment.status)}
                   />
-                  <span className="font-mono text-base font-bold text-[var(--text-primary)] tabular-nums">
+                  <span className="erp-type-financial-amount">
                     {formatMoneyDisplay(selectedPayment.amount, currencyScale, currency)}
                   </span>
                 </div>
@@ -1105,12 +1118,10 @@ export default function PaymentsPage() {
                       currencyScale,
                       currency,
                     )}
-                    mono
                   />
                   <DetailField
                     label={t("table.date")}
                     value={formatDisplayDateTime(selectedPayment.paidAt, locale)}
-                    mono
                   />
                   <DetailField
                     label={t("table.reference")}
@@ -1131,6 +1142,7 @@ export default function PaymentsPage() {
                         size="sm"
                         variant="outline"
                         onClick={() => setPrintReceiptId(selectedPayment.receiptId ?? null)}
+                        className="min-h-[max(1.75rem,var(--target-size))]"
                       >
                         {t("common.receipt")}
                       </Button>
@@ -1146,6 +1158,7 @@ export default function PaymentsPage() {
                           setAllocateTarget(selectedPayment);
                           setExtraAllocByInvoice({});
                         }}
+                        className="min-h-[max(1.75rem,var(--target-size))]"
                       >
                         {t("payments.allocateActionButton")}
                       </Button>
@@ -1160,6 +1173,7 @@ export default function PaymentsPage() {
                           setReverseTarget(selectedPayment);
                           setReverseReason("");
                         }}
+                        className="min-h-[max(1.75rem,var(--target-size))]"
                       >
                         {t("payments.reverseActionButton")}
                       </Button>
@@ -1189,7 +1203,7 @@ export default function PaymentsPage() {
               <div className="space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <StatusBadge status="ACTIVE" label={t("payments.tabReceipts")} />
-                  <span className="font-mono text-base font-bold text-[var(--text-primary)] tabular-nums">
+                  <span className="erp-type-financial-amount">
                     {formatMoneyDisplay(selectedReceipt.amount, currencyScale, currency)}
                   </span>
                 </div>
@@ -1213,7 +1227,6 @@ export default function PaymentsPage() {
                   <DetailField
                     label={t("table.issuedAt")}
                     value={formatDisplayDateTime(selectedReceipt.issuedAt, locale)}
-                    mono
                     fullWidth
                   />
                 </DetailSummaryGrid>
@@ -1224,6 +1237,7 @@ export default function PaymentsPage() {
                     size="sm"
                     variant="default"
                     onClick={() => setPrintReceiptId(selectedReceipt.id)}
+                    className="min-h-[max(1.75rem,var(--target-size))]"
                   >
                     {t("payments.printViewButton")}
                   </Button>
@@ -1257,7 +1271,12 @@ export default function PaymentsPage() {
           <div className="space-y-3">
             <TableSkeleton rows={3} columns={2} label={t("actions.loading")} />
             <div className="flex justify-end">
-              <Button type="button" variant="outline" onClick={() => setAllocateTarget(null)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setAllocateTarget(null)}
+                className="min-h-[max(2rem,var(--target-size))]"
+              >
                 {t("common.close")}
               </Button>
             </div>
@@ -1266,7 +1285,12 @@ export default function PaymentsPage() {
           <div className="space-y-3">
             <EmptyState title={t("payments.noOpenInvoicesForCustomer")} />
             <div className="flex justify-end">
-              <Button type="button" variant="outline" onClick={() => setAllocateTarget(null)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setAllocateTarget(null)}
+                className="min-h-[max(2rem,var(--target-size))]"
+              >
                 {t("common.close")}
               </Button>
             </div>
@@ -1289,7 +1313,7 @@ export default function PaymentsPage() {
               {allocateInvoices.map((inv) => (
                 <div
                   key={inv.id}
-                  className="erp-surface-subtle grid items-center gap-2 rounded-[var(--radius-md)] p-2.5 text-xs sm:grid-cols-3"
+                  className="erp-surface-subtle erp-type-body grid items-center gap-2 rounded-[var(--radius-md)] p-2.5 sm:grid-cols-3"
                 >
                   <div className="sm:col-span-2">
                     <span className="font-mono font-semibold text-[var(--text-primary)]">
@@ -1312,16 +1336,25 @@ export default function PaymentsPage() {
                         [inv.id]: event.target.value,
                       }))
                     }
-                    className="font-mono tabular-nums"
+                    className="min-h-[max(2rem,var(--target-size))] tabular-nums"
                   />
                 </div>
               ))}
             </div>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setAllocateTarget(null)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setAllocateTarget(null)}
+                className="min-h-[max(2rem,var(--target-size))]"
+              >
                 {t("common.cancel")}
               </Button>
-              <Button type="submit" disabled={allocateMutation.isPending}>
+              <Button
+                type="submit"
+                disabled={allocateMutation.isPending}
+                className="min-h-[max(2rem,var(--target-size))]"
+              >
                 {allocateMutation.isPending
                   ? t("payments.allocating")
                   : t("payments.applyAllocationButton")}
@@ -1358,15 +1391,26 @@ export default function PaymentsPage() {
               placeholder={t("payments.reversalReasonPlaceholder")}
               value={reverseReason}
               onChange={(event) => setReverseReason(event.target.value)}
+              className="min-h-[max(2rem,var(--target-size))]"
               required
               minLength={3}
             />
           </div>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setReverseTarget(null)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setReverseTarget(null)}
+              className="min-h-[max(2rem,var(--target-size))]"
+            >
               {t("common.cancel")}
             </Button>
-            <Button type="submit" variant="destructive" disabled={reverseMutation.isPending}>
+            <Button
+              type="submit"
+              variant="destructive"
+              disabled={reverseMutation.isPending}
+              className="min-h-[max(2rem,var(--target-size))]"
+            >
               {reverseMutation.isPending
                 ? t("payments.reversing")
                 : canReversePayment

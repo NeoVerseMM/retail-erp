@@ -35,7 +35,7 @@ export function PosChangePad({
   return (
     <div data-testid="pos-cash-change-pad" className="space-y-1">
       <div className="flex items-center justify-between gap-1">
-        <span className="text-[10.5px] font-medium text-[var(--text-muted)]">
+        <span className="erp-type-label text-[var(--text-muted)]">
           {t("pos.quickCashBillsTitle")} ({currency})
         </span>
       </div>
@@ -53,7 +53,7 @@ export function PosChangePad({
               aria-pressed={isSelected}
               data-testid={`pos-quick-cash-btn-${amount}`}
               onClick={() => onSelectTenderAmount(amount)}
-              className="erp-chip flex-1 justify-center px-2 py-0.5 font-sans text-[11px] font-semibold whitespace-nowrap tabular-nums"
+              className="erp-chip flex-1 justify-center px-2 py-0.5 font-semibold whitespace-nowrap tabular-nums"
             >
               {formatCompactBill(amount, currencyScale)}
             </button>

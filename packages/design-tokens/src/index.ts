@@ -12,6 +12,8 @@ export {
 } from "./contrast.js";
 export { generateFlutterTokensDart, generateWebTokensCss } from "./generators.js";
 export {
+  breakpoints,
+  breakpointTiers,
   colorPrimitives,
   componentSpecs,
   DESIGN_SYSTEM_VERSION,
@@ -26,6 +28,7 @@ export {
   surfacePresets,
   touchTargets,
   typography,
+  type BreakpointTierSpec,
   type ComponentSpec,
   type DesignPrinciple,
   type FoundationSwatch,
@@ -35,5 +38,8 @@ export {
   type LiquidMistScheme,
   type RadiusTokenSpec,
   type SemanticColorScheme,
+  type TypographyColorRole,
+  type TypographyFontRole,
+  type TypographyRoleKey,
   type TypographyRoleToken,
 } from "./tokens.js";

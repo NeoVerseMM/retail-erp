@@ -60,6 +60,7 @@ function mapStaffUser(row: {
   fullName: string;
   platformRole: string;
   mfaSecretEnc: string | null;
+  tokenVersion: number;
   isActive: boolean;
   failedLoginAttempts: number;
   lockedUntil: Date | null;
@@ -117,6 +118,7 @@ function mapStaffUser(row: {
     fullName: row.fullName,
     platformRole: row.platformRole as StaffUserRecord["platformRole"],
     mfaSecretEnc: row.mfaSecretEnc,
+    tokenVersion: row.tokenVersion,
     isActive: row.isActive,
     failedLoginAttempts: row.failedLoginAttempts,
     lockedUntil: row.lockedUntil,
@@ -146,6 +148,7 @@ interface RawStaffRefreshRow {
   readonly pos_terminal_id: string | null;
   readonly token_family_id: string;
   readonly expires_at: Date;
+  readonly family_expires_at: Date;
   readonly revoked_at: Date | null;
   readonly replaced_by_id: string | null;
 }
@@ -155,6 +158,7 @@ interface RawCustomerRefreshRow {
   readonly customer_user_id: string;
   readonly token_family_id: string;
   readonly expires_at: Date;
+  readonly family_expires_at: Date;
   readonly revoked_at: Date | null;
   readonly replaced_by_id: string | null;
 }
@@ -215,6 +219,20 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
         where: { id: userId },
         data: { failedLoginAttempts: 0, lockedUntil: null },
       });
+    });
+  }
+
+  async claimTotpCounter(userId: string, counter: number): Promise<boolean> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const tx = this.unitOfWork.getActivePlatformTransaction();
+      const updated = await tx.user.updateMany({
+        where: {
+          id: userId,
+          OR: [{ lastTotpCounter: null }, { lastTotpCounter: { lt: BigInt(counter) } }],
+        },
+        data: { lastTotpCounter: BigInt(counter) },
+      });
+      return updated.count === 1;
     });
   }
 
@@ -336,6 +354,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
     readonly tokenFamilyId: string;
     readonly tokenHash: string;
     readonly expiresAt: Date;
+    readonly familyExpiresAt: Date;
   }): Promise<void> {
     await this.unitOfWork.runInPlatformTransaction(async () => {
       const tx = this.unitOfWork.getActivePlatformTransaction();
@@ -350,6 +369,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
           tokenFamilyId: input.tokenFamilyId,
           tokenHash: input.tokenHash,
           expiresAt: input.expiresAt,
+          familyExpiresAt: input.familyExpiresAt,
         },
       });
     });
@@ -374,6 +394,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
           "pos_terminal_id",
           "token_family_id",
           "expires_at",
+          "family_expires_at",
           "revoked_at",
           "replaced_by_id"
         FROM "platform"."auth_refresh_tokens"
@@ -395,7 +416,10 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
         return { status: "REUSED" };
       }
 
-      if (row.expires_at.getTime() <= now.getTime()) {
+      if (
+        row.expires_at.getTime() <= now.getTime() ||
+        row.family_expires_at.getTime() <= now.getTime()
+      ) {
         await tx.authRefreshToken.updateMany({
           where: { tokenFamilyId: row.token_family_id, revokedAt: null },
           data: { revokedAt: now },
@@ -480,8 +504,12 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
         return { status: "REUSED" };
       }
 
-      const nextExpiresAt =
+      const rawNextExpiresAt =
         row.session_kind === "POS_PIN" && input.posExpiresAt ? input.posExpiresAt : input.expiresAt;
+      const nextExpiresAt =
+        rawNextExpiresAt.getTime() > row.family_expires_at.getTime()
+          ? row.family_expires_at
+          : rawNextExpiresAt;
 
       await tx.authRefreshToken.create({
         data: {
@@ -494,6 +522,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
           tokenFamilyId: row.token_family_id,
           tokenHash: input.nextTokenHash,
           expiresAt: nextExpiresAt,
+          familyExpiresAt: row.family_expires_at,
         },
       });
 
@@ -527,6 +556,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
         tokenFamilyId: row.tokenFamilyId,
         tokenHash: row.tokenHash,
         expiresAt: row.expiresAt,
+        familyExpiresAt: row.familyExpiresAt,
         revokedAt: row.revokedAt,
         replacedById: row.replacedById,
       };
@@ -635,6 +665,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
     readonly tokenFamilyId: string;
     readonly tokenHash: string;
     readonly expiresAt: Date;
+    readonly familyExpiresAt: Date;
     readonly requestId: string;
   }): Promise<void> {
     await this.unitOfWork.runInTenantTransaction(
@@ -662,6 +693,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
             tokenFamilyId: input.tokenFamilyId,
             tokenHash: input.tokenHash,
             expiresAt: input.expiresAt,
+            familyExpiresAt: input.familyExpiresAt,
           },
         });
       },
@@ -691,6 +723,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
             "customer_user_id",
             "token_family_id",
             "expires_at",
+            "family_expires_at",
             "revoked_at",
             "replaced_by_id"
           FROM "business"."customer_refresh_tokens"
@@ -717,7 +750,10 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
           return { status: "REUSED" };
         }
 
-        if (row.expires_at.getTime() <= now.getTime()) {
+        if (
+          row.expires_at.getTime() <= now.getTime() ||
+          row.family_expires_at.getTime() <= now.getTime()
+        ) {
           await tx.customerRefreshToken.updateMany({
             where: {
               tenantId: input.tenantId,
@@ -802,6 +838,11 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
           return { status: "REUSED" };
         }
 
+        const nextExpiresAt =
+          input.expiresAt.getTime() > row.family_expires_at.getTime()
+            ? row.family_expires_at
+            : input.expiresAt;
+
         await tx.customerRefreshToken.create({
           data: {
             id: input.nextId,
@@ -809,7 +850,8 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
             customerUserId: customerUser.id,
             tokenFamilyId: row.token_family_id,
             tokenHash: input.nextTokenHash,
-            expiresAt: input.expiresAt,
+            expiresAt: nextExpiresAt,
+            familyExpiresAt: row.family_expires_at,
           },
         });
 
@@ -865,6 +907,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
           tokenFamilyId: row.tokenFamilyId,
           tokenHash: row.tokenHash,
           expiresAt: row.expiresAt,
+          familyExpiresAt: row.familyExpiresAt,
           revokedAt: row.revokedAt,
           replacedById: row.replacedById,
         };

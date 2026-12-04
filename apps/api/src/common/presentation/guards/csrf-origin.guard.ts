@@ -3,6 +3,7 @@ import { type CanActivate, type ExecutionContext, Injectable } from "@nestjs/com
 import { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
 import { ForbiddenDomainError } from "../../domain/domain-error.js";
+import { isStrictEnv } from "../../infrastructure/config/env.validation.js";
 import { getAuthCookieNames } from "../cookie.config.js";
 import { REQUIRE_CSRF_COOKIE_CHECK_KEY } from "../decorators/auth.decorators.js";
 import type { RequestWithContext } from "../http-request.types.js";
@@ -104,7 +105,7 @@ export class CsrfOriginGuard implements CanActivate {
     }
 
     const nodeEnv = this.configService.get<string>("NODE_ENV") ?? "development";
-    if ((nodeEnv === "production" || nodeEnv === "staging") && !originHeader && !refererOrigin) {
+    if (isStrictEnv(nodeEnv) && !originHeader && !refererOrigin) {
       throw new ForbiddenDomainError(
         "Origin or Referer header is required for cookie authentication.",
         "CSRF_ORIGIN_REQUIRED",

@@ -37,7 +37,7 @@ export function RowChevronCell({ label, onOpen, testId, dataLabel }: RowChevronC
         aria-label={label}
         aria-haspopup="dialog"
         onClick={onOpen}
-        className="inline-flex size-6.5 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--accent-interactive)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+        className="inline-flex size-6.5 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-colors duration-[var(--motion-fast)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--accent-interactive)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] motion-reduce:transition-none"
       >
         <ChevronRight className="erp-row-chevron size-3.5 shrink-0" aria-hidden="true" />
       </button>
@@ -81,10 +81,10 @@ export function DetailField({
 }: DetailFieldProps) {
   return (
     <div className={cn("min-w-0 space-y-0.5", fullWidth ? "sm:col-span-2" : "", className)}>
-      <dt className="text-[10.5px] font-medium leading-tight text-[var(--text-muted)]">{label}</dt>
+      <dt className="erp-type-label text-[var(--text-muted)]">{label}</dt>
       <dd
         className={cn(
-          "text-xs leading-snug break-words text-[var(--text-primary)]",
+          "erp-type-table-cell break-words text-[var(--text-primary)]",
           mono ? "font-mono tabular-nums" : "",
         )}
       >
@@ -108,9 +108,7 @@ export function DetailActionSection({ title, children, className }: DetailAction
         className,
       )}
     >
-      <h3 className="text-[10.5px] font-semibold tracking-wide text-[var(--text-muted)]">
-        {title}
-      </h3>
+      <h3 className="erp-type-label text-[var(--text-muted)]">{title}</h3>
       <div className="flex flex-wrap items-center gap-1.5">{children}</div>
     </section>
   );

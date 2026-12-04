@@ -220,9 +220,9 @@ function StaffAccessForm({
         {title}
       </h3>
 
-      <div className="erp-surface-subtle rounded-[var(--radius-md)] px-3 py-2 text-xs">
-        <p className="font-semibold text-[var(--text-primary)]">{member.fullName}</p>
-        <p className="font-mono text-[var(--text-muted)]">{member.email}</p>
+      <div className="erp-surface-subtle rounded-[var(--radius-md)] px-3 py-2">
+        <p className="erp-type-body-strong">{member.fullName}</p>
+        <p className="erp-type-caption font-mono">{member.email}</p>
       </div>
 
       {isSelf ? (
@@ -253,7 +253,7 @@ function StaffAccessForm({
       ) : null}
 
       <fieldset className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
-        <legend className="text-xs font-semibold text-[var(--text-muted)]">
+        <legend className="erp-type-label text-[var(--text-muted)]">
           {t("staffPermissions.roleAssignmentsLegend")}
         </legend>
 
@@ -358,11 +358,11 @@ function StaffAccessForm({
             <div>
               <label
                 htmlFor="staff-access-is-owner"
-                className="inline-flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-[var(--text-primary)]"
+                className="erp-type-body-strong inline-flex min-h-[44px] cursor-pointer items-center"
               >
                 {t("staffPermissions.ownerPrivilegeCheckbox")}
               </label>
-              <p id="staff-access-owner-hint" className="text-xs text-[var(--text-muted)]">
+              <p id="staff-access-owner-hint" className="erp-type-helper-text">
                 {t("staffPermissions.ownerPrivilegeHint")}
               </p>
             </div>
@@ -375,16 +375,14 @@ function StaffAccessForm({
         className="erp-surface-subtle space-y-2 rounded-[var(--radius-md)] p-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-xs font-semibold text-[var(--text-secondary)]">
-            {t("staffPermissions.effectiveAccessTitle")}
-          </h4>
-          <span className="text-xs font-semibold text-[var(--text-primary)] tabular-nums">
+          <h4 className="erp-type-label">{t("staffPermissions.effectiveAccessTitle")}</h4>
+          <span className="erp-type-label text-[var(--text-primary)] tabular-nums">
             {effectiveAccess.permissionCodes.length} {t("staffPermissions.permissionCountSuffix")} ·{" "}
             {t("staffPermissions.maxDiscountPrefix")} {effectiveAccess.maxDiscountPercent}%
           </span>
         </div>
 
-        <p className="text-xs text-[var(--text-secondary)]">
+        <p className="erp-type-caption text-[var(--text-secondary)]">
           {effectiveAccess.isTenantWide
             ? t("filters.allBranches")
             : `${t("staffPermissions.effectiveScopeRestrictedPrefix")} ${effectiveAccess.branchIds
@@ -393,9 +391,7 @@ function StaffAccessForm({
         </p>
 
         {groupedEffectiveDomains.length === 0 ? (
-          <p className="text-xs text-[var(--text-muted)]">
-            {t("staffPermissions.noMatchingPermissions")}
-          </p>
+          <p className="erp-type-helper-text">{t("staffPermissions.noMatchingPermissions")}</p>
         ) : (
           <div className="space-y-2.5">
             {groupedEffectiveDomains.map((group) => (
@@ -404,18 +400,16 @@ function StaffAccessForm({
                 className="space-y-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                  <span className="erp-type-label">
                     {t(`staffPermissions.domainGroups.${group.key}`)}
                   </span>
-                  <span className="text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
-                    {group.codes.length}
-                  </span>
+                  <span className="erp-type-caption font-medium">{group.codes.length}</span>
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {group.codes.map((code) => (
                     <span
                       key={code}
-                      className="rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
+                      className="erp-type-caption rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono text-[var(--text-secondary)]"
                     >
                       {code}
                     </span>
@@ -627,13 +621,11 @@ function StaffPosPinAdminSection({
     >
       <div className="flex items-center gap-2">
         <KeyRound className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
-        <h4 className="text-xs font-semibold text-[var(--text-secondary)]">
-          {t("users.posPinManagementTitle")}
-        </h4>
+        <h4 className="erp-type-label">{t("users.posPinManagementTitle")}</h4>
       </div>
 
       {isSelf ? (
-        <p className="text-xs text-[var(--text-muted)]">{t("users.posPinSelfHint")}</p>
+        <p className="erp-type-helper-text">{t("users.posPinSelfHint")}</p>
       ) : (
         <>
           {pinError ? (
@@ -652,15 +644,13 @@ function StaffPosPinAdminSection({
 
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-[160px] flex-1 space-y-1">
-              <Label htmlFor={`staff-pin-${member.membershipId}`} className="text-xs">
-                {t("users.newPinLabel")}
-              </Label>
+              <Label htmlFor={`staff-pin-${member.membershipId}`}>{t("users.newPinLabel")}</Label>
               <Input
                 id={`staff-pin-${member.membershipId}`}
                 type="password"
                 inputMode="numeric"
                 autoComplete="off"
-                minLength={4}
+                minLength={6}
                 maxLength={8}
                 placeholder={t("users.newPinPlaceholder")}
                 value={pinInput}

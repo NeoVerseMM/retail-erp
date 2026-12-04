@@ -967,7 +967,17 @@ export default function PurchasesPage() {
   }
 
   if (!canRead) {
-    return <PermissionDeniedAlert permission="purchases.read" />;
+    return (
+      <div className="space-y-2.5">
+        <PageHeader
+          compact
+          eyebrow={t("domains.supplyChain")}
+          title={t("pages.purchases.title")}
+          subtitle={t("pages.purchases.subtitle")}
+        />
+        <PermissionDeniedAlert permission="purchases.read" />
+      </div>
+    );
   }
 
   const purchases = purchasesQuery.data?.data ?? [];
@@ -1018,15 +1028,15 @@ export default function PurchasesPage() {
   function renderWorkflowStepChip(label: string, status: WorkflowStepStatus) {
     const toneClass =
       status === "done"
-        ? "border-[var(--status-success-border,rgba(16,185,129,0.35))] bg-[var(--status-success-bg)] text-[var(--status-success-fg)]"
+        ? "border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)]"
         : status === "current"
           ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)] font-semibold"
           : status === "cancelled"
-            ? "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-muted)] line-through"
-            : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-muted)]";
+            ? "border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-muted)] line-through"
+            : "border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-muted)]";
     return (
       <div
-        className={`flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-1.5 text-center text-[11px] leading-tight ${toneClass}`}
+        className={`erp-type-label flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-1.5 text-center ${toneClass}`}
       >
         {status === "done" ? (
           <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
@@ -1042,7 +1052,8 @@ export default function PurchasesPage() {
     <div className="space-y-2.5">
       <PageHeader
         compact
-        headerBreakpoint="lg"
+        headerBreakpoint="none"
+        eyebrow={t("domains.supplyChain")}
         title={t("pages.purchases.title")}
         subtitle={t("pages.purchases.subtitle")}
         actions={
@@ -1054,7 +1065,7 @@ export default function PurchasesPage() {
               aria-expanded={showFlowGuide}
               onClick={() => setShowFlowGuide((prev) => !prev)}
               data-testid="purchases-flow-guide-toggle"
-              className="gap-1.5 text-xs text-[var(--text-secondary)]"
+              className="gap-1.5 text-[var(--text-secondary)]"
             >
               <HelpCircle className="size-3.5" aria-hidden="true" />
               <span>
@@ -1138,38 +1149,38 @@ export default function PurchasesPage() {
         <Card variant="worklist" data-testid="purchases-flow-guide-card">
           <div className="grid gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="erp-surface-subtle space-y-1 rounded-[var(--radius-sm)] p-2.5">
-              <p className="text-xs font-semibold text-[var(--text-primary)]">
+              <p className="erp-type-body-strong text-[var(--text-primary)]">
                 {t("purchases.step1Title")}
               </p>
-              <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+              <p className="erp-type-helper-text text-[var(--text-secondary)]">
                 {t("purchases.step1Desc")}
               </p>
             </div>
             <div className="erp-surface-subtle space-y-1 rounded-[var(--radius-sm)] p-2.5">
-              <p className="text-xs font-semibold text-[var(--text-primary)]">
+              <p className="erp-type-body-strong text-[var(--text-primary)]">
                 {t("purchases.step2Title")}
               </p>
-              <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+              <p className="erp-type-helper-text text-[var(--text-secondary)]">
                 {t("purchases.step2Desc")}
               </p>
             </div>
             <div className="erp-surface-subtle space-y-1 rounded-[var(--radius-sm)] p-2.5">
-              <p className="text-xs font-semibold text-[var(--text-primary)]">
+              <p className="erp-type-body-strong text-[var(--text-primary)]">
                 {t("purchases.step3Title")}
               </p>
-              <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+              <p className="erp-type-helper-text text-[var(--text-secondary)]">
                 {t("purchases.step3Desc")}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setActiveTab("suppliers")}
-              className="erp-surface-subtle space-y-1 rounded-[var(--radius-sm)] p-2.5 text-left transition-colors hover:border-[var(--accent-soft-border)] hover:bg-[var(--accent-soft-bg)]"
+              className="erp-surface-subtle space-y-1 rounded-[var(--radius-sm)] p-2.5 text-start transition-colors duration-[var(--motion-fast)] hover:border-[var(--accent-soft-border)] hover:bg-[var(--accent-soft-bg)] motion-reduce:transition-none"
             >
-              <p className="text-xs font-semibold text-[var(--accent-interactive)]">
+              <p className="erp-type-body-strong text-[var(--accent-interactive)]">
                 {t("purchases.step4Title")}
               </p>
-              <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+              <p className="erp-type-helper-text text-[var(--text-secondary)]">
                 {t("purchases.step4Desc")}
               </p>
             </button>
@@ -1232,10 +1243,8 @@ export default function PurchasesPage() {
         <Card variant="worklist">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <CardTitle className="text-xs font-semibold sm:text-sm">
-                {t("purchases.upcomingDuesTitle")}
-              </CardTitle>
-              <CardDescription className="text-[11px]">
+              <CardTitle>{t("purchases.upcomingDuesTitle")}</CardTitle>
+              <CardDescription>
                 {t("purchases.upcomingDuesSummary", {
                   overdueCount: supplierDuesQuery.data.summary.overdueCount,
                   upcomingCount: supplierDuesQuery.data.summary.upcomingWithinHorizonCount,
@@ -1318,11 +1327,11 @@ export default function PurchasesPage() {
             <div>
               <h2
                 id="supplier-payments-heading"
-                className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
+                className="erp-type-section-title text-[var(--text-primary)]"
               >
                 {t("purchases.paymentsHeading")}
               </h2>
-              <p className="text-xs text-[var(--text-secondary)]">
+              <p className="erp-type-helper-text text-[var(--text-secondary)]">
                 {t("purchases.paymentsSubtitle")}
               </p>
             </div>
@@ -1395,34 +1404,37 @@ export default function PurchasesPage() {
                         <td
                           data-label={t("table.paymentNumber")}
                           data-stack-primary
-                          className="font-mono text-xs font-semibold whitespace-nowrap"
+                          className="erp-type-table-cell font-mono font-semibold whitespace-nowrap"
                         >
                           {spay.paymentNumber}
                         </td>
                         <td
                           data-label={t("table.date")}
-                          className="font-mono text-xs whitespace-nowrap"
+                          className="erp-type-table-cell whitespace-nowrap"
                         >
                           {formatDisplayDate(spay.paidAt, locale)}
                         </td>
                         <td
                           data-label={t("table.supplier")}
-                          className="min-w-[130px] max-w-[220px] text-xs"
+                          className="erp-type-table-cell min-w-[130px] max-w-[220px]"
                         >
                           <span
-                            className="line-clamp-1"
+                            className="erp-cell-clamp"
                             title={`${spay.supplierCode} — ${spay.supplierName}`}
                           >
                             <span className="font-mono">{spay.supplierCode}</span> —{" "}
                             {spay.supplierName}
                           </span>
                         </td>
-                        <td data-label={t("table.method")} className="text-xs whitespace-nowrap">
+                        <td
+                          data-label={t("table.method")}
+                          className="erp-type-table-cell whitespace-nowrap"
+                        >
                           {localizeStatus(spay.paymentMethod)}
                         </td>
                         <td
                           data-label={t("purchases.colAllocations")}
-                          className="font-mono text-xs"
+                          className="erp-type-table-cell font-mono"
                         >
                           <span className="erp-cell-clamp">
                             {spay.allocations
@@ -1432,13 +1444,13 @@ export default function PurchasesPage() {
                         </td>
                         <td
                           data-label={t("purchases.colRefNumber")}
-                          className="font-mono text-xs whitespace-nowrap"
+                          className="erp-type-table-cell font-mono whitespace-nowrap"
                         >
                           {spay.referenceNo ?? "—"}
                         </td>
                         <td
                           data-label={t("table.amount")}
-                          className="text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums"
+                          className="erp-type-table-cell text-end font-semibold whitespace-nowrap"
                         >
                           {formatMoneyDisplay(spay.totalAmount, currencyScale, currency)}
                         </td>
@@ -1461,15 +1473,15 @@ export default function PurchasesPage() {
             <div>
               <h2
                 id="suppliers-heading"
-                className="text-sm font-semibold text-[var(--text-primary)] sm:text-base"
+                className="erp-type-section-title text-[var(--text-primary)]"
               >
                 {t("purchases.suppliersHeading")}
               </h2>
-              <p className="text-xs text-[var(--text-secondary)]">
+              <p className="erp-type-helper-text text-[var(--text-secondary)]">
                 {t("purchases.suppliersSubtitle")}
               </p>
             </div>
-            <span className="font-mono text-xs font-semibold text-[var(--status-warning-fg)] tabular-nums">
+            <span className="erp-type-body-strong text-[var(--status-warning-fg)]">
               {t("purchases.suppliersTotalPayableSummary", {
                 amount: formatMoneyDisplay(visibleSuppliersTotalAp, currencyScale, currency),
               })}
@@ -1548,7 +1560,7 @@ export default function PurchasesPage() {
                         >
                           <td
                             data-label={t("table.code")}
-                            className="font-mono text-xs font-semibold whitespace-nowrap"
+                            className="erp-type-table-cell font-mono font-semibold whitespace-nowrap"
                           >
                             {sup.code}
                           </td>
@@ -1566,7 +1578,7 @@ export default function PurchasesPage() {
                               </div>
                               {supLabel.secondary ? (
                                 <div
-                                  className="font-myanmar erp-cell-clamp text-[11px] text-[var(--text-muted)]"
+                                  className="erp-type-caption font-myanmar erp-cell-clamp text-[var(--text-muted)]"
                                   title={supLabel.secondary}
                                 >
                                   {supLabel.secondary}
@@ -1576,19 +1588,19 @@ export default function PurchasesPage() {
                           </td>
                           <td
                             data-label={t("table.phone")}
-                            className="font-mono text-xs whitespace-nowrap tabular-nums"
+                            className="erp-type-table-cell font-mono whitespace-nowrap"
                           >
                             {sup.phone ?? "—"}
                           </td>
                           <td
                             data-label={t("table.terms")}
-                            className="text-end text-xs whitespace-nowrap tabular-nums"
+                            className="erp-type-table-cell text-end whitespace-nowrap"
                           >
                             {t("purchases.termsDaysValue", { days: sup.paymentTermsDays })}
                           </td>
                           <td
                             data-label={t("table.outstandingAp")}
-                            className={`text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                            className={`erp-type-table-cell text-end font-semibold whitespace-nowrap ${
                               hasAp ? "text-[var(--status-warning-fg)]" : "text-[var(--text-muted)]"
                             }`}
                           >
@@ -1603,7 +1615,6 @@ export default function PurchasesPage() {
                                 type="button"
                                 size="sm"
                                 variant="ghost"
-                                className="h-7 px-2 text-xs"
                                 onClick={() =>
                                   setStatementSupplier({
                                     id: sup.id,
@@ -1618,7 +1629,6 @@ export default function PurchasesPage() {
                                   type="button"
                                   size="sm"
                                   variant="outline"
-                                  className="h-7 px-2.5 text-xs"
                                   onClick={() => {
                                     setPaymentDefaultSupplierId(sup.id);
                                     setPaymentDrawerOpen(true);
@@ -1734,13 +1744,13 @@ export default function PurchasesPage() {
                           <td
                             data-label={t("table.poNumber")}
                             data-stack-primary
-                            className="font-mono text-xs font-semibold whitespace-nowrap"
+                            className="erp-type-table-cell font-mono font-semibold whitespace-nowrap"
                           >
                             {po.purchaseNumber}
                           </td>
                           <td
                             data-label={t("table.branch")}
-                            className="font-mono text-xs whitespace-nowrap"
+                            className="erp-type-table-cell font-mono whitespace-nowrap"
                           >
                             {po.branchCode}
                           </td>
@@ -1752,8 +1762,10 @@ export default function PurchasesPage() {
                               className="erp-cell-clamp"
                               title={`${po.supplierCode} — ${po.supplierName}`}
                             >
-                              <span className="font-mono text-xs">{po.supplierCode}</span> —{" "}
-                              {po.supplierName}
+                              <span className="erp-type-table-cell font-mono">
+                                {po.supplierCode}
+                              </span>{" "}
+                              — {po.supplierName}
                             </span>
                           </td>
                           <td data-label={t("table.status")}>
@@ -1772,19 +1784,19 @@ export default function PurchasesPage() {
                           </td>
                           <td
                             data-label={t("table.total")}
-                            className="text-end font-mono text-xs whitespace-nowrap tabular-nums"
+                            className="erp-type-table-cell text-end whitespace-nowrap"
                           >
                             {formatMoneyDisplay(po.totalAmount, currencyScale, currency)}
                           </td>
                           <td
                             data-label={t("status.PAID")}
-                            className="text-end font-mono text-xs whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
+                            className="erp-type-table-cell text-end whitespace-nowrap text-[var(--text-secondary)]"
                           >
                             {formatMoneyDisplay(po.paidAmount, currencyScale, currency)}
                           </td>
                           <td
                             data-label={t("table.balance")}
-                            className={`text-end font-mono text-xs font-semibold whitespace-nowrap tabular-nums ${
+                            className={`erp-type-table-cell text-end font-semibold whitespace-nowrap ${
                               hasAp ? "text-[var(--status-warning-fg)]" : "text-[var(--text-muted)]"
                             }`}
                           >
@@ -1804,7 +1816,6 @@ export default function PurchasesPage() {
                                     ? "outline"
                                     : "ghost"
                               }
-                              className="h-7 px-2.5 text-xs"
                               onClick={() => {
                                 setSelectedPurchaseId(po.id);
                                 setReceiveInputs({});
@@ -2008,7 +2019,7 @@ export default function PurchasesPage() {
                 id="po-discount"
                 value={poDiscount}
                 onChange={(event) => setPoDiscount(event.target.value)}
-                className="font-mono tabular-nums"
+                className="font-sans tabular-nums"
               />
             </div>
             <div className="space-y-1.5">
@@ -2024,7 +2035,7 @@ export default function PurchasesPage() {
 
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[var(--text-secondary)]">
+              <span className="erp-type-subsection-title text-[var(--text-secondary)]">
                 {t("purchases.orderLineItemsHeading")}
               </span>
               <Button
@@ -2130,7 +2141,7 @@ export default function PurchasesPage() {
                           ),
                         )
                       }
-                      className="font-mono tabular-nums"
+                      className="font-sans tabular-nums"
                       required
                     />
                   </div>
@@ -2152,7 +2163,7 @@ export default function PurchasesPage() {
                             ),
                           )
                         }
-                        className="font-mono tabular-nums"
+                        className="font-sans tabular-nums"
                         required
                       />
                       {draftLines.length > 1 ? (
@@ -2258,7 +2269,7 @@ export default function PurchasesPage() {
                     {renderWorkflowStepChip(t("purchases.progressBillLabel"), workflow.billStep)}
                     {renderWorkflowStepChip(t("purchases.progressPayLabel"), workflow.payStep)}
                   </div>
-                  <p className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <p className="erp-type-helper-text rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-secondary)]">
                     <span className="font-semibold text-[var(--text-primary)]">
                       {t("purchases.nextStepPrefix")}
                     </span>{" "}
@@ -2268,7 +2279,7 @@ export default function PurchasesPage() {
 
                 <div className="erp-surface-subtle grid gap-3 rounded-[var(--radius-md)] p-3 sm:grid-cols-5">
                   <div className="space-y-1">
-                    <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                    <p className="erp-type-label text-[var(--text-muted)]">
                       {t("purchases.orderStatusLabel")}
                     </p>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -2285,7 +2296,7 @@ export default function PurchasesPage() {
                         )}
                       />
                       {detail.approvedAt ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-[var(--status-success-fg)]">
+                        <span className="erp-type-label inline-flex items-center gap-1 text-[var(--status-success-fg)]">
                           <CheckCircle2 className="size-3" aria-hidden="true" />
                           <span>{t("status.APPROVED")}</span>
                         </span>
@@ -2293,35 +2304,35 @@ export default function PurchasesPage() {
                     </div>
                   </div>
                   <div className="space-y-0.5">
-                    <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                    <p className="erp-type-label text-[var(--text-muted)]">
                       {t("purchases.orderTotalLabel")}
                     </p>
-                    <p className="font-mono text-sm font-semibold tabular-nums">
+                    <p className="erp-type-financial-amount">
                       {formatMoneyDisplay(detail.totalAmount, currencyScale, currency)}
                     </p>
                   </div>
                   <div className="space-y-0.5">
-                    <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                    <p className="erp-type-label text-[var(--text-muted)]">
                       {t("purchases.paidToDateLabel")}
                     </p>
-                    <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                    <p className="erp-type-body-strong font-medium text-[var(--text-secondary)]">
                       {formatMoneyDisplay(detail.paidAmount, currencyScale, currency)}
                     </p>
                   </div>
                   <div className="space-y-0.5">
-                    <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                    <p className="erp-type-label text-[var(--text-muted)]">
                       {t("purchases.returnedCreditedLabel")}
                     </p>
-                    <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                    <p className="erp-type-body-strong font-medium text-[var(--text-secondary)]">
                       {formatMoneyDisplay(detail.returnedAmount, currencyScale, currency)} /{" "}
                       {formatMoneyDisplay(detail.creditedAmount, currencyScale, currency)}
                     </p>
                   </div>
                   <div className="space-y-0.5">
-                    <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                    <p className="erp-type-label text-[var(--text-muted)]">
                       {t("table.outstandingAp")}
                     </p>
-                    <p className="font-mono text-sm font-bold text-[var(--accent-interactive)] tabular-nums">
+                    <p className="erp-type-financial-amount text-[var(--accent-interactive)]">
                       {formatMoneyDisplay(detail.outstandingAmount, currencyScale, currency)}
                     </p>
                   </div>
@@ -2332,11 +2343,11 @@ export default function PurchasesPage() {
                     <div>
                       <h3
                         id="po-detail-lines-heading"
-                        className="text-sm font-semibold text-[var(--text-primary)]"
+                        className="erp-type-subsection-title text-[var(--text-primary)]"
                       >
                         {t("purchases.stage1GrnHeading", { count: detail.items.length })}
                       </h3>
-                      <p className="text-xs text-[var(--text-muted)]">
+                      <p className="erp-type-helper-text text-[var(--text-muted)]">
                         {t("purchases.stage1GrnSubtitle")}
                       </p>
                     </div>
@@ -2348,7 +2359,6 @@ export default function PurchasesPage() {
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="h-7 px-2 text-xs"
                         onClick={() => setReceiveInputs({})}
                       >
                         {t("purchases.resetToFullReceiveButton")}
@@ -2361,10 +2371,10 @@ export default function PurchasesPage() {
                         <tr>
                           <th>{t("table.name")}</th>
                           <th>{t("table.unit")}</th>
-                          <th className="text-right">{t("status.ORDERED")}</th>
-                          <th className="text-right">{t("status.RECEIVED")}</th>
-                          <th className="text-right">{t("purchases.colRemaining")}</th>
-                          <th className="text-right">{t("table.unitCost")}</th>
+                          <th className="text-end">{t("status.ORDERED")}</th>
+                          <th className="text-end">{t("status.RECEIVED")}</th>
+                          <th className="text-end">{t("purchases.colRemaining")}</th>
+                          <th className="text-end">{t("table.unitCost")}</th>
                           <th>{t("purchases.colReceiveNow")}</th>
                         </tr>
                       </thead>
@@ -2378,21 +2388,21 @@ export default function PurchasesPage() {
                           return (
                             <tr key={item.id}>
                               <td data-label={t("table.name")}>
-                                <span className="font-mono text-xs whitespace-nowrap">
+                                <span className="erp-type-table-cell font-mono whitespace-nowrap">
                                   {item.sku}
                                 </span>{" "}
                                 — {item.productName}
                               </td>
                               <td
                                 data-label={t("table.unit")}
-                                className="text-xs whitespace-nowrap"
+                                className="erp-type-table-cell whitespace-nowrap"
                               >
                                 {item.unitCode} (×{" "}
                                 {formatConversionFactorDisplay(item.conversionFactor)})
                               </td>
                               <td
                                 data-label={t("status.ORDERED")}
-                                className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                                className="erp-type-table-cell text-end whitespace-nowrap"
                               >
                                 <QuantityDisplay
                                   value={item.orderedQuantity}
@@ -2401,7 +2411,7 @@ export default function PurchasesPage() {
                               </td>
                               <td
                                 data-label={t("status.RECEIVED")}
-                                className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                                className="erp-type-table-cell text-end whitespace-nowrap"
                               >
                                 <QuantityDisplay
                                   value={item.receivedQuantity}
@@ -2410,7 +2420,7 @@ export default function PurchasesPage() {
                               </td>
                               <td
                                 data-label={t("purchases.colRemaining")}
-                                className={`text-right font-mono text-xs whitespace-nowrap tabular-nums ${
+                                className={`erp-type-table-cell text-end whitespace-nowrap ${
                                   isDone
                                     ? "text-[var(--text-muted)]"
                                     : "font-semibold text-[var(--status-warning-fg)]"
@@ -2420,7 +2430,7 @@ export default function PurchasesPage() {
                               </td>
                               <td
                                 data-label={t("table.unitCost")}
-                                className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                                className="erp-type-table-cell text-end whitespace-nowrap"
                               >
                                 {formatMoneyDisplay(item.unitCost, currencyScale, currency)}
                               </td>
@@ -2440,7 +2450,7 @@ export default function PurchasesPage() {
                                         [item.id]: event.target.value,
                                       }))
                                     }
-                                    className="h-8 w-28 font-mono text-xs tabular-nums"
+                                    className="w-28 font-sans tabular-nums"
                                   />
                                 )}
                               </td>
@@ -2478,12 +2488,12 @@ export default function PurchasesPage() {
                     <div className="space-y-2 pt-1">
                       {detail.approvedAt ? (
                         <p
-                          className={`rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-xs leading-relaxed ${
+                          className={`erp-type-helper-text rounded-[var(--radius-sm)] border px-2.5 py-1.5 ${
                             receivePlan.mode === "INVALID"
-                              ? "border-[var(--status-danger-border,rgba(239,68,68,0.35))] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]"
+                              ? "border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]"
                               : receivePlan.mode === "PARTIAL"
-                                ? "border-[var(--status-warning-border,rgba(245,158,11,0.35))] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]"
-                                : "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)]"
+                                ? "border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]"
+                                : "border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]"
                           }`}
                         >
                           {receivePlan.mode === "INVALID"
@@ -2545,18 +2555,18 @@ export default function PurchasesPage() {
                   {detail.goodsReceipts.length > 0 ? (
                     <div className="erp-surface-subtle space-y-2 rounded-[var(--radius-md)] p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="text-xs font-semibold text-[var(--text-secondary)]">
+                        <h4 className="erp-type-label text-[var(--text-secondary)]">
                           {t("purchases.goodsReceiptsHeading", {
                             count: detail.goodsReceipts.length,
                           })}
                         </h4>
-                        <span className="rounded-[var(--radius-pill)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+                        <span className="erp-type-label rounded-[var(--radius-pill)] bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--text-muted)]">
                           {t("purchases.grnLinkedToPoBadge", {
                             purchaseNumber: detail.purchaseNumber,
                           })}
                         </span>
                       </div>
-                      <ul className="space-y-1.5 text-xs">
+                      <ul className="erp-type-table-cell space-y-1.5">
                         {detail.goodsReceipts.map((grn) => {
                           const grnTotal = computeGrnItemsTotal(grn.items, currencyScale);
                           return (
@@ -2578,14 +2588,16 @@ export default function PurchasesPage() {
                                   </span>
                                 ) : null}
                               </div>
-                              <div className="flex flex-wrap items-center gap-2 font-mono text-[var(--text-secondary)]">
+                              <div className="flex flex-wrap items-center gap-2 text-[var(--text-secondary)] tabular-nums">
                                 <span>
-                                  {grn.items
-                                    .map(
-                                      (line) =>
-                                        `${line.sku}: ${formatQuantityDisplay(line.receivedQuantity, quantityScale)} ${line.unitCode}`,
-                                    )
-                                    .join(", ")}
+                                  {grn.items.map((line, lineIdx) => (
+                                    <span key={`${line.sku}-${lineIdx}`}>
+                                      {lineIdx > 0 ? ", " : ""}
+                                      <span className="font-mono">{line.sku}</span>:{" "}
+                                      {formatQuantityDisplay(line.receivedQuantity, quantityScale)}{" "}
+                                      {line.unitCode}
+                                    </span>
+                                  ))}
                                 </span>
                                 <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                                   (
@@ -2608,14 +2620,14 @@ export default function PurchasesPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3
                       id="po-supplier-invoices-heading"
-                      className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]"
+                      className="erp-type-subsection-title flex items-center gap-1.5 text-[var(--text-primary)]"
                     >
                       <Receipt className="size-4" aria-hidden="true" />
                       <span>
                         {t("purchases.stage2Heading", { count: detail.supplierInvoices.length })}
                       </span>
                     </h3>
-                    <span className="text-xs text-[var(--text-muted)]">
+                    <span className="erp-type-helper-text text-[var(--text-muted)]">
                       {t("purchases.stage2CreditSubtitle")}
                     </span>
                   </div>
@@ -2634,10 +2646,10 @@ export default function PurchasesPage() {
                             <th>{t("purchases.colVendorRef")}</th>
                             <th>{t("table.dueDate")}</th>
                             <th>{t("table.status")}</th>
-                            <th className="text-right">{t("table.total")}</th>
-                            <th className="text-right">{t("status.PAID")}</th>
-                            <th className="text-right">{t("table.credited")}</th>
-                            <th className="text-right">{t("table.outstanding")}</th>
+                            <th className="text-end">{t("table.total")}</th>
+                            <th className="text-end">{t("status.PAID")}</th>
+                            <th className="text-end">{t("table.credited")}</th>
+                            <th className="text-end">{t("table.outstanding")}</th>
                             {canWrite ? <th className="text-end">{t("table.action")}</th> : null}
                           </tr>
                         </thead>
@@ -2655,25 +2667,29 @@ export default function PurchasesPage() {
                               <tr key={inv.id}>
                                 <td
                                   data-label={t("table.invoiceNumber")}
-                                  className="font-mono text-xs font-semibold"
+                                  className="erp-type-table-cell font-mono font-semibold"
                                 >
                                   {inv.invoiceNumber}
                                 </td>
                                 <td
                                   data-label={t("purchases.colLinkedGrn")}
-                                  className="font-mono text-xs whitespace-nowrap text-[var(--text-secondary)]"
+                                  className={`erp-type-table-cell whitespace-nowrap ${
+                                    inv.goodsReceiptId
+                                      ? "font-mono text-[var(--text-primary)]"
+                                      : "text-[var(--text-muted)]"
+                                  }`}
                                 >
                                   {linkedGrnNo}
                                 </td>
                                 <td
                                   data-label={t("purchases.colVendorRef")}
-                                  className="font-mono text-xs"
+                                  className="erp-type-table-cell font-mono"
                                 >
                                   {inv.supplierReferenceNo ?? "—"}
                                 </td>
                                 <td
                                   data-label={t("table.dueDate")}
-                                  className="font-mono text-xs whitespace-nowrap"
+                                  className="erp-type-table-cell whitespace-nowrap"
                                 >
                                   {inv.dueDate ? formatDisplayDate(inv.dueDate, locale) : "—"}
                                   {inv.creditTermDays !== null && inv.creditTermDays !== undefined
@@ -2688,25 +2704,25 @@ export default function PurchasesPage() {
                                 </td>
                                 <td
                                   data-label={t("table.total")}
-                                  className="text-right font-mono text-xs tabular-nums"
+                                  className="erp-type-table-cell text-end"
                                 >
                                   {formatMoneyDisplay(inv.totalAmount, currencyScale, currency)}
                                 </td>
                                 <td
                                   data-label={t("status.PAID")}
-                                  className="text-right font-mono text-xs tabular-nums"
+                                  className="erp-type-table-cell text-end"
                                 >
                                   {formatMoneyDisplay(inv.paidAmount, currencyScale, currency)}
                                 </td>
                                 <td
                                   data-label={t("table.credited")}
-                                  className="text-right font-mono text-xs tabular-nums"
+                                  className="erp-type-table-cell text-end"
                                 >
                                   {formatMoneyDisplay(inv.creditedAmount, currencyScale, currency)}
                                 </td>
                                 <td
                                   data-label={t("table.outstanding")}
-                                  className="text-right font-mono text-xs font-semibold tabular-nums"
+                                  className="erp-type-table-cell text-end font-semibold"
                                 >
                                   {formatMoneyDisplay(
                                     inv.outstandingAmount,
@@ -2730,7 +2746,9 @@ export default function PurchasesPage() {
                                         {t("actions.voidAction")}
                                       </Button>
                                     ) : (
-                                      <span className="text-xs text-[var(--text-muted)]">—</span>
+                                      <span className="erp-type-table-cell text-[var(--text-muted)]">
+                                        —
+                                      </span>
                                     )}
                                   </td>
                                 ) : null}
@@ -2741,7 +2759,7 @@ export default function PurchasesPage() {
                       </table>
                     </ResponsiveTableWrapper>
                   ) : (
-                    <p className="text-xs text-[var(--text-muted)]">
+                    <p className="erp-type-helper-text text-[var(--text-muted)]">
                       {t("purchases.noSupplierInvoices")}
                     </p>
                   )}
@@ -2808,7 +2826,7 @@ export default function PurchasesPage() {
                             <button
                               type="button"
                               onClick={() => setSinvSubtotal(workflow.unbilledAmount)}
-                              className="text-[11px] font-semibold text-[var(--accent-interactive)] hover:underline"
+                              className="erp-type-label text-[var(--accent-interactive)] hover:underline"
                             >
                               {t("purchases.fillUnbilledAmountButton", {
                                 amount: formatMoneyDisplay(
@@ -2825,7 +2843,7 @@ export default function PurchasesPage() {
                           value={sinvSubtotal}
                           onChange={(event) => setSinvSubtotal(event.target.value)}
                           placeholder={workflow.unbilledAmount}
-                          className="font-mono tabular-nums"
+                          className="font-sans tabular-nums"
                           required
                         />
                       </div>
@@ -2837,7 +2855,7 @@ export default function PurchasesPage() {
                           id="sinv-discount"
                           value={sinvDiscount}
                           onChange={(event) => setSinvDiscount(event.target.value)}
-                          className="font-mono tabular-nums"
+                          className="font-sans tabular-nums"
                         />
                       </div>
                       <div className="space-y-1">
@@ -2848,7 +2866,7 @@ export default function PurchasesPage() {
                           id="sinv-tax"
                           value={sinvTax}
                           onChange={(event) => setSinvTax(event.target.value)}
-                          className="font-mono tabular-nums"
+                          className="font-sans tabular-nums"
                         />
                       </div>
                       <div className="space-y-1">
@@ -2867,7 +2885,7 @@ export default function PurchasesPage() {
                             suppliers.find((s) => s.id === detail.supplierId)?.paymentTermsDays ??
                               0,
                           )}
-                          className="font-mono tabular-nums"
+                          className="font-sans tabular-nums"
                         />
                         {(() => {
                           const supplierDefaultDays =
@@ -2882,7 +2900,7 @@ export default function PurchasesPage() {
                             supplierDefaultDays,
                           );
                           return derived ? (
-                            <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                            <p className="erp-type-helper-text text-[var(--text-muted)] tabular-nums">
                               {t("purchases.derivedDueText", {
                                 date: formatDisplayDate(derived, locale),
                               })}
@@ -2907,8 +2925,8 @@ export default function PurchasesPage() {
 
                 {/* Stage 3 · Supplier AP Settlement */}
                 {detail.payments.length > 0 ? (
-                  <div className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-3 text-xs">
-                    <h4 className="font-semibold text-[var(--text-secondary)]">
+                  <div className="erp-surface-subtle erp-type-table-cell space-y-1.5 rounded-[var(--radius-md)] p-3">
+                    <h4 className="erp-type-label text-[var(--text-secondary)]">
                       {t("purchases.recordedPaymentsHeading", { count: detail.payments.length })}
                     </h4>
                     <ul className="space-y-1">
@@ -2926,7 +2944,7 @@ export default function PurchasesPage() {
                               ? ` · ${t("common.refPrefix", { ref: pay.referenceNo })}`
                               : ""}
                           </span>
-                          <span className="font-mono font-semibold tabular-nums">
+                          <span className="font-semibold tabular-nums">
                             {formatMoneyDisplay(pay.amount, currencyScale, currency)}
                           </span>
                         </li>
@@ -2946,13 +2964,13 @@ export default function PurchasesPage() {
                     className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] p-3"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                      <h3 className="erp-type-subsection-title text-[var(--text-primary)]">
                         {t("purchases.stage3Heading")}
                       </h3>
                       <button
                         type="button"
                         onClick={() => setPayAmount(detail.outstandingAmount)}
-                        className="text-xs font-semibold text-[var(--accent-interactive)] hover:underline"
+                        className="erp-type-label text-[var(--accent-interactive)] hover:underline"
                       >
                         {t("purchases.fillFullApButton")}
                       </button>
@@ -3023,7 +3041,7 @@ export default function PurchasesPage() {
                           value={payAmount}
                           onChange={(event) => setPayAmount(event.target.value)}
                           placeholder={detail.outstandingAmount}
-                          className="font-mono tabular-nums"
+                          className="font-sans tabular-nums"
                           required
                         />
                       </div>
@@ -3038,7 +3056,7 @@ export default function PurchasesPage() {
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[11px] text-[var(--text-secondary)]">
+                      <p className="erp-type-helper-text text-[var(--text-secondary)]">
                         {t("purchases.stage3CashDrawerNote")}
                       </p>
                       <Button type="submit" size="sm" disabled={paymentMutation.isPending}>
@@ -3056,13 +3074,13 @@ export default function PurchasesPage() {
                   (item) => compareDecimal(item.receivedQuantity, item.returnedQuantity) > 0,
                 ) ? (
                   <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3">
-                    <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
+                    <h3 className="erp-type-subsection-title flex items-center gap-1.5 text-[var(--text-primary)]">
                       <PackageMinus className="size-4" aria-hidden="true" />
                       <span>{t("purchases.stage4Heading", { count: detail.returns.length })}</span>
                     </h3>
 
                     {detail.returns.length > 0 ? (
-                      <ul className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] p-3 text-xs">
+                      <ul className="erp-surface-subtle erp-type-table-cell space-y-1.5 rounded-[var(--radius-md)] p-3">
                         {detail.returns.map((ret) => (
                           <li
                             key={ret.id}
@@ -3074,7 +3092,7 @@ export default function PurchasesPage() {
                               </span>{" "}
                               · <span className="text-[var(--text-secondary)]">{ret.reason}</span>
                             </div>
-                            <span className="font-mono font-semibold tabular-nums">
+                            <span className="font-semibold tabular-nums">
                               {formatMoneyDisplay(ret.totalReturnAmount, currencyScale, currency)} (
                               {t("purchases.apCreditText", {
                                 amount: formatMoneyDisplay(
@@ -3150,10 +3168,10 @@ export default function PurchasesPage() {
                               return (
                                 <div
                                   key={item.id}
-                                  className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2.5 py-1.5 text-xs"
+                                  className="erp-type-table-cell flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2.5 py-1.5"
                                 >
                                   <div className="min-w-0">
-                                    <p className="truncate font-medium">
+                                    <p className="erp-cell-clamp font-medium">
                                       <span className="font-mono">{item.sku}</span> —{" "}
                                       {item.productName}
                                     </p>
@@ -3178,7 +3196,7 @@ export default function PurchasesPage() {
                                         [item.id]: event.target.value,
                                       }))
                                     }
-                                    className="h-8 w-24 font-mono text-xs tabular-nums"
+                                    className="w-24 font-sans tabular-nums"
                                   />
                                 </div>
                               );
@@ -3231,17 +3249,17 @@ export default function PurchasesPage() {
               <AlertDescription>{feedbackError}</AlertDescription>
             </Alert>
           ) : null}
+          <h3 id="supplier-products-drawer-heading" className="sr-only">
+            {t("purchases.supplierLinkedProductsHeading")}
+          </h3>
           <ResponsiveTableWrapper headingId="supplier-products-drawer-heading" mode="scroll" flush>
-            <h3 id="supplier-products-drawer-heading" className="sr-only">
-              {t("purchases.supplierLinkedProductsHeading")}
-            </h3>
             <table className="responsive-table">
               <thead>
                 <tr>
                   <th>{t("table.product")}</th>
                   <th>{t("table.vendorSku")}</th>
-                  <th className="text-right">{t("table.lastCost")}</th>
-                  <th className="text-right">{t("table.lead")}</th>
+                  <th className="text-end">{t("table.lastCost")}</th>
+                  <th className="text-end">{t("table.lead")}</th>
                   <th>{t("table.preferred")}</th>
                   {canWrite ? <th className="text-end">{t("table.actions")}</th> : null}
                 </tr>
@@ -3257,15 +3275,20 @@ export default function PurchasesPage() {
                   (supplierProductsQuery.data ?? []).map((link) => (
                     <tr key={link.id}>
                       <td data-label={t("table.product")}>
-                        <span className="font-mono text-xs font-semibold">{link.sku}</span> —{" "}
-                        {link.productName}
+                        <span className="erp-type-table-cell font-mono font-semibold">
+                          {link.sku}
+                        </span>{" "}
+                        — {link.productName}
                       </td>
-                      <td data-label={t("table.vendorSku")} className="font-mono text-xs">
+                      <td
+                        data-label={t("table.vendorSku")}
+                        className="erp-type-table-cell font-mono"
+                      >
                         {link.supplierProductCode ?? "—"}
                       </td>
                       <td
                         data-label={t("table.lastCost")}
-                        className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                        className="erp-type-table-cell text-end whitespace-nowrap"
                       >
                         {link.lastPurchasePrice
                           ? formatMoneyDisplay(link.lastPurchasePrice, 4, currency)
@@ -3273,7 +3296,7 @@ export default function PurchasesPage() {
                       </td>
                       <td
                         data-label={t("table.lead")}
-                        className="text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                        className="erp-type-table-cell text-end whitespace-nowrap"
                       >
                         {link.leadTimeDays !== null && link.leadTimeDays !== undefined
                           ? t("common.daysShort", { days: link.leadTimeDays })
@@ -3283,7 +3306,9 @@ export default function PurchasesPage() {
                         {link.isPreferred ? (
                           <StatusBadge status="ACTIVE" label={t("table.preferred")} />
                         ) : (
-                          <span className="text-xs text-[var(--text-muted)]">{t("common.no")}</span>
+                          <span className="erp-type-table-cell text-[var(--text-muted)]">
+                            {t("common.no")}
+                          </span>
                         )}
                       </td>
                       {canWrite ? (
@@ -3372,7 +3397,7 @@ export default function PurchasesPage() {
                   value={supLinkLastPrice}
                   onChange={(event) => setSupLinkLastPrice(event.target.value)}
                   placeholder="500.0000"
-                  className="font-mono tabular-nums"
+                  className="font-sans tabular-nums"
                 />
               </div>
               <div className="space-y-1">
@@ -3382,7 +3407,7 @@ export default function PurchasesPage() {
                   value={supLinkLeadDays}
                   onChange={(event) => setSupLinkLeadDays(event.target.value)}
                   placeholder="3"
-                  className="font-mono tabular-nums"
+                  className="font-sans tabular-nums"
                 />
               </div>
               <div className="flex items-center gap-2 pb-2 pt-5">
@@ -3489,7 +3514,6 @@ export default function PurchasesPage() {
               <DetailField label={t("table.code")} value={inspectedSupplier.code} mono />
               <DetailField
                 label={t("table.outstandingAp")}
-                mono
                 value={formatMoneyDisplay(
                   inspectedSupplier.outstandingApBalance,
                   currencyScale,
@@ -3701,7 +3725,6 @@ export default function PurchasesPage() {
               />
               <DetailField
                 label={t("table.amount")}
-                mono
                 value={formatMoneyDisplay(
                   inspectedSupplierPayment.totalAmount,
                   currencyScale,
@@ -3713,13 +3736,15 @@ export default function PurchasesPage() {
                 fullWidth
                 value={
                   inspectedSupplierPayment.allocations.length > 0 ? (
-                    <ul className="space-y-1 font-mono text-xs">
+                    <ul className="erp-type-table-cell space-y-1">
                       {inspectedSupplierPayment.allocations.map((alloc, index) => (
                         <li
                           key={`${alloc.supplierInvoiceNumber ?? alloc.purchaseNumber ?? index}`}
                           className="flex items-center justify-between gap-2"
                         >
-                          <span>{alloc.supplierInvoiceNumber ?? alloc.purchaseNumber ?? "—"}</span>
+                          <span className="font-mono">
+                            {alloc.supplierInvoiceNumber ?? alloc.purchaseNumber ?? "—"}
+                          </span>
                           <span className="tabular-nums">
                             {formatMoneyDisplay(alloc.amount, currencyScale, currency)}
                           </span>

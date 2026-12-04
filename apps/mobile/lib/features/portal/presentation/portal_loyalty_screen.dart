@@ -20,9 +20,11 @@ class PortalLoyaltyScreen extends ConsumerWidget {
     final loyaltyAsync = ref.watch(portalLoyaltyProvider);
     final tenant = ref.watch(authControllerProvider).asData?.value?.tenant;
     final colors = context.appColors;
-    final theme = Theme.of(context);
     final l10n = context.l10n;
     final isMyanmar = context.isMyanmarLocale;
+    final horizontalPadding = AppBreakpoints.isTabletOrWider(MediaQuery.sizeOf(context).width)
+        ? AppSpacing.lg
+        : AppSpacing.md;
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -30,10 +32,10 @@ class PortalLoyaltyScreen extends ConsumerWidget {
         await ref.read(portalLoyaltyProvider.future);
       },
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
+        padding: EdgeInsets.fromLTRB(
+          horizontalPadding,
           AppSpacing.sm,
-          AppSpacing.md,
+          horizontalPadding,
           AppSpacing.md,
         ),
         children: [
@@ -44,7 +46,7 @@ class PortalLoyaltyScreen extends ConsumerWidget {
             AppBilingualName(
               primary: tenant.name,
               secondary: tenant.nameSecondary,
-              primaryStyle: theme.textTheme.titleSmall,
+              primaryStyle: AppTypography.subsectionTitle(colors.textPrimary, myanmar: true),
             ),
             const SizedBox(height: 6),
           ],
@@ -83,10 +85,7 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                           summary.currentBalance,
                           unitLabel: l10n.pointsUnitLabel,
                         ),
-                        style: AppTypography.displayHero(
-                          colors.textPrimary,
-                          myanmar: isMyanmar,
-                        ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                        style: AppTypography.displayHero(colors.textPrimary, myanmar: isMyanmar),
                       ),
                     ],
                   ),
@@ -185,7 +184,7 @@ class _LoyaltyTransactionCard extends StatelessWidget {
             style: AppTypography.bodyStrong(
               isNeg ? colors.danger : colors.success,
               myanmar: isMyanmar,
-            ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+            ),
           ),
         ),
         const SizedBox(height: 3),
@@ -197,10 +196,7 @@ class _LoyaltyTransactionCard extends StatelessWidget {
           ),
           trailing: Text(
             '${l10n.balanceAfterLabel}: ${MoneyFormatter.formatPoints(tx.balanceAfter, unitLabel: l10n.pointsUnitLabel)}',
-            style: AppTypography.caption(
-              colors.textMuted,
-              myanmar: isMyanmar,
-            ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+            style: AppTypography.caption(colors.textMuted, myanmar: isMyanmar),
           ),
         ),
         if (tx.notes != null && tx.notes!.trim().isNotEmpty) ...[

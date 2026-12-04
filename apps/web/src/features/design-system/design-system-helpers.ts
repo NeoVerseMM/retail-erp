@@ -1,4 +1,5 @@
 import {
+  breakpointTiers,
   componentSpecs,
   compositeOver,
   compositedContrastRatio,
@@ -13,10 +14,91 @@ import {
   type ComponentSpec,
   type LiquidMistMaterialLayer,
   type SemanticColorScheme,
+  type TypographyRoleKey,
 } from "@retail-erp/design-tokens";
 
 export type PaletteSchemeMode = "light" | "dark";
 export type MistLayerTier = "chrome" | "floating" | "overlay";
+
+export interface StageSchemeState {
+  readonly prevGlobalSchemeMode: PaletteSchemeMode;
+  readonly schemeOverride: PaletteSchemeMode | null;
+}
+
+export function createInitialStageSchemeState(
+  globalSchemeMode: PaletteSchemeMode,
+): StageSchemeState {
+  return {
+    prevGlobalSchemeMode: globalSchemeMode,
+    schemeOverride: null,
+  };
+}
+
+export function reconcileStageSchemeWithGlobal(
+  state: StageSchemeState,
+  globalSchemeMode: PaletteSchemeMode,
+): StageSchemeState {
+  if (state.prevGlobalSchemeMode === globalSchemeMode) {
+    return state;
+  }
+  return {
+    prevGlobalSchemeMode: globalSchemeMode,
+    schemeOverride: null,
+  };
+}
+
+export function selectStageSchemeOverride(
+  globalSchemeMode: PaletteSchemeMode,
+  nextMode: PaletteSchemeMode,
+): StageSchemeState {
+  return {
+    prevGlobalSchemeMode: globalSchemeMode,
+    schemeOverride: nextMode === globalSchemeMode ? null : nextMode,
+  };
+}
+
+export function resolveEffectiveStageSchemeMode(
+  state: StageSchemeState,
+  globalSchemeMode: PaletteSchemeMode,
+): PaletteSchemeMode {
+  return reconcileStageSchemeWithGlobal(state, globalSchemeMode).schemeOverride ?? globalSchemeMode;
+}
+
+export const TYPOGRAPHY_ROLE_ORDER: readonly TypographyRoleKey[] = [
+  "displayHero",
+  "pageTitle",
+  "sectionTitle",
+  "subsectionTitle",
+  "bodyLarge",
+  "body",
+  "bodyStrong",
+  "label",
+  "caption",
+  "helperText",
+  "financialAmount",
+  "tableHeader",
+  "tableCell",
+  "navigationLabel",
+  "buttonLabel",
+] as const;
+
+export const TYPOGRAPHY_ROLE_CLASS_MAP: Record<TypographyRoleKey, string> = {
+  displayHero: "erp-type-display-hero",
+  pageTitle: "erp-type-page-title",
+  sectionTitle: "erp-type-section-title",
+  subsectionTitle: "erp-type-subsection-title",
+  bodyLarge: "erp-type-body-large",
+  body: "erp-type-body",
+  bodyStrong: "erp-type-body-strong",
+  label: "erp-type-label",
+  caption: "erp-type-caption",
+  helperText: "erp-type-helper-text",
+  financialAmount: "erp-type-financial-amount",
+  tableHeader: "erp-type-table-header",
+  tableCell: "erp-type-table-cell",
+  navigationLabel: "erp-type-navigation-label",
+  buttonLabel: "erp-type-button-label",
+};
 
 export interface ContrastAuditEntry {
   readonly id: string;
@@ -317,6 +399,8 @@ export interface ComponentSpecIntegrityReport {
   readonly spacingGridValid: boolean;
   readonly mobileTouchFloorDp: number;
   readonly myanmarLineHeight: number;
+  readonly typographyRoleCount: number;
+  readonly breakpointTierCount: number;
 }
 
 export function evaluateDesignSystemIntegrity(
@@ -345,5 +429,7 @@ export function evaluateDesignSystemIntegrity(
     spacingGridValid,
     mobileTouchFloorDp: touchTargets.mobileMinDp,
     myanmarLineHeight: typography.myanmarLineHeight,
+    typographyRoleCount: Object.keys(typography.scale).length,
+    breakpointTierCount: breakpointTiers.length,
   };
 }

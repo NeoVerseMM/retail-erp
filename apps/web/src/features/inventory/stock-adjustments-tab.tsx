@@ -201,7 +201,7 @@ export function StockAdjustmentsTab({
             </button>
           ))}
         </div>
-        <p className="text-xs text-[var(--text-secondary)] tabular-nums">
+        <p className="erp-type-caption text-[var(--text-secondary)] tabular-nums">
           {t("inventory.adjustmentsTab.recordsCount", { count: meta?.totalItems ?? rows.length })}
         </p>
       </div>
@@ -283,18 +283,20 @@ export function StockAdjustmentsTab({
                     >
                       <td
                         data-label={t("inventory.adjustmentsTab.numberHeader")}
-                        className="font-mono text-xs whitespace-nowrap"
+                        className="whitespace-nowrap"
                       >
-                        <div className="font-semibold text-[var(--text-primary)]">
-                          {adj.adjustmentNumber}
-                        </div>
-                        <div className="text-[11px] text-[var(--text-muted)]">
-                          {formatDisplayDateTime(adj.createdAt, locale)}
+                        <div className="min-w-0">
+                          <div className="erp-type-table-cell font-mono font-semibold text-[var(--text-primary)]">
+                            {adj.adjustmentNumber}
+                          </div>
+                          <div className="erp-type-caption text-[var(--text-muted)] tabular-nums">
+                            {formatDisplayDateTime(adj.createdAt, locale)}
+                          </div>
                         </div>
                       </td>
                       <td
                         data-label={t("table.branch")}
-                        className="font-mono text-xs whitespace-nowrap"
+                        className="erp-type-table-cell font-mono whitespace-nowrap"
                       >
                         {adj.branchCode}
                       </td>
@@ -303,14 +305,17 @@ export function StockAdjustmentsTab({
                         data-stack-primary
                         className="min-w-[170px] max-w-[260px]"
                       >
-                        <p className="erp-cell-clamp font-medium text-[var(--text-primary)]">
-                          <span className="font-mono text-xs">{adj.sku}</span> — {bilingual.primary}
-                        </p>
-                        {bilingual.secondary ? (
-                          <p className="erp-cell-clamp font-myanmar text-[11px] text-[var(--text-muted)]">
-                            {bilingual.secondary}
+                        <div className="min-w-0">
+                          <p className="erp-cell-clamp font-medium text-[var(--text-primary)]">
+                            <span className="erp-type-table-cell font-mono">{adj.sku}</span> —{" "}
+                            {bilingual.primary}
                           </p>
-                        ) : null}
+                          {bilingual.secondary ? (
+                            <p className="erp-type-caption erp-cell-clamp font-myanmar text-[var(--text-muted)]">
+                              {bilingual.secondary}
+                            </p>
+                          ) : null}
+                        </div>
                       </td>
                       <td data-label={t("table.reason")}>
                         <StatusBadge
@@ -322,10 +327,10 @@ export function StockAdjustmentsTab({
                         data-label={t("table.delta")}
                         className={
                           deltaSign > 0
-                            ? "text-end font-mono text-xs font-semibold whitespace-nowrap text-[var(--status-success-fg)] tabular-nums"
+                            ? "erp-type-table-cell text-end font-sans font-semibold whitespace-nowrap text-[var(--status-success-fg)] tabular-nums"
                             : deltaSign < 0
-                              ? "text-end font-mono text-xs font-semibold whitespace-nowrap text-[var(--status-danger-fg)] tabular-nums"
-                              : "text-end font-mono text-xs whitespace-nowrap tabular-nums"
+                              ? "erp-type-table-cell text-end font-sans font-semibold whitespace-nowrap text-[var(--status-danger-fg)] tabular-nums"
+                              : "erp-type-table-cell text-end font-sans whitespace-nowrap tabular-nums"
                         }
                       >
                         <QuantityDisplay
@@ -339,7 +344,7 @@ export function StockAdjustmentsTab({
                       </td>
                       <td
                         data-label={t("inventory.adjustmentsTab.submittedByHeader")}
-                        className="text-xs text-[var(--text-secondary)]"
+                        className="erp-type-table-cell text-[var(--text-secondary)]"
                       >
                         <span className="erp-cell-clamp">
                           {adj.createdByName ?? t("inventory.common.staffFallback")}
@@ -358,7 +363,7 @@ export function StockAdjustmentsTab({
           </ResponsiveTableWrapper>
 
           {meta && meta.totalPages > 1 ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
+            <div className="erp-type-caption flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-[var(--text-secondary)]">
               <span className="tabular-nums">
                 {t("inventory.pagination.adjustmentsPageSummary", {
                   page: meta.page,
@@ -432,7 +437,10 @@ export function StockAdjustmentsTab({
                 value={
                   <div className="space-y-0.5">
                     <p className="font-medium text-[var(--text-primary)]">
-                      <span className="font-mono text-xs">{inspectedAdjustment.sku}</span> —{" "}
+                      <span className="erp-type-table-cell font-mono">
+                        {inspectedAdjustment.sku}
+                      </span>{" "}
+                      —{" "}
                       {
                         formatBilingualName(
                           inspectedAdjustment.productName,
@@ -444,7 +452,7 @@ export function StockAdjustmentsTab({
                       inspectedAdjustment.productName,
                       inspectedAdjustment.productNameSecondary,
                     ).secondary ? (
-                      <p className="font-myanmar text-xs text-[var(--text-muted)]">
+                      <p className="erp-type-caption font-myanmar text-[var(--text-muted)]">
                         {
                           formatBilingualName(
                             inspectedAdjustment.productName,
@@ -476,7 +484,6 @@ export function StockAdjustmentsTab({
               />
               <DetailField
                 label={t("table.delta")}
-                mono
                 value={
                   <div>
                     <QuantityDisplay
@@ -485,7 +492,7 @@ export function StockAdjustmentsTab({
                       showPositiveSign
                     />
                     {inspectedAdjustment.enteredQuantity && inspectedAdjustment.unitCode ? (
-                      <div className="text-[11px] text-[var(--text-muted)]">
+                      <div className="erp-type-caption text-[var(--text-muted)] tabular-nums">
                         ({inspectedAdjustment.enteredQuantity} {inspectedAdjustment.unitCode})
                       </div>
                     ) : null}
@@ -494,7 +501,6 @@ export function StockAdjustmentsTab({
               />
               <DetailField
                 label={t("table.unitCost")}
-                mono
                 value={
                   inspectedAdjustment.unitCost
                     ? formatMoneyDisplay(inspectedAdjustment.unitCost, currencyScale, currency)
@@ -513,14 +519,14 @@ export function StockAdjustmentsTab({
                       })}
                     </div>
                     {inspectedAdjustment.approvedByName ? (
-                      <div className="text-[11px] text-[var(--status-success-fg)]">
+                      <div className="erp-type-caption text-[var(--status-success-fg)]">
                         {t("inventory.adjustmentsTab.approvedBy", {
                           name: inspectedAdjustment.approvedByName,
                         })}
                       </div>
                     ) : null}
                     {inspectedAdjustment.rejectedByName ? (
-                      <div className="text-[11px] text-[var(--status-danger-fg)]">
+                      <div className="erp-type-caption text-[var(--status-danger-fg)]">
                         {t("inventory.adjustmentsTab.rejectedBy", {
                           name: inspectedAdjustment.rejectedByName,
                         })}

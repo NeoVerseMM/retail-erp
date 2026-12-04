@@ -1,4 +1,5 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 import { compareDecimal, roundMoney, subtractMoney, toDecimal } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
@@ -31,8 +32,10 @@ import {
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { AUTH_SESSION_VERIFIER_PORT } from "../../../common/application/auth-session-verifier.port.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import type { AuthSessionVerifierAdapter } from "../../auth/infrastructure/auth-session-verifier.adapter.js";
 import {
   assertVarianceExplained,
   calculateExpectedCash,
@@ -76,6 +79,7 @@ export class CashManagementService {
     private readonly approvalsFacade: ApprovalsFacade,
     private readonly passwordHasher: PasswordHasherService,
     private readonly auditLogs: AuditLogsFacade,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   // ===========================================================================
@@ -303,46 +307,53 @@ export class CashManagementService {
         "PASSWORD_SESSION_REQUIRED",
       );
     }
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const existing = await this.repo.findTerminalById(principal.tenantId, terminalId);
-      if (!existing) {
-        throw new NotFoundDomainError(
-          `POS terminal "${terminalId}" not found.`,
-          "POS_TERMINAL_NOT_FOUND",
-        );
-      }
-      assertBranchAccess(principal, existing.branchId);
-      if (!existing.isActive) {
-        throw new ConflictDomainError(
-          "POS terminal has already been revoked.",
-          "POS_TERMINAL_ALREADY_REVOKED",
-        );
-      }
+    return this.unitOfWork
+      .runInTenantTransaction(principal, async () => {
+        const existing = await this.repo.findTerminalById(principal.tenantId, terminalId);
+        if (!existing) {
+          throw new NotFoundDomainError(
+            `POS terminal "${terminalId}" not found.`,
+            "POS_TERMINAL_NOT_FOUND",
+          );
+        }
+        assertBranchAccess(principal, existing.branchId);
+        if (!existing.isActive) {
+          throw new ConflictDomainError(
+            "POS terminal has already been revoked.",
+            "POS_TERMINAL_ALREADY_REVOKED",
+          );
+        }
 
-      const revoked = await this.repo.revokeTerminal(
-        principal.tenantId,
-        terminalId,
-        principal.actorId,
-        new Date(),
-      );
+        const revoked = await this.repo.revokeTerminal(
+          principal.tenantId,
+          terminalId,
+          principal.actorId,
+          new Date(),
+        );
 
-      await this.auditLogs.recordInCurrentTx({
-        tenantId: principal.tenantId,
-        actorId: principal.actorId,
-        actorType: "STAFF",
-        action: "POS_TERMINAL_REVOKED",
-        entityType: "POS_TERMINAL",
-        entityId: revoked.id,
-        newValues: {
-          name: revoked.name,
-          reason: reason.trim(),
-          revokedAt: revoked.revokedAt?.toISOString() ?? null,
-        },
-        requestId: principal.requestId,
+        await this.auditLogs.recordInCurrentTx({
+          tenantId: principal.tenantId,
+          actorId: principal.actorId,
+          actorType: "STAFF",
+          action: "POS_TERMINAL_REVOKED",
+          entityType: "POS_TERMINAL",
+          entityId: revoked.id,
+          newValues: {
+            name: revoked.name,
+            reason: reason.trim(),
+            revokedAt: revoked.revokedAt?.toISOString() ?? null,
+          },
+          requestId: principal.requestId,
+        });
+
+        return revoked;
+      })
+      .then((revoked) => {
+        this.moduleRef
+          ?.get<AuthSessionVerifierAdapter>(AUTH_SESSION_VERIFIER_PORT, { strict: false })
+          ?.invalidateTenant(principal.tenantId);
+        return revoked;
       });
-
-      return revoked;
-    });
   }
 
   private async resolveTenantDomainCode(tenantId: string): Promise<string> {

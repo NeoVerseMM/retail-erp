@@ -38,6 +38,8 @@ class AppBottomSheetScaffold extends StatelessWidget {
     this.bottomPadding = AppSpacing.xl,
   }) : assert(title != null || titleWidget != null, 'Provide title or titleWidget');
 
+  static final RegExp _myanmarScriptPattern = RegExp(r'[\u1000-\u109F\uAA60-\uAA7F\uA9E0-\uA9FF]');
+
   final Widget child;
   final String? title;
   final Widget? titleWidget;
@@ -51,6 +53,7 @@ class AppBottomSheetScaffold extends StatelessWidget {
     final l10n = context.l10n;
     final colors = context.appColors;
     final isMyanmar = context.isMyanmarLocale;
+    final titleMyanmar = isMyanmar || (title != null && _myanmarScriptPattern.hasMatch(title!));
     final viewInsetBottom = MediaQuery.viewInsetsOf(context).bottom;
     final isLargeText = MediaQuery.textScalerOf(context).scale(1) > 1.35;
     final pinFooter = footer != null && !isLargeText;
@@ -74,7 +77,7 @@ class AppBottomSheetScaffold extends StatelessWidget {
                       titleWidget ??
                       Text(
                         title!,
-                        style: AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
+                        style: AppTypography.pageTitle(colors.textPrimary, myanmar: titleMyanmar),
                       ),
                 ),
               ),

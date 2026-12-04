@@ -42,8 +42,8 @@ class AppCard extends StatelessWidget {
       inner = Stack(
         children: <Widget>[
           inner,
-          Positioned(
-            left: 0,
+          PositionedDirectional(
+            start: 0,
             top: 0,
             bottom: 0,
             width: 3.5,

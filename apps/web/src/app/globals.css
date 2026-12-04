@@ -3,6 +3,10 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  --breakpoint-wide: 90rem;
+}
+
 :root {
   color-scheme: light dark;
   --target-size: 24px;
@@ -13,9 +17,18 @@
 
   accent-color: var(--accent-primary);
 
-  font-family: var(--font-sans);
-  --font-myanmar-ui: var(--font-noto-sans-myanmar), var(--font-myanmar);
+  --font-sans-ui:
+    var(--font-inter), var(--font-noto-sans-myanmar), var(--font-sans), var(--font-myanmar);
+  --font-myanmar-ui:
+    var(--font-noto-sans-myanmar), var(--font-inter), var(--font-myanmar), var(--font-sans);
+  font-family: var(--font-sans-ui);
   scroll-padding-top: calc(3.25rem + env(safe-area-inset-top, 0px));
+}
+
+@layer utilities {
+  .font-sans {
+    font-family: var(--font-sans-ui);
+  }
 }
 
 @supports (background: linear-gradient(in oklab, white, black)) {
@@ -58,7 +71,6 @@ html {
   }
 }
 
-.font-myanmar,
 html[data-locale="MY"],
 [data-locale="MY"] body,
 [lang="my"] {
@@ -74,12 +86,304 @@ html[data-locale="MY"],
 
 [data-locale="MY"] button,
 [data-locale="MY"] a,
-[lang="my"] button {
+[lang="my"] button,
+[lang="my"] a {
   line-height: var(--line-height-myanmar);
 }
 
 :is([data-locale="MY"], [lang="my"]) :is(h1, h2, h3) {
   line-height: 1.45;
+}
+
+:is([data-locale="MY"], [lang="my"]) :is(h1, h2, h3):is(.truncate, [class*="truncate"]) {
+  padding-block: 0.25rem;
+}
+
+/* Liquid Mist v3.3 Semantic Typography Roles (1:1 mapped to @retail-erp/design-tokens) */
+@layer components {
+  /* Compact SlideOverDrawer typography defaults (zero-specificity :where so .font-myanmar & .erp-type-* win) */
+  :where(dialog.drawer-dialog)
+    :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    font-size: var(--type-table-cell-size);
+    line-height: var(--type-table-cell-line);
+  }
+
+  :where(dialog.drawer-dialog) :where(input[type="file"], label) {
+    font-size: var(--type-label-size);
+    line-height: var(--type-label-line);
+  }
+
+  :is([data-locale="MY"], [lang="my"])
+    :where(dialog.drawer-dialog)
+    :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-table-cell-my-line);
+  }
+
+  :is([data-locale="MY"], [lang="my"])
+    :where(dialog.drawer-dialog)
+    :where(input[type="file"], label) {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-label-my-line);
+  }
+
+  :where(dialog.drawer-dialog) :where(.responsive-table th) {
+    font-size: var(--type-table-header-size);
+  }
+
+  :where(dialog.drawer-dialog) :where(.responsive-table td) {
+    font-size: var(--type-table-cell-size);
+  }
+
+  .font-myanmar {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--line-height-myanmar);
+  }
+
+  .erp-type-display-hero {
+    font-family: var(--font-sans-ui);
+    font-size: var(--type-display-hero-size);
+    line-height: var(--type-display-hero-line);
+    font-weight: var(--type-display-hero-weight);
+    letter-spacing: var(--type-display-hero-tracking);
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .erp-type-page-title {
+    font-family: var(--font-sans-ui);
+    font-size: var(--type-page-title-size);
+    line-height: var(--type-page-title-line);
+    font-weight: var(--type-page-title-weight);
+    letter-spacing: var(--type-page-title-tracking);
+    color: var(--text-primary);
+  }
+
+  .erp-type-section-title {
+    font-family: var(--font-sans-ui);
+    font-size: var(--type-section-title-size);
+    line-height: var(--type-section-title-line);
+    font-weight: var(--type-section-title-weight);
+    letter-spacing: var(--type-section-title-tracking);
+    color: var(--text-primary);
+  }
+
+  .erp-type-subsection-title {
+    font-family: var(--font-sans-ui);
+    font-size: var(--type-subsection-title-size);
+    line-height: var(--type-subsection-title-line);
+    font-weight: var(--type-subsection-title-weight);
+    letter-spacing: var(--type-subsection-title-tracking);
+    color: var(--text-primary);
+  }
+
+  .erp-type-body-large {
+    font-family: var(--font-sans-ui);
+    font-size: var(--type-body-large-size);
+    line-height: var(--type-body-large-line);
+    font-weight: var(--type-body-large-weight);
+    letter-spacing: var(--type-body-large-tracking);
+    color: var(--text-primary);
+  }
+
+  .erp-type-body {
+    font-family: var(--font-sans-ui);
+    font-size: var(--type-body-size);
+    line-height: var(--type-body-line);
+    font-weight: var(--type-body-weight);
+    letter-spacing: var(--type-body-tracking);
+    color: var(--text-primary);
+  }
+
+  .erp-type-body-strong {
+    font-family: var(--font-sans-ui);
+    font-size: var(--type-body-strong-size);
+    line-height: var(--type-body-strong-line);
+    font-weight: var(--type-body-strong-weight);
+    letter-spacing: var(--type-body-strong-tracking);
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .erp-type-label {
+    font-family: var(--font-sans-ui);
+    font-size: var(--type-label-size);
+    line-height: var(--type-label-line);
+    font-weight: var(--type-label-weight);
+    letter-spacing: var(--type-label-tracking);
+    color: var(--text-secondary);
+  }
+
+  .erp-type-caption {
+    font-family: var(--font-sans-ui);
+    font-size: var(--type-caption-size);
+    line-height: var(--type-caption-line);
+    font-weight: var(--type-caption-weight);
+    letter-spacing: var(--type-caption-tracking);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .erp-type-helper-text {
+    font-family: var(--font-sans-ui);
+    font-size: var(--type-helper-text-size);
+    line-height: var(--type-helper-text-line);
+    font-weight: var(--type-helper-text-weight);
+    letter-spacing: var(--type-helper-text-tracking);
+    color: var(--text-muted);
+  }
+
+  .erp-type-financial-amount {
+    font-family: var(--font-sans-ui);
+    font-size: var(--type-financial-amount-size);
+    line-height: var(--type-financial-amount-line);
+    font-weight: var(--type-financial-amount-weight);
+    letter-spacing: var(--type-financial-amount-tracking);
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .erp-type-table-header {
+    font-family: var(--font-sans-ui);
+    font-size: var(--type-table-header-size);
+    line-height: var(--type-table-header-line);
+    font-weight: var(--type-table-header-weight);
+    letter-spacing: var(--type-table-header-tracking);
+    color: var(--text-secondary);
+  }
+
+  .erp-type-table-cell {
+    font-family: var(--font-sans-ui);
+    font-size: var(--type-table-cell-size);
+    line-height: var(--type-table-cell-line);
+    font-weight: var(--type-table-cell-weight);
+    letter-spacing: var(--type-table-cell-tracking);
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .erp-type-navigation-label {
+    font-family: var(--font-sans-ui);
+    font-size: var(--type-navigation-label-size);
+    line-height: var(--type-navigation-label-line);
+    font-weight: var(--type-navigation-label-weight);
+    letter-spacing: var(--type-navigation-label-tracking);
+    color: var(--text-secondary);
+  }
+
+  .erp-type-button-label {
+    font-family: var(--font-sans-ui);
+    font-size: var(--type-button-label-size);
+    line-height: var(--type-button-label-line);
+    font-weight: var(--type-button-label-weight);
+    letter-spacing: var(--type-button-label-tracking);
+    color: var(--text-primary);
+  }
+
+  :is([data-locale="MY"], [lang="my"]) .erp-type-display-hero,
+  .font-myanmar .erp-type-display-hero,
+  .erp-type-display-hero.font-myanmar {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-display-hero-my-line);
+  }
+
+  :is([data-locale="MY"], [lang="my"]) .erp-type-page-title,
+  .font-myanmar .erp-type-page-title,
+  .erp-type-page-title.font-myanmar {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-page-title-my-line);
+  }
+
+  :is([data-locale="MY"], [lang="my"]) .erp-type-section-title,
+  .font-myanmar .erp-type-section-title,
+  .erp-type-section-title.font-myanmar {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-section-title-my-line);
+  }
+
+  :is([data-locale="MY"], [lang="my"]) .erp-type-subsection-title,
+  .font-myanmar .erp-type-subsection-title,
+  .erp-type-subsection-title.font-myanmar {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-subsection-title-my-line);
+  }
+
+  :is([data-locale="MY"], [lang="my"]) .erp-type-body-large,
+  .font-myanmar .erp-type-body-large,
+  .erp-type-body-large.font-myanmar {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-body-large-my-line);
+  }
+
+  :is([data-locale="MY"], [lang="my"]) .erp-type-body,
+  .font-myanmar .erp-type-body,
+  .erp-type-body.font-myanmar {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-body-my-line);
+  }
+
+  :is([data-locale="MY"], [lang="my"]) .erp-type-body-strong,
+  .font-myanmar .erp-type-body-strong,
+  .erp-type-body-strong.font-myanmar {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-body-strong-my-line);
+  }
+
+  :is([data-locale="MY"], [lang="my"]) .erp-type-label,
+  .font-myanmar .erp-type-label,
+  .erp-type-label.font-myanmar {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-label-my-line);
+  }
+
+  :is([data-locale="MY"], [lang="my"]) .erp-type-caption,
+  .font-myanmar .erp-type-caption,
+  .erp-type-caption.font-myanmar {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-caption-my-line);
+  }
+
+  :is([data-locale="MY"], [lang="my"]) .erp-type-helper-text,
+  .font-myanmar .erp-type-helper-text,
+  .erp-type-helper-text.font-myanmar {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-helper-text-my-line);
+  }
+
+  :is([data-locale="MY"], [lang="my"]) .erp-type-financial-amount,
+  .font-myanmar .erp-type-financial-amount,
+  .erp-type-financial-amount.font-myanmar {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-financial-amount-my-line);
+  }
+
+  :is([data-locale="MY"], [lang="my"]) .erp-type-table-header,
+  .font-myanmar .erp-type-table-header,
+  .erp-type-table-header.font-myanmar {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-table-header-my-line);
+  }
+
+  :is([data-locale="MY"], [lang="my"]) .erp-type-table-cell,
+  .font-myanmar .erp-type-table-cell,
+  .erp-type-table-cell.font-myanmar {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-table-cell-my-line);
+  }
+
+  :is([data-locale="MY"], [lang="my"]) .erp-type-navigation-label,
+  .font-myanmar .erp-type-navigation-label,
+  .erp-type-navigation-label.font-myanmar {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-navigation-label-my-line);
+  }
+
+  :is([data-locale="MY"], [lang="my"]) .erp-type-button-label,
+  .font-myanmar .erp-type-button-label,
+  .erp-type-button-label.font-myanmar {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-button-label-my-line);
+  }
 }
 
 body {
@@ -167,8 +471,8 @@ body {
   .erp-mist-bar::before {
     background-color: var(--mist-chrome-bg);
     box-shadow: inset 0 1px 0 var(--mist-chrome-specular);
-    backdrop-filter: blur(var(--mist-blur-chrome)) saturate(1.15);
     -webkit-backdrop-filter: blur(var(--mist-blur-chrome)) saturate(1.15);
+    backdrop-filter: blur(var(--mist-blur-chrome)) saturate(1.15);
   }
 
   .erp-mist-floating {
@@ -177,8 +481,8 @@ body {
     box-shadow:
       inset 0 1px 0 var(--mist-floating-specular),
       var(--elevation-floating);
-    backdrop-filter: blur(var(--mist-blur-floating)) saturate(1.15);
     -webkit-backdrop-filter: blur(var(--mist-blur-floating)) saturate(1.15);
+    backdrop-filter: blur(var(--mist-blur-floating)) saturate(1.15);
   }
 
   .erp-mist-overlay,
@@ -188,9 +492,56 @@ body {
     box-shadow:
       inset 0 1px 0 var(--mist-overlay-specular),
       var(--elevation-overlay);
-    backdrop-filter: blur(var(--mist-blur-overlay)) saturate(1.15);
     -webkit-backdrop-filter: blur(var(--mist-blur-overlay)) saturate(1.15);
+    backdrop-filter: blur(var(--mist-blur-overlay)) saturate(1.15);
   }
+
+  dialog:modal:not(.nav-drawer-dialog)::backdrop {
+    -webkit-backdrop-filter: blur(var(--mist-blur-scrim));
+    backdrop-filter: blur(var(--mist-blur-scrim));
+  }
+}
+
+/* Enforce <= 2 active blur regions when modals, popovers, or toasts stack over floating chrome */
+html:has(dialog:modal[open]) .erp-mist-bar:not(dialog:modal *)::before,
+html:has(dialog:modal[open]) .erp-mist-floating:not(dialog:modal *),
+html:has(dialog:modal[open]) .erp-toast-card:not(dialog:modal *),
+html:has(dialog:modal[open]) [data-erp-popover][popover="auto"]:not(dialog:modal *),
+html:has(dialog:modal[open]) [data-testid="ds-live-mist-sample"]:not(dialog:modal *),
+html:has(dialog:modal[open]) [data-testid="ds-live-mist-sample"]:not(dialog:modal *)::before,
+html:has([data-erp-popover][popover="auto"]:popover-open) .erp-mist-floating,
+html:has([data-erp-popover][popover="auto"]:popover-open) .erp-toast-card,
+html:has([data-erp-popover][popover="auto"]:popover-open) [data-testid="ds-live-mist-sample"],
+html:has([data-erp-popover][popover="auto"]:popover-open)
+  [data-testid="ds-live-mist-sample"]::before,
+html:has(.erp-toast-card) .erp-mist-floating,
+html:has(.erp-toast-card) [data-testid="ds-live-mist-sample"],
+html:has(.erp-toast-card) [data-testid="ds-live-mist-sample"]::before,
+.erp-toast-card ~ .erp-toast-card {
+  background-color: var(--bg-surface-solid);
+  border-color: var(--border-default);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Suppress inner modal chrome blur & underlying ::backdrop blur when 2+ Top-Layer modals stack */
+html:has(dialog:modal[open] ~ dialog:modal[open]) dialog:modal .erp-mist-bar::before,
+html:has(dialog:modal[open] dialog:modal[open]) dialog:modal .erp-mist-bar::before,
+main:has(~ dialog:modal[open]) dialog:modal .erp-mist-bar::before,
+dialog:modal[open]:has(~ dialog:modal[open]) .erp-mist-overlay,
+dialog:modal[open]:has(dialog:modal[open]) .erp-mist-overlay,
+main:has(~ dialog:modal[open]) dialog:modal[open] .erp-mist-overlay {
+  background-color: var(--bg-surface-elevated);
+  border-color: var(--border-default);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+dialog:modal[open]:has(~ dialog:modal[open])::backdrop,
+dialog:modal[open]:has(dialog:modal[open])::backdrop,
+main:has(~ dialog:modal[open]) dialog:modal[open]::backdrop {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -201,8 +552,8 @@ body {
   .nav-drawer-panel.erp-mist-overlay {
     background-color: var(--bg-surface-solid);
     border-color: var(--border-default);
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   .erp-mist-canvas {
@@ -210,8 +561,8 @@ body {
   }
 
   dialog:modal:not(.nav-drawer-dialog)::backdrop {
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 
@@ -223,8 +574,8 @@ body {
 [data-mist-fallback="high-contrast"] .erp-mist-overlay {
   background-color: var(--bg-surface-solid);
   border-color: var(--border-default);
-  backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 [data-mist-fallback="reduced-transparency"] .erp-mist-canvas,
@@ -255,8 +606,8 @@ body {
   .nav-drawer-panel.erp-mist-overlay {
     background-color: var(--bg-surface-solid);
     border-color: var(--border-default);
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   .erp-mist-canvas {
@@ -264,8 +615,8 @@ body {
   }
 
   dialog:modal:not(.nav-drawer-dialog)::backdrop {
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   .erp-chip,
@@ -420,8 +771,17 @@ dialog:modal {
   width: 100%;
   border-collapse: collapse;
   text-align: start;
-  font-size: 0.78125rem;
-  line-height: 1.35;
+  font-family: var(--font-sans-ui);
+  font-size: var(--type-table-cell-size);
+  line-height: var(--type-table-cell-line);
+  font-weight: var(--type-table-cell-weight);
+  letter-spacing: var(--type-table-cell-tracking);
+  font-variant-numeric: tabular-nums;
+}
+
+:is([data-locale="MY"], [lang="my"]) .responsive-table {
+  font-family: var(--font-myanmar-ui);
+  line-height: var(--type-table-cell-my-line);
 }
 
 .responsive-table th,
@@ -435,10 +795,17 @@ dialog:modal {
   background-color: var(--table-header-bg);
   color: var(--text-secondary);
   border-bottom: 1px solid var(--border-subtle);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.015em;
+  font-family: var(--font-sans-ui);
+  font-size: var(--type-table-header-size);
+  line-height: var(--type-table-header-line);
+  font-weight: var(--type-table-header-weight);
+  letter-spacing: var(--type-table-header-tracking);
   white-space: nowrap;
+}
+
+:is([data-locale="MY"], [lang="my"]) .responsive-table th {
+  font-family: var(--font-myanmar-ui);
+  line-height: var(--type-table-header-my-line);
 }
 
 .responsive-table thead tr:first-child th:first-child {
@@ -510,6 +877,11 @@ dialog:modal {
   padding-block: 0.0625rem;
 }
 
+:is([data-locale="MY"], [lang="my"]) .erp-cell-clamp {
+  font-family: var(--font-myanmar-ui);
+  line-height: var(--line-height-myanmar);
+}
+
 @container erp-table (560px <= width < 1040px) {
   .responsive-table .erp-cell-clamp {
     max-inline-size: 10.5rem;
@@ -521,11 +893,14 @@ dialog:modal {
   .responsive-table th,
   .responsive-table td {
     padding: 0.3125rem 0.375rem;
-    font-size: 0.75rem;
+  }
+
+  .responsive-table td {
+    font-size: var(--type-table-cell-size);
   }
 
   .responsive-table th {
-    font-size: 0.6875rem;
+    font-size: var(--type-table-header-size);
   }
 }
 
@@ -541,13 +916,19 @@ dialog:modal {
 [data-density="COMPACT"] .responsive-table th,
 [data-density="COMPACT"] .responsive-table td {
   padding: 0.25rem 0.4375rem;
-  font-size: 0.75rem;
+}
+
+[data-density="COMPACT"] .responsive-table td {
+  font-size: var(--type-table-cell-size);
+}
+
+[data-density="COMPACT"] .responsive-table th {
+  font-size: var(--type-table-header-size);
 }
 
 [data-density="COMPACT"] .dashboard-compact-table th,
 [data-density="COMPACT"] .dashboard-compact-table td {
   padding: 0.21875rem 0.375rem;
-  font-size: 0.75rem;
 }
 
 @media (forced-colors: active) {
@@ -586,8 +967,13 @@ dialog:modal {
     border: 1px solid ButtonBorder;
     box-shadow: none;
     background-image: none;
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  dialog:modal:not(.nav-drawer-dialog)::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 
@@ -649,11 +1035,20 @@ dialog:modal {
   [data-table-mode="stack"] .responsive-table td::before,
   .responsive-table-stackable td::before {
     content: attr(data-label);
-    font-size: 0.6875rem;
-    font-weight: 600;
+    font-family: var(--font-sans-ui);
+    font-size: var(--type-table-header-size);
+    line-height: var(--type-table-header-line);
+    font-weight: var(--type-table-header-weight);
+    letter-spacing: var(--type-table-header-tracking);
     color: var(--text-muted);
     text-align: start;
     flex-shrink: 0;
+  }
+
+  :is([data-locale="MY"], [lang="my"]) [data-table-mode="stack"] .responsive-table td::before,
+  :is([data-locale="MY"], [lang="my"]) .responsive-table-stackable td::before {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-table-header-my-line);
   }
 
   [data-table-mode="stack"] .responsive-table td[data-stack-primary] {
@@ -674,6 +1069,98 @@ dialog:modal {
 
 @media (max-width: 639px) {
   .erp-table-sticky[data-table-mode="stack"] {
+    max-block-size: none;
+  }
+}
+
+/* Wide-table stacked card fallback below lg (1024px) — opt-in via stackBelow="lg" */
+@media (max-width: 1023px) {
+  [data-table-mode="stack"][data-stack-below="lg"] .responsive-table thead {
+    display: none;
+  }
+
+  [data-table-mode="stack"][data-stack-below="lg"] .responsive-table,
+  [data-table-mode="stack"][data-stack-below="lg"] .responsive-table tbody,
+  [data-table-mode="stack"][data-stack-below="lg"] .responsive-table tr,
+  [data-table-mode="stack"][data-stack-below="lg"] .responsive-table td {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+  }
+
+  [data-table-mode="stack"][data-stack-below="lg"] .responsive-table tr {
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 0.5rem 0.625rem;
+    margin-bottom: 0.5rem;
+    background-color: var(--bg-surface);
+  }
+
+  [data-table-mode="stack"][data-stack-below="lg"].erp-worklist-table .responsive-table tr {
+    margin-inline: 0.5rem;
+    width: calc(100% - 1rem);
+  }
+
+  [data-table-mode="stack"][data-stack-below="lg"].erp-worklist-table
+    .responsive-table
+    tbody
+    tr:first-child {
+    margin-top: 0.5rem;
+  }
+
+  [data-table-mode="stack"][data-stack-below="lg"] .responsive-table td {
+    border-bottom: 1px dashed var(--border-subtle);
+    padding: 0.25rem 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.5rem;
+    text-align: end;
+    white-space: normal;
+  }
+
+  [data-table-mode="stack"][data-stack-below="lg"] .responsive-table td:last-child {
+    border-bottom: 0;
+  }
+
+  [data-table-mode="stack"][data-stack-below="lg"] .responsive-table td::before {
+    content: attr(data-label);
+    font-family: var(--font-sans-ui);
+    font-size: var(--type-table-header-size);
+    line-height: var(--type-table-header-line);
+    font-weight: var(--type-table-header-weight);
+    letter-spacing: var(--type-table-header-tracking);
+    color: var(--text-muted);
+    text-align: start;
+    flex-shrink: 0;
+  }
+
+  :is([data-locale="MY"], [lang="my"])
+    [data-table-mode="stack"][data-stack-below="lg"]
+    .responsive-table
+    td::before {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-table-header-my-line);
+  }
+
+  [data-table-mode="stack"][data-stack-below="lg"] .responsive-table td[data-stack-primary] {
+    display: block;
+    text-align: start;
+    padding-bottom: 0.375rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  [data-table-mode="stack"][data-stack-below="lg"]
+    .responsive-table
+    td[data-stack-primary]::before {
+    display: none;
+  }
+
+  [data-table-mode="stack"][data-stack-below="lg"] .responsive-table tbody th {
+    position: static;
+  }
+
+  .erp-table-sticky[data-table-mode="stack"][data-stack-below="lg"] {
     max-block-size: none;
   }
 }
@@ -727,15 +1214,13 @@ dialog.drawer-dialog.drawer-dialog-wide:modal {
   width: min(100vw, 42rem);
 }
 
-/* Compact high-density controls inside SlideOverDrawers while preserving coarse-pointer touch targets */
+/* Compact high-density control geometry inside SlideOverDrawers while preserving coarse-pointer touch targets */
 dialog.drawer-dialog input:not([type="checkbox"]):not([type="radio"]),
 dialog.drawer-dialog select {
   min-block-size: max(1.875rem, var(--target-size));
   height: auto;
   padding-block: 0.25rem;
   padding-inline: 0.625rem;
-  font-size: 0.75rem;
-  line-height: 1.35;
 }
 
 dialog.drawer-dialog select {
@@ -744,24 +1229,15 @@ dialog.drawer-dialog select {
 
 dialog.drawer-dialog input[type="file"] {
   padding-block: 0.1875rem;
-  font-size: 0.6875rem;
 }
 
 dialog.drawer-dialog textarea {
-  font-size: 0.75rem;
-  line-height: 1.4;
   padding: 0.375rem 0.625rem;
-}
-
-dialog.drawer-dialog label {
-  font-size: 0.6875rem;
-  line-height: 1.25;
 }
 
 dialog.drawer-dialog .responsive-table th,
 dialog.drawer-dialog .responsive-table td {
   padding: 0.3125rem 0.5rem;
-  font-size: 0.75rem;
 }
 
 dialog.pos-cart-sheet-dialog:modal {
@@ -848,13 +1324,6 @@ dialog:modal:not(.nav-drawer-dialog)::backdrop {
   background-color: var(--mist-scrim-bg);
   overflow: hidden;
   overscroll-behavior: contain;
-}
-
-@supports (backdrop-filter: blur(1px)) {
-  dialog:modal:not(.nav-drawer-dialog)::backdrop {
-    backdrop-filter: blur(var(--mist-blur-scrim));
-    -webkit-backdrop-filter: blur(var(--mist-blur-scrim));
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1087,8 +1556,8 @@ dialog.nav-drawer-dialog::backdrop {
     background: #ffffff !important;
     background-image: none !important;
     box-shadow: none !important;
-    backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
 
   dialog:modal {
@@ -1145,131 +1614,153 @@ dialog.nav-drawer-dialog::backdrop {
   display: none;
 }
 
-/* Segmented controls & filter chips (Liquid Mist v3.1 Quiet Containers) */
-.erp-segmented {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.125rem;
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-radius: var(--radius-pill);
-  border: 0;
-  background-color: var(--bg-surface-muted);
-  padding: 0.1875rem;
-}
-
-.erp-segmented::-webkit-scrollbar {
-  display: none;
-}
-
-.erp-segmented > button {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.erp-segmented > [aria-pressed="true"] {
-  background-color: var(--bg-segment-selected);
-  color: var(--text-primary);
-  font-weight: 600;
-  box-shadow: 0 1px 2px 0 rgb(13 27 49 / 0.08);
-}
-
-.erp-segmented > [aria-pressed="false"] {
-  color: var(--text-secondary);
-}
-
-.erp-segmented > [aria-pressed="false"]:hover {
-  color: var(--text-primary);
-}
-
-.erp-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  border-radius: var(--radius-pill);
-  border: 1px solid transparent;
-  background-color: var(--bg-surface-muted);
-  color: var(--text-secondary);
-  padding: 0.125rem 0.5625rem;
-  min-block-size: var(--chip-target-size);
-  min-inline-size: 0;
-  font-size: 0.71875rem;
-  line-height: 1.25;
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    color var(--motion-fast) ease,
-    background-color var(--motion-fast) ease,
-    border-color var(--motion-fast) ease;
-}
-
-.erp-chip:hover {
-  background-color: color-mix(in oklab, var(--bg-surface-muted) 70%, var(--border-subtle));
-  color: var(--text-primary);
-}
-
-.erp-chip[aria-pressed="true"],
-.erp-chip[aria-pressed="true"]:hover {
-  border-color: transparent;
-  background-color: var(--text-primary);
-  color: var(--bg-surface);
-  font-weight: 600;
-}
-
-/* Single-row horizontal capsule tablist */
-.erp-tablist {
-  display: flex;
-  flex-wrap: nowrap;
-  max-width: 100%;
-  min-width: 0;
-  overflow-x: auto;
-  gap: 0.25rem;
-  padding-block-end: 0;
-  scrollbar-width: thin;
-}
-
-.erp-tab {
-  position: relative;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.25rem 0.625rem;
-  min-block-size: max(1.75rem, var(--target-size));
-  white-space: nowrap;
-  font-size: 0.75rem;
-  line-height: 1.3;
-  font-weight: 500;
-  color: var(--text-secondary);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-  transition:
-    color var(--motion-fast) ease,
-    background-color var(--motion-fast) ease,
-    border-color var(--motion-fast) ease;
-}
-
-@media (min-width: 640px) {
-  .erp-tab {
-    gap: 0.3rem;
-    padding: 0.25rem 0.75rem;
-    font-size: 0.78125rem;
+/* Segmented controls, filter chips & capsule tablists (Liquid Mist v3.3 @layer components so utilities win) */
+@layer components {
+  .erp-segmented {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-radius: var(--radius-pill);
+    border: 0;
+    background-color: var(--bg-surface-muted);
+    padding: 0.1875rem;
   }
-}
 
-.erp-tab:hover {
-  color: var(--text-primary);
-  background-color: var(--bg-surface-muted);
-}
+  .erp-segmented::-webkit-scrollbar {
+    display: none;
+  }
 
-.erp-tab[aria-selected="true"] {
-  background-color: var(--bg-surface-muted);
-  border-color: transparent;
-  color: var(--text-primary);
-  font-weight: 600;
+  .erp-segmented > button {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .erp-segmented > [aria-pressed="true"] {
+    background-color: var(--bg-segment-selected);
+    color: var(--text-primary);
+    font-weight: 600;
+    box-shadow: 0 1px 2px 0 rgb(13 27 49 / 0.08);
+  }
+
+  .erp-segmented > [aria-pressed="false"] {
+    color: var(--text-secondary);
+  }
+
+  .erp-segmented > [aria-pressed="false"]:hover {
+    color: var(--text-primary);
+  }
+
+  .erp-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid transparent;
+    background-color: var(--bg-surface-muted);
+    color: var(--text-secondary);
+    padding: 0.125rem 0.5625rem;
+    min-block-size: var(--chip-target-size);
+    min-inline-size: 0;
+    font-family: var(--font-sans-ui);
+    font-size: var(--type-label-size);
+    line-height: var(--type-label-line);
+    font-weight: 500;
+    letter-spacing: var(--type-label-tracking);
+    cursor: pointer;
+    transition:
+      color var(--motion-fast) ease,
+      background-color var(--motion-fast) ease,
+      border-color var(--motion-fast) ease;
+  }
+
+  :is([data-locale="MY"], [lang="my"]) .erp-chip {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-label-my-line);
+  }
+
+  .erp-chip:hover {
+    background-color: color-mix(in oklab, var(--bg-surface-muted) 70%, var(--border-subtle));
+    color: var(--text-primary);
+  }
+
+  .erp-chip[aria-pressed="true"],
+  .erp-chip[aria-pressed="true"]:hover {
+    border-color: transparent;
+    background-color: var(--text-primary);
+    color: var(--bg-surface);
+    font-weight: var(--type-label-weight);
+  }
+
+  /* Single-row horizontal capsule tablist (placed in @layer components so utility overrides like flex-wrap win) */
+  .erp-tablist {
+    display: flex;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    gap: 0.25rem;
+    padding-block-end: 0;
+    scrollbar-width: thin;
+  }
+
+  .erp-tablist--wrap {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .erp-tab {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0.625rem;
+    min-block-size: max(1.75rem, var(--target-size));
+    white-space: nowrap;
+    font-family: var(--font-sans-ui);
+    font-size: var(--type-label-size);
+    line-height: var(--type-label-line);
+    font-weight: var(--type-navigation-label-weight);
+    letter-spacing: var(--type-navigation-label-tracking);
+    color: var(--text-secondary);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+    transition:
+      color var(--motion-fast) ease,
+      background-color var(--motion-fast) ease,
+      border-color var(--motion-fast) ease;
+  }
+
+  @media (min-width: 640px) {
+    .erp-tab {
+      gap: 0.3rem;
+      padding: 0.25rem 0.75rem;
+      font-size: var(--type-navigation-label-size);
+      line-height: var(--type-navigation-label-line);
+    }
+  }
+
+  :is([data-locale="MY"], [lang="my"]) .erp-tab {
+    font-family: var(--font-myanmar-ui);
+    line-height: var(--type-navigation-label-my-line);
+  }
+
+  .erp-tab:hover {
+    color: var(--text-primary);
+    background-color: var(--bg-surface-muted);
+  }
+
+  .erp-tab[aria-selected="true"] {
+    background-color: var(--bg-surface-muted);
+    border-color: transparent;
+    color: var(--text-primary);
+    font-weight: 600;
+  }
 }
 
 /* Native brand-consistent rounded checkboxes & circular radios */
@@ -1333,7 +1824,7 @@ html.dark .erp-radio:checked,
 }
 
 .erp-metric-value {
-  font-family: var(--font-sans), var(--font-myanmar-ui);
+  font-family: var(--font-sans-ui);
   white-space: normal;
   overflow-wrap: anywhere;
   text-wrap: balance;
@@ -1341,6 +1832,12 @@ html.dark .erp-radio:checked,
   line-height: 1.25;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+:is([data-locale="MY"], [lang="my"]) .erp-metric-value,
+.erp-metric-value.font-myanmar {
+  font-family: var(--font-myanmar-ui);
+  line-height: var(--type-section-title-my-line);
 }
 
 .erp-cq-host {
@@ -1431,12 +1928,20 @@ html.dark .erp-radio:checked,
   justify-content: space-between;
   gap: 0.5rem;
   padding: 0.5rem 0.75rem;
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-family: var(--font-sans-ui);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  font-weight: var(--type-label-weight);
+  letter-spacing: var(--type-label-tracking);
   color: var(--text-secondary);
   cursor: pointer;
   user-select: none;
   border-radius: var(--radius-control-web);
+}
+
+:is([data-locale="MY"], [lang="my"]) .erp-disclosure > summary {
+  font-family: var(--font-myanmar-ui);
+  line-height: var(--type-label-my-line);
 }
 
 .erp-disclosure > summary::-webkit-details-marker {

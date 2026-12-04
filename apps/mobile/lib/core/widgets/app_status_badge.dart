@@ -88,10 +88,13 @@ class AppStatusBadge extends StatelessWidget {
     tone: AppStatusTone.warning,
   );
 
+  static final RegExp _myanmarScriptPattern = RegExp(r'[\u1000-\u109F\uAA60-\uAA7F\uA9E0-\uA9FF]');
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final resolvedLabel = labelBuilder != null ? labelBuilder!(context.l10n) : label;
+    final hasMyanmar = context.isMyanmarLocale || _myanmarScriptPattern.hasMatch(resolvedLabel);
     final (Color bg, Color fg, Color border) = switch (tone) {
       AppStatusTone.neutral => (colors.surfaceSubtle, colors.textSecondary, colors.neutralBorder),
       AppStatusTone.info => (colors.accentSoft, colors.accent, colors.accentSoftBorder),
@@ -115,7 +118,10 @@ class AppStatusBadge extends StatelessWidget {
           Flexible(
             child: Text(
               resolvedLabel,
-              style: AppTypography.label(fg, myanmar: context.isMyanmarLocale),
+              style: AppTypography.withMyanmarSafety(
+                AppTypography.label(fg, myanmar: hasMyanmar),
+                forceLineHeight: hasMyanmar,
+              ),
               softWrap: true,
             ),
           ),
