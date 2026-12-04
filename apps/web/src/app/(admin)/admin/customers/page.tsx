@@ -867,155 +867,6 @@ export default function CustomersPage() {
         </form>
       </SlideOverDrawer>
 
-      {/* Mobile Portal Access Modal */}
-      <ModalDialog
-        open={Boolean(portalTarget)}
-        onClose={() => setPortalTarget(null)}
-        title={
-          portalTarget
-            ? t("customers.portalModalTitleWithCode", { code: portalTarget.code })
-            : t("customers.portalModalTitle")
-        }
-        description={t("customers.portalModalDesc")}
-      >
-        {portalTarget ? (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              savePortalMutation.mutate();
-            }}
-            className="space-y-3"
-          >
-            {feedbackError ? (
-              <Alert variant="destructive">
-                <AlertTitle>{t("customers.portalErrorTitle")}</AlertTitle>
-                <AlertDescription>{feedbackError}</AlertDescription>
-              </Alert>
-            ) : null}
-            <div className="space-y-1.5">
-              <Label htmlFor="portal-phone">{t("customers.portalPhoneLabel")}</Label>
-              <Input
-                id="portal-phone"
-                autoFocus
-                placeholder={t("customers.portalPhonePlaceholder")}
-                value={portalPhone}
-                onChange={(event) => setPortalPhone(event.target.value)}
-                required
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="portal-passcode">
-                {portalTarget.portalAccount
-                  ? t("customers.portalPasscodeEditLabel")
-                  : t("customers.portalPasscodeNewLabel")}
-              </Label>
-              <Input
-                id="portal-passcode"
-                type="password"
-                inputMode="numeric"
-                placeholder={t("customers.portalPasscodePlaceholder")}
-                value={portalPasscode}
-                onChange={(event) => setPortalPasscode(event.target.value)}
-                required={!portalTarget.portalAccount}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="portal-email">{t("customers.portalEmailLabel")}</Label>
-              <Input
-                id="portal-email"
-                type="email"
-                value={portalEmail}
-                onChange={(event) => setPortalEmail(event.target.value)}
-              />
-            </div>
-
-            {portalTarget.portalAccount ? (
-              <label className="erp-type-body flex cursor-pointer items-center gap-2 text-[var(--text-secondary)]">
-                <Checkbox
-                  checked={portalActive}
-                  onChange={(event) => setPortalActive(event.target.checked)}
-                />
-                <span>{t("customers.portalActiveLabel")}</span>
-              </label>
-            ) : null}
-
-            <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="ghost" onClick={() => setPortalTarget(null)}>
-                {t("common.cancel")}
-              </Button>
-              <Button type="submit" disabled={savePortalMutation.isPending}>
-                {savePortalMutation.isPending
-                  ? t("actions.saving")
-                  : t("customers.savePortalButton")}
-              </Button>
-            </div>
-          </form>
-        ) : null}
-      </ModalDialog>
-
-      {/* Store Credits Inspection Modal */}
-      <ModalDialog
-        open={Boolean(creditCustomerId)}
-        onClose={() => setCreditCustomerId(null)}
-        title={t("customers.creditsModalTitle")}
-        description={t("customers.creditsModalDesc")}
-      >
-        {creditsQuery.isLoading ? (
-          <p className="erp-type-body text-[var(--text-secondary)]">
-            {t("customers.loadingCredits")}
-          </p>
-        ) : creditsQuery.isError ? (
-          <p className="erp-type-body text-[var(--status-danger-fg)]">
-            {creditsQuery.error.message}
-          </p>
-        ) : (creditsQuery.data?.length ?? 0) === 0 ? (
-          <EmptyState title={t("customers.noActiveCredits")} />
-        ) : (
-          <div className="space-y-2.5">
-            {creditsQuery.data!.map((credit) => (
-              <div
-                key={credit.id}
-                className="erp-surface-subtle erp-type-table-cell flex items-center justify-between rounded-[var(--radius-md)] px-3 py-2"
-              >
-                <div>
-                  <p className="font-medium text-[var(--text-primary)]">
-                    {localizeStatus(credit.sourceType)}
-                  </p>
-                  <p className="erp-type-caption">
-                    {t("customers.creditIssuedDate", {
-                      date: formatDisplayDate(credit.createdAt, locale),
-                    })}
-                  </p>
-                </div>
-                <div className="text-end font-sans tabular-nums">
-                  <p className="font-semibold text-[var(--text-primary)]">
-                    {t("customers.creditRemaining", {
-                      amount: formatMoneyDisplay(credit.remainingAmount, currencyScale, currency),
-                    })}
-                  </p>
-                  <p className="erp-type-caption">
-                    {t("customers.creditOriginal", {
-                      amount: formatMoneyDisplay(credit.originalAmount, currencyScale, currency),
-                    })}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-        <div className="flex justify-end pt-3">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setCreditCustomerId(null)}
-          >
-            {t("common.close")}
-          </Button>
-        </div>
-      </ModalDialog>
       <CustomerStatementDrawer
         customerId={statementCustomer?.id ?? null}
         customerLabel={statementCustomer?.label}
@@ -1024,7 +875,7 @@ export default function CustomersPage() {
         currencyScale={currencyScale}
       />
 
-      {/* Customer Detail & Edit Drawer */}
+      {/* Customer Detail & Edit Drawer (placed before child modals for logical DOM & top-layer stacking order) */}
       <SlideOverDrawer
         open={Boolean(inspectedCustomer)}
         onClose={() => setSelectedCustomerId(null)}
@@ -1136,6 +987,7 @@ export default function CustomersPage() {
                     type="button"
                     size="sm"
                     variant="outline"
+                    data-testid="customer-detail-portal-button"
                     onClick={() => openPortalDialog(inspectedCustomer)}
                   >
                     {inspectedCustomer.portalAccount
@@ -1162,6 +1014,7 @@ export default function CustomersPage() {
                   type="button"
                   size="sm"
                   variant="outline"
+                  data-testid="customer-detail-credits-button"
                   onClick={() => setCreditCustomerId(inspectedCustomer.id)}
                 >
                   {t("customers.creditsAction")}
@@ -1262,6 +1115,158 @@ export default function CustomersPage() {
           </div>
         ) : null}
       </SlideOverDrawer>
+
+      {/* Mobile Portal Access Modal */}
+      <ModalDialog
+        open={Boolean(portalTarget)}
+        onClose={() => setPortalTarget(null)}
+        testId="customer-portal-modal"
+        title={
+          portalTarget
+            ? t("customers.portalModalTitleWithCode", { code: portalTarget.code })
+            : t("customers.portalModalTitle")
+        }
+        description={t("customers.portalModalDesc")}
+      >
+        {portalTarget ? (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              savePortalMutation.mutate();
+            }}
+            className="space-y-3"
+          >
+            {feedbackError ? (
+              <Alert variant="destructive">
+                <AlertTitle>{t("customers.portalErrorTitle")}</AlertTitle>
+                <AlertDescription>{feedbackError}</AlertDescription>
+              </Alert>
+            ) : null}
+            <div className="space-y-1.5">
+              <Label htmlFor="portal-phone">{t("customers.portalPhoneLabel")}</Label>
+              <Input
+                id="portal-phone"
+                autoFocus
+                placeholder={t("customers.portalPhonePlaceholder")}
+                value={portalPhone}
+                onChange={(event) => setPortalPhone(event.target.value)}
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="portal-passcode">
+                {portalTarget.portalAccount
+                  ? t("customers.portalPasscodeEditLabel")
+                  : t("customers.portalPasscodeNewLabel")}
+              </Label>
+              <Input
+                id="portal-passcode"
+                type="password"
+                inputMode="numeric"
+                placeholder={t("customers.portalPasscodePlaceholder")}
+                value={portalPasscode}
+                onChange={(event) => setPortalPasscode(event.target.value)}
+                required={!portalTarget.portalAccount}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="portal-email">{t("customers.portalEmailLabel")}</Label>
+              <Input
+                id="portal-email"
+                type="email"
+                value={portalEmail}
+                onChange={(event) => setPortalEmail(event.target.value)}
+              />
+            </div>
+
+            {portalTarget.portalAccount ? (
+              <label className="erp-type-body flex cursor-pointer items-center gap-2 text-[var(--text-secondary)]">
+                <Checkbox
+                  checked={portalActive}
+                  onChange={(event) => setPortalActive(event.target.checked)}
+                />
+                <span>{t("customers.portalActiveLabel")}</span>
+              </label>
+            ) : null}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="ghost" onClick={() => setPortalTarget(null)}>
+                {t("common.cancel")}
+              </Button>
+              <Button type="submit" disabled={savePortalMutation.isPending}>
+                {savePortalMutation.isPending
+                  ? t("actions.saving")
+                  : t("customers.savePortalButton")}
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </ModalDialog>
+
+      {/* Store Credits Inspection Modal */}
+      <ModalDialog
+        open={Boolean(creditCustomerId)}
+        onClose={() => setCreditCustomerId(null)}
+        testId="customer-credits-modal"
+        title={t("customers.creditsModalTitle")}
+        description={t("customers.creditsModalDesc")}
+      >
+        {creditsQuery.isLoading ? (
+          <p className="erp-type-body text-[var(--text-secondary)]">
+            {t("customers.loadingCredits")}
+          </p>
+        ) : creditsQuery.isError ? (
+          <p className="erp-type-body text-[var(--status-danger-fg)]">
+            {creditsQuery.error.message}
+          </p>
+        ) : (creditsQuery.data?.length ?? 0) === 0 ? (
+          <EmptyState title={t("customers.noActiveCredits")} />
+        ) : (
+          <div className="space-y-2.5">
+            {creditsQuery.data!.map((credit) => (
+              <div
+                key={credit.id}
+                className="erp-surface-subtle erp-type-table-cell flex items-center justify-between rounded-[var(--radius-md)] px-3 py-2"
+              >
+                <div>
+                  <p className="font-medium text-[var(--text-primary)]">
+                    {localizeStatus(credit.sourceType)}
+                  </p>
+                  <p className="erp-type-caption">
+                    {t("customers.creditIssuedDate", {
+                      date: formatDisplayDate(credit.createdAt, locale),
+                    })}
+                  </p>
+                </div>
+                <div className="text-end font-sans tabular-nums">
+                  <p className="font-semibold text-[var(--text-primary)]">
+                    {t("customers.creditRemaining", {
+                      amount: formatMoneyDisplay(credit.remainingAmount, currencyScale, currency),
+                    })}
+                  </p>
+                  <p className="erp-type-caption">
+                    {t("customers.creditOriginal", {
+                      amount: formatMoneyDisplay(credit.originalAmount, currencyScale, currency),
+                    })}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="flex justify-end pt-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setCreditCustomerId(null)}
+          >
+            {t("common.close")}
+          </Button>
+        </div>
+      </ModalDialog>
     </div>
   );
 }

@@ -439,7 +439,7 @@ export function SessionDetailDrawer({
                           </span>
                         </div>
                         {mov.reason ? (
-                          <p className="erp-type-helper-text mt-0.5 truncate text-[var(--text-secondary)]">
+                          <p className="erp-type-helper-text mt-0.5 break-words text-[var(--text-secondary)]">
                             {mov.reason}
                           </p>
                         ) : null}

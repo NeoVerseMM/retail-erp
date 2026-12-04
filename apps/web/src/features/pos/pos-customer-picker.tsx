@@ -114,9 +114,9 @@ export function PosCustomerPicker({
         title={triggerTooltip}
         data-testid="pos-customer-picker-trigger"
         onClick={() => setOpen(true)}
-        className="erp-type-table-cell flex h-7 min-h-[max(1.75rem,var(--target-size))] w-full min-w-0 items-center justify-between gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2.5 py-0.5 text-left text-[var(--text-primary)] transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-60"
+        className="erp-type-table-cell flex min-h-[max(1.75rem,var(--target-size))] w-full min-w-0 items-center justify-between gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2.5 py-0.5 text-left text-[var(--text-primary)] transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-60"
       >
-        <span className="flex min-w-0 items-center gap-1.5 truncate">
+        <span className="flex min-w-0 items-center gap-1.5">
           <UserRound className="size-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
           <span className="truncate font-medium">{compactTriggerLabel}</span>
           {hasOpenAr ? (

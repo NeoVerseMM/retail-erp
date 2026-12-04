@@ -38,6 +38,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
     dialogRef,
     headingId,
     handleDialogClose,
+    handleKeyDown,
     handlePointerDown,
     handlePointerUp,
     closedByProps,
@@ -164,6 +165,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       ref={dialogRef}
       aria-labelledby={headingId}
       onClose={handleDialogClose}
+      onKeyDown={handleKeyDown}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       data-testid="command-palette-dialog"

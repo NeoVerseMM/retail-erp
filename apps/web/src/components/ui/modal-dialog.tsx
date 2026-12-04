@@ -28,6 +28,7 @@ export function ModalDialog({
     dialogRef,
     headingId,
     handleDialogClose,
+    handleKeyDown,
     handlePointerDown,
     handlePointerUp,
     closedByProps,
@@ -42,6 +43,7 @@ export function ModalDialog({
       ref={dialogRef}
       aria-labelledby={headingId}
       onClose={handleDialogClose}
+      onKeyDown={handleKeyDown}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       className={`erp-modal ${maxWidthClassName}`.trim()}

@@ -37,6 +37,7 @@ export function SlideOverDrawer({
     dialogRef,
     headingId,
     handleDialogClose,
+    handleKeyDown,
     handlePointerDown,
     handlePointerUp,
     requestClose,
@@ -68,6 +69,7 @@ export function SlideOverDrawer({
       ref={dialogRef}
       aria-labelledby={headingId}
       onClose={handleDialogClose}
+      onKeyDown={handleKeyDown}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       className={widthClass}
@@ -79,12 +81,15 @@ export function SlideOverDrawer({
           <div className="min-w-0">
             <h2
               id={headingId}
-              className="erp-type-subsection-title py-1 truncate text-[var(--text-primary)]"
+              className="erp-type-subsection-title py-1 break-words text-[var(--text-primary)]"
             >
               {title}
             </h2>
             {description ? (
-              <p className="erp-type-caption mt-0.5 truncate text-[var(--text-secondary)]">
+              <p
+                data-slot="drawer-description"
+                className="erp-type-caption mt-0.5 break-words text-[var(--text-secondary)]"
+              >
                 {description}
               </p>
             ) : null}

@@ -91,12 +91,69 @@ html[data-locale="MY"],
   line-height: var(--line-height-myanmar);
 }
 
-:is([data-locale="MY"], [lang="my"]) :is(h1, h2, h3) {
-  line-height: 1.45;
+@layer base {
+  :is([data-locale="MY"], [lang="my"]) :is(h1, h2, h3) {
+    line-height: 1.45;
+  }
 }
 
-:is([data-locale="MY"], [lang="my"]) :is(h1, h2, h3):is(.truncate, [class*="truncate"]) {
+/*
+ * Prevent vertical diacritic clipping on single-line truncated Myanmar text
+ * (both in MY locale and mixed EN/MY `.font-myanmar` spans) without inflating
+ * English typography or global font sizes/line-heights.
+ */
+:is([data-locale="MY"], [lang="my"])
+  :is(.truncate, [class*="truncate"]):not(input, select, textarea),
+.font-myanmar:is(.truncate, [class*="truncate"]):not(input, select, textarea),
+.font-myanmar :is(.truncate, [class*="truncate"]):not(input, select, textarea) {
+  overflow-x: clip;
+  overflow-y: visible;
+  padding-block: 0.1875rem;
+}
+
+:is([data-locale="MY"], [lang="my"])
+  :is(
+    h1,
+    h2,
+    h3,
+    .erp-type-display-hero,
+    .erp-type-page-title,
+    .erp-type-section-title,
+    .erp-type-subsection-title,
+    .erp-type-body-large,
+    .erp-type-body,
+    .erp-type-body-strong
+  ):is(.truncate, [class*="truncate"]),
+.font-myanmar
+  :is(
+    h1,
+    h2,
+    h3,
+    .erp-type-display-hero,
+    .erp-type-page-title,
+    .erp-type-section-title,
+    .erp-type-subsection-title,
+    .erp-type-body-large,
+    .erp-type-body,
+    .erp-type-body-strong
+  ):is(.truncate, [class*="truncate"]),
+:is(
+    h1,
+    h2,
+    h3,
+    .erp-type-display-hero,
+    .erp-type-page-title,
+    .erp-type-section-title,
+    .erp-type-subsection-title,
+    .erp-type-body-large,
+    .erp-type-body,
+    .erp-type-body-strong
+  ).font-myanmar:is(.truncate, [class*="truncate"]) {
   padding-block: 0.25rem;
+}
+
+:is([data-locale="MY"], [lang="my"]) dialog.drawer-dialog header p.erp-type-caption {
+  padding-block: 0.125rem;
 }
 
 /* Liquid Mist v3.3 Semantic Typography Roles (1:1 mapped to @retail-erp/design-tokens) */
@@ -467,7 +524,7 @@ body {
     );
 }
 
-@supports (backdrop-filter: blur(1px)) {
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .erp-mist-bar::before {
     background-color: var(--mist-chrome-bg);
     box-shadow: inset 0 1px 0 var(--mist-chrome-specular);
@@ -525,21 +582,24 @@ html:has(.erp-toast-card) [data-testid="ds-live-mist-sample"]::before,
 }
 
 /* Suppress inner modal chrome blur & underlying ::backdrop blur when 2+ Top-Layer modals stack */
+html:has(dialog:modal[open][data-modal-underlay="true"]) dialog:modal .erp-mist-bar::before,
 html:has(dialog:modal[open] ~ dialog:modal[open]) dialog:modal .erp-mist-bar::before,
 html:has(dialog:modal[open] dialog:modal[open]) dialog:modal .erp-mist-bar::before,
 main:has(~ dialog:modal[open]) dialog:modal .erp-mist-bar::before,
-dialog:modal[open]:has(~ dialog:modal[open]) .erp-mist-overlay,
-dialog:modal[open]:has(dialog:modal[open]) .erp-mist-overlay,
-main:has(~ dialog:modal[open]) dialog:modal[open] .erp-mist-overlay {
+dialog:modal[open][data-modal-underlay="true"] .erp-mist-overlay,
+dialog:modal[open]:not([data-modal-top="true"]):has(~ dialog:modal[open]) .erp-mist-overlay,
+dialog:modal[open]:not([data-modal-top="true"]):has(dialog:modal[open]) .erp-mist-overlay,
+main:has(~ dialog:modal[open]) dialog:modal[open]:not([data-modal-top="true"]) .erp-mist-overlay {
   background-color: var(--bg-surface-elevated);
   border-color: var(--border-default);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 
-dialog:modal[open]:has(~ dialog:modal[open])::backdrop,
-dialog:modal[open]:has(dialog:modal[open])::backdrop,
-main:has(~ dialog:modal[open]) dialog:modal[open]::backdrop {
+dialog:modal[open][data-modal-underlay="true"]::backdrop,
+dialog:modal[open]:not([data-modal-top="true"]):has(~ dialog:modal[open])::backdrop,
+dialog:modal[open]:not([data-modal-top="true"]):has(dialog:modal[open])::backdrop,
+main:has(~ dialog:modal[open]) dialog:modal[open]:not([data-modal-top="true"])::backdrop {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -750,6 +810,12 @@ html.dark .erp-select:not(.erp-select-native),
   font-variant-numeric: tabular-nums;
 }
 
+/* Lock background scroll while any top-layer modal/drawer is open, including across stacked transitions */
+html:has(dialog:modal[open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 /* Contain scroll chaining inside open top-layer modal dialogs */
 dialog:modal {
   overscroll-behavior: contain;
@@ -880,6 +946,9 @@ dialog:modal {
 :is([data-locale="MY"], [lang="my"]) .erp-cell-clamp {
   font-family: var(--font-myanmar-ui);
   line-height: var(--line-height-myanmar);
+  overflow-x: clip;
+  overflow-y: visible;
+  padding-block: 0.125rem;
 }
 
 @container erp-table (560px <= width < 1040px) {
@@ -995,6 +1064,7 @@ dialog:modal {
     display: block;
     width: 100%;
     min-width: 0 !important;
+    max-width: none !important;
   }
 
   [data-table-mode="stack"] .responsive-table tr,
@@ -1065,6 +1135,11 @@ dialog:modal {
   [data-table-mode="stack"] .responsive-table tbody th {
     position: static;
   }
+
+  [data-table-mode="stack"] .responsive-table .erp-cell-clamp,
+  .responsive-table-stackable .erp-cell-clamp {
+    max-inline-size: none;
+  }
 }
 
 @media (max-width: 639px) {
@@ -1086,6 +1161,7 @@ dialog:modal {
     display: block;
     width: 100%;
     min-width: 0 !important;
+    max-width: none !important;
   }
 
   [data-table-mode="stack"][data-stack-below="lg"] .responsive-table tr {
@@ -1160,6 +1236,10 @@ dialog:modal {
     position: static;
   }
 
+  [data-table-mode="stack"][data-stack-below="lg"] .responsive-table .erp-cell-clamp {
+    max-inline-size: none;
+  }
+
   .erp-table-sticky[data-table-mode="stack"][data-stack-below="lg"] {
     max-block-size: none;
   }
@@ -1212,6 +1292,11 @@ dialog.drawer-dialog:modal {
 
 dialog.drawer-dialog.drawer-dialog-wide:modal {
   width: min(100vw, 42rem);
+}
+
+dialog.drawer-dialog:modal[open][data-modal-underlay="true"],
+dialog:modal[open][data-modal-underlay="true"] {
+  overflow: hidden;
 }
 
 /* Compact high-density control geometry inside SlideOverDrawers while preserving coarse-pointer touch targets */

@@ -30,6 +30,7 @@ export function PosCartSheet({
     dialogRef,
     headingId,
     handleDialogClose,
+    handleKeyDown,
     handlePointerDown,
     handlePointerUp,
     requestClose,
@@ -45,6 +46,7 @@ export function PosCartSheet({
       ref={dialogRef}
       aria-labelledby={headingId}
       onClose={handleDialogClose}
+      onKeyDown={handleKeyDown}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       className="pos-cart-sheet-dialog"
