@@ -1,0 +1,223 @@
+import {
+  type APIRequestContext,
+  type BrowserContext,
+  expect,
+  type Page,
+  test,
+} from "@playwright/test";
+import {
+  ensureReadonlyLightEnPreferences,
+  loginAsAdminUi,
+  measureHorizontalOverflow,
+  navigateAdminRoute,
+  switchAdminPreferencesUi,
+  V33_ACCOUNTS,
+} from "./v33/helpers";
+
+test.describe.configure({ mode: "default" });
+
+test.describe("Liquid Mist v3.3 — Neutral-First, Indigo-Led Color Usage Optimization", () => {
+  let context: BrowserContext;
+  let page: Page;
+  let apiRequest: APIRequestContext;
+
+  test.beforeAll(async ({ browser, playwright }) => {
+    apiRequest = await playwright.request.newContext();
+    context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    page = await context.newPage();
+    await loginAsAdminUi(page, V33_ACCOUNTS.readonlyManager);
+    await ensureReadonlyLightEnPreferences(page, apiRequest, V33_ACCOUNTS.readonlyManager);
+  });
+
+  test.afterAll(async () => {
+    await ensureReadonlyLightEnPreferences(page, apiRequest, V33_ACCOUNTS.readonlyManager).catch(
+      () => {},
+    );
+    await context?.close();
+    await apiRequest?.dispose();
+  });
+
+  test("verifies True Dark POS category chips, product selection, payment selection, and preserved stock alerts", async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await switchAdminPreferencesUi(page, { themeMode: "DARK", locale: "EN" });
+    await navigateAdminRoute(page, "/admin/pos");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "DARK");
+
+    // 1. Selected category chip in True Dark uses restrained dark-indigo (#161d31) + Periwinkle (#8ab4ff), NOT bright white
+    const activeCatChipColors = await page.evaluate(() => {
+      const chip = document.querySelector<HTMLElement>('.erp-chip[aria-pressed="true"]');
+      if (!chip) return null;
+      const cs = getComputedStyle(chip);
+      return { bg: cs.backgroundColor, color: cs.color, border: cs.borderColor };
+    });
+    expect(activeCatChipColors).toEqual({
+      bg: "rgb(22, 29, 49)",
+      color: "rgb(138, 180, 255)",
+      border: "rgb(45, 61, 102)",
+    });
+
+    // 2. Unselected product tile uses neutral border (#303036), NOT bright blue
+    const firstTile = page.locator('button[data-sku]:not([aria-disabled="true"])').first();
+    await expect(firstTile).toBeVisible();
+    const unselectedBorder = await firstTile.evaluate((el) => getComputedStyle(el).borderColor);
+    expect(unselectedBorder).toBe("rgb(48, 48, 54)");
+
+    // 3. Selecting a product applies restrained indigo border (#2d3d66) + compact Royal Indigo x1 pill (no double shadow ring)
+    await firstTile.click();
+    await page.waitForTimeout(300);
+    const selectedStyles = await firstTile.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { border: cs.borderColor, shadow: cs.boxShadow };
+    });
+    expect(selectedStyles.border).toBe("rgb(45, 61, 102)");
+    expect(selectedStyles.shadow).toBe("none");
+    await expect(firstTile.locator('[data-testid^="pos-incart-pill-"]')).toBeVisible();
+
+    // 4. Advance to Payment step and verify selected payment method chip uses restrained dark-indigo (NOT bright white)
+    const checkoutBtn = page.getByRole("button", { name: /Continue to Checkout/i });
+    await expect(checkoutBtn).toBeEnabled();
+    await checkoutBtn.click();
+    await page.waitForTimeout(250);
+
+    const paymentChipColors = await page.evaluate(() => {
+      const chips = Array.from(
+        document.querySelectorAll<HTMLElement>('.erp-chip[aria-pressed="true"]'),
+      );
+      const last = chips[chips.length - 1];
+      if (!last) return null;
+      const cs = getComputedStyle(last);
+      return { text: last.textContent?.trim(), bg: cs.backgroundColor, color: cs.color };
+    });
+    expect(paymentChipColors?.bg).toBe("rgb(22, 29, 49)");
+    expect(paymentChipColors?.color).toBe("rgb(138, 180, 255)");
+  });
+
+  test("verifies Dashboard trend chart uses Ocean Teal secondary & neutral dashed expenses, Inventory preserves warnings, and Invoices use Periwinkle links", async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await switchAdminPreferencesUi(page, { themeMode: "DARK", locale: "EN" });
+    await navigateAdminRoute(page, "/admin");
+
+    // Dashboard trend chart polylines: Net Sales = --accent-interactive, Collected = --accent-teal, Expenses = --text-muted
+    const chartStrokes = await page.evaluate(() => {
+      const lines = Array.from(document.querySelectorAll<SVGPolylineElement>("svg polyline"));
+      return lines.map((line) => ({
+        strokeAttr: line.getAttribute("stroke"),
+        dash: line.getAttribute("stroke-dasharray"),
+      }));
+    });
+    expect(chartStrokes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ strokeAttr: "var(--accent-interactive)" }),
+        expect.objectContaining({ strokeAttr: "var(--accent-teal)" }),
+        expect.objectContaining({ strokeAttr: "var(--text-muted)", dash: "5 3" }),
+      ]),
+    );
+
+    // Inventory: Visible Stock Value KPI icon is neutral muted (not decorative blue), Low Stock warnings remain amber
+    await navigateAdminRoute(page, "/admin/inventory");
+    const inventoryCheck = await page.evaluate(() => {
+      const valueCard = document.querySelector('[data-testid="metric-visible-wac-value"]');
+      const lowBadge = document.querySelector('[data-status-tone="warning"]');
+      const iconColor = valueCard?.querySelector("svg")
+        ? getComputedStyle(valueCard.querySelector("svg")!).color
+        : null;
+      const lowColor = lowBadge ? getComputedStyle(lowBadge).color : null;
+      return { iconColor, lowColor };
+    });
+    if (inventoryCheck.iconColor) {
+      expect(inventoryCheck.iconColor).toBe("rgb(154, 154, 164)");
+    }
+    if (inventoryCheck.lowColor) {
+      expect(inventoryCheck.lowColor).toBe("rgb(251, 191, 36)");
+    }
+
+    // Invoices: invoice number renders as Periwinkle interactive link in True Dark, and selected filter chip is dark-indigo
+    await navigateAdminRoute(page, "/admin/invoices");
+    const invoiceCheck = await page.evaluate(() => {
+      const invLink = document.querySelector<HTMLAnchorElement>("td[data-stack-primary] a");
+      const activeChip = document.querySelector<HTMLElement>('.erp-chip[aria-pressed="true"]');
+      return {
+        linkColor: invLink ? getComputedStyle(invLink).color : null,
+        chipBg: activeChip ? getComputedStyle(activeChip).backgroundColor : null,
+      };
+    });
+    expect(invoiceCheck.linkColor).toBe("rgb(138, 180, 255)");
+    expect(invoiceCheck.chipBg).toBe("rgb(22, 29, 49)");
+  });
+
+  test("preserves Light Mode selected chip styling & invoice link contrast across EN and MY", async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await switchAdminPreferencesUi(page, { themeMode: "LIGHT", locale: "EN" });
+    await navigateAdminRoute(page, "/admin/invoices");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "LIGHT");
+
+    const lightCheck = await page.evaluate(() => {
+      const invLink = document.querySelector<HTMLAnchorElement>("td[data-stack-primary] a");
+      const activeChip = document.querySelector<HTMLElement>('.erp-chip[aria-pressed="true"]');
+      return {
+        linkColor: invLink ? getComputedStyle(invLink).color : null,
+        chipBg: activeChip ? getComputedStyle(activeChip).backgroundColor : null,
+        chipColor: activeChip ? getComputedStyle(activeChip).color : null,
+      };
+    });
+    expect(lightCheck.linkColor).toBe("rgb(45, 67, 214)");
+    expect(lightCheck.chipBg).toBe("rgb(13, 27, 49)");
+    expect(lightCheck.chipColor).toBe("rgb(255, 255, 255)");
+
+    // Light + MY & Dark + MY zero horizontal overflow check
+    await switchAdminPreferencesUi(page, { themeMode: "LIGHT", locale: "MY" });
+    await navigateAdminRoute(page, "/admin");
+    expect((await measureHorizontalOverflow(page)).overflowPx).toBeLessThanOrEqual(1);
+
+    await switchAdminPreferencesUi(page, { themeMode: "DARK", locale: "MY" });
+    await navigateAdminRoute(page, "/admin");
+    expect((await measureHorizontalOverflow(page)).overflowPx).toBeLessThanOrEqual(1);
+  });
+
+  test("Design System Explorer renders Color Usage Guidelines with dual Light/Dark previews and zero overflow", async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await switchAdminPreferencesUi(page, { themeMode: "DARK", locale: "EN" });
+    await navigateAdminRoute(page, "/admin/design-system");
+    await expect(page.getByTestId("design-system-page")).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId("ds-tab-foundations").click();
+
+    await expect(page.getByTestId("ds-color-usage-guidelines")).toBeVisible();
+    await expect(page.getByTestId("ds-color-usage-do-dont")).toBeVisible();
+    await expect(page.getByTestId("ds-color-usage-states")).toBeVisible();
+    await expect(page.getByTestId("ds-color-usage-chart-rules")).toBeVisible();
+    await expect(page.getByTestId("ds-color-usage-preview-light")).toBeVisible();
+    await expect(page.getByTestId("ds-color-usage-preview-dark")).toBeVisible();
+
+    // Verify dual Light & True Dark previews preserve their exact selected-chip styling simultaneously
+    const dualChips = await page.evaluate(() => {
+      const lightChip = document.querySelector<HTMLElement>(
+        '[data-testid="ds-color-usage-preview-light"] .erp-chip[aria-pressed="true"]',
+      );
+      const darkChip = document.querySelector<HTMLElement>(
+        '[data-testid="ds-color-usage-preview-dark"] .erp-chip[aria-pressed="true"]',
+      );
+      return {
+        lightBg: lightChip ? getComputedStyle(lightChip).backgroundColor : null,
+        lightColor: lightChip ? getComputedStyle(lightChip).color : null,
+        darkBg: darkChip ? getComputedStyle(darkChip).backgroundColor : null,
+        darkColor: darkChip ? getComputedStyle(darkChip).color : null,
+      };
+    });
+    expect(dualChips).toEqual({
+      lightBg: "rgb(13, 27, 49)",
+      lightColor: "rgb(255, 255, 255)",
+      darkBg: "rgb(22, 29, 49)",
+      darkColor: "rgb(138, 180, 255)",
+    });
+    expect((await measureHorizontalOverflow(page)).overflowPx).toBeLessThanOrEqual(1);
+
+    // Confirm mobile viewport 390x844 has zero horizontal overflow
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(150);
+    expect((await measureHorizontalOverflow(page)).overflowPx).toBeLessThanOrEqual(1);
+
+    // Restore clean Light/EN state
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await switchAdminPreferencesUi(page, { themeMode: "LIGHT", locale: "EN" });
+  });
+});

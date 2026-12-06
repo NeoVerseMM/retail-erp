@@ -150,13 +150,13 @@ class PortalReceiptsScreen extends ConsumerWidget {
                                   width: 34,
                                   height: 34,
                                   decoration: BoxDecoration(
-                                    color: colors.accentSoft,
+                                    color: colors.surfaceSubtle,
                                     borderRadius: BorderRadius.circular(AppRadius.metricIcon),
                                   ),
                                   child: Icon(
                                     _iconForMethod(receipt.paymentMethod),
                                     size: 18,
-                                    color: colors.accent,
+                                    color: colors.textSecondary,
                                   ),
                                 ),
                               ),
@@ -256,7 +256,10 @@ class PortalReceiptDetailScreen extends ConsumerWidget {
                               amount: detail.amount,
                               currency: currency,
                               scale: scale,
-                              style: AppTypography.displayHero(colors.accent, myanmar: isMyanmar),
+                              style: AppTypography.displayHero(
+                                colors.textPrimary,
+                                myanmar: isMyanmar,
+                              ),
                             ),
                             if (shopName != null && shopName.isNotEmpty) ...[
                               const SizedBox(height: AppSpacing.xs),

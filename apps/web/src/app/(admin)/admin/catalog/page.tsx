@@ -450,7 +450,6 @@ function CatalogPageContent({
             detail: categoryFilter
               ? t("catalog.metrics.filteredCategory")
               : t("catalog.metrics.activeSkus"),
-            tone: "accent",
             icon: <Boxes className="size-4" />,
             active: activeTab === "products",
             onClick: () => updateTab("products"),

@@ -10,7 +10,9 @@ import {
   materials,
   motion,
   radii,
+  semanticColors,
   spacing,
+  surfacePresets,
   touchTargets,
   typography,
   type TypographyRoleKey,
@@ -59,6 +61,7 @@ import {
   type PaletteSchemeMode,
   type StageSchemeState,
 } from "./design-system-helpers";
+import { ColorUsageGuidelines } from "./color-usage-guidelines";
 import { MotionShowcase } from "./motion-showcase";
 import { RoundedGeometryShowcase } from "./rounded-geometry-showcase";
 
@@ -456,7 +459,9 @@ export function DesignSystemExplorer() {
                 className="relative overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] p-4"
                 style={{
                   backgroundImage:
-                    "repeating-linear-gradient(125deg, #2D43D6 0 28px, #2A97A6 28px 56px, #6898F9 56px 84px, #1E273B 84px 112px)",
+                    schemeMode === "dark"
+                      ? "repeating-linear-gradient(125deg, #2D43D6 0 28px, #2A97A6 28px 56px, #8AB4FF 56px 84px, #202024 84px 112px)"
+                      : "repeating-linear-gradient(125deg, #2D43D6 0 28px, #2A97A6 28px 56px, #6898F9 56px 84px, #1E273B 84px 112px)",
                 }}
               >
                 <div className="grid gap-3 md:grid-cols-2">
@@ -571,11 +576,74 @@ export function DesignSystemExplorer() {
               </div>
               <StatusBadge
                 status="ACTIVE"
-                label={`Preview: ${schemeMode === "dark" ? "Dark Mode" : "Light Mode"}`}
+                label={`Preview: ${schemeMode === "dark" ? "True Dark Mode" : "Light Mode"}`}
                 tone="info"
               />
             </CardHeader>
             <CardContent className="space-y-4">
+              {schemeMode === "dark" ? (
+                <div
+                  data-testid="ds-true-dark-elevation-strip"
+                  className="space-y-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="erp-type-subsection-title text-[var(--text-primary)]">
+                      Liquid Mist True Dark — Neutral Surface Hierarchy (Web ↔ Flutter Parity)
+                    </p>
+                    <code className="erp-type-caption font-mono text-[var(--accent-interactive)]">
+                      #09090B → #111114 → #18181B → #202024 → #252529
+                    </code>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                    {[
+                      {
+                        label: "Canvas",
+                        hex: semanticColors.dark.canvas,
+                        token: "--bg-canvas · darkCanvas",
+                      },
+                      {
+                        label: "Sidebar",
+                        hex: surfacePresets.dark.bgSidebar.toUpperCase(),
+                        token: "--bg-sidebar",
+                      },
+                      {
+                        label: "Surface",
+                        hex: semanticColors.dark.surface,
+                        token: "--bg-surface · darkSurface",
+                      },
+                      {
+                        label: "Subtle",
+                        hex: semanticColors.dark.surfaceSubtle,
+                        token: "--bg-surface-muted · darkSurfaceSubtle",
+                      },
+                      {
+                        label: "Elevated",
+                        hex: semanticColors.dark.surfaceElevated,
+                        token: "--bg-surface-elevated · darkSurfaceElevated",
+                      },
+                      {
+                        label: "Nav Active",
+                        hex: semanticColors.dark.accentSoft,
+                        token: "--accent-soft-bg · darkAccentSoft",
+                      },
+                    ].map((tier) => (
+                      <div
+                        key={tier.label}
+                        className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] p-2"
+                        style={{ backgroundColor: tier.hex }}
+                      >
+                        <p className="erp-type-label text-[var(--text-primary)]">{tier.label}</p>
+                        <p className="erp-type-caption mt-0.5 font-mono text-[var(--accent-interactive)]">
+                          {tier.hex}
+                        </p>
+                        <p className="erp-type-caption truncate font-mono text-[var(--text-muted)]">
+                          {tier.token}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
               <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {contrastEntries.map((entry) => (
                   <div
@@ -618,7 +686,7 @@ export function DesignSystemExplorer() {
                   </p>
                   <p className="erp-type-helper-text text-[var(--text-secondary)]">
                     Translucent Chrome, Floating, and Overlay layers blended over worst-case Light (
-                    #0D1B31 / #2D43D6) and Dark (#F4F6FB / #2D43D6) underlays.
+                    #0D1B31 / #2D43D6) and Dark (#FAFAFA / #2D43D6) underlays.
                   </p>
                 </div>
                 <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -660,6 +728,9 @@ export function DesignSystemExplorer() {
             </CardContent>
           </Card>
 
+          {/* Neutral-First, Indigo-Led Color Usage Guidelines */}
+          <ColorUsageGuidelines isMy={isMy} />
+
           {/* Typography Scale (All 15 Roles) + EN vs MY + Tabular Alignment */}
           <Card variant="surface" data-testid="ds-typography-showcase">
             <CardHeader>
@@ -682,7 +753,7 @@ export function DesignSystemExplorer() {
                 className="grid gap-3 md:grid-cols-3"
               >
                 <div className="erp-surface-subtle rounded-[var(--radius-control)] p-3">
-                  <p className="erp-type-label text-[var(--accent-interactive)]">English (Inter)</p>
+                  <p className="erp-type-label text-[var(--text-secondary)]">English (Inter)</p>
                   <p className="erp-type-section-title mt-1 text-[var(--text-primary)]">
                     2.5mm Pure Copper Cable
                   </p>
@@ -696,7 +767,7 @@ export function DesignSystemExplorer() {
                 </div>
 
                 <div className="erp-surface-subtle rounded-[var(--radius-control)] p-3">
-                  <p className="erp-type-label text-[var(--accent-interactive)]">
+                  <p className="erp-type-label text-[var(--text-secondary)]">
                     Myanmar (Noto Sans Myanmar · 1.45 / 1.6)
                   </p>
                   <p className="erp-type-section-title font-myanmar mt-1 text-[var(--text-primary)]">
@@ -712,7 +783,7 @@ export function DesignSystemExplorer() {
                 </div>
 
                 <div className="erp-surface-subtle rounded-[var(--radius-control)] p-3">
-                  <p className="erp-type-label text-[var(--accent-interactive)]">
+                  <p className="erp-type-label text-[var(--text-secondary)]">
                     Mixed Script (EN + MY Fallback)
                   </p>
                   <p className="erp-type-section-title font-myanmar mt-1 text-[var(--text-primary)]">
@@ -2140,7 +2211,7 @@ export function DesignSystemExplorer() {
           <Card variant="surface">
             <CardHeader>
               <CardTitle className="flex items-center gap-1.5">
-                <Compass className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+                <Compass className="size-4 text-[var(--text-secondary)]" aria-hidden="true" />
                 <span>Core Product-Design Principles</span>
               </CardTitle>
               <CardDescription>
@@ -2173,7 +2244,7 @@ export function DesignSystemExplorer() {
           <Card variant="surface">
             <CardHeader>
               <CardTitle className="flex items-center gap-1.5">
-                <Layers className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+                <Layers className="size-4 text-[var(--text-secondary)]" aria-hidden="true" />
                 <span>Component Decision Contracts (When to Use / Avoid)</span>
               </CardTitle>
               <CardDescription>
@@ -2219,10 +2290,7 @@ export function DesignSystemExplorer() {
           <Card variant="inspector">
             <CardHeader>
               <CardTitle className="flex items-center gap-1.5">
-                <ShieldCheck
-                  className="size-4 text-[var(--accent-interactive)]"
-                  aria-hidden="true"
-                />
+                <ShieldCheck className="size-4 text-[var(--text-secondary)]" aria-hidden="true" />
                 <span>Token Contribution &amp; Sync Governance</span>
               </CardTitle>
               <CardDescription>

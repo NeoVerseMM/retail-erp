@@ -135,7 +135,7 @@ abstract final class AppPalette {
   static const Color lightTextSecondary = GeneratedDesignTokens.lightTextSecondary;
   static const Color lightTextMuted = GeneratedDesignTokens.lightTextMuted;
 
-  // Dark tokens — 3-Tier Deep Slate depth + Periwinkle Sky accent
+  // Dark tokens — Neutral True Dark elevation + Periwinkle Sky accent
   static const Color darkCanvas = GeneratedDesignTokens.darkCanvas;
   static const Color darkSurface = GeneratedDesignTokens.darkSurface;
   static const Color darkSurfaceSubtle = GeneratedDesignTokens.darkSurfaceSubtle;

@@ -2963,10 +2963,7 @@ export default function PosPage() {
                   onClick={() => setOpenCashDialog(true)}
                   className="h-7 min-h-[max(1.75rem,var(--target-size))] gap-1 px-2.5"
                 >
-                  <Banknote
-                    className="size-3.5 text-[var(--accent-interactive)]"
-                    aria-hidden="true"
-                  />
+                  <Banknote className="size-3.5 text-[var(--text-secondary)]" aria-hidden="true" />
                   <span>{t("pos.openSessionShort")}</span>
                 </Button>
               ) : null}
@@ -3074,7 +3071,7 @@ export default function PosPage() {
               onClick={drawerGateCopy.onAction}
               className="h-7 min-h-[max(1.75rem,var(--target-size))] shrink-0 gap-1.5 border-[var(--status-danger-border)] bg-[var(--bg-surface)] px-2.5 text-[var(--text-primary)] sm:h-8 sm:px-3"
             >
-              <Banknote className="size-3.5 text-[var(--accent-interactive)]" aria-hidden="true" />
+              <Banknote className="size-3.5 text-[var(--text-secondary)]" aria-hidden="true" />
               <span>{drawerGateCopy.actionLabel}</span>
             </Button>
           ) : null}
@@ -3285,8 +3282,8 @@ export default function PosPage() {
                             isOutOfStock
                               ? "cursor-not-allowed border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/60"
                               : isInCart
-                                ? "border-[var(--accent-primary)] bg-[var(--accent-soft-bg)]/55 shadow-[0_0_0_1px_var(--accent-primary)] active:scale-[var(--motion-scale-press)] motion-reduce:active:scale-100"
-                                : "border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xs hover:border-[var(--border-strong)] active:scale-[var(--motion-scale-press)] motion-reduce:active:scale-100"
+                                ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)]/65 active:scale-[var(--motion-scale-press)] motion-reduce:active:scale-100"
+                                : "border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xs hover:border-[var(--border-default)] active:scale-[var(--motion-scale-press)] motion-reduce:active:scale-100"
                           }`}
                         >
                           <div className="flex min-w-0 items-start justify-between gap-1.5 @[185px]/tile:gap-2">
@@ -3392,12 +3389,12 @@ export default function PosPage() {
               >
                 <span className="flex items-center gap-2 font-semibold text-[var(--text-primary)] tabular-nums">
                   <ShoppingCart
-                    className="size-4 text-[var(--accent-interactive)]"
+                    className="size-4 text-[var(--text-secondary)]"
                     aria-hidden="true"
                   />
                   <span>{cartItemCountLabel}</span>
                 </span>
-                <span className="erp-type-body-strong flex items-center gap-2 font-bold text-[var(--accent-interactive)] tabular-nums">
+                <span className="erp-type-body-strong flex items-center gap-2 font-bold text-[var(--text-primary)] tabular-nums">
                   <span>
                     {totalsState === "calculated" && effectivePreview
                       ? formatMoneyDisplay(effectivePreview.grandTotal, currencyScale, currency)

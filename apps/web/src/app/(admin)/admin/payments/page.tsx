@@ -496,7 +496,6 @@ function PaymentsPageContent() {
             label: t("payments.issuedReceiptsTitle"),
             value: receiptsQuery.data?.meta.totalItems ?? receipts.length,
             detail: t("payments.kpiIssuedReceiptsDetail"),
-            tone: "accent",
             icon: <Receipt className="size-4" />,
             active: activeTab === "receipts",
             onClick: () => syncUrl({ tab: "receipts" }),
@@ -625,7 +624,7 @@ function PaymentsPageContent() {
                           {t("payments.openInvoicesHeading", { count: openInvoices.length })}
                         </p>
                         {remainingUnallocatedDraft !== null ? (
-                          <span className="erp-type-label text-[var(--accent-interactive)] tabular-nums">
+                          <span className="erp-type-label text-[var(--text-secondary)] tabular-nums">
                             {t("payments.unallocatedInline", {
                               amount: formatMoneyDisplay(
                                 remainingUnallocatedDraft,

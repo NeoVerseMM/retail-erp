@@ -99,7 +99,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               Text(
                                 l10n.customerPortalSignIn,
                                 style: AppTypography.withMyanmarSafety(
-                                  AppTypography.subsectionTitle(colors.accent, myanmar: isMyanmar),
+                                  AppTypography.subsectionTitle(
+                                    colors.textSecondary,
+                                    myanmar: isMyanmar,
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 1),

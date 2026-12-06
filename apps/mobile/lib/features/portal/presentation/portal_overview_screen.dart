@@ -48,8 +48,6 @@ class PortalOverviewScreen extends ConsumerWidget {
               final hasBalance = MoneyFormatter.isGreaterThanZero(profile.outstandingArBalance);
               final isMyanmar = context.isMyanmarLocale;
               final isLargeText = MediaQuery.textScalerOf(context).scale(1) > 1.35;
-              final heroAccent = hasBalance ? colors.danger : colors.success;
-              final heroBackground = hasBalance ? colors.dangerSoft : colors.successSoft;
               final hasCreditLimit =
                   profile.creditLimit != null && profile.creditLimit!.trim().isNotEmpty;
               final creditLimitDec = hasCreditLimit
@@ -75,9 +73,6 @@ class PortalOverviewScreen extends ConsumerWidget {
                 children: [
                   AppCard(
                     padding: const EdgeInsets.all(14),
-                    backgroundColor: heroBackground,
-                    borderColor: hasBalance ? colors.dangerBorder : colors.successBorder,
-                    accentStripeColor: heroAccent,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -86,7 +81,7 @@ class PortalOverviewScreen extends ConsumerWidget {
                           leading: Text(
                             l10n.outstandingBalanceLabel,
                             style: AppTypography.withMyanmarSafety(
-                              AppTypography.label(heroAccent, myanmar: isMyanmar),
+                              AppTypography.label(colors.textSecondary, myanmar: isMyanmar),
                               forceLineHeight: isMyanmar,
                             ),
                           ),
@@ -106,7 +101,7 @@ class PortalOverviewScreen extends ConsumerWidget {
                             scale: profile.currencyScale,
                             currency: profile.defaultCurrency,
                           ),
-                          style: AppTypography.displayHero(heroAccent, myanmar: isMyanmar),
+                          style: AppTypography.displayHero(colors.textPrimary, myanmar: isMyanmar),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -142,7 +137,7 @@ class PortalOverviewScreen extends ConsumerWidget {
                               child: LinearProgressIndicator(
                                 value: clampedUtilization.toDouble(),
                                 minHeight: 6,
-                                backgroundColor: colors.surface.withValues(alpha: 0.7),
+                                backgroundColor: colors.surfaceSubtle,
                                 valueColor: AlwaysStoppedAnimation<Color>(
                                   hasBalance ? colors.danger : colors.success,
                                 ),
@@ -181,8 +176,6 @@ class PortalOverviewScreen extends ConsumerWidget {
                           unitLabel: l10n.pointsUnitLabel,
                         ),
                         icon: Icons.stars_outlined,
-                        accentColor: colors.loyalty,
-                        softBackgroundColor: colors.loyaltySoft,
                         hint: l10n.viewPointsLedgerHint,
                         onTap: () => context.go('/portal/loyalty'),
                       );
@@ -199,8 +192,6 @@ class PortalOverviewScreen extends ConsumerWidget {
                           currency: profile.defaultCurrency,
                         ),
                         icon: Icons.credit_score_outlined,
-                        accentColor: colors.accent,
-                        softBackgroundColor: colors.accentSoft,
                       );
 
                       if (stackMetrics) {

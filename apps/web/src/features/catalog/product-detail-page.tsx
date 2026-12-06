@@ -901,7 +901,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
             <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
               <CardTitle>{t("detailNav.packagingAndUnits")}</CardTitle>
               {derivedConversionPreview ? (
-                <span className="erp-type-caption text-[var(--accent-interactive)] tabular-nums">
+                <span className="erp-type-caption text-[var(--text-secondary)] tabular-nums">
                   {t("catalog.inspector.derivedPackagePrice")}:{" "}
                   <strong className="font-semibold">{derivedConversionPreview}</strong>
                 </span>

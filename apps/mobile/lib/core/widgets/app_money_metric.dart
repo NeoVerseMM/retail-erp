@@ -73,8 +73,8 @@ class AppMetricTile extends StatelessWidget {
     final labelMyanmar = isMyanmar || _myanmarScriptPattern.hasMatch(label);
     final valueMyanmar = isMyanmar || _myanmarScriptPattern.hasMatch(value);
     final hintMyanmar = hint != null && (isMyanmar || _myanmarScriptPattern.hasMatch(hint!));
-    final fg = accentColor ?? colors.accent;
-    final bg = softBackgroundColor ?? colors.accentSoft;
+    final fg = accentColor ?? colors.textSecondary;
+    final bg = softBackgroundColor ?? colors.surfaceSubtle;
     final resolvedValueStyle = AppTypography.withMyanmarSafety(
       valueStyle ?? AppTypography.financialAmount(colors.textPrimary, myanmar: valueMyanmar),
       forceLineHeight: valueMyanmar,

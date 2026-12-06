@@ -1039,10 +1039,7 @@ export default function AdminDashboardPage() {
           <Card variant="worklist">
             <CardHeader className="border-b border-[var(--border-subtle)] pb-2.5">
               <CardTitle id="counter-launchpad-heading" className="flex items-center gap-2">
-                <ShoppingCart
-                  className="size-4 text-[var(--accent-interactive)]"
-                  aria-hidden="true"
-                />
+                <ShoppingCart className="size-4 text-[var(--text-secondary)]" aria-hidden="true" />
                 <span>{t("dashboard.sections.quickLaunchpadTitle")}</span>
               </CardTitle>
               <CardDescription>{t("dashboard.sections.roleSafeNotice")}</CardDescription>
@@ -1320,7 +1317,7 @@ export default function AdminDashboardPage() {
                           className="erp-surface-subtle group flex items-start gap-2.5 rounded-[var(--radius-control-web)] p-2.5 transition-colors motion-reduce:transition-none hover:border-[var(--border-default)] hover:bg-[var(--bg-surface)]"
                         >
                           <Icon
-                            className="mt-0.5 size-4 shrink-0 text-[var(--accent-interactive)]"
+                            className="mt-0.5 size-4 shrink-0 text-[var(--text-secondary)] transition-colors motion-reduce:transition-none group-hover:text-[var(--accent-interactive)]"
                             aria-hidden="true"
                           />
                           <div className="min-w-0">

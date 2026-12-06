@@ -440,7 +440,6 @@ function UsersPageContent() {
                   system: roles.length - customRolesCount,
                 })
               : t("users.restrictedDetail"),
-            tone: "accent",
             icon: <ShieldCheck className="size-4" />,
             active: activeTab === "roles",
             onClick: canReadUsers && canReadRoles ? () => setSelectedTab("roles") : undefined,

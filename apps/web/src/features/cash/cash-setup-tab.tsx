@@ -550,7 +550,7 @@ export function CashSetupTab() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Tablet className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+              <Tablet className="size-4 text-[var(--text-secondary)]" aria-hidden="true" />
               <span>{t("cash.setup.terminalsCardTitle")}</span>
             </CardTitle>
             <CardDescription>{t("cash.setup.terminalsCardDesc")}</CardDescription>

@@ -162,7 +162,7 @@ export function TopMenuBar({
               aria-current={active ? "page" : undefined}
               className={`erp-type-navigation-label inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
                 active
-                  ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                  ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)] ring-1 ring-inset ring-[var(--accent-soft-border)]"
                   : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
               }`}
             >
@@ -215,7 +215,7 @@ export function TopMenuBar({
                 }}
                 className={`erp-type-navigation-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
                   containsActive
-                    ? "bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+                    ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)] ring-1 ring-inset ring-[var(--accent-soft-border)]"
                     : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                 }`}
               >

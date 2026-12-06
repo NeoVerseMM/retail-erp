@@ -459,6 +459,30 @@ body {
   box-shadow: none;
 }
 
+.erp-nav-active {
+  background-color: var(--bg-surface-muted);
+  color: var(--text-primary);
+}
+
+html.dark .erp-nav-active,
+[data-theme-preview="dark"] .erp-nav-active {
+  background-color: var(--accent-soft-bg);
+  color: var(--accent-interactive);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="LIGHT"]) .erp-nav-active {
+    background-color: var(--accent-soft-bg);
+    color: var(--accent-interactive);
+  }
+}
+
+html.dark [data-theme-preview="light"] .erp-nav-active,
+[data-theme-preview="light"] .erp-nav-active {
+  background-color: var(--bg-surface-muted);
+  color: var(--text-primary);
+}
+
 /* Layer B: Bounded Liquid Mist Chrome & Overlays (<= 2 blur layers/viewport, never animated) */
 .erp-mist-bar {
   background-color: transparent;
@@ -500,6 +524,17 @@ body {
       color-mix(in oklab, var(--accent-teal) 9%, transparent),
       transparent
     );
+}
+
+html.dark .erp-mist-canvas,
+[data-theme-preview="dark"] .erp-mist-canvas {
+  background-image: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="LIGHT"]) .erp-mist-canvas {
+    background-image: none;
+  }
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -758,12 +793,12 @@ main:has(~ dialog:modal[open]) dialog:modal[open]:not([data-modal-top="true"])::
 
 html.dark .erp-select:not(.erp-select-native),
 [data-theme-preview="dark"] .erp-select:not(.erp-select-native) {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2395a0b8' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239a9aa4' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="LIGHT"]) .erp-select:not(.erp-select-native) {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2395a0b8' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239a9aa4' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
 }
 
@@ -1755,6 +1790,35 @@ dialog.nav-drawer-dialog::backdrop {
     background-color: var(--text-primary);
     color: var(--bg-surface);
     font-weight: var(--type-label-weight);
+  }
+
+  /* True Dark selected chips use restrained dark-indigo surface + Periwinkle ink instead of bright white fills */
+  html.dark .erp-chip[aria-pressed="true"],
+  html.dark .erp-chip[aria-pressed="true"]:hover,
+  [data-theme-preview="dark"] .erp-chip[aria-pressed="true"],
+  [data-theme-preview="dark"] .erp-chip[aria-pressed="true"]:hover {
+    border-color: var(--accent-soft-border);
+    background-color: var(--accent-soft-bg);
+    color: var(--accent-interactive);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="LIGHT"]) .erp-chip[aria-pressed="true"],
+    :root:not([data-theme="LIGHT"]) .erp-chip[aria-pressed="true"]:hover {
+      border-color: var(--accent-soft-border);
+      background-color: var(--accent-soft-bg);
+      color: var(--accent-interactive);
+    }
+  }
+
+  /* Scoped Light preview stages inside a Dark host stay identical to Light Mode */
+  html.dark [data-theme-preview="light"] .erp-chip[aria-pressed="true"],
+  html.dark [data-theme-preview="light"] .erp-chip[aria-pressed="true"]:hover,
+  [data-theme-preview="light"] .erp-chip[aria-pressed="true"],
+  [data-theme-preview="light"] .erp-chip[aria-pressed="true"]:hover {
+    border-color: transparent;
+    background-color: var(--text-primary);
+    color: var(--bg-surface);
   }
 
   /* Single-row horizontal capsule tablist (placed in @layer components so utility overrides like flex-wrap win) */

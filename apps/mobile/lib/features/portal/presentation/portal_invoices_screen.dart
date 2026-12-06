@@ -246,7 +246,10 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
                             amount: detail.grandTotal,
                             currency: currency,
                             scale: scale,
-                            style: AppTypography.displayHero(colors.accent, myanmar: isMyanmar),
+                            style: AppTypography.displayHero(
+                              colors.textPrimary,
+                              myanmar: isMyanmar,
+                            ),
                           ),
                           if (tenant != null) ...[
                             const SizedBox(height: AppSpacing.xs),

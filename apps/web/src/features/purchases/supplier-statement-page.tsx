@@ -239,7 +239,7 @@ export function SupplierStatementPage({ supplierId }: SupplierStatementPageProps
               <p className="erp-type-label text-[var(--text-muted)]">
                 {t("purchases.liveOpenApLabel")}
               </p>
-              <p className="erp-type-financial-amount text-[var(--accent-interactive)]">
+              <p className="erp-type-financial-amount text-[var(--text-primary)]">
                 {formatMoneyDisplay(stmt.currentApBalance, currencyScale, currency)}
               </p>
             </div>

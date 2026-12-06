@@ -8,6 +8,7 @@ import {
   motionEasingCatalog,
   radii,
   radiusTokenCatalog,
+  semanticColors,
   typography,
 } from "@retail-erp/design-tokens";
 import { describe, expect, it } from "vitest";
@@ -25,6 +26,21 @@ import {
 
 describe("design system explorer helpers", () => {
   it("verifies every audited Light and Dark semantic color pair passes its threshold", () => {
+    expect(semanticColors.light.canvas).toBe("#F8F9FC");
+    expect(semanticColors.light.surface).toBe("#FFFFFF");
+    expect(semanticColors.light.accent).toBe("#2D43D6");
+    expect(semanticColors.dark.canvas).toBe("#09090B");
+    expect(semanticColors.dark.surface).toBe("#18181B");
+    expect(semanticColors.dark.surfaceSubtle).toBe("#202024");
+    expect(semanticColors.dark.surfaceElevated).toBe("#252529");
+    expect(semanticColors.dark.border).toBe("#303036");
+    expect(semanticColors.dark.controlBorder).toBe("#6B6B75");
+    expect(semanticColors.dark.textPrimary).toBe("#FAFAFA");
+    expect(semanticColors.dark.textSecondary).toBe("#C4C4CC");
+    expect(semanticColors.dark.textMuted).toBe("#9A9AA4");
+    expect(semanticColors.dark.accent).toBe("#8AB4FF");
+    expect(semanticColors.dark.primary).toBe("#2D43D6");
+
     for (const mode of ["light", "dark"] as const) {
       const results = buildContrastAudit(mode);
       expect(results.length).toBeGreaterThanOrEqual(12);

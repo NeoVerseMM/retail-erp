@@ -136,7 +136,7 @@ function RoundedGeometrySpecimenStage({
             </span>
             <StatusBadge
               status="ACTIVE"
-              label={isDark ? "Deep Slate #151C2C" : "Cool Canvas #F8F9FC"}
+              label={isDark ? "True Dark #18181B" : "Cool Canvas #F8F9FC"}
               tone={isDark ? "info" : "neutral"}
             />
           </div>

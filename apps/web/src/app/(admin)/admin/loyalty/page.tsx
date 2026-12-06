@@ -393,7 +393,6 @@ export default function AdminLoyaltyPage() {
             detail: sample100PtsValue
               ? t("loyalty.sample100Pts", { value: sample100PtsValue })
               : undefined,
-            tone: "accent",
             icon: <Coins className="size-4" />,
           },
           {
@@ -425,7 +424,7 @@ export default function AdminLoyaltyPage() {
           <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
             <CardTitle id="loyalty-ledger-heading">{t("loyalty.ledgerCardTitle")}</CardTitle>
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="erp-type-body-strong tabular-nums text-[var(--accent-interactive)]">
+              <span className="erp-type-body-strong tabular-nums text-[var(--text-primary)]">
                 {t("common.pointsValue", {
                   points: account?.currentBalance ?? "0.0000",
                 })}

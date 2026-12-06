@@ -152,15 +152,22 @@ void main() {
   }
 
   test(
-    'uses Royal Indigo & Periwinkle Sky tokens and 3-tier Deep Slate dark surface hierarchy',
+    'uses Royal Indigo & Periwinkle Sky tokens and neutral True Dark 4-tier surface hierarchy',
     () {
       expect(AppPalette.lightPrimary, const Color(0xFF2D43D6));
       expect(AppPalette.darkPrimary, const Color(0xFF2D43D6));
       expect(AppPalette.lightAccent, const Color(0xFF2D43D6));
-      expect(AppPalette.darkAccent, const Color(0xFF6898F9));
+      expect(AppPalette.darkAccent, const Color(0xFF8AB4FF));
+      expect(AppPalette.lightCanvas, const Color(0xFFF8F9FC));
+      expect(AppPalette.lightSurface, const Color(0xFFFFFFFF));
+      expect(AppPalette.darkCanvas, const Color(0xFF09090B));
+      expect(AppPalette.darkSurface, const Color(0xFF18181B));
+      expect(AppPalette.darkSurfaceSubtle, const Color(0xFF202024));
+      expect(AppPalette.darkSurfaceElevated, const Color(0xFF252529));
 
       expect(AppPalette.darkCanvas, isNot(AppPalette.darkSurface));
       expect(AppPalette.darkSurface, isNot(AppPalette.darkSurfaceSubtle));
+      expect(AppPalette.darkSurfaceSubtle, isNot(AppPalette.darkSurfaceElevated));
       expect(
         AppPalette.darkCanvas.computeLuminance(),
         lessThan(AppPalette.darkSurface.computeLuminance()),
@@ -169,13 +176,19 @@ void main() {
         AppPalette.darkSurface.computeLuminance(),
         lessThan(AppPalette.darkSurfaceSubtle.computeLuminance()),
       );
+      expect(
+        AppPalette.darkSurfaceSubtle.computeLuminance(),
+        lessThan(AppPalette.darkSurfaceElevated.computeLuminance()),
+      );
 
       final lightTheme = AppTheme.light();
       final darkTheme = AppTheme.dark();
       final darkMyTheme = AppTheme.dark(locale: AppLocaleCode.my);
 
       expect(lightTheme.colorScheme.primary, AppPalette.lightPrimary);
+      expect(lightTheme.scaffoldBackgroundColor, const Color(0xFFF8F9FC));
       expect(darkTheme.colorScheme.primary, AppPalette.darkPrimary);
+      expect(darkTheme.scaffoldBackgroundColor, const Color(0xFF09090B));
       expect(lightTheme.navigationBarTheme.height, 62);
       expect(darkMyTheme.navigationBarTheme.height, 72);
     },

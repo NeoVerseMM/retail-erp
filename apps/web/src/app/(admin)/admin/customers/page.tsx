@@ -265,7 +265,6 @@ function CustomersPageContent() {
             label: t("customers.metricStoreCreditLabel"),
             value: formatMoneyDisplay(totalStoreCredit, currencyScale, currency),
             detail: t("customers.metricStoreCreditDetail"),
-            tone: "accent",
             icon: <Wallet className="size-4" />,
             active: quickFilter === "STORE_CREDIT",
             onClick: () =>

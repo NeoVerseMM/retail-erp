@@ -61,20 +61,17 @@ class PortalLoyaltyScreen extends ConsumerWidget {
               children: [
                 AppCard(
                   padding: const EdgeInsets.all(14),
-                  backgroundColor: colors.loyaltySoft,
-                  borderColor: colors.loyaltyBorder,
-                  accentStripeColor: colors.loyalty,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.stars_rounded, color: colors.loyalty, size: 20),
+                          Icon(Icons.stars_outlined, color: colors.textSecondary, size: 18),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               l10n.availableLoyaltyBalanceLabel,
-                              style: AppTypography.label(colors.loyalty, myanmar: isMyanmar),
+                              style: AppTypography.label(colors.textSecondary, myanmar: isMyanmar),
                             ),
                           ),
                         ],
@@ -102,8 +99,6 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                         unitLabel: l10n.pointsUnitLabel,
                       ),
                       icon: Icons.trending_up,
-                      accentColor: colors.success,
-                      softBackgroundColor: colors.successSoft,
                     );
                     final redeemed = AppMetricTile(
                       label: l10n.lifetimeRedeemedLabel,
@@ -112,8 +107,6 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                         unitLabel: l10n.pointsUnitLabel,
                       ),
                       icon: Icons.redeem_outlined,
-                      accentColor: colors.accent,
-                      softBackgroundColor: colors.accentSoft,
                     );
                     if (stack) {
                       return Column(children: [earned, const SizedBox(height: 8), redeemed]);

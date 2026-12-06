@@ -306,7 +306,6 @@ function InvoicesPageContent() {
             label: t("invoices.kpiBilledVolume"),
             value: formatMoneyDisplay(activeVolumeTotal, currencyScale, currency),
             detail: t("invoices.kpiExcludesVoided"),
-            tone: "success",
             icon: <CheckCircle2 className="size-4" />,
           },
         ]}
@@ -438,7 +437,12 @@ function InvoicesPageContent() {
                             data-stack-primary
                             className="font-mono font-semibold whitespace-nowrap"
                           >
-                            {inv.invoiceNumber ?? t("invoices.draftMarker")}
+                            <Link
+                              href={detailHref}
+                              className="text-[var(--accent-interactive)] hover:underline focus-visible:rounded-[var(--radius-xs)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                            >
+                              {inv.invoiceNumber ?? t("invoices.draftMarker")}
+                            </Link>
                           </td>
                           <td
                             data-label={t("table.customer")}

@@ -540,7 +540,7 @@ export function TodaysOperationsCard({
                         "erp-type-financial-amount",
                         hasCashVariance
                           ? "text-[var(--status-danger-fg)]"
-                          : "text-[var(--status-success-fg)]",
+                          : "text-[var(--text-primary)]",
                       )}
                     >
                       <DashboardMoneyFigure

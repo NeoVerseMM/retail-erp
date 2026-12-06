@@ -236,7 +236,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                               isCollapsed ? "justify-center" : ""
                             } ${
                               active
-                                ? "bg-[var(--bg-surface-muted)] font-semibold text-[var(--text-primary)]"
+                                ? "erp-nav-active font-semibold"
                                 : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                             }`}
                           >

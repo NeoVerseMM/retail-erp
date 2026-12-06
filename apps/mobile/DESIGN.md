@@ -12,7 +12,7 @@ This specification defines the mandatory visual language, Material 3 design toke
 - **Scoped Material Contract (`ADR-0011` Wave 3A)**: All scrollable `AppCard` ledger rows, form inputs, financial totals, banners, and shell navigation (`AppBar`, `NavigationBar`, `NavigationRail`) remain **100% opaque**. Lightweight `BackdropFilter` blur (`sigma <= 14`, never animated, `<= 2` active blur layers) is strictly scoped in **Wave 3A** to `AppGlassSurface` (`floating` sigma `10`, `overlay` sigma `12`) and `AppBottomSheetScaffold` (modal bottom sheets), degrading automatically to opaque high-contrast surfaces when `MediaQuery.highContrastOf(context)`, `MediaQuery.disableAnimationsOf(context)`, or `AppTheme.highContrast*` is active.
 - **Zero Financial Ambiguity**: Monetary totals, invoice balances, payment allocations, and loyalty points always render with **tabular numerals** (`FontFeature.tabularFigures()`) via `AppTypography.financialAmount` / `AppMoneyText` and exact backend-provided decimal scale (`Decimal` via `MoneyFormatter` — e.g., `MMK` 0 decimals, `USD` 2 decimals).
 - **Accessible by Construction**: Minimum `48 x 48 dp` interactive touch targets (`AppTouchTarget.minSize`), WCAG AA text contrast (`>= 4.5:1` solid and alpha-composited, verified across Light, Dark, High-Contrast Light, and High-Contrast Dark), explicit semantic labels (`MergeSemantics` on multi-part rows), non-color-only status indicators (icon + text), and layout resilience up to `2.0x` system text scaling across `320dp` phones through `1024dp+` tablets.
-- **Flat Surface Hierarchy**: `1 dp` `#DADDE8` / `#283347` hairline borders over subtle canvas shifts instead of heavy drop shadows, mirroring the clean architectural discipline of the Staff Admin Web ERP.
+- **Flat Surface Hierarchy & Neutral-First Color Discipline**: `1 dp` `#DADDE8` / `#303036` hairline borders over subtle canvas shifts instead of heavy drop shadows, mirroring the clean architectural discipline of the Staff Admin Web ERP. Hero cards (`PortalOverviewScreen` Outstanding Balance, `PortalLoyaltyScreen` Available Loyalty Balance), `AppMetricTile` icons (`surfaceSubtle` + `textSecondary`), receipt list icons, non-interactive subtitles, and static detail totals (`colors.textPrimary`) stay neutral by default—reserving Royal Indigo (`primary`) for primary CTAs, Periwinkle Sky (`accent`) for interactive actions/active navigation/selected chips, and semantic status colors strictly for `AppStatusBadge`, credit utilization indicators, and real earned/overdue ledger cues.
 
 ### Human-Centered Quality Gate
 
@@ -24,30 +24,31 @@ Every screen serves an identifiable customer task, not a visual trend. A custome
 
 > Source of truth: `packages/design-tokens/src/tokens.ts` -> generated into `lib/core/theme/app_tokens.g.dart` (`GeneratedDesignTokens`) and exposed through `AppPalette` & `AppSemanticColors`.
 
-| Token Name | Role | Light Mode (`Cool Mist`) | Dark Mode (`Deep Slate`) |
+| Token Name | Role | Light Mode (`Cool Mist` — unchanged) | True Dark Mode (`Neutral Charcoal`) |
 | :-- | :-- | :-- | :-- |
-| `canvas` | Tier 0 Root `Scaffold` background | `#F8F9FC` | `#0E131F` |
-| `surface` | Tier 1 Elevated card, nav & sheet background | `#FFFFFF` | `#151C2C` |
-| `surfaceSubtle` | Tier 2 Summary band, search bar, metric strip | `#F2F4F9` | `#1E273B` |
-| `border` | `1 dp` hairline card & divider border | `#DADDE8` | `#283347` |
-| `controlBorder` | Interactive input, chip, dropdown & button border | `#6C768D` | `#6F7C96` |
+| `canvas` | Tier 0 Root `Scaffold` background | `#F8F9FC` | `#09090B` |
+| `surface` | Tier 1 Elevated card, nav & sheet background | `#FFFFFF` | `#18181B` |
+| `surfaceSubtle` | Tier 2 Summary band, search bar, metric strip | `#F2F4F9` | `#202024` |
+| `surfaceElevated` | Tier 3 Modal sheets, dialogs & elevated overlays | `#FFFFFF` | `#252529` |
+| `border` | `1 dp` hairline card & divider border | `#DADDE8` | `#303036` |
+| `controlBorder` | Interactive input, chip, dropdown & button border | `#6C768D` | `#6B6B75` |
 | `primary` | Royal Indigo primary CTA | `#2D43D6` | `#2D43D6` |
 | `onPrimary` | Text/icon on `primary` fill | `#FFFFFF` | `#FFFFFF` |
-| `accent` | Interactive links, active nav, selected chips, tertiary CTA | `#2D43D6` | `#6898F9` (`Periwinkle Sky`) |
-| `accentSoft` | Subtle highlight tint for selected chips, nav pill, tertiary button | `#EEF1FF` | `#1A2547` |
-| `accentSoftBorder` | Hairline border for `accentSoft` selected chips & tertiary buttons | `#C5D0FA` | `#2E437A` |
+| `accent` | Interactive links, active nav, selected chips, tertiary CTA | `#2D43D6` | `#8AB4FF` (`Periwinkle Sky`) |
+| `accentSoft` | Subtle highlight tint for selected chips, nav pill, tertiary button | `#EEF1FF` | `#161D31` |
+| `accentSoftBorder` | Hairline border for `accentSoft` selected chips & tertiary buttons | `#C5D0FA` | `#2D3D66` |
 | `loyalty` / `warning` | Loyalty points, warnings | `#8F420A` | `#FBBF24` |
-| `loyaltySoft` | Warning / Loyalty badge fill | `#FEF3C7` | `#312008` |
+| `loyaltySoft` | Warning / Loyalty badge fill | `#FEF3C7` | `#2A1C07` |
 | `success` | Paid / Finalized / Active status | `#0F766E` | `#34D399` |
-| `successSoft` | Success badge fill | `#ECFDF5` | `#092E26` |
+| `successSoft` | Success badge fill | `#ECFDF5` | `#0B241E` |
 | `danger` | Overdue, Voided, Destructive CTA, validation error | `#B91C1C` | `#FCA5A5` |
-| `onDanger` | Text/icon on `danger` destructive CTA fill | `#FFFFFF` | `#0D1B31` |
-| `dangerSoft` | Error banner & destructive badge fill | `#FEF2F2` | `#351319` |
-| `textPrimary` | Headings, primary values, ledger numbers | `#0D1B31` | `#F4F6FB` |
-| `textSecondary` | Subtitles, field labels, metadata | `#283347` | `#DADDE8` |
-| `textMuted` | Captions, timestamps, empty-state hints | `#58637A` | `#95A0B8` |
+| `onDanger` | Text/icon on `danger` destructive CTA fill | `#FFFFFF` | `#09090B` |
+| `dangerSoft` | Error banner & destructive badge fill | `#FEF2F2` | `#2C1216` |
+| `textPrimary` | Headings, primary values, ledger numbers | `#0D1B31` | `#FAFAFA` |
+| `textSecondary` | Subtitles, field labels, metadata | `#283347` | `#C4C4CC` |
+| `textMuted` | Captions, timestamps, empty-state hints | `#58637A` | `#9A9AA4` |
 
-> **Selected `ChoiceChip` / `FilterChip` WCAG AA Pairing (`AppTheme.chipTheme`)**: Selected chips use `colors.accentSoft` fill paired with `colors.accent` label/checkmark and `colors.accentSoftBorder` (`6.47:1` Light `#2D43D6` on `#EEF1FF`, `5.32:1` Dark `#6898F9` on `#1A2547`), verified across `light`, `dark`, `highContrastLight`, and `highContrastDark`. Other verified contrasts: `#FFFFFF` on `#2D43D6` (`7.28:1` AA), `#6898F9` on `#151C2C` (`6.03:1` AA), `#283347` on `#FFFFFF` (`12.69:1` AA), `#DADDE8` on `#151C2C` (`12.55:1` AA), `#95A0B8` on `#1E273B` (`5.68:1` AA), `#8F420A` on `#FEF3C7` (`6.39:1` AA), `#FBBF24` on `#312008` (`9.38:1` AA).
+> **Selected `ChoiceChip` / `FilterChip` WCAG AA Pairing (`AppTheme.chipTheme`)**: Selected chips use `colors.accentSoft` fill paired with `colors.accent` label/checkmark and `colors.accentSoftBorder` (`6.47:1` Light `#2D43D6` on `#EEF1FF`, `8.02:1` Dark `#8AB4FF` on `#161D31`), verified across `light`, `dark`, `highContrastLight`, and `highContrastDark`. Other verified True Dark contrasts: `#FFFFFF` on `#2D43D6` (`7.28:1` AA), `#8AB4FF` on `#18181B` (`8.48:1` AAA), `#FAFAFA` on `#18181B` (`16.97:1` AAA), `#C4C4CC` on `#18181B` (`10.22:1` AAA), `#9A9AA4` on `#202024` (`5.82:1` AA), `#FBBF24` on `#2A1C07` (`9.92:1` AAA), `#34D399` on `#0B241E` (`8.50:1` AAA).
 
 ---
 

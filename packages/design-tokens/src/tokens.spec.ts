@@ -20,6 +20,7 @@ import {
   radiusTokenCatalog,
   semanticColors,
   spacing,
+  surfacePresets,
   touchTargets,
   typography,
 } from "./tokens.js";
@@ -70,10 +71,127 @@ describe("@retail-erp/design-tokens", () => {
     }
   });
 
-  it("maintains strict 3-tier dark luminance depth (canvas < surface < surfaceSubtle)", () => {
+  it("maintains strict True Dark monotonic luminance depth (canvas < surface < surfaceSubtle < surfaceElevated)", () => {
     const dark = semanticColors.dark;
     expect(relativeLuminance(dark.canvas)).toBeLessThan(relativeLuminance(dark.surface));
     expect(relativeLuminance(dark.surface)).toBeLessThan(relativeLuminance(dark.surfaceSubtle));
+    expect(relativeLuminance(dark.surfaceSubtle)).toBeLessThan(
+      relativeLuminance(dark.surfaceElevated),
+    );
+  });
+
+  it("locks all Light Mode semantic tokens, surface presets, and materials unchanged", () => {
+    expect(semanticColors.light).toEqual({
+      canvas: "#F8F9FC",
+      surface: "#FFFFFF",
+      surfaceSubtle: "#F2F4F9",
+      surfaceElevated: "#FFFFFF",
+      border: "#DADDE8",
+      controlBorder: "#6C768D",
+      primary: "#2D43D6",
+      primaryHover: "#2235B5",
+      onPrimary: "#FFFFFF",
+      accent: "#2D43D6",
+      accentSoft: "#EEF1FF",
+      accentSoftBorder: "#C5D0FA",
+      success: "#0F766E",
+      successSoft: "#ECFDF5",
+      successBorder: "#86EFAC",
+      warning: "#8F420A",
+      warningSoft: "#FEF3C7",
+      warningBorder: "#FCD34D",
+      danger: "#B91C1C",
+      dangerHover: "#991B1B",
+      onDanger: "#FFFFFF",
+      dangerSoft: "#FEF2F2",
+      dangerBorder: "#FCA5A5",
+      neutral: "#283347",
+      neutralSoft: "#F2F4F9",
+      neutralBorder: "#DADDE8",
+      textPrimary: "#0D1B31",
+      textSecondary: "#283347",
+      textMuted: "#58637A",
+      focusRing: "#2D43D6",
+    });
+    expect(surfacePresets.light).toEqual({
+      bgSurface: "#ffffff",
+      bgSurfaceMuted: "#f2f4f9",
+      bgSurfaceElevated: "#ffffff",
+      bgSidebar: "#fafbfd",
+      bgTopbar: "#ffffff",
+      bgInput: "#ffffff",
+      borderSubtle: "#dadde8",
+      accentSoftBg: "#eef1ff",
+      accentSoftBorder: "#c5d0fa",
+      accentTeal: "#2a97a6",
+      tableHeaderBg: "#f4f6fb",
+      tableRowHover: "#f1f4fa",
+      segmentSelectedBg: "#ffffff",
+      scrollbarThumb: "#6c768d",
+      statusSuccessBg: "#ecfdf5",
+      statusWarningBg: "#fef3c7",
+      statusDangerBg: "#fef2f2",
+      statusInfoBg: "#eef1ff",
+      statusNeutralBg: "#f2f4f9",
+    });
+    expect(materials.light.chrome.baseHex).toBe("#FFFFFF");
+    expect(materials.light.floating.baseHex).toBe("#FFFFFF");
+    expect(materials.light.overlay.baseHex).toBe("#FFFFFF");
+    expect(materials.light.scrim.baseHex).toBe("#0D1B31");
+  });
+
+  it("enforces Liquid Mist True Dark neutral charcoal semantic tokens and Web/Flutter parity", () => {
+    expect(semanticColors.dark).toEqual({
+      canvas: "#09090B",
+      surface: "#18181B",
+      surfaceSubtle: "#202024",
+      surfaceElevated: "#252529",
+      border: "#303036",
+      controlBorder: "#6B6B75",
+      primary: "#2D43D6",
+      primaryHover: "#3B52E6",
+      onPrimary: "#FFFFFF",
+      accent: "#8AB4FF",
+      accentSoft: "#161D31",
+      accentSoftBorder: "#2D3D66",
+      success: "#34D399",
+      successSoft: "#0B241E",
+      successBorder: "#184F40",
+      warning: "#FBBF24",
+      warningSoft: "#2A1C07",
+      warningBorder: "#6B420F",
+      danger: "#FCA5A5",
+      dangerHover: "#F87171",
+      onDanger: "#09090B",
+      dangerSoft: "#2C1216",
+      dangerBorder: "#752026",
+      neutral: "#D4D4DC",
+      neutralSoft: "#202024",
+      neutralBorder: "#3A3A42",
+      textPrimary: "#FAFAFA",
+      textSecondary: "#C4C4CC",
+      textMuted: "#9A9AA4",
+      focusRing: "#8AB4FF",
+    });
+    expect(surfacePresets.dark.bgSidebar).toBe("#111114");
+    expect(surfacePresets.dark.bgInput).toBe("#121215");
+    expect(surfacePresets.dark.tableHeaderBg).toBe("#1c1c20");
+    expect(surfacePresets.dark.tableRowHover).toBe("#202024");
+    expect(surfacePresets.dark.segmentSelectedBg).toBe("#2a2a30");
+
+    const css = generateWebTokensCss();
+    const dart = generateFlutterTokensDart();
+    expect(css).toContain("--bg-canvas: #09090b;");
+    expect(css).toContain("--bg-surface: #18181b;");
+    expect(css).toContain("--bg-surface-muted: #202024;");
+    expect(css).toContain("--bg-surface-elevated: #252529;");
+    expect(css).toContain("--bg-sidebar: #111114;");
+    expect(css).toContain("--accent-interactive: #8ab4ff;");
+    expect(dart).toContain("static const Color darkCanvas = Color(0xFF09090B);");
+    expect(dart).toContain("static const Color darkSurface = Color(0xFF18181B);");
+    expect(dart).toContain("static const Color darkSurfaceSubtle = Color(0xFF202024);");
+    expect(dart).toContain("static const Color darkSurfaceElevated = Color(0xFF252529);");
+    expect(dart).toContain("static const Color darkAccent = Color(0xFF8AB4FF);");
   });
 
   it("enforces 4-based spatial scale, 8-step rounded geometry radii, accessible touch floors, and Myanmar safe line height", () => {
@@ -126,7 +244,7 @@ describe("@retail-erp/design-tokens", () => {
     expect(DESIGN_SYSTEM_VERSION).toBe("3.3.0");
     expect(foundationSwatches.map((swatch) => swatch.hex)).toEqual([
       "#2D43D6",
-      "#6898F9",
+      "#8AB4FF",
       "#2A97A6",
       "#DADDE8",
       "#283347",

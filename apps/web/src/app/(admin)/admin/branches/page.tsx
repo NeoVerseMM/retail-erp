@@ -170,7 +170,6 @@ function AdminBranchesPageContent() {
             detail: defaultBranch
               ? formatBilingualName(defaultBranch.name, defaultBranch.nameSecondary).primary
               : t("branches.noneAssigned"),
-            tone: "accent",
             icon: <MapPin className="size-4" />,
           },
         ]}

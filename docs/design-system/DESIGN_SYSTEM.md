@@ -8,7 +8,7 @@ This document is the canonical specification for **Retail ERP SaaS** across the 
 
 ## 1. Core Principles (Why Every Decision Exists)
 
-1. **Crisp Mist, Royal Indigo & Scoped Liquid Mist**: Shop counters operate in bright daylight and long shifts. All operational data surfaces (`Card`, tables, POS tiles, totals, inputs, receipts, `AppCard` ledger rows) stay **100% solid opaque** (`#F8F9FC` / `#FFFFFF` Light, `#0E131F` < `#151C2C` < `#1E273B` 3-tier Dark Slate) with `#DADDE8` / `#283347` hairline borders and Royal Indigo (`#2D43D6`) primary actions. Lightweight **Liquid Mist** translucency (`<= 2` active blur regions/viewport, capped at `<= 16px` Web / `sigma <= 14` Flutter) is scoped strictly to floating chrome and overlays (`ADR-0011`) with automatic opaque fallbacks.
+1. **Crisp Mist, Royal Indigo & Scoped Liquid Mist**: Shop counters operate in bright daylight and long shifts. All operational data surfaces (`Card`, tables, POS tiles, totals, inputs, receipts, `AppCard` ledger rows) stay **100% solid opaque** (`#F8F9FC` / `#FFFFFF` Light, neutral True Dark `#09090B` < `#18181B` < `#202024` < `#252529`) with `#DADDE8` / `#303036` hairline borders and Royal Indigo (`#2D43D6`) primary actions. Lightweight **Liquid Mist** translucency (`<= 2` active blur regions/viewport, capped at `<= 16px` Web / `sigma <= 14` Flutter) is scoped strictly to floating chrome and overlays (`ADR-0011`) with automatic opaque fallbacks.
 2. **Consistency Creates Trust**: Shop owners, cashiers, and contractors handle real MMK money, stock counts, and customer credit. Predictable status badges, clear `Primary` / `Secondary` / `Tertiary` button emphasis, and tabular numerals prevent operator errors.
 3. **Foundations First (Not Ad-Hoc Components)**: Every visual change begins at the 5 approved foundation swatches, semantic colors, 15 semantic typography roles, 5-tier breakpoints, and material layers in [`packages/design-tokens/src/tokens.ts`](../../packages/design-tokens/src/tokens.ts) before entering Web or Mobile primitives.
 4. **Accessible by Construction**: WCAG 2.1 AA contrast (`>= 4.5:1` solid and alpha-composited over worst-case underlays, `>= 3.0:1` UI boundaries), visible focus rings (`--focus-ring`), reduced-transparency & high-contrast opaque fallbacks, non-color status icons, screen-reader labels, `>= 44px` Web coarse-pointer targets (`>= 36px` compact shared controls), and `>= 48 dp` mobile hit targets are verified in CI.
@@ -40,40 +40,51 @@ flowchart LR
 | Swatch | Name               | Hex       | Role Across Web & Mobile                                                                        |
 | :----- | :----------------- | :-------- | :---------------------------------------------------------------------------------------------- |
 | 1      | **Royal Indigo**   | `#2D43D6` | Primary CTA buttons, active navigation indicator, Tertiary action ink, Light links & focus ring |
-| 2      | **Periwinkle Sky** | `#6898F9` | Dark-mode interactive accent, links, active icons, and focus ring                               |
+| 2      | **Periwinkle Sky** | `#8AB4FF` | True Dark interactive accent, links, active icons, active navigation ink, and focus ring        |
 | 3      | **Ocean Teal**     | `#2A97A6` | Secondary data series, Payment Method Mix progress bars, and supporting brand accents           |
-| 4      | **Cool Mist**      | `#DADDE8` | Crisp Light hairline borders (`border`), table dividers, and Dark secondary ink                 |
-| 5      | **Deep Slate**     | `#283347` | Light secondary typography, neutral controls, and Dark hairline borders (`border`)              |
+| 4      | **Cool Mist**      | `#DADDE8` | Light-mode crisp hairline borders (`border`) and operational table dividers                     |
+| 5      | **Deep Slate**     | `#283347` | Light-mode secondary typography and neutral interactive controls                                |
 
-### 3.2 Semantic Color Tokens (`Light` & `Dark`)
+### 3.2 Semantic Color Tokens (`Light` & `True Dark`)
 
-| Semantic Token    | Light Hex             | Dark Hex              | Intended Usage                                                |
+| Semantic Token    | Light Hex             | True Dark Hex         | Intended Usage                                                |
 | :---------------- | :-------------------- | :-------------------- | :------------------------------------------------------------ |
-| `canvas`          | `#F8F9FC`             | `#0E131F`             | Tier 0 application shell background                           |
-| `surface`         | `#FFFFFF`             | `#151C2C`             | Tier 1 cards, sheets, tables, navigation chrome               |
-| `surfaceSubtle`   | `#F2F4F9`             | `#1E273B`             | Tier 2 recessed inspector panels, search inputs, subtle pills |
-| `surfaceElevated` | `#FFFFFF`             | `#192133`             | Top-layer modals, popovers, drawers, notifications            |
-| `border`          | `#DADDE8`             | `#283347`             | `1px` hairline borders & table dividers                       |
-| `controlBorder`   | `#6C768D`             | `#6F7C96`             | Interactive input & outline control boundaries (`>= 3:1` UI)  |
+| `canvas`          | `#F8F9FC`             | `#09090B`             | Tier 0 near-black / mist application shell background         |
+| `surface`         | `#FFFFFF`             | `#18181B`             | Tier 1 cards, sheets, tables, navigation chrome               |
+| `surfaceSubtle`   | `#F2F4F9`             | `#202024`             | Tier 2 recessed inspector panels, search inputs, subtle pills |
+| `surfaceElevated` | `#FFFFFF`             | `#252529`             | Tier 3 top-layer modals, popovers, drawers, notifications     |
+| `border`          | `#DADDE8`             | `#303036`             | `1px` neutral hairline borders & table dividers               |
+| `controlBorder`   | `#6C768D`             | `#6B6B75`             | Interactive input & outline control boundaries (`>= 3:1` UI)  |
 | `primary`         | `#2D43D6`             | `#2D43D6`             | Royal Indigo Primary CTA (`onPrimary: #FFFFFF`, `7.28:1` AA)  |
-| `accent`          | `#2D43D6`             | `#6898F9`             | Active links, selected nav items, interactive icons           |
-| `success` / Soft  | `#0F766E` / `#ECFDF5` | `#34D399` / `#092E26` | Posted, Finalized, Paid, Active status                        |
-| `warning` / Soft  | `#8F420A` / `#FEF3C7` | `#FBBF24` / `#312008` | Low Stock, Pending, Partial, Loyalty                          |
-| `danger` / Soft   | `#B91C1C` / `#FEF2F2` | `#FCA5A5` / `#351319` | Overdue, Voided, Destructive CTA, Blocking errors             |
-| `textPrimary`     | `#0D1B31`             | `#F4F6FB`             | Headings, ledger totals, primary body copy                    |
-| `textSecondary`   | `#283347`             | `#DADDE8`             | Subtitles, table headers, field labels                        |
-| `textMuted`       | `#58637A`             | `#95A0B8`             | Timestamps, secondary metadata, placeholder hints             |
+| `accent`          | `#2D43D6`             | `#8AB4FF`             | Active links, selected nav items, interactive icons           |
+| `success` / Soft  | `#0F766E` / `#ECFDF5` | `#34D399` / `#0B241E` | Posted, Finalized, Paid, Active status                        |
+| `warning` / Soft  | `#8F420A` / `#FEF3C7` | `#FBBF24` / `#2A1C07` | Low Stock, Pending, Partial, Loyalty                          |
+| `danger` / Soft   | `#B91C1C` / `#FEF2F2` | `#FCA5A5` / `#2C1216` | Overdue, Voided, Destructive CTA, Blocking errors             |
+| `textPrimary`     | `#0D1B31`             | `#FAFAFA`             | Headings, ledger totals, primary body copy                    |
+| `textSecondary`   | `#283347`             | `#C4C4CC`             | Subtitles, table headers, field labels                        |
+| `textMuted`       | `#58637A`             | `#9A9AA4`             | Timestamps, secondary metadata, placeholder hints             |
+
+#### 3.2.1 Neutral-First, Indigo-Led Color Usage Governance
+
+All five foundation swatches (`#2D43D6`, `#8AB4FF`, `#2A97A6`, `#DADDE8`, `#283347`) remain canonical brand DNA, but they are **not** mandatory decorative accents on every screen. UI components follow a **Neutral-First, Indigo-Led** priority order (using an approximate **~85% neutral / 10% brand interaction / 3% supporting data / 2% operational status** visual-area balance as a design guideline—never making screens monochrome):
+
+1. **Neutral Surfaces & Typography (~85%)**: Default cards, POS product tiles, KPI figures, table cells, form inputs, unselected chips, inactive navigation, and static labels use neutral semantic tokens (`--bg-surface`, `--text-primary`, `--text-secondary`, `--border-subtle`). Establish hierarchy with typography and spacing first.
+2. **Royal Indigo (`#2D43D6`)**: Reserved for primary CTAs, primary brand actions, compact selected counters (e.g., POS `×2` badge), and brand marks. Never apply permanent bright blue borders to unselected cards or tint every icon.
+3. **Periwinkle Sky (`#8AB4FF` True Dark / `#2D43D6` Light)**: Reserved for interactive links (e.g., Invoice `#` links), keyboard focus rings (`--focus-ring`), active navigation icons/labels, and selected True Dark `.erp-chip` states (`#161D31` fill / `#8AB4FF` ink / `#2D3D66` border — avoiding blinding bright white pills in Dark Mode while keeping Light Mode unchanged). Never apply to non-interactive headings, subtitles, or static financial totals.
+4. **Ocean Teal (`#2A97A6` / `--accent-teal`)**: Reserved for secondary meaningful chart series (e.g., Collected Receipts paired with Net Sales, Quantity vs. Revenue) and defined supporting metrics. Never use Teal as a second general-purpose CTA or duplicate the green semantic success palette.
+5. **Cool Mist & Deep Slate**: Preserve their Light Mode roles (`border` / `textSecondary`); never introduce blue-grey Cool Mist or Deep Slate tints as arbitrary True Dark accents.
+6. **Semantic Status Registry (`Success`, `Warning`, `Danger`, `Info`, `Neutral`)**: Preserved unchanged for genuine operational states (Low Stock, Out of Stock, Overdue AR, Balance Due, Voided, Finalized, Posted), always paired with icon + text. Never use warning amber or status green on ordinary chart series or neutral KPI totals, and never flood whole hero cards behind a Royal Indigo CTA when a neutral card + semantic `StatusBadge` communicates state cleanly.
 
 ### 3.3 Liquid Mist Material Layers (`ADR-0011`)
 
 Operational data surfaces (`Card`, `.responsive-table`, POS tiles/totals, inputs, receipts, banners, `AppCard` list items, `SlideOverDrawer` sticky footers) are **ALWAYS 100% opaque**. Translucent Liquid Mist materials are limited to **at most 2 active blur regions per viewport** with **zero animation on `backdrop-filter`**, `-webkit-backdrop-filter` ordered before unprefixed `backdrop-filter`, and automatic opaque fallbacks:
 
-| Material Layer | Light Base / Alpha | Dark Base / Alpha  | Web Blur (`<= 16px`) | Flutter Sigma (`<= 14`) | Specular Rim (L / D)            | Worst-Case Composited AA                |
-| :------------- | :----------------- | :----------------- | :------------------- | :---------------------- | :------------------------------ | :-------------------------------------- |
-| `chrome`       | `#FFFFFF` @ `0.86` | `#151C2C` @ `0.90` | `12px`               | `10`                    | `#FFFFFF@0.92` / `#F4F6FB@0.10` | `>= 4.52:1` (Light), `>= 4.55:1` (Dark) |
-| `floating`     | `#FFFFFF` @ `0.88` | `#151C2C` @ `0.90` | `10px`               | `10`                    | `#FFFFFF@0.95` / `#F4F6FB@0.12` | `>= 4.73:1` (Light), `>= 4.55:1` (Dark) |
-| `overlay`      | `#FFFFFF` @ `0.92` | `#192133` @ `0.92` | `16px`               | `12`                    | `#FFFFFF@0.95` / `#F4F6FB@0.12` | `>= 5.15:1` (Light), `>= 4.54:1` (Dark) |
-| `scrim`        | `#0D1B31` @ `0.45` | `#0E131F` @ `0.62` | `4px`                | N/A (barrier tint)      | —                               | Modal backdrop scrim                    |
+| Material Layer | Light Base / Alpha | True Dark Base / Alpha | Web Blur (`<= 16px`) | Flutter Sigma (`<= 14`) | Specular Rim (L / D)            | Worst-Case Composited AA                |
+| :------------- | :----------------- | :--------------------- | :------------------- | :---------------------- | :------------------------------ | :-------------------------------------- |
+| `chrome`       | `#FFFFFF` @ `0.86` | `#141417` @ `0.90`     | `12px`               | `10`                    | `#FFFFFF@0.92` / `#FAFAFA@0.08` | `>= 4.52:1` (Light), `>= 5.06:1` (Dark) |
+| `floating`     | `#FFFFFF` @ `0.88` | `#18181B` @ `0.92`     | `10px`               | `10`                    | `#FFFFFF@0.95` / `#FAFAFA@0.10` | `>= 4.73:1` (Light), `>= 5.13:1` (Dark) |
+| `overlay`      | `#FFFFFF` @ `0.92` | `#1F1F24` @ `0.94`     | `16px`               | `12`                    | `#FFFFFF@0.95` / `#FAFAFA@0.10` | `>= 5.15:1` (Light), `>= 4.98:1` (Dark) |
+| `scrim`        | `#0D1B31` @ `0.45` | `#09090B` @ `0.68`     | `4px`                | N/A (barrier tint)      | —                               | Modal backdrop scrim                    |
 
 **Stacked Overlay Blur Budget Enforcement (`v3.3.0`)**: On Web, `globals.css` suppresses outer `.erp-mist-bar::before`, `.erp-mist-floating`, `[data-erp-popover][popover="auto"]`, and `.erp-toast-card` blurs whenever a `dialog:modal[open]` is active, suppresses toast blur behind open popovers and sibling toasts, and suppresses inner drawer/modal `.erp-mist-bar::before` + underlying `::backdrop` blur when two or more top-layer modals stack (`<= 2` active blur regions preserved across all flows). `ErpShell` also prevents `Cmd/Ctrl+K` from opening `CommandPalette` over an already-open modal dialog.
 
@@ -150,6 +161,7 @@ Before merging any UI PR across Web or Mobile:
 - [ ] Reduced-transparency, high-contrast, `forced-colors: active`, and `@media print` fallbacks degrade all translucent surfaces cleanly to opaque solids.
 - [ ] All transitions use canonical Liquid Mist motion tokens (`--motion-*` / `--ease-*` on Web, `AppMotion.*` on Flutter), animate only compositor-safe properties (`transform`, `opacity`, lightweight color/border), never animate `backdrop-filter` or `width`/`box-shadow`, and collapse cleanly under Reduced Motion ([`MOTION.md`](./MOTION.md)).
 - [ ] Status color appears only where real operational attention or exception state exists (e.g., overdue AR, low stock, voided/error state), paired with icon + text.
+- [ ] Neutral-First Color Governance holds: no decorative blue outlines on unselected cards, no bright white selected chips in True Dark, no multicolor decorative KPI icons, interactive links (e.g., Invoice `#`) use `--accent-interactive`, and trend charts use Primary (`--accent-interactive`) + Secondary Ocean Teal (`--accent-teal`) + Supporting Neutral (`--text-muted`).
 - [ ] Every changed screen handles Loading, Empty, Partial, Permission Denied, Error/Retry, and Success.
 - [ ] Myanmar text renders at `1.45` (headings) / `1.6` (body/controls; `1.6` floor on Flutter) without clipped stacked diacritics; monetary/quantity figures use `tabular-nums` / `FontFeature.tabularFigures()` (never `font-mono` for MMK/quantities).
 - [ ] Zero horizontal overflow across `390×844`..`1920×1080` on all 24 Web routes and `2.0x` mobile font scale across `320×568`..`1024×768` on Flutter.

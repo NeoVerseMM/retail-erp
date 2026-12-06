@@ -528,7 +528,6 @@ function AdminInventoryContent({
             label: t("inventory.metrics.visibleValueLabel"),
             value: formatMoneyDisplay(visibleStockValue, currencyScale, currency),
             detail: t("inventory.metrics.loadedRows", { count: allBalances.length }),
-            tone: "accent",
             icon: <Wallet className="size-4" />,
           },
         ]}

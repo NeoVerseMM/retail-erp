@@ -549,7 +549,6 @@ function CashManagementPageContent() {
                     currency,
                   ),
                   detail: t("cash.expectedCashDetail"),
-                  tone: "accent",
                   icon: <Wallet className="size-4" />,
                 },
                 {

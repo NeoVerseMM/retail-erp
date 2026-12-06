@@ -195,7 +195,7 @@ export function MobileNavDrawer({
                               onClick={() => dialogRef.current?.close("navigate")}
                               className={`erp-type-body relative flex min-h-10 items-center gap-2.5 rounded-[var(--radius-control-web)] px-2.5 py-2 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
                                 active
-                                  ? "bg-[var(--bg-surface-muted)] font-semibold text-[var(--text-primary)]"
+                                  ? "erp-nav-active font-semibold"
                                   : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                               }`}
                             >
@@ -221,7 +221,7 @@ export function MobileNavDrawer({
                   className="flex min-h-[44px] items-center gap-2.5 rounded-[var(--radius-control-web)] px-2.5 py-1.5 text-left transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
                 >
                   <UserCircle
-                    className="size-5 shrink-0 text-[var(--accent-interactive)]"
+                    className="size-5 shrink-0 text-[var(--text-secondary)]"
                     aria-hidden="true"
                   />
                   <span className="min-w-0">

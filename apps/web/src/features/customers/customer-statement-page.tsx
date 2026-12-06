@@ -240,7 +240,7 @@ export function CustomerStatementPage({ customerId }: { readonly customerId: str
                 <p className="erp-type-label text-[var(--text-muted)]">
                   {t("customers.statementLiveOpenAr")}
                 </p>
-                <p className="erp-type-financial-amount text-[var(--accent-interactive)]">
+                <p className="erp-type-financial-amount text-[var(--text-primary)]">
                   {formatMoneyDisplay(stmt.currentOutstandingAr, currencyScale, currency)}
                 </p>
               </div>

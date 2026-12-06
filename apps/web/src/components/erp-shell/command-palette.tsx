@@ -175,7 +175,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       <div className="space-y-2.5 p-3">
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-2.5">
           <div className="flex items-center gap-2">
-            <Search className="h-4 w-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+            <Search className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
             <h2 id={headingId} className="erp-type-subsection-title text-[var(--text-primary)]">
               {t("shell.commandPaletteTitle")}
             </h2>

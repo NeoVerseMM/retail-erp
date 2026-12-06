@@ -214,7 +214,7 @@ export function DashboardTrendChart({
             >
               <span
                 aria-hidden="true"
-                className="inline-block size-2 shrink-0 rounded-[var(--radius-circle)] bg-[var(--status-success-fg)]"
+                className="inline-block size-2 shrink-0 rounded-[var(--radius-circle)] bg-[var(--accent-teal)]"
               />
               <span>{collectionsLabel}</span>
             </button>
@@ -230,7 +230,7 @@ export function DashboardTrendChart({
           >
             <span
               aria-hidden="true"
-              className="inline-block size-2 shrink-0 rounded-[var(--radius-circle)] bg-[var(--status-warning-fg)]"
+              className="inline-block size-2 shrink-0 rounded-[var(--radius-circle)] bg-[var(--text-muted)]"
             />
             <span>{expensesLabel}</span>
           </button>
@@ -275,7 +275,7 @@ export function DashboardTrendChart({
               <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
                 <span
                   aria-hidden="true"
-                  className="size-1.5 shrink-0 rounded-[var(--radius-pill)] bg-[var(--status-success-fg)]"
+                  className="size-1.5 shrink-0 rounded-[var(--radius-pill)] bg-[var(--accent-teal)]"
                 />
                 <span>{collectionsLabel}</span>
                 <strong className="font-semibold text-[var(--text-primary)]">
@@ -287,7 +287,7 @@ export function DashboardTrendChart({
               <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
                 <span
                   aria-hidden="true"
-                  className="size-1.5 shrink-0 rounded-[var(--radius-pill)] bg-[var(--status-warning-fg)]"
+                  className="size-1.5 shrink-0 rounded-[var(--radius-pill)] bg-[var(--text-muted)]"
                 />
                 <span>{expensesLabel}</span>
                 <strong className="font-semibold text-[var(--text-primary)]">
@@ -367,7 +367,7 @@ export function DashboardTrendChart({
             {showExpenses && expensesCoords.length > 0 ? (
               <polyline
                 fill="none"
-                stroke="var(--status-warning-fg)"
+                stroke="var(--text-muted)"
                 strokeWidth="1.8"
                 strokeDasharray="5 3"
                 strokeLinecap="round"
@@ -380,7 +380,7 @@ export function DashboardTrendChart({
             {showCollections && collectionsLabel && collectionsCoords.length > 0 ? (
               <polyline
                 fill="none"
-                stroke="var(--status-success-fg)"
+                stroke="var(--accent-teal)"
                 strokeWidth="1.8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -405,7 +405,7 @@ export function DashboardTrendChart({
           {showExpenses && expensesCoords[resolvedIndex] ? (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-circle)] border-2 border-[var(--status-warning-fg)] bg-[var(--bg-surface)]"
+              className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-circle)] border-2 border-[var(--text-muted)] bg-[var(--bg-surface)]"
               style={{
                 left: `${(expensesCoords[resolvedIndex]!.x / CHART_WIDTH) * 100}%`,
                 top: `${(expensesCoords[resolvedIndex]!.y / CHART_HEIGHT) * 100}%`,
@@ -416,7 +416,7 @@ export function DashboardTrendChart({
           {showCollections && collectionsLabel && collectionsCoords[resolvedIndex] ? (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-circle)] border-2 border-[var(--status-success-fg)] bg-[var(--bg-surface)]"
+              className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-circle)] border-2 border-[var(--accent-teal)] bg-[var(--bg-surface)]"
               style={{
                 left: `${(collectionsCoords[resolvedIndex]!.x / CHART_WIDTH) * 100}%`,
                 top: `${(collectionsCoords[resolvedIndex]!.y / CHART_HEIGHT) * 100}%`,

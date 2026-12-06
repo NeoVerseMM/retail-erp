@@ -423,7 +423,6 @@ function PurchasesPageContent() {
             label: t("purchases.kpiTotalPosLabel"),
             value: purchasesQuery.data?.meta.totalItems ?? purchases.length,
             detail: t("purchases.kpiTotalPosDetail"),
-            tone: "accent",
             icon: <ClipboardList className="size-4" />,
             active: activeTab === "orders" && !statusFilter,
             onClick: () => replaceUrlParams({ tab: "orders", status: "" }),

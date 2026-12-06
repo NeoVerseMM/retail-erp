@@ -85,6 +85,33 @@ void main() {
     });
 
     test('Light & Dark AppSemanticColors satisfy WCAG 2.1 AA contrast ratios', () {
+      // Lock Light Mode semantic palette unchanged.
+      expect(AppSemanticColors.light.canvas, const Color(0xFFF8F9FC));
+      expect(AppSemanticColors.light.surface, const Color(0xFFFFFFFF));
+      expect(AppSemanticColors.light.surfaceSubtle, const Color(0xFFF2F4F9));
+      expect(AppSemanticColors.light.surfaceElevated, const Color(0xFFFFFFFF));
+      expect(AppSemanticColors.light.border, const Color(0xFFDADDE8));
+      expect(AppSemanticColors.light.controlBorder, const Color(0xFF6C768D));
+      expect(AppSemanticColors.light.primary, const Color(0xFF2D43D6));
+      expect(AppSemanticColors.light.accent, const Color(0xFF2D43D6));
+      expect(AppSemanticColors.light.textPrimary, const Color(0xFF0D1B31));
+      expect(AppSemanticColors.light.textSecondary, const Color(0xFF283347));
+      expect(AppSemanticColors.light.textMuted, const Color(0xFF58637A));
+
+      // Verify Liquid Mist True Dark neutral charcoal palette & Web parity.
+      expect(AppSemanticColors.dark.canvas, const Color(0xFF09090B));
+      expect(AppSemanticColors.dark.surface, const Color(0xFF18181B));
+      expect(AppSemanticColors.dark.surfaceSubtle, const Color(0xFF202024));
+      expect(AppSemanticColors.dark.surfaceElevated, const Color(0xFF252529));
+      expect(AppSemanticColors.dark.border, const Color(0xFF303036));
+      expect(AppSemanticColors.dark.controlBorder, const Color(0xFF6B6B75));
+      expect(AppSemanticColors.dark.primary, const Color(0xFF2D43D6));
+      expect(AppSemanticColors.dark.accent, const Color(0xFF8AB4FF));
+      expect(AppSemanticColors.dark.accentSoft, const Color(0xFF161D31));
+      expect(AppSemanticColors.dark.textPrimary, const Color(0xFFFAFAFA));
+      expect(AppSemanticColors.dark.textSecondary, const Color(0xFFC4C4CC));
+      expect(AppSemanticColors.dark.textMuted, const Color(0xFF9A9AA4));
+
       for (final scheme in <AppSemanticColors>[AppSemanticColors.light, AppSemanticColors.dark]) {
         expect(_contrastRatio(scheme.textPrimary, scheme.surface), greaterThanOrEqualTo(4.5));
         expect(_contrastRatio(scheme.textPrimary, scheme.canvas), greaterThanOrEqualTo(4.5));
@@ -97,6 +124,7 @@ void main() {
         expect(_contrastRatio(scheme.loyalty, scheme.loyaltySoft), greaterThanOrEqualTo(4.5));
         expect(_contrastRatio(scheme.danger, scheme.dangerSoft), greaterThanOrEqualTo(4.5));
         expect(_contrastRatio(scheme.controlBorder, scheme.canvas), greaterThanOrEqualTo(3.0));
+        expect(_contrastRatio(scheme.controlBorder, scheme.surface), greaterThanOrEqualTo(3.0));
       }
     });
 

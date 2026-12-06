@@ -341,7 +341,6 @@ function AdminExpensesPageContent() {
             label: t("expenses.kpiPostedSpend"),
             value: formatMoneyDisplay(visiblePostedSpend, currencyScale, currency),
             detail: t("expenses.kpiPostedSpendDetail", { count: postedExpenses.length }),
-            tone: "accent",
             icon: <Wallet className="size-4" />,
             active: activeTab === "expenses" && !missingReceiptOnly && filterStatus === "",
             onClick: () => {
