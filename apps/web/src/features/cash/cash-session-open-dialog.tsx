@@ -335,8 +335,7 @@ export function CashSessionOpenDialog({
                 </AlertDescription>
               </Alert>
             ) : !fixedDrawerId && drawers.length === 0 ? (
-              <Alert data-testid="no-cash-drawers-alert">
-                <AlertTriangle className="size-4" aria-hidden="true" />
+              <Alert variant="warning" data-testid="no-cash-drawers-alert">
                 <AlertTitle>{t("cash.openDialog.noActiveDrawerTitle")}</AlertTitle>
                 <AlertDescription className="space-y-2">
                   <p>{t("cash.openDialog.noActiveDrawerDesc")}</p>

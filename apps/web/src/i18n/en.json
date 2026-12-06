@@ -973,7 +973,7 @@
   "designSystem.navSectionDesc": "Record inspection, creation, and editing live on dedicated full-page routes with breadcrumbs and Back navigation. Reserve overlays strictly for brief confirmations and compact pickers.",
   "designSystem.navSectionTitle": "Full-Page Navigation & Overlays",
   "designSystem.statusBilingualHeading": "Bilingual EN / MY Parity & Diacritic Clearance",
-  "designSystem.statusSectionDesc": "Unified pill badge pairing a 1px semantic token border, AA contrast fill, Lucide icon, and localized EN/MY labels without leaking raw enums.",
+  "designSystem.statusSectionDesc": "Neutral-first pill badge (A2) pairing a 1px hairline border, solid filled semantic micro-glyph, crisp primary ink, and localized EN/MY labels without leaking raw enums.",
   "designSystem.statusSectionTitle": "StatusBadge Semantic Tones & Sizes",
   "designSystem.statusSizesHeading": "Size Comparison (sm vs md — Headers & Detail Heroes)",
   "designSystem.statusTonesHeading": "5 Semantic Tones (sm — Tables & Worklists)",

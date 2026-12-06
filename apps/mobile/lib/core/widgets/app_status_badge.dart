@@ -32,103 +32,108 @@ class AppStatusBadge extends StatelessWidget {
 
   static _StatusBadgeSpec _resolveStatusSpec(
     String status, {
-    IconData fallbackIcon = Icons.schedule_outlined,
+    IconData fallbackIcon = Icons.schedule_rounded,
   }) {
     final upper = status.trim().toUpperCase();
     return switch (upper) {
       'FINALIZED' => (
         tone: AppStatusTone.success,
-        icon: Icons.check_circle_outline,
+        icon: Icons.check_circle_rounded,
         labelBuilder: (AppL10n l10n) => l10n.statusFinalized,
       ),
       'MIGRATED' => (
         tone: AppStatusTone.info,
-        icon: Icons.history_edu_outlined,
+        icon: Icons.info_rounded,
         labelBuilder: (AppL10n l10n) => l10n.statusMigrated,
       ),
       'VOIDED' => (
         tone: AppStatusTone.danger,
-        icon: Icons.cancel_outlined,
+        icon: Icons.cancel_rounded,
         labelBuilder: (AppL10n l10n) => l10n.statusVoided,
       ),
       'DRAFT' => (
         tone: AppStatusTone.neutral,
-        icon: Icons.edit_note_outlined,
+        icon: Icons.description_rounded,
         labelBuilder: (AppL10n l10n) => l10n.statusDraft,
       ),
       'POSTED' => (
         tone: AppStatusTone.success,
-        icon: Icons.verified_outlined,
+        icon: Icons.check_circle_rounded,
         labelBuilder: (AppL10n l10n) => l10n.statusPosted,
       ),
       'REVERSED' => (
         tone: AppStatusTone.danger,
-        icon: Icons.undo_rounded,
+        icon: Icons.cancel_rounded,
         labelBuilder: (AppL10n l10n) => l10n.statusReversed,
       ),
       'LOW_STOCK' => (
         tone: AppStatusTone.warning,
-        icon: Icons.warning_amber_rounded,
+        icon: Icons.warning_rounded,
         labelBuilder: (AppL10n l10n) => l10n.statusLowStock,
       ),
       'ACTIVE' => (
         tone: AppStatusTone.success,
-        icon: Icons.check_circle_outline,
+        icon: Icons.check_circle_rounded,
         labelBuilder: (AppL10n l10n) => l10n.statusActive,
       ),
       'INACTIVE' => (
         tone: AppStatusTone.neutral,
-        icon: Icons.pause_circle_outline,
+        icon: Icons.remove_circle_rounded,
         labelBuilder: (AppL10n l10n) => l10n.statusInactive,
       ),
       'CUSTOM' => (
         tone: AppStatusTone.info,
-        icon: Icons.edit_outlined,
+        icon: Icons.info_rounded,
         labelBuilder: (AppL10n l10n) => l10n.customUrlBadge,
       ),
       'DEFAULT' => (
         tone: AppStatusTone.neutral,
-        icon: Icons.link_outlined,
+        icon: Icons.remove_circle_rounded,
         labelBuilder: (AppL10n l10n) => l10n.defaultUrlBadge,
       ),
       'LIVE_SALE' || 'HISTORICAL_MANUAL' || 'HISTORICAL_IMPORT' => (
         tone: AppStatusTone.info,
-        icon: Icons.info_outline,
+        icon: Icons.info_rounded,
         labelBuilder: (AppL10n l10n) => l10n.invoiceSourceTypeLabel(upper),
       ),
       'EARN' => (
         tone: AppStatusTone.success,
-        icon: Icons.check_circle_outline,
+        icon: Icons.check_circle_rounded,
         labelBuilder: (AppL10n l10n) => l10n.loyaltyTxTypeLabel(upper),
       ),
       'REDEEM' => (
         tone: AppStatusTone.info,
-        icon: Icons.info_outline,
+        icon: Icons.info_rounded,
         labelBuilder: (AppL10n l10n) => l10n.loyaltyTxTypeLabel(upper),
       ),
       'ADJUST' => (
         tone: AppStatusTone.warning,
-        icon: Icons.warning_amber_rounded,
+        icon: Icons.warning_rounded,
         labelBuilder: (AppL10n l10n) => l10n.loyaltyTxTypeLabel(upper),
       ),
       'EXPIRE' => (
         tone: AppStatusTone.neutral,
-        icon: Icons.schedule_outlined,
+        icon: Icons.schedule_rounded,
         labelBuilder: (AppL10n l10n) => l10n.loyaltyTxTypeLabel(upper),
       ),
       'REVERSE' || 'REVERSAL' => (
         tone: AppStatusTone.danger,
-        icon: Icons.undo_rounded,
+        icon: Icons.cancel_rounded,
         labelBuilder: (AppL10n l10n) => l10n.loyaltyTxTypeLabel(upper),
       ),
       'PAID' || 'SETTLED' || 'COMPLETED' || 'VERIFIED' || 'APPROVED' || 'SUCCESS' => (
         tone: AppStatusTone.success,
-        icon: Icons.check_circle_outline,
+        icon: Icons.check_circle_rounded,
         labelBuilder: (_) => AppL10n.humanizeEnum(upper),
       ),
-      'PARTIAL' || 'PARTIALLY_PAID' || 'PENDING' || 'WARNING' || 'WARN' => (
+      'PARTIAL' || 'PARTIALLY_PAID' || 'WARNING' || 'WARN' => (
         tone: AppStatusTone.warning,
-        icon: Icons.warning_amber_rounded,
+        icon: Icons.warning_rounded,
+        labelBuilder: (_) => AppL10n.humanizeEnum(upper),
+      ),
+      'PENDING' => (
+        tone: AppStatusTone.warning,
+        icon: Icons.schedule_rounded,
         labelBuilder: (_) => AppL10n.humanizeEnum(upper),
       ),
       'OVERDUE' ||
@@ -140,27 +145,27 @@ class AppStatusBadge extends StatelessWidget {
       'OUT_OF_STOCK' ||
       'DANGER' => (
         tone: AppStatusTone.danger,
-        icon: Icons.cancel_outlined,
+        icon: Icons.cancel_rounded,
         labelBuilder: (_) => AppL10n.humanizeEnum(upper),
       ),
       'ERROR' => (
         tone: AppStatusTone.danger,
-        icon: Icons.error_outline,
+        icon: Icons.error_rounded,
         labelBuilder: (_) => AppL10n.humanizeEnum(upper),
       ),
       'INFO' || 'OPEN' || 'IN_PROGRESS' => (
         tone: AppStatusTone.info,
-        icon: Icons.info_outline,
+        icon: Icons.info_rounded,
         labelBuilder: (_) => AppL10n.humanizeEnum(upper),
       ),
       'ARCHIVED' => (
         tone: AppStatusTone.neutral,
-        icon: Icons.remove_circle_outline,
+        icon: Icons.remove_circle_rounded,
         labelBuilder: (_) => AppL10n.humanizeEnum(upper),
       ),
       'DEBUG' => (
         tone: AppStatusTone.neutral,
-        icon: Icons.terminal_outlined,
+        icon: Icons.info_rounded,
         labelBuilder: (_) => AppL10n.humanizeEnum(upper),
       ),
       _ => (
@@ -236,20 +241,26 @@ class AppStatusBadge extends StatelessWidget {
     final colors = context.appColors;
     final resolvedLabel = labelBuilder != null ? labelBuilder!(context.l10n) : label;
     final hasMyanmar = context.isMyanmarLocale || _myanmarScriptPattern.hasMatch(resolvedLabel);
-    final (Color bg, Color fg, Color border) = switch (tone) {
-      AppStatusTone.neutral => (colors.surfaceSubtle, colors.textSecondary, colors.neutralBorder),
-      AppStatusTone.info => (colors.accentSoft, colors.accent, colors.accentSoftBorder),
-      AppStatusTone.success => (colors.successSoft, colors.success, colors.successBorder),
-      AppStatusTone.warning => (colors.loyaltySoft, colors.loyalty, colors.loyaltyBorder),
-      AppStatusTone.danger => (colors.dangerSoft, colors.danger, colors.dangerBorder),
+    // Option A2 (Neutral-First Precision): calm neutral pill surface + 1px hairline +
+    // high-contrast primary text while the filled micro-glyph carries the semantic tone.
+    final Color iconColor = switch (tone) {
+      AppStatusTone.neutral => colors.textMuted,
+      AppStatusTone.info => colors.accent,
+      AppStatusTone.success => colors.success,
+      AppStatusTone.warning => colors.loyalty,
+      AppStatusTone.danger => colors.danger,
     };
     final EdgeInsets padding = switch (size) {
-      AppStatusBadgeSize.sm => EdgeInsets.symmetric(horizontal: 10, vertical: hasMyanmar ? 3.5 : 3),
-      AppStatusBadgeSize.md => EdgeInsets.symmetric(horizontal: 12, vertical: hasMyanmar ? 5 : 4.5),
+      AppStatusBadgeSize.sm => EdgeInsets.symmetric(horizontal: 8, vertical: hasMyanmar ? 3 : 2.5),
+      AppStatusBadgeSize.md => EdgeInsets.symmetric(horizontal: 10, vertical: hasMyanmar ? 4.5 : 4),
     };
     final double iconSize = switch (size) {
-      AppStatusBadgeSize.sm => 14,
-      AppStatusBadgeSize.md => 16,
+      AppStatusBadgeSize.sm => 13,
+      AppStatusBadgeSize.md => 15,
+    };
+    final double gap = switch (size) {
+      AppStatusBadgeSize.sm => 5,
+      AppStatusBadgeSize.md => 6,
     };
 
     return AnimatedContainer(
@@ -257,21 +268,24 @@ class AppStatusBadge extends StatelessWidget {
       curve: AppMotion.curve(context, AppMotion.curveStandard),
       padding: padding,
       decoration: BoxDecoration(
-        color: bg,
+        color: colors.surfaceSubtle,
         borderRadius: BorderRadius.circular(AppRadius.badge),
-        border: Border.all(color: border, width: 1),
+        border: Border.all(color: colors.border, width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
-          Icon(icon, size: iconSize, color: fg),
-          const SizedBox(width: 6),
+          Icon(icon, size: iconSize, color: iconColor),
+          SizedBox(width: gap),
           Flexible(
             child: Text(
               resolvedLabel,
               style: AppTypography.withMyanmarSafety(
-                AppTypography.label(fg, myanmar: hasMyanmar),
+                AppTypography.label(
+                  colors.textPrimary,
+                  myanmar: hasMyanmar,
+                ).copyWith(fontWeight: FontWeight.w500),
                 forceLineHeight: hasMyanmar,
               ),
               softWrap: true,

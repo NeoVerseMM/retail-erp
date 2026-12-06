@@ -113,26 +113,33 @@ test.describe("Liquid Mist v3.3 — Neutral-First, Indigo-Led Color Usage Optimi
       ]),
     );
 
-    // Inventory: Visible Stock Value KPI icon is neutral muted (not decorative blue), Low Stock warnings remain amber
+    // Inventory: Visible Stock Value KPI icon is neutral muted (not decorative blue);
+    // Low Stock A2 pill uses neutral surface + crisp primary label + amber semantic filled micro-glyph
     await navigateAdminRoute(page, "/admin/inventory");
     const inventoryCheck = await page.evaluate(() => {
       const valueCard = document.querySelector('[data-testid="metric-visible-wac-value"]');
-      const lowBadge = document.querySelector('[data-status-tone="warning"]');
+      const lowBadge = document.querySelector<HTMLElement>('[data-status-tone="warning"]');
+      const lowGlyph = lowBadge?.querySelector<SVGElement>("svg");
       const iconColor = valueCard?.querySelector("svg")
         ? getComputedStyle(valueCard.querySelector("svg")!).color
         : null;
-      const lowColor = lowBadge ? getComputedStyle(lowBadge).color : null;
-      return { iconColor, lowColor };
+      return {
+        iconColor,
+        lowBadgeTextColor: lowBadge ? getComputedStyle(lowBadge).color : null,
+        lowGlyphColor: lowGlyph ? getComputedStyle(lowGlyph).color : null,
+      };
     });
     if (inventoryCheck.iconColor) {
       expect(inventoryCheck.iconColor).toBe("rgb(154, 154, 164)");
     }
-    if (inventoryCheck.lowColor) {
-      expect(inventoryCheck.lowColor).toBe("rgb(251, 191, 36)");
+    if (inventoryCheck.lowGlyphColor) {
+      expect(inventoryCheck.lowGlyphColor).toBe("rgb(251, 191, 36)");
+      expect(inventoryCheck.lowBadgeTextColor).toBe("rgb(250, 250, 250)");
     }
 
     // Invoices: invoice number renders as Periwinkle interactive link in True Dark, and selected filter chip is dark-indigo
     await navigateAdminRoute(page, "/admin/invoices");
+    await expect(page.locator("td[data-stack-primary] a").first()).toBeVisible();
     const invoiceCheck = await page.evaluate(() => {
       const invLink = document.querySelector<HTMLAnchorElement>("td[data-stack-primary] a");
       const activeChip = document.querySelector<HTMLElement>('.erp-chip[aria-pressed="true"]');
@@ -150,6 +157,7 @@ test.describe("Liquid Mist v3.3 — Neutral-First, Indigo-Led Color Usage Optimi
     await switchAdminPreferencesUi(page, { themeMode: "LIGHT", locale: "EN" });
     await navigateAdminRoute(page, "/admin/invoices");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "LIGHT");
+    await expect(page.locator("td[data-stack-primary] a").first()).toBeVisible();
 
     const lightCheck = await page.evaluate(() => {
       const invLink = document.querySelector<HTMLAnchorElement>("td[data-stack-primary] a");

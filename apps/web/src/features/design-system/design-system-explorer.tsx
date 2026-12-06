@@ -1327,7 +1327,7 @@ export function DesignSystemExplorer() {
                       className="rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2"
                     >
                       <p className="erp-type-caption mb-1.5 font-mono text-[var(--text-muted)]">
-                        Light · 1px token border
+                        Light · Neutral pill + filled glyph
                       </p>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <StatusBadge status="ACTIVE" />
@@ -1342,7 +1342,7 @@ export function DesignSystemExplorer() {
                       className="rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2"
                     >
                       <p className="erp-type-caption mb-1.5 font-mono text-[var(--text-muted)]">
-                        Dark · 1px token border
+                        Dark · Neutral pill + filled glyph
                       </p>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <StatusBadge status="ACTIVE" />
@@ -1847,11 +1847,12 @@ export function DesignSystemExplorer() {
               <CardHeader>
                 <CardTitle>Inline Alerts &amp; Recovery Feedback</CardTitle>
                 <CardDescription>
-                  Semantic variants using{" "}
-                  <code className="erp-type-caption font-mono">--status-info-*</code>,{" "}
-                  <code className="erp-type-caption font-mono">--status-success-*</code>,{" "}
-                  <code className="erp-type-caption font-mono">--status-warning-*</code>, and{" "}
-                  <code className="erp-type-caption font-mono">--status-danger-*</code>.
+                  Neutral surface with a 3px semantic left accent rail, solid filled micro-glyph,
+                  and high-contrast primary/secondary copy across{" "}
+                  <code className="erp-type-caption font-mono">info</code>,{" "}
+                  <code className="erp-type-caption font-mono">success</code>,{" "}
+                  <code className="erp-type-caption font-mono">warning</code>, and{" "}
+                  <code className="erp-type-caption font-mono">destructive</code>.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-2">

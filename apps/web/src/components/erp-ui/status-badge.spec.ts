@@ -22,25 +22,52 @@ describe("StatusBadge", () => {
     currentLocale = "EN";
   });
 
-  it("maps all 5 semantic tones with token border, fill, and foreground classes", () => {
+  it("maps all 5 semantic tones with Option A2 neutral pill surface and semantic filled micro-glyphs", () => {
     const cases: ReadonlyArray<{
       readonly status: string;
       readonly expectedTone: StatusTone;
+      readonly expectedIconClass: string;
       readonly expectedLabel: string;
     }> = [
-      { status: "FINALIZED", expectedTone: "success", expectedLabel: "Finalized" },
-      { status: "LIVE", expectedTone: "info", expectedLabel: "Production (Live)" },
-      { status: "LOW_STOCK", expectedTone: "warning", expectedLabel: "Low Stock" },
-      { status: "VOIDED", expectedTone: "danger", expectedLabel: "Voided" },
-      { status: "DRAFT", expectedTone: "neutral", expectedLabel: "Draft" },
+      {
+        status: "FINALIZED",
+        expectedTone: "success",
+        expectedIconClass: "text-[var(--status-success-fg)]",
+        expectedLabel: "Finalized",
+      },
+      {
+        status: "LIVE",
+        expectedTone: "info",
+        expectedIconClass: "text-[var(--status-info-fg)]",
+        expectedLabel: "Production (Live)",
+      },
+      {
+        status: "LOW_STOCK",
+        expectedTone: "warning",
+        expectedIconClass: "text-[var(--status-warning-fg)]",
+        expectedLabel: "Low Stock",
+      },
+      {
+        status: "VOIDED",
+        expectedTone: "danger",
+        expectedIconClass: "text-[var(--status-danger-fg)]",
+        expectedLabel: "Voided",
+      },
+      {
+        status: "DRAFT",
+        expectedTone: "neutral",
+        expectedIconClass: "text-[var(--text-muted)]",
+        expectedLabel: "Draft",
+      },
     ];
 
     for (const item of cases) {
       const html = renderToStaticMarkup(createElement(StatusBadge, { status: item.status }));
       expect(html).toContain(`data-status-tone="${item.expectedTone}"`);
-      expect(html).toContain(`border-[var(--status-${item.expectedTone}-border)]`);
-      expect(html).toContain(`bg-[var(--status-${item.expectedTone}-bg)]`);
-      expect(html).toContain(`text-[var(--status-${item.expectedTone}-fg)]`);
+      expect(html).toContain("border-[var(--border-subtle)]");
+      expect(html).toContain("bg-[var(--bg-surface-muted)]");
+      expect(html).toContain("text-[var(--text-primary)]");
+      expect(html).toContain(item.expectedIconClass);
       expect(html).toContain("erp-status-badge");
       expect(html).toContain("erp-type-label");
       expect(html).toContain("rounded-[var(--radius-badge)]");
@@ -49,20 +76,21 @@ describe("StatusBadge", () => {
       expect(html).not.toContain("overflow-hidden");
       expect(html).toContain(`<span>${item.expectedLabel}</span>`);
       expect(html).toContain("<svg");
+      expect(html).toContain('fill-rule="evenodd"');
     }
   });
 
   it("supports sm (default) and md size geometry with matching icon sizes", () => {
     const smHtml = renderToStaticMarkup(createElement(StatusBadge, { status: "ACTIVE" }));
     expect(smHtml).toContain('data-status-size="sm"');
-    expect(smHtml).toContain("px-2.5 py-0.5");
+    expect(smHtml).toContain("px-2 py-0.5 font-medium");
     expect(smHtml).toContain("size-3.5 shrink-0");
 
     const mdHtml = renderToStaticMarkup(
       createElement(StatusBadge, { status: "ACTIVE", size: "md" }),
     );
     expect(mdHtml).toContain('data-status-size="md"');
-    expect(mdHtml).toContain("px-3 py-1 text-[12.5px]");
+    expect(mdHtml).toContain("px-2.5 py-1 text-[12.5px] font-medium");
     expect(mdHtml).toContain("size-4 shrink-0");
   });
 

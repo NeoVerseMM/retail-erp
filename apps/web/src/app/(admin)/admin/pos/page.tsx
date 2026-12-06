@@ -3054,11 +3054,10 @@ export default function PosPage() {
           className="flex flex-col items-start gap-2 py-1.5 sm:flex-row sm:items-center sm:justify-between sm:py-2"
         >
           <div className="min-w-0 flex-1 space-y-0.5">
-            <AlertTitle className="erp-type-body-strong flex items-center gap-1.5 text-inherit">
-              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+            <AlertTitle className="erp-type-body-strong">
               <span>{drawerGateCopy.title}</span>
             </AlertTitle>
-            <AlertDescription className="erp-type-helper-text text-inherit">
+            <AlertDescription className="erp-type-helper-text">
               {drawerGateCopy.description}
             </AlertDescription>
           </div>
@@ -3086,8 +3085,7 @@ export default function PosPage() {
           className="flex flex-col items-start gap-2 py-1.5 sm:flex-row sm:items-center sm:justify-between sm:py-2"
         >
           <div className="min-w-0 flex-1 space-y-0.5">
-            <AlertTitle className="erp-type-body-strong flex items-center gap-1.5 text-inherit">
-              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+            <AlertTitle className="erp-type-body-strong">
               <span>{t("pos.stockLoadErrorTitle")}</span>
             </AlertTitle>
             <AlertDescription className="erp-type-helper-text text-inherit">

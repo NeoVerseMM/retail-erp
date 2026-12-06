@@ -117,16 +117,20 @@ class AppErrorBanner extends StatelessWidget {
     final l10n = context.l10n;
     final hasMyanmar = context.isMyanmarLocale || _myanmarScriptPattern.hasMatch(message);
     return AppCard(
-      backgroundColor: colors.dangerSoft,
-      borderColor: colors.danger,
-      padding: const EdgeInsets.all(10),
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      accentStripeColor: colors.danger,
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Icon(Icons.error_outline, color: colors.danger, size: 20),
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(Icons.error_rounded, color: colors.danger, size: 18),
+              ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Semantics(
@@ -135,7 +139,7 @@ class AppErrorBanner extends StatelessWidget {
                   child: Text(
                     message,
                     style: AppTypography.withMyanmarSafety(
-                      AppTypography.bodyStrong(colors.danger, myanmar: hasMyanmar),
+                      AppTypography.bodyStrong(colors.textPrimary, myanmar: hasMyanmar),
                       forceLineHeight: hasMyanmar,
                     ),
                   ),
@@ -143,7 +147,7 @@ class AppErrorBanner extends StatelessWidget {
               ),
               if (onDismiss != null)
                 IconButton(
-                  icon: Icon(Icons.close, size: 18, color: colors.danger),
+                  icon: Icon(Icons.close, size: 18, color: colors.textSecondary),
                   tooltip: l10n.dismissErrorTooltip,
                   onPressed: onDismiss,
                   constraints: const BoxConstraints(

@@ -1,15 +1,6 @@
 "use client";
 
 import { createElement, type HTMLAttributes, type ReactNode } from "react";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  FileText,
-  Info,
-  MinusCircle,
-  XCircle,
-} from "lucide-react";
 import enMessages from "@/i18n/en.json";
 import { localizeStatus } from "@/i18n/helpers";
 import { useOptionalLocale } from "@/i18n/i18n-provider";
@@ -186,27 +177,74 @@ export const STATUS_REGISTRY: Readonly<Record<string, StatusRegistryEntry>> = {
   SKIPPED: { tone: "neutral", icon: "minus" },
 };
 
-const TONE_CLASSES: Record<StatusTone, string> = {
-  success:
-    "border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)]",
-  warning:
-    "border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]",
-  danger:
-    "border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]",
-  info: "border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-[var(--status-info-fg)]",
-  neutral:
-    "border-[var(--status-neutral-border)] bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)]",
+/**
+ * Option A2 (Neutral-First Precision):
+ * Neutral pill surface + subtle hairline + crisp primary ink, while the Apple-style
+ * solid filled micro-glyph carries the unmistakable semantic tone color.
+ */
+const BADGE_SURFACE_CLASS =
+  "border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)]";
+
+const TONE_ICON_CLASSES: Record<StatusTone, string> = {
+  success: "text-[var(--status-success-fg)]",
+  warning: "text-[var(--status-warning-fg)]",
+  danger: "text-[var(--status-danger-fg)]",
+  info: "text-[var(--status-info-fg)]",
+  neutral: "text-[var(--text-muted)]",
 };
 
 const SIZE_CLASSES: Record<StatusBadgeSize, string> = {
-  sm: "px-2.5 py-0.5",
-  md: "px-3 py-1 text-[12.5px]",
+  sm: "px-2 py-0.5 font-medium",
+  md: "px-2.5 py-1 text-[12.5px] font-medium",
 };
 
 const ICON_SIZE_CLASSES: Record<StatusBadgeSize, string> = {
   sm: "size-3.5 shrink-0",
   md: "size-4 shrink-0",
 };
+
+const STATUS_MICRO_GLYPH_PATHS: Record<StatusIconKind, string> = {
+  check:
+    "M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm3.28 5.28a.75.75 0 0 0-1.06-1.06L7 8.94 5.78 7.72a.75.75 0 0 0-1.06 1.06l1.75 1.75a.75.75 0 0 0 1.06 0l3.75-3.75Z",
+  info: "M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm0 2.9a.85.85 0 1 1 0 1.7.85.85 0 0 1 0-1.7Zm-.75 3.1a.75.75 0 0 1 1.5 0v3.25a.75.75 0 0 1-1.5 0V7.5Z",
+  alert:
+    "M6.7 2.65c.58-1 2.02-1 2.6 0l5.02 8.7c.58 1-.14 2.25-1.3 2.25H2.98c-1.16 0-1.88-1.25-1.3-2.25l5.02-8.7ZM8 5.25a.75.75 0 0 1 .75.75v2.75a.75.75 0 0 1-1.5 0V6A.75.75 0 0 1 8 5.25Zm0 6.5a.85.85 0 1 0 0-1.7.85.85 0 0 0 0 1.7Z",
+  clock:
+    "M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm.75 3.25a.75.75 0 0 0-1.5 0V8c0 .27.14.52.38.65l2.25 1.3a.75.75 0 1 0 .75-1.3L8.75 7.57V4.75Z",
+  x: "M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm2.78 4.78a.75.75 0 0 0-1.06-1.06L8 6.94 6.28 5.22a.75.75 0 0 0-1.06 1.06L6.94 8 5.22 9.72a.75.75 0 1 0 1.06 1.06L8 9.06l1.72 1.72a.75.75 0 1 0 1.06-1.06L9.06 8l1.72-1.72Z",
+  minus:
+    "M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM5.25 7.25a.75.75 0 0 0 0 1.5h5.5a.75.75 0 0 0 0-1.5h-5.5Z",
+  file: "M4.25 1.75A1.25 1.25 0 0 0 3 3v10c0 .69.56 1.25 1.25 1.25h7.5c.69 0 1.25-.56 1.25-1.25V5.81a1.25 1.25 0 0 0-.37-.88L9.82 2.12a1.25 1.25 0 0 0-.88-.37H4.25Zm1.5 5.5a.65.65 0 0 0 0 1.3h4.5a.65.65 0 0 0 0-1.3h-4.5Zm0 2.75a.65.65 0 0 0 0 1.3h3a.65.65 0 0 0 0-1.3h-3Z",
+};
+
+/**
+ * Apple SF Symbols-inspired solid filled 16x16 micro-glyph using even-odd cutout paths
+ * so inner symbols remain razor-sharp and background-agnostic across Light, True Dark,
+ * High Contrast, Forced Colors, and Print modes.
+ */
+export function StatusMicroIcon({
+  kind,
+  className,
+}: {
+  readonly kind: StatusIconKind;
+  readonly className?: string;
+}) {
+  return createElement(
+    "svg",
+    {
+      viewBox: "0 0 16 16",
+      fill: "currentColor",
+      "aria-hidden": true,
+      "data-status-glyph": kind,
+      className,
+    },
+    createElement("path", {
+      fillRule: "evenodd",
+      clipRule: "evenodd",
+      d: STATUS_MICRO_GLYPH_PATHS[kind],
+    }),
+  );
+}
 
 /**
  * Converts raw enum identifiers (e.g. `CUSTOM_WORKFLOW_STATE`, `UNKNOWN_CODE`)
@@ -273,24 +311,15 @@ export function resolveStatusBadge({
   };
 }
 
-function createStatusIcon(kind: StatusIconKind, size: StatusBadgeSize): ReactNode {
-  const className = ICON_SIZE_CLASSES[size];
-  switch (kind) {
-    case "check":
-      return createElement(CheckCircle2, { className, "aria-hidden": true });
-    case "alert":
-      return createElement(AlertTriangle, { className, "aria-hidden": true });
-    case "x":
-      return createElement(XCircle, { className, "aria-hidden": true });
-    case "info":
-      return createElement(Info, { className, "aria-hidden": true });
-    case "minus":
-      return createElement(MinusCircle, { className, "aria-hidden": true });
-    case "file":
-      return createElement(FileText, { className, "aria-hidden": true });
-    default:
-      return createElement(Clock, { className, "aria-hidden": true });
-  }
+function createStatusIcon(
+  kind: StatusIconKind,
+  tone: StatusTone,
+  size: StatusBadgeSize,
+): ReactNode {
+  return createElement(StatusMicroIcon, {
+    kind,
+    className: cn(ICON_SIZE_CLASSES[size], TONE_ICON_CLASSES[tone]),
+  });
 }
 
 export interface StatusBadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, "children"> {
@@ -320,10 +349,13 @@ export function StatusBadge({
       : icon !== undefined
         ? createElement(
             "span",
-            { className: "inline-flex shrink-0 items-center", "aria-hidden": true },
+            {
+              className: cn("inline-flex shrink-0 items-center", TONE_ICON_CLASSES[resolved.tone]),
+              "aria-hidden": true,
+            },
             icon,
           )
-        : createStatusIcon(resolved.iconKind, size);
+        : createStatusIcon(resolved.iconKind, resolved.tone, size);
 
   return createElement(
     "span",
@@ -332,8 +364,8 @@ export function StatusBadge({
       "data-status-size": size,
       className: cn(
         "erp-type-label erp-status-badge inline-flex items-center gap-1.5 rounded-[var(--radius-badge)] border whitespace-nowrap",
+        BADGE_SURFACE_CLASS,
         SIZE_CLASSES[size],
-        TONE_CLASSES[resolved.tone],
         className,
       ),
       ...rest,

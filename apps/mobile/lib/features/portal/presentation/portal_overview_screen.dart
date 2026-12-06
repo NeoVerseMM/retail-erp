@@ -87,9 +87,7 @@ class PortalOverviewScreen extends ConsumerWidget {
                           ),
                           trailing: AppStatusBadge(
                             label: hasBalance ? l10n.balanceDueStatus : l10n.balanceSettledStatus,
-                            icon: hasBalance
-                                ? Icons.account_balance_wallet_outlined
-                                : Icons.check_circle_outline,
+                            icon: hasBalance ? Icons.error_rounded : Icons.check_circle_rounded,
                             tone: hasBalance ? AppStatusTone.danger : AppStatusTone.success,
                             size: AppStatusBadgeSize.md,
                           ),

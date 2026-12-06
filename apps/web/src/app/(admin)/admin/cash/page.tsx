@@ -4,7 +4,6 @@ import type { components } from "@retail-erp/api-client";
 import { compareDecimal } from "@retail-erp/shared-utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle,
   ArrowLeftRight,
   Banknote,
   CalendarCheck2,
@@ -425,7 +424,6 @@ function CashManagementPageContent() {
           <div className="space-y-4">
             {drawerOccupancy.otherOpenSessions.length > 0 ? (
               <Alert variant="destructive" role="alert" data-testid="my-session-other-open-alert">
-                <AlertTriangle className="size-4" aria-hidden="true" />
                 <AlertTitle>{t("cash.drawerOpenByOtherTitle")}</AlertTitle>
                 <AlertDescription className="space-y-1.5">
                   <ul className="erp-type-body space-y-1">
@@ -447,7 +445,6 @@ function CashManagementPageContent() {
 
             {pendingHandover ? (
               <Alert data-testid="my-session-pending-handover-alert">
-                <ArrowLeftRight className="size-4" aria-hidden="true" />
                 <AlertTitle>{t("cash.pendingHandoverTitle")}</AlertTitle>
                 <AlertDescription>
                   {pendingHandover.cashDrawerName}: {pendingHandover.sessionNumber} (

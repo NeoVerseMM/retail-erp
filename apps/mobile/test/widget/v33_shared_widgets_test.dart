@@ -893,24 +893,23 @@ void main() {
           final Container smContainer = tester.widget<Container>(
             find.descendant(of: smBadgeFinder, matching: find.byType(Container)),
           );
-          expect(smContainer.padding, const EdgeInsets.symmetric(horizontal: 10, vertical: 3));
+          expect(smContainer.padding, const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5));
           final BoxDecoration smDecoration = smContainer.decoration! as BoxDecoration;
           expect(smDecoration.borderRadius, BorderRadius.circular(AppRadius.badge));
           expect(smDecoration.boxShadow, isNull);
           expect(smDecoration.gradient, isNull);
-          expect(
-            smDecoration.border,
-            Border.all(color: AppSemanticColors.light.successBorder, width: 1),
-          );
+          expect(smDecoration.color, AppSemanticColors.light.surfaceSubtle);
+          expect(smDecoration.border, Border.all(color: AppSemanticColors.light.border, width: 1));
           final Icon smIcon = tester.widget<Icon>(
             find.descendant(of: smBadgeFinder, matching: find.byType(Icon)),
           );
-          expect(smIcon.size, 14);
+          expect(smIcon.size, 13);
+          expect(smIcon.color, AppSemanticColors.light.success);
           final Row smRow = tester.widget<Row>(
             find.descendant(of: smBadgeFinder, matching: find.byType(Row)),
           );
           expect(smRow.crossAxisAlignment, CrossAxisAlignment.center);
-          expect((smRow.children[1] as SizedBox).width, 6);
+          expect((smRow.children[1] as SizedBox).width, 5);
 
           final Finder mdBadgeFinder = find.ancestor(
             of: find.text('Migrated'),
@@ -919,11 +918,12 @@ void main() {
           final Container mdContainer = tester.widget<Container>(
             find.descendant(of: mdBadgeFinder, matching: find.byType(Container)),
           );
-          expect(mdContainer.padding, const EdgeInsets.symmetric(horizontal: 12, vertical: 4.5));
+          expect(mdContainer.padding, const EdgeInsets.symmetric(horizontal: 10, vertical: 4));
           final Icon mdIcon = tester.widget<Icon>(
             find.descendant(of: mdBadgeFinder, matching: find.byType(Icon)),
           );
-          expect(mdIcon.size, 16);
+          expect(mdIcon.size, 15);
+          expect(mdIcon.color, AppSemanticColors.light.accent);
           await expectAccessible(tester);
 
           // MY Dark checks: Myanmar vertical padding safety + localized labels.
@@ -948,7 +948,7 @@ void main() {
           final Container mySmContainer = tester.widget<Container>(
             find.descendant(of: mySmBadgeFinder, matching: find.byType(Container)),
           );
-          expect(mySmContainer.padding, const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5));
+          expect(mySmContainer.padding, const EdgeInsets.symmetric(horizontal: 8, vertical: 3));
 
           final Finder myMdBadgeFinder = find.ancestor(
             of: find.text(AppL10n.my.statusMigrated),
@@ -957,7 +957,7 @@ void main() {
           final Container myMdContainer = tester.widget<Container>(
             find.descendant(of: myMdBadgeFinder, matching: find.byType(Container)),
           );
-          expect(myMdContainer.padding, const EdgeInsets.symmetric(horizontal: 12, vertical: 5));
+          expect(myMdContainer.padding, const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5));
           final Text myMdText = tester.widget<Text>(find.text(AppL10n.my.statusMigrated));
           expect(myMdText.style?.height, greaterThanOrEqualTo(1.6));
           await expectAccessible(tester);

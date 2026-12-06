@@ -973,7 +973,7 @@
   "designSystem.navSectionDesc": "မှတ်တမ်း ကြည့်ရှုခြင်း၊ ဖန်တီးခြင်းနှင့် ပြင်ဆင်ခြင်းများကို Breadcrumb နှင့် ပြန်သွားရန် လင့်ခ်ပါသော စာမျက်နှာအပြည့်များဖြင့် ဆောင်ရွက်ပါသည်။",
   "designSystem.navSectionTitle": "စာမျက်နှာအပြည့် လမ်းညွှန်မှုနှင့် Overlay များ",
   "designSystem.statusBilingualHeading": "အင်္ဂလိပ် / မြန်မာ ဘာသာစကား တွဲဖက်ပြသမှု",
-  "designSystem.statusSectionDesc": "1px ဘောင်၊ WCAG AA အရောင်၊ Lucide အိုင်ကွန်နှင့် EN/MY ဘာသာပြန် စာသားများ ပါဝင်သော StatusBadge စနစ်။",
+  "designSystem.statusSectionDesc": "1px ဘောင်၊ အရောင်ပြည့် semantic micro-glyph အိုင်ကွန်၊ ကြည်လင်သော စာသားနှင့် EN/MY ဘာသာပြန်များ ပါဝင်သော Neutral-First StatusBadge (A2) စနစ်။",
   "designSystem.statusSectionTitle": "StatusBadge အရောင်စနစ်နှင့် အရွယ်အစားများ",
   "designSystem.statusSizesHeading": "အရွယ်အစား နှိုင်းယှဉ်မှု (sm နှင့် md)",
   "designSystem.statusTonesHeading": "အခြေအနေ အရောင် ၅ မျိုး (sm — ဇယားများအတွက်)",
