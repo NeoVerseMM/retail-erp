@@ -294,7 +294,7 @@ export function AdminUtilityBar({
                 data-testid="header-user-menu-trigger"
                 aria-label={`${displayName} — ${t("shell.userMenuLabel")}`}
                 title={`${displayName} (${t("shell.userMenuLabel")})`}
-                className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none hover:bg-[var(--accent-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] sm:size-7.5"
+                className="erp-btn-primary inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] border text-[var(--accent-primary-ink)] transition-[background-color,box-shadow,transform] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] sm:size-7.5"
               >
                 <span
                   data-testid="header-user-initials"
@@ -317,49 +317,65 @@ export function AdminUtilityBar({
                 data-erp-popover-align="end"
                 style={popoverStyle}
                 data-testid="header-user-menu-popover"
-                className="erp-mist-overlay max-h-[calc(100dvh-4.5rem)] w-64 max-w-[calc(100vw-1rem)] space-y-1 overflow-y-auto rounded-[var(--radius-md)] p-1.5"
+                className="erp-mist-overlay max-h-[calc(100dvh-4.5rem)] w-[17.5rem] max-w-[calc(100vw-1rem)] space-y-1.5 overflow-y-auto rounded-[var(--radius-card)] p-2"
               >
                 {/* 1. Compact User Identity */}
-                <div className="px-2 py-1">
-                  <p className="erp-type-navigation-label truncate font-semibold text-[var(--text-primary)]">
-                    {displayName}
-                  </p>
-                  <p className="erp-type-caption truncate text-[var(--text-muted)]">
-                    {roleLabel} · {session.user.email}
-                  </p>
+                <div className="flex items-center gap-2.5 px-2 py-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="erp-btn-primary inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-circle)] border text-[var(--accent-primary-ink)]"
+                  >
+                    <span
+                      className={
+                        isMyanmar
+                          ? "erp-type-label font-myanmar leading-none font-semibold text-[var(--accent-primary-ink)]"
+                          : "erp-type-label leading-none font-bold tracking-tight text-[var(--accent-primary-ink)]"
+                      }
+                    >
+                      {initials}
+                    </span>
+                  </span>
+                  <div className="min-w-0">
+                    <p className="erp-type-body-strong truncate text-[var(--text-primary)]">
+                      {displayName}
+                    </p>
+                    <p className="erp-type-caption truncate text-[var(--text-muted)]">
+                      {roleLabel} · {session.user.email}
+                    </p>
+                  </div>
                 </div>
 
                 {/* 2. Profile Link */}
-                <div className="border-t border-[var(--border-subtle)] pt-1">
+                <div className="erp-popover-divider border-t pt-1.5">
                   <Link
                     href="/admin/profile"
                     data-testid="popover-user-profile-link"
                     data-erp-control
                     onClick={hideUserPopover}
-                    className="erp-type-navigation-label flex min-h-[max(1.75rem,var(--target-size))] items-center justify-between gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-[var(--text-secondary)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                    className="erp-popover-row erp-type-navigation-label group flex min-h-[max(2rem,var(--target-size))] items-center justify-between gap-2 px-2.5 py-1.5 text-[var(--text-secondary)]"
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <User
-                        className="size-3.5 shrink-0 text-[var(--text-muted)]"
+                        className="size-3.5 shrink-0 text-[var(--text-muted)] transition-colors duration-[var(--motion-fast)] group-hover:text-[var(--text-primary)]"
                         aria-hidden="true"
                       />
                       <span className="truncate">{t("nav.profile")}</span>
                     </span>
                     <ChevronRight
-                      className="size-3.5 shrink-0 text-[var(--text-muted)]"
+                      className="size-3.5 shrink-0 text-[var(--text-muted)] transition-transform duration-[var(--motion-fast)] group-hover:translate-x-0.5 group-hover:text-[var(--text-primary)] motion-reduce:transform-none"
                       aria-hidden="true"
                     />
                   </Link>
                 </div>
 
-                {/* 3. Minimal Display Controls */}
-                <div className="space-y-1.5 border-t border-[var(--border-subtle)] px-2 py-1.5">
-                  <div className="space-y-1">
+                {/* 3. Sculpted Tier 1 Display Controls */}
+                <div className="erp-popover-divider space-y-2 border-t px-2 py-2">
+                  <div className="space-y-1.5">
                     <p className="erp-type-label font-medium text-[var(--text-muted)]">
                       {t("shell.layoutLabel")}
                     </p>
                     <div
-                      className="grid grid-cols-2 gap-0.5 rounded-[var(--radius-control-web)] bg-[var(--bg-surface-muted)] p-0.5"
+                      className="erp-popover-segmented grid grid-cols-2 gap-0.5"
                       role="group"
                       aria-label={t("shell.layoutLabel")}
                     >
@@ -379,14 +395,10 @@ export function AdminUtilityBar({
                               void updatePreferences({ navigationLayout: opt.value });
                               hideUserPopover();
                             }}
-                            className={`erp-type-label inline-flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-[calc(var(--radius-control-web)-2px)] px-1.5 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
-                              active
-                                ? "bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-2xs ring-1 ring-[var(--border-subtle)]"
-                                : "font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                            }`}
+                            className="erp-popover-seg-btn erp-type-label inline-flex min-w-0 cursor-pointer items-center justify-center gap-1.5 px-2 py-1 font-medium motion-reduce:transition-none"
                           >
                             <Icon
-                              className={`size-3 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
+                              className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
                               aria-hidden="true"
                             />
                             <span className="truncate">{compactLabel || opt.label}</span>
@@ -401,7 +413,7 @@ export function AdminUtilityBar({
                       {t("shell.themeLabel")}
                     </span>
                     <div
-                      className="inline-flex items-center gap-0.5 rounded-[var(--radius-control-web)] bg-[var(--bg-surface-muted)] p-0.5"
+                      className="erp-popover-segmented inline-flex items-center gap-0.5"
                       role="group"
                       aria-label={t("shell.themeLabel")}
                     >
@@ -418,13 +430,14 @@ export function AdminUtilityBar({
                             title={opt.label}
                             disabled={isSaving}
                             onClick={() => void updatePreferences({ themeMode: opt.value })}
-                            className={`inline-flex size-6.5 cursor-pointer items-center justify-center rounded-[calc(var(--radius-control-web)-2px)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
-                              active
-                                ? "bg-[var(--bg-surface)] text-[var(--accent-interactive)] shadow-2xs ring-1 ring-[var(--border-subtle)]"
-                                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                            className={`erp-popover-seg-btn inline-flex size-7 cursor-pointer items-center justify-center motion-reduce:transition-none ${
+                              active ? "text-[var(--accent-interactive)]" : ""
                             }`}
                           >
-                            <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                            <Icon
+                              className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
+                              aria-hidden="true"
+                            />
                           </button>
                         );
                       })}
@@ -436,7 +449,7 @@ export function AdminUtilityBar({
                       {t("shell.localeLabel")}
                     </span>
                     <div
-                      className="inline-flex items-center gap-0.5 rounded-[var(--radius-control-web)] bg-[var(--bg-surface-muted)] p-0.5"
+                      className="erp-popover-segmented inline-flex items-center gap-0.5"
                       role="group"
                       aria-label={t("shell.localeLabel")}
                     >
@@ -446,11 +459,7 @@ export function AdminUtilityBar({
                         aria-pressed={preferences.locale === "EN"}
                         disabled={isSaving}
                         onClick={() => void updatePreferences({ locale: "EN" })}
-                        className={`erp-type-label inline-flex cursor-pointer items-center justify-center rounded-[calc(var(--radius-control-web)-2px)] px-2.5 py-0.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
-                          preferences.locale === "EN"
-                            ? "bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-2xs ring-1 ring-[var(--border-subtle)]"
-                            : "font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                        }`}
+                        className="erp-popover-seg-btn erp-type-label inline-flex cursor-pointer items-center justify-center px-3 py-0.5 font-medium motion-reduce:transition-none"
                       >
                         EN
                       </button>
@@ -460,11 +469,7 @@ export function AdminUtilityBar({
                         aria-pressed={preferences.locale === "MY"}
                         disabled={isSaving}
                         onClick={() => void updatePreferences({ locale: "MY" })}
-                        className={`erp-type-label font-myanmar inline-flex cursor-pointer items-center justify-center rounded-[calc(var(--radius-control-web)-2px)] px-2.5 py-0.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
-                          preferences.locale === "MY"
-                            ? "bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-2xs ring-1 ring-[var(--border-subtle)]"
-                            : "font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                        }`}
+                        className="erp-popover-seg-btn erp-type-label font-myanmar inline-flex cursor-pointer items-center justify-center px-3 py-0.5 font-medium motion-reduce:transition-none"
                       >
                         မြန်မာ
                       </button>
@@ -473,7 +478,7 @@ export function AdminUtilityBar({
                 </div>
 
                 {/* 4. Switch Staff (if bound/PIN) & Sign Out */}
-                <div className="space-y-0.5 border-t border-[var(--border-subtle)] pt-1">
+                <div className="erp-popover-divider space-y-0.5 border-t pt-1.5">
                   {posPinActive || boundTerminal ? (
                     <button
                       type="button"
@@ -483,7 +488,7 @@ export function AdminUtilityBar({
                         hideUserPopover();
                         void handleSwitchStaff();
                       }}
-                      className="erp-type-navigation-label flex min-h-[max(1.75rem,var(--target-size))] w-full cursor-pointer items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-start text-[var(--accent-interactive)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none hover:bg-[var(--accent-soft-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                      className="erp-popover-row erp-type-navigation-label flex min-h-[max(2rem,var(--target-size))] w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-start text-[var(--accent-interactive)] hover:bg-[var(--accent-soft-bg)] hover:text-[var(--accent-interactive)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] motion-reduce:transition-none"
                     >
                       <ArrowLeftRight className="size-3.5 shrink-0" aria-hidden="true" />
                       <span>{t("counter.switchStaffButton")}</span>
@@ -496,7 +501,7 @@ export function AdminUtilityBar({
                       hideUserPopover();
                       setSignOutDialogOpen(true);
                     }}
-                    className="erp-type-navigation-label flex min-h-[max(1.75rem,var(--target-size))] w-full cursor-pointer items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 text-start text-[var(--status-danger-fg)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none hover:bg-[var(--status-danger-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                    className="erp-popover-row-danger erp-type-navigation-label flex min-h-[max(2rem,var(--target-size))] w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] motion-reduce:transition-none"
                   >
                     <LogOut className="size-3.5 shrink-0" aria-hidden="true" />
                     <span>{t("common.signOut")}</span>

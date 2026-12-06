@@ -225,6 +225,8 @@ abstract final class AppTheme {
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: colors.surface,
+        elevation: 8,
+        shadowColor: isDark ? const Color(0x99000000) : const Color(0x260D1B31),
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.dialog),
@@ -240,6 +242,8 @@ abstract final class AppTheme {
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: colors.surfaceElevated,
+        elevation: 8,
+        shadowColor: isDark ? const Color(0x99000000) : const Color(0x260D1B31),
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.card),
@@ -248,14 +252,13 @@ abstract final class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: isDark ? colors.surfaceSubtle : colors.textPrimary,
-        contentTextStyle: AppTypography.body(
-          isDark ? colors.textPrimary : colors.onPrimary,
-          myanmar: isMyanmar,
-        ),
+        elevation: 6,
+        backgroundColor: colors.surfaceElevated,
+        contentTextStyle: AppTypography.body(colors.textPrimary, myanmar: isMyanmar),
+        actionTextColor: colors.accent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.card),
-          side: isDark ? BorderSide(color: colors.border) : BorderSide.none,
+          side: BorderSide(color: colors.border),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -264,6 +267,7 @@ abstract final class AppTheme {
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: colors.primary,
         foregroundColor: colors.onPrimary,
+        elevation: 3,
         shape: AppRadius.pillShape,
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(

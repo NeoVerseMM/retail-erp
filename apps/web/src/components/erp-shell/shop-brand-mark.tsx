@@ -65,7 +65,7 @@ export function ShopBrandMark({ name, logoUrl, size = "sm", className }: ShopBra
     <span
       aria-hidden="true"
       className={cn(
-        "inline-flex shrink-0 items-center justify-center bg-[var(--accent-primary)]",
+        "erp-btn-primary inline-flex shrink-0 items-center justify-center border",
         sizeClass,
         "leading-none font-bold text-[var(--accent-primary-ink)]",
         className,

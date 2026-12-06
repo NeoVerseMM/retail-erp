@@ -162,7 +162,7 @@ export function TopMenuBar({
               aria-current={active ? "page" : undefined}
               className={`erp-type-navigation-label inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
                 active
-                  ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)] ring-1 ring-inset ring-[var(--accent-soft-border)]"
+                  ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)] ring-1 ring-inset ring-[var(--accent-soft-border)] [box-shadow:var(--t1-chip-active-shadow)]"
                   : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
               }`}
             >
@@ -215,7 +215,7 @@ export function TopMenuBar({
                 }}
                 className={`erp-type-navigation-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
                   containsActive
-                    ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)] ring-1 ring-inset ring-[var(--accent-soft-border)]"
+                    ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)] ring-1 ring-inset ring-[var(--accent-soft-border)] [box-shadow:var(--t1-chip-active-shadow)]"
                     : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                 }`}
               >
@@ -252,10 +252,10 @@ export function TopMenuBar({
                             // Ignore if already closed.
                           }
                         }}
-                        className={`erp-type-body flex items-center gap-2 rounded-[var(--radius-control-web)] px-2.5 py-1.5 font-medium transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                        className={`erp-popover-row erp-type-body flex items-center gap-2 px-2.5 py-1.5 font-medium motion-reduce:transition-none ${
                           active
-                            ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
-                            : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                            ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)] ring-1 ring-inset ring-[var(--accent-soft-border)]"
+                            : "text-[var(--text-secondary)]"
                         }`}
                       >
                         <Icon className="size-4 shrink-0" aria-hidden="true" />

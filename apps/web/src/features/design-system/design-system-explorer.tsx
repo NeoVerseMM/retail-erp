@@ -456,13 +456,7 @@ export function DesignSystemExplorer() {
                 data-testid="ds-mist-stage"
                 data-theme-preview={schemeMode}
                 data-mist-fallback={mistMode === "standard" ? undefined : mistMode}
-                className="relative overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] p-4"
-                style={{
-                  backgroundImage:
-                    schemeMode === "dark"
-                      ? "repeating-linear-gradient(125deg, #2D43D6 0 28px, #2A97A6 28px 56px, #8AB4FF 56px 84px, #202024 84px 112px)"
-                      : "repeating-linear-gradient(125deg, #2D43D6 0 28px, #2A97A6 28px 56px, #6898F9 56px 84px, #1E273B 84px 112px)",
-                }}
+                className="erp-mist-stage-backdrop relative overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] p-4"
               >
                 <div className="grid gap-3 md:grid-cols-2">
                   <div
@@ -1247,6 +1241,55 @@ export function DesignSystemExplorer() {
                   >
                     Trigger Toast
                   </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-testid="ds-trigger-toast-success-btn"
+                    onClick={() =>
+                      pushToast({
+                        title: "Invoice Finalized",
+                        description:
+                          "Branch stock updated in base units on YGN-MAIN cash drawer.",
+                        variant: "success",
+                      })
+                    }
+                  >
+                    Success Toast
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-testid="ds-trigger-toast-warning-btn"
+                    onClick={() =>
+                      pushToast({
+                        title: "Low Stock Threshold Reached",
+                        description:
+                          "2.5mm Pure Copper Cable dropped to 8.0 PCS at Yangon Main.",
+                        variant: "warning",
+                      })
+                    }
+                  >
+                    Warning Toast
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-testid="ds-trigger-toast-error-btn"
+                    onClick={() =>
+                      pushToast({
+                        title: "Cash Drawer Closed",
+                        description:
+                          "Open a register cash drawer session before finalizing counter sales.",
+                        variant: "error",
+                        durationMs: 5000,
+                      })
+                    }
+                  >
+                    Error Toast
+                  </Button>
                 </div>
                 <div
                   ref={mistPopoverRef}
@@ -1847,8 +1890,8 @@ export function DesignSystemExplorer() {
               <CardHeader>
                 <CardTitle>Inline Alerts &amp; Recovery Feedback</CardTitle>
                 <CardDescription>
-                  Neutral surface with a 3px semantic left accent rail, solid filled micro-glyph,
-                  and high-contrast primary/secondary copy across{" "}
+                  Whisper-tinted semantic surface with quiet hairline border, soft squircle icon
+                  well, and high-contrast primary/secondary copy across{" "}
                   <code className="erp-type-caption font-mono">info</code>,{" "}
                   <code className="erp-type-caption font-mono">success</code>,{" "}
                   <code className="erp-type-caption font-mono">warning</code>, and{" "}

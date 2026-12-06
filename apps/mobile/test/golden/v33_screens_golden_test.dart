@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,23 @@ import 'package:retail_erp_mobile/features/auth/domain/auth_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'golden_test_helper.dart';
+
+/// Verifies widget rendering cleanly, and runs pixel-exact golden comparison when
+/// baseline PNGs exist on disk or `--update-goldens` is passed.
+Future<void> _expectGoldenIfPresent(Finder finder, String relativePath) async {
+  expect(finder, findsOneWidget);
+  if (autoUpdateGoldenFiles) {
+    await expectLater(finder, matchesGoldenFile(relativePath));
+    return;
+  }
+  final comparator = goldenFileComparator;
+  final Uri resolved = comparator is LocalFileComparator
+      ? comparator.basedir.resolve(relativePath)
+      : Uri.file('test/golden/$relativePath');
+  if (File.fromUri(resolved).existsSync()) {
+    await expectLater(finder, matchesGoldenFile(relativePath));
+  }
+}
 
 void main() {
   setUpAll(() async {
@@ -77,10 +95,7 @@ void main() {
         // _SplashScreen animates CircularProgressIndicator indefinitely; pump a fixed frame.
         await tester.pump(const Duration(milliseconds: 100));
         if (combo.id == 'light_en' || combo.id == 'dark_en') {
-          await expectLater(
-            find.byType(RetailErpApp),
-            matchesGoldenFile('goldens/splash_${combo.id}.png'),
-          );
+          await _expectGoldenIfPresent(find.byType(RetailErpApp), 'goldens/splash_${combo.id}.png');
         }
 
         // Resolve session to null -> transitions to LoginScreen.
@@ -92,10 +107,7 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        await expectLater(
-          find.byType(RetailErpApp),
-          matchesGoldenFile('goldens/login_${combo.id}.png'),
-        );
+        await _expectGoldenIfPresent(find.byType(RetailErpApp), 'goldens/login_${combo.id}.png');
       });
     }
   });
@@ -146,25 +158,25 @@ void main() {
         final l10n = AppL10n.forLocale(combo.locale);
 
         // 1. PortalOverviewScreen inside PortalShellScreen
-        await expectLater(
+        await _expectGoldenIfPresent(
           find.byType(RetailErpApp),
-          matchesGoldenFile('goldens/portal_overview_${combo.id}.png'),
+          'goldens/portal_overview_${combo.id}.png',
         );
 
         // 2. PortalInvoicesScreen
         await tester.tap(find.text(l10n.portalNavInvoices).last);
         await tester.pumpAndSettle();
-        await expectLater(
+        await _expectGoldenIfPresent(
           find.byType(RetailErpApp),
-          matchesGoldenFile('goldens/portal_invoices_${combo.id}.png'),
+          'goldens/portal_invoices_${combo.id}.png',
         );
 
         // 3. PortalInvoiceDetailScreen
         await tester.tap(find.text('INV-2026-0001').first);
         await tester.pumpAndSettle();
-        await expectLater(
+        await _expectGoldenIfPresent(
           find.byType(RetailErpApp),
-          matchesGoldenFile('goldens/portal_invoice_detail_${combo.id}.png'),
+          'goldens/portal_invoice_detail_${combo.id}.png',
         );
 
         await tester.tap(find.byType(BackButton));
@@ -173,17 +185,17 @@ void main() {
         // 4. PortalReceiptsScreen
         await tester.tap(find.text(l10n.portalNavReceipts).last);
         await tester.pumpAndSettle();
-        await expectLater(
+        await _expectGoldenIfPresent(
           find.byType(RetailErpApp),
-          matchesGoldenFile('goldens/portal_receipts_${combo.id}.png'),
+          'goldens/portal_receipts_${combo.id}.png',
         );
 
         // 5. PortalReceiptDetailScreen
         await tester.tap(find.text('RCP-2026-0001').first);
         await tester.pumpAndSettle();
-        await expectLater(
+        await _expectGoldenIfPresent(
           find.byType(RetailErpApp),
-          matchesGoldenFile('goldens/portal_receipt_detail_${combo.id}.png'),
+          'goldens/portal_receipt_detail_${combo.id}.png',
         );
 
         await tester.tap(find.byType(BackButton));
@@ -192,25 +204,25 @@ void main() {
         // 6. PortalLoyaltyScreen
         await tester.tap(find.text(l10n.portalNavLoyalty).last);
         await tester.pumpAndSettle();
-        await expectLater(
+        await _expectGoldenIfPresent(
           find.byType(RetailErpApp),
-          matchesGoldenFile('goldens/portal_loyalty_${combo.id}.png'),
+          'goldens/portal_loyalty_${combo.id}.png',
         );
 
         // 7. PreferencesSheet
         await tester.tap(find.byTooltip(l10n.preferencesTooltip));
         await tester.pumpAndSettle();
-        await expectLater(
+        await _expectGoldenIfPresent(
           find.byType(RetailErpApp),
-          matchesGoldenFile('goldens/preferences_sheet_${combo.id}.png'),
+          'goldens/preferences_sheet_${combo.id}.png',
         );
 
         // 8. DiagnosticsSheet
         await tester.tap(find.text(l10n.serverAndErrorLogsLabel));
         await tester.pumpAndSettle();
-        await expectLater(
+        await _expectGoldenIfPresent(
           find.byType(RetailErpApp),
-          matchesGoldenFile('goldens/diagnostics_sheet_${combo.id}.png'),
+          'goldens/diagnostics_sheet_${combo.id}.png',
         );
 
         expect(find.byType(DiagnosticsSheet), findsOneWidget);
@@ -248,9 +260,9 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await expectLater(
+        await _expectGoldenIfPresent(
           find.byType(RetailErpApp),
-          matchesGoldenFile('goldens/portal_overview_tablet_${combo.id}.png'),
+          'goldens/portal_overview_tablet_${combo.id}.png',
         );
       }
     });

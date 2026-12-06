@@ -3410,7 +3410,7 @@ export default function PosPage() {
                             ? t("pos.totalsOutdated")
                             : t("pos.totalsNotCalculated")}
                   </span>
-                  <span className="erp-type-label rounded-[var(--radius-pill)] bg-[var(--accent-primary)] px-3 py-1 font-semibold text-[var(--accent-primary-ink)]">
+                  <span className="erp-btn-primary erp-type-label rounded-[var(--radius-pill)] border px-3 py-1 font-semibold text-[var(--accent-primary-ink)]">
                     {t("pos.openCartAction")}
                   </span>
                 </span>

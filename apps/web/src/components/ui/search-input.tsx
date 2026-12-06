@@ -38,7 +38,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
           value={value}
           disabled={disabled}
           className={cn(
-            "erp-search-input erp-type-body flex min-h-[max(2rem,var(--target-size))] w-full rounded-[var(--radius-search)] border border-transparent bg-[var(--bg-surface-muted)] py-1 pr-9 pl-9 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-[color-mix(in_oklab,var(--bg-surface-muted)_70%,var(--border-subtle))] focus-visible:bg-[var(--bg-input)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+            "erp-search-input erp-search-tactile erp-type-body flex min-h-[max(2rem,var(--target-size))] w-full rounded-[var(--radius-search)] border border-transparent bg-[var(--bg-surface-muted)] py-1 pr-9 pl-9 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-[color-mix(in_oklab,var(--bg-surface-muted)_70%,var(--border-subtle))] focus-visible:bg-[var(--bg-input)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
             className,
           )}
           {...props}

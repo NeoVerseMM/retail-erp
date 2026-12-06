@@ -21,7 +21,7 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div className="erp-surface-subtle flex flex-col items-center justify-center rounded-[var(--radius-card)] px-4 py-6 text-center">
-      <div className="mb-2 flex size-9 items-center justify-center rounded-[var(--radius-circle)] bg-[var(--bg-surface)] text-[var(--text-muted)]">
+      <div className="mb-2 flex size-9 items-center justify-center rounded-[var(--radius-circle)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] shadow-2xs">
         {icon ?? <Inbox className="size-4" aria-hidden="true" />}
       </div>
       <h3 className="erp-type-subsection-title text-[var(--text-primary)]">{title}</h3>

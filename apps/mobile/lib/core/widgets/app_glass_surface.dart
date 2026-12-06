@@ -73,8 +73,31 @@ class AppGlassSurface extends StatelessWidget {
         ? materials.floatingSpecular
         : materials.overlaySpecular;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final effectiveShadows =
+        boxShadow ??
+        (isDark
+            ? const <BoxShadow>[
+                BoxShadow(
+                  color: Color(0x99000000),
+                  blurRadius: 28,
+                  spreadRadius: -8,
+                  offset: Offset(0, 12),
+                ),
+                BoxShadow(color: Color(0x59000000), blurRadius: 8, offset: Offset(0, 2)),
+              ]
+            : const <BoxShadow>[
+                BoxShadow(
+                  color: Color(0x240D1B31),
+                  blurRadius: 26,
+                  spreadRadius: -8,
+                  offset: Offset(0, 10),
+                ),
+                BoxShadow(color: Color(0x100D1B31), blurRadius: 6, offset: Offset(0, 2)),
+              ]);
+
     return DecoratedBox(
-      decoration: BoxDecoration(borderRadius: borderRadius, boxShadow: boxShadow),
+      decoration: BoxDecoration(borderRadius: borderRadius, boxShadow: effectiveShadows),
       child: ClipRRect(
         borderRadius: borderRadius,
         child: BackdropFilter(

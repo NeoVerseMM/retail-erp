@@ -23,6 +23,216 @@
     var(--font-noto-sans-myanmar), var(--font-inter), var(--font-myanmar), var(--font-sans);
   font-family: var(--font-sans-ui);
   scroll-padding-top: calc(3.25rem + env(safe-area-inset-top, 0px));
+
+  /* Tier 1 · Sculpted Liquid Mist optical depth tokens (Light defaults; base palette stays locked) */
+  --t1-card-shadow:
+    0 1px 2px 0 rgb(13 27 49 / 0.04), 0 6px 18px -10px rgb(13 27 49 / 0.08);
+  --t1-btn-primary-bg: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--accent-primary) 90%, #ffffff) 0%,
+    var(--accent-primary) 58%,
+    color-mix(in oklab, var(--accent-primary) 86%, #0d1b31) 100%
+  );
+  --t1-btn-primary-bg-hover: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--accent-primary-hover) 88%, #ffffff) 0%,
+    var(--accent-primary-hover) 58%,
+    color-mix(in oklab, var(--accent-primary-hover) 88%, #0d1b31) 100%
+  );
+  --t1-btn-primary-border: rgb(255 255 255 / 0.16);
+  --t1-btn-primary-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28), 0 1px 2px rgb(13 27 49 / 0.2),
+    0 6px 16px -6px rgb(45 67 214 / 0.48);
+  --t1-btn-primary-shadow-hover:
+    inset 0 1px 0 rgb(255 255 255 / 0.34), 0 2px 4px rgb(13 27 49 / 0.22),
+    0 10px 22px -6px rgb(45 67 214 / 0.56);
+  --t1-btn-surface-bg: linear-gradient(180deg, #ffffff 0%, #f5f7fc 100%);
+  --t1-btn-surface-bg-hover: linear-gradient(180deg, #ffffff 0%, #eceff8 100%);
+  --t1-btn-surface-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95), 0 1px 2px rgb(13 27 49 / 0.06),
+    0 3px 8px -4px rgb(13 27 49 / 0.1);
+  --t1-btn-secondary-shadow: inset 0 1px 0 rgb(255 255 255 / 0.65);
+  --t1-btn-danger-bg: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--status-danger-solid) 92%, #ffffff) 0%,
+    var(--status-danger-solid) 58%,
+    color-mix(in oklab, var(--status-danger-solid) 86%, #09090b) 100%
+  );
+  --t1-btn-danger-bg-hover: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--status-danger-solid-hover) 92%, #ffffff) 0%,
+    var(--status-danger-solid-hover) 58%,
+    color-mix(in oklab, var(--status-danger-solid-hover) 86%, #09090b) 100%
+  );
+  --t1-btn-danger-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22), 0 1px 2px rgb(13 27 49 / 0.18),
+    0 6px 14px -6px rgb(185 28 28 / 0.44);
+  --t1-btn-danger-shadow-hover:
+    inset 0 1px 0 rgb(255 255 255 / 0.28), 0 2px 4px rgb(13 27 49 / 0.2),
+    0 9px 18px -6px rgb(185 28 28 / 0.52);
+  --t1-seg-thumb-bg: linear-gradient(180deg, #ffffff 0%, #f8f9fd 100%);
+  --t1-seg-thumb-shadow:
+    0 1px 2px rgb(13 27 49 / 0.08), 0 2px 6px -2px rgb(13 27 49 / 0.08);
+  --t1-chip-active-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14), 0 2px 6px -3px rgb(13 27 49 / 0.24);
+  --t1-nav-active-bg: var(--bg-surface-muted);
+  --t1-nav-active-border: var(--border-subtle);
+  --t1-nav-active-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.72), 0 1px 2px rgb(13 27 49 / 0.05);
+  --t1-input-shadow: inset 0 1px 2px rgb(13 27 49 / 0.04);
+  --t1-popover-track-bg: color-mix(in oklab, var(--bg-surface-muted) 88%, var(--border-subtle));
+  --t1-popover-track-border: color-mix(in oklab, var(--border-subtle) 80%, transparent);
+  --t1-popover-track-shadow: inset 0 1px 2px rgb(13 27 49 / 0.06);
+  --t1-popover-thumb-ring: rgb(13 27 49 / 0.08);
+  --t1-popover-row-hover: color-mix(in oklab, var(--text-primary) 5.5%, transparent);
+  --t1-popover-divider: color-mix(in oklab, var(--border-subtle) 82%, transparent);
+  --t1-toast-well-mix: 12%;
+  --t1-toast-well-border-mix: 20%;
+  --t1-toast-glow-alpha: 0.15;
+}
+
+html.dark,
+[data-theme-preview="dark"] {
+  --t1-card-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.045), 0 8px 24px -14px rgb(0 0 0 / 0.65);
+  --t1-btn-surface-bg: linear-gradient(180deg, #27272d 0%, #1e1e23 100%);
+  --t1-btn-surface-bg-hover: linear-gradient(180deg, #2f2f37 0%, #232329 100%);
+  --t1-btn-surface-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1), 0 1px 2px rgb(0 0 0 / 0.45),
+    0 4px 10px -4px rgb(0 0 0 / 0.5);
+  --t1-btn-secondary-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
+  --t1-btn-danger-bg: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--status-danger-solid) 92%, #ffffff) 0%,
+    var(--status-danger-solid) 60%,
+    color-mix(in oklab, var(--status-danger-solid) 88%, #b91c1c) 100%
+  );
+  --t1-btn-danger-bg-hover: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--status-danger-solid-hover) 92%, #ffffff) 0%,
+    var(--status-danger-solid-hover) 60%,
+    color-mix(in oklab, var(--status-danger-solid-hover) 88%, #b91c1c) 100%
+  );
+  --t1-btn-danger-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28), 0 1px 2px rgb(0 0 0 / 0.4),
+    0 6px 14px -6px rgb(248 113 113 / 0.28);
+  --t1-btn-danger-shadow-hover:
+    inset 0 1px 0 rgb(255 255 255 / 0.34), 0 2px 4px rgb(0 0 0 / 0.45),
+    0 8px 18px -6px rgb(248 113 113 / 0.36);
+  --t1-seg-thumb-bg: linear-gradient(180deg, #32323a 0%, #28282f 100%);
+  --t1-seg-thumb-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1), 0 2px 6px rgb(0 0 0 / 0.4);
+  --t1-chip-active-shadow: inset 0 1px 0 rgb(138 180 255 / 0.16);
+  --t1-nav-active-bg: var(--accent-soft-bg);
+  --t1-nav-active-border: var(--accent-soft-border);
+  --t1-nav-active-shadow: inset 0 1px 0 rgb(138 180 255 / 0.14);
+  --t1-input-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35);
+  --t1-popover-track-bg: rgb(12 12 15 / 0.86);
+  --t1-popover-track-border: rgb(255 255 255 / 0.065);
+  --t1-popover-track-shadow: inset 0 1px 2px rgb(0 0 0 / 0.55);
+  --t1-popover-thumb-ring: rgb(255 255 255 / 0.09);
+  --t1-popover-row-hover: rgb(255 255 255 / 0.065);
+  --t1-popover-divider: rgb(255 255 255 / 0.08);
+  --t1-toast-well-mix: 16%;
+  --t1-toast-well-border-mix: 26%;
+  --t1-toast-glow-alpha: 0.18;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="LIGHT"]) {
+    --t1-card-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.045), 0 8px 24px -14px rgb(0 0 0 / 0.65);
+    --t1-btn-surface-bg: linear-gradient(180deg, #27272d 0%, #1e1e23 100%);
+    --t1-btn-surface-bg-hover: linear-gradient(180deg, #2f2f37 0%, #232329 100%);
+    --t1-btn-surface-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.1), 0 1px 2px rgb(0 0 0 / 0.45),
+      0 4px 10px -4px rgb(0 0 0 / 0.5);
+    --t1-btn-secondary-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
+    --t1-btn-danger-bg: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--status-danger-solid) 92%, #ffffff) 0%,
+      var(--status-danger-solid) 60%,
+      color-mix(in oklab, var(--status-danger-solid) 88%, #b91c1c) 100%
+    );
+    --t1-btn-danger-bg-hover: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--status-danger-solid-hover) 92%, #ffffff) 0%,
+      var(--status-danger-solid-hover) 60%,
+      color-mix(in oklab, var(--status-danger-solid-hover) 88%, #b91c1c) 100%
+    );
+    --t1-btn-danger-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.28), 0 1px 2px rgb(0 0 0 / 0.4),
+      0 6px 14px -6px rgb(248 113 113 / 0.28);
+    --t1-btn-danger-shadow-hover:
+      inset 0 1px 0 rgb(255 255 255 / 0.34), 0 2px 4px rgb(0 0 0 / 0.45),
+      0 8px 18px -6px rgb(248 113 113 / 0.36);
+    --t1-seg-thumb-bg: linear-gradient(180deg, #32323a 0%, #28282f 100%);
+    --t1-seg-thumb-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.1), 0 2px 6px rgb(0 0 0 / 0.4);
+    --t1-chip-active-shadow: inset 0 1px 0 rgb(138 180 255 / 0.16);
+    --t1-nav-active-bg: var(--accent-soft-bg);
+    --t1-nav-active-border: var(--accent-soft-border);
+    --t1-nav-active-shadow: inset 0 1px 0 rgb(138 180 255 / 0.14);
+    --t1-input-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35);
+    --t1-popover-track-bg: rgb(12 12 15 / 0.86);
+    --t1-popover-track-border: rgb(255 255 255 / 0.065);
+    --t1-popover-track-shadow: inset 0 1px 2px rgb(0 0 0 / 0.55);
+    --t1-popover-thumb-ring: rgb(255 255 255 / 0.09);
+    --t1-popover-row-hover: rgb(255 255 255 / 0.065);
+    --t1-popover-divider: rgb(255 255 255 / 0.08);
+    --t1-toast-well-mix: 16%;
+    --t1-toast-well-border-mix: 26%;
+    --t1-toast-glow-alpha: 0.18;
+  }
+}
+
+html.dark [data-theme-preview="light"],
+[data-theme-preview="light"] {
+  --t1-card-shadow:
+    0 1px 2px 0 rgb(13 27 49 / 0.04), 0 6px 18px -10px rgb(13 27 49 / 0.08);
+  --t1-btn-surface-bg: linear-gradient(180deg, #ffffff 0%, #f5f7fc 100%);
+  --t1-btn-surface-bg-hover: linear-gradient(180deg, #ffffff 0%, #eceff8 100%);
+  --t1-btn-surface-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95), 0 1px 2px rgb(13 27 49 / 0.06),
+    0 3px 8px -4px rgb(13 27 49 / 0.1);
+  --t1-btn-secondary-shadow: inset 0 1px 0 rgb(255 255 255 / 0.65);
+  --t1-btn-danger-bg: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--status-danger-solid) 92%, #ffffff) 0%,
+    var(--status-danger-solid) 58%,
+    color-mix(in oklab, var(--status-danger-solid) 86%, #09090b) 100%
+  );
+  --t1-btn-danger-bg-hover: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--status-danger-solid-hover) 92%, #ffffff) 0%,
+    var(--status-danger-solid-hover) 58%,
+    color-mix(in oklab, var(--status-danger-solid-hover) 86%, #09090b) 100%
+  );
+  --t1-btn-danger-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22), 0 1px 2px rgb(13 27 49 / 0.18),
+    0 6px 14px -6px rgb(185 28 28 / 0.44);
+  --t1-btn-danger-shadow-hover:
+    inset 0 1px 0 rgb(255 255 255 / 0.28), 0 2px 4px rgb(13 27 49 / 0.2),
+    0 9px 18px -6px rgb(185 28 28 / 0.52);
+  --t1-seg-thumb-bg: linear-gradient(180deg, #ffffff 0%, #f8f9fd 100%);
+  --t1-seg-thumb-shadow:
+    0 1px 2px rgb(13 27 49 / 0.08), 0 2px 6px -2px rgb(13 27 49 / 0.08);
+  --t1-chip-active-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14), 0 2px 6px -3px rgb(13 27 49 / 0.24);
+  --t1-nav-active-bg: var(--bg-surface-muted);
+  --t1-nav-active-border: var(--border-subtle);
+  --t1-nav-active-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.72), 0 1px 2px rgb(13 27 49 / 0.05);
+  --t1-input-shadow: inset 0 1px 2px rgb(13 27 49 / 0.04);
+  --t1-popover-track-bg: color-mix(in oklab, var(--bg-surface-muted) 88%, var(--border-subtle));
+  --t1-popover-track-border: color-mix(in oklab, var(--border-subtle) 80%, transparent);
+  --t1-popover-track-shadow: inset 0 1px 2px rgb(13 27 49 / 0.06);
+  --t1-popover-thumb-ring: rgb(13 27 49 / 0.08);
+  --t1-popover-row-hover: color-mix(in oklab, var(--text-primary) 5.5%, transparent);
+  --t1-popover-divider: color-mix(in oklab, var(--border-subtle) 82%, transparent);
+  --t1-toast-well-mix: 12%;
+  --t1-toast-well-border-mix: 20%;
+  --t1-toast-glow-alpha: 0.15;
 }
 
 @layer utilities {
@@ -428,11 +638,11 @@ body {
   min-height: 100dvh;
 }
 
-/* Layer A: Solid Opaque Operational Data Surfaces (ADR-0011) */
+/* Layer A: Solid Opaque Operational Data Surfaces (ADR-0011 + Tier 1 Sculpted Depth) */
 .erp-surface-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  box-shadow: var(--elevation-card);
+  box-shadow: var(--t1-card-shadow, var(--elevation-card));
 }
 
 .erp-surface-subtle {
@@ -460,27 +670,214 @@ body {
 }
 
 .erp-nav-active {
-  background-color: var(--bg-surface-muted);
+  background-color: var(--t1-nav-active-bg);
   color: var(--text-primary);
+  box-shadow:
+    inset 0 0 0 1px var(--t1-nav-active-border),
+    var(--t1-nav-active-shadow);
 }
 
 html.dark .erp-nav-active,
 [data-theme-preview="dark"] .erp-nav-active {
-  background-color: var(--accent-soft-bg);
+  background-color: var(--t1-nav-active-bg);
   color: var(--accent-interactive);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="LIGHT"]) .erp-nav-active {
-    background-color: var(--accent-soft-bg);
+    background-color: var(--t1-nav-active-bg);
     color: var(--accent-interactive);
   }
 }
 
 html.dark [data-theme-preview="light"] .erp-nav-active,
 [data-theme-preview="light"] .erp-nav-active {
-  background-color: var(--bg-surface-muted);
+  background-color: var(--t1-nav-active-bg);
   color: var(--text-primary);
+}
+
+/* Tier 1 · Sculpted Liquid Mist Tactile Buttons & Controls */
+@layer components {
+  .erp-btn-primary {
+    background-color: var(--accent-primary);
+    background-image: var(--t1-btn-primary-bg);
+    border-color: var(--t1-btn-primary-border);
+    box-shadow: var(--t1-btn-primary-shadow);
+  }
+
+  .erp-btn-primary:enabled:hover,
+  a.erp-btn-primary:hover {
+    background-color: var(--accent-primary-hover);
+    background-image: var(--t1-btn-primary-bg-hover);
+    box-shadow: var(--t1-btn-primary-shadow-hover);
+    transform: translateY(-0.5px);
+  }
+
+  .erp-btn-outline {
+    background-color: var(--bg-input);
+    background-image: var(--t1-btn-surface-bg);
+    border-color: var(--border-subtle);
+    box-shadow: var(--t1-btn-surface-shadow);
+  }
+
+  .erp-btn-outline:enabled:hover,
+  a.erp-btn-outline:hover {
+    background-color: var(--bg-surface-muted);
+    background-image: var(--t1-btn-surface-bg-hover);
+    border-color: color-mix(in oklab, var(--border-default) 55%, var(--border-subtle));
+    transform: translateY(-0.5px);
+  }
+
+  .erp-btn-secondary {
+    box-shadow: var(--t1-btn-secondary-shadow);
+  }
+
+  .erp-btn-destructive {
+    background-color: var(--status-danger-solid);
+    background-image: var(--t1-btn-danger-bg);
+    border-color: rgb(255 255 255 / 0.14);
+    box-shadow: var(--t1-btn-danger-shadow);
+  }
+
+  .erp-btn-destructive:enabled:hover,
+  a.erp-btn-destructive:hover {
+    background-color: var(--status-danger-solid-hover);
+    background-image: var(--t1-btn-danger-bg-hover);
+    box-shadow: var(--t1-btn-danger-shadow-hover);
+    transform: translateY(-0.5px);
+  }
+
+  .erp-input-tactile {
+    box-shadow: var(--t1-input-shadow);
+  }
+
+  .erp-input-tactile:focus-visible {
+    border-color: var(--focus-ring);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus-ring) 16%, transparent);
+  }
+
+  .erp-input-tactile[aria-invalid="true"] {
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--status-danger-fg) 14%, transparent);
+  }
+
+  .erp-switch-checked {
+    background-image: var(--t1-btn-primary-bg);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22);
+  }
+
+  /* Tier 1 · Recessed Glass Popover Controls & Rows (User Menu & Top Menu Dropdowns) */
+  .erp-popover-segmented {
+    background-color: var(--t1-popover-track-bg);
+    border: 1px solid var(--t1-popover-track-border);
+    box-shadow: var(--t1-popover-track-shadow);
+    border-radius: var(--radius-pill);
+    padding: 0.1875rem;
+  }
+
+  .erp-popover-seg-btn {
+    border-radius: var(--radius-pill);
+    color: var(--text-muted);
+    transition:
+      background-color var(--motion-fast) var(--ease-standard),
+      color var(--motion-fast) var(--ease-standard),
+      box-shadow var(--motion-fast) var(--ease-standard);
+  }
+
+  .erp-popover-seg-btn:hover {
+    color: var(--text-primary);
+  }
+
+  .erp-popover-seg-btn[aria-pressed="true"] {
+    background-color: var(--bg-segment-selected);
+    background-image: var(--t1-seg-thumb-bg);
+    color: var(--text-primary);
+    font-weight: 600;
+    box-shadow:
+      inset 0 0 0 1px var(--t1-popover-thumb-ring),
+      var(--t1-seg-thumb-shadow);
+  }
+
+  .erp-popover-row {
+    border-radius: var(--radius-control-web);
+    transition:
+      background-color var(--motion-fast) var(--ease-standard),
+      color var(--motion-fast) var(--ease-standard);
+  }
+
+  .erp-popover-row:hover {
+    background-color: var(--t1-popover-row-hover);
+    color: var(--text-primary);
+  }
+
+  .erp-popover-row-danger {
+    border-radius: var(--radius-control-web);
+    color: var(--status-danger-fg);
+    transition:
+      background-color var(--motion-fast) var(--ease-standard),
+      color var(--motion-fast) var(--ease-standard);
+  }
+
+  .erp-popover-row-danger:hover {
+    background-color: color-mix(in oklab, var(--status-danger-fg) 11%, transparent);
+  }
+
+  .erp-popover-divider {
+    border-color: var(--t1-popover-divider);
+  }
+
+  .erp-search-tactile {
+    box-shadow: var(--t1-input-shadow);
+  }
+
+  .erp-search-tactile:focus-visible {
+    border-color: var(--focus-ring);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus-ring) 16%, transparent);
+  }
+
+  /* Calm atmospheric mist backdrop for /admin/design-system Layer A vs Layer B showcase */
+  .erp-mist-stage-backdrop {
+    background-color: var(--bg-canvas);
+    background-image:
+      radial-gradient(
+        circle at 1px 1px,
+        color-mix(in oklab, var(--text-muted) 18%, transparent) 1px,
+        transparent 0
+      ),
+      radial-gradient(46% 88% at 72% 24%, rgb(45 67 214 / 0.22), transparent 66%),
+      radial-gradient(44% 82% at 88% 84%, rgb(42 151 166 / 0.22), transparent 66%),
+      radial-gradient(38% 70% at 14% 52%, rgb(138 180 255 / 0.14), transparent 62%);
+    background-size:
+      20px 20px,
+      100% 100%,
+      100% 100%,
+      100% 100%;
+  }
+
+  html.dark .erp-mist-stage-backdrop,
+  [data-theme-preview="dark"] .erp-mist-stage-backdrop {
+    background-image:
+      radial-gradient(
+        circle at 1px 1px,
+        color-mix(in oklab, var(--text-muted) 16%, transparent) 1px,
+        transparent 0
+      ),
+      radial-gradient(46% 88% at 72% 24%, rgb(45 67 214 / 0.28), transparent 66%),
+      radial-gradient(44% 82% at 88% 84%, rgb(60 194 204 / 0.22), transparent 66%),
+      radial-gradient(38% 70% at 14% 52%, rgb(138 180 255 / 0.12), transparent 62%);
+  }
+
+  html.dark [data-theme-preview="light"] .erp-mist-stage-backdrop,
+  [data-theme-preview="light"] .erp-mist-stage-backdrop {
+    background-image:
+      radial-gradient(
+        circle at 1px 1px,
+        color-mix(in oklab, var(--text-muted) 18%, transparent) 1px,
+        transparent 0
+      ),
+      radial-gradient(46% 88% at 72% 24%, rgb(45 67 214 / 0.22), transparent 66%),
+      radial-gradient(44% 82% at 88% 84%, rgb(42 151 166 / 0.22), transparent 66%),
+      radial-gradient(38% 70% at 14% 52%, rgb(138 180 255 / 0.14), transparent 62%);
+  }
 }
 
 /* Layer B: Bounded Liquid Mist Chrome & Overlays (<= 2 blur layers/viewport, never animated) */
@@ -541,8 +938,8 @@ html.dark .erp-mist-canvas,
   .erp-mist-bar::before {
     background-color: var(--mist-chrome-bg);
     box-shadow: inset 0 1px 0 var(--mist-chrome-specular);
-    -webkit-backdrop-filter: blur(var(--mist-blur-chrome)) saturate(1.15);
-    backdrop-filter: blur(var(--mist-blur-chrome)) saturate(1.15);
+    -webkit-backdrop-filter: blur(var(--mist-blur-chrome)) saturate(1.4);
+    backdrop-filter: blur(var(--mist-blur-chrome)) saturate(1.4);
   }
 
   .erp-mist-floating {
@@ -551,8 +948,8 @@ html.dark .erp-mist-canvas,
     box-shadow:
       inset 0 1px 0 var(--mist-floating-specular),
       var(--elevation-floating);
-    -webkit-backdrop-filter: blur(var(--mist-blur-floating)) saturate(1.15);
-    backdrop-filter: blur(var(--mist-blur-floating)) saturate(1.15);
+    -webkit-backdrop-filter: blur(var(--mist-blur-floating)) saturate(1.45);
+    backdrop-filter: blur(var(--mist-blur-floating)) saturate(1.45);
   }
 
   .erp-mist-overlay,
@@ -562,8 +959,8 @@ html.dark .erp-mist-canvas,
     box-shadow:
       inset 0 1px 0 var(--mist-overlay-specular),
       var(--elevation-overlay);
-    -webkit-backdrop-filter: blur(var(--mist-blur-overlay)) saturate(1.15);
-    backdrop-filter: blur(var(--mist-blur-overlay)) saturate(1.15);
+    -webkit-backdrop-filter: blur(var(--mist-blur-overlay)) saturate(1.45);
+    backdrop-filter: blur(var(--mist-blur-overlay)) saturate(1.45);
   }
 
   dialog:modal:not(.nav-drawer-dialog)::backdrop {
@@ -633,6 +1030,10 @@ main:has(~ dialog:modal[open]) dialog:modal[open]:not([data-modal-top="true"])::
     background-image: none;
   }
 
+  .erp-toast-glow {
+    display: none;
+  }
+
   dialog:modal:not(.nav-drawer-dialog)::backdrop {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -652,7 +1053,9 @@ main:has(~ dialog:modal[open]) dialog:modal[open]:not([data-modal-top="true"])::
 }
 
 [data-mist-fallback="reduced-transparency"] .erp-mist-canvas,
-[data-mist-fallback="high-contrast"] .erp-mist-canvas {
+[data-mist-fallback="high-contrast"] .erp-mist-canvas,
+[data-mist-fallback="reduced-transparency"].erp-mist-stage-backdrop,
+[data-mist-fallback="high-contrast"].erp-mist-stage-backdrop {
   background-image: none;
 }
 
@@ -683,7 +1086,33 @@ main:has(~ dialog:modal[open]) dialog:modal[open]:not([data-modal-top="true"])::
     backdrop-filter: none;
   }
 
-  .erp-mist-canvas {
+  .erp-btn-primary,
+  .erp-btn-outline,
+  .erp-btn-secondary,
+  .erp-btn-destructive,
+  .erp-switch-checked,
+  .erp-segmented > [aria-pressed="true"],
+  .erp-popover-seg-btn[aria-pressed="true"],
+  .erp-tab[aria-selected="true"] {
+    background-image: none;
+    box-shadow: none;
+  }
+
+  .erp-popover-segmented {
+    border-color: var(--border-default);
+    box-shadow: none;
+  }
+
+  .erp-toast-glow {
+    display: none;
+  }
+
+  .erp-toast-card {
+    border-color: var(--toast-accent, var(--border-default));
+  }
+
+  .erp-mist-canvas,
+  .erp-mist-stage-backdrop {
     background-image: none;
   }
 
@@ -847,7 +1276,7 @@ dialog:modal {
   border-radius: var(--radius-card);
   border: 1px solid var(--border-subtle);
   background-color: var(--bg-surface);
-  box-shadow: var(--elevation-card);
+  box-shadow: var(--t1-card-shadow, var(--elevation-card));
 }
 
 .responsive-table {
@@ -1044,6 +1473,12 @@ dialog:modal {
   .erp-mist-floating,
   .erp-mist-overlay,
   .erp-mist-canvas,
+  .erp-mist-stage-backdrop,
+  .erp-btn-primary,
+  .erp-btn-outline,
+  .erp-btn-secondary,
+  .erp-btn-destructive,
+  .erp-nav-active,
   .responsive-table-container,
   dialog:not(.nav-drawer-dialog),
   .nav-drawer-panel,
@@ -1055,6 +1490,10 @@ dialog:modal {
     background-image: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+
+  .erp-toast-glow {
+    display: none;
   }
 
   dialog:modal:not(.nav-drawer-dialog)::backdrop {
@@ -1280,7 +1719,9 @@ dialog:modal:not(.nav-drawer-dialog):not(.pos-cart-sheet-dialog) {
   overflow-y: auto;
   border-radius: var(--radius-dialog);
   padding: 0;
-  box-shadow: var(--elevation-overlay);
+  box-shadow:
+    inset 0 1px 0 var(--mist-overlay-specular),
+    var(--elevation-overlay);
 }
 
 dialog:modal[open][data-modal-underlay="true"] {
@@ -1305,7 +1746,9 @@ dialog.pos-cart-sheet-dialog:modal {
   border-bottom: 0;
   overflow: hidden;
   padding: 0;
-  box-shadow: var(--elevation-overlay);
+  box-shadow:
+    inset 0 1px 0 var(--mist-overlay-specular),
+    var(--elevation-overlay);
 }
 
 @media (max-width: 639px) {
@@ -1605,6 +2048,59 @@ dialog.nav-drawer-dialog::backdrop {
   pointer-events: auto;
 }
 
+/* Tier 1 · Liquid Glass Toasts (soft corner refraction + 28px icon well + hairline accent) */
+.erp-toast-card {
+  --toast-accent: var(--status-info-fg);
+  position: relative;
+  overflow: hidden;
+  border-color: color-mix(in oklab, var(--toast-accent) 18%, var(--mist-overlay-border));
+}
+
+.erp-toast-card[data-toast-variant="success"] {
+  --toast-accent: var(--status-success-fg);
+}
+
+.erp-toast-card[data-toast-variant="warning"] {
+  --toast-accent: var(--status-warning-fg);
+}
+
+.erp-toast-card[data-toast-variant="error"] {
+  --toast-accent: var(--status-danger-fg);
+}
+
+.erp-toast-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(
+    115px 90px at 26px 24px,
+    color-mix(in oklab, var(--toast-accent) 26%, transparent),
+    transparent 74%
+  );
+  opacity: calc(var(--t1-toast-glow-alpha) * 4.5);
+}
+
+.erp-toast-icon-well {
+  background-color: color-mix(in oklab, var(--toast-accent) var(--t1-toast-well-mix), transparent);
+  border: 1px solid
+    color-mix(in oklab, var(--toast-accent) var(--t1-toast-well-border-mix), transparent);
+  color: var(--toast-accent);
+}
+
+.erp-toast-accent-bar {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-end: 0;
+  width: 62%;
+  height: 2px;
+  pointer-events: none;
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--toast-accent) 72%, transparent),
+    transparent
+  );
+}
+
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-reduced-motion="true"]) .erp-toast-card {
     transition:
@@ -1738,9 +2234,10 @@ dialog.nav-drawer-dialog::backdrop {
 
   .erp-segmented > [aria-pressed="true"] {
     background-color: var(--bg-segment-selected);
+    background-image: var(--t1-seg-thumb-bg);
     color: var(--text-primary);
     font-weight: 600;
-    box-shadow: 0 1px 2px 0 rgb(13 27 49 / 0.08);
+    box-shadow: var(--t1-seg-thumb-shadow);
   }
 
   .erp-segmented > [aria-pressed="false"] {
@@ -1790,6 +2287,7 @@ dialog.nav-drawer-dialog::backdrop {
     background-color: var(--text-primary);
     color: var(--bg-surface);
     font-weight: var(--type-label-weight);
+    box-shadow: var(--t1-chip-active-shadow);
   }
 
   /* True Dark selected chips use restrained dark-indigo surface + Periwinkle ink instead of bright white fills */
@@ -1883,10 +2381,12 @@ dialog.nav-drawer-dialog::backdrop {
   }
 
   .erp-tab[aria-selected="true"] {
-    background-color: var(--bg-surface-muted);
-    border-color: transparent;
+    background-color: var(--bg-segment-selected);
+    background-image: var(--t1-seg-thumb-bg);
+    border-color: var(--border-subtle);
     color: var(--text-primary);
     font-weight: 600;
+    box-shadow: var(--t1-seg-thumb-shadow);
   }
 }
 
@@ -1902,10 +2402,12 @@ dialog.nav-drawer-dialog::backdrop {
   flex-shrink: 0;
   border: 1.5px solid var(--border-default);
   background-color: var(--bg-input);
+  box-shadow: var(--t1-input-shadow);
   cursor: pointer;
   transition:
     background-color var(--motion-fast) var(--ease-standard),
-    border-color var(--motion-fast) var(--ease-standard);
+    border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .erp-checkbox {
@@ -1919,6 +2421,9 @@ dialog.nav-drawer-dialog::backdrop {
   background-position: center;
   background-repeat: no-repeat;
   background-size: 0.75rem 0.75rem;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.24),
+    0 2px 6px -2px rgb(45 67 214 / 0.45);
 }
 
 .erp-radio {
@@ -2090,6 +2595,66 @@ html.dark .erp-radio:checked,
 }
 
 /* Liquid Mist Motion primitives: StatusBadge, interactive cards, route settle & calm skeletons */
+.erp-alert {
+  --alert-accent: var(--status-info-fg);
+  border-color: color-mix(in oklab, var(--alert-accent) 18%, var(--border-subtle));
+  background-color: color-mix(in oklab, var(--alert-accent) 4.5%, var(--bg-surface));
+  box-shadow: 0 1px 2px rgb(13 27 49 / 0.03);
+}
+
+.erp-alert[data-alert-variant="success"] {
+  --alert-accent: var(--status-success-fg);
+}
+
+.erp-alert[data-alert-variant="warning"] {
+  --alert-accent: var(--status-warning-fg);
+}
+
+.erp-alert[data-alert-variant="destructive"] {
+  --alert-accent: var(--status-danger-fg);
+}
+
+html.dark .erp-alert,
+[data-theme-preview="dark"] .erp-alert {
+  border-color: color-mix(in oklab, var(--alert-accent) 24%, var(--border-subtle));
+  background-color: color-mix(in oklab, var(--alert-accent) 7%, var(--bg-surface));
+  box-shadow: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="LIGHT"]) .erp-alert {
+    border-color: color-mix(in oklab, var(--alert-accent) 24%, var(--border-subtle));
+    background-color: color-mix(in oklab, var(--alert-accent) 7%, var(--bg-surface));
+    box-shadow: none;
+  }
+}
+
+html.dark [data-theme-preview="light"] .erp-alert,
+[data-theme-preview="light"] .erp-alert {
+  border-color: color-mix(in oklab, var(--alert-accent) 18%, var(--border-subtle));
+  background-color: color-mix(in oklab, var(--alert-accent) 4.5%, var(--bg-surface));
+  box-shadow: 0 1px 2px rgb(13 27 49 / 0.03);
+}
+
+.erp-alert-icon-well {
+  background-color: color-mix(in oklab, var(--alert-accent) 11%, transparent);
+  border: 1px solid color-mix(in oklab, var(--alert-accent) 18%, transparent);
+  color: var(--alert-accent);
+}
+
+html.dark .erp-alert-icon-well,
+[data-theme-preview="dark"] .erp-alert-icon-well {
+  background-color: color-mix(in oklab, var(--alert-accent) 15%, transparent);
+  border-color: color-mix(in oklab, var(--alert-accent) 24%, transparent);
+}
+
+@media (prefers-contrast: more) {
+  .erp-alert {
+    background-color: var(--bg-surface);
+    border-color: var(--alert-accent);
+  }
+}
+
 .erp-status-badge {
   transition:
     background-color var(--motion-feedback) var(--ease-standard),
@@ -2163,7 +2728,13 @@ html.dark .erp-radio:checked,
   }
 
   .responsive-table tbody tr.erp-row-clickable:hover .erp-row-chevron,
-  .responsive-table tbody tr.erp-row-clickable[data-selected="true"] .erp-row-chevron {
+  .responsive-table tbody tr.erp-row-clickable[data-selected="true"] .erp-row-chevron,
+  .erp-btn-primary:enabled:hover,
+  a.erp-btn-primary:hover,
+  .erp-btn-outline:enabled:hover,
+  a.erp-btn-outline:hover,
+  .erp-btn-destructive:enabled:hover,
+  a.erp-btn-destructive:hover {
     transform: none;
   }
 }
@@ -2202,6 +2773,12 @@ html.dark .erp-radio:checked,
   .responsive-table
   tbody
   tr.erp-row-clickable[data-selected="true"]
-  .erp-row-chevron {
+  .erp-row-chevron,
+[data-reduced-motion="true"] .erp-btn-primary:enabled:hover,
+[data-reduced-motion="true"] a.erp-btn-primary:hover,
+[data-reduced-motion="true"] .erp-btn-outline:enabled:hover,
+[data-reduced-motion="true"] a.erp-btn-outline:hover,
+[data-reduced-motion="true"] .erp-btn-destructive:enabled:hover,
+[data-reduced-motion="true"] a.erp-btn-destructive:hover {
   transform: none;
 }

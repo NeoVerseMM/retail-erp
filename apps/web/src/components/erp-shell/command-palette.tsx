@@ -223,7 +223,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           }}
         />
 
-        <div className="erp-surface-subtle max-h-72 overflow-y-auto divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)]">
+        <div className="erp-surface-subtle max-h-72 overflow-y-auto divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)] border border-[var(--border-subtle)]">
           {filtered.length === 0 ? (
             <p className="erp-type-caption p-3 text-center text-[var(--text-muted)]">
               {t("shell.commandPaletteEmpty")}
@@ -240,7 +240,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                   onMouseEnter={() => setActiveIndex(idx)}
                   className={`erp-type-body flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
                     isSelected
-                      ? "bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)]"
+                      ? "bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)] [box-shadow:inset_0_1px_0_rgb(255_255_255_/_0.08)]"
                       : "bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
                   }`}
                 >

@@ -4,14 +4,14 @@ import { StatusMicroIcon, type StatusIconKind } from "@/components/erp-ui/status
 import { cn } from "@/lib/utils";
 
 const alertVariants = cva(
-  "erp-type-body relative w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2.5 pe-3.5 text-[var(--text-primary)] before:absolute before:inset-y-0 before:start-0 before:w-[3px] before:content-['']",
+  "erp-alert relative w-full rounded-[var(--radius-md)] border py-3 pe-3.5 text-[var(--text-primary)]",
   {
     variants: {
       variant: {
-        default: "before:bg-[var(--status-info-fg)]",
-        success: "before:bg-[var(--status-success-fg)]",
-        warning: "before:bg-[var(--status-warning-fg)]",
-        destructive: "before:bg-[var(--status-danger-fg)]",
+        default: "",
+        success: "",
+        warning: "",
+        destructive: "",
       },
     },
     defaultVariants: {
@@ -22,14 +22,11 @@ const alertVariants = cva(
 
 type AlertVariantKey = NonNullable<VariantProps<typeof alertVariants>["variant"]>;
 
-const ALERT_ICON_META: Record<
-  AlertVariantKey,
-  { readonly kind: StatusIconKind; readonly colorClass: string }
-> = {
-  default: { kind: "info", colorClass: "text-[var(--status-info-fg)]" },
-  success: { kind: "check", colorClass: "text-[var(--status-success-fg)]" },
-  warning: { kind: "alert", colorClass: "text-[var(--status-warning-fg)]" },
-  destructive: { kind: "x", colorClass: "text-[var(--status-danger-fg)]" },
+const ALERT_ICON_KIND: Record<AlertVariantKey, StatusIconKind> = {
+  default: "info",
+  success: "check",
+  warning: "alert",
+  destructive: "x",
 };
 
 export interface AlertProps
@@ -39,7 +36,6 @@ export interface AlertProps
 
 export function Alert({ className, variant, hideIcon = false, children, ...props }: AlertProps) {
   const resolvedVariant: AlertVariantKey = variant ?? "default";
-  const iconMeta = ALERT_ICON_META[resolvedVariant];
 
   return (
     <div
@@ -47,7 +43,7 @@ export function Alert({ className, variant, hideIcon = false, children, ...props
       data-alert-variant={resolvedVariant}
       className={cn(
         alertVariants({ variant: resolvedVariant }),
-        hideIcon ? "ps-4" : "ps-10",
+        hideIcon ? "ps-3.5" : "ps-[3.25rem]",
         className,
       )}
       {...props}
@@ -55,12 +51,9 @@ export function Alert({ className, variant, hideIcon = false, children, ...props
       {!hideIcon ? (
         <span
           aria-hidden="true"
-          className={cn(
-            "pointer-events-none absolute start-3.5 top-3 inline-flex",
-            iconMeta.colorClass,
-          )}
+          className="erp-alert-icon-well pointer-events-none absolute start-3 top-2.5 inline-flex size-7 items-center justify-center rounded-[9px]"
         >
-          <StatusMicroIcon kind={iconMeta.kind} className="size-4 shrink-0" />
+          <StatusMicroIcon kind={ALERT_ICON_KIND[resolvedVariant]} className="size-4 shrink-0" />
         </span>
       ) : null}
       {children}
@@ -71,7 +64,10 @@ export function Alert({ className, variant, hideIcon = false, children, ...props
 export function AlertTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn("erp-type-body-strong mb-0.5 text-[var(--text-primary)]", className)}
+      className={cn(
+        "erp-type-body-strong mb-0.5 tracking-[-0.01em] text-[var(--text-primary)]",
+        className,
+      )}
       {...props}
     />
   );
@@ -81,5 +77,10 @@ export function AlertDescription({
   className,
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <div className={cn("erp-type-body text-[var(--text-secondary)]", className)} {...props} />;
+  return (
+    <div
+      className={cn("erp-type-table-cell text-[var(--text-secondary)]", className)}
+      {...props}
+    />
+  );
 }

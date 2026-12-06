@@ -116,31 +116,52 @@ class AppErrorBanner extends StatelessWidget {
     final colors = context.appColors;
     final l10n = context.l10n;
     final hasMyanmar = context.isMyanmarLocale || _myanmarScriptPattern.hasMatch(message);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bannerBg = Color.alphaBlend(
+      colors.danger.withValues(alpha: isDark ? 0.07 : 0.045),
+      colors.surface,
+    );
+    final bannerBorder = Color.alphaBlend(
+      colors.danger.withValues(alpha: isDark ? 0.24 : 0.20),
+      colors.border,
+    );
+    final iconWellBg = colors.danger.withValues(alpha: isDark ? 0.15 : 0.11);
+    final iconWellBorder = colors.danger.withValues(alpha: isDark ? 0.24 : 0.18);
+
     return AppCard(
-      backgroundColor: colors.surface,
-      borderColor: colors.border,
-      accentStripeColor: colors.danger,
-      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      backgroundColor: bannerBg,
+      borderColor: bannerBorder,
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.only(top: 1),
-                child: Icon(Icons.error_rounded, color: colors.danger, size: 18),
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: iconWellBg,
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: iconWellBorder, width: 1),
+                ),
+                alignment: Alignment.center,
+                child: Icon(Icons.error_rounded, color: colors.danger, size: 16),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: Semantics(
-                  container: true,
-                  liveRegion: true,
-                  child: Text(
-                    message,
-                    style: AppTypography.withMyanmarSafety(
-                      AppTypography.bodyStrong(colors.textPrimary, myanmar: hasMyanmar),
-                      forceLineHeight: hasMyanmar,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: Text(
+                      message,
+                      style: AppTypography.withMyanmarSafety(
+                        AppTypography.bodyStrong(colors.textPrimary, myanmar: hasMyanmar),
+                        forceLineHeight: hasMyanmar,
+                      ),
                     ),
                   ),
                 ),

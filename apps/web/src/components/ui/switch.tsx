@@ -22,7 +22,7 @@ export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
         className={cn(
           "erp-switch relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-[var(--radius-pill)] border p-0.5 transition-[background-color,border-color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50",
           checked
-            ? "border-transparent bg-[var(--accent-primary)]"
+            ? "erp-switch-checked border-transparent bg-[var(--accent-primary)]"
             : "border-[var(--border-default)] bg-[var(--bg-surface-muted)]",
           className,
         )}
