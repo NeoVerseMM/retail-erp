@@ -49,17 +49,18 @@ export class PrismaPrintLogRepository implements PrintLogRepositoryPort {
         return Boolean(closing);
       }
       case "STATEMENT": {
-        const [customer, supplier] = await Promise.all([
-          tx.customer.findFirst({
-            where: { id: documentId, tenantId },
-            select: { id: true },
-          }),
-          tx.supplier.findFirst({
-            where: { id: documentId, tenantId },
-            select: { id: true },
-          }),
-        ]);
-        return Boolean(customer || supplier);
+        const customer = await tx.customer.findFirst({
+          where: { id: documentId, tenantId },
+          select: { id: true },
+        });
+        if (customer) {
+          return true;
+        }
+        const supplier = await tx.supplier.findFirst({
+          where: { id: documentId, tenantId },
+          select: { id: true },
+        });
+        return Boolean(supplier);
       }
     }
   }

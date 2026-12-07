@@ -19,7 +19,7 @@ class PortalOverviewScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profileAsync = ref.watch(portalProfileProvider);
-    final invoicesAsync = ref.watch(portalInvoicesProvider);
+    final invoicesAsync = ref.watch(portalRecentInvoicesProvider);
     final colors = context.appColors;
     final l10n = context.l10n;
     final horizontalPadding = AppBreakpoints.isTabletOrWider(MediaQuery.sizeOf(context).width)
@@ -28,21 +28,38 @@ class PortalOverviewScreen extends ConsumerWidget {
 
     return RefreshIndicator(
       onRefresh: () async {
-        ref.invalidate(portalProfileProvider);
-        ref.invalidate(portalInvoicesProvider);
-        await Future.wait([
-          ref.read(portalProfileProvider.future),
-          ref.read(portalInvoicesProvider.future),
-        ]);
+        try {
+          final results = await Future.wait(<Future<AppFailure?>>[
+            ref.read(portalProfileProvider.notifier).refresh(),
+            ref.read(portalRecentInvoicesProvider.notifier).refresh(),
+          ]);
+          final failure = results[0] ?? results[1];
+          if (failure != null && context.mounted) {
+            showSafeRefreshErrorSnackBar(context, failure);
+          }
+        } on AppFailure catch (failure) {
+          if (context.mounted) {
+            showSafeRefreshErrorSnackBar(context, failure);
+          }
+        } catch (_) {
+          if (context.mounted) {
+            showSafeRefreshErrorSnackBar(
+              context,
+              ServerFailure(message: l10n.refreshFailedFallback),
+            );
+          }
+        }
       },
       child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(horizontalPadding, 10, horizontalPadding, AppSpacing.md),
         children: [
           profileAsync.when(
             loading: () => AppLoadingState(message: l10n.loadingOverview),
             error: (err, _) => AppErrorBanner(
-              message: err is AppFailure ? err.message : l10n.failedLoadProfile,
-              onRetry: () => ref.invalidate(portalProfileProvider),
+              message: localizeError(err, l10n, fallback: l10n.failedLoadProfile),
+              requestId: extractErrorRequestId(err),
+              onRetry: () => ref.read(portalProfileProvider.notifier).refresh(),
             ),
             data: (profile) {
               final hasBalance = MoneyFormatter.isGreaterThanZero(profile.outstandingArBalance);
@@ -268,8 +285,9 @@ class PortalOverviewScreen extends ConsumerWidget {
           invoicesAsync.when(
             loading: () => AppLoadingState(message: l10n.loadingRecentInvoices),
             error: (err, _) => AppErrorBanner(
-              message: err is AppFailure ? err.message : l10n.unableLoadInvoices,
-              onRetry: () => ref.invalidate(portalInvoicesProvider),
+              message: localizeError(err, l10n, fallback: l10n.unableLoadInvoices),
+              requestId: extractErrorRequestId(err),
+              onRetry: () => ref.read(portalRecentInvoicesProvider.notifier).refresh(),
             ),
             data: (invoices) {
               if (invoices.isEmpty) {

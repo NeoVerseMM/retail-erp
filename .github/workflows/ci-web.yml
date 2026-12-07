@@ -5,7 +5,9 @@ on:
     branches: [main]
     paths:
       - "apps/web/**"
+      - "apps/api/**"
       - "packages/**"
+      - "infrastructure/database/**"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
@@ -14,7 +16,9 @@ on:
   pull_request:
     paths:
       - "apps/web/**"
+      - "apps/api/**"
       - "packages/**"
+      - "infrastructure/database/**"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
@@ -37,15 +41,17 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 10.34.9
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: "pnpm"
@@ -112,3 +118,178 @@ jobs:
 
       - name: Run Web unit tests
         run: pnpm turbo run test --filter=@retail-erp/web...
+
+  e2e-web:
+    name: Critical-Workflow Playwright E2E (Web + API + PostgreSQL RLS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: [verify-web]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_test_password
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.34.9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium browser
+        run: pnpm --filter @retail-erp/web exec playwright install --with-deps chromium
+
+      - name: Initialize test database roles and schemas
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          POSTGRES_MAINTENANCE_DB: postgres
+          PGPASSWORD: ci_test_password
+          PLATFORM_POSTGRES_DB: duwunstar_platform_test
+          BUSINESS_POSTGRES_DB: duwunstar_test
+          RETAIL_ERP_MIGRATOR_PASSWORD: migrator_dev_only
+          RETAIL_ERP_APP_PASSWORD: app_dev_only
+          CREATE_SHADOW_DB: "false"
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y postgresql-client
+          fi
+          bash infrastructure/database/init/01-init-roles-and-schemas.sh
+
+      - name: Generate Prisma clients, apply migrations & seed baseline (migrator role scoped to step)
+        env:
+          PLATFORM_DIRECT_DATABASE_URL: postgresql://retail_erp_migrator:migrator_dev_only@127.0.0.1:5432/duwunstar_platform_test
+          BUSINESS_DIRECT_DATABASE_URL: postgresql://retail_erp_migrator:migrator_dev_only@127.0.0.1:5432/duwunstar_test
+          DEFAULT_BUSINESS_DB_KEY: duwunstar
+          MFA_ENCRYPTION_KEY: ci-test-mfa-encryption-key-min-32-chars!!
+          SEED_SUPERADMIN_TOTP_SECRET: JBSWY3DPEHPK3PXP
+          SEED_ADMIN_PASSWORD: DevAdmin#2026!
+          SEED_CUSTOMER_PASSCODE: "246810"
+        run: |
+          pnpm --filter @retail-erp/api run prisma:generate
+          pnpm --filter @retail-erp/api run prisma:migrate:deploy
+          pnpm --filter @retail-erp/api run prisma:seed
+
+      - name: Build API and Web production bundles
+        env:
+          NEXT_PUBLIC_API_BASE_URL: /
+          INTERNAL_API_BASE_URL: http://127.0.0.1:4000
+          API_INTERNAL_URL: http://127.0.0.1:4000
+        run: pnpm turbo run build --filter=@retail-erp/api... --filter=@retail-erp/web...
+
+      - name: Boot API (NOBYPASSRLS) & Web and execute Playwright critical-workflow E2E tests
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/retail-erp-e2e-storage apps/web/test-results
+
+          API_PID=""
+          WEB_PID=""
+          cleanup() {
+            local exit_code=$?
+            if [ "$exit_code" -ne 0 ]; then
+              cp /tmp/api-e2e.log apps/web/test-results/api-e2e.log 2>/dev/null || true
+              cp /tmp/web-e2e.log apps/web/test-results/web-e2e.log 2>/dev/null || true
+              echo "=== Tail of /tmp/api-e2e.log ==="
+              tail -n 60 /tmp/api-e2e.log 2>/dev/null || true
+              echo "=== Tail of /tmp/web-e2e.log ==="
+              tail -n 60 /tmp/web-e2e.log 2>/dev/null || true
+            fi
+            if [ -n "$WEB_PID" ] && kill -0 "$WEB_PID" 2>/dev/null; then
+              kill "$WEB_PID" 2>/dev/null || true
+            fi
+            if [ -n "$API_PID" ] && kill -0 "$API_PID" 2>/dev/null; then
+              kill "$API_PID" 2>/dev/null || true
+            fi
+          }
+          trap cleanup EXIT
+
+          NODE_ENV=test \
+            API_HOST=127.0.0.1 \
+            PORT=4000 \
+            CORS_ORIGIN="http://127.0.0.1:3000,http://localhost:3000" \
+            PLATFORM_DATABASE_URL="postgresql://retail_erp_app:app_dev_only@127.0.0.1:5432/duwunstar_platform_test" \
+            DEFAULT_BUSINESS_DB_KEY="duwunstar" \
+            BUSINESS_DB_URL_DUWUNSTAR="postgresql://retail_erp_app:app_dev_only@127.0.0.1:5432/duwunstar_test" \
+            JWT_ACCESS_SECRET="ci-test-jwt-access-secret-min-32-chars!!" \
+            MFA_ENCRYPTION_KEY="ci-test-mfa-encryption-key-min-32-chars!!" \
+            STORAGE_DRIVER="local" \
+            LOCAL_STORAGE_DIR="/tmp/retail-erp-e2e-storage" \
+            node apps/api/dist/main.js >/tmp/api-e2e.log 2>&1 &
+          API_PID=$!
+
+          PORT=3000 \
+            API_INTERNAL_URL="http://127.0.0.1:4000" \
+            INTERNAL_API_BASE_URL="http://127.0.0.1:4000" \
+            pnpm --filter @retail-erp/web start >/tmp/web-e2e.log 2>&1 &
+          WEB_PID=$!
+
+          wait_for_200() {
+            local url="$1"
+            local label="$2"
+            local attempt=1
+            local max_attempts=30
+            while [ "$attempt" -le "$max_attempts" ]; do
+              local code
+              code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 5 "$url" || true)
+              if [ "$code" = "200" ]; then
+                echo "READY ${label} (${url} -> HTTP 200)"
+                return 0
+              fi
+              sleep 2
+              attempt=$((attempt + 1))
+            done
+            echo "::error::Timed out waiting for ${label} at ${url}."
+            return 1
+          }
+
+          wait_for_200 "http://127.0.0.1:4000/api/v1/health/ready" "API readiness"
+          wait_for_200 "http://127.0.0.1:3000/login" "Web /login"
+
+          CI=1 \
+            PLAYWRIGHT_BASE_URL="http://127.0.0.1:3000" \
+            NEXT_PUBLIC_API_BASE_URL="http://127.0.0.1:4000" \
+            NEXT_PUBLIC_API_URL="http://127.0.0.1:4000" \
+            SEED_ADMIN_PASSWORD="DevAdmin#2026!" \
+            PLAYWRIGHT_HTML_OPEN="never" \
+            pnpm --filter @retail-erp/web exec playwright test \
+              --workers=2 \
+              --reporter=list,html \
+              e2e/admin-auth.spec.ts \
+              e2e/milestone2-erp.spec.ts \
+              e2e/milestone3-sales-pos.spec.ts \
+              e2e/milestone4-loyalty-imports.spec.ts \
+              e2e/milestone5-expenses-reports-settings.spec.ts
+
+      - name: Upload Playwright report & traces on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: playwright-e2e-diagnostics
+          if-no-files-found: ignore
+          retention-days: 7
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/

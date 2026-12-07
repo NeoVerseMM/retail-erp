@@ -1,8 +1,14 @@
-import { Inject, Injectable, Optional } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { ModuleRef } from "@nestjs/core";
 import { JwtService } from "@nestjs/jwt";
 import { v7 as uuidv7 } from "uuid";
-import type { JwtClaimsPayload } from "../../../common/application/auth-session-verifier.port.js";
+import {
+  AUTH_SESSION_VERIFIER_PORT,
+  computePasscodeFingerprint,
+  type AuthSessionVerifierPort,
+  type JwtClaimsPayload,
+} from "../../../common/application/auth-session-verifier.port.js";
 import { requestCorrelationStorage } from "../../../common/application/request-context.store.js";
 import {
   UNIT_OF_WORK_PORT,
@@ -17,6 +23,7 @@ import {
 import { normalizePhone } from "../../../common/domain/phone.util.js";
 import { POS_PIN_ALLOWED_PERMISSION_SET } from "../../../common/domain/rbac-catalog.js";
 import type { AuthenticatedPrincipal } from "../../../common/domain/tenant-context.js";
+import { MetricsRegistryService } from "../../../common/infrastructure/observability/metrics-registry.service.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import { TotpMfaService } from "../../../common/infrastructure/security/totp-mfa.service.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
@@ -27,6 +34,8 @@ import {
 import type { PinRosterMember } from "../../cash-management/domain/cash-management.repository.js";
 import {
   AUTH_REPOSITORY_PORT,
+  resolveEffectivePasswordStaffAuthz,
+  resolvePosPinTerminalPermissions,
   type AuthPortalPreferencesRecord,
   type AuthRepositoryPort,
   type AuthUserPreferencesRecord,
@@ -149,6 +158,7 @@ export interface MeResponseResult {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private readonly accessTtlSeconds: number;
   private readonly refreshTtlMs: number;
   private readonly posRefreshTtlMs: number;
@@ -163,6 +173,8 @@ export class AuthService {
     private readonly configService: ConfigService,
     private readonly auditLogsFacade: AuditLogsFacade,
     @Optional() private readonly posAccessFacade?: PosAccessFacade,
+    @Optional() private readonly metricsRegistry?: MetricsRegistryService,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {
     this.accessTtlSeconds = parseDurationToSeconds(
       this.configService.get<string>("JWT_ACCESS_TTL"),
@@ -212,6 +224,7 @@ export class AuthService {
       }
 
       if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+        await this.passwordHasher.verifySecret(DUMMY_PASSWORD_HASH, input.password);
         throw new AccountLockedDomainError(
           "Account is temporarily locked due to repeated failed login attempts.",
         );
@@ -323,6 +336,7 @@ export class AuthService {
     }
 
     if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+      await this.passwordHasher.verifySecret(DUMMY_PASSWORD_HASH, input.password);
       throw new AccountLockedDomainError(
         "Account is temporarily locked due to repeated failed login attempts.",
       );
@@ -428,7 +442,7 @@ export class AuthService {
       readonly verified: Awaited<ReturnType<PosAccessFacade["verifyPinForMembershipInCurrentTx"]>>;
     };
     try {
-      terminalAndVerified = await this.unitOfWork.runInTenantTransaction(
+      const preloaded = await this.unitOfWork.runInTenantTransaction(
         {
           actorType: "SYSTEM",
           tenantId: tenant.id,
@@ -436,19 +450,42 @@ export class AuthService {
           requestId,
         },
         async () => {
-          const terminal = await this.posAccessFacade!.verifyTerminalInCurrentTx(
+          const terminal = await this.posAccessFacade!.verifyTerminalWithoutTouchInCurrentTx(
             tenant.id,
             input.terminalId,
             input.deviceToken,
           );
-          const verified = await this.posAccessFacade!.verifyPinForMembershipInCurrentTx(
+          const credential = await this.posAccessFacade!.readActiveCredentialForPinCheckInCurrentTx(
             tenant.id,
             input.membershipId,
-            input.pin,
           );
-          return { terminal, verified };
+          return { terminal, credential };
         },
       );
+
+      // Run argon2id verification and Platform membership snapshot outside Business DB transaction
+      const verified = await this.posAccessFacade.verifyLoadedCredentialAndResolveMember(
+        tenant.id,
+        preloaded.credential,
+        input.pin,
+      );
+
+      await this.unitOfWork.runInTenantTransaction(
+        {
+          actorType: "SYSTEM",
+          tenantId: tenant.id,
+          actorId: input.membershipId,
+          requestId,
+        },
+        () =>
+          this.posAccessFacade!.touchTerminalAndResetPinInCurrentTx(
+            tenant.id,
+            preloaded.terminal.id,
+            input.membershipId,
+          ),
+      );
+
+      terminalAndVerified = { terminal: preloaded.terminal, verified };
     } catch (error) {
       if (error instanceof InvalidPosPinDomainError) {
         await this.posAccessFacade.recordPinFailedAttempt(error.tenantId, error.membershipId);
@@ -565,7 +602,7 @@ export class AuthService {
       input.tenantCode.trim().toUpperCase(),
     );
     if (!tenant) {
-      await this.passwordHasher.hashSecret(input.passcode);
+      await this.passwordHasher.verifySecret(DUMMY_PASSWORD_HASH, input.passcode);
       throw new UnauthorizedDomainError(
         "Invalid store, phone, or passcode.",
         "INVALID_CREDENTIALS",
@@ -580,7 +617,7 @@ export class AuthService {
     );
 
     if (!candidate) {
-      await this.passwordHasher.hashSecret(input.passcode);
+      await this.passwordHasher.verifySecret(DUMMY_PASSWORD_HASH, input.passcode);
       throw new UnauthorizedDomainError(
         "Invalid store, phone, or passcode.",
         "INVALID_CREDENTIALS",
@@ -588,6 +625,7 @@ export class AuthService {
     }
 
     if (candidate.lockedUntil && candidate.lockedUntil.getTime() > Date.now()) {
+      await this.passwordHasher.verifySecret(DUMMY_PASSWORD_HASH, input.passcode);
       throw new AccountLockedDomainError(
         "Customer portal access is temporarily locked due to repeated failed passcodes.",
       );
@@ -672,6 +710,7 @@ export class AuthService {
       actorType: "CUSTOMER",
       tenantId: tenant.id,
       customerId: candidate.customerId,
+      ph: computePasscodeFingerprint(candidate.passcodeHash),
       jti: uuidv7(),
     });
 
@@ -860,11 +899,27 @@ export class AuthService {
     switch (result.status) {
       case "NOT_FOUND":
         throw new UnauthorizedDomainError("Invalid refresh token.", "INVALID_REFRESH_TOKEN");
-      case "REUSED":
+      case "REUSED": {
+        this.metricsRegistry?.recordRefreshTokenReuse();
+        if (result.userId) {
+          this.moduleRef
+            ?.get<AuthSessionVerifierPort>(AUTH_SESSION_VERIFIER_PORT, { strict: false })
+            ?.invalidateUser?.(result.userId);
+        }
+        this.logger.warn(
+          JSON.stringify({
+            event: "SECURITY_REFRESH_TOKEN_REUSE",
+            surface: "staff",
+            userId: result.userId ?? null,
+            tenantId: result.tenantId ?? null,
+            requestId,
+          }),
+        );
         throw new UnauthorizedDomainError(
           "Refresh token reuse detected. Session family revoked.",
           "REFRESH_TOKEN_REUSED",
         );
+      }
       case "EXPIRED":
         throw new UnauthorizedDomainError("Refresh token expired.", "REFRESH_TOKEN_EXPIRED");
       case "USER_INACTIVE":
@@ -952,15 +1007,19 @@ export class AuthService {
         membership.membershipId,
         requestId,
       );
-      if (authz.allowedBranchIds && !authz.allowedBranchIds.includes(terminal.branchId)) {
+      const posAuthz = resolvePosPinTerminalPermissions(
+        authz,
+        membership.isOwner,
+        terminal.branchId,
+        POS_PIN_ALLOWED_PERMISSION_SET,
+      );
+      if (!posAuthz.hasBranchAccess) {
         throw new ForbiddenDomainError(
           "Staff member does not have access to this POS terminal's branch.",
           "TERMINAL_BRANCH_ACCESS_DENIED",
         );
       }
-      const intersectedPermissions = authz.permissions.filter((p) =>
-        POS_PIN_ALLOWED_PERMISSION_SET.has(p),
-      );
+      const intersectedPermissions = posAuthz.permissions;
 
       const accessToken = await this.signAccessToken({
         sub: user.id,
@@ -1002,6 +1061,7 @@ export class AuthService {
       };
     }
 
+    const effective = resolveEffectivePasswordStaffAuthz(authz, membership.isOwner);
     const accessToken = await this.signAccessToken({
       sub: user.id,
       aud: "retail-erp:staff",
@@ -1029,14 +1089,14 @@ export class AuthService {
       },
       tenant: toTenantSummary(membership),
       customer: null,
-      branchId: authz.branchId,
-      allowedBranchIds: authz.allowedBranchIds,
+      branchId: effective.branchId,
+      allowedBranchIds: effective.allowedBranchIds,
       maxDiscountPercent: authz.maxDiscountPercent,
       sessionKind: "PASSWORD",
       terminalId: null,
       cashDrawerId: null,
       memberships: [membership],
-      permissions: authz.permissions,
+      permissions: effective.permissions,
       preferences,
     };
   }
@@ -1059,11 +1119,30 @@ export class AuthService {
     switch (result.status) {
       case "NOT_FOUND":
         throw new UnauthorizedDomainError("Invalid refresh token.", "INVALID_REFRESH_TOKEN");
-      case "REUSED":
+      case "REUSED": {
+        this.metricsRegistry?.recordRefreshTokenReuse();
+        const verifier = this.moduleRef?.get<AuthSessionVerifierPort>(AUTH_SESSION_VERIFIER_PORT, {
+          strict: false,
+        });
+        if (result.customerUserId) {
+          verifier?.invalidateUser?.(result.customerUserId);
+        } else {
+          verifier?.invalidateCustomer?.(tenantId);
+        }
+        this.logger.warn(
+          JSON.stringify({
+            event: "SECURITY_REFRESH_TOKEN_REUSE",
+            surface: "portal",
+            customerUserId: result.customerUserId ?? null,
+            tenantId,
+            requestId,
+          }),
+        );
         throw new UnauthorizedDomainError(
           "Refresh token reuse detected. Session family revoked.",
           "REFRESH_TOKEN_REUSED",
         );
+      }
       case "EXPIRED":
         throw new UnauthorizedDomainError("Refresh token expired.", "REFRESH_TOKEN_EXPIRED");
       case "TENANT_ARCHIVED":
@@ -1092,6 +1171,7 @@ export class AuthService {
       actorType: "CUSTOMER",
       tenantId: tenant.id,
       customerId: identity.customerId,
+      ph: computePasscodeFingerprint(identity.passcodeHash),
       jti: uuidv7(),
     });
 
@@ -1147,21 +1227,40 @@ export class AuthService {
     );
 
     const isPinSession = input.sessionKind === "POS_PIN";
-    if (isPinSession && input.terminalBranchId) {
-      if (authz.allowedBranchIds && !authz.allowedBranchIds.includes(input.terminalBranchId)) {
-        throw new ForbiddenDomainError(
-          "Staff member does not have access to this POS terminal's branch.",
-          "TERMINAL_BRANCH_ACCESS_DENIED",
-        );
-      }
-    }
+    let effectivePermissions: readonly string[];
+    let effectiveBranchId: string | undefined;
+    let effectiveAllowedBranches: readonly string[] | undefined;
 
-    const effectivePermissions = isPinSession
-      ? authz.permissions.filter((p) => POS_PIN_ALLOWED_PERMISSION_SET.has(p))
-      : authz.permissions;
-    const effectiveBranchId = isPinSession ? input.terminalBranchId : authz.branchId;
-    const effectiveAllowedBranches =
-      isPinSession && input.terminalBranchId ? [input.terminalBranchId] : authz.allowedBranchIds;
+    if (isPinSession) {
+      if (input.terminalBranchId) {
+        const posAuthz = resolvePosPinTerminalPermissions(
+          authz,
+          input.membership.isOwner,
+          input.terminalBranchId,
+          POS_PIN_ALLOWED_PERMISSION_SET,
+        );
+        if (!posAuthz.hasBranchAccess) {
+          throw new ForbiddenDomainError(
+            "Staff member does not have access to this POS terminal's branch.",
+            "TERMINAL_BRANCH_ACCESS_DENIED",
+          );
+        }
+        effectivePermissions = posAuthz.permissions;
+        effectiveBranchId = input.terminalBranchId;
+        effectiveAllowedBranches = [input.terminalBranchId];
+      } else {
+        effectivePermissions = authz.permissions.filter((p) =>
+          POS_PIN_ALLOWED_PERMISSION_SET.has(p),
+        );
+        effectiveBranchId = undefined;
+        effectiveAllowedBranches = [];
+      }
+    } else {
+      const effective = resolveEffectivePasswordStaffAuthz(authz, input.membership.isOwner);
+      effectivePermissions = effective.permissions;
+      effectiveBranchId = effective.branchId;
+      effectiveAllowedBranches = effective.allowedBranchIds;
+    }
     const effectiveRefreshTtlMs = isPinSession ? this.posRefreshTtlMs : this.refreshTtlMs;
 
     const rawRefresh = this.passwordHasher.generateOpaqueToken(48);

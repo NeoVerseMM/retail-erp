@@ -1,5 +1,6 @@
 "use client";
 
+import { IDEMPOTENCY_KEY_HEADER } from "@retail-erp/api-client";
 import { compareDecimal, QUANTITY_SCALE, subtractMoney } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock, PackageMinus, Receipt, Wallet } from "lucide-react";
@@ -32,6 +33,7 @@ import {
   formatQuantityDisplay,
 } from "@/lib/money";
 import { appendReturnTo, resolveSafeReturnTo } from "@/lib/navigation-context";
+import { triggerLockedMutation, useSubmitLock } from "@/lib/use-submit-lock";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
@@ -78,6 +80,7 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
   const currentDetailHref = appendReturnTo(`/admin/purchases/${purchaseId}`, rawReturnTo);
 
   const [idempotency] = useState(() => new PayloadIdempotencyTracker());
+  const actionSubmitLock = useSubmitLock();
   const [receiveInputs, setReceiveInputs] = useState<Record<string, string>>({});
   const [receiveNotes, setReceiveNotes] = useState("");
   const [payMethod, setPayMethod] = useState<SupplierPayMethod>("CASH");
@@ -133,6 +136,9 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
     mutationFn: async () => {
       const { data, error } = await apiClient.POST("/api/v1/purchases/{id}/approve", {
         params: { path: { id: purchaseId } },
+        headers: {
+          [IDEMPOTENCY_KEY_HEADER]: idempotency.getKey("approve", { id: purchaseId }),
+        },
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, t("purchases.errors.approvePurchase")));
@@ -140,6 +146,7 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
       return data;
     },
     onSuccess: (approved) => {
+      idempotency.reset("approve");
       setFeedbackError(null);
       const message = t("purchases.toasts.poApproved", {
         purchaseNumber: approved.purchaseNumber,
@@ -219,6 +226,9 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
     mutationFn: async () => {
       const { data, error } = await apiClient.POST("/api/v1/purchases/{id}/cancel", {
         params: { path: { id: purchaseId } },
+        headers: {
+          [IDEMPOTENCY_KEY_HEADER]: idempotency.getKey("cancel", { id: purchaseId }),
+        },
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, t("purchases.errors.cancelPurchase")));
@@ -226,6 +236,7 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
       return data;
     },
     onSuccess: (cancelled) => {
+      idempotency.reset("cancel");
       setFeedbackError(null);
       const message = t("purchases.toasts.poCancelled", {
         purchaseNumber: cancelled.purchaseNumber,
@@ -310,6 +321,9 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
     mutationFn: async (invoiceId: string) => {
       const { data, error } = await apiClient.POST("/api/v1/supplier-invoices/{id}/void", {
         params: { path: { id: invoiceId } },
+        headers: {
+          [IDEMPOTENCY_KEY_HEADER]: idempotency.getKey(`void-sinv-${invoiceId}`, { invoiceId }),
+        },
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, t("purchases.errors.voidSupplierInvoice")));
@@ -317,6 +331,7 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
       return data;
     },
     onSuccess: (voided) => {
+      idempotency.reset(`void-sinv-${voided.id}`);
       setFeedbackError(null);
       const message = t("purchases.toasts.supplierInvoiceVoided", {
         invoiceNumber: voided.invoiceNumber,
@@ -845,7 +860,15 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
                     type="button"
                     size="sm"
                     disabled={approvePurchaseMutation.isPending}
-                    onClick={() => approvePurchaseMutation.mutate()}
+                    onClick={() => {
+                      triggerLockedMutation(
+                        actionSubmitLock,
+                        approvePurchaseMutation.isPending,
+                        (release) => {
+                          approvePurchaseMutation.mutate(undefined, { onSettled: release });
+                        },
+                      );
+                    }}
                   >
                     {approvePurchaseMutation.isPending
                       ? t("purchases.approvingButton")
@@ -897,7 +920,15 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
                     variant="destructive"
                     size="sm"
                     disabled={cancelMutation.isPending}
-                    onClick={() => cancelMutation.mutate()}
+                    onClick={() => {
+                      triggerLockedMutation(
+                        actionSubmitLock,
+                        cancelMutation.isPending,
+                        (release) => {
+                          cancelMutation.mutate(undefined, { onSettled: release });
+                        },
+                      );
+                    }}
                   >
                     {cancelMutation.isPending
                       ? t("actions.cancelling")
@@ -914,7 +945,15 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
                     !detail.approvedAt ||
                     receivePlan.mode === "INVALID"
                   }
-                  onClick={() => receiveMutation.mutate()}
+                  onClick={() => {
+                    triggerLockedMutation(
+                      actionSubmitLock,
+                      receiveMutation.isPending,
+                      (release) => {
+                        receiveMutation.mutate(undefined, { onSettled: release });
+                      },
+                    );
+                  }}
                 >
                   {receiveMutation.isPending
                     ? t("purchases.receivingButton")
@@ -1085,7 +1124,17 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
                                 size="sm"
                                 variant="ghost"
                                 disabled={voidSupplierInvoiceMutation.isPending}
-                                onClick={() => voidSupplierInvoiceMutation.mutate(inv.id)}
+                                onClick={() => {
+                                  triggerLockedMutation(
+                                    actionSubmitLock,
+                                    voidSupplierInvoiceMutation.isPending,
+                                    (release) => {
+                                      voidSupplierInvoiceMutation.mutate(inv.id, {
+                                        onSettled: release,
+                                      });
+                                    },
+                                  );
+                                }}
                               >
                                 {t("actions.voidAction")}
                               </Button>
@@ -1112,7 +1161,13 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
             <form
               onSubmit={(event) => {
                 event.preventDefault();
-                createSupplierInvoiceMutation.mutate();
+                triggerLockedMutation(
+                  actionSubmitLock,
+                  createSupplierInvoiceMutation.isPending,
+                  (release) => {
+                    createSupplierInvoiceMutation.mutate(undefined, { onSettled: release });
+                  },
+                );
               }}
               className="erp-surface-subtle grid gap-3 rounded-[var(--radius-md)] p-3 sm:grid-cols-2 lg:grid-cols-3"
             >
@@ -1287,7 +1342,9 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
-                  paymentMutation.mutate();
+                  triggerLockedMutation(actionSubmitLock, paymentMutation.isPending, (release) => {
+                    paymentMutation.mutate(undefined, { onSettled: release });
+                  });
                 }}
                 className="erp-surface-subtle space-y-3 rounded-[var(--radius-md)] p-3"
               >
@@ -1429,7 +1486,13 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
-                  createPurchaseReturnMutation.mutate();
+                  triggerLockedMutation(
+                    actionSubmitLock,
+                    createPurchaseReturnMutation.isPending,
+                    (release) => {
+                      createPurchaseReturnMutation.mutate(undefined, { onSettled: release });
+                    },
+                  );
                 }}
                 className="erp-surface-subtle space-y-3 rounded-[var(--radius-md)] p-3"
               >

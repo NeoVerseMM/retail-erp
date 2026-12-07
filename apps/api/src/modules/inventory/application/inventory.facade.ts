@@ -52,6 +52,12 @@ export class InventoryFacade {
       input.tenantId,
       input.branchId,
       input.productId,
+      {
+        ...(input.allowNegativeStock !== undefined
+          ? { allowNegativeStock: input.allowNegativeStock }
+          : {}),
+        skipTenantTotalSum: !input.updateWac,
+      },
     );
 
     if (
@@ -150,5 +156,134 @@ export class InventoryFacade {
       averageCostAfter: nextAverageCost ?? locked.averageCost,
       movement,
     };
+  }
+
+  /**
+   * Applies multiple non-WAC outbound stock deductions (e.g. multi-line POS `SALE_OUT`)
+   * in deterministic `productId ASC` lock order using batched SQL locks and `createMany`.
+   */
+  async applyBatchSaleOutMovementsInCurrentTx(input: {
+    readonly tenantId: string;
+    readonly branchId: string;
+    readonly referenceType: string;
+    readonly referenceId: string;
+    readonly actorId: string;
+    readonly allowNegativeStock?: boolean;
+    readonly deductions: ReadonlyArray<{
+      readonly productId: string;
+      readonly baseQuantity: string;
+    }>;
+  }): Promise<void> {
+    if (input.deductions.length === 0) {
+      return;
+    }
+
+    const sortedDeductions = [...input.deductions].sort((a, b) =>
+      a.productId.localeCompare(b.productId),
+    );
+
+    if (
+      !this.inventoryRepo.ensureAndLockBatchStockState ||
+      !this.inventoryRepo.applyBatchBalanceUpdatesAndMovements
+    ) {
+      for (const item of sortedDeductions) {
+        await this.applyStockMovementInCurrentTx({
+          tenantId: input.tenantId,
+          branchId: input.branchId,
+          productId: item.productId,
+          movementType: "SALE_OUT",
+          quantityDelta: `-${item.baseQuantity}`,
+          unitCost: "0.0000",
+          updateWac: false,
+          referenceType: input.referenceType,
+          referenceId: input.referenceId,
+          actorId: input.actorId,
+          ...(input.allowNegativeStock !== undefined
+            ? { allowNegativeStock: input.allowNegativeStock }
+            : {}),
+        });
+      }
+      return;
+    }
+
+    const lockedMap = await this.inventoryRepo.ensureAndLockBatchStockState(
+      input.tenantId,
+      input.branchId,
+      sortedDeductions.map((d) => d.productId),
+      input.allowNegativeStock !== undefined
+        ? { allowNegativeStock: input.allowNegativeStock }
+        : undefined,
+    );
+
+    const updates: Array<{ inventoryId: string; nextQuantityOnHand: string }> = [];
+    const movements: Array<{
+      id: string;
+      tenantId: string;
+      branchId: string;
+      productId: string;
+      movementType: "SALE_OUT";
+      quantityDelta: string;
+      balanceAfter: string;
+      unitCost: string;
+      referenceType: string;
+      referenceId: string;
+      actorId: string;
+    }> = [];
+
+    for (const item of sortedDeductions) {
+      const locked = lockedMap.get(item.productId);
+      if (!locked) {
+        throw new ValidationDomainError(
+          `Product "${item.productId}" not found.`,
+          "PRODUCT_NOT_FOUND",
+        );
+      }
+      if (!locked.productIsActive || locked.productArchivedAt !== null) {
+        throw new ValidationDomainError(
+          `Product "${item.productId}" is archived or inactive.`,
+          "INACTIVE_PRODUCT",
+        );
+      }
+
+      const deltaDecimal = toDecimal(`-${item.baseQuantity}`);
+      if (deltaDecimal.isZero()) {
+        throw new ValidationDomainError(
+          "Stock movement quantityDelta cannot be zero.",
+          "ZERO_QUANTITY_NOT_ALLOWED",
+        );
+      }
+
+      const allowNegative = input.allowNegativeStock ?? locked.allowNegativeStockSetting;
+      const nextQuantityOnHand = ensureNonNegativeBalance(
+        locked.quantityOnHand,
+        deltaDecimal,
+        allowNegative,
+        locked.reservedQuantity,
+      );
+
+      updates.push({
+        inventoryId: locked.inventoryId,
+        nextQuantityOnHand,
+      });
+      movements.push({
+        id: uuidv7(),
+        tenantId: input.tenantId,
+        branchId: input.branchId,
+        productId: item.productId,
+        movementType: "SALE_OUT",
+        quantityDelta: formatBaseQuantity(deltaDecimal),
+        balanceAfter: nextQuantityOnHand,
+        unitCost: locked.averageCost,
+        referenceType: input.referenceType,
+        referenceId: input.referenceId,
+        actorId: input.actorId,
+      });
+    }
+
+    await this.inventoryRepo.applyBatchBalanceUpdatesAndMovements({
+      tenantId: input.tenantId,
+      updates,
+      movements,
+    });
   }
 }

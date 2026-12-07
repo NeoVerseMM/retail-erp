@@ -61,6 +61,11 @@ export interface ImportBatchRepositoryPort {
   ): Promise<
     ReadonlyMap<string, { readonly id: string; readonly code: string; readonly isActive: boolean }>
   >;
+
+  findExistingOriginalInvoiceNumbers?(
+    tenantId: string,
+    originalInvoiceNumbers: readonly string[],
+  ): Promise<ReadonlySet<string>>;
 }
 
 export const IMPORT_BATCH_REPOSITORY_PORT = Symbol("IMPORT_BATCH_REPOSITORY_PORT");

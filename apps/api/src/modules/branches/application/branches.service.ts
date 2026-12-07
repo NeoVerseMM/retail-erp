@@ -188,6 +188,13 @@ export class BranchesService {
       throw new NotFoundDomainError(`Branch "${branchId}" not found.`, "BRANCH_NOT_FOUND");
     }
 
+    if (patch.isDefault === true && principal.allowedBranchIds !== undefined) {
+      throw new ForbiddenDomainError(
+        "Unrestricted tenant-wide access is required to change the default branch.",
+        "BRANCH_ACCESS_DENIED",
+      );
+    }
+
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const existing = await this.branchRepo.findById(branchId);
       if (!existing) {

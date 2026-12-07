@@ -38,6 +38,8 @@ export interface AttachmentRepositoryPort {
     actualByteSize?: number,
     objectKey?: string,
   ): Promise<FileAttachmentRecord>;
+
+  findLinkedBranchIds?(tenantId: string, attachmentId: string): Promise<readonly string[]>;
 }
 
 export const ATTACHMENT_REPOSITORY_PORT = Symbol("ATTACHMENT_REPOSITORY_PORT");

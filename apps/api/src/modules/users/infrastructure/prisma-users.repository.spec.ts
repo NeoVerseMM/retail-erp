@@ -149,4 +149,77 @@ describe("PrismaUsersRepository security & platform audit persistence", () => {
     expect(readPrefs.navigationLayout).toBe("DRAWER");
     expect(updatedPrefs.navigationLayout).toBe("DRAWER");
   });
+
+  it("compensates platform membership and refresh token revocation when Business DB role assignment write fails in updateMember", async () => {
+    const membershipFindUnique = vi.fn().mockResolvedValue({
+      isOwner: false,
+      status: "ACTIVE" as const,
+    });
+    const membershipUpdate = vi.fn().mockResolvedValue({
+      id: "mem-1",
+      tenantId: "tenant-1",
+      userId: "user-1",
+      isOwner: true,
+      status: "SUSPENDED",
+      createdAt: new Date("2026-11-29T15:00:00.000Z"),
+      user: {
+        email: "staff@duwun-star.local",
+        fullName: "Staff Member",
+        phone: null,
+        isActive: true,
+      },
+    });
+    const refreshUpdateMany = vi.fn().mockResolvedValue({ count: 2 });
+
+    const fakePlatformTx = {
+      tenantMembership: {
+        findUnique: membershipFindUnique,
+        update: membershipUpdate,
+      },
+      authRefreshToken: {
+        updateMany: refreshUpdateMany,
+      },
+    };
+
+    const fakeBusinessTx = {
+      membershipRoleAssignment: {
+        deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+        createMany: vi.fn().mockRejectedValue(new Error("Business DB FK violation")),
+      },
+    };
+
+    const unitOfWork = {
+      runInPlatformTransaction: async <T>(work: () => Promise<T>) => work(),
+      getActivePlatformTransaction: () => fakePlatformTx,
+      getActiveTransaction: () => fakeBusinessTx,
+    } as unknown as PrismaUnitOfWork;
+
+    const repo = new PrismaUsersRepository(unitOfWork);
+
+    await expect(
+      repo.updateMember("tenant-1", "mem-1", "user-1", {
+        isOwner: true,
+        status: "SUSPENDED",
+        roleAssignments: [{ roleId: "role-1", branchId: null }],
+      }),
+    ).rejects.toThrow("Business DB FK violation");
+
+    // 1st call: forward mutation; 2nd call: compensating rollback to { isOwner: false, status: "ACTIVE" }
+    expect(membershipUpdate).toHaveBeenCalledTimes(2);
+    expect(membershipUpdate).toHaveBeenNthCalledWith(2, {
+      where: { tenantId_id: { tenantId: "tenant-1", id: "mem-1" } },
+      data: {
+        isOwner: false,
+        status: "ACTIVE",
+      },
+    });
+    // 1st call: stamped revokedAt; 2nd call: restored revokedAt: null for that exact timestamp
+    expect(refreshUpdateMany).toHaveBeenCalledTimes(2);
+    expect(refreshUpdateMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        data: { revokedAt: null },
+      }),
+    );
+  });
 });

@@ -28,6 +28,7 @@ import { formatDisplayDateTime } from "@/lib/date-format";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
 import { resolveSafeReturnTo } from "@/lib/navigation-context";
 import { useAuth } from "@/providers/auth-provider";
+import { isSafeDownloadUrl } from "@/providers/auth-session-helpers";
 import { useToast } from "@/providers/toast-provider";
 
 function ExpenseDetailFallback() {
@@ -157,6 +158,10 @@ function ExpenseDetailContent() {
     const url = data.downloadUrl.startsWith("/")
       ? `${API_BASE_URL}${data.downloadUrl}`
       : data.downloadUrl;
+    if (!isSafeDownloadUrl(url)) {
+      setFeedbackError(t("expenses.downloadReceiptError"));
+      return;
+    }
     window.open(url, "_blank", "noopener,noreferrer");
   }
 

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { compareDecimal } from "@retail-erp/shared-utils";
 import type { components } from "@retail-erp/api-client";
 import { Banknote, Printer, Receipt, Wallet } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -16,7 +17,6 @@ import {
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
-import { ReceiptPrintDialog } from "@/components/receipt-print-dialog";
 import { PermissionDeniedAlert } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,11 @@ import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
 import { appendReturnTo, buildReturnTo, resolveSafeReturnTo } from "@/lib/navigation-context";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
+
+const ReceiptPrintDialog = dynamic(
+  () => import("@/components/receipt-print-dialog").then((mod) => mod.ReceiptPrintDialog),
+  { ssr: false },
+);
 
 type PaymentItem = components["schemas"]["PaymentItemDto"];
 
@@ -751,11 +756,13 @@ export function PaymentDetailPage({ paymentId }: { readonly paymentId: string })
         }}
       />
 
-      <ReceiptPrintDialog
-        receiptId={printReceiptOpen ? (payment.receiptId ?? null) : null}
-        open={printReceiptOpen && Boolean(payment.receiptId)}
-        onClose={() => setPrintReceiptOpen(false)}
-      />
+      {printReceiptOpen && payment.receiptId ? (
+        <ReceiptPrintDialog
+          receiptId={payment.receiptId}
+          open={printReceiptOpen}
+          onClose={() => setPrintReceiptOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

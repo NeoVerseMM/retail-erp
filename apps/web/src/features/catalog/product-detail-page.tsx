@@ -24,6 +24,7 @@ import {
   QuantityDisplay,
   StatusBadge,
   TableSkeleton,
+  UploadProgressBar,
 } from "@/components/erp-ui";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -45,6 +46,7 @@ import {
 import { appendReturnTo, resolveSafeReturnTo } from "@/lib/navigation-context";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
+import { isSafeDownloadUrl } from "@/providers/auth-session-helpers";
 import { useToast } from "@/providers/toast-provider";
 import {
   computeAvailableQuantity,
@@ -101,6 +103,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
 
   // Attachment & error feedback state
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [imagePreviewFailedId, setImagePreviewFailedId] = useState<string | null>(null);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
 
@@ -366,8 +369,11 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
   async function handleUploadAttachment(file: File): Promise<void> {
     setFeedbackError(null);
     setIsUploadingAttachment(true);
+    setUploadProgress(0);
     try {
-      const uploaded = await uploadAndVerifyProductAttachment(file, t);
+      const uploaded = await uploadAndVerifyProductAttachment(file, t, {
+        onProgress: setUploadProgress,
+      });
       await updateAttachmentMutation.mutateAsync(uploaded.id);
     } catch (err) {
       setFeedbackError(err instanceof Error ? err.message : t("catalog.errors.uploadAttachment"));
@@ -380,6 +386,10 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
     setFeedbackError(null);
     try {
       const url = await fetchAttachmentDownloadUrl(attachmentId, t);
+      if (!isSafeDownloadUrl(url)) {
+        setFeedbackError(t("catalog.errors.downloadUrl"));
+        return;
+      }
       window.open(url, "_blank", "noopener,noreferrer");
     } catch (err) {
       setFeedbackError(err instanceof Error ? err.message : t("catalog.errors.downloadUrl"));
@@ -1308,10 +1318,20 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                       <img
                         src={attachmentPreviewQuery.data}
                         alt={prodLabel.primary}
+                        loading="lazy"
+                        decoding="async"
                         onError={() => setImagePreviewFailedId(detail.attachment?.id ?? null)}
                         className="max-h-56 w-full object-contain"
                       />
                     </div>
+                  ) : showImagePreview && attachmentPreviewQuery.isLoading ? (
+                    <div
+                      role="status"
+                      aria-busy="true"
+                      aria-label={t("actions.loading")}
+                      data-testid="product-attachment-preview-skeleton"
+                      className="erp-skeleton-pulse h-44 w-full rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none"
+                    />
                   ) : (
                     <div className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-3 py-4 text-[var(--text-muted)]">
                       <ImageIcon className="size-5 shrink-0" aria-hidden="true" />
@@ -1399,6 +1419,13 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                       }
                     }}
                   />
+                  {isUploadingAttachment ? (
+                    <UploadProgressBar
+                      percent={uploadProgress}
+                      label={t("actions.uploadingProgress", { percent: uploadProgress })}
+                      testId="product-attachment-upload-progress"
+                    />
+                  ) : null}
                 </div>
               ) : null}
             </CardContent>

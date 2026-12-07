@@ -1,11 +1,12 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { config as loadEnv } from "dotenv";
+import pg from "pg";
 import { generateTotpCode } from "../src/common/infrastructure/security/totp-mfa.service.js";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
@@ -30,7 +31,7 @@ interface TenantBenchmarkContext {
   readonly ownerToken: string;
   readonly branchId: string;
   readonly pcsUnitId: string;
-  readonly productId: string;
+  readonly productIds: readonly string[];
   readonly walkInCustomerId: string;
 }
 
@@ -40,6 +41,7 @@ interface LatencySummary {
   readonly p95: number;
   readonly p99: number;
   readonly max: number;
+  readonly avgQueriesPerCheckout?: number;
 }
 
 async function allocateEphemeralPort(): Promise<number> {
@@ -145,7 +147,10 @@ async function httpJson<T>(
   };
 }
 
-function summarizeLatencies(samples: readonly number[]): LatencySummary {
+function summarizeLatencies(
+  samples: readonly number[],
+  avgQueriesPerCheckout?: number,
+): LatencySummary {
   const sorted = [...samples].sort((a, b) => a - b);
   const pct = (p: number): number => {
     if (sorted.length === 0) return 0;
@@ -158,6 +163,9 @@ function summarizeLatencies(samples: readonly number[]): LatencySummary {
     p95: pct(95),
     p99: pct(99),
     max: pct(100),
+    ...(avgQueriesPerCheckout !== undefined
+      ? { avgQueriesPerCheckout: Number(avgQueriesPerCheckout.toFixed(1)) }
+      : {}),
   };
 }
 
@@ -166,7 +174,6 @@ async function provisionBenchmarkTenant(
   platformToken: string,
   suffix: string,
   index: number,
-  sharedPcsUnitId?: string,
 ): Promise<TenantBenchmarkContext> {
   const slug = `bench-${index}-${suffix}`;
   const ownerEmail = `bench-${index}-${suffix}@example.local`;
@@ -181,7 +188,7 @@ async function provisionBenchmarkTenant(
         slug,
         name: `Benchmark Shop ${index} ${suffix}`,
         defaultCurrency: "MMK",
-        currencyScale: 0,
+        currencyScale: 2,
         timezone: "Asia/Yangon",
         status: "ACTIVE",
         planCode: "starter",
@@ -193,7 +200,9 @@ async function provisionBenchmarkTenant(
     },
   );
   if (!tenantCreate.ok) {
-    throw new Error(`Tenant ${index} bootstrap failed (${tenantCreate.status})`);
+    throw new Error(
+      `Tenant ${index} bootstrap failed (${tenantCreate.status}): ${JSON.stringify(tenantCreate.data)}`,
+    );
   }
 
   const ownerLogin = await httpJson<{ accessToken: string }>(
@@ -225,48 +234,88 @@ async function provisionBenchmarkTenant(
     throw new Error(`Benchmark tenant ${index} branch missing.`);
   }
 
-  let pcsUnitId = sharedPcsUnitId;
-  if (!pcsUnitId) {
-    const unitsRes = await httpJson<Array<{ id: string; code: string }>>(
-      baseUrl,
-      "GET",
-      "/api/v1/units",
-      { token: ownerToken },
-    );
-    pcsUnitId = unitsRes.data.find((u) => u.code === "PCS")?.id;
-  }
+  const unitsRes = await httpJson<Array<{ id: string; code: string }>>(
+    baseUrl,
+    "GET",
+    "/api/v1/units",
+    { token: ownerToken },
+  );
+  const pcsUnitId = unitsRes.data.find((u) => u.code === "PCS")?.id;
   if (!pcsUnitId) {
     throw new Error(`PCS unit missing on tenant ${index}.`);
   }
 
-  const productRes = await httpJson<{ id: string }>(baseUrl, "POST", "/api/v1/products", {
-    token: ownerToken,
-    body: {
-      sku: `BENCH-${index}-${suffix}`,
-      name: `Benchmark LED 9W #${index}`,
-      baseUnitId: pcsUnitId,
-      defaultSellingPrice: "1000.0000",
-      taxRate: "0.00",
-    },
-  });
-  if (!productRes.ok) {
-    throw new Error(`Create product ${index} failed (${productRes.status})`);
-  }
-  const productId = productRes.data.id;
+  const productIds: string[] = [];
+  for (let pIdx = 1; pIdx <= 10; pIdx += 1) {
+    const productRes = await httpJson<{ id: string }>(baseUrl, "POST", "/api/v1/products", {
+      token: ownerToken,
+      body: {
+        sku: `BENCH-${index}-${pIdx}-${suffix}`,
+        name: `Benchmark LED 9W #${index}-${pIdx}`,
+        baseUnitId: pcsUnitId,
+        defaultSellingPrice: "1000.00",
+        taxRate: "0.00",
+      },
+    });
+    if (!productRes.ok) {
+      throw new Error(
+        `Create product ${index}-${pIdx} failed (${productRes.status}): ${JSON.stringify(productRes.data)}`,
+      );
+    }
+    const productId = productRes.data.id;
+    productIds.push(productId);
 
-  const stockRes = await httpJson<unknown>(baseUrl, "POST", "/api/v1/stock-adjustments", {
+    const stockRes = await httpJson<unknown>(baseUrl, "POST", "/api/v1/stock-adjustments", {
+      token: ownerToken,
+      idempotencyKey: randomUUID(),
+      body: {
+        branchId,
+        productId,
+        reasonCode: "OPENING",
+        quantityDelta: "1000.0",
+        unitCost: "600.00",
+      },
+    });
+    if (!stockRes.ok) {
+      throw new Error(
+        `Stock opening ${index}-${pIdx} failed (${stockRes.status}): ${JSON.stringify(stockRes.data)}`,
+      );
+    }
+  }
+
+  // Open a cash drawer and cashier session for today so POS CASH checkouts succeed
+  const drawerRes = await httpJson<{ id: string }>(baseUrl, "POST", "/api/v1/cash/drawers", {
     token: ownerToken,
-    idempotencyKey: randomUUID(),
     body: {
       branchId,
-      productId,
-      reasonCode: "OPENING",
-      quantityDelta: "1000.0000",
-      unitCost: "600.0000",
+      code: `BENCH-DRW-${index}`,
+      name: `Benchmark Drawer ${index}`,
     },
   });
-  if (!stockRes.ok) {
-    throw new Error(`Stock opening ${index} failed (${stockRes.status})`);
+  if (!drawerRes.ok) {
+    throw new Error(
+      `Cash drawer creation ${index} failed (${drawerRes.status}): ${JSON.stringify(drawerRes.data)}`,
+    );
+  }
+
+  const openSessionRes = await httpJson<{ id: string }>(
+    baseUrl,
+    "POST",
+    "/api/v1/cashier-sessions/open",
+    {
+      token: ownerToken,
+      idempotencyKey: randomUUID(),
+      body: {
+        branchId,
+        cashDrawerId: drawerRes.data.id,
+        openingFloatAmount: "0.00",
+      },
+    },
+  );
+  if (!openSessionRes.ok) {
+    throw new Error(
+      `Cashier session open ${index} failed (${openSessionRes.status}): ${JSON.stringify(openSessionRes.data)}`,
+    );
   }
 
   const customersRes = await httpJson<{ data: Array<{ id: string; isWalkIn: boolean }> }>(
@@ -280,13 +329,22 @@ async function provisionBenchmarkTenant(
     throw new Error(`Walk-in customer missing on tenant ${index}.`);
   }
 
-  return { slug, ownerToken, branchId, pcsUnitId, productId, walkInCustomerId };
+  return { slug, ownerToken, branchId, pcsUnitId, productIds, walkInCustomerId };
 }
 
 async function runPosCheckout(
   baseUrl: string,
   tenant: TenantBenchmarkContext,
+  itemCount: number,
 ): Promise<HttpCallResult<unknown>> {
+  const selectedProducts = tenant.productIds.slice(0, itemCount);
+  const items = selectedProducts.map((productId) => ({
+    productId,
+    unitId: tenant.pcsUnitId,
+    quantity: "1.0",
+  }));
+  const totalAmount = (selectedProducts.length * 1000).toFixed(2);
+
   return httpJson<unknown>(baseUrl, "POST", "/api/v1/sales/checkout", {
     token: tenant.ownerToken,
     idempotencyKey: randomUUID(),
@@ -294,10 +352,21 @@ async function runPosCheckout(
       branchId: tenant.branchId,
       customerId: tenant.walkInCustomerId,
       channel: "POS",
-      items: [{ productId: tenant.productId, unitId: tenant.pcsUnitId, quantity: "1" }],
-      payments: [{ paymentMethod: "CASH", amount: "1000" }],
+      items,
+      payments: [{ paymentMethod: "CASH", amount: totalAmount }],
     },
   });
+}
+
+async function readPgQueryCount(metricsPort: number): Promise<number> {
+  try {
+    const res = await fetch(`http://127.0.0.1:${metricsPort}`);
+    const raw = await res.text();
+    const parsed = Number(raw.trim());
+    return Number.isFinite(parsed) ? parsed : 0;
+  } catch {
+    return 0;
+  }
 }
 
 async function runBenchmark(): Promise<void> {
@@ -307,7 +376,56 @@ async function runBenchmark(): Promise<void> {
     );
   }
 
+  // Clear stale TOTP replay / lockout on seed superadmin before starting child server
+  const setupPool = new pg.Pool({ connectionString: process.env["PLATFORM_DATABASE_URL"] });
+  try {
+    await setupPool.query(
+      "UPDATE platform.users SET failed_login_attempts = 0, locked_until = NULL, last_totp_counter = NULL WHERE email = $1",
+      ["superadmin@retail-erp.local"],
+    );
+  } finally {
+    await setupPool.end();
+  }
+
   const tempDir = await mkdtemp(resolve(tmpdir(), "retail-erp-bench-"));
+  const metricsPort = await allocateEphemeralPort();
+  const preloadHookPath = join(tempDir, "pg-counter-hook.mjs");
+  await writeFile(
+    preloadHookPath,
+    `
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+const apiRequire = createRequire(${JSON.stringify(resolve(apiRootDir, "package.json"))});
+let count = 0;
+const patchedProtos = new Set();
+const patchPg = (pgMod) => {
+  const proto = pgMod?.Client?.prototype;
+  if (proto && !patchedProtos.has(proto)) {
+    patchedProtos.add(proto);
+    const origQuery = proto.query;
+    proto.query = function (...args) {
+      count += 1;
+      return origQuery.apply(this, args);
+    };
+  }
+};
+try {
+  patchPg(apiRequire("pg"));
+} catch {}
+try {
+  const adapterRequire = createRequire(apiRequire.resolve("@prisma/adapter-pg"));
+  patchPg(adapterRequire("pg"));
+} catch {}
+const srv = createServer((_req, res) => {
+  res.writeHead(200, { "content-type": "text/plain" });
+  res.end(String(count));
+});
+srv.unref();
+srv.listen(${metricsPort}, "127.0.0.1");
+`,
+    "utf8",
+  );
+
   const port = await allocateEphemeralPort();
   const baseUrl = `http://127.0.0.1:${port}`;
 
@@ -321,11 +439,15 @@ async function runBenchmark(): Promise<void> {
   childEnv["LOCAL_STORAGE_DIR"] = tempDir;
 
   const stderrBuffer: string[] = [];
-  const child = spawn(process.execPath, [resolve(apiRootDir, "dist/main.js")], {
-    cwd: apiRootDir,
-    env: childEnv,
-    stdio: ["ignore", "ignore", "pipe"],
-  });
+  const child = spawn(
+    process.execPath,
+    ["--import", pathToFileURL(preloadHookPath).href, resolve(apiRootDir, "dist/main.js")],
+    {
+      cwd: apiRootDir,
+      env: childEnv,
+      stdio: ["ignore", "ignore", "pipe"],
+    },
+  );
   child.stderr?.on("data", (chunk: Buffer) => {
     stderrBuffer.push(chunk.toString("utf8"));
   });
@@ -355,88 +477,129 @@ async function runBenchmark(): Promise<void> {
     }
     const platformToken = platformLogin.data.accessToken;
 
-    // Provision 5 isolated tenants sequentially
+    // Provision 5 isolated tenants sequentially (10 products + cash session each)
     const tenants: TenantBenchmarkContext[] = [];
     for (let i = 1; i <= 5; i += 1) {
       const ctx = await provisionBenchmarkTenant(baseUrl, platformToken, suffix, i);
       tenants.push(ctx);
     }
 
-    // Warmup: 1 sequential checkout per tenant before timing
+    // Warmup: 1 sequential 1-item and 10-item checkout per tenant before timing (populates Principal & Route caches)
     for (const tenant of tenants) {
-      const res = await runPosCheckout(baseUrl, tenant);
-      if (!res.ok) {
-        throw new Error(`Warmup checkout failed (${res.status}): ${JSON.stringify(res.data)}`);
+      for (const warmupCount of [1, 10]) {
+        const res = await runPosCheckout(baseUrl, tenant, warmupCount);
+        if (!res.ok) {
+          throw new Error(
+            `Warmup ${warmupCount}-item checkout failed (${res.status}): ${JSON.stringify(res.data)}`,
+          );
+        }
       }
     }
 
     let errors = 0;
-
-    // Phase 1: Single-terminal uncontended baseline (15 sequential checkouts on Tenant 1)
-    const singleLatencies: number[] = [];
     const primaryTenant = tenants[0]!;
+
+    // Phase 1A: Single-terminal 1-item cart (15 sequential checkouts)
+    const qBefore1 = await readPgQueryCount(metricsPort);
+    const single1Latencies: number[] = [];
     for (let i = 0; i < 15; i += 1) {
-      const res = await runPosCheckout(baseUrl, primaryTenant);
-      singleLatencies.push(res.latencyMs);
+      const res = await runPosCheckout(baseUrl, primaryTenant, 1);
+      single1Latencies.push(res.latencyMs);
       if (!res.ok) {
         errors += 1;
-        console.error(`Single-terminal POS checkout error ${res.status}`);
+        console.error(`Single-terminal 1-item POS checkout error ${res.status}`);
       }
     }
+    const qAfter1 = await readPgQueryCount(metricsPort);
+    const avgQueries1Item = (qAfter1 - qBefore1) / 15;
 
-    // Phase 2: Multi-tenant concurrent SaaS load (5 workers x 8 checkouts = 40 + 20 mixed reads)
-    const concurrentLatencies: number[] = [];
+    // Phase 1B: Single-terminal 10-item cart (15 sequential checkouts)
+    const qBefore10 = await readPgQueryCount(metricsPort);
+    const single10Latencies: number[] = [];
+    for (let i = 0; i < 15; i += 1) {
+      const res = await runPosCheckout(baseUrl, primaryTenant, 10);
+      single10Latencies.push(res.latencyMs);
+      if (!res.ok) {
+        errors += 1;
+        console.error(`Single-terminal 10-item POS checkout error ${res.status}`);
+      }
+    }
+    const qAfter10 = await readPgQueryCount(metricsPort);
+    const avgQueries10Item = (qAfter10 - qBefore10) / 15;
+
+    // Phase 2A: Multi-tenant concurrent 1-item SaaS load (5 workers x 6 checkouts = 30 + mixed reads)
+    const concurrent1Latencies: number[] = [];
+    const concurrent10Latencies: number[] = [];
     const readLatencies: number[] = [];
 
-    const checkoutWorkers = tenants.map(async (tenant) => {
-      for (let i = 0; i < 8; i += 1) {
-        const res = await runPosCheckout(baseUrl, tenant);
-        concurrentLatencies.push(res.latencyMs);
-        if (!res.ok) {
-          errors += 1;
-          console.error(`Concurrent POS checkout error (${tenant.slug}) ${res.status}`);
+    await Promise.all([
+      ...tenants.map(async (tenant) => {
+        for (let i = 0; i < 6; i += 1) {
+          const res = await runPosCheckout(baseUrl, tenant, 1);
+          concurrent1Latencies.push(res.latencyMs);
+          if (!res.ok) {
+            errors += 1;
+            console.error(`Concurrent 1-item checkout error (${tenant.slug}) ${res.status}`);
+          }
         }
-      }
-    });
+      }),
+      (async (): Promise<void> => {
+        for (let i = 0; i < 10; i += 1) {
+          const tenant = tenants[i % tenants.length]!;
+          const invRes = await httpJson<unknown>(
+            baseUrl,
+            "GET",
+            "/api/v1/invoices?page=1&limit=10",
+            { token: tenant.ownerToken },
+          );
+          readLatencies.push(invRes.latencyMs);
+          if (!invRes.ok) errors += 1;
 
-    const readWorker = async (): Promise<void> => {
-      for (let i = 0; i < 10; i += 1) {
-        const tenant = tenants[i % tenants.length]!;
-        const invRes = await httpJson<unknown>(baseUrl, "GET", "/api/v1/invoices?page=1&limit=10", {
-          token: tenant.ownerToken,
-        });
-        readLatencies.push(invRes.latencyMs);
-        if (!invRes.ok) {
-          errors += 1;
-          console.error(`Invoice read error ${invRes.status}`);
+          const repRes = await httpJson<unknown>(baseUrl, "GET", "/api/v1/reports/sales-summary", {
+            token: tenant.ownerToken,
+          });
+          readLatencies.push(repRes.latencyMs);
+          if (!repRes.ok) errors += 1;
         }
+      })(),
+    ]);
 
-        const repRes = await httpJson<unknown>(baseUrl, "GET", "/api/v1/reports/sales-summary", {
-          token: tenant.ownerToken,
-        });
-        readLatencies.push(repRes.latencyMs);
-        if (!repRes.ok) {
-          errors += 1;
-          console.error(`Sales summary read error ${repRes.status}`);
+    // Phase 2B: Multi-tenant concurrent 10-item SaaS load (5 workers x 6 checkouts = 30)
+    await Promise.all(
+      tenants.map(async (tenant) => {
+        for (let i = 0; i < 6; i += 1) {
+          const res = await runPosCheckout(baseUrl, tenant, 10);
+          concurrent10Latencies.push(res.latencyMs);
+          if (!res.ok) {
+            errors += 1;
+            console.error(`Concurrent 10-item checkout error (${tenant.slug}) ${res.status}`);
+          }
         }
-      }
-    };
+      }),
+    );
 
-    await Promise.all([...checkoutWorkers, readWorker()]);
-
-    const singleTerminalPosMs = summarizeLatencies(singleLatencies);
-    const multiTenantPosMs = summarizeLatencies(concurrentLatencies);
+    const singleTerminal1ItemMs = summarizeLatencies(single1Latencies, avgQueries1Item);
+    const singleTerminal10ItemMs = summarizeLatencies(single10Latencies, avgQueries10Item);
+    const multiTenant1ItemMs = summarizeLatencies(concurrent1Latencies);
+    const multiTenant10ItemMs = summarizeLatencies(concurrent10Latencies);
     const mixedReadSummary = summarizeLatencies(readLatencies);
-    const passed = errors === 0 && singleTerminalPosMs.p95 < 250 && multiTenantPosMs.p95 < 250;
+    const passed =
+      errors === 0 &&
+      singleTerminal1ItemMs.p95 < 250 &&
+      singleTerminal10ItemMs.p95 < 250 &&
+      multiTenant1ItemMs.p95 < 250 &&
+      multiTenant10ItemMs.p95 < 250;
 
     console.log(
       JSON.stringify(
         {
-          benchmark: "POS Checkout Single-Terminal & 5-Tenant SaaS Load (NOBYPASSRLS)",
+          benchmark: "POS Checkout 1-Item & 10-Item Cart SaaS Load (NOBYPASSRLS)",
           tenants: tenants.length,
           errors,
-          singleTerminalPosMs,
-          multiTenantPosMs,
+          singleTerminal1ItemMs,
+          singleTerminal10ItemMs,
+          multiTenant1ItemMs,
+          multiTenant10ItemMs,
           mixedReadMs: { p95: mixedReadSummary.p95, max: mixedReadSummary.max },
           targetPosP95Ms: 250,
           passed,
@@ -448,7 +611,7 @@ async function runBenchmark(): Promise<void> {
 
     if (!passed) {
       throw new Error(
-        `Benchmark threshold failed (errors=${errors}, singleP95=${singleTerminalPosMs.p95}ms, multiP95=${multiTenantPosMs.p95}ms).`,
+        `Benchmark threshold failed (errors=${errors}, single1P95=${singleTerminal1ItemMs.p95}ms, single10P95=${singleTerminal10ItemMs.p95}ms, multi1P95=${multiTenant1ItemMs.p95}ms, multi10P95=${multiTenant10ItemMs.p95}ms).`,
       );
     }
   } finally {

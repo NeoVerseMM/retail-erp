@@ -426,13 +426,14 @@ export class CashManagementService {
     const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const [drawers, openSessionsInBranch] = await Promise.all([
-        this.repo.listDrawers(principal.tenantId, {
-          branchId: targetBranchId,
-          includeInactive: false,
-        }),
-        this.repo.listOpenSessionsInBranch(principal.tenantId, targetBranchId),
-      ]);
+      const drawers = await this.repo.listDrawers(principal.tenantId, {
+        branchId: targetBranchId,
+        includeInactive: false,
+      });
+      const openSessionsInBranch = await this.repo.listOpenSessionsInBranch(
+        principal.tenantId,
+        targetBranchId,
+      );
 
       const activeDrawerCount = drawers.length;
       const openDrawerSessions = openSessionsInBranch.map((row) =>

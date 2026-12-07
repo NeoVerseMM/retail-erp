@@ -4,6 +4,7 @@ import {
   UNIT_OF_WORK_PORT,
   type UnitOfWorkPort,
 } from "../../../common/application/unit-of-work.port.js";
+import { hasBranchPermission } from "../../../common/domain/branch-scope.js";
 import {
   ForbiddenDomainError,
   NotFoundDomainError,
@@ -82,24 +83,25 @@ function assertWritePermissionForPurpose(
   }
 }
 
+const READ_PERMISSIONS_BY_PURPOSE: Record<AttachmentPurposeValue, readonly string[]> = {
+  EXPENSE: ["expenses.write", "reports.read"],
+  RECEIPT: ["invoices.read", "receipts.read", "invoices.finalize", "expenses.write"],
+  PRODUCT: ["products.read", "products.write"],
+  IMPORT: [
+    "settings.read",
+    "products.write",
+    "inventory.adjust",
+    "customers.write",
+    "invoices.finalize",
+  ],
+};
+
 function assertReadPermissionForPurpose(
   principal: StaffTenantContext,
   purpose: AttachmentPurposeValue,
 ): void {
   const granted = new Set(principal.permissions);
-  const allowedByPurpose: Record<AttachmentPurposeValue, readonly string[]> = {
-    EXPENSE: ["expenses.write", "reports.read"],
-    RECEIPT: ["invoices.read", "receipts.read", "invoices.finalize", "expenses.write"],
-    PRODUCT: ["products.read", "products.write"],
-    IMPORT: [
-      "settings.read",
-      "products.write",
-      "inventory.adjust",
-      "customers.write",
-      "invoices.finalize",
-    ],
-  };
-  const required = allowedByPurpose[purpose];
+  const required = READ_PERMISSIONS_BY_PURPOSE[purpose];
   if (!required.some((perm) => granted.has(perm))) {
     throw new ForbiddenDomainError(
       `Missing read permission for ${purpose} attachment.`,
@@ -262,6 +264,7 @@ export class AttachmentsService {
       if (failureOutcome.kind === "verified") {
         return serializeAttachment(failureOutcome.record);
       }
+      await this.storage.deleteObject(existing.objectKey).catch(() => undefined);
       throw new ValidationDomainError(failure.message, failure.code);
     }
 
@@ -337,6 +340,32 @@ export class AttachmentsService {
           "Attachment must be verified before download.",
           "ATTACHMENT_NOT_VERIFIED",
         );
+      }
+
+      if (!principal.isOwner && existing.purpose !== "PRODUCT") {
+        const linkedBranchIds = this.attachmentRepo.findLinkedBranchIds
+          ? await this.attachmentRepo.findLinkedBranchIds(principal.tenantId, existing.id)
+          : [];
+        if (linkedBranchIds.length > 0) {
+          const requiredPerms = READ_PERMISSIONS_BY_PURPOSE[existing.purpose];
+          const canAccessAnyLinkedBranch = linkedBranchIds.some((branchId) =>
+            requiredPerms.some((perm) => hasBranchPermission(principal, branchId, perm)),
+          );
+          if (!canAccessAnyLinkedBranch) {
+            throw new ForbiddenDomainError(
+              "You do not have access to this branch's attachment.",
+              "BRANCH_ACCESS_DENIED",
+            );
+          }
+        } else if (
+          principal.allowedBranchIds !== undefined &&
+          existing.uploadedById !== principal.actorId
+        ) {
+          throw new ForbiddenDomainError(
+            "You do not have access to this unlinked attachment.",
+            "BRANCH_ACCESS_DENIED",
+          );
+        }
       }
 
       return existing;

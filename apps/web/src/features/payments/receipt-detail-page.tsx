@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { components } from "@retail-erp/api-client";
 import { Banknote, CreditCard, Printer, Receipt } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -15,7 +16,6 @@ import {
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
-import { ReceiptPrintDialog } from "@/components/receipt-print-dialog";
 import { PermissionDeniedAlert } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,11 @@ import { formatDisplayDateTime } from "@/lib/date-format";
 import { formatMoneyDisplay } from "@/lib/money";
 import { appendReturnTo, buildReturnTo, resolveSafeReturnTo } from "@/lib/navigation-context";
 import { useAuth } from "@/providers/auth-provider";
+
+const ReceiptPrintDialog = dynamic(
+  () => import("@/components/receipt-print-dialog").then((mod) => mod.ReceiptPrintDialog),
+  { ssr: false },
+);
 
 type ReceiptDetail = components["schemas"]["ReceiptDetailDto"];
 
@@ -340,11 +345,13 @@ export function ReceiptDetailPage({ receiptId }: { readonly receiptId: string })
         </Card>
       </div>
 
-      <ReceiptPrintDialog
-        receiptId={printOpen ? receipt.id : null}
-        open={printOpen}
-        onClose={() => setPrintOpen(false)}
-      />
+      {printOpen ? (
+        <ReceiptPrintDialog
+          receiptId={receipt.id}
+          open={printOpen}
+          onClose={() => setPrintOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

@@ -116,4 +116,70 @@ describe("createApiClient", () => {
     expect(response.response.status).toBe(401);
     expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
+
+  it("aborts hung requests deterministically after defaultTimeoutMs", async () => {
+    const mockFetch: typeof fetch = (input) =>
+      new Promise<Response>((_resolve, reject) => {
+        const req = input instanceof Request ? input : new Request(input);
+        if (req.signal.aborted) {
+          reject(req.signal.reason);
+          return;
+        }
+        req.signal.addEventListener(
+          "abort",
+          () => {
+            reject(req.signal.reason ?? new DOMException("Timed out", "TimeoutError"));
+          },
+          { once: true },
+        );
+      });
+
+    const client = createApiClient({
+      baseUrl: "http://localhost:4000",
+      defaultTimeoutMs: 25,
+      fetch: mockFetch,
+    });
+
+    await expect(client.GET("/api/v1/health")).rejects.toSatisfy(
+      (err: unknown) => err instanceof Error && err.name === "TimeoutError",
+    );
+  });
+
+  it("preserves caller AbortSignal cancellation and normalizes non-JSON 502 HTML responses with requestId", async () => {
+    const controller = new AbortController();
+    controller.abort(new DOMException("User cancelled", "AbortError"));
+
+    const abortAwareFetch: typeof fetch = async (input) => {
+      const req = input instanceof Request ? input : new Request(input);
+      if (req.signal.aborted) {
+        throw req.signal.reason;
+      }
+      return new Response("<html><body>502 Bad Gateway</body></html>", {
+        status: 502,
+        statusText: "Bad Gateway",
+        headers: {
+          "content-type": "text/html",
+          [REQUEST_ID_HEADER]: "gw-req-502",
+        },
+      });
+    };
+
+    const client = createApiClient({
+      baseUrl: "http://localhost:4000",
+      defaultTimeoutMs: 5_000,
+      fetch: abortAwareFetch,
+    });
+
+    await expect(client.GET("/api/v1/health", { signal: controller.signal })).rejects.toMatchObject(
+      { name: "AbortError" },
+    );
+
+    const gatewayErr = await client.GET("/api/v1/branches");
+    expect(gatewayErr.response.status).toBe(502);
+    expect(gatewayErr.error).toMatchObject({
+      statusCode: 502,
+      code: "SERVICE_UNAVAILABLE",
+      requestId: "gw-req-502",
+    });
+  });
 });

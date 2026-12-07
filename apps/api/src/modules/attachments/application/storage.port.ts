@@ -37,6 +37,8 @@ export interface StoragePort {
 
   promoteObject(sourceKey: string, destinationKey: string): Promise<void>;
 
+  deleteObject(objectKey: string): Promise<void>;
+
   createSignedDownloadUrl(input: {
     readonly attachmentId: string;
     readonly objectKey: string;

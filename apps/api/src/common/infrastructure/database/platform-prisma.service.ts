@@ -1,9 +1,16 @@
-import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
+import {
+  Injectable,
+  Logger,
+  Optional,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { PrismaClient as PlatformPrismaClient } from "../../../generated/prisma-platform/client.js";
-import { buildPgPoolConfig } from "./pg-pool.config.js";
+import { MetricsRegistryService } from "../observability/metrics-registry.service.js";
+import { buildPgPoolConfig, instrumentPgPoolForSlowQueries } from "./pg-pool.config.js";
 
 /**
  * Runtime Prisma client bound strictly to `PLATFORM_DATABASE_URL` (`retail_erp_app`).
@@ -16,8 +23,9 @@ export class PlatformPrismaService
 {
   private readonly logger = new Logger(PlatformPrismaService.name);
   private readonly pgPool: Pool;
+  private readonly maxPoolSize: number;
 
-  constructor(configService: ConfigService) {
+  constructor(configService: ConfigService, @Optional() metricsRegistry?: MetricsRegistryService) {
     const databaseUrl = configService.get<string>("PLATFORM_DATABASE_URL")?.trim();
     if (!databaseUrl) {
       throw new Error(
@@ -25,18 +33,21 @@ export class PlatformPrismaService
       );
     }
 
-    const pool = new Pool(
-      buildPgPoolConfig({
-        connectionString: databaseUrl,
-        configuredMax:
-          configService.get<string>("PLATFORM_DB_POOL_MAX") ??
-          configService.get<string>("DB_POOL_MAX"),
-        defaultMax: 15,
-      }),
-    );
+    const poolConfig = buildPgPoolConfig({
+      connectionString: databaseUrl,
+      configuredMax:
+        configService.get<string>("PLATFORM_DB_POOL_MAX") ??
+        configService.get<string>("DB_POOL_MAX"),
+      configuredConnectionTimeoutMs: configService.get<string>("DB_POOL_CONNECTION_TIMEOUT_MS"),
+      configuredIdleTimeoutMs: configService.get<string>("DB_POOL_IDLE_TIMEOUT_MS"),
+      defaultMax: 15,
+    });
+    const pool = new Pool(poolConfig);
     const adapter = new PrismaPg(pool);
     super({ adapter });
     this.pgPool = pool;
+    this.maxPoolSize = poolConfig.max ?? 15;
+    instrumentPgPoolForSlowQueries(pool, "platform", this.logger, metricsRegistry);
   }
 
   async onModuleInit(): Promise<void> {
@@ -53,7 +64,12 @@ export class PlatformPrismaService
     try {
       await this.$queryRaw`SELECT 1`;
       return true;
-    } catch {
+    } catch (error) {
+      const reason =
+        error instanceof Error
+          ? `${error.name}: ${error.message.replace(/postgres(?:ql)?:\/\/[^\s@]+@/gi, "postgresql://[REDACTED]@")}`
+          : "UnknownError";
+      this.logger.warn(`Platform PostgreSQL readiness check failed [reason=${reason}].`);
       return false;
     }
   }
@@ -62,11 +78,13 @@ export class PlatformPrismaService
     readonly totalCount: number;
     readonly idleCount: number;
     readonly waitingCount: number;
+    readonly max: number;
   } {
     return {
       totalCount: this.pgPool.totalCount,
       idleCount: this.pgPool.idleCount,
       waitingCount: this.pgPool.waitingCount,
+      max: this.maxPoolSize,
     };
   }
 }

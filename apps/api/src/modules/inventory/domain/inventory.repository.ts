@@ -162,7 +162,39 @@ export interface InventoryRepositoryPort {
     tenantId: string,
     branchId: string,
     productId: string,
+    options?: {
+      readonly allowNegativeStock?: boolean;
+      readonly skipTenantTotalSum?: boolean;
+    },
   ): Promise<LockedInventoryProductState>;
+  ensureAndLockBatchStockState?(
+    tenantId: string,
+    branchId: string,
+    productIds: readonly string[],
+    options?: {
+      readonly allowNegativeStock?: boolean;
+    },
+  ): Promise<ReadonlyMap<string, LockedInventoryProductState>>;
+  applyBatchBalanceUpdatesAndMovements?(input: {
+    readonly tenantId: string;
+    readonly updates: ReadonlyArray<{
+      readonly inventoryId: string;
+      readonly nextQuantityOnHand: string;
+    }>;
+    readonly movements: ReadonlyArray<{
+      readonly id: string;
+      readonly tenantId: string;
+      readonly branchId: string;
+      readonly productId: string;
+      readonly movementType: InventoryMovementTypeValue;
+      readonly quantityDelta: string;
+      readonly balanceAfter: string;
+      readonly unitCost: string;
+      readonly referenceType: string;
+      readonly referenceId: string;
+      readonly actorId: string;
+    }>;
+  }): Promise<void>;
   updateBalanceAndProductCost(input: {
     readonly inventoryId: string;
     readonly productId: string;
@@ -202,6 +234,29 @@ export interface InventoryRepositoryPort {
     readonly approvedAt: Date | null;
     readonly createdById: string;
   }): Promise<StockAdjustmentRecord>;
+  createManyStockAdjustments?(
+    inputs: ReadonlyArray<{
+      readonly id: string;
+      readonly tenantId: string;
+      readonly branchId: string;
+      readonly productId: string;
+      readonly unitId: string | null;
+      readonly stockCountId?: string | null;
+      readonly stockCountLineId?: string | null;
+      readonly adjustmentNumber: string;
+      readonly reasonCode: StockAdjustmentReasonValue;
+      readonly status: StockAdjustmentStatusValue;
+      readonly enteredQuantity: string | null;
+      readonly conversionFactor: string | null;
+      readonly quantityDelta: string;
+      readonly unitCost: string | null;
+      readonly notes: string | null;
+      readonly approvedById: string | null;
+      readonly approvedAt: Date | null;
+      readonly createdById: string;
+    }>,
+  ): Promise<void>;
+  isNegativeStockAllowed?(): Promise<boolean>;
   lockStockAdjustmentById(id: string): Promise<StockAdjustmentRecord | null>;
   updateStockAdjustmentDecision(input: {
     readonly id: string;

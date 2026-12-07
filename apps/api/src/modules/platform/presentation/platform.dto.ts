@@ -319,6 +319,29 @@ export class DbPoolMetricsDto {
   @ApiProperty() readonly waitingCount!: number;
 }
 
+export class PoolConnectionMetricsDto {
+  @ApiProperty({ example: "platform" }) readonly key!: string;
+  @ApiProperty() readonly totalCount!: number;
+  @ApiProperty() readonly idleCount!: number;
+  @ApiProperty() readonly waitingCount!: number;
+  @ApiProperty() readonly max!: number;
+}
+
+export class LatencyWindowStatsDto {
+  @ApiProperty() readonly count!: number;
+  @ApiProperty() readonly p50Ms!: number;
+  @ApiProperty() readonly p95Ms!: number;
+  @ApiProperty() readonly p99Ms!: number;
+  @ApiProperty() readonly maxMs!: number;
+  @ApiProperty() readonly avgMs!: number;
+}
+
+export class HttpStatusClassCountersDto {
+  @ApiProperty() readonly status2xx!: number;
+  @ApiProperty() readonly status4xx!: number;
+  @ApiProperty() readonly status5xx!: number;
+}
+
 export class PlatformMetricsResponseDto {
   @ApiProperty() readonly uptimeSeconds!: number;
   @ApiProperty() readonly memoryRssMb!: number;
@@ -331,5 +354,18 @@ export class PlatformMetricsResponseDto {
   @ApiProperty() readonly posCheckoutCount!: number;
   @ApiProperty() readonly posCheckoutP95Ms!: number;
   @ApiProperty() readonly posCheckoutAvgMs!: number;
+  @ApiProperty({ type: LatencyWindowStatsDto }) readonly overall!: LatencyWindowStatsDto;
+  @ApiProperty({ type: LatencyWindowStatsDto }) readonly posCheckout!: LatencyWindowStatsDto;
+  @ApiProperty({ type: HttpStatusClassCountersDto })
+  readonly statusClasses!: HttpStatusClassCountersDto;
+  @ApiProperty() readonly slowQueriesOver100Ms!: number;
+  @ApiProperty() readonly dbTimeoutsAndConflicts!: number;
+  @ApiProperty() readonly tenantRoutingFailures!: number;
+  @ApiProperty() readonly rateLimitRejections!: number;
+  @ApiProperty() readonly redisRateLimitFallbacks!: number;
+  @ApiProperty() readonly authFailures!: number;
+  @ApiProperty() readonly accountLockouts!: number;
+  @ApiProperty() readonly refreshTokenReuses!: number;
   @ApiProperty({ type: DbPoolMetricsDto }) readonly dbPool!: DbPoolMetricsDto;
+  @ApiProperty({ type: [PoolConnectionMetricsDto] }) readonly pools!: PoolConnectionMetricsDto[];
 }

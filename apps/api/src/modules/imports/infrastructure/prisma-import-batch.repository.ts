@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import type {
-  ImportBatch as PrismaImportBatch,
+import {
+  type ImportBatch as PrismaImportBatch,
   Prisma,
 } from "../../../generated/prisma-business/client.js";
 import type {
@@ -81,15 +81,72 @@ export class PrismaImportBatchRepository implements ImportBatchRepositoryPort {
     };
 
     const totalItems = await tx.importBatch.count({ where });
-    const rows = await tx.importBatch.findMany({
-      where,
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      skip: (input.page - 1) * input.limit,
-      take: input.limit,
-    });
+    const importTypeSql = input.importType
+      ? Prisma.sql`AND "import_type" = ${input.importType}::"business"."ImportBatchType"`
+      : Prisma.empty;
+    const offset = (input.page - 1) * input.limit;
+
+    const rows = await tx.$queryRaw<
+      Array<{
+        id: string;
+        tenant_id: string;
+        import_type: ImportBatchTypeValue;
+        attachment_id: string | null;
+        filename: string;
+        status: ImportBatchStatusValue;
+        total_rows: number;
+        valid_rows: number;
+        error_summary: unknown;
+        preview_sample: unknown;
+        imported_by_id: string;
+        created_at: Date;
+        committed_at: Date | null;
+      }>
+    >`
+      SELECT
+        "id",
+        "tenant_id",
+        "import_type",
+        "attachment_id",
+        "filename",
+        "status",
+        "total_rows",
+        "valid_rows",
+        "error_summary",
+        CASE
+          WHEN jsonb_typeof("preview_data") = 'array'
+            THEN jsonb_path_query_array("preview_data", '$[0 to 9]')
+          ELSE '[]'::jsonb
+        END AS "preview_sample",
+        "imported_by_id",
+        "created_at",
+        "committed_at"
+      FROM "business"."import_batches"
+      WHERE "tenant_id" = ${input.tenantId}::uuid
+        ${importTypeSql}
+      ORDER BY "created_at" DESC, "id" DESC
+      LIMIT ${input.limit}
+      OFFSET ${offset}
+    `;
 
     return {
-      items: rows.map(mapBatch),
+      items: rows.map((row) => ({
+        id: row.id,
+        tenantId: row.tenant_id,
+        importType: row.import_type,
+        attachmentId: row.attachment_id,
+        filename: row.filename,
+        status: row.status,
+        totalRows: row.total_rows,
+        validRows: row.valid_rows,
+        errorSummary: Array.isArray(row.error_summary)
+          ? (row.error_summary as ImportRowValidationError[])
+          : [],
+        previewData: row.preview_sample,
+        importedById: row.imported_by_id,
+        createdAt: row.created_at,
+        committedAt: row.committed_at,
+      })),
       totalItems,
     };
   }
@@ -181,5 +238,28 @@ export class PrismaImportBatchRepository implements ImportBatchRepositoryPort {
       select: { id: true, code: true, isActive: true },
     });
     return new Map(branches.map((b) => [b.code.trim().toUpperCase(), b]));
+  }
+
+  async findExistingOriginalInvoiceNumbers(
+    tenantId: string,
+    originalInvoiceNumbers: readonly string[],
+  ): Promise<ReadonlySet<string>> {
+    const unique = [...new Set(originalInvoiceNumbers.map((n) => n.trim()).filter(Boolean))];
+    if (unique.length === 0) {
+      return new Set();
+    }
+    const tx = this.unitOfWork.getActiveTransaction();
+    const rows = await tx.invoice.findMany({
+      where: {
+        tenantId,
+        originalInvoiceNumber: { in: unique },
+      },
+      select: { originalInvoiceNumber: true },
+    });
+    return new Set(
+      rows
+        .map((r) => r.originalInvoiceNumber)
+        .filter((val): val is string => typeof val === "string" && val.length > 0),
+    );
   }
 }

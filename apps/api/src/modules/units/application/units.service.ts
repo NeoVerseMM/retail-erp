@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { normalizeBilingualText, normalizeOptionalBilingualText } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
@@ -7,6 +7,7 @@ import {
 } from "../../../common/application/unit-of-work.port.js";
 import { NotFoundDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { TenantCacheService } from "../../../common/infrastructure/cache/tenant-cache.service.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import {
   UNIT_REPOSITORY_PORT,
@@ -20,9 +21,15 @@ export class UnitsService {
     @Inject(UNIT_OF_WORK_PORT) private readonly unitOfWork: UnitOfWorkPort,
     @Inject(UNIT_REPOSITORY_PORT) private readonly unitRepo: UnitRepositoryPort,
     private readonly auditLogsFacade: AuditLogsFacade,
+    @Optional() private readonly tenantCache?: TenantCacheService,
   ) {}
 
   async listUnits(principal: StaffTenantContext): Promise<readonly UnitRecord[]> {
+    if (this.tenantCache) {
+      return this.tenantCache.getOrLoadTenantRef(principal.tenantId, "units:all", () =>
+        this.unitOfWork.runInTenantTransaction(principal, () => this.unitRepo.listAll()),
+      );
+    }
     return this.unitOfWork.runInTenantTransaction(principal, () => this.unitRepo.listAll());
   }
 
@@ -36,8 +43,8 @@ export class UnitsService {
     },
   ): Promise<UnitRecord> {
     const normalizedCode = input.code.trim().toUpperCase();
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const created = await this.unitRepo.create({
+    const created = await this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const row = await this.unitRepo.create({
         id: uuidv7(),
         tenantId: principal.tenantId,
         code: normalizedCode,
@@ -52,18 +59,20 @@ export class UnitsService {
         actorType: "STAFF",
         action: "UNIT_CREATED",
         entityType: "UNIT",
-        entityId: created.id,
+        entityId: row.id,
         newValues: {
-          code: created.code,
-          name: created.name,
-          nameSecondary: created.nameSecondary,
-          allowsDecimal: created.allowsDecimal,
+          code: row.code,
+          name: row.name,
+          nameSecondary: row.nameSecondary,
+          allowsDecimal: row.allowsDecimal,
         },
         requestId: principal.requestId,
       });
 
-      return created;
+      return row;
     });
+    await this.tenantCache?.invalidateTenantRef(principal.tenantId, "units:all");
+    return created;
   }
 
   async updateUnit(
@@ -76,7 +85,7 @@ export class UnitsService {
       readonly allowsDecimal?: boolean;
     },
   ): Promise<UnitRecord> {
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+    const updated = await this.unitOfWork.runInTenantTransaction(principal, async () => {
       const existing = await this.unitRepo.findById(unitId);
       if (!existing) {
         throw new NotFoundDomainError(`Unit "${unitId}" not found.`, "UNIT_NOT_FOUND");
@@ -92,7 +101,7 @@ export class UnitsService {
         }
       }
 
-      const updated = await this.unitRepo.update(existing.id, {
+      const saved = await this.unitRepo.update(existing.id, {
         ...(patch.code !== undefined ? { code: patch.code.trim().toUpperCase() } : {}),
         ...(patch.name !== undefined ? { name: normalizeBilingualText(patch.name) } : {}),
         ...(patch.nameSecondary !== undefined
@@ -107,7 +116,7 @@ export class UnitsService {
         actorType: "STAFF",
         action: "UNIT_UPDATED",
         entityType: "UNIT",
-        entityId: updated.id,
+        entityId: saved.id,
         oldValues: {
           code: existing.code,
           name: existing.name,
@@ -115,15 +124,17 @@ export class UnitsService {
           allowsDecimal: existing.allowsDecimal,
         },
         newValues: {
-          code: updated.code,
-          name: updated.name,
-          nameSecondary: updated.nameSecondary,
-          allowsDecimal: updated.allowsDecimal,
+          code: saved.code,
+          name: saved.name,
+          nameSecondary: saved.nameSecondary,
+          allowsDecimal: saved.allowsDecimal,
         },
         requestId: principal.requestId,
       });
 
-      return updated;
+      return saved;
     });
+    await this.tenantCache?.invalidateTenantRef(principal.tenantId, "units:all");
+    return updated;
   }
 }

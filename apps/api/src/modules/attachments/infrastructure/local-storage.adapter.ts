@@ -1,9 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { mkdir, open, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { dirname, posix, resolve, sep } from "node:path";
+import { Logger, ServiceUnavailableException } from "@nestjs/common";
 import {
   ConflictDomainError,
+  DomainError,
   ForbiddenDomainError,
+  NotFoundDomainError,
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
 import { isStrictEnv } from "../../../common/infrastructure/config/env.validation.js";
@@ -25,9 +28,22 @@ interface SignedLocalTokenPayload {
 
 const VALID_OBJECT_KEY_PATTERN = /^[A-Za-z0-9/._-]+$/;
 
+const LOCAL_IO_UNAVAILABLE_CODES = new Set([
+  "EBUSY",
+  "EIO",
+  "EMFILE",
+  "ENFILE",
+  "ENOSPC",
+  "ETIMEDOUT",
+  "ECONNREFUSED",
+]);
+
+const LOCAL_UNAVAILABLE_NAMES = new Set(["AbortError", "TimeoutError"]);
+
 export class LocalStorageAdapter implements StoragePort {
   readonly driverName = "local" as const;
   readonly bucket = "local-dev";
+  private readonly logger = new Logger(LocalStorageAdapter.name);
   private readonly rootDir: string;
   private readonly signingSecret: string;
 
@@ -44,6 +60,32 @@ export class LocalStorageAdapter implements StoragePort {
       env["MFA_ENCRYPTION_KEY"] ??
       env["JWT_ACCESS_SECRET"] ??
       "retail-erp-local-dev-storage-signing-secret";
+  }
+
+  private translateLocalFsError(operation: string, error: unknown): never {
+    if (error instanceof DomainError) {
+      throw error;
+    }
+    const errno = error as NodeJS.ErrnoException | undefined;
+    const code = typeof errno?.code === "string" ? errno.code : "";
+    const name = typeof errno?.name === "string" ? errno.name : "";
+
+    if (code === "ENOENT" || code === "ENOTDIR") {
+      throw new NotFoundDomainError("Attachment object not found.", "ATTACHMENT_OBJECT_NOT_FOUND");
+    }
+
+    if (LOCAL_IO_UNAVAILABLE_CODES.has(code) || LOCAL_UNAVAILABLE_NAMES.has(name)) {
+      this.logger.error(
+        `Local storage operation "${operation}" failed [code=${code || "none"}, name=${name || "Error"}]`,
+      );
+      throw new ServiceUnavailableException({
+        statusCode: 503,
+        code: "SERVICE_UNAVAILABLE",
+        message: "Service is temporarily unavailable.",
+      });
+    }
+
+    throw error;
   }
 
   private resolveSafePath(objectKey: string): string {
@@ -153,18 +195,29 @@ export class LocalStorageAdapter implements StoragePort {
         contentLength: stats.size,
         contentType: null,
       };
-    } catch {
-      return { exists: false, contentLength: null, contentType: null };
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | undefined)?.code;
+      if (code === "ENOENT" || code === "ENOTDIR") {
+        return { exists: false, contentLength: null, contentType: null };
+      }
+      this.translateLocalFsError("headObject", error);
     }
   }
 
   async readObjectHead(objectKey: string, maxBytes: number): Promise<Buffer> {
     const fullPath = this.resolveSafePath(objectKey);
-    const handle = await open(fullPath, "r");
+    let handle: Awaited<ReturnType<typeof open>>;
+    try {
+      handle = await open(fullPath, "r");
+    } catch (error) {
+      this.translateLocalFsError("readObjectHead.open", error);
+    }
     try {
       const buf = Buffer.alloc(Math.max(1, maxBytes));
       const { bytesRead } = await handle.read(buf, 0, buf.length, 0);
       return buf.subarray(0, bytesRead);
+    } catch (error) {
+      this.translateLocalFsError("readObjectHead.read", error);
     } finally {
       await handle.close();
     }
@@ -172,14 +225,18 @@ export class LocalStorageAdapter implements StoragePort {
 
   async readObjectBuffer(objectKey: string, maxBytes: number): Promise<Buffer> {
     const fullPath = this.resolveSafePath(objectKey);
-    const stats = await stat(fullPath);
-    if (stats.size > maxBytes) {
-      throw new ValidationDomainError(
-        `Stored object exceeds maximum allowed size (${maxBytes} bytes).`,
-        "ATTACHMENT_SIZE_EXCEEDED",
-      );
+    try {
+      const stats = await stat(fullPath);
+      if (stats.size > maxBytes) {
+        throw new ValidationDomainError(
+          `Stored object exceeds maximum allowed size (${maxBytes} bytes).`,
+          "ATTACHMENT_SIZE_EXCEEDED",
+        );
+      }
+      return await readFile(fullPath);
+    } catch (error) {
+      this.translateLocalFsError("readObjectBuffer", error);
     }
-    return readFile(fullPath);
   }
 
   async promoteObject(sourceKey: string, destinationKey: string): Promise<void> {
@@ -188,8 +245,8 @@ export class LocalStorageAdapter implements StoragePort {
     if (sourcePath === destPath) {
       return;
     }
-    await mkdir(dirname(destPath), { recursive: true });
     try {
+      await mkdir(dirname(destPath), { recursive: true });
       await rename(sourcePath, destPath);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") {
@@ -197,8 +254,24 @@ export class LocalStorageAdapter implements StoragePort {
         if (destStats?.isFile()) {
           return;
         }
+        throw new NotFoundDomainError(
+          "Attachment object not found.",
+          "ATTACHMENT_OBJECT_NOT_FOUND",
+        );
       }
-      throw error;
+      this.translateLocalFsError("promoteObject", error);
+    }
+  }
+
+  async deleteObject(objectKey: string): Promise<void> {
+    const fullPath = this.resolveSafePath(objectKey);
+    try {
+      await unlink(fullPath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") {
+        return;
+      }
+      this.translateLocalFsError("deleteObject", error);
     }
   }
 
@@ -254,8 +327,8 @@ export class LocalStorageAdapter implements StoragePort {
     }
 
     const fullPath = this.resolveSafePath(payload.objectKey);
-    await mkdir(dirname(fullPath), { recursive: true });
     try {
+      await mkdir(dirname(fullPath), { recursive: true });
       await writeFile(fullPath, input.body, { flag: "wx" });
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "EEXIST") {
@@ -264,7 +337,7 @@ export class LocalStorageAdapter implements StoragePort {
           "OBJECT_ALREADY_EXISTS",
         );
       }
-      throw error;
+      this.translateLocalFsError("handleSignedUpload", error);
     }
   }
 
@@ -275,11 +348,15 @@ export class LocalStorageAdapter implements StoragePort {
   }> {
     const payload = this.verifyToken(token, "download");
     const fullPath = this.resolveSafePath(payload.objectKey);
-    const buffer = await readFile(fullPath);
-    return {
-      buffer,
-      mimeType: payload.mimeType,
-      filename: payload.filename ?? "attachment",
-    };
+    try {
+      const buffer = await readFile(fullPath);
+      return {
+        buffer,
+        mimeType: payload.mimeType,
+        filename: payload.filename ?? "attachment",
+      };
+    } catch (error) {
+      this.translateLocalFsError("handleSignedDownload", error);
+    }
   }
 }

@@ -1,6 +1,78 @@
 import '../../../core/money/money_formatter.dart';
 import '../../../core/preferences/preferences_models.dart';
 
+class PortalPageMeta {
+  const PortalPageMeta({
+    this.page = 1,
+    this.limit = 25,
+    this.totalItems = 0,
+    this.totalPages = 1,
+    this.hasNextPage,
+  });
+
+  final int page;
+  final int limit;
+  final int totalItems;
+  final int totalPages;
+  final bool? hasNextPage;
+
+  bool get hasMore =>
+      hasNextPage ?? (page < totalPages || (limit > 0 && (page * limit) < totalItems));
+
+  factory PortalPageMeta.fromJson(
+    Map<String, dynamic>? json, {
+    int fallbackPage = 1,
+    int fallbackLimit = 25,
+    int fallbackItemCount = 0,
+  }) {
+    if (json == null || json.isEmpty) {
+      return PortalPageMeta(
+        page: fallbackPage,
+        limit: fallbackLimit,
+        totalItems: fallbackItemCount,
+        totalPages: 1,
+        hasNextPage: false,
+      );
+    }
+    final page = (json['page'] as num?)?.toInt() ?? fallbackPage;
+    final limit = (json['limit'] as num?)?.toInt() ?? fallbackLimit;
+    final totalItems =
+        (json['totalItems'] as num?)?.toInt() ??
+        (json['total'] as num?)?.toInt() ??
+        fallbackItemCount;
+    final computedTotalPages = limit > 0 && totalItems > 0
+        ? ((totalItems + limit - 1) ~/ limit)
+        : 1;
+    final totalPages = (json['totalPages'] as num?)?.toInt() ?? computedTotalPages;
+    final hasNextPage = json['hasNextPage'] as bool?;
+    return PortalPageMeta(
+      page: page < 1 ? 1 : page,
+      limit: limit < 1 ? fallbackLimit : limit,
+      totalItems: totalItems < 0 ? fallbackItemCount : totalItems,
+      totalPages: totalPages < 1 ? 1 : totalPages,
+      hasNextPage: hasNextPage,
+    );
+  }
+}
+
+class PortalPaginatedList<T> {
+  const PortalPaginatedList({required this.items, this.meta = const PortalPageMeta()});
+
+  const PortalPaginatedList.singlePage(this.items)
+    : meta = const PortalPageMeta(page: 1, limit: 25, totalPages: 1, hasNextPage: false);
+
+  final List<T> items;
+  final PortalPageMeta meta;
+
+  int get page => meta.page;
+  int get limit => meta.limit;
+  int get totalItems => meta.totalItems > 0 ? meta.totalItems : items.length;
+  int get totalPages => meta.totalPages;
+  bool get hasMore => meta.hasMore;
+  bool get isEmpty => items.isEmpty;
+  bool get isNotEmpty => items.isNotEmpty;
+}
+
 class PortalProfile {
   const PortalProfile({
     required this.customerId,
@@ -430,6 +502,10 @@ class PortalLoyaltySummary {
     required this.lifetimeRedeemed,
     required this.transactions,
     required this.totalItems,
+    this.page = 1,
+    this.limit = 25,
+    this.totalPages = 1,
+    this.hasNextPage,
   });
 
   final String currentBalance;
@@ -437,19 +513,34 @@ class PortalLoyaltySummary {
   final String lifetimeRedeemed;
   final List<PortalLoyaltyTransaction> transactions;
   final int totalItems;
+  final int page;
+  final int limit;
+  final int totalPages;
+  final bool? hasNextPage;
+
+  bool get hasMore =>
+      hasNextPage ?? (page < totalPages || (limit > 0 && (page * limit) < totalItems));
 
   factory PortalLoyaltySummary.fromJson(Map<String, dynamic> json) {
     final rawTxs = json['transactions'] as List<dynamic>? ?? const <dynamic>[];
-    final meta = json['meta'] as Map<String, dynamic>? ?? const <String, dynamic>{};
+    final txs = rawTxs
+        .whereType<Map<String, dynamic>>()
+        .map(PortalLoyaltyTransaction.fromJson)
+        .toList(growable: false);
+    final meta = PortalPageMeta.fromJson(
+      json['meta'] as Map<String, dynamic>?,
+      fallbackItemCount: txs.length,
+    );
     return PortalLoyaltySummary(
       currentBalance: json['currentBalance'] as String? ?? '0',
       lifetimeEarned: json['lifetimeEarned'] as String? ?? '0',
       lifetimeRedeemed: json['lifetimeRedeemed'] as String? ?? '0',
-      transactions: rawTxs
-          .whereType<Map<String, dynamic>>()
-          .map(PortalLoyaltyTransaction.fromJson)
-          .toList(growable: false),
-      totalItems: (meta['totalItems'] as num?)?.toInt() ?? rawTxs.length,
+      transactions: txs,
+      totalItems: meta.totalItems,
+      page: meta.page,
+      limit: meta.limit,
+      totalPages: meta.totalPages,
+      hasNextPage: meta.hasMore,
     );
   }
 }

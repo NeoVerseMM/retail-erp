@@ -693,6 +693,7 @@ model CustomerRefreshToken {
 
   @@index([tenantId, customerUserId])
   @@index([tenantId, tokenFamilyId])
+  @@index([tenantId, expiresAt])
   @@map("customer_refresh_tokens")
   @@schema("business")
 }
@@ -856,6 +857,7 @@ model Inventory {
   @@unique([tenantId, id])
   @@unique([tenantId, branchId, productId])
   @@index([tenantId, productId])
+  @@index([tenantId, branchId, updatedAt(sort: Desc)])
   @@map("inventory")
   @@schema("business")
 }
@@ -878,6 +880,9 @@ model InventoryMovement {
   product Product @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Restrict)
 
   @@index([tenantId, branchId, productId, createdAt(sort: Desc)])
+  @@index([tenantId, branchId, createdAt(sort: Desc)])
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([tenantId, productId, movementType, createdAt(sort: Desc)])
   @@index([tenantId, movementType, createdAt(sort: Desc)])
   @@index([tenantId, referenceType, referenceId])
   @@map("inventory_movements")
@@ -916,7 +921,9 @@ model StockAdjustment {
 
   @@unique([tenantId, id])
   @@unique([tenantId, adjustmentNumber])
+  @@index([tenantId, branchId, productId, createdAt(sort: Desc)])
   @@index([tenantId, branchId, createdAt(sort: Desc)])
+  @@index([tenantId, createdAt(sort: Desc)])
   @@index([tenantId, status, createdAt(sort: Desc)])
   @@index([tenantId, unitId])
   @@index([tenantId, stockCountId])
@@ -1081,6 +1088,9 @@ model SupplierProduct {
   @@schema("business")
 }
 
+/// Note: Partial covering index `purchases_tenant_branch_open_ap_due_idx` on
+/// `(tenant_id, branch_id, due_at) INCLUDE (supplier_id, outstanding_amount) WHERE outstanding_amount > 0`
+/// is maintained via raw SQL in migration `0014_performance_composite_indexes`.
 model Purchase {
   id                String         @id @db.Uuid
   tenantId          String         @map("tenant_id") @db.Uuid
@@ -1118,6 +1128,7 @@ model Purchase {
   @@unique([tenantId, id])
   @@unique([tenantId, purchaseNumber])
   @@index([tenantId, branchId, status, createdAt(sort: Desc)])
+  @@index([tenantId, purchasedAt(sort: Desc)])
   @@index([tenantId, supplierId, status])
   @@map("purchases")
   @@schema("business")
@@ -1146,6 +1157,7 @@ model PurchaseItem {
 
   @@unique([tenantId, id])
   @@index([tenantId, purchaseId])
+  @@index([tenantId, productId])
   @@map("purchase_items")
   @@schema("business")
 }
@@ -1302,6 +1314,7 @@ model PurchasePayment {
   cashierSession  CashierSession?  @relation(fields: [tenantId, cashierSessionId], references: [tenantId, id], onDelete: Restrict)
 
   @@index([tenantId, purchaseId, paidAt(sort: Desc)])
+  @@index([tenantId, paidAt(sort: Desc)])
   @@index([tenantId, supplierId])
   @@index([tenantId, supplierInvoiceId])
   @@index([tenantId, supplierPaymentId])
@@ -1365,6 +1378,7 @@ model PurchaseReturnItem {
   @@unique([tenantId, id])
   @@index([tenantId, purchaseReturnId])
   @@index([tenantId, purchaseItemId])
+  @@index([tenantId, productId])
   @@map("purchase_return_items")
   @@schema("business")
 }
@@ -1398,6 +1412,8 @@ model Sale {
   @@unique([tenantId, id])
   @@unique([tenantId, saleNumber])
   @@index([tenantId, branchId, status, createdAt(sort: Desc)])
+  @@index([tenantId, branchId, soldAt(sort: Desc)])
+  @@index([tenantId, soldAt(sort: Desc)])
   @@index([tenantId, customerId])
   @@index([tenantId, cashierSessionId])
   @@map("sales")
@@ -1424,10 +1440,15 @@ model SaleItem {
 
   @@unique([tenantId, id])
   @@index([tenantId, saleId])
+  @@index([tenantId, productId])
   @@map("sale_items")
   @@schema("business")
 }
 
+/// Note: Partial covering index `invoices_tenant_branch_open_ar_due_idx` on
+/// `(tenant_id, branch_id, due_at) INCLUDE (customer_id, outstanding_amount)`
+/// `WHERE outstanding_amount > 0 AND status IN ('FINALIZED', 'MIGRATED')`
+/// is maintained via raw SQL in migration `0014_performance_composite_indexes`.
 model Invoice {
   id                    String            @id @db.Uuid
   tenantId              String            @map("tenant_id") @db.Uuid
@@ -1478,6 +1499,8 @@ model Invoice {
   @@unique([tenantId, id])
   @@unique([tenantId, id, customerId])
   @@index([tenantId, branchId, status, issuedAt(sort: Desc)])
+  @@index([tenantId, branchId, issuedAt(sort: Desc)])
+  @@index([tenantId, issuedAt(sort: Desc)])
   @@index([tenantId, customerId, status])
   @@index([tenantId, cashierSessionId])
   @@map("invoices")
@@ -1509,6 +1532,7 @@ model InvoiceItem {
 
   @@unique([tenantId, id])
   @@index([tenantId, invoiceId])
+  @@index([tenantId, productId])
   @@map("invoice_items")
   @@schema("business")
 }
@@ -1595,6 +1619,7 @@ model Payment {
   @@unique([tenantId, id, customerId])
   @@unique([tenantId, paymentNumber])
   @@index([tenantId, branchId, paidAt(sort: Desc)])
+  @@index([tenantId, status, paidAt(sort: Desc)])
   @@index([tenantId, customerId, status])
   @@index([tenantId, cashierSessionId])
   @@map("payments")
@@ -1640,6 +1665,7 @@ model Receipt {
   @@unique([tenantId, receiptNumber])
   @@unique([tenantId, paymentId])
   @@index([tenantId, customerId, issuedAt(sort: Desc)])
+  @@index([tenantId, issuedAt(sort: Desc)])
   @@map("receipts")
   @@schema("business")
 }
@@ -1672,6 +1698,7 @@ model SalesReturn {
   @@unique([tenantId, id])
   @@unique([tenantId, returnNumber])
   @@index([tenantId, branchId, createdAt(sort: Desc)])
+  @@index([tenantId, createdAt(sort: Desc)])
   @@index([tenantId, invoiceId])
   @@index([tenantId, customerId])
   @@index([tenantId, cashierSessionId])
@@ -1702,6 +1729,7 @@ model SalesReturnItem {
   @@unique([tenantId, id])
   @@index([tenantId, salesReturnId])
   @@index([tenantId, invoiceItemId])
+  @@index([tenantId, productId])
   @@map("sales_return_items")
   @@schema("business")
 }
@@ -1818,6 +1846,9 @@ model LoyaltyTransaction {
   @@schema("business")
 }
 
+/// Note: Partial index `loyalty_point_lots_tenant_active_expiry_idx` on
+/// `(tenant_id, expires_at) WHERE remaining_points > 0 AND expires_at IS NOT NULL`
+/// is maintained via raw SQL in migration `0014_performance_composite_indexes`.
 model LoyaltyPointLot {
   id                String    @id @db.Uuid
   tenantId          String    @map("tenant_id") @db.Uuid
@@ -1909,6 +1940,7 @@ model Expense {
 
   @@unique([tenantId, id])
   @@unique([tenantId, expenseNumber])
+  @@index([tenantId, branchId, status, incurredAt(sort: Desc)])
   @@index([tenantId, branchId, incurredAt(sort: Desc)])
   @@index([tenantId, categoryId, incurredAt(sort: Desc)])
   @@index([tenantId, status, incurredAt(sort: Desc)])

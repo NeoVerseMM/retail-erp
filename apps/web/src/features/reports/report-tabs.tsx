@@ -2,9 +2,14 @@
 
 import type { components } from "@retail-erp/api-client";
 import { compareDecimal } from "@retail-erp/shared-utils";
-import { MetricStrip, QuantityDisplay, StatusBadge, TableSkeleton } from "@/components/erp-ui";
+import {
+  MetricStrip,
+  QuantityDisplay,
+  QueryErrorState,
+  StatusBadge,
+  TableSkeleton,
+} from "@/components/erp-ui";
 import { ResponsiveTableWrapper, formatMoneyDisplay } from "@/components/responsive-table";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { TranslateFn } from "@/i18n/types";
 import { formatDisplayDate } from "@/lib/date-format";
@@ -55,22 +60,30 @@ function resolveOutflowCategoryLabel(
 export function ProfitLossTab({
   data,
   isLoading,
+  isRetrying,
+  onRetry,
   error,
   t,
   loadingLabel,
 }: {
   readonly data: ProfitLossReportDto | undefined;
   readonly isLoading: boolean;
+  readonly isRetrying?: boolean;
+  readonly onRetry?: () => unknown;
   readonly error: Error | null;
   readonly t: TranslateFn;
   readonly loadingLabel: string;
 }) {
   if (error) {
     return (
-      <Alert variant="destructive">
-        <AlertTitle>{t("reports.pnlErrorTitle")}</AlertTitle>
-        <AlertDescription>{error.message}</AlertDescription>
-      </Alert>
+      <QueryErrorState
+        error={error}
+        title={t("reports.pnlErrorTitle")}
+        fallbackMessage={t("reports.loadPnlError")}
+        isRetrying={isRetrying}
+        onRetry={onRetry}
+        testId="report-pnl-error"
+      />
     );
   }
 
@@ -338,6 +351,8 @@ export function PurchasesReportTab({
   data,
   isLoading,
   error,
+  isRetrying,
+  onRetry,
   locale,
   quantityScale,
   localizeStatus,
@@ -347,6 +362,8 @@ export function PurchasesReportTab({
   readonly data: PurchasesSummaryReportDto | undefined;
   readonly isLoading: boolean;
   readonly error: Error | null;
+  readonly isRetrying?: boolean;
+  readonly onRetry?: () => unknown;
   readonly locale: AppLocale;
   readonly quantityScale: number;
   readonly localizeStatus: (status: string) => string;
@@ -355,10 +372,14 @@ export function PurchasesReportTab({
 }) {
   if (error) {
     return (
-      <Alert variant="destructive">
-        <AlertTitle>{t("reports.purchasesErrorTitle")}</AlertTitle>
-        <AlertDescription>{error.message}</AlertDescription>
-      </Alert>
+      <QueryErrorState
+        error={error}
+        title={t("reports.purchasesErrorTitle")}
+        fallbackMessage={t("reports.loadPurchasesError")}
+        isRetrying={isRetrying}
+        onRetry={onRetry}
+        testId="report-purchases-error"
+      />
     );
   }
 
@@ -644,6 +665,8 @@ export function CashFlowTab({
   data,
   isLoading,
   error,
+  isRetrying,
+  onRetry,
   locale,
   localizeStatus,
   t,
@@ -652,6 +675,8 @@ export function CashFlowTab({
   readonly data: CashFlowReportDto | undefined;
   readonly isLoading: boolean;
   readonly error: Error | null;
+  readonly isRetrying?: boolean;
+  readonly onRetry?: () => unknown;
   readonly locale: AppLocale;
   readonly localizeStatus: (status: string) => string;
   readonly t: TranslateFn;
@@ -659,10 +684,14 @@ export function CashFlowTab({
 }) {
   if (error) {
     return (
-      <Alert variant="destructive">
-        <AlertTitle>{t("reports.cashFlowErrorTitle")}</AlertTitle>
-        <AlertDescription>{error.message}</AlertDescription>
-      </Alert>
+      <QueryErrorState
+        error={error}
+        title={t("reports.cashFlowErrorTitle")}
+        fallbackMessage={t("reports.loadCashFlowError")}
+        isRetrying={isRetrying}
+        onRetry={onRetry}
+        testId="report-cashflow-error"
+      />
     );
   }
 
@@ -1035,6 +1064,8 @@ export function StockMovementsTab({
   localizeStatus,
   t,
   loadingLabel,
+  isRetrying,
+  onRetry,
 }: {
   readonly data: StockMovementsReportDto | undefined;
   readonly isLoading: boolean;
@@ -1044,13 +1075,19 @@ export function StockMovementsTab({
   readonly localizeStatus: (status: string) => string;
   readonly t: TranslateFn;
   readonly loadingLabel: string;
+  readonly isRetrying?: boolean;
+  readonly onRetry?: () => unknown;
 }) {
   if (error) {
     return (
-      <Alert variant="destructive">
-        <AlertTitle>{t("reports.movementsErrorTitle")}</AlertTitle>
-        <AlertDescription>{error.message}</AlertDescription>
-      </Alert>
+      <QueryErrorState
+        error={error}
+        title={t("reports.movementsErrorTitle")}
+        fallbackMessage={t("reports.loadMovementsError")}
+        isRetrying={isRetrying}
+        onRetry={onRetry}
+        testId="report-movements-error"
+      />
     );
   }
 

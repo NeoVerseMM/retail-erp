@@ -39,6 +39,7 @@ const storageSrcSuffix = storageOrigins.length > 0 ? ` ${storageOrigins.join(" "
 
 function buildContentSecurityPolicy(nonce: string): string {
   const scriptSrc = `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isProd ? "" : " 'unsafe-eval'"}`;
+  const imgSrc = `img-src 'self' data: blob:${apiOrigin ? ` ${apiOrigin}` : ""}${storageSrcSuffix}`;
   const connectSrc = `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ""}${storageSrcSuffix}${
     isProd ? "" : " http://*:4000 https://*:4000 http://*:3000 https://*:3000 ws: wss:"
   }`;
@@ -47,7 +48,7 @@ function buildContentSecurityPolicy(nonce: string): string {
     "default-src 'self'",
     scriptSrc,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob: https:${storageSrcSuffix}`,
+    imgSrc,
     "media-src 'self' blob:",
     "worker-src 'self' blob:",
     "font-src 'self' data:",

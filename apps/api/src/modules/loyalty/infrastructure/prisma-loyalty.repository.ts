@@ -1,14 +1,16 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
 import { addMoney, roundMoney, roundQuantity } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { NotFoundDomainError } from "../../../common/domain/domain-error.js";
+import { TenantCalendarService } from "../../../common/infrastructure/database/tenant-calendar.service.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import type {
-  LoyaltyAccount as PrismaLoyaltyAccount,
-  LoyaltyPointLot as PrismaLoyaltyPointLot,
-  LoyaltyProgram as PrismaLoyaltyProgram,
-  LoyaltyRule as PrismaLoyaltyRule,
-  LoyaltyTransaction as PrismaLoyaltyTransaction,
+import {
+  Prisma,
+  type LoyaltyAccount as PrismaLoyaltyAccount,
+  type LoyaltyPointLot as PrismaLoyaltyPointLot,
+  type LoyaltyProgram as PrismaLoyaltyProgram,
+  type LoyaltyRule as PrismaLoyaltyRule,
+  type LoyaltyTransaction as PrismaLoyaltyTransaction,
 } from "../../../generated/prisma-business/client.js";
 import type { LoyaltyRuleTypeValue, LoyaltyTxTypeValue } from "../domain/loyalty-calculator.js";
 import type {
@@ -96,9 +98,16 @@ function mapLot(row: PrismaLoyaltyPointLot): LoyaltyPointLotRecord {
 
 @Injectable()
 export class PrismaLoyaltyRepository implements LoyaltyRepositoryPort {
-  constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
+  constructor(
+    private readonly unitOfWork: PrismaUnitOfWork,
+    @Optional() private readonly tenantCalendar?: TenantCalendarService,
+  ) {}
 
   async getTenantCurrencyScale(tenantId: string): Promise<number> {
+    if (this.tenantCalendar) {
+      const cal = await this.tenantCalendar.getTenantCalendar(tenantId);
+      return cal.currencyScale;
+    }
     const platformClient = this.unitOfWork.getPlatformClient();
     const tenant = await platformClient.tenant.findUnique({
       where: { id: tenantId },
@@ -546,8 +555,19 @@ export class PrismaLoyaltyRepository implements LoyaltyRepositoryPort {
     }));
   }
 
-  async findAccountIdsWithExpiredLots(tenantId: string, asOf: Date): Promise<readonly string[]> {
+  async findAccountIdsWithExpiredLots(
+    tenantId: string,
+    asOf: Date,
+    options?: { readonly limit?: number; readonly afterAccountId?: string },
+  ): Promise<readonly string[]> {
     const tx = this.unitOfWork.getActiveTransaction();
+    const cursorSql = options?.afterAccountId
+      ? Prisma.sql`AND "account_id" > ${options.afterAccountId}::uuid`
+      : Prisma.empty;
+    const limitSql =
+      options?.limit !== undefined && options.limit > 0
+        ? Prisma.sql`LIMIT ${options.limit}`
+        : Prisma.empty;
     const rows = await tx.$queryRaw<Array<{ account_id: string }>>`
       SELECT DISTINCT "account_id"
       FROM "business"."loyalty_point_lots"
@@ -555,7 +575,9 @@ export class PrismaLoyaltyRepository implements LoyaltyRepositoryPort {
         AND "remaining_points" > 0
         AND "expires_at" IS NOT NULL
         AND "expires_at" <= ${asOf.toISOString()}::timestamptz
+        ${cursorSql}
       ORDER BY "account_id" ASC
+      ${limitSql}
     `;
     return rows.map((row) => row.account_id);
   }

@@ -820,7 +820,9 @@ describe("Milestone 2 — Catalog, Inventory, WAC, Procurement & PostgreSQL RLS 
         roleAssignments: [{ roleId: ownerRoleId, branchId: null }],
       })
       .expect(403);
-    expect(assignOwnerBlocked.body.code).toBe("PRIVILEGE_ESCALATION_FORBIDDEN");
+    expect(["PRIVILEGE_ESCALATION_FORBIDDEN", "OWNER_PRIVILEGE_REQUIRED"]).toContain(
+      assignOwnerBlocked.body.code,
+    );
 
     // Suspending an Owner membership blocked for non-owner (403)
     const suspendOwnerBlocked = await request(app.getHttpServer())

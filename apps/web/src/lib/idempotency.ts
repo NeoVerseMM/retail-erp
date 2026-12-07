@@ -28,4 +28,8 @@ export class PayloadIdempotencyTracker {
     }
     this.entries.delete(scope);
   }
+
+  reset(scope?: string): void {
+    this.clear(scope);
+  }
 }

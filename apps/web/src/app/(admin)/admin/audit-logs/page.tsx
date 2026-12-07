@@ -10,18 +10,18 @@ import {
   EmptyState,
   isInteractiveRowTarget,
   PageHeader,
+  QueryErrorState,
   RowChevronCell,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
-import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { apiClient, toApiClientError } from "@/lib/api";
 import { formatDisplayDateTime } from "@/lib/date-format";
 import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
@@ -100,7 +100,7 @@ export default function AdminAuditLogsPage() {
     queryKey: ["audit-logs", { page, ...appliedFilters }],
     enabled: canReadAuditLogs,
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/audit-logs", {
+      const { data, error, response } = await apiClient.GET("/api/v1/audit-logs", {
         params: {
           query: {
             page,
@@ -113,7 +113,7 @@ export default function AdminAuditLogsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("auditLogs.loadError")));
+        throw toApiClientError(error, t("auditLogs.loadError"), response.status);
       }
       return data;
     },
@@ -283,13 +283,6 @@ export default function AdminAuditLogsPage() {
         </CardContent>
       </Card>
 
-      {auditQuery.isError ? (
-        <Alert variant="destructive">
-          <AlertTitle>{t("auditLogs.unavailableTitle")}</AlertTitle>
-          <AlertDescription>{auditQuery.error.message}</AlertDescription>
-        </Alert>
-      ) : null}
-
       <Card variant="worklist">
         <CardHeader className="pb-2.5">
           <div>
@@ -301,6 +294,17 @@ export default function AdminAuditLogsPage() {
           {auditQuery.isLoading ? (
             <div className="p-4">
               <TableSkeleton rows={6} columns={6} label={t("auditLogs.loadingLabel")} />
+            </div>
+          ) : auditQuery.isError ? (
+            <div className="p-4">
+              <QueryErrorState
+                error={auditQuery.error}
+                title={t("auditLogs.unavailableTitle")}
+                fallbackMessage={t("auditLogs.loadError")}
+                isRetrying={auditQuery.isFetching}
+                onRetry={() => auditQuery.refetch()}
+                testId="audit-logs-query-error"
+              />
             </div>
           ) : rows.length === 0 ? (
             <div className="p-6">

@@ -3,6 +3,7 @@ import {
   createDecipheriv,
   createHash,
   createHmac,
+  hkdfSync,
   randomBytes,
   timingSafeEqual,
 } from "node:crypto";
@@ -12,10 +13,16 @@ import { ConfigService } from "@nestjs/config";
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const TOTP_STEP_SECONDS = 30;
 const TOTP_DIGITS = 6;
-const ENVELOPE_PREFIX = "v1";
+const LEGACY_ENVELOPE_PREFIX = "v1";
+const ENVELOPE_PREFIX = "v2";
+const HKDF_INFO = Buffer.from("retail-erp:totp-mfa:v2", "utf8");
 
-function deriveAesKey(keyMaterial: string): Buffer {
+function deriveLegacyAesKeyV1(keyMaterial: string): Buffer {
   return createHash("sha256").update(keyMaterial, "utf8").digest();
+}
+
+function deriveHkdfAesKeyV2(keyMaterial: string, salt: Buffer): Buffer {
+  return Buffer.from(hkdfSync("sha256", Buffer.from(keyMaterial, "utf8"), salt, HKDF_INFO, 32));
 }
 
 export function generateBase32Secret(numBytes = 20): string {
@@ -129,7 +136,8 @@ export function encryptTotpSecret(plainBase32Secret: string, keyMaterial: string
   if (!keyMaterial || keyMaterial.length < 16) {
     throw new Error("MFA encryption key material must be configured.");
   }
-  const key = deriveAesKey(keyMaterial);
+  const salt = randomBytes(16);
+  const key = deriveHkdfAesKeyV2(keyMaterial, salt);
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
   const encrypted = Buffer.concat([
@@ -137,27 +145,40 @@ export function encryptTotpSecret(plainBase32Secret: string, keyMaterial: string
     cipher.final(),
   ]);
   const authTag = cipher.getAuthTag();
-  return `${ENVELOPE_PREFIX}:${iv.toString("hex")}:${authTag.toString("hex")}:${encrypted.toString("hex")}`;
+  return `${ENVELOPE_PREFIX}:${salt.toString("hex")}:${iv.toString("hex")}:${authTag.toString("hex")}:${encrypted.toString("hex")}`;
 }
 
 export function decryptTotpSecret(envelope: string, keyMaterial: string): string {
   const parts = envelope.split(":");
-  if (parts.length !== 4 || parts[0] !== ENVELOPE_PREFIX) {
-    throw new Error("Unsupported encrypted TOTP envelope format.");
+  const version = parts[0];
+
+  if (version === ENVELOPE_PREFIX && parts.length === 5) {
+    const salt = Buffer.from(parts[1] ?? "", "hex");
+    const iv = Buffer.from(parts[2] ?? "", "hex");
+    const authTag = Buffer.from(parts[3] ?? "", "hex");
+    const ciphertext = Buffer.from(parts[4] ?? "", "hex");
+    if (salt.length !== 16 || iv.length !== 12 || authTag.length !== 16) {
+      throw new Error("Malformed v2 encrypted TOTP envelope.");
+    }
+    const key = deriveHkdfAesKeyV2(keyMaterial, salt);
+    const decipher = createDecipheriv("aes-256-gcm", key, iv);
+    decipher.setAuthTag(authTag);
+    const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+    return decrypted.toString("utf8");
   }
 
-  const ivHex = parts[1] ?? "";
-  const tagHex = parts[2] ?? "";
-  const cipherHex = parts[3] ?? "";
-  const iv = Buffer.from(ivHex, "hex");
-  const authTag = Buffer.from(tagHex, "hex");
-  const ciphertext = Buffer.from(cipherHex, "hex");
+  if (version === LEGACY_ENVELOPE_PREFIX && parts.length === 4) {
+    const iv = Buffer.from(parts[1] ?? "", "hex");
+    const authTag = Buffer.from(parts[2] ?? "", "hex");
+    const ciphertext = Buffer.from(parts[3] ?? "", "hex");
+    const key = deriveLegacyAesKeyV1(keyMaterial);
+    const decipher = createDecipheriv("aes-256-gcm", key, iv);
+    decipher.setAuthTag(authTag);
+    const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+    return decrypted.toString("utf8");
+  }
 
-  const key = deriveAesKey(keyMaterial);
-  const decipher = createDecipheriv("aes-256-gcm", key, iv);
-  decipher.setAuthTag(authTag);
-  const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
-  return decrypted.toString("utf8");
+  throw new Error("Unsupported encrypted TOTP envelope format.");
 }
 
 @Injectable()

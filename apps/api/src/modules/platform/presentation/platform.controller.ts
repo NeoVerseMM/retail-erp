@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -16,6 +17,7 @@ import {
   ApiForbiddenResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiTags,
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
@@ -218,15 +220,25 @@ export class PlatformController {
     };
   }
 
-  @Get("metrics")
-  @ApiOperation({ summary: "Runtime latency, error, and DB pool metrics (Platform Super-Admin)" })
-  @ApiOkResponse({ type: PlatformMetricsResponseDto })
-  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
-  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
-  getMetrics(): PlatformMetricsResponseDto {
-    const latency = this.metricsRegistry.getSnapshot();
+  private collectPoolMetrics() {
     const platformPool = this.platformPrisma.getPoolStats();
     const businessPools = this.tenantConnectionManager.getPoolStats();
+    const pools = [
+      {
+        key: "platform",
+        totalCount: platformPool.totalCount,
+        idleCount: platformPool.idleCount,
+        waitingCount: platformPool.waitingCount,
+        max: platformPool.max,
+      },
+      ...businessPools.map((entry) => ({
+        key: `business:${entry.dbKey}`,
+        totalCount: entry.totalCount,
+        idleCount: entry.idleCount,
+        waitingCount: entry.waitingCount,
+        max: entry.max,
+      })),
+    ];
     const dbPool = businessPools.reduce(
       (acc, entry) => ({
         totalCount: acc.totalCount + entry.totalCount,
@@ -239,9 +251,38 @@ export class PlatformController {
         waitingCount: platformPool.waitingCount,
       },
     );
+    return { dbPool, pools };
+  }
+
+  @Get("metrics")
+  @ApiOperation({ summary: "Runtime latency, error, and DB pool metrics (Platform Super-Admin)" })
+  @ApiOkResponse({ type: PlatformMetricsResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  getMetrics(): PlatformMetricsResponseDto {
+    const latency = this.metricsRegistry.getSnapshot();
+    const { dbPool, pools } = this.collectPoolMetrics();
     return {
       ...latency,
       dbPool,
+      pools,
     };
+  }
+
+  @Get("metrics/prometheus")
+  @Header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+  @ApiProduces("text/plain")
+  @ApiOperation({
+    summary: "Prometheus text exposition metrics endpoint (Platform Super-Admin)",
+  })
+  @ApiOkResponse({
+    description: "Prometheus text format 0.0.4 metrics payload",
+    schema: { type: "string" },
+  })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  getPrometheusMetrics(): string {
+    const { pools } = this.collectPoolMetrics();
+    return this.metricsRegistry.formatPrometheus(pools);
   }
 }

@@ -29,10 +29,13 @@ import {
   type PinRosterMember,
   type PosTerminalAuthRecord,
   type StaffAuthoritySnapshot,
+  type StaffPosCredentialRecord,
 } from "../domain/cash-management.repository.js";
 
 const MAX_PIN_FAILED_ATTEMPTS = 5;
 const PIN_LOCKOUT_MINUTES = 15;
+const DUMMY_PIN_HASH =
+  "$argon2id$v=19$m=19456,t=2,p=1$QGYGLqZqYAtYT4b79p61Cg$PQJ5dsc5k8VTzA16w/ZIbqrUBsGapocbUrSqBxZgK1o";
 
 export interface VerifiedPinStaffResult {
   readonly userId: string;
@@ -106,7 +109,7 @@ export class PosAccessFacade {
     @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
-  async verifyTerminalInCurrentTx(
+  async verifyTerminalWithoutTouchInCurrentTx(
     tenantId: string,
     terminalId: string,
     deviceToken: string,
@@ -128,6 +131,19 @@ export class PosAccessFacade {
       );
     }
 
+    return terminal;
+  }
+
+  async verifyTerminalInCurrentTx(
+    tenantId: string,
+    terminalId: string,
+    deviceToken: string,
+  ): Promise<PosTerminalAuthRecord> {
+    const terminal = await this.verifyTerminalWithoutTouchInCurrentTx(
+      tenantId,
+      terminalId,
+      deviceToken,
+    );
     await this.repo.touchTerminalLastSeen(tenantId, terminal.id, new Date());
     return terminal;
   }
@@ -192,7 +208,7 @@ export class PosAccessFacade {
     deviceToken: string,
     requestId: string,
   ): Promise<readonly PinRosterMember[]> {
-    return this.unitOfWork.runInTenantTransaction(
+    const authorizedMembershipIds = await this.unitOfWork.runInTenantTransaction(
       {
         actorType: "SYSTEM",
         tenantId,
@@ -202,47 +218,80 @@ export class PosAccessFacade {
       async () => {
         const terminal = await this.verifyTerminalInCurrentTx(tenantId, terminalId, deviceToken);
         const creds = await this.repo.listActiveCredentialMemberships(tenantId);
-        const memberships = await this.repo.findPlatformMembershipsByIds(
-          tenantId,
-          creds.map((c) => c.membershipId),
-        );
-
-        const roster: PinRosterMember[] = [];
-        for (const cred of creds) {
-          const member = memberships.get(cred.membershipId);
-          if (!member || !member.isActive || member.status !== "ACTIVE") {
-            continue;
-          }
-          const branchAuthz = await this.repo.getStaffBranchAuthz(
+        if (creds.length === 0) {
+          return [] as string[];
+        }
+        const membershipIds = creds.map((c) => c.membershipId);
+        if (this.repo.getBatchStaffBranchAuthz) {
+          const authzByMembership = await this.repo.getBatchStaffBranchAuthz(
             tenantId,
-            cred.membershipId,
+            membershipIds,
             terminal.branchId,
           );
-          if (!branchAuthz.hasBranchAccess) {
-            continue;
-          }
-          roster.push({
-            membershipId: cred.membershipId,
-            userId: member.userId,
-            displayName: member.fullName,
-          });
+          return membershipIds.filter((id) => authzByMembership.get(id)?.hasBranchAccess);
         }
-        return roster.sort((a, b) => a.displayName.localeCompare(b.displayName));
+
+        const allowed: string[] = [];
+        for (const membershipId of membershipIds) {
+          const branchAuthz = await this.repo.getStaffBranchAuthz(
+            tenantId,
+            membershipId,
+            terminal.branchId,
+          );
+          if (branchAuthz.hasBranchAccess) {
+            allowed.push(membershipId);
+          }
+        }
+        return allowed;
       },
     );
+
+    if (authorizedMembershipIds.length === 0) {
+      return [];
+    }
+
+    const memberships = await this.repo.findPlatformMembershipsByIds(
+      tenantId,
+      authorizedMembershipIds,
+    );
+    const roster: PinRosterMember[] = [];
+    for (const membershipId of authorizedMembershipIds) {
+      const member = memberships.get(membershipId);
+      if (!member || !member.isActive || member.status !== "ACTIVE") {
+        continue;
+      }
+      roster.push({
+        membershipId,
+        userId: member.userId,
+        displayName: member.fullName,
+      });
+    }
+    return roster.sort((a, b) => a.displayName.localeCompare(b.displayName));
   }
 
-  async verifyPinForMembershipInCurrentTx(
+  async readActiveCredentialForPinCheckInCurrentTx(
     tenantId: string,
     membershipId: string,
-    rawPin: string,
-  ): Promise<VerifiedPinStaffResult> {
+  ): Promise<StaffPosCredentialRecord | null> {
     const cred = await this.repo.findCredentialByMembershipId(tenantId, membershipId);
     if (!cred || !cred.isActive) {
+      return null;
+    }
+    return cred;
+  }
+
+  async verifyLoadedCredentialAndResolveMember(
+    tenantId: string,
+    cred: StaffPosCredentialRecord | null,
+    rawPin: string,
+  ): Promise<VerifiedPinStaffResult> {
+    if (!cred || !cred.isActive) {
+      await this.passwordHasher.verifySecret(DUMMY_PIN_HASH, rawPin);
       throw new UnauthorizedDomainError("Invalid staff POS PIN.", "INVALID_PIN");
     }
 
     if (cred.lockedUntil && cred.lockedUntil.getTime() > Date.now()) {
+      await this.passwordHasher.verifySecret(DUMMY_PIN_HASH, rawPin);
       throw new AccountLockedDomainError(
         "POS PIN is temporarily locked due to repeated failed attempts.",
       );
@@ -250,21 +299,44 @@ export class PosAccessFacade {
 
     const valid = await this.passwordHasher.verifySecret(cred.pinHash, rawPin);
     if (!valid) {
-      throw new InvalidPosPinDomainError(tenantId, membershipId);
+      throw new InvalidPosPinDomainError(tenantId, cred.membershipId);
     }
 
-    const member = await this.repo.findPlatformMembershipSnapshot(tenantId, membershipId);
+    const member = await this.repo.findPlatformMembershipSnapshot(tenantId, cred.membershipId);
     if (!member || !member.isUserActive || member.membershipStatus !== "ACTIVE") {
       throw new ForbiddenDomainError("Staff membership is inactive.", "MEMBERSHIP_INACTIVE");
     }
 
-    await this.repo.resetPinFailedAttempts(tenantId, membershipId);
     return {
       userId: member.userId,
-      membershipId,
+      membershipId: cred.membershipId,
       email: member.email,
       fullName: member.fullName,
     };
+  }
+
+  async resetPinFailedAttemptsInCurrentTx(tenantId: string, membershipId: string): Promise<void> {
+    await this.repo.resetPinFailedAttempts(tenantId, membershipId);
+  }
+
+  async touchTerminalAndResetPinInCurrentTx(
+    tenantId: string,
+    terminalId: string,
+    membershipId: string,
+  ): Promise<void> {
+    await this.repo.touchTerminalLastSeen(tenantId, terminalId, new Date());
+    await this.repo.resetPinFailedAttempts(tenantId, membershipId);
+  }
+
+  async verifyPinForMembershipInCurrentTx(
+    tenantId: string,
+    membershipId: string,
+    rawPin: string,
+  ): Promise<VerifiedPinStaffResult> {
+    const cred = await this.readActiveCredentialForPinCheckInCurrentTx(tenantId, membershipId);
+    const verified = await this.verifyLoadedCredentialAndResolveMember(tenantId, cred, rawPin);
+    await this.repo.resetPinFailedAttempts(tenantId, membershipId);
+    return verified;
   }
 
   async recordPinFailedAttempt(tenantId: string, membershipId: string): Promise<void> {
@@ -359,10 +431,8 @@ export class PosAccessFacade {
     principal: StaffTenantContext,
     targetMembershipId: string,
   ): Promise<void> {
-    const [caller, target] = await Promise.all([
-      this.repo.getStaffAuthority(principal.tenantId, principal.membershipId),
-      this.repo.getStaffAuthority(principal.tenantId, targetMembershipId),
-    ]);
+    const caller = await this.repo.getStaffAuthority(principal.tenantId, principal.membershipId);
+    const target = await this.repo.getStaffAuthority(principal.tenantId, targetMembershipId);
     if (!caller) {
       throw new ForbiddenDomainError("Active staff membership is required.", "FORBIDDEN");
     }

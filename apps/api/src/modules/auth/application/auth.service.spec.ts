@@ -1,6 +1,8 @@
 import { ConfigService } from "@nestjs/config";
+import type { ModuleRef } from "@nestjs/core";
 import { JwtService } from "@nestjs/jwt";
 import { describe, expect, it, vi } from "vitest";
+import type { AuthSessionVerifierPort } from "../../../common/application/auth-session-verifier.port.js";
 import type { UnitOfWorkPort } from "../../../common/application/unit-of-work.port.js";
 import {
   AccountLockedDomainError,
@@ -8,6 +10,7 @@ import {
   UnauthorizedDomainError,
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
+import { MetricsRegistryService } from "../../../common/infrastructure/observability/metrics-registry.service.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import {
   generateTotpCode,
@@ -39,6 +42,16 @@ function createTestAuthService(overrides: Partial<AuthRepositoryPort>) {
   const auditLogsFacade = {
     recordInCurrentTx: vi.fn().mockResolvedValue(undefined),
   } as unknown as AuditLogsFacade;
+  const sessionVerifier: AuthSessionVerifierPort = {
+    resolveLivePrincipal: vi.fn(),
+    invalidateUser: vi.fn(),
+    invalidateTenant: vi.fn(),
+    invalidateCustomer: vi.fn(),
+  };
+  const metricsRegistry = new MetricsRegistryService();
+  const moduleRef = {
+    get: () => sessionVerifier,
+  } as unknown as ModuleRef;
 
   const repo = overrides as unknown as AuthRepositoryPort;
   const service = new AuthService(
@@ -49,8 +62,11 @@ function createTestAuthService(overrides: Partial<AuthRepositoryPort>) {
     jwtService,
     configService,
     auditLogsFacade,
+    undefined,
+    metricsRegistry,
+    moduleRef,
   );
-  return { service, passwordHasher, totpMfa, auditLogsFacade };
+  return { service, passwordHasher, totpMfa, auditLogsFacade, sessionVerifier, metricsRegistry };
 }
 
 describe("AuthService", () => {
@@ -462,17 +478,39 @@ describe("AuthService", () => {
     expect(recordCustomerPortalFailedLogin).toHaveBeenCalledOnce();
   });
 
-  it("maps atomic refresh reuse, suspended, and archived tenant statuses to 401/403", async () => {
+  it("maps atomic refresh reuse, invalidates session cache, increments reuse metric, and maps suspended/archived tenant statuses", async () => {
     const tenantId = "01930000-0000-7000-8000-000000000020";
-    const consumeAndRotateCustomerRefreshToken = vi.fn().mockResolvedValue({ status: "REUSED" });
+    const consumeAndRotateCustomerRefreshToken = vi.fn().mockResolvedValue({
+      status: "REUSED",
+      customerUserId: "cust-user-reused-1",
+    });
 
-    const { service } = createTestAuthService({
+    const { service, sessionVerifier, metricsRegistry } = createTestAuthService({
       consumeAndRotateCustomerRefreshToken,
     });
 
     await expect(
       service.refreshSession(`pt_${tenantId}_reusedOpaqueRefreshTokenValue12345`),
     ).rejects.toMatchObject({ code: "REFRESH_TOKEN_REUSED", statusCode: 401 });
+    expect(sessionVerifier.invalidateUser).toHaveBeenCalledWith("cust-user-reused-1");
+    expect(metricsRegistry.getSnapshot().refreshTokenReuses).toBe(1);
+
+    const {
+      service: staffReusedService,
+      sessionVerifier: staffSessionVerifier,
+      metricsRegistry: staffMetrics,
+    } = createTestAuthService({
+      consumeAndRotateStaffRefreshToken: vi.fn().mockResolvedValue({
+        status: "REUSED",
+        userId: "user-reused-99",
+      }),
+    });
+
+    await expect(
+      staffReusedService.refreshSession("staff-refresh-token-value-at-least-20"),
+    ).rejects.toMatchObject({ code: "REFRESH_TOKEN_REUSED", statusCode: 401 });
+    expect(staffSessionVerifier.invalidateUser).toHaveBeenCalledWith("user-reused-99");
+    expect(staffMetrics.getSnapshot().refreshTokenReuses).toBe(1);
 
     const { service: suspendedService } = createTestAuthService({
       consumeAndRotateStaffRefreshToken: vi.fn().mockResolvedValue({ status: "TENANT_SUSPENDED" }),

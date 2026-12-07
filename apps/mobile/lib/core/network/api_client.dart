@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
 import 'package:uuid/uuid.dart';
 
 import '../config/app_config.dart';
 import '../errors/app_failure.dart';
 import '../logging/app_logger.dart';
 import '../security/token_storage.dart';
+import 'network_connectivity.dart';
 
 typedef SessionExpiredCallback = void Function();
 
@@ -23,6 +25,7 @@ class ApiClient {
     Dio? refreshDio,
     Uuid? uuid,
     this._onSessionExpired,
+    this._connectivityTracker,
   }) : _uuid = uuid ?? const Uuid(),
        _dio =
            dio ??
@@ -30,6 +33,7 @@ class ApiClient {
              BaseOptions(
                baseUrl: config.apiBaseUrl,
                connectTimeout: config.connectTimeout,
+               sendTimeout: kIsWeb ? null : config.sendTimeout,
                receiveTimeout: config.receiveTimeout,
                headers: const <String, Object?>{
                  'Accept': 'application/json',
@@ -43,6 +47,7 @@ class ApiClient {
              BaseOptions(
                baseUrl: config.apiBaseUrl,
                connectTimeout: config.connectTimeout,
+               sendTimeout: kIsWeb ? null : config.sendTimeout,
                receiveTimeout: config.receiveTimeout,
                headers: const <String, Object?>{
                  'Accept': 'application/json',
@@ -63,10 +68,11 @@ class ApiClient {
   final TokenStorage _tokenStorage;
   final Uuid _uuid;
   final SessionExpiredCallback? _onSessionExpired;
+  final NetworkConnectivityTracker? _connectivityTracker;
   final Dio _dio;
   final Dio _refreshDio;
 
-  Completer<StoredTokens?>? _refreshCompleter;
+  Completer<({StoredTokens? tokens, AppFailure? transientFailure})>? _refreshCompleter;
   int _authEpoch = 0;
 
   Dio get raw => _dio;
@@ -90,17 +96,22 @@ class ApiClient {
       }
     }
 
-    _logger?.debug(
-      tag: 'HTTP',
-      message: '-> ${options.method} ${options.path}',
-      method: options.method,
-      url: sanitizeUriForLog(options.uri),
-      requestId: requestId,
-    );
+    if (!kReleaseMode) {
+      _logger?.debug(
+        tag: 'HTTP',
+        message: '-> ${options.method} ${options.path}',
+        method: options.method,
+        url: sanitizeUriForLog(options.uri),
+        requestId: requestId,
+      );
+    } else {
+      _logger?.recordRequestId(requestId);
+    }
     handler.next(options);
   }
 
   void _handleResponse(Response<dynamic> response, ResponseInterceptorHandler handler) {
+    _connectivityTracker?.reportOnline();
     final stopwatch = response.requestOptions.extra['_stopwatch'] as Stopwatch?;
     stopwatch?.stop();
     final durationMs = stopwatch?.elapsedMilliseconds;
@@ -108,16 +119,20 @@ class ApiClient {
         response.headers.value('x-request-id') ??
         response.requestOptions.headers['x-request-id']?.toString();
 
-    _logger?.info(
-      tag: 'HTTP',
-      message:
-          '<- ${response.statusCode ?? 200} ${response.requestOptions.method} ${response.requestOptions.path}',
-      method: response.requestOptions.method,
-      url: sanitizeUriForLog(response.requestOptions.uri),
-      statusCode: response.statusCode,
-      durationMs: durationMs,
-      requestId: requestId,
-    );
+    if (!kReleaseMode) {
+      _logger?.info(
+        tag: 'HTTP',
+        message:
+            '<- ${response.statusCode ?? 200} ${response.requestOptions.method} ${response.requestOptions.path}',
+        method: response.requestOptions.method,
+        url: sanitizeUriForLog(response.requestOptions.uri),
+        statusCode: response.statusCode,
+        durationMs: durationMs,
+        requestId: requestId,
+      );
+    } else {
+      _logger?.recordRequestId(requestId);
+    }
     handler.next(response);
   }
 
@@ -135,26 +150,31 @@ class ApiClient {
 
     if (statusCode != 401 || skipAuth || alreadyRetried || isAuthEndpoint) {
       final mapped = mapDioException(err);
+      _updateConnectivityFromError(err, mapped);
       _logDioFailure(err, mapped, durationMs: durationMs);
       handler.reject(err.copyWith(error: mapped));
       return;
     }
 
-    _logger?.warn(
-      tag: 'HTTP',
-      message: '401 on ${options.method} ${options.path}; attempting token refresh',
-      method: options.method,
-      url: sanitizeUriForLog(options.uri),
-      statusCode: statusCode,
-      durationMs: durationMs,
-      requestId:
-          err.response?.headers.value('x-request-id') ??
-          options.headers['x-request-id']?.toString(),
-    );
+    if (!kReleaseMode) {
+      _logger?.warn(
+        tag: 'HTTP',
+        message: '401 on ${options.method} ${options.path}; attempting token refresh',
+        method: options.method,
+        url: sanitizeUriForLog(options.uri),
+        statusCode: statusCode,
+        durationMs: durationMs,
+        requestId:
+            err.response?.headers.value('x-request-id') ??
+            options.headers['x-request-id']?.toString(),
+      );
+    }
 
-    final refreshed = await _refreshSingleFlight();
+    final refreshOutcome = await _refreshSingleFlight();
+    final refreshed = refreshOutcome.tokens;
     if (refreshed == null) {
-      final mapped = mapDioException(err);
+      final mapped = refreshOutcome.transientFailure ?? mapDioException(err);
+      _updateConnectivityFromFailure(mapped, hasHttpResponse: err.response != null);
       _logDioFailure(err, mapped, durationMs: durationMs);
       handler.reject(err.copyWith(error: mapped));
       return;
@@ -181,30 +201,89 @@ class ApiClient {
       final retryStopwatch = retryErr.requestOptions.extra['_stopwatch'] as Stopwatch?;
       retryStopwatch?.stop();
       final mapped = mapDioException(retryErr);
+      _updateConnectivityFromError(retryErr, mapped);
       _logDioFailure(retryErr, mapped, durationMs: retryStopwatch?.elapsedMilliseconds);
       handler.reject(retryErr.copyWith(error: mapped));
     }
   }
 
+  void _updateConnectivityFromError(DioException err, AppFailure mapped) {
+    _updateConnectivityFromFailure(mapped, hasHttpResponse: err.response != null);
+  }
+
+  void _updateConnectivityFromFailure(AppFailure mapped, {required bool hasHttpResponse}) {
+    if (mapped is NetworkFailure &&
+        (mapped.kind == NetworkErrorKind.offline || mapped.kind == NetworkErrorKind.timeout)) {
+      _connectivityTracker?.reportOffline();
+      return;
+    }
+    if (hasHttpResponse) {
+      _connectivityTracker?.reportOnline();
+    }
+  }
+
+  String? _formatSafeEnvelopeDetail({
+    required Object? responseData,
+    required int? statusCode,
+    required String? fallbackCode,
+    required String? fallbackRequestId,
+  }) {
+    String? envelopeCode = fallbackCode;
+    String? envelopeRequestId = fallbackRequestId;
+    int? envelopeStatus = statusCode;
+
+    if (responseData is Map) {
+      final rawStatus = responseData['statusCode'];
+      if (rawStatus is int) {
+        envelopeStatus = rawStatus;
+      }
+      final rawCode = responseData['code'];
+      if (rawCode is String && rawCode.trim().isNotEmpty) {
+        envelopeCode = rawCode.trim();
+      }
+      final rawRequestId = responseData['requestId'];
+      if (rawRequestId is String && rawRequestId.trim().isNotEmpty) {
+        envelopeRequestId = rawRequestId.trim();
+      }
+    }
+
+    final fields = <String>[
+      if (envelopeStatus != null) 'statusCode=$envelopeStatus',
+      if (envelopeCode != null && envelopeCode.isNotEmpty) 'code=$envelopeCode',
+      if (envelopeRequestId != null && envelopeRequestId.isNotEmpty) 'requestId=$envelopeRequestId',
+    ];
+    return fields.isEmpty ? null : fields.join(', ');
+  }
+
   void _logDioFailure(DioException err, AppFailure mapped, {int? durationMs}) {
     final options = err.requestOptions;
+    final statusCode = err.response?.statusCode ?? mapped.statusCode;
     final requestId =
         err.response?.headers.value('x-request-id') ??
         mapped.requestId ??
         options.headers['x-request-id']?.toString();
 
+    final envelopeSummary = err.response == null
+        ? null
+        : _formatSafeEnvelopeDetail(
+            responseData: err.response?.data,
+            statusCode: statusCode,
+            fallbackCode: mapped.errorCode,
+            fallbackRequestId: requestId,
+          );
+
     final detailParts = <String>[
       if (err.error != null && err.error is! AppFailure) err.error.toString(),
       if (err.message != null && err.message!.trim().isNotEmpty) err.message!.trim(),
-      if (err.response?.data != null) err.response!.data.toString(),
+      ?envelopeSummary,
     ];
 
     _logger?.error(
       tag: 'HTTP',
       message: mapped.message,
       method: options.method,
-      url: sanitizeUriForLog(options.uri),
-      statusCode: err.response?.statusCode ?? mapped.statusCode,
+      url: kReleaseMode ? null : sanitizeUriForLog(options.uri),
+      statusCode: statusCode,
       durationMs: durationMs,
       requestId: requestId,
       errorType: err.type.name,
@@ -212,13 +291,13 @@ class ApiClient {
     );
   }
 
-  Future<StoredTokens?> _refreshSingleFlight() async {
+  Future<({StoredTokens? tokens, AppFailure? transientFailure})> _refreshSingleFlight() async {
     if (_refreshCompleter != null) {
       return _refreshCompleter!.future;
     }
 
     final epoch = _authEpoch;
-    final completer = Completer<StoredTokens?>();
+    final completer = Completer<({StoredTokens? tokens, AppFailure? transientFailure})>();
     _refreshCompleter = completer;
 
     try {
@@ -229,19 +308,24 @@ class ApiClient {
           await _tokenStorage.clearTokens();
           _onSessionExpired?.call();
         }
-        completer.complete(null);
-        return null;
+        const result = (tokens: null, transientFailure: null);
+        completer.complete(result);
+        return result;
       }
 
       final refreshRequestId = _uuid.v4();
       final refreshStopwatch = Stopwatch()..start();
-      _logger?.debug(
-        tag: 'HTTP',
-        message: '-> POST /api/v1/auth/refresh',
-        method: 'POST',
-        url: '${_refreshDio.options.baseUrl}/api/v1/auth/refresh',
-        requestId: refreshRequestId,
-      );
+      if (!kReleaseMode) {
+        _logger?.debug(
+          tag: 'HTTP',
+          message: '-> POST /api/v1/auth/refresh',
+          method: 'POST',
+          url: '${_refreshDio.options.baseUrl}/api/v1/auth/refresh',
+          requestId: refreshRequestId,
+        );
+      } else {
+        _logger?.recordRequestId(refreshRequestId);
+      }
       final response = await _refreshDio.post<Map<String, dynamic>>(
         '/api/v1/auth/refresh',
         data: <String, Object?>{'refreshToken': refreshToken},
@@ -253,6 +337,7 @@ class ApiClient {
         ),
       );
       refreshStopwatch.stop();
+      _connectivityTracker?.reportOnline();
       final body = response.data ?? const <String, dynamic>{};
       final nextAccess = body['accessToken'] as String?;
       final nextRefresh = body['refreshToken'] as String?;
@@ -262,7 +347,7 @@ class ApiClient {
           tag: 'HTTP',
           message: 'Token refresh response omitted rotated tokens',
           method: 'POST',
-          url: '${_refreshDio.options.baseUrl}/api/v1/auth/refresh',
+          url: kReleaseMode ? null : '${_refreshDio.options.baseUrl}/api/v1/auth/refresh',
           statusCode: response.statusCode,
           durationMs: refreshStopwatch.elapsedMilliseconds,
           requestId: refreshRequestId,
@@ -271,45 +356,65 @@ class ApiClient {
           await _tokenStorage.clearTokens();
           _onSessionExpired?.call();
         }
-        completer.complete(null);
-        return null;
+        const result = (tokens: null, transientFailure: null);
+        completer.complete(result);
+        return result;
       }
 
-      _logger?.info(
-        tag: 'HTTP',
-        message: '<- ${response.statusCode ?? 200} POST /api/v1/auth/refresh',
-        method: 'POST',
-        url: '${_refreshDio.options.baseUrl}/api/v1/auth/refresh',
-        statusCode: response.statusCode,
-        durationMs: refreshStopwatch.elapsedMilliseconds,
-        requestId: response.headers.value('x-request-id') ?? refreshRequestId,
-      );
+      final resolvedRefreshReqId = response.headers.value('x-request-id') ?? refreshRequestId;
+      if (!kReleaseMode) {
+        _logger?.info(
+          tag: 'HTTP',
+          message: '<- ${response.statusCode ?? 200} POST /api/v1/auth/refresh',
+          method: 'POST',
+          url: '${_refreshDio.options.baseUrl}/api/v1/auth/refresh',
+          statusCode: response.statusCode,
+          durationMs: refreshStopwatch.elapsedMilliseconds,
+          requestId: resolvedRefreshReqId,
+        );
+      } else {
+        _logger?.recordRequestId(resolvedRefreshReqId);
+      }
       if (_authEpoch != epoch) {
-        completer.complete(null);
-        return null;
+        const result = (tokens: null, transientFailure: null);
+        completer.complete(result);
+        return result;
       }
       await _tokenStorage.writeTokens(accessToken: nextAccess, refreshToken: nextRefresh);
       final updated = StoredTokens(accessToken: nextAccess, refreshToken: nextRefresh);
-      completer.complete(updated);
-      return updated;
+      final result = (tokens: updated, transientFailure: null);
+      completer.complete(result);
+      return result;
     } catch (err) {
-      final statusCode = err is DioException ? err.response?.statusCode : null;
-      final errorMessage = err is DioException ? mapDioException(err).message : err.toString();
+      final mappedFailure = err is DioException
+          ? mapDioException(err)
+          : ServerFailure(message: err.toString());
+      final statusCode = err is DioException ? err.response?.statusCode : mappedFailure.statusCode;
       _logger?.error(
         tag: 'HTTP',
         message: 'Token refresh failed',
         method: 'POST',
-        url: '${_refreshDio.options.baseUrl}/api/v1/auth/refresh',
+        url: kReleaseMode ? null : '${_refreshDio.options.baseUrl}/api/v1/auth/refresh',
         statusCode: statusCode,
+        requestId: mappedFailure.requestId,
         errorType: err is DioException ? err.type.name : err.runtimeType.toString(),
-        errorDetail: errorMessage,
+        errorDetail: mappedFailure.message,
       );
-      if ((statusCode == 401 || statusCode == 403) && _authEpoch == epoch) {
+      final isTerminalAuthFailure =
+          statusCode == 401 ||
+          statusCode == 403 ||
+          mappedFailure is UnauthorizedFailure ||
+          mappedFailure is ForbiddenFailure;
+      if (isTerminalAuthFailure && _authEpoch == epoch) {
         await _tokenStorage.clearTokens();
         _onSessionExpired?.call();
       }
-      completer.complete(null);
-      return null;
+      final transientFailure = (!isTerminalAuthFailure && _authEpoch == epoch)
+          ? mappedFailure
+          : null;
+      final result = (tokens: null, transientFailure: transientFailure);
+      completer.complete(result);
+      return result;
     } finally {
       _refreshCompleter = null;
     }

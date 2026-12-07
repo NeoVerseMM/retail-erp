@@ -166,6 +166,12 @@ export interface UsersRepositoryPort {
       readonly roleAssignments?: readonly RoleAssignmentInput[];
     },
   ): Promise<TenantStaffMemberRecord>;
+  compensateMemberPlatformUpdate?(input: {
+    readonly tenantId: string;
+    readonly membershipId: string;
+    readonly isOwner: boolean;
+    readonly status: "INVITED" | "ACTIVE" | "SUSPENDED";
+  }): Promise<void>;
   createStaffInvitation(input: {
     readonly id: string;
     readonly tenantId: string;

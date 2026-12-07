@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { AuthenticatedPrincipal } from "../domain/tenant-context.js";
 
 export type StaffSessionKind = "PASSWORD" | "POS_PIN";
@@ -11,10 +12,16 @@ export interface JwtClaimsPayload {
   readonly customerId?: string;
   readonly sessionKind?: StaffSessionKind;
   readonly terminalId?: string;
+  /** Short non-reversible SHA-256 fingerprint of the active customer passcode hash (`AUD-P2-04`). */
+  readonly ph?: string;
   readonly jti: string;
   readonly iss?: string;
   readonly iat?: number;
   readonly exp?: number;
+}
+
+export function computePasscodeFingerprint(passcodeHash: string): string {
+  return createHash("sha256").update(passcodeHash, "utf8").digest("hex").slice(0, 12);
 }
 
 /**
@@ -26,6 +33,9 @@ export interface AuthSessionVerifierPort {
     claims: JwtClaimsPayload,
     requestId: string,
   ): Promise<AuthenticatedPrincipal>;
+  invalidateUser?(userId: string): void;
+  invalidateTenant?(tenantId: string): void;
+  invalidateCustomer?(tenantId: string, customerId?: string): void;
 }
 
 export const AUTH_SESSION_VERIFIER_PORT = Symbol("AUTH_SESSION_VERIFIER_PORT");

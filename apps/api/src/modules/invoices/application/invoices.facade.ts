@@ -85,11 +85,24 @@ export class InvoicesFacade {
       items: input.items.map((item) => ({ productId: item.productId, unitId: item.unitId })),
     });
 
-    const callerAuthz = await this.invoiceRepo.getStaffBranchAuthz(
-      principal.tenantId,
-      principal.membershipId,
-      input.branchId,
-    );
+    let callerMaxDiscountPercent: string;
+    if (
+      principal.tenantWideMaxDiscountPercent !== undefined &&
+      principal.branchMaxDiscountPercent !== undefined
+    ) {
+      const branchMax = principal.branchMaxDiscountPercent[input.branchId] ?? "0.00";
+      callerMaxDiscountPercent =
+        compareDecimal(branchMax, principal.tenantWideMaxDiscountPercent) > 0
+          ? branchMax
+          : principal.tenantWideMaxDiscountPercent;
+    } else {
+      const callerAuthz = await this.invoiceRepo.getStaffBranchAuthz(
+        principal.tenantId,
+        principal.membershipId,
+        input.branchId,
+      );
+      callerMaxDiscountPercent = callerAuthz.maxDiscountPercent;
+    }
 
     const computed = calculateCartTotals({
       branchId: input.branchId,
@@ -115,7 +128,7 @@ export class InvoicesFacade {
       }),
       tenantDefaultTaxRate: context.tenantDefaultTaxRate,
       invoiceDiscount: input.invoiceDiscount,
-      callerMaxDiscountPercent: callerAuthz.maxDiscountPercent,
+      callerMaxDiscountPercent,
       currencyScale: context.currencyScale,
     });
 
@@ -141,7 +154,10 @@ export class InvoicesFacade {
     readonly creditLimitApprovalToken?: string | null;
     readonly cashierSessionId?: string | null;
     readonly allowNegativeStock?: boolean;
-    readonly precomputedCart?: { readonly computed: ComputedCartResult };
+    readonly precomputedCart?: {
+      readonly context?: { readonly allowNegativeStock: boolean };
+      readonly computed: ComputedCartResult;
+    };
     readonly payments: readonly SplitTenderInput[];
   }): Promise<{
     readonly invoice: InvoiceDetailRecord;
@@ -160,7 +176,7 @@ export class InvoicesFacade {
       input.customerId,
     );
 
-    const { computed } =
+    const resolvedCart =
       input.precomputedCart ??
       (await this.calculateCartPreviewInCurrentTx(input.principal, {
         branchId: input.branchId,
@@ -169,6 +185,9 @@ export class InvoicesFacade {
         items: input.items,
         invoiceDiscount: input.invoiceDiscount,
       }));
+    const { computed } = resolvedCart;
+    const effectiveAllowNegativeStock =
+      input.allowNegativeStock ?? resolvedCart.context?.allowNegativeStock;
 
     const override = await this.discountOverrideFacade.lockAndVerifyOverrideForCheckoutInCurrentTx({
       principal: input.principal,
@@ -267,23 +286,20 @@ export class InvoicesFacade {
     const sortedDeductions = [...deductionByProduct.entries()].sort(([a], [b]) =>
       a.localeCompare(b),
     );
-    for (const [productId, baseQty] of sortedDeductions) {
-      await this.inventoryFacade.applyStockMovementInCurrentTx({
-        tenantId: input.principal.tenantId,
-        branchId: input.branchId,
+    await this.inventoryFacade.applyBatchSaleOutMovementsInCurrentTx({
+      tenantId: input.principal.tenantId,
+      branchId: input.branchId,
+      referenceType: "INVOICE",
+      referenceId: invoiceId,
+      actorId: input.principal.actorId,
+      ...(effectiveAllowNegativeStock !== undefined
+        ? { allowNegativeStock: effectiveAllowNegativeStock }
+        : {}),
+      deductions: sortedDeductions.map(([productId, baseQuantity]) => ({
         productId,
-        movementType: "SALE_OUT",
-        quantityDelta: `-${baseQty}`,
-        unitCost: "0.0000",
-        updateWac: false,
-        referenceType: "INVOICE",
-        referenceId: invoiceId,
-        actorId: input.principal.actorId,
-        ...(input.allowNegativeStock !== undefined
-          ? { allowNegativeStock: input.allowNegativeStock }
-          : {}),
-      });
-    }
+        baseQuantity,
+      })),
+    });
 
     // Acquire INVOICE number sequence lock AFTER inventory locks to match finalizeInvoice acyclic lock order.
     const invoiceNumber = await this.numberSequencePort.nextSequenceNumber(
@@ -310,6 +326,7 @@ export class InvoicesFacade {
       createdById: input.principal.actorId,
       overrideApprovedById: override?.approvedById ?? null,
       cashierSessionId: input.cashierSessionId ?? null,
+      skipReload: true,
       items: computed.lines.map((line) => ({
         id: uuidv7(),
         productId: line.productId,

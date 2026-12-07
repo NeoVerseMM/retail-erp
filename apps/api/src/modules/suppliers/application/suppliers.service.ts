@@ -17,6 +17,7 @@ import type { StaffTenantContext } from "../../../common/domain/tenant-context.j
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import {
   buildSupplierStatement,
+  parseStatementDateBounds,
   type SupplierStatementReport,
 } from "../domain/supplier-statement.calculator.js";
 import {
@@ -440,11 +441,14 @@ export class SuppliersService {
     }
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const bounds = parseStatementDateBounds(query.fromDate, query.toDate);
       const source = await this.supplierRepo.getStatementData({
         tenantId: principal.tenantId,
         supplierId,
         branchId: query.branchId,
         allowedBranchIds: principal.allowedBranchIds,
+        from: bounds.from,
+        to: bounds.to,
       });
       if (!source) {
         throw new NotFoundDomainError(`Supplier "${supplierId}" not found.`, "SUPPLIER_NOT_FOUND");

@@ -137,4 +137,24 @@ export class PrismaAttachmentRepository implements AttachmentRepositoryPort {
     });
     return mapAttachment(row);
   }
+
+  async findLinkedBranchIds(tenantId: string, attachmentId: string): Promise<readonly string[]> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const expenses = await tx.expense.findMany({
+      where: { tenantId, attachmentId },
+      select: { branchId: true },
+    });
+    const invoices = await tx.invoice.findMany({
+      where: { tenantId, attachmentId },
+      select: { branchId: true },
+    });
+    const branchIds = new Set<string>();
+    for (const exp of expenses) {
+      branchIds.add(exp.branchId);
+    }
+    for (const inv of invoices) {
+      branchIds.add(inv.branchId);
+    }
+    return [...branchIds];
+  }
 }

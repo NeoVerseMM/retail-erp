@@ -15,6 +15,40 @@ import 'portal_providers.dart';
 class PortalLoyaltyScreen extends ConsumerWidget {
   const PortalLoyaltyScreen({super.key});
 
+  Future<void> _handleRefresh(BuildContext context, WidgetRef ref, AppL10n l10n) async {
+    try {
+      final failure = await ref.read(portalLoyaltyProvider.notifier).refresh();
+      if (failure != null && context.mounted) {
+        showSafeRefreshErrorSnackBar(context, failure);
+      }
+    } on AppFailure catch (failure) {
+      if (context.mounted) {
+        showSafeRefreshErrorSnackBar(context, failure);
+      }
+    } catch (_) {
+      if (context.mounted) {
+        showSafeRefreshErrorSnackBar(context, ServerFailure(message: l10n.refreshFailedFallback));
+      }
+    }
+  }
+
+  Future<void> _handleLoadMore(BuildContext context, WidgetRef ref, AppL10n l10n) async {
+    try {
+      final failure = await ref.read(portalLoyaltyProvider.notifier).loadMore();
+      if (failure != null && context.mounted) {
+        showSafeRefreshErrorSnackBar(context, failure);
+      }
+    } on AppFailure catch (failure) {
+      if (context.mounted) {
+        showSafeRefreshErrorSnackBar(context, failure);
+      }
+    } catch (_) {
+      if (context.mounted) {
+        showSafeRefreshErrorSnackBar(context, ServerFailure(message: l10n.refreshFailedFallback));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final loyaltyAsync = ref.watch(portalLoyaltyProvider);
@@ -26,46 +60,81 @@ class PortalLoyaltyScreen extends ConsumerWidget {
         ? AppSpacing.lg
         : AppSpacing.md;
 
+    final hasBilingualShop =
+        tenant != null &&
+        tenant.nameSecondary != null &&
+        tenant.nameSecondary!.trim().isNotEmpty &&
+        tenant.nameSecondary!.trim() != tenant.name.trim();
+
+    final summary = loyaltyAsync.asData?.value;
+    if (summary == null) {
+      return RefreshIndicator(
+        onRefresh: () => _handleRefresh(context, ref, l10n),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            AppSpacing.sm,
+            horizontalPadding,
+            AppSpacing.md,
+          ),
+          children: <Widget>[
+            if (hasBilingualShop) ...<Widget>[
+              AppBilingualName(
+                primary: tenant.name,
+                secondary: tenant.nameSecondary,
+                primaryStyle: AppTypography.subsectionTitle(colors.textPrimary, myanmar: true),
+              ),
+              const SizedBox(height: 6),
+            ],
+            if (loyaltyAsync.isLoading)
+              AppLoadingState(message: l10n.loadingLoyaltyLedger)
+            else if (loyaltyAsync.hasError)
+              AppErrorBanner(
+                message: localizeError(loyaltyAsync.error!, l10n, fallback: l10n.unableLoadLoyalty),
+                requestId: extractErrorRequestId(loyaltyAsync.error),
+                onRetry: () => ref.read(portalLoyaltyProvider.notifier).refresh(),
+              ),
+          ],
+        ),
+      );
+    }
+
+    final txs = summary.transactions;
+    final showLoadMore = txs.isNotEmpty && summary.hasMore;
+    final itemCount = 1 + txs.length + (showLoadMore ? 1 : 0);
+
     return RefreshIndicator(
-      onRefresh: () async {
-        ref.invalidate(portalLoyaltyProvider);
-        await ref.read(portalLoyaltyProvider.future);
-      },
-      child: ListView(
+      onRefresh: () => _handleRefresh(context, ref, l10n),
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(
           horizontalPadding,
           AppSpacing.sm,
           horizontalPadding,
           AppSpacing.md,
         ),
-        children: [
-          if (tenant != null &&
-              tenant.nameSecondary != null &&
-              tenant.nameSecondary!.trim().isNotEmpty &&
-              tenant.nameSecondary!.trim() != tenant.name.trim()) ...[
-            AppBilingualName(
-              primary: tenant.name,
-              secondary: tenant.nameSecondary,
-              primaryStyle: AppTypography.subsectionTitle(colors.textPrimary, myanmar: true),
-            ),
-            const SizedBox(height: 6),
-          ],
-          loyaltyAsync.when(
-            loading: () => AppLoadingState(message: l10n.loadingLoyaltyLedger),
-            error: (err, _) => AppErrorBanner(
-              message: err is AppFailure ? err.message : l10n.unableLoadLoyalty,
-              onRetry: () => ref.invalidate(portalLoyaltyProvider),
-            ),
-            data: (summary) => Column(
+        itemCount: itemCount,
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+              children: <Widget>[
+                if (hasBilingualShop) ...<Widget>[
+                  AppBilingualName(
+                    primary: tenant.name,
+                    secondary: tenant.nameSecondary,
+                    primaryStyle: AppTypography.subsectionTitle(colors.textPrimary, myanmar: true),
+                  ),
+                  const SizedBox(height: 6),
+                ],
                 AppCard(
                   padding: const EdgeInsets.all(14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                    children: <Widget>[
                       Row(
-                        children: [
+                        children: <Widget>[
                           Icon(Icons.stars_outlined, color: colors.textSecondary, size: 18),
                           const SizedBox(width: 6),
                           Expanded(
@@ -109,11 +178,13 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                       icon: Icons.redeem_outlined,
                     );
                     if (stack) {
-                      return Column(children: [earned, const SizedBox(height: 8), redeemed]);
+                      return Column(
+                        children: <Widget>[earned, const SizedBox(height: 8), redeemed],
+                      );
                     }
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+                      children: <Widget>[
                         Expanded(child: earned),
                         const SizedBox(width: 8),
                         Expanded(child: redeemed),
@@ -124,21 +195,36 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                 const SizedBox(height: 10),
                 AppSectionHeader(title: l10n.pointsLedgerTitle),
                 const SizedBox(height: 6),
-                if (summary.transactions.isEmpty)
+                if (txs.isEmpty)
                   AppEmptyState(
                     icon: Icons.stars_outlined,
                     title: l10n.noLoyaltyActivityTitle,
                     message: l10n.noLoyaltyActivityMessage,
-                  )
-                else
-                  for (final tx in summary.transactions) ...[
-                    _LoyaltyTransactionCard(tx: tx, isMyanmar: isMyanmar),
-                    const SizedBox(height: 6),
-                  ],
+                  ),
               ],
-            ),
-          ),
-        ],
+            );
+          }
+
+          final txIndex = index - 1;
+          if (txIndex == txs.length) {
+            return Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: AppButton(
+                label: l10n.loadMoreLabel,
+                icon: Icons.expand_more_rounded,
+                variant: AppButtonVariant.secondary,
+                fullWidth: true,
+                isLoading: summary.isLoadingMore,
+                onPressed: () => _handleLoadMore(context, ref, l10n),
+              ),
+            );
+          }
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: _LoyaltyTransactionCard(tx: txs[txIndex], isMyanmar: isMyanmar),
+          );
+        },
       ),
     );
   }

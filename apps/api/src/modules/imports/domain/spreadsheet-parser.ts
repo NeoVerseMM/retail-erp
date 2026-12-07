@@ -1,6 +1,9 @@
 import { extname } from "node:path";
-import { inflateRawSync } from "node:zlib";
+import { promisify } from "node:util";
+import { inflateRaw, inflateRawSync } from "node:zlib";
 import { ValidationDomainError } from "../../../common/domain/domain-error.js";
+
+const inflateRawAsync = promisify(inflateRaw);
 
 export const MAX_IMPORT_FILE_BYTES = 10 * 1024 * 1024; // 10 MB compressed / raw CSV
 export const MAX_ZIP_ENTRIES = 100;
@@ -388,6 +391,69 @@ function inflateZipEntry(
   return output;
 }
 
+async function inflateZipEntryAsync(
+  zipBuffer: Buffer,
+  entry: ZipCentralEntry,
+  remainingBudget: number,
+): Promise<Buffer> {
+  if (entry.localHeaderOffset + 30 > zipBuffer.length) {
+    throw new ValidationDomainError("Invalid XLSX local header offset.", "INVALID_XLSX_ARCHIVE");
+  }
+  if (zipBuffer.readUInt32LE(entry.localHeaderOffset) !== 0x04034b50) {
+    throw new ValidationDomainError("Invalid XLSX local file header.", "INVALID_XLSX_ARCHIVE");
+  }
+
+  const nameLen = zipBuffer.readUInt16LE(entry.localHeaderOffset + 26);
+  const extraLen = zipBuffer.readUInt16LE(entry.localHeaderOffset + 28);
+  const dataStart = entry.localHeaderOffset + 30 + nameLen + extraLen;
+  const dataEnd = dataStart + entry.compressedSize;
+
+  if (dataEnd > zipBuffer.length) {
+    throw new ValidationDomainError("Corrupted XLSX entry bounds.", "INVALID_XLSX_ARCHIVE");
+  }
+
+  const compressedSlice = zipBuffer.subarray(dataStart, dataEnd);
+  let output: Buffer;
+
+  if (entry.compressionMethod === 0) {
+    if (compressedSlice.length > remainingBudget) {
+      throw new ValidationDomainError(
+        `XLSX inflated content exceeds ${MAX_ZIP_INFLATED_BYTES} bytes.`,
+        "ZIP_BOMB_DETECTED",
+      );
+    }
+    output = Buffer.from(compressedSlice);
+  } else if (entry.compressionMethod === 8) {
+    try {
+      output = await inflateRawAsync(compressedSlice, {
+        maxOutputLength: Math.max(1, remainingBudget),
+      });
+    } catch {
+      throw new ValidationDomainError(
+        `XLSX archive failed bounded decompression (possible ZIP bomb).`,
+        "ZIP_BOMB_DETECTED",
+      );
+    }
+  } else {
+    throw new ValidationDomainError(
+      `Unsupported ZIP compression method (${entry.compressionMethod}).`,
+      "UNSUPPORTED_ZIP_COMPRESSION",
+    );
+  }
+
+  if (
+    output.length > 32 * 1024 &&
+    output.length / Math.max(1, compressedSlice.length) > MAX_ZIP_COMPRESSION_RATIO
+  ) {
+    throw new ValidationDomainError(
+      `XLSX compression ratio exceeds ${MAX_ZIP_COMPRESSION_RATIO}:1 limit.`,
+      "ZIP_BOMB_DETECTED",
+    );
+  }
+
+  return output;
+}
+
 function colLettersToIndex(letters: string): number {
   let index = 0;
   for (let i = 0; i < letters.length; i += 1) {
@@ -676,6 +742,149 @@ export function parseSpreadsheetBuffer(input: {
     const sharedStrings = sharedStringsXml ? parseSharedStrings(sharedStringsXml) : [];
     const worksheetPath = resolveFirstWorksheetPath(entries, readEntryText);
     const worksheetXml = readEntryText(worksheetPath);
+    if (!worksheetXml) {
+      throw new ValidationDomainError(
+        "Worksheet XML could not be extracted.",
+        "WORKSHEET_NOT_FOUND",
+      );
+    }
+    rawMatrix = parseWorksheetXml(worksheetXml, sharedStrings);
+  } else {
+    if (isZipHeader) {
+      throw new ValidationDomainError(
+        "Binary archive content cannot be uploaded as .csv.",
+        "INVALID_CSV_FILE",
+      );
+    }
+    format = "csv";
+    rawMatrix = parseCsvText(input.buffer);
+  }
+
+  if (rawMatrix.length < 2) {
+    throw new ValidationDomainError(
+      "Spreadsheet must contain a header row and at least one data row.",
+      "EMPTY_IMPORT_FILE",
+    );
+  }
+
+  const dataRowCount = rawMatrix.length - 1;
+  if (dataRowCount > MAX_IMPORT_ROWS) {
+    throw new ValidationDomainError(
+      `Import row count (${dataRowCount}) exceeds the maximum limit of ${MAX_IMPORT_ROWS} rows per batch.`,
+      "IMPORT_ROW_LIMIT_EXCEEDED",
+    );
+  }
+
+  const headerRow = rawMatrix[0] ?? [];
+  const headers = headerRow.map((h) => h.trim().toLowerCase());
+  const seenHeaders = new Set<string>();
+  for (const h of headers) {
+    if (!h) {
+      throw new ValidationDomainError("Header columns cannot be blank.", "INVALID_IMPORT_HEADERS");
+    }
+    if (seenHeaders.has(h)) {
+      throw new ValidationDomainError(
+        `Duplicate column header "${h}" found.`,
+        "DUPLICATE_IMPORT_HEADER",
+      );
+    }
+    seenHeaders.add(h);
+  }
+
+  const rows = rawMatrix.slice(1).map((rowValues, idx) => {
+    const cells: Record<string, string> = {};
+    for (let col = 0; col < headers.length; col += 1) {
+      const header = headers[col];
+      if (!header) {
+        continue;
+      }
+      const rawCell = rowValues[col] ?? "";
+      cells[header] = rawCell.trim();
+    }
+    return {
+      rowNumber: idx + 2,
+      cells,
+    };
+  });
+
+  return { format, headers, rows };
+}
+
+export async function parseSpreadsheetBufferAsync(input: {
+  readonly filename: string;
+  readonly mimeType?: string;
+  readonly buffer: Buffer;
+}): Promise<ParsedSpreadsheet> {
+  if (input.buffer.length === 0 || input.buffer.length > MAX_IMPORT_FILE_BYTES) {
+    throw new ValidationDomainError(
+      `Import file size must be between 1 byte and ${MAX_IMPORT_FILE_BYTES} bytes.`,
+      "INVALID_IMPORT_FILE_SIZE",
+    );
+  }
+
+  const extension = extname(input.filename.trim()).toLowerCase();
+  if (DISALLOWED_EXCEL_EXTENSIONS.has(extension)) {
+    throw new ValidationDomainError(
+      `Macro-enabled spreadsheet "${extension}" is not permitted. Use .xlsx or .csv.`,
+      "DISALLOWED_FILE_TYPE",
+    );
+  }
+
+  if (extension !== ".xlsx" && extension !== ".csv") {
+    throw new ValidationDomainError(
+      "Only .xlsx and UTF-8 .csv spreadsheets are supported.",
+      "DISALLOWED_FILE_TYPE",
+    );
+  }
+
+  const isZipHeader =
+    input.buffer.length >= 4 &&
+    input.buffer[0] === 0x50 &&
+    input.buffer[1] === 0x4b &&
+    input.buffer[2] === 0x03 &&
+    input.buffer[3] === 0x04;
+
+  let format: "xlsx" | "csv";
+  let rawMatrix: string[][];
+
+  if (extension === ".xlsx") {
+    if (input.mimeType === "text/csv" || input.mimeType === "application/csv") {
+      throw new ValidationDomainError(
+        "File extension .xlsx does not match CSV MIME type.",
+        "DISALLOWED_FILE_TYPE",
+      );
+    }
+    if (!isZipHeader) {
+      throw new ValidationDomainError(
+        "File content is not a valid .xlsx archive.",
+        "INVALID_XLSX_ARCHIVE",
+      );
+    }
+    format = "xlsx";
+    const entries = parseZipCentralDirectory(input.buffer);
+    let remainingBudget = MAX_ZIP_INFLATED_BYTES;
+    const entryMap = new Map(entries.map((e) => [e.fileName, e]));
+
+    const readEntryTextAsync = async (entryName: string): Promise<string | null> => {
+      const entry = entryMap.get(entryName);
+      if (!entry) {
+        return null;
+      }
+      const inflated = await inflateZipEntryAsync(input.buffer, entry, remainingBudget);
+      remainingBudget -= inflated.length;
+      return inflated.toString("utf8");
+    };
+
+    const sharedStringsXml = await readEntryTextAsync("xl/sharedStrings.xml");
+    const sharedStrings = sharedStringsXml ? parseSharedStrings(sharedStringsXml) : [];
+    const workbookXml = await readEntryTextAsync("xl/workbook.xml");
+    const relsXml = await readEntryTextAsync("xl/_rels/workbook.xml.rels");
+    const worksheetPath = resolveFirstWorksheetPath(entries, (name) => {
+      if (name === "xl/workbook.xml") return workbookXml;
+      if (name === "xl/_rels/workbook.xml.rels") return relsXml;
+      return null;
+    });
+    const worksheetXml = await readEntryTextAsync(worksheetPath);
     if (!worksheetXml) {
       throw new ValidationDomainError(
         "Worksheet XML could not be extracted.",

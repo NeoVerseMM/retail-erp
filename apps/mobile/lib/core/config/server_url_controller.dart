@@ -258,10 +258,16 @@ class ServerUrlController extends Notifier<ServerUrlState> {
     );
   }
 
-  Future<ServerConnectionTestResult> testConnection([String? candidateUrl]) async {
+  Future<ServerConnectionTestResult> testConnection([
+    String? candidateUrl,
+    bool isReleaseMode = kReleaseMode,
+  ]) async {
     final logger = ref.read(appLoggerProvider);
     final dioFactory = ref.read(healthDioFactoryProvider);
-    final target = candidateUrl == null ? state.activeUrl : normalizeDevServerUrl(candidateUrl);
+    final effective = isReleaseMode ? state.activeUrl : (candidateUrl ?? state.activeUrl);
+    final target = (isReleaseMode || candidateUrl == null)
+        ? effective
+        : normalizeDevServerUrl(effective);
 
     if (target == null) {
       const invalidResult = ServerConnectionTestResult(
@@ -277,12 +283,14 @@ class ServerUrlController extends Notifier<ServerUrlState> {
     state = state.copyWith(isTesting: true);
     final stopwatch = Stopwatch()..start();
     final endpointUrl = '$target/api/v1/health';
-    logger.debug(
-      tag: 'HEALTH',
-      message: 'Testing server health endpoint',
-      method: 'GET',
-      url: endpointUrl,
-    );
+    if (!isReleaseMode) {
+      logger.debug(
+        tag: 'HEALTH',
+        message: 'Testing server health endpoint',
+        method: 'GET',
+        url: endpointUrl,
+      );
+    }
 
     final dio = dioFactory(target);
     try {
@@ -305,7 +313,7 @@ class ServerUrlController extends Notifier<ServerUrlState> {
           tag: 'HEALTH',
           message: detail,
           method: 'GET',
-          url: endpointUrl,
+          url: isReleaseMode ? null : endpointUrl,
           statusCode: status,
           durationMs: stopwatch.elapsedMilliseconds,
           requestId: response.headers.value('x-request-id'),
@@ -315,7 +323,7 @@ class ServerUrlController extends Notifier<ServerUrlState> {
           tag: 'HEALTH',
           message: detail,
           method: 'GET',
-          url: endpointUrl,
+          url: isReleaseMode ? null : endpointUrl,
           statusCode: status,
           durationMs: stopwatch.elapsedMilliseconds,
           requestId: response.headers.value('x-request-id'),
@@ -328,19 +336,24 @@ class ServerUrlController extends Notifier<ServerUrlState> {
     } on DioException catch (err) {
       stopwatch.stop();
       final failure = mapDioException(err);
+      final envelopeParts = <String>[
+        if (err.response?.statusCode != null) 'statusCode=${err.response!.statusCode}',
+        if (failure.errorCode != null) 'code=${failure.errorCode}',
+        if (failure.requestId != null) 'requestId=${failure.requestId}',
+      ];
       final rawDetail = <String>[
-        if (err.error != null) err.error.toString(),
+        if (err.error != null && err.error is! AppFailure) err.error.toString(),
         if (err.message != null && err.message!.trim().isNotEmpty) err.message!.trim(),
-        if (err.response?.data != null) err.response!.data.toString(),
+        if (envelopeParts.isNotEmpty) envelopeParts.join(', '),
       ].join(' | ');
       logger.error(
         tag: 'HEALTH',
         message: failure.message,
         method: 'GET',
-        url: endpointUrl,
+        url: isReleaseMode ? null : endpointUrl,
         statusCode: err.response?.statusCode,
         durationMs: stopwatch.elapsedMilliseconds,
-        requestId: err.response?.headers.value('x-request-id'),
+        requestId: err.response?.headers.value('x-request-id') ?? failure.requestId,
         errorType: err.type.name,
         errorDetail: rawDetail.isEmpty ? failure.message : rawDetail,
       );
@@ -361,7 +374,7 @@ class ServerUrlController extends Notifier<ServerUrlState> {
         tag: 'HEALTH',
         message: 'Unexpected error testing server connection',
         method: 'GET',
-        url: endpointUrl,
+        url: isReleaseMode ? null : endpointUrl,
         durationMs: stopwatch.elapsedMilliseconds,
         errorType: err.runtimeType.toString(),
         errorDetail: err.toString(),

@@ -4,11 +4,13 @@ import type { components } from "@retail-erp/api-client";
 import { toDecimal } from "@retail-erp/shared-utils";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Printer } from "lucide-react";
-import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
 import {
   MetricStrip,
   PageHeader,
   QuantityDisplay,
+  QueryErrorState,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
@@ -26,20 +28,44 @@ import { Label } from "@/components/ui/label";
 import { SearchInput } from "@/components/ui/search-input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
-import { type CsvCellValue, downloadCsv } from "@/features/reports/report-export";
 import {
-  CashFlowTab,
-  ProfitLossTab,
-  PurchasesReportTab,
-  StockMovementsTab,
-} from "@/features/reports/report-tabs";
+  type CsvCellValue,
+  downloadCsv,
+  fetchAllInventoryValuationItems,
+  mapInventoryValuationCsvRows,
+} from "@/features/reports/report-export";
 import { useI18n } from "@/i18n/i18n-provider";
-import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import {
+  apiClient,
+  extractApiErrorMessage,
+  formatLocalizedApiError,
+  toApiClientError,
+} from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
 import { formatDisplayDate } from "@/lib/date-format";
 import { formatQuantityDisplay } from "@/lib/money";
+import { queryKeys } from "@/lib/query-keys";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
+import { useToast } from "@/providers/toast-provider";
+
+const ProfitLossTab = dynamic(
+  () => import("@/features/reports/report-tabs").then((mod) => mod.ProfitLossTab),
+  { ssr: false },
+);
+const PurchasesReportTab = dynamic(
+  () => import("@/features/reports/report-tabs").then((mod) => mod.PurchasesReportTab),
+  { ssr: false },
+);
+const CashFlowTab = dynamic(
+  () => import("@/features/reports/report-tabs").then((mod) => mod.CashFlowTab),
+  { ssr: false },
+);
+const StockMovementsTab = dynamic(
+  () => import("@/features/reports/report-tabs").then((mod) => mod.StockMovementsTab),
+  { ssr: false },
+);
 
 type AgingBucketsDto = components["schemas"]["AgingBucketsDto"];
 type ReportTabId =
@@ -188,12 +214,24 @@ function AgingSummaryCards({
 }
 
 export default function AdminReportsPage() {
-  const { hasPermission } = useAuth();
+  const { session, hasPermission } = useAuth();
   const { locale, t, localizeStatus } = useI18n();
+  const { pushToast } = useToast();
   const canReadReports = hasPermission("reports.read");
   const canReadBranches = hasPermission("branches.read");
   const canReadProducts = hasPermission("products.read");
   const quantityScale = useTenantQuantityScale();
+
+  const [isExportingCsv, setIsExportingCsv] = useState(false);
+  const isExportingRef = useRef(false);
+  const exportAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      exportAbortRef.current?.abort();
+      exportAbortRef.current = null;
+    };
+  }, []);
 
   const reportTabs: ReadonlyArray<{ readonly id: ReportTabId; readonly label: string }> = [
     { id: "sales", label: t("reports.tabSales") },
@@ -211,22 +249,6 @@ export default function AdminReportsPage() {
   const defaultRange = defaultMonthRange();
 
   const [activeTab, setActiveTab] = useState<ReportTabId>("sales");
-
-  useEffect(() => {
-    const tabParam = new URLSearchParams(window.location.search).get("tab");
-    if (!tabParam || !VALID_REPORT_TABS.has(tabParam as ReportTabId)) {
-      return;
-    }
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (!cancelled) {
-        setActiveTab(tabParam as ReportTabId);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // Shared filters
   const [rangePreset, setRangePreset] = useState<ReportRangePreset | "CUSTOM">("MTD");
@@ -246,14 +268,59 @@ export default function AdminReportsPage() {
   const [invCategoryId, setInvCategoryId] = useState("");
   const [invLowStockOnly, setInvLowStockOnly] = useState(false);
   const [invSearch, setInvSearch] = useState("");
+  const debouncedInvSearch = useDebouncedValue(invSearch, 250);
   const [invPage, setInvPage] = useState(1);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get("tab");
+    const searchParam = params.get("search") ?? "";
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) {
+        return;
+      }
+      if (tabParam && VALID_REPORT_TABS.has(tabParam as ReportTabId)) {
+        setActiveTab(tabParam as ReportTabId);
+      }
+      if (searchParam) {
+        setInvSearch(searchParam);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const syncedReportUrlRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const params = new URLSearchParams();
+    if (activeTab !== "sales") {
+      params.set("tab", activeTab);
+    }
+    if (debouncedInvSearch.trim()) {
+      params.set("search", debouncedInvSearch.trim());
+    }
+    const qs = params.toString();
+    const nextUrl = qs ? `/admin/reports?${qs}` : "/admin/reports";
+    if (syncedReportUrlRef.current === null) {
+      syncedReportUrlRef.current = `${window.location.pathname}${window.location.search}`;
+    }
+    if (syncedReportUrlRef.current !== nextUrl) {
+      syncedReportUrlRef.current = nextUrl;
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, [activeTab, debouncedInvSearch]);
 
   // AR aging & Expenses specific filters
   const [includeHistoricalAr, setIncludeHistoricalAr] = useState(true);
   const [expCategoryId, setExpCategoryId] = useState("");
 
   const branchesQuery = useQuery({
-    queryKey: ["reports-branches"],
+    queryKey: queryKeys.branches.options(session?.tenant?.id),
     enabled: canReadReports && canReadBranches,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/branches", {
@@ -299,7 +366,7 @@ export default function AdminReportsPage() {
     queryKey: ["report-sales-summary", { branchId, fromDate, toDate }],
     enabled: canReadReports && activeTab === "sales",
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/reports/sales-summary", {
+      const { data, error, response } = await apiClient.GET("/api/v1/reports/sales-summary", {
         params: {
           query: {
             branchId: branchId || undefined,
@@ -309,7 +376,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("reports.loadSalesError")));
+        throw toApiClientError(error, t("reports.loadSalesError"), response.status);
       }
       return data;
     },
@@ -318,11 +385,11 @@ export default function AdminReportsPage() {
   const inventoryQuery = useQuery({
     queryKey: [
       "report-inventory-valuation",
-      { branchId, invCategoryId, invLowStockOnly, invSearch, invPage },
+      { branchId, invCategoryId, invLowStockOnly, invSearch: debouncedInvSearch, invPage },
     ],
     enabled: canReadReports && activeTab === "inventory",
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/reports/inventory-valuation", {
+      const { data, error, response } = await apiClient.GET("/api/v1/reports/inventory-valuation", {
         params: {
           query: {
             page: invPage,
@@ -331,12 +398,12 @@ export default function AdminReportsPage() {
             branchId: branchId || undefined,
             categoryId: invCategoryId || undefined,
             lowStockOnly: invLowStockOnly,
-            search: invSearch.trim() || undefined,
+            search: debouncedInvSearch.trim() || undefined,
           },
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("reports.loadInventoryError")));
+        throw toApiClientError(error, t("reports.loadInventoryError"), response.status);
       }
       return data;
     },
@@ -346,7 +413,7 @@ export default function AdminReportsPage() {
     queryKey: ["report-ar-aging", { branchId, asOfDate, includeHistoricalAr }],
     enabled: canReadReports && activeTab === "ar",
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/reports/ar-aging", {
+      const { data, error, response } = await apiClient.GET("/api/v1/reports/ar-aging", {
         params: {
           query: {
             branchId: branchId || undefined,
@@ -356,7 +423,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("reports.loadArError")));
+        throw toApiClientError(error, t("reports.loadArError"), response.status);
       }
       return data;
     },
@@ -366,7 +433,7 @@ export default function AdminReportsPage() {
     queryKey: ["report-ap-aging", { branchId, asOfDate }],
     enabled: canReadReports && activeTab === "ap",
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/reports/ap-aging", {
+      const { data, error, response } = await apiClient.GET("/api/v1/reports/ap-aging", {
         params: {
           query: {
             branchId: branchId || undefined,
@@ -375,7 +442,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("reports.loadApError")));
+        throw toApiClientError(error, t("reports.loadApError"), response.status);
       }
       return data;
     },
@@ -385,7 +452,7 @@ export default function AdminReportsPage() {
     queryKey: ["report-expenses", { branchId, expCategoryId, fromDate, toDate }],
     enabled: canReadReports && activeTab === "expenses",
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/reports/expenses", {
+      const { data, error, response } = await apiClient.GET("/api/v1/reports/expenses", {
         params: {
           query: {
             branchId: branchId || undefined,
@@ -396,7 +463,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("reports.loadExpensesError")));
+        throw toApiClientError(error, t("reports.loadExpensesError"), response.status);
       }
       return data;
     },
@@ -406,7 +473,7 @@ export default function AdminReportsPage() {
     queryKey: ["report-loyalty", { fromDate, toDate }],
     enabled: canReadReports && activeTab === "loyalty",
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/reports/loyalty", {
+      const { data, error, response } = await apiClient.GET("/api/v1/reports/loyalty", {
         params: {
           query: {
             fromDate: fromDate || undefined,
@@ -415,7 +482,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("reports.loadLoyaltyError")));
+        throw toApiClientError(error, t("reports.loadLoyaltyError"), response.status);
       }
       return data;
     },
@@ -425,7 +492,7 @@ export default function AdminReportsPage() {
     queryKey: ["report-profit-loss", { branchId, fromDate, toDate }],
     enabled: canReadReports && activeTab === "pnl",
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/reports/profit-loss", {
+      const { data, error, response } = await apiClient.GET("/api/v1/reports/profit-loss", {
         params: {
           query: {
             branchId: branchId || undefined,
@@ -435,7 +502,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("reports.loadPnlError")));
+        throw toApiClientError(error, t("reports.loadPnlError"), response.status);
       }
       return data;
     },
@@ -445,7 +512,7 @@ export default function AdminReportsPage() {
     queryKey: ["report-purchases-summary", { branchId, fromDate, toDate }],
     enabled: canReadReports && activeTab === "purchases",
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/reports/purchases-summary", {
+      const { data, error, response } = await apiClient.GET("/api/v1/reports/purchases-summary", {
         params: {
           query: {
             branchId: branchId || undefined,
@@ -455,7 +522,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("reports.loadPurchasesError")));
+        throw toApiClientError(error, t("reports.loadPurchasesError"), response.status);
       }
       return data;
     },
@@ -465,7 +532,7 @@ export default function AdminReportsPage() {
     queryKey: ["report-cash-flow", { branchId, fromDate, toDate }],
     enabled: canReadReports && activeTab === "cashflow",
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/reports/cash-flow", {
+      const { data, error, response } = await apiClient.GET("/api/v1/reports/cash-flow", {
         params: {
           query: {
             branchId: branchId || undefined,
@@ -475,7 +542,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("reports.loadCashFlowError")));
+        throw toApiClientError(error, t("reports.loadCashFlowError"), response.status);
       }
       return data;
     },
@@ -485,7 +552,7 @@ export default function AdminReportsPage() {
     queryKey: ["report-stock-movements", { branchId, invCategoryId, fromDate, toDate }],
     enabled: canReadReports && activeTab === "movements",
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/reports/stock-movements", {
+      const { data, error, response } = await apiClient.GET("/api/v1/reports/stock-movements", {
         params: {
           query: {
             branchId: branchId || undefined,
@@ -496,7 +563,7 @@ export default function AdminReportsPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("reports.loadMovementsError")));
+        throw toApiClientError(error, t("reports.loadMovementsError"), response.status);
       }
       return data;
     },
@@ -694,18 +761,7 @@ export default function AdminReportsPage() {
                 t("table.stockValue"),
                 t("table.reorder"),
               ],
-              rows: inventoryQuery.data.data.map((row) => [
-                row.branchCode,
-                row.sku,
-                row.productName,
-                row.categoryName ?? "",
-                row.quantityOnHand,
-                row.availableQuantity,
-                row.baseUnitCode,
-                row.averageCost,
-                row.stockValue,
-                row.reorderLevel,
-              ]),
+              rows: mapInventoryValuationCsvRows(inventoryQuery.data.data),
             }
           : null;
       case "movements":
@@ -860,6 +916,106 @@ export default function AdminReportsPage() {
     ? findMaxDecimal(salesQuery.data.topProducts.map((tp) => tp.netSalesAmount))
     : toDecimal("0");
 
+  async function handleExportCsv(): Promise<void> {
+    if (isExportingRef.current || isExportingCsv || !activeCsvPayload) {
+      return;
+    }
+
+    if (activeTab !== "inventory") {
+      downloadCsv(activeCsvPayload.filename, activeCsvPayload.headers, activeCsvPayload.rows);
+      pushToast({
+        title: t("reports.exportCsvSuccessToast", { count: activeCsvPayload.rows.length }),
+        variant: "success",
+      });
+      return;
+    }
+
+    isExportingRef.current = true;
+    setIsExportingCsv(true);
+    exportAbortRef.current?.abort();
+    const controller = new AbortController();
+    exportAbortRef.current = controller;
+
+    const exportFilename = activeCsvPayload.filename;
+    const exportHeaders = activeCsvPayload.headers;
+
+    try {
+      const result = await fetchAllInventoryValuationItems({
+        filters: {
+          branchId: branchId || undefined,
+          categoryId: invCategoryId || undefined,
+          lowStockOnly: invLowStockOnly,
+          search: invSearch.trim() || undefined,
+          sortOrder: "asc",
+        },
+        initialPageData: inventoryQuery.data,
+        signal: controller.signal,
+        fetchPage: async (req) => {
+          const { data, error, response } = await apiClient.GET(
+            "/api/v1/reports/inventory-valuation",
+            {
+              params: {
+                query: {
+                  page: req.page,
+                  limit: req.limit,
+                  sortOrder: req.sortOrder,
+                  branchId: req.branchId,
+                  categoryId: req.categoryId,
+                  lowStockOnly: req.lowStockOnly,
+                  search: req.search,
+                },
+              },
+              signal: req.signal,
+            },
+          );
+          if (error || !data) {
+            throw toApiClientError(error, t("reports.loadInventoryError"), response.status);
+          }
+          return data;
+        },
+      });
+
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      const rows = mapInventoryValuationCsvRows(result.items);
+      downloadCsv(exportFilename, exportHeaders, rows);
+
+      if (result.truncated) {
+        pushToast({
+          title: t("reports.exportCsvTruncatedToast", {
+            count: result.items.length,
+            total: result.totalItems,
+          }),
+          variant: "warning",
+        });
+      } else {
+        pushToast({
+          title: t("reports.exportCsvSuccessToast", { count: result.items.length }),
+          variant: "success",
+        });
+      }
+    } catch (err) {
+      if (controller.signal.aborted) {
+        return;
+      }
+      pushToast({
+        title: t("reports.exportCsvErrorTitle"),
+        description: formatLocalizedApiError(err, t, t("reports.loadInventoryError")),
+        variant: "error",
+      });
+    } finally {
+      if (exportAbortRef.current === controller) {
+        exportAbortRef.current = null;
+      }
+      isExportingRef.current = false;
+      if (!controller.signal.aborted) {
+        setIsExportingCsv(false);
+      }
+    }
+  }
+
   return (
     <div className="space-y-2.5">
       <PageHeader
@@ -872,19 +1028,12 @@ export default function AdminReportsPage() {
               type="button"
               variant="outline"
               size="sm"
-              disabled={!activeCsvPayload}
-              onClick={() => {
-                if (activeCsvPayload) {
-                  downloadCsv(
-                    activeCsvPayload.filename,
-                    activeCsvPayload.headers,
-                    activeCsvPayload.rows,
-                  );
-                }
-              }}
+              loading={isExportingCsv}
+              disabled={!activeCsvPayload || isExportingCsv}
+              onClick={() => void handleExportCsv()}
             >
-              <Download className="me-1.5 size-3.5" aria-hidden="true" />
-              {t("actions.exportCsv")}
+              {!isExportingCsv ? <Download className="me-1.5 size-3.5" aria-hidden="true" /> : null}
+              {isExportingCsv ? t("actions.exportingCsv") : t("actions.exportCsv")}
             </Button>
             <Button type="button" variant="outline" size="sm" onClick={() => window.print()}>
               <Printer className="me-1.5 size-3.5" aria-hidden="true" />
@@ -1130,10 +1279,14 @@ export default function AdminReportsPage() {
         className="space-y-4"
       >
         {salesQuery.isError ? (
-          <Alert variant="destructive">
-            <AlertTitle>{t("reports.salesErrorTitle")}</AlertTitle>
-            <AlertDescription>{salesQuery.error.message}</AlertDescription>
-          </Alert>
+          <QueryErrorState
+            error={salesQuery.error}
+            title={t("reports.salesErrorTitle")}
+            fallbackMessage={t("reports.loadSalesError")}
+            isRetrying={salesQuery.isFetching}
+            onRetry={() => salesQuery.refetch()}
+            testId="report-sales-error"
+          />
         ) : null}
 
         {salesQuery.data ? (
@@ -1437,10 +1590,14 @@ export default function AdminReportsPage() {
         className="space-y-4"
       >
         {inventoryQuery.isError ? (
-          <Alert variant="destructive">
-            <AlertTitle>{t("reports.inventoryErrorTitle")}</AlertTitle>
-            <AlertDescription>{inventoryQuery.error.message}</AlertDescription>
-          </Alert>
+          <QueryErrorState
+            error={inventoryQuery.error}
+            title={t("reports.inventoryErrorTitle")}
+            fallbackMessage={t("reports.loadInventoryError")}
+            isRetrying={inventoryQuery.isFetching}
+            onRetry={() => inventoryQuery.refetch()}
+            testId="report-inventory-error"
+          />
         ) : null}
 
         {inventoryQuery.data ? (
@@ -1621,10 +1778,14 @@ export default function AdminReportsPage() {
         className="space-y-4"
       >
         {arQuery.isError ? (
-          <Alert variant="destructive">
-            <AlertTitle>{t("reports.arErrorTitle")}</AlertTitle>
-            <AlertDescription>{arQuery.error.message}</AlertDescription>
-          </Alert>
+          <QueryErrorState
+            error={arQuery.error}
+            title={t("reports.arErrorTitle")}
+            fallbackMessage={t("reports.loadArError")}
+            isRetrying={arQuery.isFetching}
+            onRetry={() => arQuery.refetch()}
+            testId="report-ar-error"
+          />
         ) : null}
 
         {arQuery.data ? (
@@ -1740,10 +1901,14 @@ export default function AdminReportsPage() {
         className="space-y-4"
       >
         {apQuery.isError ? (
-          <Alert variant="destructive">
-            <AlertTitle>{t("reports.apErrorTitle")}</AlertTitle>
-            <AlertDescription>{apQuery.error.message}</AlertDescription>
-          </Alert>
+          <QueryErrorState
+            error={apQuery.error}
+            title={t("reports.apErrorTitle")}
+            fallbackMessage={t("reports.loadApError")}
+            isRetrying={apQuery.isFetching}
+            onRetry={() => apQuery.refetch()}
+            testId="report-ap-error"
+          />
         ) : null}
 
         {apQuery.data ? (
@@ -1863,10 +2028,14 @@ export default function AdminReportsPage() {
         className="space-y-4"
       >
         {expensesQuery.isError ? (
-          <Alert variant="destructive">
-            <AlertTitle>{t("reports.expensesErrorTitle")}</AlertTitle>
-            <AlertDescription>{expensesQuery.error.message}</AlertDescription>
-          </Alert>
+          <QueryErrorState
+            error={expensesQuery.error}
+            title={t("reports.expensesErrorTitle")}
+            fallbackMessage={t("reports.loadExpensesError")}
+            isRetrying={expensesQuery.isFetching}
+            onRetry={() => expensesQuery.refetch()}
+            testId="report-expenses-error"
+          />
         ) : null}
 
         {expensesQuery.data ? (
@@ -2090,10 +2259,14 @@ export default function AdminReportsPage() {
         className="space-y-4"
       >
         {loyaltyQuery.isError ? (
-          <Alert variant="destructive">
-            <AlertTitle>{t("reports.loyaltyErrorTitle")}</AlertTitle>
-            <AlertDescription>{loyaltyQuery.error.message}</AlertDescription>
-          </Alert>
+          <QueryErrorState
+            error={loyaltyQuery.error}
+            title={t("reports.loyaltyErrorTitle")}
+            fallbackMessage={t("reports.loadLoyaltyError")}
+            isRetrying={loyaltyQuery.isFetching}
+            onRetry={() => loyaltyQuery.refetch()}
+            testId="report-loyalty-error"
+          />
         ) : null}
 
         {loyaltyQuery.data ? (
@@ -2212,6 +2385,8 @@ export default function AdminReportsPage() {
         <ProfitLossTab
           data={profitLossQuery.data}
           isLoading={profitLossQuery.isLoading}
+          isRetrying={profitLossQuery.isFetching}
+          onRetry={() => profitLossQuery.refetch()}
           error={profitLossQuery.error}
           t={t}
           loadingLabel={t("actions.loading")}
@@ -2228,6 +2403,8 @@ export default function AdminReportsPage() {
         <PurchasesReportTab
           data={purchasesQuery.data}
           isLoading={purchasesQuery.isLoading}
+          isRetrying={purchasesQuery.isFetching}
+          onRetry={() => purchasesQuery.refetch()}
           error={purchasesQuery.error}
           locale={locale}
           quantityScale={quantityScale}
@@ -2247,6 +2424,8 @@ export default function AdminReportsPage() {
         <CashFlowTab
           data={cashFlowQuery.data}
           isLoading={cashFlowQuery.isLoading}
+          isRetrying={cashFlowQuery.isFetching}
+          onRetry={() => cashFlowQuery.refetch()}
           error={cashFlowQuery.error}
           locale={locale}
           localizeStatus={localizeStatus}
@@ -2265,6 +2444,8 @@ export default function AdminReportsPage() {
         <StockMovementsTab
           data={stockMovementsQuery.data}
           isLoading={stockMovementsQuery.isLoading}
+          isRetrying={stockMovementsQuery.isFetching}
+          onRetry={() => stockMovementsQuery.refetch()}
           error={stockMovementsQuery.error}
           locale={locale}
           quantityScale={quantityScale}

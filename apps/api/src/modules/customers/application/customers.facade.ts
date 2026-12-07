@@ -43,6 +43,86 @@ export class CustomersFacade {
     return null;
   }
 
+  async findActiveCustomersByCodesAndPhonesInCurrentTx(
+    tenantId: string,
+    identifiers: { readonly codes: readonly string[]; readonly phones: readonly string[] },
+  ): Promise<{
+    resolve(identifier: {
+      readonly code?: string;
+      readonly phone?: string;
+    }): { readonly id: string; readonly code: string; readonly isWalkIn: boolean } | null;
+  }> {
+    const uniqueCodes = [...new Set(identifiers.codes.map((c) => c.trim()).filter(Boolean))];
+    const uniquePhones = [
+      ...new Set(identifiers.phones.map((p) => normalizePhone(p)).filter(Boolean)),
+    ];
+
+    if (this.customerRepo.findActiveSummariesByCodesAndPhones) {
+      const { byCode, byPhone } = await this.customerRepo.findActiveSummariesByCodesAndPhones(
+        tenantId,
+        uniqueCodes,
+        uniquePhones,
+      );
+      return {
+        resolve: (identifier) => {
+          const trimmedCode = identifier.code?.trim();
+          if (trimmedCode) {
+            const matchedByCode = byCode.get(trimmedCode);
+            if (matchedByCode) {
+              return matchedByCode;
+            }
+          }
+          if (identifier.phone) {
+            const normalized = normalizePhone(identifier.phone);
+            if (normalized) {
+              const matchedByPhone = byPhone.get(normalized);
+              if (matchedByPhone) {
+                return matchedByPhone;
+              }
+            }
+          }
+          return null;
+        },
+      };
+    }
+
+    const byCode = new Map<
+      string,
+      { readonly id: string; readonly code: string; readonly isWalkIn: boolean }
+    >();
+    const byPhone = new Map<
+      string,
+      { readonly id: string; readonly code: string; readonly isWalkIn: boolean }
+    >();
+    for (const code of uniqueCodes) {
+      const found = await this.customerRepo.findSummaryByCode(tenantId, code);
+      if (found && found.isActive && found.archivedAt === null) {
+        byCode.set(code, { id: found.id, code: found.code, isWalkIn: found.isWalkIn });
+      }
+    }
+    for (const phone of uniquePhones) {
+      const found = await this.customerRepo.findSummaryByPhone(tenantId, phone);
+      if (found && found.isActive && found.archivedAt === null) {
+        byPhone.set(phone, { id: found.id, code: found.code, isWalkIn: found.isWalkIn });
+      }
+    }
+    return {
+      resolve: (identifier) => {
+        const trimmedCode = identifier.code?.trim();
+        if (trimmedCode && byCode.has(trimmedCode)) {
+          return byCode.get(trimmedCode)!;
+        }
+        if (identifier.phone) {
+          const normalized = normalizePhone(identifier.phone);
+          if (normalized && byPhone.has(normalized)) {
+            return byPhone.get(normalized)!;
+          }
+        }
+        return null;
+      },
+    };
+  }
+
   async upsertImportedCustomerInCurrentTx(
     principal: StaffTenantContext,
     input: {

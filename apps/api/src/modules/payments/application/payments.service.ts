@@ -242,11 +242,13 @@ export class PaymentsService {
   ): Promise<SerializedPaymentRecord> {
     const source: PaymentSourceValue = input.source ?? "COLLECTION";
     const paidAt = input.paidAt ? new Date(input.paidAt) : new Date();
-    await this.cashFacade.assertBusinessDateOpenInCurrentTx(
-      principal.tenantId,
-      input.branchId,
-      paidAt,
-    );
+    if (source !== "CHECKOUT") {
+      await this.cashFacade.assertBusinessDateOpenInCurrentTx(
+        principal.tenantId,
+        input.branchId,
+        paidAt,
+      );
+    }
     const resolvedCashierSessionId =
       input.cashierSessionId !== undefined
         ? input.cashierSessionId

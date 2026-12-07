@@ -19,10 +19,16 @@ test("Milestone 2 Staff Admin ERP workflow: Staff, Catalog, Inventory, and Procu
   await page.waitForURL("**/admin");
 
   // 2. Navigate to Staff Directory (/admin/users)
+  const settingsToggle = page.getByTestId("sidebar-settings-toggle");
+  if ((await settingsToggle.getAttribute("aria-expanded")) !== "true") {
+    await settingsToggle.click();
+  }
   await page.getByRole("link", { name: "Staff & Permissions", exact: true }).click();
   await page.waitForURL("**/admin/users");
   await expect(page.getByRole("heading", { name: "Staff Accounts & Permissions" })).toBeVisible();
-  await expect(page.getByText("owner@pilot-electronics.local").first()).toBeVisible();
+  await expect(
+    page.locator("main").getByText("owner@pilot-electronics.local").first(),
+  ).toBeVisible();
 
   // 3. Navigate to Catalog (/admin/catalog), create a product and configure ROLL conversion
   await page.getByRole("link", { name: "Products & Prices", exact: true }).click();
@@ -114,7 +120,7 @@ test("Milestone 2 Staff Admin ERP workflow: Staff, Catalog, Inventory, and Procu
   await page.waitForURL("**/admin/purchases");
   await expect(page.getByRole("heading", { name: "Suppliers & Purchases" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Suppliers & AP" }).click();
+  await page.getByTestId("purchases-tab-suppliers").click();
   await page.getByTestId("purchases-new-supplier-button").click();
   await page.waitForURL("**/admin/purchases/suppliers/new*");
   const supplierCreatePage = page.getByTestId("supplier-create-page");
@@ -131,7 +137,7 @@ test("Milestone 2 Staff Admin ERP workflow: Staff, Catalog, Inventory, and Procu
     page.getByText(`Created supplier ${supplierCode} — ${supplierName}.`).first(),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Purchase Orders" }).click();
+  await page.getByTestId("purchases-tab-orders").click();
   await page.getByTestId("purchases-new-po-button").click();
   await page.waitForURL("**/admin/purchases/new*");
   const poCreatePage = page.getByTestId("purchase-create-page");

@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
 import {
   compareDecimal,
   formatBaseQuantity,
@@ -14,6 +14,7 @@ import {
   NotFoundDomainError,
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
+import { TenantCalendarService } from "../../../common/infrastructure/database/tenant-calendar.service.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma-business/client.js";
 import type { CustomerPaymentMethodValue } from "../../payments/domain/payment-allocator.js";
@@ -69,7 +70,22 @@ function buildBranchWhere(
 
 @Injectable()
 export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
-  constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
+  constructor(
+    private readonly unitOfWork: PrismaUnitOfWork,
+    @Optional() private readonly tenantCalendar?: TenantCalendarService,
+  ) {}
+
+  private async resolveTenantCurrencyScale(tenantId: string): Promise<number> {
+    if (this.tenantCalendar) {
+      const calendar = await this.tenantCalendar.getTenantCalendar(tenantId);
+      return calendar.currencyScale;
+    }
+    const tenant = await this.unitOfWork.getPlatformClient().tenant.findUnique({
+      where: { id: tenantId },
+      select: { currencyScale: true },
+    });
+    return tenant?.currencyScale ?? 2;
+  }
 
   async list(filter: ListInvoicesFilter): Promise<{
     readonly items: readonly InvoiceSummaryRecord[];
@@ -269,43 +285,42 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       ...new Set([row.createdById, ...row.allocations.map((alloc) => alloc.payment.createdById)]),
     ];
 
-    const [tenant, settings, openArAgg, printAgg, users] = await Promise.all([
-      platform.tenant.findUnique({
-        where: { id: tenantId },
-        select: {
-          name: true,
-          nameSecondary: true,
-          defaultCurrency: true,
-          currencyScale: true,
-        },
-      }),
-      tx.setting.findMany({
-        where: { key: { in: ["receipt.footer_note", "shop.profile", "display.quantity_scale"] } },
-        select: { key: true, value: true },
-      }),
-      tx.invoice.aggregate({
-        where: {
-          customerId: row.customerId,
-          status: { in: ["FINALIZED", "MIGRATED"] },
-        },
-        _sum: { outstandingAmount: true },
-      }),
-      tx.documentPrintLog.aggregate({
-        where: {
-          tenantId,
-          documentType: "INVOICE",
-          documentId: row.id,
-        },
-        _count: { _all: true },
-        _max: { printedAt: true },
-      }),
+    const settings = await tx.setting.findMany({
+      where: { key: { in: ["receipt.footer_note", "shop.profile", "display.quantity_scale"] } },
+      select: { key: true, value: true },
+    });
+    const openArAgg = await tx.invoice.aggregate({
+      where: {
+        customerId: row.customerId,
+        status: { in: ["FINALIZED", "MIGRATED"] },
+      },
+      _sum: { outstandingAmount: true },
+    });
+    const printAgg = await tx.documentPrintLog.aggregate({
+      where: {
+        tenantId,
+        documentType: "INVOICE",
+        documentId: row.id,
+      },
+      _count: { _all: true },
+      _max: { printedAt: true },
+    });
+    const tenant = await platform.tenant.findUnique({
+      where: { id: tenantId },
+      select: {
+        name: true,
+        nameSecondary: true,
+        defaultCurrency: true,
+        currencyScale: true,
+      },
+    });
+    const users =
       staffIds.length > 0
-        ? platform.user.findMany({
+        ? await platform.user.findMany({
             where: { id: { in: staffIds } },
             select: { id: true, fullName: true },
           })
-        : Promise.resolve([]),
-    ]);
+        : [];
 
     if (!tenant) {
       return null;
@@ -444,13 +459,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     readonly items: ReadonlyArray<{ readonly productId: string; readonly unitId?: string }>;
   }): Promise<CartResolutionContext> {
     const tx = this.unitOfWork.getActiveTransaction();
-
-    const platformClient = this.unitOfWork.getPlatformClient();
-    const tenant = await platformClient.tenant.findUnique({
-      where: { id: input.tenantId },
-      select: { currencyScale: true },
-    });
-    const currencyScale = tenant?.currencyScale ?? 2;
+    const currencyScale = await this.resolveTenantCurrencyScale(input.tenantId);
 
     const branch = await tx.branch.findUnique({
       where: { id: input.branchId },
@@ -500,37 +509,42 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       openArAgg._sum.outstandingAmount ?? new Prisma.Decimal(0)
     ).toFixed(2);
 
-    const taxSetting = await tx.setting.findFirst({
-      where: { key: "tax.default_rate_percent" },
-      select: { value: true },
+    const cartSettings = await tx.setting.findMany({
+      where: {
+        key: {
+          in: [
+            "tax.default_rate_percent",
+            "pos.require_manager_pin_for_override",
+            "inventory.allow_negative_stock",
+          ],
+        },
+      },
+      select: { key: true, value: true },
     });
+    const settingByKey = new Map(cartSettings.map((s) => [s.key, s.value]));
+
+    const taxSettingVal = settingByKey.get("tax.default_rate_percent");
     const tenantDefaultTaxRate =
-      typeof taxSetting?.value === "object" &&
-      taxSetting.value !== null &&
-      !Array.isArray(taxSetting.value) &&
-      typeof (taxSetting.value as Record<string, unknown>)["ratePercent"] === "string"
-        ? ((taxSetting.value as Record<string, unknown>)["ratePercent"] as string)
+      typeof taxSettingVal === "object" &&
+      taxSettingVal !== null &&
+      !Array.isArray(taxSettingVal) &&
+      typeof (taxSettingVal as Record<string, unknown>)["ratePercent"] === "string"
+        ? ((taxSettingVal as Record<string, unknown>)["ratePercent"] as string)
         : "0.00";
 
-    const pinSetting = await tx.setting.findFirst({
-      where: { key: "pos.require_manager_pin_for_override" },
-      select: { value: true },
-    });
+    const pinSettingVal = settingByKey.get("pos.require_manager_pin_for_override");
     const requireManagerPinForOverride =
-      typeof pinSetting?.value === "object" &&
-      pinSetting.value !== null &&
-      !Array.isArray(pinSetting.value) &&
-      (pinSetting.value as Record<string, unknown>)["enabled"] === true;
+      typeof pinSettingVal === "object" &&
+      pinSettingVal !== null &&
+      !Array.isArray(pinSettingVal) &&
+      (pinSettingVal as Record<string, unknown>)["enabled"] === true;
 
-    const negSetting = await tx.setting.findFirst({
-      where: { key: "inventory.allow_negative_stock" },
-      select: { value: true },
-    });
+    const negSettingVal = settingByKey.get("inventory.allow_negative_stock");
     const allowNegativeStock =
-      typeof negSetting?.value === "object" &&
-      negSetting.value !== null &&
-      !Array.isArray(negSetting.value) &&
-      (negSetting.value as Record<string, unknown>)["enabled"] === true;
+      typeof negSettingVal === "object" &&
+      negSettingVal !== null &&
+      !Array.isArray(negSettingVal) &&
+      (negSettingVal as Record<string, unknown>)["enabled"] === true;
 
     const productIds = [...new Set(input.items.map((item) => item.productId))];
     const products = await tx.product.findMany({
@@ -694,32 +708,30 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     email: string,
     tenantId: string,
   ): Promise<PlatformApproverCandidate | null> {
-    return this.unitOfWork.runInPlatformTransaction(async () => {
-      const tx = this.unitOfWork.getPlatformClient();
-      const user = await tx.user.findUnique({
-        where: { email },
-        include: {
-          memberships: {
-            where: { tenantId },
-            take: 1,
-          },
+    const client = this.unitOfWork.getPlatformClient();
+    const user = await client.user.findUnique({
+      where: { email },
+      include: {
+        memberships: {
+          where: { tenantId },
+          take: 1,
         },
-      });
-      if (!user) {
-        return null;
-      }
-      const membership = user.memberships[0] ?? null;
-      return {
-        userId: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        passwordHash: user.passwordHash,
-        isUserActive: user.isActive,
-        lockedUntil: user.lockedUntil,
-        membershipId: membership?.id ?? null,
-        membershipStatus: membership?.status ?? null,
-      };
+      },
     });
+    if (!user) {
+      return null;
+    }
+    const membership = user.memberships[0] ?? null;
+    return {
+      userId: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      passwordHash: user.passwordHash,
+      isUserActive: user.isActive,
+      lockedUntil: user.lockedUntil,
+      membershipId: membership?.id ?? null,
+      membershipStatus: membership?.status ?? null,
+    };
   }
 
   async recordApproverFailedLogin(
@@ -969,9 +981,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       },
     });
 
-    for (const item of input.items) {
-      await tx.invoiceItem.create({
-        data: {
+    if (input.items.length > 0) {
+      await tx.invoiceItem.createMany({
+        data: input.items.map((item) => ({
           id: item.id,
           tenantId: input.tenantId,
           invoiceId: input.id,
@@ -987,7 +999,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
           taxRate: item.taxRate,
           taxAmount: item.taxAmount,
           lineTotal: item.lineTotal,
-        },
+        })),
       });
     }
 
@@ -1087,6 +1099,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     readonly taxTotal: string;
     readonly grandTotal: string;
     readonly notes: string | null;
+    readonly skipReload: true;
     readonly items: ReadonlyArray<{
       readonly id: string;
       readonly productId: string;
@@ -1111,7 +1124,79 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       readonly appliedById: string;
       readonly approvedById?: string | null;
     } | null;
-  }): Promise<InvoiceDetailRecord> {
+  }): Promise<InvoiceDetailRecord | null>;
+  async replaceDraftInvoice(input: {
+    readonly tenantId: string;
+    readonly invoiceId: string;
+    readonly customerId: string;
+    readonly dueAt: Date | null;
+    readonly subtotal: string;
+    readonly discountTotal: string;
+    readonly taxTotal: string;
+    readonly grandTotal: string;
+    readonly notes: string | null;
+    readonly skipReload?: false;
+    readonly items: ReadonlyArray<{
+      readonly id: string;
+      readonly productId: string;
+      readonly descriptionSnapshot: string;
+      readonly unitId: string;
+      readonly quantity: string;
+      readonly conversionFactor: string;
+      readonly baseQuantity: string;
+      readonly catalogUnitPrice: string;
+      readonly actualUnitPrice: string;
+      readonly discountAmount: string;
+      readonly taxRate: string;
+      readonly taxAmount: string;
+      readonly lineTotal: string;
+      readonly priceOverrideApprovedById?: string | null;
+    }>;
+    readonly invoiceDiscount: {
+      readonly discountType: "FIXED" | "PERCENTAGE";
+      readonly discountValue: string;
+      readonly computedAmount: string;
+      readonly reason: string | null;
+      readonly appliedById: string;
+      readonly approvedById?: string | null;
+    } | null;
+  }): Promise<InvoiceDetailRecord>;
+  async replaceDraftInvoice(input: {
+    readonly tenantId: string;
+    readonly invoiceId: string;
+    readonly customerId: string;
+    readonly dueAt: Date | null;
+    readonly subtotal: string;
+    readonly discountTotal: string;
+    readonly taxTotal: string;
+    readonly grandTotal: string;
+    readonly notes: string | null;
+    readonly skipReload?: boolean;
+    readonly items: ReadonlyArray<{
+      readonly id: string;
+      readonly productId: string;
+      readonly descriptionSnapshot: string;
+      readonly unitId: string;
+      readonly quantity: string;
+      readonly conversionFactor: string;
+      readonly baseQuantity: string;
+      readonly catalogUnitPrice: string;
+      readonly actualUnitPrice: string;
+      readonly discountAmount: string;
+      readonly taxRate: string;
+      readonly taxAmount: string;
+      readonly lineTotal: string;
+      readonly priceOverrideApprovedById?: string | null;
+    }>;
+    readonly invoiceDiscount: {
+      readonly discountType: "FIXED" | "PERCENTAGE";
+      readonly discountValue: string;
+      readonly computedAmount: string;
+      readonly reason: string | null;
+      readonly appliedById: string;
+      readonly approvedById?: string | null;
+    } | null;
+  }): Promise<InvoiceDetailRecord | null> {
     const tx = this.unitOfWork.getActiveTransaction();
     await tx.invoiceItem.deleteMany({ where: { invoiceId: input.invoiceId } });
     await tx.invoiceDiscount.deleteMany({ where: { invoiceId: input.invoiceId } });
@@ -1130,9 +1215,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       },
     });
 
-    for (const item of input.items) {
-      await tx.invoiceItem.create({
-        data: {
+    if (input.items.length > 0) {
+      await tx.invoiceItem.createMany({
+        data: input.items.map((item) => ({
           id: item.id,
           tenantId: input.tenantId,
           invoiceId: input.invoiceId,
@@ -1149,7 +1234,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
           taxAmount: item.taxAmount,
           lineTotal: item.lineTotal,
           priceOverrideApprovedById: item.priceOverrideApprovedById ?? null,
-        },
+        })),
       });
     }
 
@@ -1167,6 +1252,10 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
           approvedById: input.invoiceDiscount.approvedById ?? null,
         },
       });
+    }
+
+    if (input.skipReload) {
+      return null;
     }
 
     const reloaded = await this.findDetailById(input.invoiceId);
@@ -1194,6 +1283,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     readonly createdById: string;
     readonly overrideApprovedById: string | null;
     readonly cashierSessionId?: string | null;
+    readonly skipReload?: boolean;
     readonly items: ReadonlyArray<{
       readonly id: string;
       readonly productId: string;
@@ -1217,7 +1307,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       readonly appliedById: string;
       readonly approvedById: string | null;
     } | null;
-  }): Promise<InvoiceDetailRecord> {
+  }): Promise<InvoiceDetailRecord | null> {
     const tx = this.unitOfWork.getActiveTransaction();
     // Create as DRAFT first so invoice_items / invoice_discounts triggers permit child inserts, then transition DRAFT -> FINALIZED.
     await tx.invoice.create({
@@ -1246,9 +1336,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       },
     });
 
-    for (const item of input.items) {
-      await tx.invoiceItem.create({
-        data: {
+    if (input.items.length > 0) {
+      await tx.invoiceItem.createMany({
+        data: input.items.map((item) => ({
           id: item.id,
           tenantId: input.tenantId,
           invoiceId: input.id,
@@ -1268,7 +1358,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
             compareDecimal(item.actualUnitPrice, item.catalogUnitPrice) < 0
               ? input.overrideApprovedById
               : null,
-        },
+        })),
       });
     }
 
@@ -1297,6 +1387,10 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       },
     });
 
+    if (input.skipReload) {
+      return null;
+    }
+
     const reloaded = await this.findDetailById(input.id);
     if (!reloaded) {
       throw new Error("Finalized invoice could not be reloaded.");
@@ -1310,7 +1404,8 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     readonly issuedAt: Date;
     readonly finalizedAt: Date;
     readonly cashierSessionId?: string | null;
-  }): Promise<InvoiceDetailRecord> {
+    readonly skipReload?: boolean;
+  }): Promise<InvoiceDetailRecord | null> {
     const tx = this.unitOfWork.getActiveTransaction();
     await tx.invoice.update({
       where: { id: input.invoiceId },
@@ -1325,6 +1420,10 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         version: { increment: 1 },
       },
     });
+
+    if (input.skipReload) {
+      return null;
+    }
 
     const reloaded = await this.findDetailById(input.invoiceId);
     if (!reloaded) {
@@ -1557,10 +1656,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       return null;
     }
 
-    const tenant = await this.unitOfWork.getPlatformClient().tenant.findUnique({
-      where: { id: tenantId },
-      select: { currencyScale: true },
-    });
+    const currencyScale = await this.resolveTenantCurrencyScale(tenantId);
 
     const customer = await tx.customer.findUniqueOrThrow({
       where: { id: header.customer_id },
@@ -1592,7 +1688,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       customerId: header.customer_id,
       customerIsWalkIn: customer.isWalkIn,
       sourceType: header.source_type,
-      currencyScale: tenant?.currencyScale ?? 2,
+      currencyScale,
       status: header.status,
       grandTotal: new Prisma.Decimal(header.grand_total).toFixed(2),
       paidTotal: new Prisma.Decimal(header.paid_total).toFixed(2),
@@ -1683,9 +1779,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       },
     });
 
-    for (const item of input.items) {
-      await tx.salesReturnItem.create({
-        data: {
+    if (input.items.length > 0) {
+      await tx.salesReturnItem.createMany({
+        data: input.items.map((item) => ({
           id: item.id,
           tenantId: input.tenantId,
           salesReturnId: input.id,
@@ -1699,7 +1795,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
           discountRefundAmount: item.discountRefundAmount,
           taxRefundAmount: item.taxRefundAmount,
           lineTotal: item.lineTotal,
-        },
+        })),
       });
     }
 
@@ -1754,12 +1850,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     }>;
   }): Promise<HistoricalInvoiceContext> {
     const tx = this.unitOfWork.getActiveTransaction();
-    const platformClient = this.unitOfWork.getPlatformClient();
-    const tenant = await platformClient.tenant.findUnique({
-      where: { id: input.tenantId },
-      select: { currencyScale: true },
-    });
-    const currencyScale = tenant?.currencyScale ?? 2;
+    const currencyScale = await this.resolveTenantCurrencyScale(input.tenantId);
 
     const branch = await tx.branch.findUnique({
       where: { id: input.branchId },
@@ -1970,9 +2061,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       },
     });
 
-    for (const item of input.items) {
-      await tx.invoiceItem.create({
-        data: {
+    if (input.items.length > 0) {
+      await tx.invoiceItem.createMany({
+        data: input.items.map((item) => ({
           id: item.id,
           tenantId: input.tenantId,
           invoiceId: input.id,
@@ -1988,7 +2079,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
           taxRate: item.taxRate,
           taxAmount: item.taxAmount,
           lineTotal: item.lineTotal,
-        },
+        })),
       });
     }
 

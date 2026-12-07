@@ -334,6 +334,10 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
     tenantId: string,
     branchId: string,
     productId: string,
+    options?: {
+      readonly allowNegativeStock?: boolean;
+      readonly skipTenantTotalSum?: boolean;
+    },
   ): Promise<LockedInventoryProductState> {
     const tx = this.unitOfWork.getActiveTransaction();
 
@@ -401,33 +405,196 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
       throw new NotFoundDomainError(`Product "${productId}" not found.`, "PRODUCT_NOT_FOUND");
     }
 
-    const sumRows = await tx.$queryRaw<Array<{ total_qty: Prisma.Decimal }>>`
-      SELECT COALESCE(SUM(quantity_on_hand), 0) AS total_qty
-      FROM business.inventory
-      WHERE tenant_id = ${tenantId}::uuid
-        AND product_id = ${productId}::uuid
-    `;
+    const sumRows = options?.skipTenantTotalSum
+      ? null
+      : await tx.$queryRaw<Array<{ total_qty: Prisma.Decimal }>>`
+          SELECT COALESCE(SUM(quantity_on_hand), 0) AS total_qty
+          FROM business.inventory
+          WHERE tenant_id = ${tenantId}::uuid
+            AND product_id = ${productId}::uuid
+        `;
 
-    const negSetting = await tx.setting.findFirst({
-      where: { key: "inventory.allow_negative_stock" },
-      select: { value: true },
-    });
-    const allowNegativeStockSetting =
-      typeof negSetting?.value === "object" &&
-      negSetting.value !== null &&
-      !Array.isArray(negSetting.value) &&
-      (negSetting.value as Record<string, unknown>)["enabled"] === true;
+    let allowNegativeStockSetting: boolean;
+    if (options?.allowNegativeStock !== undefined) {
+      allowNegativeStockSetting = options.allowNegativeStock;
+    } else {
+      const negSetting = await tx.setting.findFirst({
+        where: { key: "inventory.allow_negative_stock" },
+        select: { value: true },
+      });
+      allowNegativeStockSetting =
+        typeof negSetting?.value === "object" &&
+        negSetting.value !== null &&
+        !Array.isArray(negSetting.value) &&
+        (negSetting.value as Record<string, unknown>)["enabled"] === true;
+    }
 
     return {
       inventoryId: lockedInv.id,
       quantityOnHand: formatBaseQuantity(lockedInv.quantity_on_hand.toString()),
-      tenantTotalQuantityOnHand: formatBaseQuantity((sumRows[0]?.total_qty ?? 0).toString()),
+      tenantTotalQuantityOnHand: sumRows
+        ? formatBaseQuantity((sumRows[0]?.total_qty ?? 0).toString())
+        : formatBaseQuantity(lockedInv.quantity_on_hand.toString()),
       reservedQuantity: formatBaseQuantity(lockedInv.reserved_quantity.toString()),
       averageCost: new Prisma.Decimal(lockedProduct.average_cost).toFixed(4),
       productIsActive: lockedProduct.is_active,
       productArchivedAt: lockedProduct.archived_at,
       allowNegativeStockSetting,
     };
+  }
+
+  async ensureAndLockBatchStockState(
+    tenantId: string,
+    branchId: string,
+    productIds: readonly string[],
+    options?: {
+      readonly allowNegativeStock?: boolean;
+    },
+  ): Promise<ReadonlyMap<string, LockedInventoryProductState>> {
+    const sortedProductIds = [...new Set(productIds)].sort((a, b) => a.localeCompare(b));
+    if (sortedProductIds.length === 0) {
+      return new Map();
+    }
+
+    const tx = this.unitOfWork.getActiveTransaction();
+
+    const insertValues = sortedProductIds.map(
+      (productId) =>
+        Prisma.sql`(${uuidv7()}::uuid, ${tenantId}::uuid, ${branchId}::uuid, ${productId}::uuid, 0, 0, NOW())`,
+    );
+    await tx.$executeRaw`
+      INSERT INTO business.inventory (
+        id,
+        tenant_id,
+        branch_id,
+        product_id,
+        quantity_on_hand,
+        reserved_quantity,
+        updated_at
+      )
+      VALUES ${Prisma.join(insertValues)}
+      ON CONFLICT (tenant_id, branch_id, product_id) DO NOTHING
+    `;
+
+    const productIdSql = sortedProductIds.map((id) => Prisma.sql`${id}::uuid`);
+
+    // Deterministic lock order: inventory (product_id ASC) -> products (id ASC)
+    const invRows = await tx.$queryRaw<
+      Array<{
+        id: string;
+        product_id: string;
+        quantity_on_hand: Prisma.Decimal;
+        reserved_quantity: Prisma.Decimal;
+      }>
+    >`
+      SELECT id, product_id, quantity_on_hand, reserved_quantity
+      FROM business.inventory
+      WHERE tenant_id = ${tenantId}::uuid
+        AND branch_id = ${branchId}::uuid
+        AND product_id IN (${Prisma.join(productIdSql)})
+      ORDER BY product_id ASC
+      FOR UPDATE
+    `;
+
+    const prodRows = await tx.$queryRaw<
+      Array<{
+        id: string;
+        average_cost: Prisma.Decimal;
+        is_active: boolean;
+        archived_at: Date | null;
+      }>
+    >`
+      SELECT id, average_cost, is_active, archived_at
+      FROM business.products
+      WHERE tenant_id = ${tenantId}::uuid
+        AND id IN (${Prisma.join(productIdSql)})
+      ORDER BY id ASC
+      FOR UPDATE
+    `;
+
+    let allowNegativeStockSetting: boolean;
+    if (options?.allowNegativeStock !== undefined) {
+      allowNegativeStockSetting = options.allowNegativeStock;
+    } else {
+      const negSetting = await tx.setting.findFirst({
+        where: { key: "inventory.allow_negative_stock" },
+        select: { value: true },
+      });
+      allowNegativeStockSetting =
+        typeof negSetting?.value === "object" &&
+        negSetting.value !== null &&
+        !Array.isArray(negSetting.value) &&
+        (negSetting.value as Record<string, unknown>)["enabled"] === true;
+    }
+
+    const invByProduct = new Map(invRows.map((row) => [row.product_id, row]));
+    const prodById = new Map(prodRows.map((row) => [row.id, row]));
+    const result = new Map<string, LockedInventoryProductState>();
+
+    for (const productId of sortedProductIds) {
+      const lockedProduct = prodById.get(productId);
+      if (!lockedProduct) {
+        throw new NotFoundDomainError(`Product "${productId}" not found.`, "PRODUCT_NOT_FOUND");
+      }
+      const lockedInv = invByProduct.get(productId);
+      if (!lockedInv) {
+        throw new NotFoundDomainError("Inventory balance row not found.", "INVENTORY_NOT_FOUND");
+      }
+      const qoh = formatBaseQuantity(lockedInv.quantity_on_hand.toString());
+      result.set(productId, {
+        inventoryId: lockedInv.id,
+        quantityOnHand: qoh,
+        tenantTotalQuantityOnHand: qoh,
+        reservedQuantity: formatBaseQuantity(lockedInv.reserved_quantity.toString()),
+        averageCost: new Prisma.Decimal(lockedProduct.average_cost).toFixed(4),
+        productIsActive: lockedProduct.is_active,
+        productArchivedAt: lockedProduct.archived_at,
+        allowNegativeStockSetting,
+      });
+    }
+
+    return result;
+  }
+
+  async applyBatchBalanceUpdatesAndMovements(input: {
+    readonly tenantId: string;
+    readonly updates: ReadonlyArray<{
+      readonly inventoryId: string;
+      readonly nextQuantityOnHand: string;
+    }>;
+    readonly movements: ReadonlyArray<{
+      readonly id: string;
+      readonly tenantId: string;
+      readonly branchId: string;
+      readonly productId: string;
+      readonly movementType: InventoryMovementRecord["movementType"];
+      readonly quantityDelta: string;
+      readonly balanceAfter: string;
+      readonly unitCost: string;
+      readonly referenceType: string;
+      readonly referenceId: string;
+      readonly actorId: string;
+    }>;
+  }): Promise<void> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    if (input.updates.length > 0) {
+      const updateValues = input.updates.map(
+        (u) => Prisma.sql`(${u.inventoryId}::uuid, ${u.nextQuantityOnHand}::numeric)`,
+      );
+      await tx.$executeRaw`
+        UPDATE business.inventory AS inv
+        SET quantity_on_hand = v.next_qty,
+            updated_at = NOW()
+        FROM (VALUES ${Prisma.join(updateValues)}) AS v(id, next_qty)
+        WHERE inv.tenant_id = ${input.tenantId}::uuid
+          AND inv.id = v.id
+      `;
+    }
+    if (input.movements.length > 0) {
+      await tx.inventoryMovement.createMany({
+        data: [...input.movements],
+      });
+    }
   }
 
   async updateBalanceAndProductCost(input: {
@@ -545,6 +712,70 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
       created.rejectedById,
     ]);
     return this.mapAdjustment(created, userNames);
+  }
+
+  async createManyStockAdjustments(
+    inputs: ReadonlyArray<{
+      readonly id: string;
+      readonly tenantId: string;
+      readonly branchId: string;
+      readonly productId: string;
+      readonly unitId: string | null;
+      readonly stockCountId?: string | null;
+      readonly stockCountLineId?: string | null;
+      readonly adjustmentNumber: string;
+      readonly reasonCode: StockAdjustmentRecord["reasonCode"];
+      readonly status: StockAdjustmentStatusValue;
+      readonly enteredQuantity: string | null;
+      readonly conversionFactor: string | null;
+      readonly quantityDelta: string;
+      readonly unitCost: string | null;
+      readonly notes: string | null;
+      readonly approvedById: string | null;
+      readonly approvedAt: Date | null;
+      readonly createdById: string;
+    }>,
+  ): Promise<void> {
+    if (inputs.length === 0) {
+      return;
+    }
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.stockAdjustment.createMany({
+      data: inputs.map((input) => ({
+        id: input.id,
+        tenantId: input.tenantId,
+        branchId: input.branchId,
+        productId: input.productId,
+        unitId: input.unitId,
+        stockCountId: input.stockCountId ?? null,
+        stockCountLineId: input.stockCountLineId ?? null,
+        adjustmentNumber: input.adjustmentNumber,
+        reasonCode: input.reasonCode,
+        status: input.status,
+        enteredQuantity: input.enteredQuantity,
+        conversionFactor: input.conversionFactor,
+        quantityDelta: input.quantityDelta,
+        unitCost: input.unitCost,
+        notes: input.notes,
+        approvedById: input.approvedById,
+        approvedAt: input.approvedAt,
+        createdById: input.createdById,
+      })),
+    });
+  }
+
+  async isNegativeStockAllowed(): Promise<boolean> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const settingRow = await tx.setting.findFirst({
+      where: { key: "inventory.allow_negative_stock" },
+      select: { value: true },
+    });
+    return (
+      typeof settingRow?.value === "object" &&
+      settingRow.value !== null &&
+      "enabled" in settingRow.value &&
+      Boolean((settingRow.value as Record<string, unknown>)["enabled"])
+    );
   }
 
   async lockStockAdjustmentById(id: string): Promise<StockAdjustmentRecord | null> {

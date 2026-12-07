@@ -3,8 +3,11 @@ name: CD — Preview (Vercel CLI Prebuilt)
 # By default, Vercel's built-in Git integration automatically deploys PR Previews.
 # To switch PR Previews to GitHub Actions CLI (`--prebuilt`) without double-deploying:
 #   1. Disable Vercel Git auto-deployments (see infrastructure/deployment/VERCEL_NEON_GUIDE.md).
-#   2. Set Repository Variable `ENABLE_GHA_VERCEL_PREVIEW=true` and configure
-#      VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_API_PROJECT_ID, and VERCEL_WEB_PROJECT_ID secrets.
+#   2. Set Repository Variable `ENABLE_GHA_VERCEL_PREVIEW=true` and configure a preview-scoped
+#      `VERCEL_PREVIEW_TOKEN` (keep Production `VERCEL_TOKEN` isolated inside the `production`
+#      GitHub Environment), `VERCEL_ORG_ID`, `VERCEL_API_PROJECT_ID`, and `VERCEL_WEB_PROJECT_ID`.
+#   3. `vercel build` runs offline against `.vercel/project.json` without `VERCEL_TOKEN` in `env`
+#      so untrusted PR build scripts never receive Vercel API credentials.
 # Manual `workflow_dispatch` runs always execute regardless of `ENABLE_GHA_VERCEL_PREVIEW`.
 
 on:
@@ -54,25 +57,27 @@ jobs:
     steps:
       - name: Verify required Vercel API secrets
         env:
-          HAS_VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN != '' }}
+          HAS_VERCEL_TOKEN: ${{ secrets.VERCEL_PREVIEW_TOKEN != '' || secrets.VERCEL_TOKEN != '' }}
           HAS_VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID != '' }}
           HAS_VERCEL_API_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID != '' }}
         run: |
           if [ "${HAS_VERCEL_TOKEN}" != "true" ] || [ "${HAS_VERCEL_ORG_ID}" != "true" ] || [ "${HAS_VERCEL_API_PROJECT_ID}" != "true" ]; then
-            echo "::error::Configure VERCEL_TOKEN, VERCEL_ORG_ID, and VERCEL_API_PROJECT_ID in GitHub Secrets to run Vercel Preview deploys."
+            echo "::error::Configure VERCEL_PREVIEW_TOKEN (or VERCEL_TOKEN), VERCEL_ORG_ID, and VERCEL_API_PROJECT_ID in GitHub Secrets to run Vercel Preview deploys."
             exit 1
           fi
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 10.34.9
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: "pnpm"
@@ -85,7 +90,7 @@ jobs:
 
       - name: Pull Vercel API Preview configuration
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_PREVIEW_TOKEN || secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
         run: |
@@ -103,7 +108,6 @@ jobs:
 
       - name: Build Vercel API prebuilt Preview artifact
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
         run: vercel build --yes
@@ -111,7 +115,7 @@ jobs:
       - name: Deploy prebuilt API Preview
         id: deploy
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_PREVIEW_TOKEN || secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
         run: |
@@ -144,25 +148,27 @@ jobs:
     steps:
       - name: Verify required Vercel Web secrets
         env:
-          HAS_VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN != '' }}
+          HAS_VERCEL_TOKEN: ${{ secrets.VERCEL_PREVIEW_TOKEN != '' || secrets.VERCEL_TOKEN != '' }}
           HAS_VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID != '' }}
           HAS_VERCEL_WEB_PROJECT_ID: ${{ secrets.VERCEL_WEB_PROJECT_ID != '' }}
         run: |
           if [ "${HAS_VERCEL_TOKEN}" != "true" ] || [ "${HAS_VERCEL_ORG_ID}" != "true" ] || [ "${HAS_VERCEL_WEB_PROJECT_ID}" != "true" ]; then
-            echo "::error::Configure VERCEL_TOKEN, VERCEL_ORG_ID, and VERCEL_WEB_PROJECT_ID in GitHub Secrets to run Vercel Preview deploys."
+            echo "::error::Configure VERCEL_PREVIEW_TOKEN (or VERCEL_TOKEN), VERCEL_ORG_ID, and VERCEL_WEB_PROJECT_ID in GitHub Secrets to run Vercel Preview deploys."
             exit 1
           fi
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 10.34.9
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: "pnpm"
@@ -175,7 +181,7 @@ jobs:
 
       - name: Pull Vercel Web Preview configuration
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_PREVIEW_TOKEN || secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_WEB_PROJECT_ID }}
         run: |
@@ -193,7 +199,6 @@ jobs:
 
       - name: Build Vercel Web prebuilt Preview artifact
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_WEB_PROJECT_ID }}
         run: vercel build --yes
@@ -201,7 +206,7 @@ jobs:
       - name: Deploy prebuilt Web Preview
         id: deploy
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_PREVIEW_TOKEN || secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_WEB_PROJECT_ID }}
         run: |
@@ -230,7 +235,7 @@ jobs:
 
     steps:
       - name: Upsert Preview URLs PR comment
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           API_PREVIEW_URL: ${{ needs.preview-api.outputs.url }}
           WEB_PREVIEW_URL: ${{ needs.preview-web.outputs.url }}

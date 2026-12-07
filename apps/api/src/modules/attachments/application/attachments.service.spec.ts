@@ -3,7 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UnitOfWorkPort } from "../../../common/application/unit-of-work.port.js";
-import { ConflictDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
+import {
+  ConflictDomainError,
+  ForbiddenDomainError,
+  ValidationDomainError,
+} from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import type { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import type {
@@ -34,7 +38,10 @@ function makePrincipal(): StaffTenantContext {
   };
 }
 
-function createHarness(storageDir: string) {
+function createHarness(
+  storageDir: string,
+  linkedBranchIdsByAttachment = new Map<string, string[]>(),
+) {
   let committedRecords = new Map<string, FileAttachmentRecord>();
   let workingRecords: Map<string, FileAttachmentRecord> | null = null;
   let activeTxDepth = 0;
@@ -86,6 +93,9 @@ function createHarness(storageDir: string) {
       };
       currentMap().set(key, updated);
       return updated;
+    },
+    async findLinkedBranchIds(_tenantId, attachmentId) {
+      return linkedBranchIdsByAttachment.get(attachmentId) ?? [];
     },
   };
 
@@ -156,7 +166,13 @@ describe("AttachmentsService", () => {
 
     expect(headSpy).toHaveBeenCalledTimes(1);
     expect(readHeadSpy).toHaveBeenCalledTimes(1);
-    expect(getCommitted(principal.tenantId, presigned.attachment.id)?.status).toBe("FAILED");
+    const failedRecord = getCommitted(principal.tenantId, presigned.attachment.id);
+    expect(failedRecord?.status).toBe("FAILED");
+
+    // Rejected pending object is purged from storage on failure (AUD-P3-02)
+    await expect(storage.headObject(failedRecord!.objectKey)).resolves.toMatchObject({
+      exists: false,
+    });
 
     await expect(service.confirmUpload(principal, presigned.attachment.id)).rejects.toThrow(
       /failed verification/i,
@@ -214,5 +230,54 @@ describe("AttachmentsService", () => {
     // Verified object remains untouched
     const storedBytes = await readFile(join(dir, record.objectKey));
     expect(storedBytes.equals(MINIMAL_PNG)).toBe(true);
+  });
+
+  it("enforces branch scope on getDownloadUrl for linked and unlinked attachments (AUD-P2-02)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "att-branch-"));
+    tempDirs.push(dir);
+    const linkedBranches = new Map<string, string[]>();
+    const { service, storage } = createHarness(dir, linkedBranches);
+    const uploader = makePrincipal();
+
+    const presigned = await service.presignUpload(uploader, {
+      purpose: "RECEIPT",
+      filename: "branch-b-receipt.png",
+      mimeType: "image/png",
+      byteSize: MINIMAL_PNG.length,
+    });
+    await storage.handleSignedUpload({
+      token: presigned.upload.fields["token"]!,
+      contentType: "image/png",
+      body: MINIMAL_PNG,
+    });
+    await service.confirmUpload(uploader, presigned.attachment.id);
+
+    const branchACashier: StaffTenantContext = {
+      actorId: "01930000-0000-7000-8000-000000000777",
+      actorType: "STAFF",
+      audience: "retail-erp:staff",
+      tenantId: uploader.tenantId,
+      membershipId: "01930000-0000-7000-8000-000000000778",
+      permissions: ["invoices.read"],
+      allowedBranchIds: ["branch-a"],
+      branchPermissions: { "branch-a": ["invoices.read"] },
+      requestId: "req-branch-a",
+    };
+
+    // Unlinked attachment uploaded by someone else is denied to branch-scoped staff
+    await expect(service.getDownloadUrl(branchACashier, presigned.attachment.id)).rejects.toThrow(
+      ForbiddenDomainError,
+    );
+
+    // Attachment linked to branch-b is denied to branch-a staff
+    linkedBranches.set(presigned.attachment.id, ["branch-b"]);
+    await expect(
+      service.getDownloadUrl(branchACashier, presigned.attachment.id),
+    ).rejects.toMatchObject({ code: "BRANCH_ACCESS_DENIED", statusCode: 403 });
+
+    // Attachment linked to branch-a is allowed to branch-a staff
+    linkedBranches.set(presigned.attachment.id, ["branch-a"]);
+    const allowed = await service.getDownloadUrl(branchACashier, presigned.attachment.id);
+    expect(allowed.downloadUrl).toContain("/api/v1/attachments/local/download");
   });
 });

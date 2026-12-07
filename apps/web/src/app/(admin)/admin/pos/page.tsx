@@ -5,7 +5,6 @@ import {
   addMoney,
   buildMyanmarSearchVariants,
   compareDecimal,
-  formatBaseQuantity,
   generateSafeUuid,
   subtractMoney,
   sumMoney,
@@ -30,8 +29,10 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -40,9 +41,8 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from "react";
-import { EmptyState, StatusBadge } from "@/components/erp-ui";
-import { BarcodeScannerModal, type BarcodeScanOutcome } from "@/components/barcode-scanner-modal";
-import { InvoicePrintDialog } from "@/components/invoice-print-dialog";
+import { EmptyState, PosCatalogSkeleton, QueryErrorState, StatusBadge } from "@/components/erp-ui";
+import type { BarcodeScanOutcome } from "@/components/barcode-scanner-modal";
 import { PermissionDeniedAlert } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -53,19 +53,13 @@ import { ModalDialog } from "@/components/ui/modal-dialog";
 import { PosCartSheet } from "@/components/ui/pos-cart-sheet";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
-import { CashMovementDialog } from "@/features/cash/cash-movement-dialog";
-import { CashSessionCloseDialog } from "@/features/cash/cash-session-close-dialog";
-import { CashSessionOpenDialog } from "@/features/cash/cash-session-open-dialog";
 import {
   getCurrentBusinessDateInTimezone,
   resolveCounterDrawerOccupancy,
   validatePosPinInput,
 } from "@/features/cash/cash-helpers";
-import { ManagerApprovalModal } from "@/features/cash/manager-approval-modal";
-import {
-  PosBarcodePickerModal,
-  type ProductLookupItem,
-} from "@/features/pos/pos-barcode-picker-modal";
+import type { ProductLookupItem } from "@/features/pos/pos-barcode-picker-modal";
+import { PosCatalogGrid } from "@/features/pos/pos-catalog-grid";
 import { PosChangePad } from "@/features/pos/pos-change-pad";
 import { PosCustomerPicker, type PosCustomerItem } from "@/features/pos/pos-customer-picker";
 import {
@@ -88,7 +82,13 @@ import {
   type CreditLimitExceededDetails,
 } from "@/features/purchases/credit-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
-import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import {
+  apiClient,
+  extractApiErrorMessage,
+  formatLocalizedApiError,
+  isExplicitAbortError,
+  toApiClientError,
+} from "@/lib/api";
 import { hasMultipleBranches } from "@/lib/branch-helpers";
 import {
   computeTenderSettlement,
@@ -100,13 +100,47 @@ import {
 } from "@/lib/money";
 import {
   getBoundTerminalServerSnapshot,
+  isBoundTerminalForTenant,
   readBoundTerminal,
   subscribeBoundTerminal,
 } from "@/lib/pos-terminal-storage";
-import { BRANCH_QUERY_KEYS } from "@/lib/query-keys";
+import { queryKeys } from "@/lib/query-keys";
+import { triggerLockedMutation, useSubmitLock } from "@/lib/use-submit-lock";
 import { useAuth } from "@/providers/auth-provider";
 import { isPosPinSession } from "@/providers/auth-session-helpers";
 import { useToast } from "@/providers/toast-provider";
+
+const BarcodeScannerModal = dynamic(
+  () => import("@/components/barcode-scanner-modal").then((mod) => mod.BarcodeScannerModal),
+  { ssr: false },
+);
+const InvoicePrintDialog = dynamic(
+  () => import("@/components/invoice-print-dialog").then((mod) => mod.InvoicePrintDialog),
+  { ssr: false },
+);
+const CashSessionOpenDialog = dynamic(
+  () => import("@/features/cash/cash-session-open-dialog").then((mod) => mod.CashSessionOpenDialog),
+  { ssr: false },
+);
+const CashSessionCloseDialog = dynamic(
+  () =>
+    import("@/features/cash/cash-session-close-dialog").then((mod) => mod.CashSessionCloseDialog),
+  { ssr: false },
+);
+const CashMovementDialog = dynamic(
+  () => import("@/features/cash/cash-movement-dialog").then((mod) => mod.CashMovementDialog),
+  { ssr: false },
+);
+const ManagerApprovalModal = dynamic(
+  () => import("@/features/cash/manager-approval-modal").then((mod) => mod.ManagerApprovalModal),
+  { ssr: false },
+);
+const PosBarcodePickerModal = dynamic(
+  () => import("@/features/pos/pos-barcode-picker-modal").then((mod) => mod.PosBarcodePickerModal),
+  { ssr: false },
+);
+
+const MAX_SELECTABLE_CART_OPTIONS = 150;
 
 type CalculatePreview = components["schemas"]["CalculateSalesCartResponseDto"];
 type PayMethod =
@@ -146,14 +180,6 @@ function parseSafePositiveAmount(raw: string): string | null {
     return dec.gt(0) ? dec.toString() : null;
   } catch {
     return null;
-  }
-}
-
-function formatQuantityCue(raw: string): string {
-  try {
-    return toDecimal(raw).toString();
-  } catch {
-    return raw;
   }
 }
 
@@ -288,12 +314,13 @@ export default function PosPage() {
   >(null);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
+  const checkoutSubmitLock = useSubmitLock();
 
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? 0;
 
   const branchesQuery = useQuery({
-    queryKey: BRANCH_QUERY_KEYS.options,
+    queryKey: queryKeys.branches.options(session?.tenant?.id),
     enabled: canCreateSale && canReadBranches,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/branches", {
@@ -332,7 +359,11 @@ export default function PosPage() {
         params: { query: { page: 1, limit: 100, sortOrder: "asc", includeArchived: false } },
       });
       if (firstPage.error || !firstPage.data) {
-        throw new Error(extractApiErrorMessage(firstPage.error, "Failed to load products."));
+        throw toApiClientError(
+          firstPage.error,
+          t("errors.loadProducts"),
+          firstPage.response.status,
+        );
       }
       if (firstPage.data.meta.totalPages <= 1) {
         return firstPage.data.data;
@@ -348,7 +379,7 @@ export default function PosPage() {
             },
           });
           if (res.error || !res.data) {
-            throw new Error(extractApiErrorMessage(res.error, "Failed to load products."));
+            throw toApiClientError(res.error, t("errors.loadProducts"), res.response.status);
           }
           return res.data.data;
         },
@@ -370,7 +401,7 @@ export default function PosPage() {
   });
 
   const shopProfileQuery = useQuery({
-    queryKey: ["shop-profile"],
+    queryKey: queryKeys.shopProfile(session?.tenant?.id),
     enabled: canCreateSale && Boolean(session),
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/settings/shop-profile");
@@ -718,6 +749,7 @@ export default function PosPage() {
           if (seq !== autoCalcSeqRef.current || !data) {
             return;
           }
+          setFeedbackError(null);
           setPreview(data);
           setCalculatedInputKey(sentKey);
           setOverrideToken((prev) =>
@@ -729,6 +761,12 @@ export default function PosPage() {
             }
             return prev;
           });
+        })
+        .catch((err: unknown) => {
+          if (seq !== autoCalcSeqRef.current || isExplicitAbortError(err)) {
+            return;
+          }
+          setFeedbackError(formatLocalizedApiError(err, t));
         })
         .finally(() => {
           if (seq === autoCalcSeqRef.current) {
@@ -749,6 +787,7 @@ export default function PosPage() {
     normalizedDiscount,
     normalizedLines,
     overrideHash,
+    t,
   ]);
 
   useEffect(() => {
@@ -1286,6 +1325,57 @@ export default function PosPage() {
     };
   }
 
+  const quickPickHandlerRef = useRef(handleQuickPickProduct);
+  useLayoutEffect(() => {
+    quickPickHandlerRef.current = handleQuickPickProduct;
+  });
+
+  const handleTilePick = useCallback((prod: (typeof products)[number]) => {
+    quickPickHandlerRef.current(prod);
+  }, []);
+
+  const formatShowMoreLabel = useCallback(
+    (shown: number, total: number) => t("pos.showMoreProducts", { shown, total }),
+    [t],
+  );
+
+  const catalogFilterSignature = `${selectedCategoryId}::${catalogSearch.trim()}`;
+
+  const selectableCartProductOptions = useMemo(() => {
+    const source = filteredCatalog.length > 0 ? filteredCatalog : products;
+    const capped =
+      source.length > MAX_SELECTABLE_CART_OPTIONS
+        ? source.slice(0, MAX_SELECTABLE_CART_OPTIONS)
+        : source;
+    const outOfStockSuffix = ` [${t("common.outOfStockLower")}]`;
+
+    return capped.map((p) => {
+      const defaultSale = resolveDefaultSaleUnit(p, currencyScale);
+      const stockRow = branchStockMap.get(p.id);
+      const lookupQty = extraProductsById[p.id]?.branchQuantityOnHand ?? null;
+      const optionAvailable = resolveProductAvailableStock({
+        branchStock: stockRow,
+        lookupQuantityOnHand: lookupQty,
+        stockReady,
+      });
+      const optionOutOfStock = isStockZeroOrLess(optionAvailable);
+      return {
+        id: p.id,
+        disabled: optionOutOfStock,
+        label: `${p.sku} — ${formatBilingualName(p.name, p.nameSecondary).combined} (${defaultSale.unitPrice} / ${defaultSale.unitCode})${optionOutOfStock ? outOfStockSuffix : ""}`,
+      };
+    });
+  }, [
+    branchStockMap,
+    currencyScale,
+    extraProductsById,
+    filteredCatalog,
+    formatBilingualName,
+    products,
+    stockReady,
+    t,
+  ]);
+
   function rememberLookupProduct(match: ProductLookupItem): void {
     setExtraProductsById((prev) => ({ ...prev, [match.id]: match }));
   }
@@ -1463,7 +1553,9 @@ export default function PosPage() {
       return;
     }
 
-    checkoutMutation.mutate(undefined);
+    triggerLockedMutation(checkoutSubmitLock, checkoutMutation.isPending, (release) => {
+      checkoutMutation.mutate(undefined, { onSettled: release });
+    });
   }
 
   if (!canCreateSale) {
@@ -1995,18 +2087,11 @@ export default function PosPage() {
                         }}
                       >
                         <option value="">{t("actions.selectProduct")}</option>
-                        {products.map((p) => {
-                          const defaultSale = resolveDefaultSaleUnit(p, currencyScale);
-                          const optionAvailable = getAvailableStockForProduct(p);
-                          const optionOutOfStock = isStockZeroOrLess(optionAvailable);
-                          return (
-                            <option key={p.id} value={p.id} disabled={optionOutOfStock}>
-                              {p.sku} — {formatBilingualName(p.name, p.nameSecondary).combined} (
-                              {defaultSale.unitPrice} / {defaultSale.unitCode})
-                              {optionOutOfStock ? ` [${t("common.outOfStockLower")}]` : ""}
-                            </option>
-                          );
-                        })}
+                        {selectableCartProductOptions.map((opt) => (
+                          <option key={opt.id} value={opt.id} disabled={opt.disabled}>
+                            {opt.label}
+                          </option>
+                        ))}
                       </Select>
                       <button
                         type="button"
@@ -3022,7 +3107,8 @@ export default function PosPage() {
                 </p>
               ) : null}
 
-              {posPinActive || boundTerminal ? (
+              {posPinActive ||
+              isBoundTerminalForTenant(boundTerminal, session?.tenant?.domainCode) ? (
                 <Button
                   type="button"
                   size="xs"
@@ -3227,143 +3313,40 @@ export default function PosPage() {
                     : "min-w-0 bg-[var(--bg-canvas)] p-2.5"
                 }
               >
-                {filteredCatalog.length === 0 ? (
+                {productsQuery.isLoading ? (
+                  <PosCatalogSkeleton label={t("actions.loading")} />
+                ) : productsQuery.isError ? (
+                  <QueryErrorState
+                    error={productsQuery.error}
+                    title={t("errors.loadProducts")}
+                    fallbackMessage={t("errors.loadProducts")}
+                    isRetrying={productsQuery.isFetching}
+                    onRetry={() => productsQuery.refetch()}
+                    testId="pos-products-error"
+                  />
+                ) : filteredCatalog.length === 0 ? (
                   <EmptyState
                     title={t("emptyStates.noRecords")}
                     description={t("emptyStates.tryDifferentFilter")}
                   />
                 ) : (
-                  <div className="erp-pos-grid">
-                    {filteredCatalog.map((prod) => {
-                      const label = formatBilingualName(prod.name, prod.nameSecondary);
-                      const inCartQtyRaw = inCartQtyMap.get(prod.id);
-                      const isInCart = Boolean(inCartQtyRaw);
-                      const inCartQtyDisplay = inCartQtyRaw ? formatQuantityCue(inCartQtyRaw) : "";
-                      const stockRow = branchStockMap.get(prod.id);
-                      const availableRaw = stockRow
-                        ? formatBaseQuantity(
-                            toDecimal(stockRow.quantityOnHand).minus(
-                              toDecimal(stockRow.reservedQuantity),
-                            ),
-                          )
-                        : stockReady
-                          ? "0"
-                          : null;
-                      const availableDisplay = availableRaw
-                        ? formatQuantityDisplay(availableRaw, quantityScale)
-                        : null;
-                      const isOutOfStock = availableRaw
-                        ? compareDecimal(availableRaw, "0") <= 0
-                        : false;
-                      const isLowStock = Boolean(stockRow?.isLowStock) && !isOutOfStock;
-                      const defaultSale = resolveDefaultSaleUnit(prod, currencyScale);
-                      const stockUnitCode = stockRow?.baseUnitCode ?? prod.baseUnitCode;
-                      const formattedPriceNumber = formatMoneyDisplay(
-                        defaultSale.unitPrice,
-                        currencyScale,
-                        "",
-                      );
-
-                      return (
-                        <button
-                          key={prod.id}
-                          type="button"
-                          data-sku={prod.sku}
-                          aria-disabled={isOutOfStock || undefined}
-                          title={
-                            isOutOfStock
-                              ? `${prod.sku} — ${label.combined} (${t("common.outOfStockLower")})`
-                              : `${prod.sku} — ${label.combined}`
-                          }
-                          onClick={() => handleQuickPickProduct(prod)}
-                          className={`@container/tile group flex min-h-[78px] max-w-full min-w-0 flex-col justify-between rounded-[var(--radius-md)] border px-2.5 py-2 text-start transition-[border-color,background-color,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] motion-reduce:transition-none @[185px]/tile:min-h-[84px] @[185px]/tile:px-3 @[185px]/tile:py-2.5 ${
-                            isOutOfStock
-                              ? "cursor-not-allowed border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/60"
-                              : isInCart
-                                ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)]/65 active:scale-[var(--motion-scale-press)] motion-reduce:active:scale-100"
-                                : "border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xs hover:border-[var(--border-default)] active:scale-[var(--motion-scale-press)] motion-reduce:active:scale-100"
-                          }`}
-                        >
-                          <div className="flex min-w-0 items-start justify-between gap-1.5 @[185px]/tile:gap-2">
-                            <p
-                              className={`font-myanmar erp-type-table-cell line-clamp-2 font-semibold break-words ${
-                                isOutOfStock
-                                  ? "text-[var(--text-secondary)]"
-                                  : "text-[var(--text-primary)]"
-                              }`}
-                            >
-                              {label.primary}
-                            </p>
-                            {isInCart ? (
-                              <span
-                                data-testid={`pos-incart-pill-${prod.id}`}
-                                title={`${t("pos.inCartBadge")} (${inCartQtyDisplay})`}
-                                className="erp-type-label inline-flex h-[18px] min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] px-1.5 leading-none text-[var(--accent-primary-ink)] tabular-nums"
-                              >
-                                ×{inCartQtyDisplay}
-                              </span>
-                            ) : null}
-                          </div>
-
-                          <div className="mt-2 flex min-w-0 flex-col gap-1 @[185px]/tile:mt-2.5 @[185px]/tile:gap-1.5">
-                            <div className="flex min-w-0 items-baseline gap-0.5 font-sans leading-none @[185px]/tile:gap-1">
-                              <span
-                                className={`erp-type-body-strong shrink-0 leading-none font-semibold tabular-nums ${
-                                  isOutOfStock
-                                    ? "text-[var(--text-muted)]"
-                                    : "text-[var(--text-primary)]"
-                                }`}
-                              >
-                                {formattedPriceNumber}
-                              </span>
-                              <span className="erp-type-caption truncate text-[var(--text-muted)]">
-                                {currency} / {defaultSale.unitCode}
-                              </span>
-                            </div>
-
-                            {availableDisplay !== null ? (
-                              <div
-                                title={
-                                  isOutOfStock
-                                    ? `${t("pos.stockOutCue")} · ${availableDisplay} ${stockUnitCode}`
-                                    : isLowStock
-                                      ? `${t("pos.stockLowCue")} · ${availableDisplay} ${stockUnitCode}`
-                                      : `${availableDisplay} ${stockUnitCode}`
-                                }
-                                className="erp-type-caption flex min-w-0 items-center gap-1 font-medium tabular-nums @[185px]/tile:gap-1.5"
-                              >
-                                <span
-                                  className={`size-[6px] shrink-0 rounded-full ${
-                                    isOutOfStock
-                                      ? "bg-[var(--status-danger-fg)]"
-                                      : isLowStock
-                                        ? "bg-[var(--status-warning-fg)]"
-                                        : "bg-[var(--status-success-fg)]"
-                                  }`}
-                                  aria-hidden="true"
-                                />
-                                <span
-                                  className={`truncate ${
-                                    isOutOfStock
-                                      ? "text-[var(--status-danger-fg)]"
-                                      : isLowStock
-                                        ? "text-[var(--status-warning-fg)]"
-                                        : "text-[var(--text-muted)]"
-                                  }`}
-                                >
-                                  {isOutOfStock
-                                    ? `${t("pos.stockOutCue")} · ${availableDisplay} ${stockUnitCode}`
-                                    : isLowStock
-                                      ? `${t("pos.stockLowCue")} · ${availableDisplay} ${stockUnitCode}`
-                                      : `${availableDisplay} ${stockUnitCode}`}
-                                </span>
-                              </div>
-                            ) : null}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <PosCatalogGrid
+                    products={filteredCatalog}
+                    filterSignature={catalogFilterSignature}
+                    inCartQtyMap={inCartQtyMap}
+                    branchStockMap={branchStockMap}
+                    stockReady={stockReady}
+                    currency={currency}
+                    currencyScale={currencyScale}
+                    quantityScale={quantityScale}
+                    formatBilingualName={formatBilingualName}
+                    outOfStockLowerLabel={t("common.outOfStockLower")}
+                    inCartBadgeLabel={t("pos.inCartBadge")}
+                    stockOutCueLabel={t("pos.stockOutCue")}
+                    stockLowCueLabel={t("pos.stockLowCue")}
+                    formatShowMoreLabel={formatShowMoreLabel}
+                    onPickProduct={handleTilePick}
+                  />
                 )}
               </div>
             </Card>
@@ -3594,149 +3577,151 @@ export default function PosPage() {
         </form>
       </ModalDialog>
 
-      <CashSessionOpenDialog
-        open={openCashDialog}
-        branchId={effectiveBranchId}
-        fixedDrawerId={session?.cashDrawerId ?? null}
-        initialPendingHandover={currentCashSessionQuery.data?.pendingHandover ?? null}
-        onClose={() => setOpenCashDialog(false)}
-        onOpened={(opened) => {
-          setOpenCashDialog(false);
-          pushToast({
-            title: t("pos.openedCashSessionToast", {
-              sessionNumber: opened.sessionNumber,
-            }),
-            variant: "success",
-          });
-          void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
-          void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
-          void queryClient.invalidateQueries({ queryKey: ["cashier-sessions"] });
-          void queryClient.invalidateQueries({ queryKey: ["daily-closing-preview"] });
-          void queryClient.invalidateQueries({ queryKey: ["owner-dashboard"] });
-        }}
-      />
+      {openCashDialog ? (
+        <CashSessionOpenDialog
+          open={openCashDialog}
+          branchId={effectiveBranchId}
+          fixedDrawerId={session?.cashDrawerId ?? null}
+          initialPendingHandover={currentCashSessionQuery.data?.pendingHandover ?? null}
+          onClose={() => setOpenCashDialog(false)}
+          onOpened={(opened) => {
+            setOpenCashDialog(false);
+            pushToast({
+              title: t("pos.openedCashSessionToast", {
+                sessionNumber: opened.sessionNumber,
+              }),
+              variant: "success",
+            });
+            void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
+            void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
+            void queryClient.invalidateQueries({ queryKey: ["cashier-sessions"] });
+            void queryClient.invalidateQueries({ queryKey: ["daily-closing-preview"] });
+            void queryClient.invalidateQueries({ queryKey: ["owner-dashboard"] });
+          }}
+        />
+      ) : null}
 
-      <CashSessionCloseDialog
-        open={closeCashDialog}
-        sessionId={currentCashSessionQuery.data?.session?.id ?? null}
-        onClose={() => setCloseCashDialog(false)}
-        onClosed={(closed) => {
-          setCloseCashDialog(false);
-          pushToast({
-            title: t("cash.closedSessionToast", {
-              sessionNumber: closed.sessionNumber,
-            }),
-            variant: "success",
-          });
-          void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
-          void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
-          void queryClient.invalidateQueries({ queryKey: ["cashier-sessions"] });
-          void queryClient.invalidateQueries({ queryKey: ["daily-closing-preview"] });
-          void queryClient.invalidateQueries({ queryKey: ["owner-dashboard"] });
-        }}
-      />
+      {closeCashDialog ? (
+        <CashSessionCloseDialog
+          open={closeCashDialog}
+          sessionId={currentCashSessionQuery.data?.session?.id ?? null}
+          onClose={() => setCloseCashDialog(false)}
+          onClosed={(closed) => {
+            setCloseCashDialog(false);
+            pushToast({
+              title: t("cash.closedSessionToast", {
+                sessionNumber: closed.sessionNumber,
+              }),
+              variant: "success",
+            });
+            void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
+            void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
+            void queryClient.invalidateQueries({ queryKey: ["cashier-sessions"] });
+            void queryClient.invalidateQueries({ queryKey: ["daily-closing-preview"] });
+            void queryClient.invalidateQueries({ queryKey: ["owner-dashboard"] });
+          }}
+        />
+      ) : null}
 
-      <CashMovementDialog
-        open={movementCashDialog}
-        sessionId={currentCashSessionQuery.data?.session?.id ?? null}
-        branchId={effectiveBranchId}
-        onClose={() => setMovementCashDialog(false)}
-        onRecorded={() => {
-          setMovementCashDialog(false);
-          pushToast({ title: t("pos.cashMovementRecordedToast"), variant: "success" });
-          void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
-          void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
-          void queryClient.invalidateQueries({ queryKey: ["cashier-sessions"] });
-          void queryClient.invalidateQueries({ queryKey: ["daily-closing-preview"] });
-          void queryClient.invalidateQueries({ queryKey: ["owner-dashboard"] });
-        }}
-      />
+      {movementCashDialog ? (
+        <CashMovementDialog
+          open={movementCashDialog}
+          sessionId={currentCashSessionQuery.data?.session?.id ?? null}
+          branchId={effectiveBranchId}
+          onClose={() => setMovementCashDialog(false)}
+          onRecorded={() => {
+            setMovementCashDialog(false);
+            pushToast({ title: t("pos.cashMovementRecordedToast"), variant: "success" });
+            void queryClient.invalidateQueries({ queryKey: ["cashier-session-current"] });
+            void queryClient.invalidateQueries({ queryKey: ["cashier-session-summary"] });
+            void queryClient.invalidateQueries({ queryKey: ["cashier-sessions"] });
+            void queryClient.invalidateQueries({ queryKey: ["daily-closing-preview"] });
+            void queryClient.invalidateQueries({ queryKey: ["owner-dashboard"] });
+          }}
+        />
+      ) : null}
 
-      <InvoicePrintDialog
-        invoiceId={printInvoiceId}
-        open={Boolean(printInvoiceId)}
-        onClose={() => setPrintInvoiceId(null)}
-      />
+      {printInvoiceId ? (
+        <InvoicePrintDialog
+          invoiceId={printInvoiceId}
+          open={Boolean(printInvoiceId)}
+          onClose={() => setPrintInvoiceId(null)}
+        />
+      ) : null}
 
-      <BarcodeScannerModal
-        open={barcodeScannerOpen}
-        onClose={() => {
-          setBarcodeScannerOpen(false);
-          setScannerTargetCartKey(null);
-        }}
-        mode="pos"
-        onScan={(code) => handleBarcodeLookup(code, scannerTargetCartKey)}
-      />
+      {barcodeScannerOpen ? (
+        <BarcodeScannerModal
+          open={barcodeScannerOpen}
+          onClose={() => {
+            setBarcodeScannerOpen(false);
+            setScannerTargetCartKey(null);
+          }}
+          mode="pos"
+          onScan={(code) => handleBarcodeLookup(code, scannerTargetCartKey)}
+        />
+      ) : null}
 
-      <PosBarcodePickerModal
-        open={Boolean(barcodePickerState)}
-        queryCode={barcodePickerState?.code ?? ""}
-        matches={barcodePickerState?.matches ?? []}
-        currency={currency}
-        currencyScale={currencyScale}
-        quantityScale={quantityScale}
-        onOutOfStockSelect={(match) => {
-          rememberLookupProduct(match);
-          notifyOutOfStock(match);
-        }}
-        onSelect={(match) => {
-          rememberLookupProduct(match);
-          const pickRes = handleQuickPickProduct(match);
-          if (
-            pickRes.action === "blocked_out_of_stock" ||
-            pickRes.action === "blocked_stock_limit"
-          ) {
-            return;
-          }
-          setBarcodePickerState(null);
-          setCatalogSearch("");
-          pushToast({
-            title: t("pos.barcodeAddedToast", {
-              sku: match.sku,
-              name: match.name,
-            }),
-            variant: "info",
-          });
-        }}
-        onClose={() => setBarcodePickerState(null)}
-      />
+      {barcodePickerState ? (
+        <PosBarcodePickerModal
+          open={Boolean(barcodePickerState)}
+          queryCode={barcodePickerState.code}
+          matches={barcodePickerState.matches}
+          currency={currency}
+          currencyScale={currencyScale}
+          quantityScale={quantityScale}
+          onOutOfStockSelect={(match) => {
+            rememberLookupProduct(match);
+            notifyOutOfStock(match);
+          }}
+          onSelect={(match) => {
+            rememberLookupProduct(match);
+            const pickRes = handleQuickPickProduct(match);
+            if (
+              pickRes.action === "blocked_out_of_stock" ||
+              pickRes.action === "blocked_stock_limit"
+            ) {
+              return;
+            }
+            setBarcodePickerState(null);
+            setCatalogSearch("");
+            pushToast({
+              title: t("pos.barcodeAddedToast", {
+                sku: match.sku,
+                name: match.name,
+              }),
+              variant: "info",
+            });
+          }}
+          onClose={() => setBarcodePickerState(null)}
+        />
+      ) : null}
 
-      <ManagerApprovalModal
-        open={Boolean(creditLimitModal)}
-        onClose={() => setCreditLimitModal(null)}
-        action="CREDIT_LIMIT_OVERRIDE"
-        branchId={effectiveBranchId}
-        binding={
-          creditLimitModal
-            ? {
-                customerId: creditLimitModal.customerId,
-                projectedTotalAr: creditLimitModal.projectedTotalAr,
-              }
-            : {}
-        }
-        title={t("pos.creditLimitModalTitle")}
-        description={
-          creditLimitModal
-            ? t("pos.creditLimitModalDesc", {
-                customerName: creditLimitModal.customerName,
-                projectedAr: formatMoneyDisplay(
-                  creditLimitModal.projectedTotalAr,
-                  currencyScale,
-                  currency,
-                ),
-                creditLimit: formatMoneyDisplay(
-                  creditLimitModal.creditLimit,
-                  currencyScale,
-                  currency,
-                ),
-              })
-            : ""
-        }
-        onApproved={(approval) => {
-          setCreditLimitModal(null);
-          checkoutMutation.mutate(approval.approvalToken);
-        }}
-      />
+      {creditLimitModal ? (
+        <ManagerApprovalModal
+          open={Boolean(creditLimitModal)}
+          onClose={() => setCreditLimitModal(null)}
+          action="CREDIT_LIMIT_OVERRIDE"
+          branchId={effectiveBranchId}
+          binding={{
+            customerId: creditLimitModal.customerId,
+            projectedTotalAr: creditLimitModal.projectedTotalAr,
+          }}
+          title={t("pos.creditLimitModalTitle")}
+          description={t("pos.creditLimitModalDesc", {
+            customerName: creditLimitModal.customerName,
+            projectedAr: formatMoneyDisplay(
+              creditLimitModal.projectedTotalAr,
+              currencyScale,
+              currency,
+            ),
+            creditLimit: formatMoneyDisplay(creditLimitModal.creditLimit, currencyScale, currency),
+          })}
+          onApproved={(approval) => {
+            setCreditLimitModal(null);
+            checkoutMutation.mutate(approval.approvalToken);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

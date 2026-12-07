@@ -78,9 +78,6 @@ export function AlertDescription({
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>) {
   return (
-    <div
-      className={cn("erp-type-table-cell text-[var(--text-secondary)]", className)}
-      {...props}
-    />
+    <div className={cn("erp-type-table-cell text-[var(--text-secondary)]", className)} {...props} />
   );
 }

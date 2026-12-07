@@ -615,7 +615,7 @@ export class InvoicesService {
             );
           }
 
-          const { computed } = await this.invoicesFacade.calculateCartPreviewInCurrentTx(
+          const { context, computed } = await this.invoicesFacade.calculateCartPreviewInCurrentTx(
             principal,
             {
               branchId: draft.branchId,
@@ -733,20 +733,18 @@ export class InvoicesService {
           const sortedDeductions = [...deductionByProduct.entries()].sort(([a], [b]) =>
             a.localeCompare(b),
           );
-          for (const [productId, baseQty] of sortedDeductions) {
-            await this.inventoryFacade.applyStockMovementInCurrentTx({
-              tenantId: principal.tenantId,
-              branchId: draft.branchId,
+          await this.inventoryFacade.applyBatchSaleOutMovementsInCurrentTx({
+            tenantId: principal.tenantId,
+            branchId: draft.branchId,
+            referenceType: "INVOICE",
+            referenceId: draft.id,
+            actorId: principal.actorId,
+            allowNegativeStock: context.allowNegativeStock,
+            deductions: sortedDeductions.map(([productId, baseQuantity]) => ({
               productId,
-              movementType: "SALE_OUT",
-              quantityDelta: `-${baseQty}`,
-              unitCost: "0.0000",
-              updateWac: false,
-              referenceType: "INVOICE",
-              referenceId: draft.id,
-              actorId: principal.actorId,
-            });
-          }
+              baseQuantity,
+            })),
+          });
 
           await this.invoiceRepo.replaceDraftInvoice({
             tenantId: principal.tenantId,
@@ -758,6 +756,7 @@ export class InvoicesService {
             taxTotal: computed.taxTotal,
             grandTotal: computed.grandTotal,
             notes: draft.notes,
+            skipReload: true,
             items: computed.lines.map((line) => ({
               id: uuidv7(),
               productId: line.productId,
@@ -812,6 +811,7 @@ export class InvoicesService {
             issuedAt: now,
             finalizedAt: now,
             cashierSessionId,
+            skipReload: true,
           });
 
           await this.paymentsFacade.recordSplitPaymentsForInvoiceInCurrentTx({

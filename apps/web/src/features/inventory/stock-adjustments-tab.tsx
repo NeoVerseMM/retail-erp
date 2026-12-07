@@ -9,16 +9,16 @@ import {
   EmptyState,
   isInteractiveRowTarget,
   QuantityDisplay,
+  QueryErrorState,
   RowChevronCell,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n/i18n-provider";
 import type { TranslateFn } from "@/i18n/types";
-import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { apiClient, toApiClientError } from "@/lib/api";
 import { formatDisplayDateTime } from "@/lib/date-format";
 import { appendReturnTo } from "@/lib/navigation-context";
 
@@ -67,7 +67,7 @@ export function StockAdjustmentsTab({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("inventory.adjustmentsTab.loadError")));
+        throw toApiClientError(error, t("inventory.adjustmentsTab.loadError"));
       }
       return data;
     },
@@ -107,10 +107,14 @@ export function StockAdjustmentsTab({
         </div>
       ) : adjustmentsQuery.isError ? (
         <div className="p-4">
-          <Alert variant="destructive" role="alert">
-            <AlertTitle>{t("inventory.adjustmentsTab.loadErrorTitle")}</AlertTitle>
-            <AlertDescription>{adjustmentsQuery.error.message}</AlertDescription>
-          </Alert>
+          <QueryErrorState
+            error={adjustmentsQuery.error}
+            title={t("inventory.adjustmentsTab.loadErrorTitle")}
+            fallbackMessage={t("inventory.adjustmentsTab.loadError")}
+            isRetrying={adjustmentsQuery.isFetching}
+            onRetry={() => adjustmentsQuery.refetch()}
+            testId="stock-adjustments-error"
+          />
         </div>
       ) : rows.length === 0 ? (
         <div className="p-4">

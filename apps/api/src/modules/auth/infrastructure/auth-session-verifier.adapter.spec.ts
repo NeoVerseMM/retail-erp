@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { computePasscodeFingerprint } from "../../../common/application/auth-session-verifier.port.js";
 import type { AuthRepositoryPort, StaffUserRecord } from "../domain/auth.repository.js";
 import { AuthSessionVerifierAdapter } from "./auth-session-verifier.adapter.js";
 
@@ -99,5 +100,191 @@ describe("AuthSessionVerifierAdapter", () => {
     adapter.invalidateTenant("tenant-1");
     await adapter.resolveLivePrincipal(claims, "req-4");
     expect(findStaffUserById).toHaveBeenCalledTimes(3);
+  });
+
+  it("resolves allowedBranchIds as [] (never undefined) for non-owner with 0 role assignments", async () => {
+    const nonOwnerUser = makeStaffUser({
+      memberships: [
+        {
+          ...makeStaffUser().memberships[0]!,
+          isOwner: false,
+        },
+      ],
+    });
+    const repo = {
+      findStaffUserById: vi.fn().mockResolvedValue(nonOwnerUser),
+      resolveStaffAuthorization: vi.fn().mockResolvedValue({
+        permissions: [],
+        tenantWidePermissions: [],
+        branchPermissions: {},
+        hasTenantWideAssignment: false,
+        allowedBranchIds: [],
+        maxDiscountPercent: "0.00",
+        isOwnerRole: false,
+      }),
+    } as unknown as AuthRepositoryPort;
+
+    const adapter = new AuthSessionVerifierAdapter(repo);
+    const principal = await adapter.resolveLivePrincipal(
+      {
+        sub: "user-1",
+        aud: "retail-erp:staff",
+        actorType: "STAFF",
+        tenantId: "tenant-1",
+        membershipId: "mem-1",
+        tv: 2,
+        jti: "jti-zero",
+      },
+      "req-zero",
+    );
+
+    expect(principal.actorType).toBe("STAFF");
+    if (principal.actorType === "STAFF") {
+      expect(principal.isOwner).toBe(false);
+      expect(principal.allowedBranchIds).toEqual([]);
+      expect(principal.tenantWidePermissions).toEqual([]);
+      expect(principal.branchPermissions).toEqual({});
+    }
+  });
+
+  it("clamps POS_PIN sessions strictly to permissions valid on terminal.branchId intersected with POS_PIN_ALLOWED_PERMISSION_SET", async () => {
+    const multiRoleUser = makeStaffUser({
+      memberships: [
+        {
+          ...makeStaffUser().memberships[0]!,
+          isOwner: false,
+        },
+      ],
+    });
+    const repo = {
+      findStaffUserById: vi.fn().mockResolvedValue(multiRoleUser),
+      resolveStaffAuthorization: vi.fn().mockResolvedValue({
+        // Manager@BranchA has expenses.write, payments.write, purchases.approve;
+        // SalesStaff@BranchB only has sales.create & inventory.read;
+        // TenantWide has products.read.
+        permissions: [
+          "expenses.write",
+          "inventory.read",
+          "payments.write",
+          "products.read",
+          "purchases.approve",
+          "sales.create",
+        ],
+        tenantWidePermissions: ["products.read"],
+        branchPermissions: {
+          "branch-a": ["expenses.write", "payments.write", "purchases.approve", "sales.create"],
+          "branch-b": ["inventory.read", "sales.create"],
+        },
+        hasTenantWideAssignment: true,
+        allowedBranchIds: undefined,
+        maxDiscountPercent: "25.00",
+        isOwnerRole: false,
+      }),
+    } as unknown as AuthRepositoryPort;
+
+    const posAccessFacade = {
+      findActiveTerminalForSession: vi.fn().mockResolvedValue({
+        id: "term-b",
+        branchId: "branch-b",
+        cashDrawerId: "drawer-b",
+      }),
+      assertActiveCredentialForSession: vi.fn().mockResolvedValue(undefined),
+    };
+
+    const adapter = new AuthSessionVerifierAdapter(repo, posAccessFacade as never);
+    const principal = await adapter.resolveLivePrincipal(
+      {
+        sub: "user-1",
+        aud: "retail-erp:staff",
+        actorType: "STAFF",
+        tenantId: "tenant-1",
+        membershipId: "mem-1",
+        sessionKind: "POS_PIN",
+        terminalId: "term-b",
+        tv: 2,
+        jti: "jti-pin",
+      },
+      "req-pin",
+    );
+
+    expect(principal.actorType).toBe("STAFF");
+    if (principal.actorType === "STAFF") {
+      expect(principal.isOwner).toBe(false);
+      expect(principal.allowedBranchIds).toEqual(["branch-b"]);
+      expect(principal.tenantWidePermissions).toEqual([]);
+      expect(principal.permissions).toEqual(["inventory.read", "products.read", "sales.create"]);
+      expect(principal.permissions).not.toContain("expenses.write");
+      expect(principal.permissions).not.toContain("payments.write");
+      expect(principal.branchPermissions).toEqual({
+        "branch-b": ["inventory.read", "products.read", "sales.create"],
+      });
+    }
+  });
+
+  it("caches CUSTOMER principals for 15s, invalidates on invalidateCustomer, and rejects stale ph passcode fingerprint", async () => {
+    const passcodeHashV1 = "$argon2id$v=19$m=19456,t=2,p=1$hashv1";
+    const passcodeHashV2 = "$argon2id$v=19$m=19456,t=2,p=1$hashv2";
+
+    const findTenantById = vi.fn().mockResolvedValue({
+      id: "tenant-1",
+      status: "ACTIVE",
+      isArchivedWorkspace: false,
+    });
+    const findCustomerPortalIdentityById = vi.fn().mockResolvedValue({
+      id: "cust-user-1",
+      tenantId: "tenant-1",
+      customerId: "cust-1",
+      phone: "09250000001",
+      passcodeHash: passcodeHashV1,
+      isUserActive: true,
+      isCustomerActive: true,
+      isCustomerArchived: false,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+    });
+
+    const repo = {
+      findTenantById,
+      findCustomerPortalIdentityById,
+    } as unknown as AuthRepositoryPort;
+
+    const adapter = new AuthSessionVerifierAdapter(repo);
+    const claims = {
+      sub: "cust-user-1",
+      aud: "retail-erp:portal" as const,
+      actorType: "CUSTOMER" as const,
+      tenantId: "tenant-1",
+      customerId: "cust-1",
+      ph: computePasscodeFingerprint(passcodeHashV1),
+      jti: "jti-cust-1",
+    };
+
+    const c1 = await adapter.resolveLivePrincipal(claims, "req-c1");
+    const c2 = await adapter.resolveLivePrincipal(claims, "req-c2");
+    expect(c1.actorType).toBe("CUSTOMER");
+    expect(c1.requestId).toBe("req-c1");
+    expect(c2.requestId).toBe("req-c2");
+    expect(findTenantById).toHaveBeenCalledTimes(1);
+    expect(findCustomerPortalIdentityById).toHaveBeenCalledTimes(1);
+
+    // Passcode rotated on server + cache invalidated -> immediate 401 SESSION_REVOKED
+    findCustomerPortalIdentityById.mockResolvedValue({
+      id: "cust-user-1",
+      tenantId: "tenant-1",
+      customerId: "cust-1",
+      phone: "09250000001",
+      passcodeHash: passcodeHashV2,
+      isUserActive: true,
+      isCustomerActive: true,
+      isCustomerArchived: false,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+    });
+    adapter.invalidateCustomer("tenant-1", "cust-1");
+
+    await expect(adapter.resolveLivePrincipal(claims, "req-c3")).rejects.toMatchObject({
+      code: "SESSION_REVOKED",
+      statusCode: 401,
+    });
   });
 });

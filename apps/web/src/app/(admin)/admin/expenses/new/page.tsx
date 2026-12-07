@@ -1,12 +1,11 @@
 "use client";
 
 import { IDEMPOTENCY_KEY_HEADER } from "@retail-erp/api-client";
-import { generateSafeUuid } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
-import { PageHeader, TableSkeleton } from "@/components/erp-ui";
+import { PageHeader, TableSkeleton, UploadProgressBar } from "@/components/erp-ui";
 import { PermissionDeniedAlert } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -21,8 +20,10 @@ import {
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
+import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
 import { resolveSafeReturnTo } from "@/lib/navigation-context";
+import { triggerLockedMutation, useSubmitLock } from "@/lib/use-submit-lock";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
@@ -68,6 +69,9 @@ function NewExpensePageContent() {
     readonly filename: string;
   } | null>(null);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [idempotency] = useState(() => new PayloadIdempotencyTracker());
+  const submitLock = useSubmitLock();
 
   const branchesQuery = useQuery({
     queryKey: ["branches-options"],
@@ -112,7 +116,12 @@ function NewExpensePageContent() {
   const effectiveCategoryId = categoryId || activeCategories[0]?.id || "";
 
   const uploadNewReceiptMutation = useMutation({
-    mutationFn: (file: File) => uploadAndVerifyExpenseReceipt(file, t),
+    mutationFn: (file: File) => {
+      setUploadProgress(0);
+      return uploadAndVerifyExpenseReceipt(file, t, {
+        onProgress: setUploadProgress,
+      });
+    },
     onSuccess: (verified) => {
       setVerifiedAttachment(verified);
       setFeedbackError(null);
@@ -138,19 +147,20 @@ function NewExpensePageContent() {
       if (Number.isNaN(parsedDate.getTime())) {
         throw new Error(t("expenses.invalidIncurredAtError"));
       }
+      const body = {
+        branchId: effectiveBranchId,
+        categoryId: effectiveCategoryId,
+        paymentMethod,
+        amount: amount.trim(),
+        incurredAt: parsedDate.toISOString(),
+        description: description.trim() || undefined,
+        attachmentId: verifiedAttachment?.id,
+      };
       const { data, error } = await apiClient.POST("/api/v1/expenses", {
         params: {
-          header: { [IDEMPOTENCY_KEY_HEADER]: generateSafeUuid() },
+          header: { [IDEMPOTENCY_KEY_HEADER]: idempotency.getKey("create-expense", body) },
         },
-        body: {
-          branchId: effectiveBranchId,
-          categoryId: effectiveCategoryId,
-          paymentMethod,
-          amount: amount.trim(),
-          incurredAt: parsedDate.toISOString(),
-          description: description.trim() || undefined,
-          attachmentId: verifiedAttachment?.id,
-        },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, t("expenses.recordExpenseApiError")));
@@ -158,6 +168,7 @@ function NewExpensePageContent() {
       return data;
     },
     onSuccess: (created) => {
+      idempotency.reset("create-expense");
       setFeedbackError(null);
       pushToast({
         title: t("expenses.recordedExpenseToast", {
@@ -201,7 +212,9 @@ function NewExpensePageContent() {
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setFeedbackError(null);
-    createExpenseMutation.mutate();
+    triggerLockedMutation(submitLock, createExpenseMutation.isPending, (release) => {
+      createExpenseMutation.mutate(undefined, { onSettled: release });
+    });
   }
 
   return (
@@ -352,6 +365,13 @@ function NewExpensePageContent() {
                     : t("actions.uploadVerifyReceipt")}
                 </Button>
               </div>
+              {uploadNewReceiptMutation.isPending ? (
+                <UploadProgressBar
+                  percent={uploadProgress}
+                  label={t("actions.uploadingProgress", { percent: uploadProgress })}
+                  testId="expense-receipt-upload-progress"
+                />
+              ) : null}
               {verifiedAttachment ? (
                 <p className="erp-type-helper-text font-medium text-[var(--status-success-fg)]">
                   {t("expenses.verifiedReceiptToast", { filename: verifiedAttachment.filename })}

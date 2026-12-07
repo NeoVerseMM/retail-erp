@@ -263,6 +263,7 @@ export interface ReportRepositoryPort {
     readonly to: Date;
     readonly timezone: string;
     readonly branchFilter: BranchScopeFilter;
+    readonly includeBreakdowns?: boolean;
   }): Promise<SalesSummaryQueryData>;
 
   getInventoryValuationData(input: {

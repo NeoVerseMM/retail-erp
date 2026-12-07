@@ -14,7 +14,7 @@ class RemotePortalRepository implements PortalRepository {
   }
 
   @override
-  Future<List<PortalInvoiceSummary>> listInvoices({
+  Future<PortalPaginatedList<PortalInvoiceSummary>> listInvoices({
     String? status,
     bool unpaidOnly = false,
     int page = 1,
@@ -30,11 +30,19 @@ class RemotePortalRepository implements PortalRepository {
         if (unpaidOnly) 'unpaidOnly': true,
       },
     );
-    final rawList = (response.data?['data'] as List<dynamic>?) ?? const <dynamic>[];
-    return rawList
+    final body = response.data ?? const <String, dynamic>{};
+    final rawList = (body['data'] as List<dynamic>?) ?? const <dynamic>[];
+    final items = rawList
         .whereType<Map<String, dynamic>>()
         .map(PortalInvoiceSummary.fromJson)
         .toList(growable: false);
+    final meta = PortalPageMeta.fromJson(
+      body['meta'] as Map<String, dynamic>?,
+      fallbackPage: page,
+      fallbackLimit: limit,
+      fallbackItemCount: items.length,
+    );
+    return PortalPaginatedList<PortalInvoiceSummary>(items: items, meta: meta);
   }
 
   @override
@@ -44,16 +52,27 @@ class RemotePortalRepository implements PortalRepository {
   }
 
   @override
-  Future<List<PortalReceiptSummary>> listReceipts({int page = 1, int limit = 25}) async {
+  Future<PortalPaginatedList<PortalReceiptSummary>> listReceipts({
+    int page = 1,
+    int limit = 25,
+  }) async {
     final response = await _apiClient.get<Map<String, dynamic>>(
       '/api/v1/portal/receipts',
       queryParameters: <String, Object?>{'page': page, 'limit': limit, 'sortOrder': 'desc'},
     );
-    final rawList = (response.data?['data'] as List<dynamic>?) ?? const <dynamic>[];
-    return rawList
+    final body = response.data ?? const <String, dynamic>{};
+    final rawList = (body['data'] as List<dynamic>?) ?? const <dynamic>[];
+    final items = rawList
         .whereType<Map<String, dynamic>>()
         .map(PortalReceiptSummary.fromJson)
         .toList(growable: false);
+    final meta = PortalPageMeta.fromJson(
+      body['meta'] as Map<String, dynamic>?,
+      fallbackPage: page,
+      fallbackLimit: limit,
+      fallbackItemCount: items.length,
+    );
+    return PortalPaginatedList<PortalReceiptSummary>(items: items, meta: meta);
   }
 
   @override

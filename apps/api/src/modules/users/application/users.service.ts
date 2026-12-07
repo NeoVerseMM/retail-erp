@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { Inject, Injectable, Optional } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { compareDecimal, normalizeBilingualText } from "@retail-erp/shared-utils";
@@ -139,6 +139,8 @@ function assertNoPrivilegeEscalation(
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     @Inject(UNIT_OF_WORK_PORT) private readonly unitOfWork: UnitOfWorkPort,
     @Inject(USERS_REPOSITORY_PORT) private readonly usersRepo: UsersRepositoryPort,
@@ -602,25 +604,37 @@ export class UsersService {
           },
         );
 
-        await this.auditLogsFacade.recordInCurrentTx({
-          tenantId: principal.tenantId,
-          actorId: principal.actorId,
-          actorType: "STAFF",
-          action: "STAFF_MEMBER_UPDATED",
-          entityType: "TENANT_MEMBERSHIP",
-          entityId: updated.membershipId,
-          oldValues: {
-            isOwner: existing.isOwner,
-            status: existing.status,
-            roleAssignments: existing.roleAssignments,
-          },
-          newValues: {
-            isOwner: updated.isOwner,
-            status: updated.status,
-            roleAssignments: updated.roleAssignments,
-          },
-          requestId: principal.requestId,
-        });
+        try {
+          await this.auditLogsFacade.recordInCurrentTx({
+            tenantId: principal.tenantId,
+            actorId: principal.actorId,
+            actorType: "STAFF",
+            action: "STAFF_MEMBER_UPDATED",
+            entityType: "TENANT_MEMBERSHIP",
+            entityId: updated.membershipId,
+            oldValues: {
+              isOwner: existing.isOwner,
+              status: existing.status,
+              roleAssignments: existing.roleAssignments,
+            },
+            newValues: {
+              isOwner: updated.isOwner,
+              status: updated.status,
+              roleAssignments: updated.roleAssignments,
+            },
+            requestId: principal.requestId,
+          });
+        } catch (auditErr) {
+          if (patch.isOwner !== undefined || patch.status !== undefined) {
+            await this.usersRepo.compensateMemberPlatformUpdate?.({
+              tenantId: principal.tenantId,
+              membershipId: existing.membershipId,
+              isOwner: existing.isOwner,
+              status: existing.status,
+            });
+          }
+          throw auditErr;
+        }
 
         return updated;
       })
@@ -656,6 +670,7 @@ export class UsersService {
       readonly phone?: string | null;
     },
   ): Promise<UserProfileRecord> {
+    this.assertPasswordSession(principal);
     let normalizedFullName: string | undefined;
     if (patch.fullName !== undefined) {
       normalizedFullName = normalizeBilingualText(patch.fullName);
@@ -701,25 +716,17 @@ export class UsersService {
     }
 
     if (principal.actorType === "STAFF") {
-      await this.unitOfWork.runInTenantTransaction(principal, () =>
-        this.auditLogsFacade.recordInCurrentTx({
-          tenantId: principal.tenantId,
-          actorId: principal.actorId,
-          actorType: "STAFF",
-          action: "USER_PROFILE_UPDATED",
-          entityType: "USER",
-          entityId: principal.actorId,
-          oldValues: {
-            fullName: updated.previous.fullName,
-            phone: updated.previous.phone,
-          },
-          newValues: {
-            fullName: updated.current.fullName,
-            phone: updated.current.phone,
-          },
-          requestId: principal.requestId,
-        }),
-      );
+      await this.recordBestEffortStaffSelfAudit(principal, {
+        action: "USER_PROFILE_UPDATED",
+        oldValues: {
+          fullName: updated.previous.fullName,
+          phone: updated.previous.phone,
+        },
+        newValues: {
+          fullName: updated.current.fullName,
+          phone: updated.current.phone,
+        },
+      });
     }
 
     return updated.current;
@@ -733,6 +740,7 @@ export class UsersService {
       readonly currentRefreshToken?: string;
     },
   ): Promise<{ readonly success: true; readonly revokedOtherSessionsCount: number }> {
+    this.assertPasswordSession(principal);
     if (input.newPassword === input.currentPassword) {
       throw new BadRequestDomainError(
         "New password must be different from your current password.",
@@ -761,18 +769,10 @@ export class UsersService {
     this.sessionVerifier?.invalidateUser(principal.actorId);
 
     if (principal.actorType === "STAFF") {
-      await this.unitOfWork.runInTenantTransaction(principal, () =>
-        this.auditLogsFacade.recordInCurrentTx({
-          tenantId: principal.tenantId,
-          actorId: principal.actorId,
-          actorType: "STAFF",
-          action: "USER_PASSWORD_CHANGED",
-          entityType: "USER",
-          entityId: principal.actorId,
-          newValues: { revokedOtherSessionsCount },
-          requestId: principal.requestId,
-        }),
-      );
+      await this.recordBestEffortStaffSelfAudit(principal, {
+        action: "USER_PASSWORD_CHANGED",
+        newValues: { revokedOtherSessionsCount },
+      });
     }
 
     return {
@@ -784,6 +784,7 @@ export class UsersService {
   async revokeAllSessions(
     principal: UserSelfPrincipal,
   ): Promise<{ readonly success: true; readonly revokedSessionsCount: number }> {
+    this.assertPasswordSession(principal);
     const revokedSessionsCount = await this.usersRepo.revokeAllUserSessions({
       userId: principal.actorId,
       actorType: principal.actorType,
@@ -794,18 +795,10 @@ export class UsersService {
     this.sessionVerifier?.invalidateUser(principal.actorId);
 
     if (principal.actorType === "STAFF") {
-      await this.unitOfWork.runInTenantTransaction(principal, () =>
-        this.auditLogsFacade.recordInCurrentTx({
-          tenantId: principal.tenantId,
-          actorId: principal.actorId,
-          actorType: "STAFF",
-          action: "USER_SESSIONS_REVOKED",
-          entityType: "USER",
-          entityId: principal.actorId,
-          newValues: { revokedSessionsCount },
-          requestId: principal.requestId,
-        }),
-      );
+      await this.recordBestEffortStaffSelfAudit(principal, {
+        action: "USER_SESSIONS_REVOKED",
+        newValues: { revokedSessionsCount },
+      });
     }
 
     return {
@@ -915,11 +908,34 @@ export class UsersService {
       );
     }
 
+    const credential = await this.usersRepo.findUserSecurityCredential(principal.actorId);
+    if (!credential || !credential.isActive) {
+      throw new UnauthorizedDomainError(
+        "User account is inactive or unavailable.",
+        "INVALID_SESSION",
+      );
+    }
+    if (isUserCurrentlyLocked(credential.lockedUntil)) {
+      throw new AccountLockedDomainError(
+        "Account is temporarily locked due to repeated failed verification attempts.",
+      );
+    }
+
     const matchedCounter = this.totpMfa.verifyEncryptedTotpWithCounter(
       claims.secretEnc,
       input.code,
     );
     if (matchedCounter === null) {
+      const lockedNow = await this.usersRepo.recordFailedPasswordVerification(
+        principal.actorId,
+        STAFF_MAX_FAILED_ATTEMPTS,
+        STAFF_LOCKOUT_MINUTES,
+      );
+      if (lockedNow) {
+        throw new AccountLockedDomainError(
+          "Account has been locked for 15 minutes due to repeated failed attempts.",
+        );
+      }
       throw new UnauthorizedDomainError("Invalid TOTP authenticator code.", "INVALID_MFA_CODE");
     }
 
@@ -941,18 +957,10 @@ export class UsersService {
     this.sessionVerifier?.invalidateUser(principal.actorId);
 
     if (principal.actorType === "STAFF") {
-      await this.unitOfWork.runInTenantTransaction(principal, () =>
-        this.auditLogsFacade.recordInCurrentTx({
-          tenantId: principal.tenantId,
-          actorId: principal.actorId,
-          actorType: "STAFF",
-          action: "USER_MFA_ENABLED",
-          entityType: "USER",
-          entityId: principal.actorId,
-          newValues: { enabled: true },
-          requestId: principal.requestId,
-        }),
-      );
+      await this.recordBestEffortStaffSelfAudit(principal, {
+        action: "USER_MFA_ENABLED",
+        newValues: { enabled: true },
+      });
     }
 
     return { enabled: true };
@@ -1016,21 +1024,53 @@ export class UsersService {
     this.sessionVerifier?.invalidateUser(principal.actorId);
 
     if (principal.actorType === "STAFF") {
+      await this.recordBestEffortStaffSelfAudit(principal, {
+        action: "USER_MFA_DISABLED",
+        newValues: { enabled: false },
+      });
+    }
+
+    return { enabled: false };
+  }
+
+  private async recordBestEffortStaffSelfAudit(
+    principal: StaffTenantContext,
+    input: {
+      readonly action: string;
+      readonly oldValues?: Record<string, unknown>;
+      readonly newValues?: Record<string, unknown>;
+    },
+  ): Promise<void> {
+    try {
       await this.unitOfWork.runInTenantTransaction(principal, () =>
         this.auditLogsFacade.recordInCurrentTx({
           tenantId: principal.tenantId,
           actorId: principal.actorId,
           actorType: "STAFF",
-          action: "USER_MFA_DISABLED",
+          action: input.action,
           entityType: "USER",
           entityId: principal.actorId,
-          newValues: { enabled: false },
+          ...(input.oldValues ? { oldValues: input.oldValues } : {}),
+          ...(input.newValues ? { newValues: input.newValues } : {}),
           requestId: principal.requestId,
         }),
       );
+    } catch (error) {
+      const sanitizedError =
+        error instanceof Error
+          ? `${error.name}: ${error.message.replace(/postgres(?:ql)?:\/\/[^\s@]+@/gi, "postgresql://[REDACTED]@")}`
+          : "UnknownError";
+      this.logger.error(
+        JSON.stringify({
+          event: "CROSS_DB_AUDIT_WRITE_FAILED",
+          requestId: principal.requestId,
+          tenantId: principal.tenantId,
+          userId: principal.actorId,
+          action: input.action,
+          error: sanitizedError,
+        }),
+      );
     }
-
-    return { enabled: false };
   }
 
   private assertPasswordSession(principal: UserSelfPrincipal): void {

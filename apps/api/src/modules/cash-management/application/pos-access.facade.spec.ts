@@ -380,5 +380,99 @@ describe("PosAccessFacade", () => {
       expect(txOrder).toEqual(["tx:start", "tx:end", "recordPinFailedAttempt"]);
       expect(recordPinFailedAttempt).toHaveBeenCalledWith("tenant-1", "mem-approver", 5, 15);
     });
+
+    it("executes argon2id PIN verification and Platform membership lookup outside Business DB transactions on createApproval", async () => {
+      const hasher = new PasswordHasherService();
+      const pinHash = await hasher.hashSecret("482910");
+      const events: string[] = [];
+      let inBusinessTx = false;
+
+      const unitOfWork: UnitOfWorkPort = {
+        async runInTenantTransaction(ctx, work) {
+          inBusinessTx = true;
+          events.push("tx:start");
+          try {
+            return await work({ tenantId: ctx.tenantId, requestId: ctx.requestId });
+          } finally {
+            inBusinessTx = false;
+            events.push("tx:end");
+          }
+        },
+      };
+
+      vi.spyOn(hasher, "verifySecret").mockImplementation(async (hash, plain) => {
+        events.push(`argon2:inTx=${inBusinessTx}`);
+        return plain === "482910" && hash.length > 0;
+      });
+
+      const repo = {
+        assertActiveBranchExists: vi.fn().mockResolvedValue(undefined),
+        findCredentialByMembershipId: vi.fn().mockResolvedValue({
+          id: "cred-1",
+          tenantId: "tenant-1",
+          membershipId: "mem-approver",
+          userId: "user-approver",
+          pinHash,
+          pinSetAt: new Date(),
+          failedAttempts: 1,
+          lockedUntil: null,
+          isActive: true,
+        }),
+        findPlatformMembershipSnapshot: vi.fn().mockImplementation(async () => {
+          events.push(`platformLookup:inTx=${inBusinessTx}`);
+          return {
+            userId: "user-approver",
+            email: "manager@shop.local",
+            fullName: "Branch Manager",
+            passwordHash: "hash",
+            isUserActive: true,
+            membershipId: "mem-approver",
+            membershipStatus: "ACTIVE",
+          };
+        }),
+        resetPinFailedAttempts: vi.fn().mockResolvedValue(undefined),
+        getStaffBranchAuthz: vi.fn().mockResolvedValue({
+          hasBranchAccess: true,
+          permissions: ["cash.session.review"],
+          maxDiscountPercent: "20.00",
+        }),
+        createApproval: vi.fn().mockResolvedValue(undefined),
+      } as unknown as CashManagementRepositoryPort;
+
+      const auditLogsFacade = {
+        recordInCurrentTx: vi.fn().mockResolvedValue(undefined),
+      } as unknown as AuditLogsFacade;
+
+      const facade = new PosAccessFacade(unitOfWork, repo, hasher, auditLogsFacade);
+      const approvalsFacade = new ApprovalsFacade(
+        unitOfWork,
+        repo,
+        facade,
+        hasher,
+        auditLogsFacade,
+      );
+
+      const res = await approvalsFacade.createApproval(
+        makeStaffPrincipal({ tenantId: "tenant-1" }),
+        {
+          action: "CASH_DROP",
+          branchId: "branch-1",
+          binding: { cashierSessionId: "sess-1", amount: "10000.00" },
+          approverMembershipId: "mem-approver",
+          approverPin: "482910",
+          reason: "Safe drop",
+        },
+      );
+
+      expect(res.approvedById).toBe("user-approver");
+      expect(events).toEqual([
+        "tx:start",
+        "tx:end",
+        "argon2:inTx=false",
+        "platformLookup:inTx=false",
+        "tx:start",
+        "tx:end",
+      ]);
+    });
   });
 });

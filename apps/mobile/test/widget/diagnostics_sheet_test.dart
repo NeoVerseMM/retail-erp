@@ -17,6 +17,7 @@ import 'package:retail_erp_mobile/core/security/token_storage.dart';
 import 'package:retail_erp_mobile/core/theme/app_theme.dart';
 import 'package:retail_erp_mobile/core/widgets/app_widgets.dart';
 import 'package:retail_erp_mobile/features/auth/domain/auth_repository.dart';
+import 'package:retail_erp_mobile/features/auth/presentation/login_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'a11y_test_helper.dart';
@@ -297,6 +298,199 @@ void main() {
       } finally {
         handle.dispose();
       }
+    },
+  );
+
+  testWidgets(
+    'Release mode scopes LoginScreen & DiagnosticsSheet to safe support info (version, tenantCode, latestRequestId) and hides raw HTTP logs & Server URL controls (EN & MY, 2.0x a11y)',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      String? copiedClipboardText;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copiedClipboardText = (call.arguments as Map<dynamic, dynamic>)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      final handle = tester.ensureSemantics();
+      try {
+        final authRepo = _MockAuthRepository();
+        final logger = AppLogger(isReleaseMode: true);
+        when(() => authRepo.restoreSession()).thenAnswer((_) async => null);
+        when(
+          () => authRepo.portalLogin(
+            tenantCode: 'DUWUNSTAR',
+            phone: '09400000001',
+            passcode: '123456',
+          ),
+        ).thenAnswer((_) async {
+          logger.error(
+            tag: 'HTTP',
+            message: 'Service unavailable',
+            method: 'POST',
+            url: 'https://api.duwunstar.com/api/v1/auth/portal/login',
+            statusCode: 503,
+            requestId: 'req-prod-9988',
+          );
+          throw const ServiceUnavailableFailure(
+            message: 'Temporarily unavailable',
+            statusCode: 503,
+            requestId: 'req-prod-9988',
+          );
+        });
+
+        for (final locale in const <Locale>[Locale('en'), Locale('my')]) {
+          final l10n = locale.languageCode == 'my' ? AppL10n.my : AppL10n.en;
+          await tester.pumpWidget(
+            ProviderScope(
+              key: ValueKey<String>('release-${locale.languageCode}'),
+              overrides: [
+                authRepositoryProvider.overrideWithValue(authRepo),
+                appLoggerProvider.overrideWithValue(logger),
+                tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+              ],
+              child: MaterialApp(
+                locale: locale,
+                supportedLocales: const <Locale>[Locale('en'), Locale('my')],
+                localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                  AppL10n.delegate,
+                  ...GlobalMaterialLocalizations.delegates,
+                ],
+                theme: locale.languageCode == 'my' ? AppTheme.dark() : AppTheme.light(),
+                home: const MediaQuery(
+                  data: MediaQueryData(textScaler: TextScaler.linear(2.0)),
+                  child: LoginScreen(isReleaseMode: true),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.enterText(find.byType(TextFormField).at(0), '09400000001');
+          await tester.enterText(find.byType(TextFormField).at(1), '123456');
+          final signInBtn = find.text(l10n.signInCustomerPortal);
+          await tester.ensureVisible(signInBtn);
+          await tester.tap(signInBtn);
+          await tester.pumpAndSettle();
+
+          // Release LoginScreen does NOT claim "Server Settings" — shows support label instead.
+          expect(find.text(l10n.viewErrorLogsAndServerSettings), findsNothing);
+          final supportBtn = find.text(l10n.viewSupportInfoLabel);
+          expect(supportBtn, findsOneWidget);
+          await expectAccessible(tester);
+
+          await tester.ensureVisible(supportBtn);
+          await tester.tap(supportBtn);
+          await tester.pumpAndSettle();
+
+          // Release DiagnosticsSheet shows ONLY version, tenantCode, and latestRequestId.
+          expect(find.text(l10n.supportInfoTitle), findsOneWidget);
+          expect(find.text('0.1.0+1'), findsOneWidget);
+          expect(find.text('DUWUNSTAR'), findsOneWidget);
+          expect(find.text('req-prod-9988'), findsOneWidget);
+
+          // Raw HTTP URLs, Server URL controls, filter chips, and Copy All Logs are hidden!
+          expect(find.text(l10n.serverConnectionTitle), findsNothing);
+          expect(find.text(l10n.serverUrlInputLabel), findsNothing);
+          expect(find.text(l10n.errorAndNetworkLogsTitle), findsNothing);
+          expect(find.text(l10n.copyLogsLabel), findsNothing);
+          expect(
+            find.textContaining('https://api.duwunstar.com/api/v1/auth/portal/login'),
+            findsNothing,
+          );
+          await expectAccessible(tester);
+
+          // Copy Reference ID copies ONLY req-prod-9988.
+          copiedClipboardText = null;
+          final copyRefBtn = find.text(l10n.copyReferenceIdLabel);
+          await tester.ensureVisible(copyRefBtn);
+          await tester.tap(copyRefBtn);
+          await tester.pumpAndSettle();
+          expect(copiedClipboardText, 'req-prod-9988');
+
+          await tester.tap(find.byTooltip(l10n.closeTooltip));
+          await tester.pumpAndSettle();
+        }
+      } finally {
+        handle.dispose();
+      }
+    },
+  );
+
+  testWidgets(
+    'AppLifecyclePrivacyVeil masks screen on inactive/hidden/paused lifecycle states and clears on resumed',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      addTearDown(() {
+        final current = tester.binding.lifecycleState;
+        if (current == AppLifecycleState.paused) {
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        } else if (current == AppLifecycleState.hidden) {
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        } else if (current == AppLifecycleState.inactive) {
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        }
+      });
+
+      final authRepo = _MockAuthRepository();
+      when(() => authRepo.restoreSession()).thenAnswer((_) async => null);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(authRepo),
+            tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+          ],
+          child: const RetailErpApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Default / resumed state shows zero privacy veil.
+      expect(find.byKey(AppLifecyclePrivacyVeil.veilKey), findsNothing);
+
+      // Step through Flutter's valid lifecycle state machine:
+      // resumed -> inactive -> hidden -> paused -> hidden -> inactive -> resumed.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(find.byKey(AppLifecyclePrivacyVeil.veilKey), findsOneWidget);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump();
+      expect(find.byKey(AppLifecyclePrivacyVeil.veilKey), findsOneWidget);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      expect(find.byKey(AppLifecyclePrivacyVeil.veilKey), findsOneWidget);
+
+      // Returning through hidden -> inactive -> resumed keeps veil up until resumed.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump();
+      expect(find.byKey(AppLifecyclePrivacyVeil.veilKey), findsOneWidget);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(find.byKey(AppLifecyclePrivacyVeil.veilKey), findsOneWidget);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.byKey(AppLifecyclePrivacyVeil.veilKey), findsNothing);
     },
   );
 }

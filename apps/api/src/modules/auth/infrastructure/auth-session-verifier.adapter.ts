@@ -1,7 +1,9 @@
 import { Inject, Injectable, Optional } from "@nestjs/common";
-import type {
-  AuthSessionVerifierPort,
-  JwtClaimsPayload,
+import { compareDecimal } from "@retail-erp/shared-utils";
+import {
+  computePasscodeFingerprint,
+  type AuthSessionVerifierPort,
+  type JwtClaimsPayload,
 } from "../../../common/application/auth-session-verifier.port.js";
 import {
   ForbiddenDomainError,
@@ -10,7 +12,12 @@ import {
 import { POS_PIN_ALLOWED_PERMISSION_SET } from "../../../common/domain/rbac-catalog.js";
 import type { AuthenticatedPrincipal } from "../../../common/domain/tenant-context.js";
 import { PosAccessFacade } from "../../cash-management/application/pos-access.facade.js";
-import { AUTH_REPOSITORY_PORT, type AuthRepositoryPort } from "../domain/auth.repository.js";
+import {
+  AUTH_REPOSITORY_PORT,
+  resolveEffectivePasswordStaffAuthz,
+  resolvePosPinTerminalPermissions,
+  type AuthRepositoryPort,
+} from "../domain/auth.repository.js";
 
 const CACHE_TTL_MS = 15_000;
 const MAX_CACHE_ENTRIES = 2000;
@@ -23,6 +30,7 @@ type CachedPrincipalSnapshot = DistributiveOmit<AuthenticatedPrincipal, "request
 interface CacheEntry {
   readonly userId: string;
   readonly tenantId: string | null;
+  readonly customerId?: string;
   readonly expiresAt: number;
   readonly principal: CachedPrincipalSnapshot;
 }
@@ -52,6 +60,18 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
     }
   }
 
+  invalidateCustomer(tenantId: string, customerId?: string): void {
+    for (const [key, entry] of this.cache.entries()) {
+      if (
+        entry.tenantId === tenantId &&
+        entry.principal.actorType === "CUSTOMER" &&
+        (customerId === undefined || entry.customerId === customerId)
+      ) {
+        this.cache.delete(key);
+      }
+    }
+  }
+
   invalidateAll(): void {
     this.cache.clear();
   }
@@ -59,7 +79,7 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
   private buildCacheKey(claims: VersionedJwtClaimsPayload): string {
     const tv = claims.tv ?? "";
     if (claims.actorType === "CUSTOMER") {
-      return `C:${claims.tenantId ?? ""}:${claims.sub}:${claims.customerId ?? ""}`;
+      return `C:${claims.tenantId ?? ""}:${claims.sub}:${claims.customerId ?? ""}:${claims.ph ?? ""}`;
     }
     if (claims.actorType === "PLATFORM") {
       return `P:${claims.sub}:${tv}`;
@@ -109,6 +129,12 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
     claims: VersionedJwtClaimsPayload,
     requestId: string,
   ): Promise<AuthenticatedPrincipal> {
+    const cacheKey = this.buildCacheKey(claims);
+    const cached = this.getCached(cacheKey);
+    if (cached) {
+      return { ...cached, requestId } as AuthenticatedPrincipal;
+    }
+
     if (claims.actorType === "CUSTOMER") {
       if (!claims.tenantId || !claims.customerId) {
         throw new UnauthorizedDomainError("Malformed portal access token.", "INVALID_ACCESS_TOKEN");
@@ -140,21 +166,28 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
           "PORTAL_ACCOUNT_INACTIVE",
         );
       }
+      if (claims.ph && claims.ph !== computePasscodeFingerprint(identity.passcodeHash)) {
+        throw new UnauthorizedDomainError(
+          "Customer portal passcode has been changed.",
+          "SESSION_REVOKED",
+        );
+      }
 
-      return {
+      const customerSnapshot: CachedPrincipalSnapshot = {
         actorType: "CUSTOMER",
         audience: "retail-erp:portal",
         tenantId: claims.tenantId,
         actorId: claims.sub,
         customerId: claims.customerId,
-        requestId,
       };
-    }
+      this.setCached(cacheKey, {
+        userId: claims.sub,
+        tenantId: claims.tenantId,
+        customerId: claims.customerId,
+        principal: customerSnapshot,
+      });
 
-    const cacheKey = this.buildCacheKey(claims);
-    const cached = this.getCached(cacheKey);
-    if (cached) {
-      return { ...cached, requestId } as AuthenticatedPrincipal;
+      return { ...customerSnapshot, requestId } as AuthenticatedPrincipal;
     }
 
     const user = await this.authRepo.findStaffUserById(claims.sub);
@@ -234,12 +267,28 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
         membership.membershipId,
         requestId,
       );
-      if (authz.allowedBranchIds && !authz.allowedBranchIds.includes(terminal.branchId)) {
+      const posAuthz = resolvePosPinTerminalPermissions(
+        authz,
+        membership.isOwner,
+        terminal.branchId,
+        POS_PIN_ALLOWED_PERMISSION_SET,
+      );
+      if (!posAuthz.hasBranchAccess) {
         throw new ForbiddenDomainError(
           "Staff member does not have access to this POS terminal's branch.",
           "TERMINAL_BRANCH_ACCESS_DENIED",
         );
       }
+      const terminalBranchMaxDiscount =
+        authz.tenantWideMaxDiscountPercent !== undefined &&
+        authz.branchMaxDiscountPercent !== undefined
+          ? compareDecimal(
+              authz.branchMaxDiscountPercent[terminal.branchId] ?? "0.00",
+              authz.tenantWideMaxDiscountPercent,
+            ) > 0
+            ? (authz.branchMaxDiscountPercent[terminal.branchId] ?? "0.00")
+            : authz.tenantWideMaxDiscountPercent
+          : authz.maxDiscountPercent;
       const principalSnapshot: CachedPrincipalSnapshot = {
         actorType: "STAFF",
         audience: "retail-erp:staff",
@@ -252,8 +301,16 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
         cashDrawerId: terminal.cashDrawerId,
         branchId: terminal.branchId,
         allowedBranchIds: [terminal.branchId],
-        permissions: authz.permissions.filter((p) => POS_PIN_ALLOWED_PERMISSION_SET.has(p)),
-        maxDiscountPercent: authz.maxDiscountPercent,
+        permissions: posAuthz.permissions,
+        tenantWidePermissions: [],
+        branchPermissions: { [terminal.branchId]: posAuthz.permissions },
+        maxDiscountPercent: terminalBranchMaxDiscount,
+        ...(authz.tenantWideMaxDiscountPercent !== undefined
+          ? {
+              tenantWideMaxDiscountPercent: "0.00",
+              branchMaxDiscountPercent: { [terminal.branchId]: terminalBranchMaxDiscount },
+            }
+          : {}),
       };
       this.setCached(cacheKey, {
         userId: user.id,
@@ -263,18 +320,31 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
       return { ...principalSnapshot, requestId } as AuthenticatedPrincipal;
     }
 
+    const effective = resolveEffectivePasswordStaffAuthz(authz, membership.isOwner);
     const principalSnapshot: CachedPrincipalSnapshot = {
       actorType: "STAFF",
       audience: "retail-erp:staff",
       tenantId: claims.tenantId,
       actorId: user.id,
       membershipId: membership.membershipId,
-      isOwner: Boolean(membership.isOwner || authz.isOwnerRole),
+      isOwner: effective.isOwner,
       sessionKind: "PASSWORD",
-      branchId: authz.branchId,
-      allowedBranchIds: authz.allowedBranchIds,
-      permissions: authz.permissions,
+      branchId: effective.branchId,
+      allowedBranchIds: effective.allowedBranchIds,
+      permissions: effective.permissions,
+      ...(effective.tenantWidePermissions !== undefined
+        ? { tenantWidePermissions: effective.tenantWidePermissions }
+        : {}),
+      ...(effective.branchPermissions !== undefined
+        ? { branchPermissions: effective.branchPermissions }
+        : {}),
       maxDiscountPercent: authz.maxDiscountPercent,
+      ...(authz.tenantWideMaxDiscountPercent !== undefined
+        ? { tenantWideMaxDiscountPercent: authz.tenantWideMaxDiscountPercent }
+        : {}),
+      ...(authz.branchMaxDiscountPercent !== undefined
+        ? { branchMaxDiscountPercent: authz.branchMaxDiscountPercent }
+        : {}),
     };
     this.setCached(cacheKey, {
       userId: user.id,

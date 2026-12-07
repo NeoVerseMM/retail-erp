@@ -45,6 +45,9 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   agentRules: false,
+  experimental: {
+    optimizePackageImports: ["lucide-react", "@/components/erp-ui"],
+  },
   allowedDevOrigins: [
     "192.168.100.29",
     "192.168.100.123",

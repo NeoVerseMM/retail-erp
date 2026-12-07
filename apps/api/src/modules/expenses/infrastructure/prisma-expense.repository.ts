@@ -1,5 +1,6 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
 import { buildMyanmarSearchVariants, roundMoney } from "@retail-erp/shared-utils";
+import { TenantCalendarService } from "../../../common/infrastructure/database/tenant-calendar.service.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import type { Prisma } from "../../../generated/prisma-business/client.js";
 import type {
@@ -113,9 +114,16 @@ function buildExpenseOrderBy(
 
 @Injectable()
 export class PrismaExpenseRepository implements ExpenseRepositoryPort {
-  constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
+  constructor(
+    private readonly unitOfWork: PrismaUnitOfWork,
+    @Optional() private readonly tenantCalendar?: TenantCalendarService,
+  ) {}
 
   async getTenantCurrencyScale(tenantId: string): Promise<number> {
+    if (this.tenantCalendar) {
+      const cal = await this.tenantCalendar.getTenantCalendar(tenantId);
+      return cal.currencyScale;
+    }
     const platformClient = this.unitOfWork.getPlatformClient();
     const tenant = await platformClient.tenant.findUnique({
       where: { id: tenantId },

@@ -1,8 +1,9 @@
 "use client";
 
+import { IDEMPOTENCY_KEY_HEADER } from "@retail-erp/api-client";
 import { toDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Lock, MailPlus, Plus, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { Lock, MailPlus, Plus, ShieldCheck, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -12,17 +13,18 @@ import {
   useRef,
   useState,
   type FormEvent,
-  type KeyboardEvent,
 } from "react";
 import {
+  ContextRail,
   EmptyState,
   FilterToolbar,
   isInteractiveRowTarget,
-  MetricStrip,
   PageHeader,
+  QueryErrorState,
   RowChevronCell,
   StatusBadge,
   TableSkeleton,
+  WorklistTabs,
 } from "@/components/erp-ui";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -37,9 +39,12 @@ import {
   isProtectedOwnerRole,
 } from "@/features/users/permission-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
-import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { apiClient, extractApiErrorMessage, toApiClientError } from "@/lib/api";
+import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { appendReturnTo, buildReturnTo } from "@/lib/navigation-context";
-import { BRANCH_QUERY_KEYS, ROLE_QUERY_KEYS } from "@/lib/query-keys";
+import { queryKeys, ROLE_QUERY_KEYS } from "@/lib/query-keys";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { triggerLockedMutation, useSubmitLock } from "@/lib/use-submit-lock";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
@@ -88,11 +93,13 @@ function UsersPageContent() {
   const rolesTabRef = useRef<HTMLButtonElement>(null);
 
   const [searchTerm, setSearchTerm] = useState(() => searchParams.get("search") ?? "");
+  const debouncedSearchTerm = useDebouncedValue(searchTerm, 250);
   const rawStatus = searchParams.get("status");
   const [statusFilter, setStatusFilter] = useState<UserStatusFilter>(() =>
     rawStatus === "INVITED" || rawStatus === "ACTIVE" || rawStatus === "SUSPENDED" ? rawStatus : "",
   );
   const [roleSearch, setRoleSearch] = useState(() => searchParams.get("roleSearch") ?? "");
+  const debouncedRoleSearch = useDebouncedValue(roleSearch, 250);
 
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
 
@@ -103,12 +110,14 @@ function UsersPageContent() {
 
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
+  const [idempotency] = useState(() => new PayloadIdempotencyTracker());
+  const inviteSubmitLock = useSubmitLock();
 
   const listParams = new URLSearchParams();
   if (activeTab === "roles") listParams.set("tab", "roles");
-  if (searchTerm.trim()) listParams.set("search", searchTerm.trim());
+  if (debouncedSearchTerm.trim()) listParams.set("search", debouncedSearchTerm.trim());
   if (statusFilter) listParams.set("status", statusFilter);
-  if (roleSearch.trim()) listParams.set("roleSearch", roleSearch.trim());
+  if (debouncedRoleSearch.trim()) listParams.set("roleSearch", debouncedRoleSearch.trim());
   const currentQueryString = listParams.toString();
   const currentReturnTo = buildReturnTo("/admin/users", currentQueryString);
   const newStaffHref = appendReturnTo("/admin/users/new", currentReturnTo);
@@ -123,22 +132,22 @@ function UsersPageContent() {
   }, [currentQueryString, currentReturnTo, router]);
 
   const usersQuery = useQuery({
-    queryKey: ["users", searchTerm, statusFilter],
+    queryKey: ["users", debouncedSearchTerm, statusFilter],
     enabled: canReadUsers,
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/users", {
+      const { data, error, response } = await apiClient.GET("/api/v1/users", {
         params: {
           query: {
             page: 1,
             limit: 100,
             sortOrder: "asc",
-            ...(searchTerm.trim() ? { search: searchTerm.trim() } : {}),
+            ...(debouncedSearchTerm.trim() ? { search: debouncedSearchTerm.trim() } : {}),
             ...(statusFilter ? { status: statusFilter } : {}),
           },
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("users.loadMembersError")));
+        throw toApiClientError(error, t("users.loadMembersError"), response.status);
       }
       return data;
     },
@@ -150,7 +159,7 @@ function UsersPageContent() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/users/invitations");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("users.loadInvitationsError")));
+        throw toApiClientError(error, t("users.loadInvitationsError"));
       }
       return data;
     },
@@ -160,9 +169,9 @@ function UsersPageContent() {
     queryKey: ROLE_QUERY_KEYS.list,
     enabled: canReadRoles,
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/roles");
+      const { data, error, response } = await apiClient.GET("/api/v1/roles");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("errors.loadRoles")));
+        throw toApiClientError(error, t("errors.loadRoles"), response.status);
       }
       return data;
     },
@@ -181,7 +190,7 @@ function UsersPageContent() {
   });
 
   const branchesQuery = useQuery({
-    queryKey: BRANCH_QUERY_KEYS.options,
+    queryKey: queryKeys.branches.options(session?.tenant?.id),
     enabled: (canReadUsers || canReadRoles) && canReadBranches,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/branches", {
@@ -200,17 +209,21 @@ function UsersPageContent() {
 
   const inviteMutation = useMutation({
     mutationFn: async () => {
+      const body = {
+        email: inviteEmail.trim().toLowerCase(),
+        isOwner: false,
+        roleAssignments: [
+          {
+            roleId: effectiveInviteRoleId,
+            branchId: inviteBranchId || null,
+          },
+        ],
+      };
       const { data, error } = await apiClient.POST("/api/v1/users/invitations", {
-        body: {
-          email: inviteEmail.trim().toLowerCase(),
-          isOwner: false,
-          roleAssignments: [
-            {
-              roleId: effectiveInviteRoleId,
-              branchId: inviteBranchId || null,
-            },
-          ],
+        headers: {
+          [IDEMPOTENCY_KEY_HEADER]: idempotency.getKey("invite-user", body),
         },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, t("users.sendInviteError")));
@@ -218,6 +231,7 @@ function UsersPageContent() {
       return data;
     },
     onSuccess: (created) => {
+      idempotency.reset("invite-user");
       setInviteEmail("");
       setInviteModalOpen(false);
       setFeedbackError(null);
@@ -240,7 +254,9 @@ function UsersPageContent() {
       setFeedbackError(t("users.inviteRequired"));
       return;
     }
-    inviteMutation.mutate();
+    triggerLockedMutation(inviteSubmitLock, inviteMutation.isPending, (release) => {
+      inviteMutation.mutate(undefined, { onSettled: release });
+    });
   }
 
   function selectAndFocusTab(nextTab: ActiveTab): void {
@@ -250,22 +266,6 @@ function UsersPageContent() {
       targetRef.current?.focus();
       targetRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
     });
-  }
-
-  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>): void {
-    if (!canReadUsers || !canReadRoles) {
-      return;
-    }
-    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-      event.preventDefault();
-      selectAndFocusTab(activeTab === "staff" ? "roles" : "staff");
-    } else if (event.key === "Home") {
-      event.preventDefault();
-      selectAndFocusTab("staff");
-    } else if (event.key === "End") {
-      event.preventDefault();
-      selectAndFocusTab("roles");
-    }
   }
 
   const members = useMemo(() => usersQuery.data?.data ?? [], [usersQuery.data?.data]);
@@ -295,7 +295,7 @@ function UsersPageContent() {
   }, [members]);
 
   const filteredRoles = useMemo(() => {
-    const q = roleSearch.trim().toLowerCase();
+    const q = debouncedRoleSearch.trim().toLowerCase();
     if (!q) {
       return roles;
     }
@@ -305,7 +305,7 @@ function UsersPageContent() {
         (role.description ?? "").toLowerCase().includes(q) ||
         role.permissionCodes.some((code) => code.toLowerCase().includes(q)),
     );
-  }, [roles, roleSearch]);
+  }, [debouncedRoleSearch, roles]);
 
   if (!canReadUsers && !canReadRoles) {
     return (
@@ -323,15 +323,12 @@ function UsersPageContent() {
   }
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       <PageHeader
         compact
-        headerBreakpoint="none"
-        eyebrow={t("domains.admin")}
         title={t("pages.users.title")}
-        subtitle={t("pages.users.subtitle")}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {canWriteUsers ? (
               <>
                 <Button
@@ -342,7 +339,7 @@ function UsersPageContent() {
                   onClick={() => setInviteModalOpen(true)}
                   className="gap-1.5"
                 >
-                  <MailPlus className="size-4" aria-hidden="true" />
+                  <MailPlus className="size-3.5" aria-hidden="true" />
                   <span>{t("users.sendInvitationButton")}</span>
                 </Button>
                 <Button
@@ -353,7 +350,7 @@ function UsersPageContent() {
                   className="gap-1.5"
                 >
                   <Link href={newStaffHref}>
-                    <UserPlus className="size-4" aria-hidden="true" />
+                    <UserPlus className="size-3.5" aria-hidden="true" />
                     <span>{t("actions.addStaff")}</span>
                   </Link>
                 </Button>
@@ -368,7 +365,7 @@ function UsersPageContent() {
                 className="gap-1.5"
               >
                 <Link href={newRoleHref}>
-                  <Plus className="size-4" aria-hidden="true" />
+                  <Plus className="size-3.5" aria-hidden="true" />
                   <span>{t("staffPermissions.createRoleButton")}</span>
                 </Link>
               </Button>
@@ -377,33 +374,17 @@ function UsersPageContent() {
         }
       />
 
-      <MetricStrip
+      <ContextRail
         ariaLabel={t("users.metricStripAria")}
         items={[
-          {
-            id: "roster",
-            label: t("users.metricRosterLabel"),
-            value: canReadUsers ? (usersQuery.data?.meta.totalItems ?? members.length) : "—",
-            detail: canReadUsers ? t("users.metricRosterDetail") : t("users.restrictedDetail"),
-            icon: <Users className="size-4" />,
-            active: activeTab === "staff" && statusFilter === "",
-            onClick: canReadUsers
-              ? () => {
-                  setSelectedTab("staff");
-                  setStatusFilter("");
-                }
-              : undefined,
-          },
           {
             id: "active-access",
             label: t("users.metricActiveLabel"),
             value: canReadUsers ? activeMembersCount : "—",
-            detail:
+            hint:
               suspendedMembersCount > 0
                 ? t("users.suspendedCountDetail", { count: suspendedMembersCount })
-                : t("users.noSuspendedDetail"),
-            tone: "success",
-            icon: <CheckCircle2 className="size-4" />,
+                : undefined,
             active: activeTab === "staff" && statusFilter === "ACTIVE",
             onClick: canReadUsers
               ? () => {
@@ -416,12 +397,7 @@ function UsersPageContent() {
             id: "pending-invites",
             label: t("users.metricInvitesLabel"),
             value: canReadUsers ? pendingInvites.length : "—",
-            detail:
-              pendingInvites.length > 0
-                ? t("users.awaitingAcceptanceDetail")
-                : t("users.queueClearDetail"),
             tone: pendingInvites.length > 0 ? "warning" : "neutral",
-            icon: <MailPlus className="size-4" />,
             active: activeTab === "staff" && statusFilter === "INVITED",
             onClick: canReadUsers
               ? () => {
@@ -434,13 +410,12 @@ function UsersPageContent() {
             id: "rbac-roles",
             label: t("users.metricRolesLabel"),
             value: canReadRoles ? roles.length : "—",
-            detail: canReadRoles
+            hint: canReadRoles
               ? t("users.rolesBreakdownDetail", {
                   custom: customRolesCount,
                   system: roles.length - customRolesCount,
                 })
-              : t("users.restrictedDetail"),
-            icon: <ShieldCheck className="size-4" />,
+              : undefined,
             active: activeTab === "roles",
             onClick: canReadUsers && canReadRoles ? () => setSelectedTab("roles") : undefined,
           },
@@ -455,57 +430,39 @@ function UsersPageContent() {
       ) : null}
 
       {feedbackSuccess ? (
-        <Alert>
+        <Alert variant="success">
           <AlertTitle>{t("common.success")}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 
       <Card variant="worklist">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
-          {canReadUsers && canReadRoles ? (
-            <div
-              role="tablist"
-              aria-label={t("staffPermissions.tablistLabel")}
-              className="erp-tablist erp-tablist--wrap max-w-full min-w-0 gap-y-1.5"
-            >
-              <button
-                ref={staffTabRef}
-                id="tab-staff-members"
-                type="button"
-                role="tab"
-                data-testid="tab-staff-members"
-                aria-selected={activeTab === "staff"}
-                tabIndex={activeTab === "staff" ? 0 : -1}
-                onClick={() => setSelectedTab("staff")}
-                onKeyDown={handleTabKeyDown}
-                className="erp-tab"
-              >
-                <Users className="size-4" aria-hidden="true" />
-                <span>
-                  {t("staffPermissions.tabStaffMembers")} (
-                  {usersQuery.data?.meta.totalItems ?? members.length})
-                </span>
-              </button>
-              <button
-                ref={rolesTabRef}
-                id="tab-roles-permissions"
-                type="button"
-                role="tab"
-                data-testid="tab-roles-permissions"
-                aria-selected={activeTab === "roles"}
-                tabIndex={activeTab === "roles" ? 0 : -1}
-                onClick={() => setSelectedTab("roles")}
-                onKeyDown={handleTabKeyDown}
-                className="erp-tab"
-              >
-                <ShieldCheck className="size-4" aria-hidden="true" />
-                <span>
-                  {t("staffPermissions.tabRolesPermissions")} ({roles.length})
-                </span>
-              </button>
-            </div>
-          ) : (
+        {canReadUsers && canReadRoles ? (
+          <WorklistTabs<ActiveTab>
+            ariaLabel={t("staffPermissions.tablistLabel")}
+            activeId={activeTab}
+            onChange={selectAndFocusTab}
+            tabs={[
+              {
+                id: "staff",
+                label: t("staffPermissions.tabStaffMembers"),
+                count: usersQuery.data?.meta.totalItems ?? members.length,
+                tabId: "tab-staff-members",
+                testId: "tab-staff-members",
+                tabRef: staffTabRef,
+              },
+              {
+                id: "roles",
+                label: t("staffPermissions.tabRolesPermissions"),
+                count: roles.length,
+                tabId: "tab-roles-permissions",
+                testId: "tab-roles-permissions",
+                tabRef: rolesTabRef,
+              },
+            ]}
+          />
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-2.5">
             <div className="erp-type-subsection-title flex items-center gap-2">
               {canReadUsers ? (
                 <>
@@ -519,26 +476,19 @@ function UsersPageContent() {
                 </>
               )}
             </div>
-          )}
+          </div>
+        )}
 
-          {canReadUsers ? (
-            <h2
-              id="staff-table-heading"
-              className={`erp-type-caption font-medium ${activeTab === "staff" ? "hidden md:block" : "hidden"}`}
-            >
-              {t("users.staffDirectoryHeading")}
-            </h2>
-          ) : null}
-          {canReadRoles ? (
-            <h2
-              id="roles-table-heading"
-              className={`erp-type-caption font-medium ${activeTab === "roles" ? "hidden md:block" : "hidden"}`}
-            >
-              {t("staffPermissions.rolesDirectoryTitle")} ·{" "}
-              {t("staffPermissions.rolesDirectoryDesc")}
-            </h2>
-          ) : null}
-        </div>
+        {canReadUsers ? (
+          <h2 id="staff-table-heading" className="sr-only">
+            {t("users.staffDirectoryHeading")}
+          </h2>
+        ) : null}
+        {canReadRoles ? (
+          <h2 id="roles-table-heading" className="sr-only">
+            {t("staffPermissions.rolesDirectoryTitle")}
+          </h2>
+        ) : null}
 
         <CardContent className="p-0">
           {canReadUsers ? (
@@ -618,6 +568,17 @@ function UsersPageContent() {
                     rows={5}
                     columns={canReadRoles ? 6 : 5}
                     label={t("actions.loading")}
+                  />
+                </div>
+              ) : usersQuery.isError ? (
+                <div className="p-4">
+                  <QueryErrorState
+                    error={usersQuery.error}
+                    title={t("users.loadMembersError")}
+                    fallbackMessage={t("users.loadMembersError")}
+                    isRetrying={usersQuery.isFetching}
+                    onRetry={() => usersQuery.refetch()}
+                    testId="users-query-error"
                   />
                 </div>
               ) : members.length === 0 ? (
@@ -766,10 +727,14 @@ function UsersPageContent() {
 
               {rolesQuery.isError ? (
                 <div className="p-4">
-                  <Alert variant="destructive">
-                    <AlertTitle>{t("errors.rolesUnavailable")}</AlertTitle>
-                    <AlertDescription>{rolesQuery.error.message}</AlertDescription>
-                  </Alert>
+                  <QueryErrorState
+                    error={rolesQuery.error}
+                    title={t("errors.rolesUnavailable")}
+                    fallbackMessage={t("errors.loadRoles")}
+                    isRetrying={rolesQuery.isFetching}
+                    onRetry={() => rolesQuery.refetch()}
+                    testId="roles-query-error"
+                  />
                 </div>
               ) : rolesQuery.isLoading ? (
                 <div className="p-4">

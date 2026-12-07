@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/errors/app_failure.dart';
 import '../../../core/l10n/app_l10n.dart';
 import '../../../core/preferences/preferences_controller.dart';
 import '../../../core/preferences/preferences_models.dart';
@@ -11,7 +13,9 @@ import '../../../core/widgets/app_widgets.dart';
 import 'auth_controller.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.isReleaseMode = kReleaseMode});
+
+  final bool isReleaseMode;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -50,7 +54,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final isMyanmar = context.isMyanmarLocale;
     final activeLocale = ref.watch(preferencesControllerProvider.select((s) => s.locale));
     final isBusy = ref.watch(authBusyProvider);
+    final actionFailure = ref.watch(authActionFailureProvider);
     final actionError = ref.watch(authActionErrorProvider);
+    final resolvedActionError = actionFailure != null
+        ? actionFailure.localizedMessage(l10n, fallback: l10n.authFailedFallback)
+        : (actionError == AppL10n.en.authFailedFallback ? l10n.authFailedFallback : actionError);
     final horizontalPadding = AppBreakpoints.isTabletOrWider(MediaQuery.sizeOf(context).width)
         ? AppSpacing.xxl
         : AppSpacing.md;
@@ -115,7 +123,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ],
                           ),
                         ),
-                        const PreferencesAppBarButton(),
+                        PreferencesAppBarButton(isReleaseMode: widget.isReleaseMode),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.sm),
@@ -187,20 +195,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ],
                     ),
-                    if (actionError != null && actionError.isNotEmpty) ...[
+                    if (resolvedActionError != null && resolvedActionError.isNotEmpty) ...[
                       const SizedBox(height: AppSpacing.sm),
                       AppErrorBanner(
-                        message: actionError,
+                        message: resolvedActionError,
+                        requestId: extractErrorRequestId(actionFailure),
                         onDismiss: () => ref.read(authControllerProvider.notifier).clearError(),
                       ),
                       const SizedBox(height: 6),
                       AppButton(
-                        label: l10n.viewErrorLogsAndServerSettings,
-                        icon: Icons.bug_report_outlined,
+                        label: widget.isReleaseMode
+                            ? l10n.viewSupportInfoLabel
+                            : l10n.viewErrorLogsAndServerSettings,
+                        icon: widget.isReleaseMode ? Icons.help_outline : Icons.bug_report_outlined,
                         variant: AppButtonVariant.secondary,
                         compact: true,
                         fullWidth: true,
-                        onPressed: () => showDiagnosticsSheet(context),
+                        onPressed: () =>
+                            showDiagnosticsSheet(context, isReleaseMode: widget.isReleaseMode),
                       ),
                     ],
                     const SizedBox(height: AppSpacing.sm),
@@ -261,7 +273,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             onFieldSubmitted: (_) => _submit(),
                             validator: (value) {
                               final trimmed = value?.trim() ?? '';
-                              if (trimmed.length < 4) {
+                              if (trimmed.length < 6) {
                                 return l10n.passcodeInvalidError;
                               }
                               return null;

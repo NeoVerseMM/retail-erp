@@ -24,10 +24,10 @@ test("Staff Admin ERP login, workspace verification, branches view, and sign-out
   const userMenuTrigger = page.getByTestId("header-user-menu-trigger");
   const userMenuPopover = page.getByTestId("header-user-menu-popover");
   await expect(userMenuTrigger).toBeVisible();
-  const sidebarFullName = (
-    await page.getByTestId("sidebar-user-profile-link").locator("p").first().innerText()
-  ).trim();
-  const expectedInitials = sidebarFullName
+  await userMenuTrigger.click();
+  await expect(userMenuPopover).toBeVisible();
+  const popoverFullName = (await userMenuPopover.locator("p").first().innerText()).trim();
+  const expectedInitials = popoverFullName
     .replace(/\([^)]*\)/g, " ")
     .trim()
     .split(/\s+/)
@@ -35,7 +35,13 @@ test("Staff Admin ERP login, workspace verification, branches view, and sign-out
     .map((word) => word[0]?.toUpperCase() ?? "")
     .join("");
   await expect(page.getByTestId("header-user-initials")).toHaveText(expectedInitials);
+  await page.keyboard.press("Escape");
+  await expect(userMenuPopover).not.toBeVisible();
 
+  const settingsToggle = page.getByTestId("sidebar-settings-toggle");
+  if ((await settingsToggle.getAttribute("aria-expanded")) !== "true") {
+    await settingsToggle.click();
+  }
   await page.getByRole("link", { name: "Shop Branches", exact: true }).click();
   await page.waitForURL("**/admin/branches");
   await expect(page.getByRole("heading", { name: "Shop Branches & Warehouses" })).toBeVisible();

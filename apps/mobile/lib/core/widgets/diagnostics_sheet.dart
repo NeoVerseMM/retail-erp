@@ -19,17 +19,21 @@ import 'app_text_field.dart';
 
 enum _LogFilter { all, errors, http }
 
-Future<void> showDiagnosticsSheet(BuildContext context) {
+Future<void> showDiagnosticsSheet(BuildContext context, {bool isReleaseMode = kReleaseMode}) {
   return showAppGlassModalBottomSheet<void>(
     context: context,
-    builder: (_) => const DiagnosticsSheet(),
+    builder: (_) => DiagnosticsSheet(isReleaseMode: isReleaseMode),
   );
 }
 
-/// Modal bottom sheet exposing runtime dev server URL overrides (`!kReleaseMode`),
+/// Modal bottom sheet exposing runtime dev server URL overrides (`!isReleaseMode`),
 /// `/api/v1/health` connectivity testing, and sanitized error/HTTP diagnostics logs.
+/// In release builds (`isReleaseMode == true`), shows only safe customer support metadata
+/// (app version, configured tenant code, and copyable latest `requestId`).
 class DiagnosticsSheet extends ConsumerStatefulWidget {
-  const DiagnosticsSheet({super.key});
+  const DiagnosticsSheet({super.key, this.isReleaseMode = kReleaseMode});
+
+  final bool isReleaseMode;
 
   @override
   ConsumerState<DiagnosticsSheet> createState() => _DiagnosticsSheetState();
@@ -106,7 +110,22 @@ class _DiagnosticsSheetState extends ConsumerState<DiagnosticsSheet> {
     setState(() {
       _serverFeedback = null;
     });
-    await ref.read(serverUrlControllerProvider.notifier).testConnection(normalized);
+    await ref
+        .read(serverUrlControllerProvider.notifier)
+        .testConnection(normalized, widget.isReleaseMode);
+  }
+
+  Future<void> _copyReferenceId(String requestId) async {
+    final l10n = context.l10n;
+    await Clipboard.setData(ClipboardData(text: requestId));
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _logFeedback = l10n.referenceIdCopiedMessage;
+    });
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(l10n.referenceIdCopiedMessage)));
   }
 
   Future<void> _copyLogs(String activeServerUrl) async {
@@ -131,14 +150,139 @@ class _DiagnosticsSheetState extends ConsumerState<DiagnosticsSheet> {
     });
   }
 
+  String? _resolveLatestRequestId(List<AppLogEntry> entries) {
+    for (var i = entries.length - 1; i >= 0; i--) {
+      final candidate = entries[i].requestId;
+      if (candidate != null && candidate.trim().isNotEmpty) {
+        return candidate.trim();
+      }
+    }
+    return ref.read(appLoggerProvider).latestRequestId;
+  }
+
+  Widget _buildReleaseSupportCard({
+    required BuildContext context,
+    required AppL10n l10n,
+    required bool isMyanmar,
+    required String appVersion,
+    required String tenantCode,
+    required String? latestRequestId,
+  }) {
+    final colors = context.appColors;
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Semantics(
+            header: true,
+            child: Text(
+              l10n.supportSummaryTitle,
+              style: AppTypography.withMyanmarSafety(
+                AppTypography.sectionTitle(colors.textPrimary, myanmar: isMyanmar),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            l10n.supportSummaryDescription,
+            style: AppTypography.withMyanmarSafety(
+              AppTypography.helperText(colors.textSecondary, myanmar: isMyanmar),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            l10n.appVersionLabel,
+            style: AppTypography.withMyanmarSafety(
+              AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(appVersion, style: AppTypography.bodyStrong(colors.textPrimary, myanmar: isMyanmar)),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            l10n.configuredTenantCodeLabel,
+            style: AppTypography.withMyanmarSafety(
+              AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(tenantCode, style: AppTypography.bodyStrong(colors.textPrimary, myanmar: isMyanmar)),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            l10n.latestRequestIdLabel,
+            style: AppTypography.withMyanmarSafety(
+              AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: colors.surfaceSubtle,
+              borderRadius: BorderRadius.circular(AppRadius.metricIcon),
+              border: Border.all(color: colors.border, width: 1),
+            ),
+            child: Text(
+              latestRequestId ?? l10n.noRecentRequestIdLabel,
+              style: AppTypography.withMyanmarSafety(
+                AppTypography.caption(
+                  latestRequestId != null ? colors.textPrimary : colors.textMuted,
+                  myanmar: isMyanmar,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AppButton(
+            label: l10n.copyReferenceIdLabel,
+            icon: Icons.content_copy_outlined,
+            variant: AppButtonVariant.secondary,
+            fullWidth: true,
+            onPressed: latestRequestId == null ? null : () => _copyReferenceId(latestRequestId),
+          ),
+          if (_logFeedback != null) ...<Widget>[
+            const SizedBox(height: AppSpacing.sm),
+            _DiagnosticsStatusBanner(isSuccess: true, title: _logFeedback!),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final l10n = context.l10n;
     final isMyanmar = context.isMyanmarLocale;
     final config = ref.watch(appConfigProvider);
-    final serverState = ref.watch(serverUrlControllerProvider);
     final entries = ref.watch(appLogEntriesProvider);
+
+    if (widget.isReleaseMode) {
+      final latestRequestId = _resolveLatestRequestId(entries);
+      return AppBottomSheetScaffold(
+        title: l10n.supportInfoTitle,
+        enableSelectionArea: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            const SizedBox(height: AppSpacing.md),
+            _buildReleaseSupportCard(
+              context: context,
+              l10n: l10n,
+              isMyanmar: isMyanmar,
+              appVersion: config.appVersion,
+              tenantCode: config.tenantCode,
+              latestRequestId: latestRequestId,
+            ),
+          ],
+        ),
+      );
+    }
+
+    final serverState = ref.watch(serverUrlControllerProvider);
 
     if (!_userEditedUrl && serverState.isLoaded && _urlController.text != serverState.activeUrl) {
       _urlController.text = serverState.activeUrl;
@@ -160,7 +304,7 @@ class _DiagnosticsSheetState extends ConsumerState<DiagnosticsSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          if (!kReleaseMode) ...<Widget>[
+          if (!widget.isReleaseMode) ...<Widget>[
             const SizedBox(height: AppSpacing.md),
             AppCard(
               padding: const EdgeInsets.all(AppSpacing.md),
@@ -339,10 +483,16 @@ class _DiagnosticsSheetState extends ConsumerState<DiagnosticsSheet> {
               message: l10n.noLogsMessage,
             )
           else
-            for (final entry in newestFirst) ...<Widget>[
-              _LogEntryCard(entry: entry),
-              const SizedBox(height: AppSpacing.sm),
-            ],
+            ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              itemCount: newestFirst.length,
+              itemBuilder: (context, index) => Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: _LogEntryCard(entry: newestFirst[index]),
+              ),
+            ),
         ],
       ),
     );

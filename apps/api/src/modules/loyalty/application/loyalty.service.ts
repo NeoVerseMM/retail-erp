@@ -499,46 +499,70 @@ export class LoyaltyService {
   async runExpirySweep(
     principal: StaffTenantContext,
   ): Promise<{ readonly accountsSwept: number; readonly pointsExpired: string }> {
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const now = new Date();
-      const uniqueAccountIds = await this.loyaltyRepo.findAccountIdsWithExpiredLots(
-        principal.tenantId,
-        now,
-      );
+    const SWEEP_CHUNK_SIZE = 200;
+    const MAX_SWEEP_CHUNKS = 10;
+    const now = new Date();
+    let totalAccountsSwept = 0;
+    let totalPointsExpired = "0.0000";
+    let afterAccountId: string | undefined;
 
-      let accountsSwept = 0;
-      let totalExpired = "0.0000";
+    for (let chunk = 0; chunk < MAX_SWEEP_CHUNKS; chunk += 1) {
+      const chunkResult = await this.unitOfWork.runInTenantTransaction(principal, async () => {
+        const uniqueAccountIds = await this.loyaltyRepo.findAccountIdsWithExpiredLots(
+          principal.tenantId,
+          now,
+          { limit: SWEEP_CHUNK_SIZE, afterAccountId },
+        );
 
-      for (const accountId of uniqueAccountIds) {
-        const account = await this.loyaltyRepo.lockAccountById(principal.tenantId, accountId);
-        if (!account) {
-          continue;
+        let chunkSwept = 0;
+        let chunkExpired = "0.0000";
+
+        for (const accountId of uniqueAccountIds) {
+          const account = await this.loyaltyRepo.lockAccountById(principal.tenantId, accountId);
+          if (!account) {
+            continue;
+          }
+          const swept = await this.loyaltyFacade.expireDueLotsForAccountInCurrentTx({
+            tenantId: principal.tenantId,
+            account,
+            asOf: now,
+            actorId: principal.actorId,
+          });
+          if (compareDecimal(swept.expiredPoints, "0") > 0) {
+            chunkSwept += 1;
+            chunkExpired = addMoney(chunkExpired, swept.expiredPoints, 4);
+          }
         }
-        const swept = await this.loyaltyFacade.expireDueLotsForAccountInCurrentTx({
-          tenantId: principal.tenantId,
-          account,
-          asOf: now,
-          actorId: principal.actorId,
-        });
-        if (compareDecimal(swept.expiredPoints, "0") > 0) {
-          accountsSwept += 1;
-          totalExpired = addMoney(totalExpired, swept.expiredPoints, 4);
+
+        if (chunkSwept > 0) {
+          await this.auditLogs.recordInCurrentTx({
+            tenantId: principal.tenantId,
+            actorId: principal.actorId,
+            actorType: "STAFF",
+            action: "LOYALTY_EXPIRY_SWEPT",
+            entityType: "loyalty_programs",
+            entityId: principal.tenantId,
+            newValues: { accountsSwept: chunkSwept, pointsExpired: chunkExpired },
+          });
         }
-      }
 
-      if (accountsSwept > 0) {
-        await this.auditLogs.recordInCurrentTx({
-          tenantId: principal.tenantId,
-          actorId: principal.actorId,
-          actorType: "STAFF",
-          action: "LOYALTY_EXPIRY_SWEPT",
-          entityType: "loyalty_programs",
-          entityId: principal.tenantId,
-          newValues: { accountsSwept, pointsExpired: totalExpired },
-        });
-      }
+        return {
+          fetchedCount: uniqueAccountIds.length,
+          lastAccountId: uniqueAccountIds[uniqueAccountIds.length - 1],
+          chunkSwept,
+          chunkExpired,
+        };
+      });
 
-      return { accountsSwept, pointsExpired: totalExpired };
-    });
+      totalAccountsSwept += chunkResult.chunkSwept;
+      totalPointsExpired = addMoney(totalPointsExpired, chunkResult.chunkExpired, 4);
+      afterAccountId = chunkResult.lastAccountId;
+
+      if (chunkResult.fetchedCount < SWEEP_CHUNK_SIZE || !afterAccountId) {
+        break;
+      }
+    }
+
+    return { accountsSwept: totalAccountsSwept, pointsExpired: totalPointsExpired };
   }
 }

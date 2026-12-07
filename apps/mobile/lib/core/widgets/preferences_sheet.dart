@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,7 +14,9 @@ import 'diagnostics_sheet.dart';
 
 /// Accessible AppBar icon button (`>= 48 x 48 dp`) opening [PreferencesSheet].
 class PreferencesAppBarButton extends StatelessWidget {
-  const PreferencesAppBarButton({super.key});
+  const PreferencesAppBarButton({super.key, this.isReleaseMode = kReleaseMode});
+
+  final bool isReleaseMode;
 
   @override
   Widget build(BuildContext context) {
@@ -23,23 +26,25 @@ class PreferencesAppBarButton extends StatelessWidget {
         minWidth: AppTouchTarget.minSize,
         minHeight: AppTouchTarget.minSize,
       ),
-      onPressed: () => showPreferencesSheet(context),
+      onPressed: () => showPreferencesSheet(context, isReleaseMode: isReleaseMode),
       icon: const Icon(Icons.tune_outlined),
     );
   }
 }
 
-Future<void> showPreferencesSheet(BuildContext context) {
+Future<void> showPreferencesSheet(BuildContext context, {bool isReleaseMode = kReleaseMode}) {
   return showAppGlassModalBottomSheet<void>(
     context: context,
-    builder: (_) => const PreferencesSheet(),
+    builder: (_) => PreferencesSheet(isReleaseMode: isReleaseMode),
   );
 }
 
-/// Shared modal sheet allowing Customer Portal and Staff Mobile users to update
+/// Shared modal sheet allowing Customer Portal users to update
 /// server-persisted Appearance (`LIGHT` / `DARK` / `SYSTEM`) and Language (`EN` / `MY`).
 class PreferencesSheet extends ConsumerWidget {
-  const PreferencesSheet({super.key});
+  const PreferencesSheet({super.key, this.isReleaseMode = kReleaseMode});
+
+  final bool isReleaseMode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -71,6 +76,7 @@ class PreferencesSheet extends ConsumerWidget {
             const SizedBox(height: AppSpacing.md),
             AppErrorBanner(
               message: prefs.errorMessage!,
+              requestId: prefs.errorRequestId,
               onDismiss: () => ref.read(preferencesControllerProvider.notifier).clearError(),
             ),
           ],
@@ -153,11 +159,11 @@ class PreferencesSheet extends ConsumerWidget {
           const Divider(),
           const SizedBox(height: AppSpacing.sm),
           AppButton(
-            label: l10n.serverAndErrorLogsLabel,
-            icon: Icons.bug_report_outlined,
+            label: isReleaseMode ? l10n.supportInfoTitle : l10n.serverAndErrorLogsLabel,
+            icon: isReleaseMode ? Icons.help_outline : Icons.bug_report_outlined,
             variant: AppButtonVariant.secondary,
             fullWidth: true,
-            onPressed: () => showDiagnosticsSheet(context),
+            onPressed: () => showDiagnosticsSheet(context, isReleaseMode: isReleaseMode),
           ),
         ],
       ),

@@ -2,31 +2,34 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { compareDecimal, sumMoney } from "@retail-erp/shared-utils";
-import { CheckCircle2, Clock, FilePlus2, FileText, Receipt } from "lucide-react";
+import { FilePlus2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import {
+  ContextRail,
   EmptyState,
   FilterToolbar,
   isInteractiveRowTarget,
-  MetricStrip,
   PageHeader,
+  QueryErrorState,
   RowChevronCell,
   StatusBadge,
   TableSkeleton,
+  WorklistTabs,
 } from "@/components/erp-ui";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { useI18n } from "@/i18n/i18n-provider";
-import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { apiClient, extractApiErrorMessage, toApiClientError } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
 import { formatDisplayDate } from "@/lib/date-format";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
 import { appendReturnTo, buildReturnTo } from "@/lib/navigation-context";
+import { queryKeys } from "@/lib/query-keys";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useAuth } from "@/providers/auth-provider";
 
 type InvoiceStatusFilter = "" | "DRAFT" | "FINALIZED" | "MIGRATED" | "VOIDED";
@@ -92,6 +95,8 @@ function InvoicesPageContent() {
   } | null>(null);
   const searchTerm =
     searchOverride && searchOverride.param === urlSearch ? searchOverride.value : urlSearch;
+  const debouncedSearchTerm = useDebouncedValue(searchTerm, 250);
+  const effectivePage = debouncedSearchTerm !== urlSearch ? 1 : page;
 
   function buildUrlParams(overrides: {
     readonly search?: string;
@@ -100,11 +105,11 @@ function InvoicesPageContent() {
     readonly unpaid?: boolean;
     readonly page?: number;
   }): URLSearchParams {
-    const nextSearch = overrides.search !== undefined ? overrides.search : searchTerm;
+    const nextSearch = overrides.search !== undefined ? overrides.search : debouncedSearchTerm;
     const nextStatus = overrides.status !== undefined ? overrides.status : statusFilter;
     const nextBranchId = overrides.branchId !== undefined ? overrides.branchId : branchFilter;
     const nextUnpaid = overrides.unpaid !== undefined ? overrides.unpaid : unpaidOnly;
-    const nextPage = overrides.page !== undefined ? overrides.page : page;
+    const nextPage = overrides.page !== undefined ? overrides.page : effectivePage;
 
     const params = new URLSearchParams();
     if (nextSearch.trim()) {
@@ -136,11 +141,31 @@ function InvoicesPageContent() {
     router.replace(next, { scroll: false });
   }
 
+  useEffect(() => {
+    if (debouncedSearchTerm === urlSearch) {
+      return;
+    }
+    const params = new URLSearchParams();
+    if (debouncedSearchTerm.trim()) {
+      params.set("search", debouncedSearchTerm.trim());
+    }
+    if (statusFilter) {
+      params.set("status", statusFilter);
+    }
+    if (branchFilter) {
+      params.set("branchId", branchFilter);
+    }
+    if (unpaidOnly) {
+      params.set("unpaid", "1");
+    }
+    router.replace(buildReturnTo("/admin/invoices", params), { scroll: false });
+  }, [branchFilter, debouncedSearchTerm, router, statusFilter, unpaidOnly, urlSearch]);
+
   const currentReturnTo = buildReturnTo("/admin/invoices", buildUrlParams({}));
   const newInvoiceHref = appendReturnTo("/admin/invoices/new", currentReturnTo);
 
   const branchesQuery = useQuery({
-    queryKey: ["branches-options"],
+    queryKey: queryKeys.branches.options(session?.tenant?.id),
     enabled: canRead && canReadBranches,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/branches", {
@@ -168,24 +193,31 @@ function InvoicesPageContent() {
   });
 
   const invoicesQuery = useQuery({
-    queryKey: ["invoices", searchTerm, statusFilter, branchFilter, unpaidOnly, page],
+    queryKey: [
+      "invoices",
+      debouncedSearchTerm,
+      statusFilter,
+      branchFilter,
+      unpaidOnly,
+      effectivePage,
+    ],
     enabled: canRead,
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/invoices", {
+      const { data, error, response } = await apiClient.GET("/api/v1/invoices", {
         params: {
           query: {
-            page,
+            page: effectivePage,
             limit: 25,
             sortOrder: "desc",
             unpaidOnly,
-            ...(searchTerm.trim() ? { search: searchTerm.trim() } : {}),
+            ...(debouncedSearchTerm.trim() ? { search: debouncedSearchTerm.trim() } : {}),
             ...(statusFilter ? { status: statusFilter } : {}),
             ...(branchFilter ? { branchId: branchFilter } : {}),
           },
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("invoices.loadInvoicesError")));
+        throw toApiClientError(error, t("invoices.loadInvoicesError"), response.status);
       }
       return data;
     },
@@ -233,12 +265,10 @@ function InvoicesPageContent() {
   );
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       <PageHeader
         compact
-        eyebrow={t("domains.sales")}
         title={t("pages.invoices.title")}
-        subtitle={t("pages.invoices.subtitle")}
         actions={
           canCreateSale ? (
             <Button
@@ -256,68 +286,65 @@ function InvoicesPageContent() {
         }
       />
 
-      {invoicesQuery.isError ? (
-        <Alert variant="destructive">
-          <AlertTitle>{t("invoices.errorAlertTitle")}</AlertTitle>
-          <AlertDescription>{invoicesQuery.error.message}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      <MetricStrip
+      <ContextRail
         ariaLabel={t("invoices.summaryAria")}
         items={[
-          {
-            id: "inv-total-count",
-            label: t("invoices.kpiTotalInvoices"),
-            value: invoicesMeta?.totalItems ?? invoices.length,
-            detail:
-              statusFilter || unpaidOnly || branchFilter
-                ? t("invoices.kpiFilteredResetHint")
-                : t("invoices.kpiAllVouchersHint"),
-            icon: <FileText className="size-4" />,
-            active: !statusFilter && !unpaidOnly && !branchFilter,
-            onClick: () => syncUrl({ status: "", unpaid: false, branchId: "", page: 1 }),
-          },
           {
             id: "inv-open-ar",
             label: t("invoices.kpiOpenAr"),
             value: formatMoneyDisplay(openArTotal, currencyScale, currency),
-            detail: t("invoices.kpiOpenArDetail", { count: unpaidCount }),
+            hint: t("invoices.kpiOpenArDetail", { count: unpaidCount }),
             tone: unpaidCount > 0 ? "warning" : "neutral",
-            icon: <Receipt className="size-4" />,
             active: unpaidOnly,
             onClick: () => syncUrl({ unpaid: !unpaidOnly, page: 1 }),
-          },
-          {
-            id: "inv-drafts",
-            label: t("invoices.kpiDraftInvoices"),
-            value: draftCount,
-            detail:
-              statusFilter === "DRAFT"
-                ? t("invoices.kpiDraftsOnlyHint")
-                : t("invoices.kpiPendingFinalizationHint"),
-            tone: draftCount > 0 ? "accent" : "neutral",
-            icon: <Clock className="size-4" />,
-            active: statusFilter === "DRAFT",
-            onClick: () => syncUrl({ status: statusFilter === "DRAFT" ? "" : "DRAFT", page: 1 }),
           },
           {
             id: "inv-billed-volume",
             label: t("invoices.kpiBilledVolume"),
             value: formatMoneyDisplay(activeVolumeTotal, currencyScale, currency),
-            detail: t("invoices.kpiExcludesVoided"),
-            icon: <CheckCircle2 className="size-4" />,
           },
         ]}
+        trailing={
+          draftCount > 0 ? (
+            <span className="erp-type-caption text-[var(--text-muted)] tabular-nums">
+              {t("invoices.kpiDraftInvoices")}: {draftCount}
+            </span>
+          ) : undefined
+        }
       />
 
       <Card variant="worklist">
+        <WorklistTabs<InvoiceStatusFilter>
+          ariaLabel={t("invoices.ledgerHeading")}
+          activeId={statusFilter}
+          onChange={(nextStatus) => syncUrl({ status: nextStatus, page: 1 })}
+          tabs={statusChipOptions.map((opt) => ({
+            id: opt.value,
+            label: opt.label,
+            count:
+              opt.value === ""
+                ? (invoicesMeta?.totalItems ?? invoices.length)
+                : opt.value === "DRAFT"
+                  ? draftCount
+                  : undefined,
+          }))}
+          trailing={
+            <button
+              type="button"
+              aria-pressed={unpaidOnly}
+              onClick={() => syncUrl({ unpaid: !unpaidOnly, page: 1 })}
+              className="erp-chip"
+            >
+              {t("invoices.filterUnpaidArOnly")}
+            </button>
+          }
+        />
+
         <FilterToolbar
           embedded
           searchValue={searchTerm}
           onSearchChange={(val) => {
             setSearchOverride({ param: urlSearch, value: val });
-            syncUrl({ search: val, page: 1 });
           }}
           searchInputId="inv-search-input"
           searchLabel={t("invoices.searchLabel")}
@@ -326,42 +353,21 @@ function InvoicesPageContent() {
             count: invoicesMeta?.totalItems ?? invoices.length,
           })}
           filters={
-            <div className="flex flex-wrap items-center gap-1.5">
-              {showBranchFilter ? (
-                <Select
-                  aria-label={t("table.branch")}
-                  value={branchFilter}
-                  onChange={(event) => syncUrl({ branchId: event.target.value, page: 1 })}
-                  className="h-8 w-auto min-w-[140px]"
-                >
-                  <option value="">{t("filters.allBranches")}</option>
-                  {branches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.code} — {b.name}
-                    </option>
-                  ))}
-                </Select>
-              ) : null}
-              {statusChipOptions.map((opt) => (
-                <button
-                  key={opt.value || "ALL"}
-                  type="button"
-                  aria-pressed={statusFilter === opt.value}
-                  onClick={() => syncUrl({ status: opt.value, page: 1 })}
-                  className="erp-chip"
-                >
-                  {opt.label}
-                </button>
-              ))}
-              <button
-                type="button"
-                aria-pressed={unpaidOnly}
-                onClick={() => syncUrl({ unpaid: !unpaidOnly, page: 1 })}
-                className="erp-chip"
+            showBranchFilter ? (
+              <Select
+                aria-label={t("table.branch")}
+                value={branchFilter}
+                onChange={(event) => syncUrl({ branchId: event.target.value, page: 1 })}
+                className="h-8 w-auto min-w-[140px]"
               >
-                {t("invoices.filterUnpaidArOnly")}
-              </button>
-            </div>
+                <option value="">{t("filters.allBranches")}</option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.code} — {b.name}
+                  </option>
+                ))}
+              </Select>
+            ) : undefined
           }
         />
 
@@ -372,6 +378,17 @@ function InvoicesPageContent() {
           {invoicesQuery.isLoading ? (
             <div className="p-4">
               <TableSkeleton rows={6} columns={7} label={t("actions.loading")} />
+            </div>
+          ) : invoicesQuery.isError ? (
+            <div className="p-4">
+              <QueryErrorState
+                error={invoicesQuery.error}
+                title={t("invoices.errorAlertTitle")}
+                fallbackMessage={t("invoices.loadInvoicesError")}
+                isRetrying={invoicesQuery.isFetching}
+                onRetry={() => invoicesQuery.refetch()}
+                testId="invoices-query-error"
+              />
             </div>
           ) : invoices.length === 0 ? (
             <div className="p-4">

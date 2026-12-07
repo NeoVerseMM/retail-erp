@@ -79,5 +79,66 @@ void main() {
         'Bearer [REDACTED] header rejected',
       );
     });
+
+    test('recordCrash redacts standalone JWTs, passcodes, PINs, and phone numbers while preserving stack frames', () {
+      AppLogEntry? reportedCrash;
+      final logger = AppLogger(isReleaseMode: true, onCrash: (entry) => reportedCrash = entry);
+
+      const rawJwt =
+          'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjdS0xIiwicGhvbmUiOiIwOTQwMDAwMDAwMSJ9.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
+      final exception = StateError(
+        'Portal crash for 09400000001 / +959 420 123 456 with invalid passcode 654321, '
+        'pin="998877", jwt=$rawJwt and bare $rawJwt',
+      );
+      final stack = StackTrace.fromString(
+        '#0 AuthController.portalLogin (package:retail_erp_mobile/auth.dart:102:15)\n'
+        '#1 Context phone=+1-415-555-0199 passcode=\'112233\' at 2026-12-06T21:57:17.123456Z',
+      );
+
+      final recorded = logger.recordCrash(exception, stack, source: 'FLUTTER');
+      expect(recorded, isNotNull);
+      expect(reportedCrash, same(recorded));
+      expect(logger.entries, hasLength(1));
+
+      final entry = logger.entries.single;
+      expect(entry.level, AppLogLevel.error);
+      expect(entry.tag, 'FLUTTER');
+      expect(entry.errorType, contains('StateError'));
+
+      // Sensitive JWTs, passcodes, PINs, and phone numbers are scrubbed from both message & stack.
+      for (final secret in <String>[
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9',
+        'SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c',
+        '09400000001',
+        '420 123 456',
+        '654321',
+        '998877',
+        '415-555-0199',
+        '112233',
+      ]) {
+        expect(entry.message, isNot(contains(secret)));
+        expect(entry.errorDetail, isNot(contains(secret)));
+      }
+
+      // Stack trace file/line numbers and ISO timestamps remain intact for debugging.
+      expect(entry.errorDetail, contains('package:retail_erp_mobile/auth.dart:102:15'));
+      expect(entry.errorDetail, contains('2026-12-06T21:57:17.123456Z'));
+    });
+
+    test('tracks latestRequestId across recordRequestId and clears it on clear()', () {
+      final logger = AppLogger(isReleaseMode: true);
+      expect(logger.latestRequestId, isNull);
+
+      logger.recordRequestId('req-release-001');
+      expect(logger.latestRequestId, 'req-release-001');
+      expect(logger.entries, isEmpty);
+
+      logger.error(tag: 'HTTP', message: 'Gateway timeout', requestId: 'req-release-002');
+      expect(logger.latestRequestId, 'req-release-002');
+
+      logger.clear();
+      expect(logger.entries, isEmpty);
+      expect(logger.latestRequestId, isNull);
+    });
   });
 }

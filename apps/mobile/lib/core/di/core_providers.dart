@@ -9,6 +9,7 @@ import '../config/app_config.dart';
 import '../config/server_url_controller.dart';
 import '../logging/app_logger.dart';
 import '../network/api_client.dart';
+import '../network/network_connectivity.dart';
 import '../preferences/preferences_repository.dart';
 import '../security/token_storage.dart';
 
@@ -47,6 +48,7 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   final config = ref.watch(appConfigProvider);
   final tokenStorage = ref.watch(tokenStorageProvider);
   final dispatcher = ref.watch(sessionExpiredDispatcherProvider);
+  final connectivityTracker = ref.watch(networkConnectivityTrackerProvider);
   final logger = ref.watch(appLoggerProvider);
 
   return ApiClient(
@@ -54,6 +56,7 @@ final apiClientProvider = Provider<ApiClient>((ref) {
     tokenStorage: tokenStorage,
     logger: logger,
     onSessionExpired: dispatcher.notify,
+    connectivityTracker: connectivityTracker,
   );
 });
 

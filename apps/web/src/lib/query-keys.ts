@@ -1,5 +1,22 @@
 import type { QueryClient } from "@tanstack/react-query";
 
+export const NO_TENANT_QUERY_SCOPE = "no-tenant" as const;
+
+export function resolveTenantQueryScope(tenantId?: string | null): string {
+  const trimmed = tenantId?.trim();
+  return trimmed ? trimmed : NO_TENANT_QUERY_SCOPE;
+}
+
+/**
+ * Cancels every in-flight query and clears the client query/mutation caches so
+ * resolving requests from a previous tenant or staff session cannot populate
+ * unscoped or newly mounted cache entries.
+ */
+export function resetClientQueryCache(queryClient: QueryClient): void {
+  void queryClient.cancelQueries();
+  queryClient.clear();
+}
+
 /**
  * Structured TanStack Query keys for shop branch queries.
  * Separating `list` (paginated `{ data, meta }` envelope) from `options`
@@ -50,3 +67,50 @@ export async function invalidateAllRoleQueries(queryClient: QueryClient): Promis
     queryClient.invalidateQueries({ queryKey: ROLE_QUERY_KEYS.permissions }),
   ]);
 }
+
+/**
+ * Tenant-aware TanStack Query key builders. Leading root segments match existing
+ * invalidation prefixes (e.g. `["shop-profile"]`, `["branches"]`, `["roles"]`) so
+ * prefix invalidation continues to work across both legacy and tenant-scoped callers.
+ */
+export const queryKeys = {
+  shopProfile: (tenantId?: string | null) =>
+    ["shop-profile", resolveTenantQueryScope(tenantId)] as const,
+  tenantSettings: (tenantId?: string | null) =>
+    ["tenant-settings", resolveTenantQueryScope(tenantId)] as const,
+  branches: {
+    all: (tenantId?: string | null) =>
+      tenantId !== undefined
+        ? (["branches", resolveTenantQueryScope(tenantId)] as const)
+        : BRANCH_QUERY_KEYS.all,
+    list: (tenantId?: string | null, filters?: Record<string, unknown>) =>
+      filters !== undefined
+        ? ([
+            "branches",
+            "list",
+            ...(tenantId !== undefined ? [resolveTenantQueryScope(tenantId)] : []),
+            filters,
+          ] as const)
+        : tenantId !== undefined
+          ? (["branches", "list", resolveTenantQueryScope(tenantId)] as const)
+          : BRANCH_QUERY_KEYS.list,
+    options: (tenantId?: string | null) =>
+      tenantId !== undefined
+        ? (["branches", "options", resolveTenantQueryScope(tenantId)] as const)
+        : BRANCH_QUERY_KEYS.options,
+  },
+  roles: {
+    all: (tenantId?: string | null) =>
+      tenantId !== undefined
+        ? (["roles", resolveTenantQueryScope(tenantId)] as const)
+        : ROLE_QUERY_KEYS.all,
+    list: (tenantId?: string | null) =>
+      tenantId !== undefined
+        ? (["roles", "list", resolveTenantQueryScope(tenantId)] as const)
+        : ROLE_QUERY_KEYS.list,
+    permissions: (tenantId?: string | null) =>
+      tenantId !== undefined
+        ? (["permissions", resolveTenantQueryScope(tenantId)] as const)
+        : ROLE_QUERY_KEYS.permissions,
+  },
+} as const;

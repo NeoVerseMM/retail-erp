@@ -99,6 +99,25 @@ export function getBoundTerminalServerSnapshot(): BoundPosTerminal | null {
   return null;
 }
 
+/**
+ * Returns `true` strictly when a bound POS terminal exists in local storage AND its
+ * normalized `domainCode` matches the active authenticated tenant's `domainCode`.
+ */
+export function isBoundTerminalForTenant(
+  bound: BoundPosTerminal | null,
+  tenantDomainCode: string | null | undefined,
+): bound is BoundPosTerminal {
+  if (!bound) {
+    return false;
+  }
+  const normalizedBoundDomain = bound.domainCode.trim().toUpperCase();
+  const normalizedTenantDomain = (tenantDomainCode ?? "").trim().toUpperCase();
+  if (normalizedBoundDomain.length === 0 || normalizedTenantDomain.length === 0) {
+    return false;
+  }
+  return normalizedBoundDomain === normalizedTenantDomain;
+}
+
 export function saveBoundTerminal(binding: BoundPosTerminal): void {
   if (typeof window === "undefined" || typeof window.localStorage === "undefined") {
     return;

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -9,31 +10,27 @@ import {
   ArrowUpRight,
   Banknote,
   ChevronRight,
-  Package,
   ShoppingCart,
-  Sliders,
   UserCircle,
   Users,
-  Wallet,
 } from "lucide-react";
 import { getVisibleModules } from "@/components/erp-shell/erp-navigation";
 import {
   buildPaymentMixSlices,
   computeInventoryHealth,
-  DashboardDonutChart,
-  DashboardTopProductsChart,
-  DashboardTrendChart,
+  ContextRail,
   EmptyState,
   MetricStrip,
   PageHeader,
   QuantityDisplay,
+  QueryErrorState,
   StatusBadge,
   TableSkeleton,
   type DonutSliceItem,
   type TopProductMetric,
 } from "@/components/erp-ui";
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
@@ -45,12 +42,46 @@ import {
   useOwnerDashboardQuery,
 } from "@/features/dashboard/owner-overview-section";
 import { useI18n } from "@/i18n/i18n-provider";
-import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { apiClient, extractApiErrorMessage, toApiClientError } from "@/lib/api";
 import { filterActiveBranches, hasMultipleBranches } from "@/lib/branch-helpers";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/date-format";
 import { formatMoneyDisplay } from "@/lib/money";
+import { queryKeys } from "@/lib/query-keys";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
+
+const DashboardTrendChart = dynamic(
+  () => import("@/components/erp-ui/dashboard-trend-chart").then((mod) => mod.DashboardTrendChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="erp-skeleton-pulse h-56 rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+    ),
+  },
+);
+const DashboardTopProductsChart = dynamic(
+  () =>
+    import("@/components/erp-ui/dashboard-top-products-chart").then(
+      (mod) => mod.DashboardTopProductsChart,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="p-4">
+        <div className="erp-skeleton-pulse h-44 rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+      </div>
+    ),
+  },
+);
+const DashboardDonutChart = dynamic(
+  () => import("@/components/erp-ui/dashboard-donut-chart").then((mod) => mod.DashboardDonutChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="erp-skeleton-pulse h-36 rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+    ),
+  },
+);
 
 type DatePreset = "7D" | "30D" | "90D" | "MTD";
 
@@ -117,11 +148,11 @@ export default function AdminDashboardPage() {
   });
 
   const branchesQuery = useQuery({
-    queryKey: ["dashboard-branches"],
+    queryKey: queryKeys.branches.options(session?.tenant?.id),
     enabled: Boolean(session) && canReadBranches,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/branches", {
-        params: { query: { page: 1, limit: 50, sortOrder: "asc" } },
+        params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, t("errors.loadBranches")));
@@ -166,7 +197,7 @@ export default function AdminDashboardPage() {
     queryKey: ["executive-dashboard", { fromDate, toDate, branchId }],
     enabled: Boolean(session) && canReadReports,
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/reports/dashboard", {
+      const { data, error, response } = await apiClient.GET("/api/v1/reports/dashboard", {
         params: {
           query: {
             fromDate,
@@ -176,7 +207,7 @@ export default function AdminDashboardPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("dashboard.loadDashboardError")));
+        throw toApiClientError(error, t("dashboard.loadDashboardError"), response.status);
       }
       return data;
     },
@@ -186,7 +217,7 @@ export default function AdminDashboardPage() {
     queryKey: ["dashboard-inventory-health", { branchId }],
     enabled: Boolean(session) && canReadReports,
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/reports/inventory-valuation", {
+      const { data, error, response } = await apiClient.GET("/api/v1/reports/inventory-valuation", {
         params: {
           query: {
             page: 1,
@@ -198,7 +229,7 @@ export default function AdminDashboardPage() {
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("dashboard.loadInventoryHealthError")));
+        throw toApiClientError(error, t("dashboard.loadInventoryHealthError"), response.status);
       }
       return data;
     },
@@ -238,7 +269,9 @@ export default function AdminDashboardPage() {
   const tenant = session.tenant;
   const currency = dashboardQuery.data?.currency ?? tenant.defaultCurrency;
   const currencyScale = dashboardQuery.data?.currencyScale ?? tenant.currencyScale;
-  const visibleModules = getVisibleModules(hasPermission);
+  const visibleModules = getVisibleModules(hasPermission, {
+    sessionKind: session.sessionKind,
+  });
 
   const dailyTrend = dashboardQuery.data?.dailyTrend ?? [];
   const paymentMix = dashboardQuery.data?.paymentMix ?? [];
@@ -344,22 +377,6 @@ export default function AdminDashboardPage() {
     ? { href: "/admin/pos", label: t("actions.openPosCounter"), icon: ShoppingCart }
     : null;
 
-  const secondaryQuickActions = [
-    hasPermission("inventory.adjust")
-      ? { href: "/admin/inventory", label: t("actions.adjustStock"), icon: Sliders }
-      : null,
-    hasPermission("expenses.write")
-      ? { href: "/admin/expenses", label: t("actions.recordExpense"), icon: Wallet }
-      : null,
-    hasPermission("purchases.write")
-      ? { href: "/admin/purchases", label: t("actions.createPo"), icon: Package }
-      : null,
-  ].filter((item): item is { href: string; label: string; icon: typeof ShoppingCart } =>
-    Boolean(item),
-  );
-
-  const hasQuickActions = Boolean(primaryQuickAction || secondaryQuickActions.length > 0);
-
   return (
     <div className="space-y-3">
       <PageHeader
@@ -369,7 +386,7 @@ export default function AdminDashboardPage() {
         subtitle={
           <span>
             {tenant.name}
-            {tenant.nameSecondary ? ` · ${tenant.nameSecondary}` : ""} ({tenant.slug})
+            {tenant.nameSecondary ? ` · ${tenant.nameSecondary}` : ""}
           </span>
         }
         badge={
@@ -382,108 +399,79 @@ export default function AdminDashboardPage() {
           </span>
         }
         actions={
-          canReadReports ? (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <SegmentedControl<DatePreset>
-                ariaLabel={t("dashboard.dateRangeAriaLabel")}
-                size="sm"
-                value={datePreset}
-                onChange={setDatePreset}
-                options={(["7D", "30D", "90D", "MTD"] as const).map((preset) => ({
-                  value: preset,
-                  label:
-                    preset === "7D"
-                      ? t("common.range7d")
-                      : preset === "30D"
-                        ? t("common.range30d")
-                        : preset === "90D"
-                          ? t("common.range90d")
-                          : t("common.rangeMtd"),
-                  testId: `dashboard-range-${preset}`,
-                }))}
-              />
+          <div className="flex flex-wrap items-center gap-1.5">
+            {canReadReports ? (
+              <>
+                <SegmentedControl<DatePreset>
+                  ariaLabel={t("dashboard.dateRangeAriaLabel")}
+                  size="sm"
+                  value={datePreset}
+                  onChange={setDatePreset}
+                  options={(["7D", "30D", "90D", "MTD"] as const).map((preset) => ({
+                    value: preset,
+                    label:
+                      preset === "7D"
+                        ? t("common.range7d")
+                        : preset === "30D"
+                          ? t("common.range30d")
+                          : preset === "90D"
+                            ? t("common.range90d")
+                            : t("common.rangeMtd"),
+                    testId: `dashboard-range-${preset}`,
+                  }))}
+                />
 
-              {canReadBranches && hasMultipleBranches(branchesQuery.data) ? (
-                <label className="erp-type-label flex min-w-0 items-center gap-1.5">
-                  <span className="sr-only">{t("dashboard.branchFilter")}</span>
-                  <Select
-                    aria-label={t("dashboard.branchFilter")}
-                    value={branchId}
-                    onChange={(event) => setBranchId(event.target.value)}
-                    className="w-40 sm:w-44"
-                  >
-                    <option value="">{t("common.allBranches")}</option>
-                    {(branchesQuery.data ?? []).map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {formatBilingualName(b.name, b.nameSecondary).primary} ({b.code})
-                      </option>
-                    ))}
-                  </Select>
-                </label>
-              ) : null}
-            </div>
-          ) : null
-        }
-        filters={
-          canReadReports && hasQuickActions ? (
-            <nav
-              aria-label={t("dashboard.quickActionsAriaLabel")}
-              className="flex flex-wrap items-center gap-x-1 gap-y-1"
-            >
-              {primaryQuickAction ? (
-                <Link
-                  data-erp-control
-                  href={primaryQuickAction.href}
-                  className="erp-type-button-label inline-flex min-h-[max(1.75rem,var(--target-size))] items-center gap-1.5 rounded-[var(--radius-button)] bg-[var(--accent-primary)] px-2.5 py-1 text-[var(--accent-primary-ink)] transition-opacity motion-reduce:transition-none hover:opacity-90 sm:px-3"
-                >
+                {canReadBranches && hasMultipleBranches(branchesQuery.data) ? (
+                  <label className="erp-type-label flex min-w-0 items-center gap-1.5">
+                    <span className="sr-only">{t("dashboard.branchFilter")}</span>
+                    <Select
+                      aria-label={t("dashboard.branchFilter")}
+                      value={branchId}
+                      onChange={(event) => setBranchId(event.target.value)}
+                      className="w-36 sm:w-40"
+                    >
+                      <option value="">{t("common.allBranches")}</option>
+                      {(branchesQuery.data ?? []).map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {formatBilingualName(b.name, b.nameSecondary).primary} ({b.code})
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+                ) : null}
+              </>
+            ) : null}
+
+            {primaryQuickAction ? (
+              <Button asChild size="sm" className="gap-1.5">
+                <Link href={primaryQuickAction.href}>
                   <primaryQuickAction.icon className="size-3.5 shrink-0" aria-hidden="true" />
                   <span>{primaryQuickAction.label}</span>
                 </Link>
-              ) : null}
-
-              {primaryQuickAction && secondaryQuickActions.length > 0 ? (
-                <span
-                  aria-hidden="true"
-                  className="mx-1 hidden h-3.5 w-px bg-[var(--border-subtle)] sm:inline-block"
-                />
-              ) : null}
-
-              {secondaryQuickActions.map((action) => {
-                const ActionIcon = action.icon;
-                return (
-                  <Link
-                    data-erp-control
-                    key={action.href}
-                    href={action.href}
-                    className="erp-type-navigation-label inline-flex min-h-[max(1.75rem,var(--target-size))] items-center gap-1.5 rounded-[var(--radius-button)] px-2 py-1 transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] sm:px-2.5"
-                  >
-                    <ActionIcon
-                      className="size-3.5 shrink-0 text-[var(--text-muted)]"
-                      aria-hidden="true"
-                    />
-                    <span>{action.label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-          ) : undefined
+              </Button>
+            ) : null}
+          </div>
         }
       />
 
       {canReadReports ? (
         <section className="space-y-3.5" aria-label={t("pages.dashboard.title")}>
           {dashboardQuery.error ? (
-            <Alert variant="destructive">
-              <AlertTitle>{t("pages.dashboard.title")}</AlertTitle>
-              <AlertDescription>{dashboardQuery.error.message}</AlertDescription>
-            </Alert>
+            <QueryErrorState
+              error={dashboardQuery.error}
+              title={t("pages.dashboard.title")}
+              fallbackMessage={t("dashboard.loadDashboardError")}
+              isRetrying={dashboardQuery.isFetching}
+              onRetry={() => dashboardQuery.refetch()}
+              testId="dashboard-query-error"
+            />
           ) : null}
 
           {dashboardQuery.isLoading ? (
             <div className="space-y-3">
               <Card variant="metric" className="overflow-hidden p-0">
-                <div className="grid grid-cols-2 gap-px bg-[var(--border-subtle)] md:grid-cols-3 wide:grid-cols-6">
-                  {Array.from({ length: 6 }, (_, idx) => (
+                <div className="grid grid-cols-2 gap-px bg-[var(--border-subtle)] lg:grid-cols-4">
+                  {Array.from({ length: 4 }, (_, idx) => (
                     <div
                       key={`kpi-skeleton-${idx}`}
                       className="space-y-2 bg-[var(--bg-surface)] px-3.5 py-3"
@@ -503,7 +491,7 @@ export default function AdminDashboardPage() {
             <>
               <MetricStrip
                 ariaLabel={t("pages.dashboard.title")}
-                columnsClassName="grid-cols-2 md:grid-cols-3 wide:grid-cols-6"
+                columnsClassName="grid-cols-2 lg:grid-cols-4"
                 items={[
                   {
                     id: "net-sales",
@@ -551,48 +539,6 @@ export default function AdminDashboardPage() {
                           />
                         </span>
                       </div>
-                    ),
-                    tone: "neutral",
-                  },
-                  {
-                    id: "gross-margin",
-                    testId: "kpi-card-gross-margin",
-                    href: "/admin/reports",
-                    label: t("dashboard.kpis.grossMargin"),
-                    value: `${dashboard.kpis.grossMarginPercent}%`,
-                    detail: (
-                      <span className="line-clamp-2 block break-words font-sans tabular-nums">
-                        {formatMoneyDisplay(
-                          dashboard.kpis.estimatedGrossProfit,
-                          currencyScale,
-                          currency,
-                        )}
-                      </span>
-                    ),
-                    tone: "neutral",
-                  },
-                  {
-                    id: "operating-expenses",
-                    testId: "kpi-card-operating-expenses",
-                    href: "/admin/expenses",
-                    label: t("table.operatingExpenses"),
-                    value: (
-                      <DashboardMoneyFigure
-                        amount={dashboard.kpis.operatingExpenses}
-                        scale={currencyScale}
-                        currency={currency}
-                      />
-                    ),
-                    detail: (
-                      <span className="line-clamp-2 block break-words font-sans tabular-nums">
-                        {t("dashboard.outstandingApDetail", {
-                          amount: formatMoneyDisplay(
-                            dashboard.kpis.outstandingAp,
-                            currencyScale,
-                            currency,
-                          ),
-                        })}
-                      </span>
                     ),
                     tone: "neutral",
                   },
@@ -665,8 +611,8 @@ export default function AdminDashboardPage() {
                 ]}
               />
 
-              <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-12">
-                <Card variant="worklist" className="xl:col-span-8">
+              <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
+                <Card variant="worklist" className="lg:col-span-7">
                   <CardHeader className="border-b border-[var(--border-subtle)] px-4 py-2.5">
                     <CardTitle>{t("dashboard.sections.dailyTrendTitle")}</CardTitle>
                     <CardDescription>{t("dashboard.sections.dailyTrendDesc")}</CardDescription>
@@ -692,7 +638,7 @@ export default function AdminDashboardPage() {
                   </CardContent>
                 </Card>
 
-                <div className="order-first xl:order-none xl:col-span-4">
+                <div className="lg:col-span-5">
                   <NeedsAttentionCard
                     data={ownerDashboardQuery.data}
                     isLoading={ownerDashboardQuery.isLoading}
@@ -700,6 +646,54 @@ export default function AdminDashboardPage() {
                   />
                 </div>
               </div>
+
+              <ContextRail
+                ariaLabel={t("dashboard.kpis.grossMargin")}
+                items={[
+                  {
+                    id: "gross-margin",
+                    testId: "kpi-card-gross-margin",
+                    label: t("dashboard.kpis.grossMargin"),
+                    value: (
+                      <Link
+                        href="/admin/reports"
+                        className="hover:text-[var(--accent-interactive)] hover:underline"
+                      >
+                        {`${dashboard.kpis.grossMarginPercent}%`}
+                      </Link>
+                    ),
+                    hint: formatMoneyDisplay(
+                      dashboard.kpis.estimatedGrossProfit,
+                      currencyScale,
+                      currency,
+                    ),
+                  },
+                  {
+                    id: "operating-expenses",
+                    testId: "kpi-card-operating-expenses",
+                    label: t("table.operatingExpenses"),
+                    value: (
+                      <Link
+                        href="/admin/expenses"
+                        className="hover:text-[var(--accent-interactive)] hover:underline"
+                      >
+                        <DashboardMoneyFigure
+                          amount={dashboard.kpis.operatingExpenses}
+                          scale={currencyScale}
+                          currency={currency}
+                        />
+                      </Link>
+                    ),
+                    hint: t("dashboard.outstandingApDetail", {
+                      amount: formatMoneyDisplay(
+                        dashboard.kpis.outstandingAp,
+                        currencyScale,
+                        currency,
+                      ),
+                    }),
+                  },
+                ]}
+              />
 
               <TodaysOperationsCard
                 data={ownerDashboardQuery.data}
@@ -799,10 +793,14 @@ export default function AdminDashboardPage() {
                   <div className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
                     <div className="p-4 lg:col-span-5">
                       {inventoryHealthQuery.error ? (
-                        <Alert variant="destructive">
-                          <AlertTitle>{t("dashboard.sections.inventoryHealthTitle")}</AlertTitle>
-                          <AlertDescription>{inventoryHealthQuery.error.message}</AlertDescription>
-                        </Alert>
+                        <QueryErrorState
+                          error={inventoryHealthQuery.error}
+                          title={t("dashboard.sections.inventoryHealthTitle")}
+                          fallbackMessage={t("dashboard.loadInventoryHealthError")}
+                          isRetrying={inventoryHealthQuery.isFetching}
+                          onRetry={() => inventoryHealthQuery.refetch()}
+                          testId="dashboard-inventory-health-error"
+                        />
                       ) : inventoryHealthQuery.isLoading ? (
                         <div className="erp-skeleton-pulse h-36 rounded-[var(--radius-control)] bg-[var(--bg-surface-muted)]" />
                       ) : inventoryHealth ? (
@@ -1060,7 +1058,22 @@ export default function AdminDashboardPage() {
                     const canOperateDrawer = hasPermission("cash.session.operate");
 
                     if (staffCashSessionQuery.isLoading) {
-                      return null;
+                      return (
+                        <div
+                          role="status"
+                          aria-busy="true"
+                          aria-label={t("actions.loading")}
+                          data-testid="staff-dashboard-cash-loading"
+                          className="flex min-h-[3.25rem] items-center justify-between gap-3 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3.5 py-2.5"
+                        >
+                          <div className="space-y-1.5">
+                            <div className="erp-skeleton-pulse h-3.5 w-44 rounded-[var(--radius-xs)] bg-[var(--bg-surface)] motion-reduce:animate-none" />
+                            <div className="erp-skeleton-pulse h-2.5 w-60 rounded-[var(--radius-xs)] bg-[var(--bg-surface)] motion-reduce:animate-none" />
+                          </div>
+                          <div className="erp-skeleton-pulse h-7 w-24 shrink-0 rounded-[var(--radius-xs)] bg-[var(--bg-surface)] motion-reduce:animate-none" />
+                          <span className="sr-only">{t("actions.loading")}</span>
+                        </div>
+                      );
                     }
 
                     if (ownSession) {

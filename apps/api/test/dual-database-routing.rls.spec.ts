@@ -11,6 +11,7 @@ import { AppModule } from "../src/app.module.js";
 import { configureApp } from "../src/app.setup.js";
 import { PlatformPrismaService } from "../src/common/infrastructure/database/platform-prisma.service.js";
 import { TenantConnectionManager } from "../src/common/infrastructure/database/tenant-connection-manager.service.js";
+import { PrismaUnitOfWork } from "../src/common/infrastructure/database/unit-of-work.service.js";
 import { generateTotpCode } from "../src/common/infrastructure/security/totp-mfa.service.js";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
@@ -199,6 +200,59 @@ describe("Dual-Database Separation & Backend TenantConnectionManager Routing", (
     const activeClient = await tenantConnectionManager.getBusinessClientForTenant(tempTenantId);
     expect(activeClient).toBeDefined();
 
+    // PAST_DUE tenant continues routing cleanly (matching AuthService / AuthSessionVerifierAdapter)
+    await request(app.getHttpServer())
+      .patch(`/api/v1/platform/tenants/${tempTenantId}/status`)
+      .set("Authorization", `Bearer ${platformAccessToken}`)
+      .send({ status: "PAST_DUE" })
+      .expect(200);
+
+    tenantConnectionManager.invalidateTenant(tempTenantId);
+    const pastDueClient = await tenantConnectionManager.getBusinessClientForTenant(tempTenantId);
+    expect(pastDueClient).toBe(activeClient);
+
+    // Verify PrismaUnitOfWork sets transaction-local lock_timeout and statement_timeout in both Business and Platform DBs
+    const unitOfWork = app.get(PrismaUnitOfWork);
+    const tenantGucs = await unitOfWork.runInTenantTransaction(
+      {
+        actorType: "SYSTEM",
+        tenantId: tempTenantId,
+        actorId: "00000000-0000-0000-0000-000000000000",
+        requestId: `req-guc-${runSuffix}`,
+      },
+      async () => {
+        const tx = unitOfWork.getActiveTransaction();
+        const rows = await tx.$queryRaw<
+          Array<{ lock_timeout: string; statement_timeout: string; tenant_id: string }>
+        >`
+          SELECT
+            current_setting('lock_timeout') AS lock_timeout,
+            current_setting('statement_timeout') AS statement_timeout,
+            current_setting('app.current_tenant_id') AS tenant_id
+        `;
+        return rows[0];
+      },
+      { timeoutMs: 12_000, lockTimeoutMs: 3_000 },
+    );
+    expect(tenantGucs?.tenant_id).toBe(tempTenantId);
+    expect(["3s", "3000ms"]).toContain(tenantGucs?.lock_timeout);
+    expect(["12s", "12000ms"]).toContain(tenantGucs?.statement_timeout);
+
+    const platformGucs = await unitOfWork.runInPlatformTransaction(
+      async () => {
+        const tx = unitOfWork.getActivePlatformTransaction();
+        const rows = await tx.$queryRaw<Array<{ lock_timeout: string; statement_timeout: string }>>`
+          SELECT
+            current_setting('lock_timeout') AS lock_timeout,
+            current_setting('statement_timeout') AS statement_timeout
+        `;
+        return rows[0];
+      },
+      { timeoutMs: 15_000, lockTimeoutMs: 4_000 },
+    );
+    expect(["4s", "4000ms"]).toContain(platformGucs?.lock_timeout);
+    expect(["15s", "15000ms"]).toContain(platformGucs?.statement_timeout);
+
     await request(app.getHttpServer())
       .patch(`/api/v1/platform/tenants/${tempTenantId}/status`)
       .set("Authorization", `Bearer ${platformAccessToken}`)
@@ -208,16 +262,21 @@ describe("Dual-Database Separation & Backend TenantConnectionManager Routing", (
     tenantConnectionManager.invalidateTenant(tempTenantId);
     await expect(
       tenantConnectionManager.getBusinessClientForTenant(tempTenantId),
-    ).rejects.toMatchObject({ code: "TENANT_INACTIVE" });
+    ).rejects.toMatchObject({ code: "TENANT_SUSPENDED" });
 
-    // Unconfigured alias fails closed cleanly
+    // Unconfigured alias fails closed cleanly without leaking dbKey
     const isolatedManager = new TenantConnectionManager(
       platformPrisma,
       new ConfigService({ DEFAULT_BUSINESS_DB_KEY: "duwunstar" }),
     );
-    expect(() => isolatedManager.resolveBusinessDbUrl("unconfigured_shop")).toThrowError(
-      /unavailable/i,
-    );
+    let unconfiguredErr: unknown;
+    try {
+      isolatedManager.resolveBusinessDbUrl("unconfigured_shop");
+    } catch (err) {
+      unconfiguredErr = err;
+    }
+    expect(unconfiguredErr).toBeDefined();
+    expect(JSON.stringify(unconfiguredErr)).not.toContain("unconfigured_shop");
     await isolatedManager.onModuleDestroy();
   }, 30_000);
 });

@@ -12,7 +12,10 @@ import {
 } from "../../../common/domain/domain-error.js";
 import { PlatformPrismaService } from "../../../common/infrastructure/database/platform-prisma.service.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import { recordUserFailedAttemptInTx } from "../../../common/infrastructure/security/user-lockout.util.js";
+import {
+  computeNextFailedLoginState,
+  recordUserFailedAttemptInTx,
+} from "../../../common/infrastructure/security/user-lockout.util.js";
 import { Prisma as BusinessPrisma } from "../../../generated/prisma-business/client.js";
 import type { ApprovalActionType } from "../domain/approval-binding.js";
 import type { CashCountType, CashMovementTypeValue } from "../domain/cash-calculator.js";
@@ -613,16 +616,18 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
         const tx = this.unitOfWork.getActiveTransaction();
         const locked = await this.lockCredentialByMembershipId(tenantId, membershipId);
         if (!locked) return;
-        const lockExpired =
-          locked.lockedUntil !== null && locked.lockedUntil.getTime() <= Date.now();
-        const nextAttempts = lockExpired ? 1 : locked.failedAttempts + 1;
-        const lockUntil =
-          nextAttempts >= maxAttempts ? new Date(Date.now() + lockMinutes * 60 * 1000) : null;
+        const nextState = computeNextFailedLoginState(
+          locked.failedAttempts,
+          locked.lockedUntil,
+          new Date(),
+          maxAttempts,
+          lockMinutes,
+        );
         await tx.staffPosCredential.update({
           where: { id: locked.id },
           data: {
-            failedAttempts: nextAttempts,
-            lockedUntil: lockUntil,
+            failedAttempts: nextState.failedAttempts,
+            lockedUntil: nextState.lockedUntil,
           },
         });
       },
@@ -797,6 +802,74 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
       permissions: [...permSet].sort(),
       maxDiscountPercent: maxDiscount.toFixed(2),
     };
+  }
+
+  async getBatchStaffBranchAuthz(
+    tenantId: string,
+    membershipIds: readonly string[],
+    branchId: string,
+  ): Promise<ReadonlyMap<string, StaffBranchAuthzSnapshot>> {
+    const uniqueIds = [...new Set(membershipIds.filter((id) => id.length > 0))];
+    const result = new Map<string, StaffBranchAuthzSnapshot>();
+    if (uniqueIds.length === 0) {
+      return result;
+    }
+
+    const tx = this.unitOfWork.getActiveTransaction();
+    const assignments = await tx.membershipRoleAssignment.findMany({
+      where: { tenantId, membershipId: { in: uniqueIds } },
+      include: {
+        role: {
+          include: {
+            rolePermissions: {
+              include: { permission: { select: { code: true } } },
+            },
+          },
+        },
+      },
+    });
+
+    const accumByMembership = new Map<
+      string,
+      {
+        hasBranchAccess: boolean;
+        permSet: Set<string>;
+        maxDiscount: ReturnType<typeof toDecimal>;
+      }
+    >();
+    for (const id of uniqueIds) {
+      accumByMembership.set(id, {
+        hasBranchAccess: false,
+        permSet: new Set<string>(),
+        maxDiscount: toDecimal("0.00"),
+      });
+    }
+
+    for (const assignment of assignments) {
+      const appliesToBranch = assignment.branchId === null || assignment.branchId === branchId;
+      if (!appliesToBranch) continue;
+      const accum = accumByMembership.get(assignment.membershipId);
+      if (!accum) continue;
+
+      accum.hasBranchAccess = true;
+      const roleMax = toDecimal(assignment.role.maxDiscountPercent.toString());
+      if (roleMax.greaterThan(accum.maxDiscount)) {
+        accum.maxDiscount = roleMax;
+      }
+      for (const rp of assignment.role.rolePermissions) {
+        accum.permSet.add(rp.permission.code);
+      }
+    }
+
+    for (const [id, accum] of accumByMembership.entries()) {
+      result.set(id, {
+        hasBranchAccess: accum.hasBranchAccess,
+        permissions: [...accum.permSet].sort(),
+        maxDiscountPercent: accum.maxDiscount.toFixed(2),
+      });
+    }
+
+    return result;
   }
 
   async getStaffAuthority(
@@ -1071,19 +1144,17 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
         : {}),
     };
 
-    const [totalItems, rows] = await Promise.all([
-      tx.cashierSession.count({ where }),
-      tx.cashierSession.findMany({
-        where,
-        include: {
-          branch: { select: { code: true, name: true } },
-          cashDrawer: { select: { code: true, name: true } },
-        },
-        orderBy: [{ openedAt: "desc" }],
-        skip: (filter.page - 1) * filter.limit,
-        take: filter.limit,
-      }),
-    ]);
+    const totalItems = await tx.cashierSession.count({ where });
+    const rows = await tx.cashierSession.findMany({
+      where,
+      include: {
+        branch: { select: { code: true, name: true } },
+        cashDrawer: { select: { code: true, name: true } },
+      },
+      orderBy: [{ openedAt: "desc" }],
+      skip: (filter.page - 1) * filter.limit,
+      take: filter.limit,
+    });
 
     const names = await this.findPlatformUserNamesByIds(
       rows.flatMap((r) => [r.cashierUserId, r.reviewedById ?? ""]),
@@ -1382,39 +1453,39 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
     if (!session) return null;
 
     const tx = this.unitOfWork.getActiveTransaction();
-    const [countRows, movementRows, paymentRows, salesRows] = await Promise.all([
-      tx.cashCount.findMany({
-        where: { tenantId, cashierSessionId: sessionId },
-        include: { lines: { orderBy: { denominationValue: "asc" } } },
-        orderBy: [{ countedAt: "asc" }],
-      }),
-      tx.cashMovement.findMany({
-        where: { tenantId, cashierSessionId: sessionId },
-        orderBy: [{ occurredAt: "asc" }, { createdAt: "asc" }],
-      }),
-      tx.$queryRaw<Array<{ payment_method: string; tx_count: number; total_amount: string }>>`
-        SELECT
-          "payment_method"::text AS payment_method,
-          COUNT(*)::int AS tx_count,
-          COALESCE(SUM("amount"), 0)::text AS total_amount
-        FROM "business"."payments"
-        WHERE "tenant_id" = ${tenantId}::uuid
-          AND "cashier_session_id" = ${sessionId}::uuid
-          AND "status" = 'POSTED'::"business"."PaymentStatus"
-        GROUP BY "payment_method"
-        ORDER BY "payment_method" ASC
-      `,
-      tx.$queryRaw<Array<{ sales_count: number; sales_total: string }>>`
-        SELECT
-          COUNT(*)::int AS sales_count,
-          COALESCE(SUM("grand_total"), 0)::text AS sales_total
-        FROM "business"."invoices"
-        WHERE "tenant_id" = ${tenantId}::uuid
-          AND "cashier_session_id" = ${sessionId}::uuid
-          AND "source_type" = 'LIVE_SALE'::"business"."InvoiceSourceType"
-          AND "status" = 'FINALIZED'::"business"."InvoiceStatus"
-      `,
-    ]);
+    const countRows = await tx.cashCount.findMany({
+      where: { tenantId, cashierSessionId: sessionId },
+      include: { lines: { orderBy: { denominationValue: "asc" } } },
+      orderBy: [{ countedAt: "asc" }],
+    });
+    const movementRows = await tx.cashMovement.findMany({
+      where: { tenantId, cashierSessionId: sessionId },
+      orderBy: [{ occurredAt: "asc" }, { createdAt: "asc" }],
+    });
+    const paymentRows = await tx.$queryRaw<
+      Array<{ payment_method: string; tx_count: number; total_amount: string }>
+    >`
+      SELECT
+        "payment_method"::text AS payment_method,
+        COUNT(*)::int AS tx_count,
+        COALESCE(SUM("amount"), 0)::text AS total_amount
+      FROM "business"."payments"
+      WHERE "tenant_id" = ${tenantId}::uuid
+        AND "cashier_session_id" = ${sessionId}::uuid
+        AND "status" = 'POSTED'::"business"."PaymentStatus"
+      GROUP BY "payment_method"
+      ORDER BY "payment_method" ASC
+    `;
+    const salesRows = await tx.$queryRaw<Array<{ sales_count: number; sales_total: string }>>`
+      SELECT
+        COUNT(*)::int AS sales_count,
+        COALESCE(SUM("grand_total"), 0)::text AS sales_total
+      FROM "business"."invoices"
+      WHERE "tenant_id" = ${tenantId}::uuid
+        AND "cashier_session_id" = ${sessionId}::uuid
+        AND "source_type" = 'LIVE_SALE'::"business"."InvoiceSourceType"
+        AND "status" = 'FINALIZED'::"business"."InvoiceStatus"
+    `;
 
     const counts: CashCountRecord[] = countRows.map((c) => ({
       id: c.id,
@@ -1809,16 +1880,14 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
       ...(filter.fromDate || filter.toDate ? { businessDate: businessDateFilter } : {}),
     };
 
-    const [totalItems, rows] = await Promise.all([
-      tx.dailyClosing.count({ where }),
-      tx.dailyClosing.findMany({
-        where,
-        include: { branch: { select: { code: true, name: true } } },
-        orderBy: [{ businessDate: "desc" }, { createdAt: "desc" }],
-        skip: (filter.page - 1) * filter.limit,
-        take: filter.limit,
-      }),
-    ]);
+    const totalItems = await tx.dailyClosing.count({ where });
+    const rows = await tx.dailyClosing.findMany({
+      where,
+      include: { branch: { select: { code: true, name: true } } },
+      orderBy: [{ businessDate: "desc" }, { createdAt: "desc" }],
+      skip: (filter.page - 1) * filter.limit,
+      take: filter.limit,
+    });
 
     const userIds = rows.flatMap((r) => [r.confirmedById, r.lastReopenedById ?? ""]);
     const names = await this.findPlatformUserNamesByIds(userIds);
@@ -1861,202 +1930,199 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
     const endIso = input.endUtc.toISOString();
     const businessDate = parseBusinessDateToUtcDate(input.businessDateStr);
 
-    const [salesRows, paymentRows, returnRows, expenseRows, supplierPaymentRows, sessionRows] =
-      await Promise.all([
-        tx.$queryRaw<
-          Array<{
-            sales_count: number;
-            total_sales: string;
-            discounts_total: string;
-            credit_sales: string;
-          }>
-        >`
-        SELECT
-          COUNT(*)::int AS "sales_count",
-          COALESCE(SUM("i"."grand_total"), 0)::text AS "total_sales",
-          COALESCE(SUM("i"."discount_total"), 0)::text AS "discounts_total",
-          COALESCE(SUM(
-            GREATEST(
-              "i"."grand_total" - COALESCE((
-                SELECT SUM("pa"."allocated_amount")
-                FROM "business"."payment_allocations" "pa"
-                JOIN "business"."payments" "p"
-                  ON "p"."tenant_id" = "pa"."tenant_id"
-                 AND "p"."id" = "pa"."payment_id"
-                WHERE "pa"."tenant_id" = "i"."tenant_id"
-                  AND "pa"."invoice_id" = "i"."id"
-                  AND "pa"."reversed_at" IS NULL
-                  AND "p"."status" = 'POSTED'::"business"."PaymentStatus"
-                  AND "p"."source" = 'CHECKOUT'::"business"."PaymentSource"
-              ), 0),
-              0
-            )
-          ), 0)::text AS "credit_sales"
-        FROM "business"."invoices" "i"
-        WHERE "i"."tenant_id" = ${input.tenantId}::uuid
-          AND "i"."branch_id" = ${input.branchId}::uuid
-          AND "i"."source_type" = 'LIVE_SALE'::"business"."InvoiceSourceType"
-          AND "i"."status" = 'FINALIZED'::"business"."InvoiceStatus"
-          AND "i"."issued_at" >= ${startIso}::timestamptz
-          AND "i"."issued_at" <= ${endIso}::timestamptz
-      `,
-        tx.$queryRaw<
-          Array<{ source: string; payment_method: string; tx_count: number; total_amount: string }>
-        >`
-        SELECT
-          "p"."source"::text AS "source",
-          "p"."payment_method"::text AS "payment_method",
-          COUNT(*)::int AS "tx_count",
-          COALESCE(SUM("p"."amount"), 0)::text AS "total_amount"
-        FROM "business"."payments" "p"
-        WHERE "p"."tenant_id" = ${input.tenantId}::uuid
-          AND "p"."branch_id" = ${input.branchId}::uuid
-          AND "p"."status" = 'POSTED'::"business"."PaymentStatus"
-          AND "p"."paid_at" >= ${startIso}::timestamptz
-          AND "p"."paid_at" <= ${endIso}::timestamptz
-        GROUP BY "p"."source", "p"."payment_method"
-        ORDER BY "p"."source" ASC, "p"."payment_method" ASC
-      `,
-        tx.$queryRaw<
-          Array<{
-            refunds_count: number;
-            refunds_total: string;
-            cash_refunds_total: string;
-            non_cash_refunds_total: string;
-            credit_note_refunds_total: string;
-          }>
-        >`
-        SELECT
-          COUNT(*)::int AS "refunds_count",
-          COALESCE(SUM("sr"."total_refund_amount"), 0)::text AS "refunds_total",
-          COALESCE(SUM(
-            CASE
-              WHEN "sr"."settlement_type" = 'CASH_REFUND'::"business"."ReturnSettlementType"
-               AND COALESCE("sr"."refund_payment_method"::text, 'CASH') = 'CASH'
-              THEN GREATEST("sr"."net_settlement_amount" - "sr"."loyalty_refund_deduction", 0)
-              ELSE 0
-            END
-          ), 0)::text AS "cash_refunds_total",
-          COALESCE(SUM(
-            CASE
-              WHEN "sr"."settlement_type" = 'CASH_REFUND'::"business"."ReturnSettlementType"
-               AND COALESCE("sr"."refund_payment_method"::text, 'CASH') <> 'CASH'
-              THEN GREATEST("sr"."net_settlement_amount" - "sr"."loyalty_refund_deduction", 0)
-              ELSE 0
-            END
-          ), 0)::text AS "non_cash_refunds_total",
-          COALESCE(SUM(
-            CASE
-              WHEN "sr"."settlement_type" = 'CREDIT_NOTE'::"business"."ReturnSettlementType"
-              THEN GREATEST("sr"."net_settlement_amount" - "sr"."loyalty_refund_deduction", 0)
-              ELSE 0
-            END
-          ), 0)::text AS "credit_note_refunds_total"
-        FROM "business"."sales_returns" "sr"
-        WHERE "sr"."tenant_id" = ${input.tenantId}::uuid
-          AND "sr"."branch_id" = ${input.branchId}::uuid
-          AND "sr"."created_at" >= ${startIso}::timestamptz
-          AND "sr"."created_at" <= ${endIso}::timestamptz
-      `,
-        tx.$queryRaw<
-          Array<{
-            payment_method: string;
-            tx_count: number;
-            total_amount: string;
-            cash_drawer_amount: string;
-            cash_off_drawer_amount: string;
-          }>
-        >`
-        SELECT
-          COALESCE("e"."payment_method"::text, 'UNSPECIFIED') AS "payment_method",
-          COUNT(*)::int AS "tx_count",
-          COALESCE(SUM("e"."amount"), 0)::text AS "total_amount",
-          COALESCE(SUM(
-            CASE
-              WHEN "e"."payment_method" = 'CASH'::"business"."ExpensePaymentMethod"
-               AND "e"."cashier_session_id" IS NOT NULL
-              THEN "e"."amount"
-              ELSE 0
-            END
-          ), 0)::text AS "cash_drawer_amount",
-          COALESCE(SUM(
-            CASE
-              WHEN "e"."payment_method" = 'CASH'::"business"."ExpensePaymentMethod"
-               AND "e"."cashier_session_id" IS NULL
-              THEN "e"."amount"
-              ELSE 0
-            END
-          ), 0)::text AS "cash_off_drawer_amount"
-        FROM "business"."expenses" "e"
-        WHERE "e"."tenant_id" = ${input.tenantId}::uuid
-          AND "e"."branch_id" = ${input.branchId}::uuid
-          AND "e"."status" = 'POSTED'::"business"."ExpenseStatus"
-          AND "e"."incurred_at" >= ${startIso}::timestamptz
-          AND "e"."incurred_at" <= ${endIso}::timestamptz
-        GROUP BY 1
-        ORDER BY 1 ASC
-      `,
-        tx.$queryRaw<
-          Array<{
-            payment_method: string;
-            tx_count: number;
-            total_amount: string;
-            cash_drawer_amount: string;
-            cash_off_drawer_amount: string;
-          }>
-        >`
-        SELECT
-          "pp"."payment_method"::text AS "payment_method",
-          COUNT(DISTINCT COALESCE("pp"."supplier_payment_id", "pp"."id"))::int AS "tx_count",
-          COALESCE(SUM("pp"."amount"), 0)::text AS "total_amount",
-          COALESCE(SUM(
-            CASE
-              WHEN "pp"."payment_method" = 'CASH'::"business"."SupplierPaymentMethod"
-               AND "pp"."cashier_session_id" IS NOT NULL
-              THEN "pp"."amount"
-              ELSE 0
-            END
-          ), 0)::text AS "cash_drawer_amount",
-          COALESCE(SUM(
-            CASE
-              WHEN "pp"."payment_method" = 'CASH'::"business"."SupplierPaymentMethod"
-               AND "pp"."cashier_session_id" IS NULL
-              THEN "pp"."amount"
-              ELSE 0
-            END
-          ), 0)::text AS "cash_off_drawer_amount"
-        FROM "business"."purchase_payments" "pp"
-        JOIN "business"."purchases" "pu"
-          ON "pu"."tenant_id" = "pp"."tenant_id"
-         AND "pu"."id" = "pp"."purchase_id"
-        LEFT JOIN "business"."supplier_payments" "sp"
-          ON "sp"."tenant_id" = "pp"."tenant_id"
-         AND "sp"."id" = "pp"."supplier_payment_id"
-        WHERE "pp"."tenant_id" = ${input.tenantId}::uuid
-          AND COALESCE("sp"."branch_id", "pu"."branch_id") = ${input.branchId}::uuid
-          AND "pp"."paid_at" >= ${startIso}::timestamptz
-          AND "pp"."paid_at" <= ${endIso}::timestamptz
-        GROUP BY 1
-        ORDER BY 1 ASC
-      `,
-        tx.cashierSession.findMany({
-          where: {
-            tenantId: input.tenantId,
-            branchId: input.branchId,
-            businessDate,
-          },
-          include: {
-            cashDrawer: { select: { code: true, name: true } },
-            movements: { orderBy: [{ occurredAt: "asc" }, { createdAt: "asc" }] },
-          },
-          orderBy: [{ openedAt: "asc" }, { id: "asc" }],
-        }),
-      ]);
+    const salesRows = await tx.$queryRaw<
+      Array<{
+        sales_count: number;
+        total_sales: string;
+        discounts_total: string;
+        credit_sales: string;
+      }>
+    >`
+      SELECT
+        COUNT(*)::int AS "sales_count",
+        COALESCE(SUM("i"."grand_total"), 0)::text AS "total_sales",
+        COALESCE(SUM("i"."discount_total"), 0)::text AS "discounts_total",
+        COALESCE(SUM(
+          GREATEST(
+            "i"."grand_total" - COALESCE((
+              SELECT SUM("pa"."allocated_amount")
+              FROM "business"."payment_allocations" "pa"
+              JOIN "business"."payments" "p"
+                ON "p"."tenant_id" = "pa"."tenant_id"
+               AND "p"."id" = "pa"."payment_id"
+              WHERE "pa"."tenant_id" = "i"."tenant_id"
+                AND "pa"."invoice_id" = "i"."id"
+                AND "pa"."reversed_at" IS NULL
+                AND "p"."status" = 'POSTED'::"business"."PaymentStatus"
+                AND "p"."source" = 'CHECKOUT'::"business"."PaymentSource"
+            ), 0),
+            0
+          )
+        ), 0)::text AS "credit_sales"
+      FROM "business"."invoices" "i"
+      WHERE "i"."tenant_id" = ${input.tenantId}::uuid
+        AND "i"."branch_id" = ${input.branchId}::uuid
+        AND "i"."source_type" = 'LIVE_SALE'::"business"."InvoiceSourceType"
+        AND "i"."status" = 'FINALIZED'::"business"."InvoiceStatus"
+        AND "i"."issued_at" >= ${startIso}::timestamptz
+        AND "i"."issued_at" <= ${endIso}::timestamptz
+    `;
+    const paymentRows = await tx.$queryRaw<
+      Array<{ source: string; payment_method: string; tx_count: number; total_amount: string }>
+    >`
+      SELECT
+        "p"."source"::text AS "source",
+        "p"."payment_method"::text AS "payment_method",
+        COUNT(*)::int AS "tx_count",
+        COALESCE(SUM("p"."amount"), 0)::text AS "total_amount"
+      FROM "business"."payments" "p"
+      WHERE "p"."tenant_id" = ${input.tenantId}::uuid
+        AND "p"."branch_id" = ${input.branchId}::uuid
+        AND "p"."status" = 'POSTED'::"business"."PaymentStatus"
+        AND "p"."paid_at" >= ${startIso}::timestamptz
+        AND "p"."paid_at" <= ${endIso}::timestamptz
+      GROUP BY "p"."source", "p"."payment_method"
+      ORDER BY "p"."source" ASC, "p"."payment_method" ASC
+    `;
+    const returnRows = await tx.$queryRaw<
+      Array<{
+        refunds_count: number;
+        refunds_total: string;
+        cash_refunds_total: string;
+        non_cash_refunds_total: string;
+        credit_note_refunds_total: string;
+      }>
+    >`
+      SELECT
+        COUNT(*)::int AS "refunds_count",
+        COALESCE(SUM("sr"."total_refund_amount"), 0)::text AS "refunds_total",
+        COALESCE(SUM(
+          CASE
+            WHEN "sr"."settlement_type" = 'CASH_REFUND'::"business"."ReturnSettlementType"
+             AND COALESCE("sr"."refund_payment_method"::text, 'CASH') = 'CASH'
+            THEN GREATEST("sr"."net_settlement_amount" - "sr"."loyalty_refund_deduction", 0)
+            ELSE 0
+          END
+        ), 0)::text AS "cash_refunds_total",
+        COALESCE(SUM(
+          CASE
+            WHEN "sr"."settlement_type" = 'CASH_REFUND'::"business"."ReturnSettlementType"
+             AND COALESCE("sr"."refund_payment_method"::text, 'CASH') <> 'CASH'
+            THEN GREATEST("sr"."net_settlement_amount" - "sr"."loyalty_refund_deduction", 0)
+            ELSE 0
+          END
+        ), 0)::text AS "non_cash_refunds_total",
+        COALESCE(SUM(
+          CASE
+            WHEN "sr"."settlement_type" = 'CREDIT_NOTE'::"business"."ReturnSettlementType"
+            THEN GREATEST("sr"."net_settlement_amount" - "sr"."loyalty_refund_deduction", 0)
+            ELSE 0
+          END
+        ), 0)::text AS "credit_note_refunds_total"
+      FROM "business"."sales_returns" "sr"
+      WHERE "sr"."tenant_id" = ${input.tenantId}::uuid
+        AND "sr"."branch_id" = ${input.branchId}::uuid
+        AND "sr"."created_at" >= ${startIso}::timestamptz
+        AND "sr"."created_at" <= ${endIso}::timestamptz
+    `;
+    const expenseRows = await tx.$queryRaw<
+      Array<{
+        payment_method: string;
+        tx_count: number;
+        total_amount: string;
+        cash_drawer_amount: string;
+        cash_off_drawer_amount: string;
+      }>
+    >`
+      SELECT
+        COALESCE("e"."payment_method"::text, 'UNSPECIFIED') AS "payment_method",
+        COUNT(*)::int AS "tx_count",
+        COALESCE(SUM("e"."amount"), 0)::text AS "total_amount",
+        COALESCE(SUM(
+          CASE
+            WHEN "e"."payment_method" = 'CASH'::"business"."ExpensePaymentMethod"
+             AND "e"."cashier_session_id" IS NOT NULL
+            THEN "e"."amount"
+            ELSE 0
+          END
+        ), 0)::text AS "cash_drawer_amount",
+        COALESCE(SUM(
+          CASE
+            WHEN "e"."payment_method" = 'CASH'::"business"."ExpensePaymentMethod"
+             AND "e"."cashier_session_id" IS NULL
+            THEN "e"."amount"
+            ELSE 0
+          END
+        ), 0)::text AS "cash_off_drawer_amount"
+      FROM "business"."expenses" "e"
+      WHERE "e"."tenant_id" = ${input.tenantId}::uuid
+        AND "e"."branch_id" = ${input.branchId}::uuid
+        AND "e"."status" = 'POSTED'::"business"."ExpenseStatus"
+        AND "e"."incurred_at" >= ${startIso}::timestamptz
+        AND "e"."incurred_at" <= ${endIso}::timestamptz
+      GROUP BY 1
+      ORDER BY 1 ASC
+    `;
+    const supplierPaymentRows = await tx.$queryRaw<
+      Array<{
+        payment_method: string;
+        tx_count: number;
+        total_amount: string;
+        cash_drawer_amount: string;
+        cash_off_drawer_amount: string;
+      }>
+    >`
+      SELECT
+        "pp"."payment_method"::text AS "payment_method",
+        COUNT(DISTINCT COALESCE("pp"."supplier_payment_id", "pp"."id"))::int AS "tx_count",
+        COALESCE(SUM("pp"."amount"), 0)::text AS "total_amount",
+        COALESCE(SUM(
+          CASE
+            WHEN "pp"."payment_method" = 'CASH'::"business"."SupplierPaymentMethod"
+             AND "pp"."cashier_session_id" IS NOT NULL
+            THEN "pp"."amount"
+            ELSE 0
+          END
+        ), 0)::text AS "cash_drawer_amount",
+        COALESCE(SUM(
+          CASE
+            WHEN "pp"."payment_method" = 'CASH'::"business"."SupplierPaymentMethod"
+             AND "pp"."cashier_session_id" IS NULL
+            THEN "pp"."amount"
+            ELSE 0
+          END
+        ), 0)::text AS "cash_off_drawer_amount"
+      FROM "business"."purchase_payments" "pp"
+      JOIN "business"."purchases" "pu"
+        ON "pu"."tenant_id" = "pp"."tenant_id"
+       AND "pu"."id" = "pp"."purchase_id"
+      LEFT JOIN "business"."supplier_payments" "sp"
+        ON "sp"."tenant_id" = "pp"."tenant_id"
+       AND "sp"."id" = "pp"."supplier_payment_id"
+      WHERE "pp"."tenant_id" = ${input.tenantId}::uuid
+        AND COALESCE("sp"."branch_id", "pu"."branch_id") = ${input.branchId}::uuid
+        AND "pp"."paid_at" >= ${startIso}::timestamptz
+        AND "pp"."paid_at" <= ${endIso}::timestamptz
+      GROUP BY 1
+      ORDER BY 1 ASC
+    `;
+    const sessionRows = await tx.cashierSession.findMany({
+      where: {
+        tenantId: input.tenantId,
+        branchId: input.branchId,
+        businessDate,
+      },
+      include: {
+        cashDrawer: { select: { code: true, name: true } },
+        movements: { orderBy: [{ occurredAt: "asc" }, { createdAt: "asc" }] },
+      },
+      orderBy: [{ openedAt: "asc" }, { id: "asc" }],
+    });
 
     const sessionIds = sessionRows.map((s) => s.id);
-    const [sessionSalesRows, sessionPaymentRows, cashierNames] = await Promise.all([
+    const sessionSalesRows =
       sessionIds.length > 0
-        ? tx.$queryRaw<
+        ? await tx.$queryRaw<
             Array<{ cashier_session_id: string; sales_count: number; sales_total: string }>
           >`
             SELECT
@@ -2070,9 +2136,10 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
               AND "status" = 'FINALIZED'::"business"."InvoiceStatus"
             GROUP BY "cashier_session_id"
           `
-        : Promise.resolve([]),
+        : [];
+    const sessionPaymentRows =
       sessionIds.length > 0
-        ? tx.$queryRaw<
+        ? await tx.$queryRaw<
             Array<{
               cashier_session_id: string;
               payment_method: string;
@@ -2092,11 +2159,10 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
             GROUP BY "cashier_session_id", "payment_method"
             ORDER BY "payment_method" ASC
           `
-        : Promise.resolve([]),
-      this.findPlatformUserNamesByIds(
-        sessionRows.flatMap((s) => [s.cashierUserId, s.reviewedById ?? ""]),
-      ),
-    ]);
+        : [];
+    const cashierNames = await this.findPlatformUserNamesByIds(
+      sessionRows.flatMap((s) => [s.cashierUserId, s.reviewedById ?? ""]),
+    );
 
     const salesBySession = new Map<string, { salesCount: number; salesTotal: string }>();
     for (const r of sessionSalesRows) {

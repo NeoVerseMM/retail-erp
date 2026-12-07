@@ -157,9 +157,8 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     await expect(headerUserInitials).not.toHaveText("");
     const cashierOriginalInitials = (await headerUserInitials.innerText()).trim();
 
-    const sidebarProfileLink = page.getByTestId("sidebar-user-profile-link");
-    await expect(sidebarProfileLink).toBeVisible();
-    await sidebarProfileLink.click();
+    const cashierPopover = await ensureViewDisplayOpen(page);
+    await cashierPopover.getByTestId("popover-user-profile-link").click();
     await page.waitForURL("**/admin/profile");
     await expect(page.getByRole("heading", { name: "My Profile & Security" })).toBeVisible();
     await expect(page.getByText("cashier@duwun-star.local").first()).toBeVisible();
@@ -178,14 +177,15 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     await expect(
       page.getByText("Personal profile updated across your active workspace.").first(),
     ).toBeVisible();
-    await expect(sidebarProfileLink).toContainText(tempCashierName);
     await expect(headerUserInitials).toHaveText("AH");
+    const updatedPopover = await ensureViewDisplayOpen(page);
+    await expect(updatedPopover).toContainText(tempCashierName);
+    await closeViewDisplayIfOpen(page);
 
     // Restore Cashier original profile immediately
     await fullNameInput.fill(cashierOriginalName);
     await phoneInput.fill(cashierOriginalPhone);
     await page.getByTestId("save-user-profile-button").click();
-    await expect(sidebarProfileLink).toContainText(cashierOriginalName);
     await expect(headerUserInitials).toHaveText(cashierOriginalInitials);
     cashierProfileRestored = true;
 
@@ -229,6 +229,10 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
       await closeViewDisplayIfOpen(page);
     }
 
+    const ownerSettingsToggle = page.getByTestId("sidebar-settings-toggle");
+    if ((await ownerSettingsToggle.getAttribute("aria-expanded")) !== "true") {
+      await ownerSettingsToggle.click();
+    }
     await page
       .getByRole("navigation", { name: "Primary ERP Navigation" })
       .getByRole("link", { name: "Shop Settings", exact: true })
@@ -413,6 +417,10 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     await page.getByRole("button", { name: "Done" }).click();
 
     // Restore original Duwun Star UAT Shop Profile cleanly via UI
+    const restoreSettingsToggle = page.getByTestId("sidebar-settings-toggle");
+    if ((await restoreSettingsToggle.getAttribute("aria-expanded")) !== "true") {
+      await restoreSettingsToggle.click();
+    }
     await page
       .getByRole("navigation", { name: "Primary ERP Navigation" })
       .getByRole("link", { name: "Shop Settings", exact: true })

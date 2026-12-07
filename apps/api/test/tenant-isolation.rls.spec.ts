@@ -881,6 +881,25 @@ describe("PostgreSQL RLS, Multi-Tenant Isolation & Auth Adversarial Integration"
       .send({})
       .expect(401);
 
+    // AUD-P2-04: Refresh token reuse also bumps tokenVersion & invalidates active access tokens immediately!
+    const revokedAccessRes = await request(app.getHttpServer())
+      .get("/api/v1/branches")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(401);
+    expect(revokedAccessRes.body.code).toBe("SESSION_REVOKED");
+
+    // Re-authenticate Tenant A Owner cleanly for subsequent test cases
+    const reloginA = await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .send({
+        domainCode: tenantADomainCode,
+        email: `owner-a-${runSuffix}@example.local`,
+        password: "TenantPassword#2026!",
+        surface: "staff",
+      })
+      .expect(200);
+    ownerAToken = reloginA.body.accessToken as string;
+
     // Customer Portal JSON refresh rotation + reuse detection
     const rotatedPortal = await request(app.getHttpServer())
       .post("/api/v1/auth/refresh")

@@ -13,8 +13,14 @@ export interface StaffTenantContext {
   readonly cashDrawerId?: string;
   readonly branchId?: string;
   readonly allowedBranchIds?: readonly string[];
+  readonly membershipAllowedBranchIds?: readonly string[];
   readonly permissions: readonly string[];
+  readonly tenantWidePermissions?: readonly string[];
+  readonly branchPermissions?: Readonly<Record<string, readonly string[]>>;
+  readonly activeRoutePermissions?: readonly string[];
   readonly maxDiscountPercent?: string;
+  readonly tenantWideMaxDiscountPercent?: string;
+  readonly branchMaxDiscountPercent?: Readonly<Record<string, string>>;
   readonly requestId: string;
 }
 

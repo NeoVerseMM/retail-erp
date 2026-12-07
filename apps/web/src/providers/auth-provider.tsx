@@ -2,17 +2,32 @@
 
 import type { components } from "@retail-erp/api-client";
 import { useQueryClient } from "@tanstack/react-query";
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   apiClient,
   extractApiErrorMessage,
   registerAuthRefreshHandlers,
   setInMemoryAccessToken,
 } from "@/lib/api";
+import { resetClientQueryCache } from "@/lib/query-keys";
 import { invalidateBootstrapSession, runDeduplicatedBootstrapRefresh } from "./auth-bootstrap";
 import {
+  AUTH_SYNC_CHANNEL_NAME,
   applyTenantProfileToSession,
   applyUserProfileToSession,
+  clearSessionExpiredNotice,
+  hasSessionIdentityChanged,
+  isAuthSyncBroadcastMessage,
+  markSessionExpiredNotice,
+  type AuthSyncBroadcastMessage,
   type TenantProfilePatch,
   type UserProfilePatch,
 } from "./auth-session-helpers";
@@ -30,12 +45,14 @@ export type TableDensity = UserPreferences["tableDensity"];
 export class ApiRequestError extends Error {
   readonly code?: string;
   readonly statusCode?: number;
+  readonly requestId?: string;
 
-  constructor(message: string, code?: string, statusCode?: number) {
+  constructor(message: string, code?: string, statusCode?: number, requestId?: string) {
     super(message);
     this.name = "ApiRequestError";
     this.code = code;
     this.statusCode = statusCode;
+    this.requestId = requestId;
   }
 }
 
@@ -81,6 +98,32 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
   const queryClient = useQueryClient();
   const [session, setSession] = useState<AuthSession | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const sessionRef = useRef<AuthSession | null>(null);
+  const authSyncChannelRef = useRef<BroadcastChannel | null>(null);
+
+  const commitSession = useCallback(
+    (next: AuthSession | null | ((prev: AuthSession | null) => AuthSession | null)): void => {
+      if (typeof next === "function") {
+        setSession((prev) => {
+          const resolved = next(prev);
+          sessionRef.current = resolved;
+          return resolved;
+        });
+        return;
+      }
+      sessionRef.current = next;
+      setSession(next);
+    },
+    [],
+  );
+
+  const postAuthSyncMessage = useCallback((message: AuthSyncBroadcastMessage): void => {
+    try {
+      authSyncChannelRef.current?.postMessage(message);
+    } catch {
+      // Ignore closed or unsupported BroadcastChannel instances.
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,15 +136,15 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
         }
         if (result.session) {
           setInMemoryAccessToken(result.session.accessToken);
-          setSession(result.session);
+          commitSession(result.session);
         } else {
           setInMemoryAccessToken(null);
-          setSession(null);
+          commitSession(null);
         }
       } catch {
         if (!cancelled) {
           setInMemoryAccessToken(null);
-          setSession(null);
+          commitSession(null);
         }
       } finally {
         if (!cancelled) {
@@ -114,44 +157,124 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [commitSession]);
 
   useEffect(() => {
     return registerAuthRefreshHandlers({
       onSessionRefreshed: (nextSession) => {
-        setSession(nextSession);
+        if (hasSessionIdentityChanged(sessionRef.current, nextSession)) {
+          resetClientQueryCache(queryClient);
+        }
+        commitSession(nextSession);
       },
       onSessionExpired: () => {
+        const hadActiveSession = sessionRef.current !== null;
         setInMemoryAccessToken(null);
-        setSession(null);
+        commitSession(null);
         setIsLoading(false);
-        queryClient.clear();
+        resetClientQueryCache(queryClient);
+        if (hadActiveSession) {
+          markSessionExpiredNotice();
+        }
       },
     });
-  }, [queryClient]);
+  }, [commitSession, queryClient]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.BroadcastChannel !== "function") {
+      return;
+    }
+
+    let channel: BroadcastChannel | null = null;
+    try {
+      channel = new window.BroadcastChannel(AUTH_SYNC_CHANNEL_NAME);
+    } catch {
+      return;
+    }
+    authSyncChannelRef.current = channel;
+
+    const handleMessage = (event: MessageEvent<unknown>): void => {
+      const msg = event.data;
+      if (!isAuthSyncBroadcastMessage(msg)) {
+        return;
+      }
+      if (msg.type === "LOGOUT") {
+        invalidateBootstrapSession();
+        setInMemoryAccessToken(null);
+        commitSession(null);
+        setIsLoading(false);
+        resetClientQueryCache(queryClient);
+        return;
+      }
+      if (msg.type === "SESSION_ROTATED") {
+        const current = sessionRef.current;
+        const matchesCurrent =
+          current !== null &&
+          (current.tenant?.id ?? null) === msg.tenantId &&
+          current.user.id === msg.userId &&
+          (current.sessionKind ?? null) === msg.sessionKind;
+        if (!matchesCurrent) {
+          invalidateBootstrapSession();
+          setInMemoryAccessToken(null);
+          commitSession(null);
+          setIsLoading(false);
+          resetClientQueryCache(queryClient);
+        }
+      }
+    };
+
+    channel.addEventListener("message", handleMessage);
+    return () => {
+      channel.removeEventListener("message", handleMessage);
+      try {
+        channel.close();
+      } catch {
+        // Ignore BroadcastChannel close errors.
+      }
+      if (authSyncChannelRef.current === channel) {
+        authSyncChannelRef.current = null;
+      }
+    };
+  }, [commitSession, queryClient]);
 
   const applyRotatedSession = useCallback(
     (nextSession: AuthSession): void => {
       invalidateBootstrapSession();
+      clearSessionExpiredNotice();
+      resetClientQueryCache(queryClient);
       setInMemoryAccessToken(nextSession.accessToken);
-      setSession(nextSession);
+      commitSession(nextSession);
       setIsLoading(false);
-      queryClient.clear();
+      postAuthSyncMessage({
+        type: "SESSION_ROTATED",
+        tenantId: nextSession.tenant?.id ?? null,
+        userId: nextSession.user.id,
+        sessionKind: nextSession.sessionKind ?? null,
+      });
     },
-    [queryClient],
+    [commitSession, postAuthSyncMessage, queryClient],
   );
 
-  const applySessionPreferences = useCallback((preferences: UserPreferences): void => {
-    setSession((prev) => (prev ? { ...prev, preferences } : prev));
-  }, []);
+  const applySessionPreferences = useCallback(
+    (preferences: UserPreferences): void => {
+      commitSession((prev) => (prev ? { ...prev, preferences } : prev));
+    },
+    [commitSession],
+  );
 
-  const applyTenantProfile = useCallback((profile: TenantProfilePatch): void => {
-    setSession((prev) => applyTenantProfileToSession(prev, profile));
-  }, []);
+  const applyTenantProfile = useCallback(
+    (profile: TenantProfilePatch): void => {
+      commitSession((prev) => applyTenantProfileToSession(prev, profile));
+    },
+    [commitSession],
+  );
 
-  const applyUserProfile = useCallback((user: UserProfilePatch): void => {
-    setSession((prev) => applyUserProfileToSession(prev, user));
-  }, []);
+  const applyUserProfile = useCallback(
+    (user: UserProfilePatch): void => {
+      commitSession((prev) => applyUserProfileToSession(prev, user));
+    },
+    [commitSession],
+  );
 
   const login = useCallback(
     async (
@@ -174,12 +297,17 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       if (error || !data) {
         const envelope =
           typeof error === "object" && error !== null
-            ? (error as { readonly code?: unknown; readonly statusCode?: unknown })
+            ? (error as {
+                readonly code?: unknown;
+                readonly statusCode?: unknown;
+                readonly requestId?: unknown;
+              })
             : null;
         throw new ApiRequestError(
           extractApiErrorMessage(error, "Invalid domain code, email, or password."),
           typeof envelope?.code === "string" ? envelope.code : undefined,
           typeof envelope?.statusCode === "number" ? envelope.statusCode : undefined,
+          typeof envelope?.requestId === "string" ? envelope.requestId : undefined,
         );
       }
 
@@ -214,16 +342,19 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
 
   const logout = useCallback(async (): Promise<void> => {
     invalidateBootstrapSession();
+    void queryClient.cancelQueries();
     try {
       await apiClient.POST("/api/v1/auth/logout", { body: {} });
     } finally {
       invalidateBootstrapSession();
+      clearSessionExpiredNotice();
       setInMemoryAccessToken(null);
-      setSession(null);
+      commitSession(null);
       setIsLoading(false);
-      queryClient.clear();
+      resetClientQueryCache(queryClient);
+      postAuthSyncMessage({ type: "LOGOUT" });
     }
-  }, [queryClient]);
+  }, [commitSession, postAuthSyncMessage, queryClient]);
 
   const hasPermission = useCallback(
     (permissionCode: string): boolean => {

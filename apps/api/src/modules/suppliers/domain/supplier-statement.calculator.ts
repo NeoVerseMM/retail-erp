@@ -13,6 +13,7 @@ export interface SupplierStatementSourceData {
   readonly currentApBalance: string;
   readonly currency: string;
   readonly currencyScale: number;
+  readonly precomputedOpeningBalance?: string;
   readonly purchases: ReadonlyArray<{
     readonly id: string;
     readonly branchId: string;
@@ -240,8 +241,8 @@ export function buildSupplierStatement(
     return a.documentId.localeCompare(b.documentId);
   });
 
-  let openingBalance = "0.00";
-  let runningBalance = "0.00";
+  let openingBalance = source.precomputedOpeningBalance ?? "0.00";
+  let runningBalance = openingBalance;
   let totalDebits = "0.00";
   let totalCredits = "0.00";
   const entries: SupplierStatementEntry[] = [];
@@ -252,8 +253,10 @@ export function buildSupplierStatement(
     }
     const delta = subtractMoney(evt.debit, evt.credit, 2);
     if (bounds.from && evt.date.getTime() < bounds.from.getTime()) {
-      openingBalance = addMoney(openingBalance, delta, 2);
-      runningBalance = openingBalance;
+      if (source.precomputedOpeningBalance === undefined) {
+        openingBalance = addMoney(openingBalance, delta, 2);
+        runningBalance = openingBalance;
+      }
       continue;
     }
 

@@ -179,7 +179,10 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
                   aria-hidden="true"
                   className="erp-toast-icon-well inline-flex size-7 shrink-0 items-center justify-center rounded-[9px]"
                 >
-                  <StatusMicroIcon kind={TOAST_ICON_KIND[item.variant]} className="size-4 shrink-0" />
+                  <StatusMicroIcon
+                    kind={TOAST_ICON_KIND[item.variant]}
+                    className="size-4 shrink-0"
+                  />
                 </span>
                 <div className="min-w-0 pt-0.5">
                   <p className="erp-type-body-strong text-[var(--text-primary)]">{item.title}</p>

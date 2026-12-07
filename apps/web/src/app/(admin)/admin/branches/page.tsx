@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Building2, CheckCircle2, MapPin, Plus, PowerOff } from "lucide-react";
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -9,20 +9,21 @@ import {
   EmptyState,
   FilterToolbar,
   isInteractiveRowTarget,
-  MetricStrip,
   PageHeader,
+  QueryErrorState,
   RowChevronCell,
   StatusBadge,
   TableSkeleton,
+  WorklistTabs,
 } from "@/components/erp-ui";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useI18n } from "@/i18n/i18n-provider";
-import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { apiClient, toApiClientError } from "@/lib/api";
 import { appendReturnTo, buildReturnTo } from "@/lib/navigation-context";
-import { BRANCH_QUERY_KEYS } from "@/lib/query-keys";
+import { queryKeys } from "@/lib/query-keys";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useAuth } from "@/providers/auth-provider";
 
 type BranchStatusFilter = "" | "active" | "inactive";
@@ -43,20 +44,21 @@ export default function AdminBranchesPage() {
 function AdminBranchesPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { hasPermission } = useAuth();
+  const { session, hasPermission } = useAuth();
   const { t, formatBilingualName } = useI18n();
 
   const canRead = hasPermission("branches.read");
   const canWrite = hasPermission("branches.write");
 
   const [searchTerm, setSearchTerm] = useState(() => searchParams.get("search") ?? "");
+  const debouncedSearchTerm = useDebouncedValue(searchTerm, 250);
   const rawStatus = searchParams.get("status");
   const [statusFilter, setStatusFilter] = useState<BranchStatusFilter>(() =>
     rawStatus === "active" || rawStatus === "inactive" ? rawStatus : "",
   );
 
   const listParams = new URLSearchParams();
-  if (searchTerm.trim()) listParams.set("search", searchTerm.trim());
+  if (debouncedSearchTerm.trim()) listParams.set("search", debouncedSearchTerm.trim());
   if (statusFilter) listParams.set("status", statusFilter);
   const currentQueryString = listParams.toString();
   const currentReturnTo = buildReturnTo("/admin/branches", currentQueryString);
@@ -71,22 +73,25 @@ function AdminBranchesPageContent() {
   }, [currentQueryString, currentReturnTo, router]);
 
   const branchesQuery = useQuery({
-    queryKey: [...BRANCH_QUERY_KEYS.list, { search: searchTerm.trim(), status: statusFilter }],
+    queryKey: queryKeys.branches.list(session?.tenant?.id, {
+      search: debouncedSearchTerm.trim(),
+      status: statusFilter,
+    }),
     enabled: canRead,
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/branches", {
+      const { data, error, response } = await apiClient.GET("/api/v1/branches", {
         params: {
           query: {
             page: 1,
             limit: 50,
             sortOrder: "asc",
-            search: searchTerm.trim() || undefined,
+            search: debouncedSearchTerm.trim() || undefined,
             isActive: statusFilter === "" ? undefined : statusFilter === "active",
           },
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("errors.loadBranches")));
+        throw toApiClientError(error, t("errors.loadBranches"), response.status);
       }
       return data;
     },
@@ -113,12 +118,10 @@ function AdminBranchesPageContent() {
   const defaultBranch = branches.find((b) => b.isDefault) ?? null;
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       <PageHeader
         compact
-        eyebrow={t("domains.admin")}
         title={t("pages.branches.title")}
-        subtitle={t("pages.branches.subtitle")}
         actions={
           canWrite ? (
             <Button asChild size="sm" data-testid="branches-new-button" className="gap-1.5">
@@ -131,80 +134,43 @@ function AdminBranchesPageContent() {
         }
       />
 
-      <MetricStrip
-        ariaLabel={t("branches.metricStripAria")}
-        items={[
-          {
-            id: "branches-total",
-            label: t("branches.metricTotalLabel"),
-            value: totalCount,
-            detail: t("branches.metricTotalDetail"),
-            icon: <Building2 className="size-4" />,
-            active: statusFilter === "",
-            onClick: () => setStatusFilter(""),
-          },
-          {
-            id: "branches-active",
-            label: t("branches.metricActiveLabel"),
-            value: activeCount,
-            detail: t("branches.metricActiveDetail"),
-            tone: "success",
-            icon: <CheckCircle2 className="size-4" />,
-            active: statusFilter === "active",
-            onClick: () => setStatusFilter((prev) => (prev === "active" ? "" : "active")),
-          },
-          {
-            id: "branches-inactive",
-            label: t("status.INACTIVE"),
-            value: inactiveCount,
-            detail: t("branches.metricInactiveDetail"),
-            tone: inactiveCount > 0 ? "warning" : "neutral",
-            icon: <PowerOff className="size-4" />,
-            active: statusFilter === "inactive",
-            onClick: () => setStatusFilter((prev) => (prev === "inactive" ? "" : "inactive")),
-          },
-          {
-            id: "branches-default",
-            label: t("branches.metricDefaultLabel"),
-            value: defaultBranch?.code ?? "—",
-            detail: defaultBranch
-              ? formatBilingualName(defaultBranch.name, defaultBranch.nameSecondary).primary
-              : t("branches.noneAssigned"),
-            icon: <MapPin className="size-4" />,
-          },
-        ]}
-      />
-
       <Card variant="worklist">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
-          <div>
-            <h2 id="branches-heading" className="erp-type-section-title">
-              {t("branches.directoryHeading", { count: totalCount })}
-            </h2>
-            <p className="erp-type-helper-text text-[var(--text-secondary)]">
-              {t("branches.directorySubheading")}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { value: "", label: t("filters.allStatuses") },
-                { value: "active", label: t("branches.filterActive") },
-                { value: "inactive", label: t("branches.filterInactive") },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.value || "all"}
-                type="button"
-                aria-pressed={statusFilter === opt.value}
-                onClick={() => setStatusFilter(opt.value)}
-                className="erp-chip"
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        <h2 id="branches-heading" className="sr-only">
+          {t("branches.directoryHeading", { count: totalCount })}
+        </h2>
+
+        <WorklistTabs<BranchStatusFilter>
+          ariaLabel={t("branches.metricStripAria")}
+          activeId={statusFilter}
+          onChange={setStatusFilter}
+          tabs={[
+            {
+              id: "",
+              label: t("filters.allStatuses"),
+              count: totalCount,
+            },
+            {
+              id: "active",
+              label: t("branches.filterActive"),
+              count: activeCount,
+            },
+            {
+              id: "inactive",
+              label: t("branches.filterInactive"),
+              count: inactiveCount,
+            },
+          ]}
+          trailing={
+            defaultBranch ? (
+              <span className="erp-type-caption text-[var(--text-muted)]">
+                {t("branches.metricDefaultLabel")}:{" "}
+                <strong className="font-mono font-semibold text-[var(--text-primary)]">
+                  {defaultBranch.code}
+                </strong>
+              </span>
+            ) : undefined
+          }
+        />
 
         <FilterToolbar
           embedded
@@ -222,10 +188,14 @@ function AdminBranchesPageContent() {
             </div>
           ) : branchesQuery.error ? (
             <div className="p-4">
-              <Alert variant="destructive">
-                <AlertTitle>{t("branches.loadErrorTitle")}</AlertTitle>
-                <AlertDescription>{branchesQuery.error.message}</AlertDescription>
-              </Alert>
+              <QueryErrorState
+                error={branchesQuery.error}
+                title={t("branches.loadErrorTitle")}
+                fallbackMessage={t("errors.loadBranches")}
+                isRetrying={branchesQuery.isFetching}
+                onRetry={() => branchesQuery.refetch()}
+                testId="branches-query-error"
+              />
             </div>
           ) : branches.length === 0 ? (
             <div className="p-4">

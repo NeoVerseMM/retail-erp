@@ -156,6 +156,27 @@ void main() {
       expect(portalReceipt.shopTagline, 'Duwun Tagline');
       expect(portalReceipt.kbzPayPhone, '09777111222');
       expect(portalReceipt.wavePayPhone, isNull);
+
+      final page1Meta = PortalPageMeta.fromJson(<String, dynamic>{
+        'page': 1,
+        'limit': 25,
+        'totalItems': 42,
+        'totalPages': 2,
+        'hasNextPage': true,
+      });
+      expect(page1Meta.page, 1);
+      expect(page1Meta.totalItems, 42);
+      expect(page1Meta.totalPages, 2);
+      expect(page1Meta.hasMore, isTrue);
+
+      final page2Meta = PortalPageMeta.fromJson(<String, dynamic>{
+        'page': 2,
+        'limit': 25,
+        'totalItems': 42,
+        'totalPages': 2,
+        'hasNextPage': false,
+      });
+      expect(page2Meta.hasMore, isFalse);
     });
   });
 }

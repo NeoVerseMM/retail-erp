@@ -329,4 +329,70 @@ describe("SettingsService shop profile & setting key validation", () => {
       }),
     );
   });
+
+  it("compensates platform tenant metadata when Business DB audit write fails during updateShopProfile or updateSettings", async () => {
+    const updatedProfile = {
+      ...existingProfile,
+      name: "Duwun Star Renamed",
+      timezone: "Asia/Singapore",
+    };
+    const compensatePlatformTenant = vi.fn().mockResolvedValue(undefined);
+
+    const { service, auditLogsFacade } = createTestSettingsService({
+      getShopProfile: vi.fn().mockResolvedValue(existingProfile),
+      updateShopProfile: vi.fn().mockResolvedValue(updatedProfile),
+      getSnapshot: vi.fn().mockResolvedValue({
+        tenantId: staffPrincipal.tenantId,
+        defaultCurrency: "MMK",
+        currencyScale: 0,
+        quantityScale: 2,
+        timezone: "Asia/Yangon",
+        settings: [],
+      }),
+      findByKey: vi.fn().mockResolvedValue(null),
+      hasFinancialOrInventoryHistory: vi.fn().mockResolvedValue(false),
+      upsertSetting: vi.fn().mockResolvedValue({
+        id: "01930000-0000-7000-8000-000000000779",
+        key: "finance.currency",
+        value: { currency: "USD", scale: 2 },
+        updatedById: staffPrincipal.actorId,
+        updatedAt: new Date(),
+      }),
+      compensatePlatformTenant,
+    });
+
+    vi.mocked(auditLogsFacade.recordInCurrentTx).mockRejectedValueOnce(
+      new Error("Shop profile audit failure"),
+    );
+
+    await expect(
+      service.updateShopProfile(staffPrincipal, {
+        name: "Duwun Star Renamed",
+        timezone: "Asia/Singapore",
+      }),
+    ).rejects.toThrow("Shop profile audit failure");
+
+    expect(compensatePlatformTenant).toHaveBeenCalledWith({
+      tenantId: staffPrincipal.tenantId,
+      name: existingProfile.name,
+      nameSecondary: existingProfile.nameSecondary,
+      timezone: existingProfile.timezone,
+    });
+
+    vi.mocked(auditLogsFacade.recordInCurrentTx).mockRejectedValueOnce(
+      new Error("Currency setting audit failure"),
+    );
+
+    await expect(
+      service.updateSettings(staffPrincipal, [
+        { key: "finance.currency", value: { currency: "USD", scale: 2 } },
+      ]),
+    ).rejects.toThrow("Currency setting audit failure");
+
+    expect(compensatePlatformTenant).toHaveBeenLastCalledWith({
+      tenantId: staffPrincipal.tenantId,
+      defaultCurrency: "MMK",
+      currencyScale: 0,
+    });
+  });
 });

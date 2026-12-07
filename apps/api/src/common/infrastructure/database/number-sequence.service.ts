@@ -7,10 +7,9 @@ import type {
 import { DEFAULT_SEQUENCE_TEMPLATES } from "../../domain/rbac-catalog.js";
 import { PrismaUnitOfWork } from "./unit-of-work.service.js";
 
-interface LockedSequenceRow {
-  readonly id: string;
+interface AllocatedSequenceRow {
   readonly prefix: string;
-  readonly next_value: bigint | number | string;
+  readonly allocated_value: bigint | number | string;
 }
 
 @Injectable()
@@ -19,7 +18,9 @@ export class NumberSequenceService implements NumberSequencePort {
 
   /**
    * Allocates the next sequential business document number inside the caller's active
-   * interactive `UnitOfWork` transaction using `SELECT ... FOR UPDATE`.
+   * interactive `UnitOfWork` transaction using a single atomic `SELECT ... FOR UPDATE` +
+   * `UPDATE ... RETURNING` CTE on the happy path (falling back to lazy initialization
+   * only when no matching period row exists yet).
    */
   async nextSequenceNumber(
     tenantId: string,
@@ -29,45 +30,63 @@ export class NumberSequenceService implements NumberSequencePort {
     const tx = this.unitOfWork.getActiveTransaction();
     const yearKey = new Date().getUTCFullYear().toString();
 
-    let lockedRow: LockedSequenceRow | undefined;
+    const allocateOnce = async (): Promise<AllocatedSequenceRow | undefined> => {
+      const rows = branchId
+        ? await tx.$queryRaw<AllocatedSequenceRow[]>`
+            WITH target AS (
+              SELECT "id"
+              FROM "business"."number_sequences"
+              WHERE "tenant_id" = ${tenantId}::uuid
+                AND ("branch_id" = ${branchId}::uuid OR "branch_id" IS NULL)
+                AND "entity_type" = ${entityType}::"business"."SequenceEntityType"
+                AND (
+                  "current_period_key" = ${yearKey}
+                  OR "reset_period" = 'NONE'::"business"."SequenceResetPeriod"
+                )
+              ORDER BY
+                ("branch_id" IS NOT NULL) DESC,
+                ("reset_period" = 'NONE'::"business"."SequenceResetPeriod") DESC,
+                "updated_at" DESC
+              LIMIT 1
+              FOR UPDATE
+            )
+            UPDATE "business"."number_sequences" ns
+            SET "next_value" = ns."next_value" + 1,
+                "updated_at" = now()
+            FROM target
+            WHERE ns."id" = target."id"
+            RETURNING ns."prefix", (ns."next_value" - 1) AS allocated_value
+          `
+        : await tx.$queryRaw<AllocatedSequenceRow[]>`
+            WITH target AS (
+              SELECT "id"
+              FROM "business"."number_sequences"
+              WHERE "tenant_id" = ${tenantId}::uuid
+                AND "branch_id" IS NULL
+                AND "entity_type" = ${entityType}::"business"."SequenceEntityType"
+                AND (
+                  "current_period_key" = ${yearKey}
+                  OR "reset_period" = 'NONE'::"business"."SequenceResetPeriod"
+                )
+              ORDER BY
+                ("reset_period" = 'NONE'::"business"."SequenceResetPeriod") DESC,
+                "updated_at" DESC
+              LIMIT 1
+              FOR UPDATE
+            )
+            UPDATE "business"."number_sequences" ns
+            SET "next_value" = ns."next_value" + 1,
+                "updated_at" = now()
+            FROM target
+            WHERE ns."id" = target."id"
+            RETURNING ns."prefix", (ns."next_value" - 1) AS allocated_value
+          `;
+      return rows[0];
+    };
 
-    if (branchId) {
-      const branchRows = await tx.$queryRaw<LockedSequenceRow[]>`
-        SELECT "id", "prefix", "next_value"
-        FROM "business"."number_sequences"
-        WHERE "tenant_id" = ${tenantId}::uuid
-          AND "branch_id" = ${branchId}::uuid
-          AND "entity_type" = ${entityType}::"business"."SequenceEntityType"
-          AND (
-            "current_period_key" = ${yearKey}
-            OR "reset_period" = 'NONE'::"business"."SequenceResetPeriod"
-          )
-        ORDER BY ("reset_period" = 'NONE'::"business"."SequenceResetPeriod") DESC, "updated_at" DESC
-        LIMIT 1
-        FOR UPDATE
-      `;
-      lockedRow = branchRows[0];
-    }
+    let allocated = await allocateOnce();
 
-    if (!lockedRow) {
-      const defaultRows = await tx.$queryRaw<LockedSequenceRow[]>`
-        SELECT "id", "prefix", "next_value"
-        FROM "business"."number_sequences"
-        WHERE "tenant_id" = ${tenantId}::uuid
-          AND "branch_id" IS NULL
-          AND "entity_type" = ${entityType}::"business"."SequenceEntityType"
-          AND (
-            "current_period_key" = ${yearKey}
-            OR "reset_period" = 'NONE'::"business"."SequenceResetPeriod"
-          )
-        ORDER BY ("reset_period" = 'NONE'::"business"."SequenceResetPeriod") DESC, "updated_at" DESC
-        LIMIT 1
-        FOR UPDATE
-      `;
-      lockedRow = defaultRows[0];
-    }
-
-    if (!lockedRow) {
+    if (!allocated) {
       const tpl = DEFAULT_SEQUENCE_TEMPLATES.find((item) => item.entityType === entityType);
       const basePrefix = tpl ? tpl.prefix : `${entityType.slice(0, 3)}-`;
       const periodPrefix = `${basePrefix}${yearKey}-`;
@@ -98,32 +117,14 @@ export class NumberSequenceService implements NumberSequencePort {
         ON CONFLICT ("tenant_id", "branch_id", "entity_type", "current_period_key") DO NOTHING
       `;
 
-      const createdRows = await tx.$queryRaw<LockedSequenceRow[]>`
-        SELECT "id", "prefix", "next_value"
-        FROM "business"."number_sequences"
-        WHERE "tenant_id" = ${tenantId}::uuid
-          AND "branch_id" IS NULL
-          AND "entity_type" = ${entityType}::"business"."SequenceEntityType"
-          AND "current_period_key" = ${yearKey}
-        FOR UPDATE
-      `;
-      lockedRow = createdRows[0];
+      allocated = await allocateOnce();
     }
 
-    if (!lockedRow) {
+    if (!allocated) {
       throw new Error(`Unable to allocate number sequence for ${entityType}.`);
     }
 
-    const currentValue = BigInt(lockedRow.next_value);
-    const formatted = `${lockedRow.prefix}${currentValue.toString().padStart(5, "0")}`;
-
-    await tx.$executeRaw`
-      UPDATE "business"."number_sequences"
-      SET "next_value" = "next_value" + 1,
-          "updated_at" = now()
-      WHERE "id" = ${lockedRow.id}::uuid
-    `;
-
-    return formatted;
+    const currentValue = BigInt(allocated.allocated_value);
+    return `${allocated.prefix}${currentValue.toString().padStart(5, "0")}`;
   }
 }

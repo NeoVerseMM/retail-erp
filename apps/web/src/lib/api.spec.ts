@@ -1,9 +1,17 @@
+import { CSRF_HEADER, REQUEST_ID_HEADER } from "@retail-erp/api-client";
 import { describe, expect, it, vi } from "vitest";
+import { translate } from "@/i18n/helpers";
+import type { TranslateFn } from "@/i18n/types";
 import { invalidateBootstrapSession } from "@/providers/auth-bootstrap";
 import {
+  ApiClientError,
   createSingleFlightTokenRefresh,
+  extractApiErrorRequestId,
+  formatLocalizedApiError,
   getInMemoryAccessToken,
   normalizeApiBaseUrl,
+  parseApiError,
+  postAuthenticatedFormData,
   setInMemoryAccessToken,
   type RefreshedAuthSession,
   type RefreshTokenExecutorResult,
@@ -134,6 +142,195 @@ describe("api helpers", () => {
       expect(await refresh401()).toBeNull();
       expect(getInMemoryAccessToken()).toBeNull();
       expect(onSessionExpired).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("formatLocalizedApiError & parseApiError", () => {
+    const tEn: TranslateFn = (key, params) => translate("EN", key, params);
+    const tMy: TranslateFn = (key, params) => translate("MY", key, params);
+
+    it("localizes canonical ApiErrorEnvelope codes in both EN and MY and extracts requestId", () => {
+      const forbiddenEnvelope = {
+        statusCode: 403,
+        code: "INSUFFICIENT_PERMISSIONS",
+        message: "Missing reports.read permission",
+        requestId: "req-403-abc",
+      };
+
+      expect(extractApiErrorRequestId(forbiddenEnvelope)).toBe("req-403-abc");
+      expect(formatLocalizedApiError(forbiddenEnvelope, tEn)).toBe(
+        translate("EN", "apiErrors.INSUFFICIENT_PERMISSIONS"),
+      );
+      expect(formatLocalizedApiError(forbiddenEnvelope, tMy)).toBe(
+        translate("MY", "apiErrors.INSUFFICIENT_PERMISSIONS"),
+      );
+
+      const lockedErr = new ApiClientError({
+        message: "Locked",
+        statusCode: 423,
+        code: "ACCOUNT_LOCKED",
+        requestId: "req-423-xyz",
+      });
+      expect(extractApiErrorRequestId(lockedErr)).toBe("req-423-xyz");
+      expect(formatLocalizedApiError(lockedErr, tEn)).toBe(
+        translate("EN", "apiErrors.ACCOUNT_LOCKED"),
+      );
+      expect(formatLocalizedApiError(lockedErr, tMy)).toBe(
+        translate("MY", "apiErrors.ACCOUNT_LOCKED"),
+      );
+    });
+
+    it("sanitizes raw browser TypeError: Failed to fetch, timeouts, HTML, and stack traces", () => {
+      const rawFetchError = new TypeError("Failed to fetch");
+      expect(parseApiError(rawFetchError).isNetworkError).toBe(true);
+      expect(formatLocalizedApiError(rawFetchError, tEn)).toBe(
+        translate("EN", "apiErrors.NETWORK_ERROR"),
+      );
+      expect(formatLocalizedApiError(rawFetchError, tMy)).toBe(
+        translate("MY", "apiErrors.NETWORK_ERROR"),
+      );
+      expect(formatLocalizedApiError(rawFetchError, tEn)).not.toContain("Failed to fetch");
+
+      const timeoutErr = new DOMException("Request timed out after 25000ms", "TimeoutError");
+      expect(parseApiError(timeoutErr).isTimeoutError).toBe(true);
+      expect(formatLocalizedApiError(timeoutErr, tEn)).toBe(
+        translate("EN", "apiErrors.REQUEST_TIMEOUT"),
+      );
+      expect(formatLocalizedApiError(timeoutErr, tMy)).toBe(
+        translate("MY", "apiErrors.REQUEST_TIMEOUT"),
+      );
+
+      const syntaxErr = new SyntaxError("Unexpected token '<' in \"<html>502</html>\"");
+      expect(formatLocalizedApiError(syntaxErr, tEn)).toBe(
+        translate("EN", "apiErrors.UNEXPECTED_ERROR"),
+      );
+      expect(formatLocalizedApiError(syntaxErr, tEn)).not.toContain("Unexpected token");
+
+      const leakedStackErr = new Error(
+        "PrismaClientKnownRequestError\n    at PrismaService.execute (/app/dist/main.js:42:9)",
+      );
+      expect(formatLocalizedApiError(leakedStackErr, tEn)).toBe(
+        translate("EN", "apiErrors.UNEXPECTED_ERROR"),
+      );
+    });
+  });
+
+  describe("postAuthenticatedFormData", () => {
+    it("handles non-JSON 502 and 413 HTML responses safely without throwing SyntaxError", async () => {
+      setInMemoryAccessToken("staff-token");
+      const tEn: TranslateFn = (key, params) => translate("EN", key, params);
+
+      const html502Fetch: typeof fetch = async () =>
+        new Response("<!DOCTYPE html><html><body>502 Bad Gateway</body></html>", {
+          status: 502,
+          statusText: "Bad Gateway",
+          headers: {
+            "content-type": "text/html",
+            [REQUEST_ID_HEADER]: "gw-import-502",
+          },
+        });
+
+      const formData = new FormData();
+      formData.append("importType", "PRODUCTS");
+
+      await expect(
+        postAuthenticatedFormData("/api/v1/imports/excel/preview", formData, {
+          baseUrl: "http://localhost:4000",
+          fetchImpl: html502Fetch,
+          getCsrfToken: () => "csrf-token-1",
+        }),
+      ).rejects.toSatisfy((err: unknown) => {
+        expect(err).toBeInstanceOf(ApiClientError);
+        expect(err).not.toBeInstanceOf(SyntaxError);
+        expect(extractApiErrorRequestId(err)).toBe("gw-import-502");
+        expect(formatLocalizedApiError(err, tEn)).toBe(
+          translate("EN", "apiErrors.SERVICE_UNAVAILABLE"),
+        );
+        return true;
+      });
+
+      const html413Fetch: typeof fetch = async () =>
+        new Response("<html>413 Request Entity Too Large</html>", {
+          status: 413,
+          statusText: "Payload Too Large",
+          headers: { "content-type": "text/html" },
+        });
+
+      await expect(
+        postAuthenticatedFormData("/api/v1/imports/excel/preview", formData, {
+          baseUrl: "http://localhost:4000",
+          fetchImpl: html413Fetch,
+          getCsrfToken: () => "csrf-token-1",
+        }),
+      ).rejects.toSatisfy((err: unknown) => {
+        expect(err).toBeInstanceOf(ApiClientError);
+        expect((err as ApiClientError).code).toBe("PAYLOAD_TOO_LARGE");
+        expect(formatLocalizedApiError(err, tEn)).toBe(
+          translate("EN", "apiErrors.PAYLOAD_TOO_LARGE"),
+        );
+        return true;
+      });
+    });
+
+    it("attaches Authorization, x-csrf-token, x-request-id, and retries once after 401 refresh", async () => {
+      setInMemoryAccessToken("expired-import-token");
+      let activeCsrf = "csrf-initial";
+      const attempts: Array<{
+        readonly auth: string | null;
+        readonly csrf: string | null;
+        readonly requestId: string | null;
+      }> = [];
+
+      const mockFetch: typeof fetch = async (_url, init) => {
+        const headers = new Headers(init?.headers);
+        attempts.push({
+          auth: headers.get("Authorization"),
+          csrf: headers.get(CSRF_HEADER),
+          requestId: headers.get(REQUEST_ID_HEADER),
+        });
+
+        if (attempts.length === 1) {
+          return new Response(JSON.stringify({ statusCode: 401, code: "UNAUTHORIZED" }), {
+            status: 401,
+            headers: { "content-type": "application/json" },
+          });
+        }
+
+        return new Response(JSON.stringify({ id: "batch-1", validRows: 10, totalRows: 10 }), {
+          status: 201,
+          headers: { "content-type": "application/json" },
+        });
+      };
+
+      const onUnauthorized = vi.fn(async () => {
+        setInMemoryAccessToken("fresh-import-token");
+        activeCsrf = "csrf-rotated";
+        return "fresh-import-token";
+      });
+
+      const result = await postAuthenticatedFormData<{
+        readonly id: string;
+        readonly validRows: number;
+      }>("/api/v1/imports/excel/preview", new FormData(), {
+        baseUrl: "http://localhost:4000",
+        fetchImpl: mockFetch,
+        getCsrfToken: () => activeCsrf,
+        onUnauthorized,
+      });
+
+      expect(result).toEqual({ id: "batch-1", validRows: 10, totalRows: 10 });
+      expect(onUnauthorized).toHaveBeenCalledTimes(1);
+      expect(attempts).toHaveLength(2);
+      expect(attempts[0]).toMatchObject({
+        auth: "Bearer expired-import-token",
+        csrf: "csrf-initial",
+      });
+      expect(attempts[1]).toMatchObject({
+        auth: "Bearer fresh-import-token",
+        csrf: "csrf-rotated",
+      });
+      expect(attempts[0]?.requestId).toBeTruthy();
+      expect(attempts[1]?.requestId).toBe(attempts[0]?.requestId);
     });
   });
 });

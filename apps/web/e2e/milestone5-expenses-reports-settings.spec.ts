@@ -147,6 +147,10 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   await expect(page.getByText("Estimated Point Liability")).toBeVisible();
 
   // 4. /admin/settings -> Update Tenant Setting, Configure Number Sequence (OBD-10), Filter Roles
+  const settingsToggle = page.getByTestId("sidebar-settings-toggle");
+  if ((await settingsToggle.getAttribute("aria-expanded")) !== "true") {
+    await settingsToggle.click();
+  }
   await page
     .getByRole("navigation", { name: "Primary ERP Navigation" })
     .getByRole("link", { name: "Shop Settings", exact: true })

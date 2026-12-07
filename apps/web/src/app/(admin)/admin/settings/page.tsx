@@ -8,10 +8,12 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { ShopBrandMark } from "@/components/erp-shell/shop-brand-mark";
 import {
+  FormCardSkeleton,
   isInteractiveRowTarget,
   PageHeader,
   RowChevronCell,
   StatusBadge,
+  TableSkeleton,
 } from "@/components/erp-ui";
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -34,6 +36,7 @@ import { areEquivalentBilingualLabels } from "@/i18n/helpers";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { appendReturnTo } from "@/lib/navigation-context";
 import { DEFAULT_MONEY_DISPLAY_SCALE, DEFAULT_QUANTITY_DISPLAY_SCALE } from "@/lib/money";
+import { queryKeys } from "@/lib/query-keys";
 import { useAuth } from "@/providers/auth-provider";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useToast } from "@/providers/toast-provider";
@@ -323,7 +326,7 @@ export default function AdminSettingsPage() {
     );
 
   const branchesQuery = useQuery({
-    queryKey: ["settings-branches"],
+    queryKey: queryKeys.branches.options(session?.tenant?.id),
     enabled: canReadSettings && canReadBranches,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/branches", {
@@ -610,7 +613,9 @@ export default function AdminSettingsPage() {
               </p>
             ) : null}
 
-            {shopProfileQuery.isError ? (
+            {shopProfileQuery.isLoading && !serverShop ? (
+              <FormCardSkeleton rows={4} columns={2} label={t("actions.loading")} />
+            ) : shopProfileQuery.isError ? (
               <Alert variant="destructive">
                 <AlertTitle>{t("settings.shopProfileUnavailableTitle")}</AlertTitle>
                 <AlertDescription>{shopProfileQuery.error.message}</AlertDescription>
@@ -1225,7 +1230,9 @@ export default function AdminSettingsPage() {
                 ) : null}
               </CardHeader>
               <CardContent className="pt-3">
-                {settingsQuery.isError ? (
+                {settingsQuery.isLoading && !settingsQuery.data ? (
+                  <FormCardSkeleton rows={3} columns={2} label={t("actions.loading")} />
+                ) : settingsQuery.isError ? (
                   <Alert variant="destructive">
                     <AlertTitle>{t("settings.settingsUnavailableTitle")}</AlertTitle>
                     <AlertDescription>{settingsQuery.error.message}</AlertDescription>
@@ -1409,121 +1416,129 @@ export default function AdminSettingsPage() {
               <CardDescription>{t("settings.sequencesCardDesc")}</CardDescription>
             </CardHeader>
             <CardContent className="p-0">
-              <ResponsiveTableWrapper
-                headingId="number-sequences-heading"
-                mode="stack"
-                flush
-                stickyHeader
-              >
-                <table className="responsive-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">{t("settings.colDocumentType")}</th>
-                      <th scope="col">{t("settings.colScopeBranch")}</th>
-                      <th scope="col">{t("settings.colPrefix")}</th>
-                      <th scope="col">{t("settings.colResetPolicy")}</th>
-                      <th scope="col">{t("settings.colCurrentPeriod")}</th>
-                      <th scope="col" className="text-end">
-                        {t("settings.colNextValue")}
-                      </th>
-                      {canWriteSettings ? (
-                        <th
-                          scope="col"
-                          className="w-8"
-                          aria-label={t("settings.configureButton")}
-                        />
-                      ) : null}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(sequencesQuery.data ?? []).length === 0 ? (
+              {sequencesQuery.isLoading ? (
+                <div className="p-4">
+                  <TableSkeleton
+                    rows={4}
+                    columns={canWriteSettings ? 7 : 6}
+                    label={t("settings.loadingSequences")}
+                  />
+                </div>
+              ) : (
+                <ResponsiveTableWrapper
+                  headingId="number-sequences-heading"
+                  mode="stack"
+                  flush
+                  stickyHeader
+                >
+                  <table className="responsive-table">
+                    <thead>
                       <tr>
-                        <td
-                          colSpan={canWriteSettings ? 7 : 6}
-                          data-stack-primary
-                          className="px-3 py-4 text-center text-[var(--text-muted)]"
-                        >
-                          {sequencesQuery.isLoading
-                            ? t("settings.loadingSequences")
-                            : t("settings.emptySequences")}
-                        </td>
+                        <th scope="col">{t("settings.colDocumentType")}</th>
+                        <th scope="col">{t("settings.colScopeBranch")}</th>
+                        <th scope="col">{t("settings.colPrefix")}</th>
+                        <th scope="col">{t("settings.colResetPolicy")}</th>
+                        <th scope="col">{t("settings.colCurrentPeriod")}</th>
+                        <th scope="col" className="text-end">
+                          {t("settings.colNextValue")}
+                        </th>
+                        {canWriteSettings ? (
+                          <th
+                            scope="col"
+                            className="w-8"
+                            aria-label={t("settings.configureButton")}
+                          />
+                        ) : null}
                       </tr>
-                    ) : (
-                      (sequencesQuery.data ?? []).map((seq) => {
-                        const openSeqDialog = () => {
-                          setEditingSeq(seq);
-                          setSeqPrefix(seq.prefix);
-                          setSeqResetPeriod(seq.resetPeriod);
-                          setSeqNextValue(String(seq.nextValue));
-                        };
-                        return (
-                          <tr
-                            key={seq.id}
-                            className={canWriteSettings ? "erp-row-clickable" : undefined}
-                            data-selected={editingSeq?.id === seq.id ? "true" : undefined}
-                            onClick={
-                              canWriteSettings
-                                ? (event) => {
-                                    if (!isInteractiveRowTarget(event.target)) {
-                                      openSeqDialog();
-                                    }
-                                  }
-                                : undefined
-                            }
+                    </thead>
+                    <tbody>
+                      {(sequencesQuery.data ?? []).length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={canWriteSettings ? 7 : 6}
+                            data-stack-primary
+                            className="px-3 py-4 text-center text-[var(--text-muted)]"
                           >
-                            <td
-                              data-label={t("settings.colDocumentType")}
-                              data-stack-primary
-                              className="erp-type-body-strong"
+                            {t("settings.emptySequences")}
+                          </td>
+                        </tr>
+                      ) : (
+                        (sequencesQuery.data ?? []).map((seq) => {
+                          const openSeqDialog = () => {
+                            setEditingSeq(seq);
+                            setSeqPrefix(seq.prefix);
+                            setSeqResetPeriod(seq.resetPeriod);
+                            setSeqNextValue(String(seq.nextValue));
+                          };
+                          return (
+                            <tr
+                              key={seq.id}
+                              className={canWriteSettings ? "erp-row-clickable" : undefined}
+                              data-selected={editingSeq?.id === seq.id ? "true" : undefined}
+                              onClick={
+                                canWriteSettings
+                                  ? (event) => {
+                                      if (!isInteractiveRowTarget(event.target)) {
+                                        openSeqDialog();
+                                      }
+                                    }
+                                  : undefined
+                              }
                             >
-                              {seq.entityType}
-                            </td>
-                            <td
-                              data-label={t("settings.colScopeBranch")}
-                              className="erp-type-table-cell text-[var(--text-secondary)]"
-                            >
-                              {seq.branchId
-                                ? (branchById.get(seq.branchId) ?? seq.branchId)
-                                : t("settings.tenantWideScope")}
-                            </td>
-                            <td
-                              data-label={t("settings.colPrefix")}
-                              className="erp-type-table-cell font-mono"
-                            >
-                              {seq.prefix}
-                            </td>
-                            <td
-                              data-label={t("settings.colResetPolicy")}
-                              className="erp-type-table-cell"
-                            >
-                              {seq.resetPeriod}
-                            </td>
-                            <td
-                              data-label={t("settings.colCurrentPeriod")}
-                              className="erp-type-table-cell font-mono"
-                            >
-                              {seq.currentPeriodKey}
-                            </td>
-                            <td
-                              data-label={t("settings.colNextValue")}
-                              className="erp-type-table-cell text-end font-semibold"
-                            >
-                              {seq.nextValue}
-                            </td>
-                            {canWriteSettings ? (
-                              <RowChevronCell
-                                label={`${t("settings.configureButton")}: ${seq.entityType}`}
-                                onOpen={openSeqDialog}
-                                dataLabel={t("settings.configureButton")}
-                              />
-                            ) : null}
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </ResponsiveTableWrapper>
+                              <td
+                                data-label={t("settings.colDocumentType")}
+                                data-stack-primary
+                                className="erp-type-body-strong"
+                              >
+                                {seq.entityType}
+                              </td>
+                              <td
+                                data-label={t("settings.colScopeBranch")}
+                                className="erp-type-table-cell text-[var(--text-secondary)]"
+                              >
+                                {seq.branchId
+                                  ? (branchById.get(seq.branchId) ?? seq.branchId)
+                                  : t("settings.tenantWideScope")}
+                              </td>
+                              <td
+                                data-label={t("settings.colPrefix")}
+                                className="erp-type-table-cell font-mono"
+                              >
+                                {seq.prefix}
+                              </td>
+                              <td
+                                data-label={t("settings.colResetPolicy")}
+                                className="erp-type-table-cell"
+                              >
+                                {seq.resetPeriod}
+                              </td>
+                              <td
+                                data-label={t("settings.colCurrentPeriod")}
+                                className="erp-type-table-cell font-mono"
+                              >
+                                {seq.currentPeriodKey}
+                              </td>
+                              <td
+                                data-label={t("settings.colNextValue")}
+                                className="erp-type-table-cell text-end font-semibold"
+                              >
+                                {seq.nextValue}
+                              </td>
+                              {canWriteSettings ? (
+                                <RowChevronCell
+                                  label={`${t("settings.configureButton")}: ${seq.entityType}`}
+                                  onOpen={openSeqDialog}
+                                  dataLabel={t("settings.configureButton")}
+                                />
+                              ) : null}
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </ResponsiveTableWrapper>
+              )}
             </CardContent>
           </Card>
         ) : null}
@@ -1577,7 +1592,11 @@ export default function AdminSettingsPage() {
               </div>
             </CardHeader>
             <CardContent className="p-0">
-              {rolesQuery.isError ? (
+              {rolesQuery.isLoading ? (
+                <div className="p-4">
+                  <TableSkeleton rows={4} columns={5} label={t("settings.loadingRoles")} />
+                </div>
+              ) : rolesQuery.isError ? (
                 <div className="p-4">
                   <Alert variant="destructive">
                     <AlertTitle>{t("errors.rolesUnavailable")}</AlertTitle>

@@ -209,9 +209,7 @@ export class SalesService {
   ) {
     assertBranchAccess(principal, input.branchId);
     try {
-      return await this.unitOfWork.runInTenantTransaction(principal, () =>
-        this.discountOverrideFacade.issueOverrideTokenInCurrentTx(principal, input),
-      );
+      return await this.discountOverrideFacade.issueOverrideToken(principal, input);
     } catch (error) {
       await this.discountOverrideFacade.recordPinFailureAfterTxIfNeeded(error);
       throw error;
@@ -653,7 +651,11 @@ export class SalesService {
               payments: tenders,
             });
 
-          const reloadedSale = (await this.saleRepo.findById(completedSale.id)) ?? completedSale;
+          const reloadedSale: SaleRecord = {
+            ...completedSale,
+            invoiceId: invoice.id,
+            invoiceNumber: invoice.invoiceNumber,
+          };
 
           await this.auditLogsFacade.recordInCurrentTx({
             tenantId: principal.tenantId,

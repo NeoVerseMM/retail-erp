@@ -1,10 +1,11 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, Optional } from "@nestjs/common";
 import { v7 as uuidv7 } from "uuid";
 import {
   CORE_PERMISSION_CATALOG,
   RBAC_BACKFILL_RULES,
   SYSTEM_ROLE_TEMPLATES,
 } from "../../../common/domain/rbac-catalog.js";
+import { TenantCacheService } from "../../../common/infrastructure/cache/tenant-cache.service.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import type { Prisma as BusinessPrisma } from "../../../generated/prisma-business/client.js";
 
@@ -249,10 +250,15 @@ export async function syncTenantRbacOnTx(
 export class RbacCatalogSyncService {
   private readonly logger = new Logger(RbacCatalogSyncService.name);
 
-  constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
+  constructor(
+    private readonly unitOfWork: PrismaUnitOfWork,
+    @Optional() private readonly tenantCache?: TenantCacheService,
+  ) {}
 
   async syncTenantRbacInCurrentTx(tenantId: string): Promise<RbacSyncTenantResult> {
     const tx = this.unitOfWork.getActiveTransaction();
-    return syncTenantRbacOnTx(tx, tenantId, this.logger);
+    const res = await syncTenantRbacOnTx(tx, tenantId, this.logger);
+    await this.tenantCache?.invalidateTenantRef(tenantId, "permissions:v1");
+    return res;
   }
 }

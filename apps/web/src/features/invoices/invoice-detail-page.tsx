@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { compareDecimal } from "@retail-erp/shared-utils";
 import type { components } from "@retail-erp/api-client";
 import { CheckCircle2, FileText, Printer, Receipt } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -17,7 +18,6 @@ import {
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
-import { InvoicePrintDialog } from "@/components/invoice-print-dialog";
 import { PermissionDeniedAlert } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,11 @@ import { appendReturnTo, buildReturnTo, resolveSafeReturnTo } from "@/lib/naviga
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
+
+const InvoicePrintDialog = dynamic(
+  () => import("@/components/invoice-print-dialog").then((mod) => mod.InvoicePrintDialog),
+  { ssr: false },
+);
 
 type InvoiceDetail = components["schemas"]["InvoiceDetailDto"];
 type RefundPayMethod = "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "OTHER";
@@ -1140,11 +1145,13 @@ export function InvoiceDetailPage({ invoiceId }: { readonly invoiceId: string })
         />
       ) : null}
 
-      <InvoicePrintDialog
-        invoiceId={printOpen ? detail.id : null}
-        open={printOpen}
-        onClose={() => setPrintOpen(false)}
-      />
+      {printOpen ? (
+        <InvoicePrintDialog
+          invoiceId={detail.id}
+          open={printOpen}
+          onClose={() => setPrintOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

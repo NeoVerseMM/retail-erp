@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { translate } from "@/i18n/helpers";
 import type { TranslateFn, TranslationKey, TranslationParams } from "@/i18n/types";
+import { formatLocalizedApiError } from "@/lib/api";
 import {
   getBoundTerminalServerSnapshot,
   readBoundTerminal,
@@ -31,6 +32,7 @@ import {
 } from "@/lib/pos-terminal-storage";
 import { ApiRequestError, useAuth } from "@/providers/auth-provider";
 import {
+  consumeSessionExpiredNotice,
   hasAdminManagementAccess,
   resolvePostLoginDestination,
   resolveSafeAdminRedirect,
@@ -64,7 +66,8 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
   const [showPassword, setShowPassword] = useState(false);
   const [mfaRequired, setMfaRequired] = useState(false);
   const [mfaCode, setMfaCode] = useState("");
-  const [serverError, setServerError] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<unknown>(null);
+  const [sessionExpiredNotice, setSessionExpiredNotice] = useState(false);
   const [cashierNotice, setCashierNotice] = useState<{
     readonly domainCode: string;
     readonly email: string;
@@ -120,6 +123,21 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
       router.replace(resolvePostLoginDestination(session, targetMode, explicitRedirect));
     }
   }, [explicitRedirect, isEnforcingRole, isLoading, mode, router, session]);
+
+  useEffect(() => {
+    if (!consumeSessionExpiredNotice()) {
+      return;
+    }
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) {
+        setSessionExpiredNotice(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (mfaRequired) {
@@ -206,10 +224,11 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
 
   async function onSubmit(values: StaffLoginFormValues): Promise<void> {
     setServerError(null);
+    setSessionExpiredNotice(false);
     setCashierNotice(null);
     const trimmedMfaCode = mfaCode.replace(/\D/g, "");
     if (mfaRequired && trimmedMfaCode.length !== 6) {
-      setServerError(t("auth.mfaCodeInvalidError"));
+      setServerError(new Error(t("auth.mfaCodeInvalidError")));
       return;
     }
 
@@ -238,10 +257,10 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
       if (errorCode === "INVALID_MFA_CODE") {
         setMfaRequired(true);
         setMfaCode("");
-        setServerError(error instanceof Error ? error.message : t("auth.mfaCodeInvalidError"));
+        setServerError(error);
         return;
       }
-      setServerError(error instanceof Error ? error.message : t("auth.signInFailedTitle"));
+      setServerError(error);
     }
   }
 
@@ -380,10 +399,24 @@ export function LoginPortalView({ initialMode, routeSyncMode = false }: LoginPor
               </Alert>
             ) : null}
 
+            {sessionExpiredNotice ? (
+              <Alert
+                variant="warning"
+                role="status"
+                data-testid="session-expired-banner"
+                className="mb-3"
+              >
+                <AlertTitle>{t("auth.sessionExpiredTitle")}</AlertTitle>
+                <AlertDescription>{t("auth.sessionExpiredDesc")}</AlertDescription>
+              </Alert>
+            ) : null}
+
             {serverError ? (
               <Alert variant="destructive" role="alert" className="mb-3">
                 <AlertTitle>{t("auth.signInFailedTitle")}</AlertTitle>
-                <AlertDescription>{serverError}</AlertDescription>
+                <AlertDescription>
+                  {formatLocalizedApiError(serverError, t, t("auth.signInFailedTitle"))}
+                </AlertDescription>
               </Alert>
             ) : null}
 

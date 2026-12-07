@@ -146,8 +146,8 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: 5-Tier Breakpoints, PageHeader/B
       const dashHeaderText = await readHeaderRegionsText();
       expect(
         dashHeaderText,
-        `Dashboard PageHeader must render tenant subtitle (duwun-star) at ${vp.width}x${vp.height}`,
-      ).toMatch(/\(duwun-star\)/i);
+        `Dashboard PageHeader must render tenant shop title at ${vp.width}x${vp.height}`,
+      ).toMatch(/Duwun Star/i);
     }
   });
 
@@ -269,12 +269,12 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: 5-Tier Breakpoints, PageHeader/B
       for (const vp of viewports) {
         await adminPage.setViewportSize(vp);
         const tablistAudit = await adminPage.evaluate(() => {
-          const lists = Array.from(document.querySelectorAll<HTMLElement>(".erp-tablist")).filter(
-            (el) => {
-              const r = el.getBoundingClientRect();
-              return r.width > 0 && r.height > 0;
-            },
-          );
+          const lists = Array.from(
+            document.querySelectorAll<HTMLElement>('.erp-tablist, [role="tablist"]'),
+          ).filter((el) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0;
+          });
           return lists.map((el) => ({
             ariaLabel: el.getAttribute("aria-label") ?? "",
             scrollWidth: el.scrollWidth,
@@ -282,7 +282,7 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: 5-Tier Breakpoints, PageHeader/B
           }));
         });
 
-        expect(tablistAudit.length, `Expected .erp-tablist on ${route}`).toBeGreaterThanOrEqual(1);
+        expect(tablistAudit.length, `Expected tablist on ${route}`).toBeGreaterThanOrEqual(1);
         for (const list of tablistAudit) {
           expect(
             list.scrollWidth,

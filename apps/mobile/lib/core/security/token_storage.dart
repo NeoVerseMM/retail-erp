@@ -19,7 +19,7 @@ class SecureTokenStorage implements TokenStorage {
     : _storage =
           storage ??
           const FlutterSecureStorage(
-            iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
+            iOptions: IOSOptions(accessibility: KeychainAccessibility.unlocked_this_device),
           );
 
   static const String _accessKey = 'retail_erp_access_token';

@@ -10,9 +10,11 @@ import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   isInteractiveRowTarget,
   PageHeader,
+  QueryErrorState,
   RowChevronCell,
   StatusBadge,
   TableSkeleton,
+  UploadProgressBar,
 } from "@/components/erp-ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -21,12 +23,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
-import { API_BASE_URL, apiClient, extractApiErrorMessage, getInMemoryAccessToken } from "@/lib/api";
+import {
+  apiClient,
+  extractApiErrorMessage,
+  formatLocalizedApiError,
+  postAuthenticatedFormData,
+  toApiClientError,
+} from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
 import { formatDisplayDateTime } from "@/lib/date-format";
 import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
 import { appendReturnTo, buildReturnTo } from "@/lib/navigation-context";
+import { uploadPresignedAttachment } from "@/lib/presigned-upload";
+import { queryKeys } from "@/lib/query-keys";
+import { triggerLockedMutation, useSubmitLock } from "@/lib/use-submit-lock";
 import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 
@@ -163,7 +174,7 @@ function AdminImportsPageContent() {
   const [verifiedAttachmentId, setVerifiedAttachmentId] = useState<string | null>(null);
 
   const branchesQuery = useQuery({
-    queryKey: ["imports-branches"],
+    queryKey: queryKeys.branches.options(session?.tenant?.id),
     enabled: canReadBranches,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/branches", {
@@ -178,7 +189,7 @@ function AdminImportsPageContent() {
 
   const customersQuery = useQuery({
     queryKey: ["imports-customers"],
-    enabled: canReadCustomers,
+    enabled: canReadCustomers && activeTab === "historical",
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/customers", {
         params: { query: { page: 1, limit: 100, sortOrder: "desc", includeArchived: false } },
@@ -192,7 +203,7 @@ function AdminImportsPageContent() {
 
   const productsQuery = useQuery({
     queryKey: ["imports-products"],
-    enabled: canReadProducts,
+    enabled: canReadProducts && activeTab === "historical",
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/products", {
         params: { query: { page: 1, limit: 100, sortOrder: "asc", includeArchived: false } },
@@ -206,7 +217,7 @@ function AdminImportsPageContent() {
 
   const unitsQuery = useQuery({
     queryKey: ["imports-units"],
-    enabled: canReadProducts,
+    enabled: canReadProducts && activeTab === "historical",
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/units");
       if (error || !data) {
@@ -224,7 +235,7 @@ function AdminImportsPageContent() {
         params: { query: { page: 1, limit: 20 } },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("imports.loadBatchesError")));
+        throw toApiClientError(error, t("imports.loadBatchesError"));
       }
       return data;
     },
@@ -256,19 +267,9 @@ function AdminImportsPageContent() {
       formData.append("importType", importType);
       formData.append("file", spreadsheetFile);
 
-      const token = getInMemoryAccessToken();
-      const response = await fetch(`${API_BASE_URL}/api/v1/imports/excel/preview`, {
-        method: "POST",
-        credentials: "include",
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        body: formData,
+      return postAuthenticatedFormData<ImportBatchDto>("/api/v1/imports/excel/preview", formData, {
+        fallbackErrorMessage: t("imports.previewFailedError"),
       });
-
-      const payload = (await response.json()) as ImportBatchDto & { message?: string };
-      if (!response.ok) {
-        throw new Error(payload.message ?? t("imports.previewFailedError"));
-      }
-      return payload;
     },
     onSuccess: (batch) => {
       setPreviewBatch(batch);
@@ -284,7 +285,7 @@ function AdminImportsPageContent() {
     },
     onError: (err) => {
       setFeedbackSuccess(null);
-      setFeedbackError(err instanceof Error ? err.message : t("imports.previewFailedError"));
+      setFeedbackError(formatLocalizedApiError(err, t, t("imports.previewFailedError")));
     },
   });
 
@@ -322,51 +323,24 @@ function AdminImportsPageContent() {
     },
   });
 
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const previewSubmitLock = useSubmitLock();
+  const historicalSubmitLock = useSubmitLock();
+  const commitSubmitLock = useSubmitLock();
+
   const uploadReceiptMutation = useMutation({
     mutationFn: async (file: File) => {
-      const { data: presigned, error: presignErr } = await apiClient.POST(
-        "/api/v1/attachments/presign",
-        {
-          body: {
-            purpose: "RECEIPT",
-            filename: file.name,
-            mimeType: file.type || "image/png",
-            byteSize: file.size,
-          },
+      setUploadProgress(0);
+      return uploadPresignedAttachment({
+        file,
+        purpose: "RECEIPT",
+        onProgress: setUploadProgress,
+        messages: {
+          presignFailed: t("imports.presignReceiptError"),
+          uploadStatusFailed: (status) => t("imports.storageUploadError", { status }),
+          confirmFailed: t("imports.confirmReceiptError"),
         },
-      );
-      if (presignErr || !presigned) {
-        throw new Error(extractApiErrorMessage(presignErr, t("imports.presignReceiptError")));
-      }
-
-      const uploadData = new FormData();
-      for (const [k, v] of Object.entries(presigned.upload.fields)) {
-        uploadData.append(k, v);
-      }
-      uploadData.append("file", file);
-
-      const uploadTarget = presigned.upload.uploadUrl.startsWith("/")
-        ? `${API_BASE_URL}${presigned.upload.uploadUrl}`
-        : presigned.upload.uploadUrl;
-
-      const uploadRes = await fetch(uploadTarget, {
-        method: presigned.upload.method,
-        body: uploadData,
       });
-      if (!uploadRes.ok) {
-        throw new Error(t("imports.storageUploadError", { status: uploadRes.status }));
-      }
-
-      const { data: confirmed, error: confirmErr } = await apiClient.POST(
-        "/api/v1/attachments/confirm",
-        {
-          body: { attachmentId: presigned.attachment.id },
-        },
-      );
-      if (confirmErr || !confirmed) {
-        throw new Error(extractApiErrorMessage(confirmErr, t("imports.confirmReceiptError")));
-      }
-      return confirmed;
     },
     onSuccess: (att) => {
       setVerifiedAttachmentId(att.id);
@@ -437,12 +411,16 @@ function AdminImportsPageContent() {
 
   function handlePreviewSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    previewMutation.mutate();
+    triggerLockedMutation(previewSubmitLock, previewMutation.isPending, (release) => {
+      previewMutation.mutate(undefined, { onSettled: release });
+    });
   }
 
   function handleHistoricalSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    historicalMutation.mutate();
+    triggerLockedMutation(historicalSubmitLock, historicalMutation.isPending, (release) => {
+      historicalMutation.mutate(undefined, { onSettled: release });
+    });
   }
 
   const excelStep = previewBatch
@@ -664,7 +642,16 @@ function AdminImportsPageContent() {
                       <Button
                         type="button"
                         disabled={commitMutation.isPending}
-                        onClick={() => commitMutation.mutate(previewBatch.id)}
+                        onClick={() => {
+                          const batchId = previewBatch.id;
+                          triggerLockedMutation(
+                            commitSubmitLock,
+                            commitMutation.isPending,
+                            (release) => {
+                              commitMutation.mutate(batchId, { onSettled: release });
+                            },
+                          );
+                        }}
                       >
                         {commitMutation.isPending
                           ? t("imports.committingButton")
@@ -779,89 +766,106 @@ function AdminImportsPageContent() {
               <CardTitle id="import-batches-heading">{t("imports.recentBatchesTitle")}</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
-              <ResponsiveTableWrapper
-                headingId="import-batches-heading"
-                mode="stack"
-                flush
-                stickyHeader
-              >
-                <table className="responsive-table">
-                  <thead>
-                    <tr>
-                      <th>{t("imports.colFilename")}</th>
-                      <th>{t("imports.colDataset")}</th>
-                      <th>{t("table.status")}</th>
-                      <th className="text-end">{t("imports.colRows")}</th>
-                      <th>{t("imports.colCreated")}</th>
-                      <th className="w-8" aria-label={t("actions.viewDetails")} />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {batches.length === 0 ? (
+              {batchesQuery.isLoading ? (
+                <div className="p-4">
+                  <TableSkeleton rows={4} columns={6} label={t("actions.loading")} />
+                </div>
+              ) : batchesQuery.isError ? (
+                <div className="p-4">
+                  <QueryErrorState
+                    error={batchesQuery.error}
+                    title={t("imports.loadBatchesError")}
+                    fallbackMessage={t("imports.loadBatchesError")}
+                    isRetrying={batchesQuery.isFetching}
+                    onRetry={() => batchesQuery.refetch()}
+                    testId="import-batches-error"
+                  />
+                </div>
+              ) : (
+                <ResponsiveTableWrapper
+                  headingId="import-batches-heading"
+                  mode="stack"
+                  flush
+                  stickyHeader
+                >
+                  <table className="responsive-table">
+                    <thead>
                       <tr>
-                        <td
-                          colSpan={6}
-                          data-stack-primary
-                          className="erp-type-body px-4 py-6 text-center text-[var(--text-muted)]"
-                        >
-                          {t("imports.noBatchesEmpty")}
-                        </td>
+                        <th>{t("imports.colFilename")}</th>
+                        <th>{t("imports.colDataset")}</th>
+                        <th>{t("table.status")}</th>
+                        <th className="text-end">{t("imports.colRows")}</th>
+                        <th>{t("imports.colCreated")}</th>
+                        <th className="w-8" aria-label={t("actions.viewDetails")} />
                       </tr>
-                    ) : (
-                      batches.map((b) => {
-                        const batchDetailHref = appendReturnTo(
-                          `/admin/imports/${b.id}`,
-                          currentReturnTo,
-                        );
-                        return (
-                          <tr
-                            key={b.id}
-                            className="erp-row-clickable"
-                            onClick={(event) => {
-                              if (!isInteractiveRowTarget(event.target)) {
-                                router.push(batchDetailHref);
-                              }
-                            }}
+                    </thead>
+                    <tbody>
+                      {batches.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={6}
+                            data-stack-primary
+                            className="erp-type-body px-4 py-6 text-center text-[var(--text-muted)]"
                           >
-                            <td
-                              data-label={t("imports.colFilename")}
-                              data-stack-primary
-                              className="erp-type-body-strong"
+                            {t("imports.noBatchesEmpty")}
+                          </td>
+                        </tr>
+                      ) : (
+                        batches.map((b) => {
+                          const batchDetailHref = appendReturnTo(
+                            `/admin/imports/${b.id}`,
+                            currentReturnTo,
+                          );
+                          return (
+                            <tr
+                              key={b.id}
+                              className="erp-row-clickable"
+                              onClick={(event) => {
+                                if (!isInteractiveRowTarget(event.target)) {
+                                  router.push(batchDetailHref);
+                                }
+                              }}
                             >
-                              {b.filename}
-                            </td>
-                            <td data-label={t("imports.colDataset")}>
-                              <span className="erp-type-caption rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[var(--text-secondary)]">
-                                {localizeStatus(b.importType)}
-                              </span>
-                            </td>
-                            <td data-label={t("table.status")}>
-                              <StatusBadge status={b.status} />
-                            </td>
-                            <td
-                              data-label={t("imports.colRows")}
-                              className="erp-type-table-cell text-end"
-                            >
-                              {b.validRows} / {b.totalRows}
-                            </td>
-                            <td
-                              data-label={t("imports.colCreated")}
-                              className="erp-type-table-cell text-[var(--text-secondary)]"
-                            >
-                              {formatDisplayDateTime(b.createdAt, locale)}
-                            </td>
-                            <RowChevronCell
-                              label={`${t("actions.viewDetails")}: ${b.filename}`}
-                              href={batchDetailHref}
-                              dataLabel={t("actions.viewDetails")}
-                            />
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </ResponsiveTableWrapper>
+                              <td
+                                data-label={t("imports.colFilename")}
+                                data-stack-primary
+                                className="erp-type-body-strong"
+                              >
+                                {b.filename}
+                              </td>
+                              <td data-label={t("imports.colDataset")}>
+                                <span className="erp-type-caption rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[var(--text-secondary)]">
+                                  {localizeStatus(b.importType)}
+                                </span>
+                              </td>
+                              <td data-label={t("table.status")}>
+                                <StatusBadge status={b.status} />
+                              </td>
+                              <td
+                                data-label={t("imports.colRows")}
+                                className="erp-type-table-cell text-end"
+                              >
+                                {b.validRows} / {b.totalRows}
+                              </td>
+                              <td
+                                data-label={t("imports.colCreated")}
+                                className="erp-type-table-cell text-[var(--text-secondary)]"
+                              >
+                                {formatDisplayDateTime(b.createdAt, locale)}
+                              </td>
+                              <RowChevronCell
+                                label={`${t("actions.viewDetails")}: ${b.filename}`}
+                                href={batchDetailHref}
+                                dataLabel={t("actions.viewDetails")}
+                              />
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </ResponsiveTableWrapper>
+              )}
             </CardContent>
           </Card>
         ) : null}
@@ -1053,35 +1057,44 @@ function AdminImportsPageContent() {
                     </div>
                   </fieldset>
 
-                  <div className="erp-surface-subtle flex flex-wrap items-end gap-2.5 rounded-[var(--radius-md)] p-3">
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <Label htmlFor="hist-receipt">{t("imports.scannedReceiptLabel")}</Label>
-                      <Input
-                        id="hist-receipt"
-                        name="receiptFile"
-                        type="file"
-                        accept=".pdf,.png,.jpg,.jpeg,.webp"
-                        onChange={(e) => setReceiptFile(e.target.files?.[0] ?? null)}
-                      />
+                  <div className="erp-surface-subtle space-y-2 rounded-[var(--radius-md)] p-3">
+                    <div className="flex flex-wrap items-end gap-2.5">
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <Label htmlFor="hist-receipt">{t("imports.scannedReceiptLabel")}</Label>
+                        <Input
+                          id="hist-receipt"
+                          name="receiptFile"
+                          type="file"
+                          accept=".pdf,.png,.jpg,.jpeg,.webp"
+                          onChange={(e) => setReceiptFile(e.target.files?.[0] ?? null)}
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={!receiptFile || uploadReceiptMutation.isPending}
+                        onClick={() => {
+                          if (receiptFile) uploadReceiptMutation.mutate(receiptFile);
+                        }}
+                      >
+                        {uploadReceiptMutation.isPending
+                          ? t("actions.verifying")
+                          : t("actions.uploadVerifyReceipt")}
+                      </Button>
+                      {verifiedAttachmentId ? (
+                        <span className="erp-type-helper-text font-medium text-[var(--status-success-fg)]">
+                          {t("imports.attachedVerifiedText", {
+                            id: verifiedAttachmentId.slice(0, 8),
+                          })}
+                        </span>
+                      ) : null}
                     </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={!receiptFile || uploadReceiptMutation.isPending}
-                      onClick={() => {
-                        if (receiptFile) uploadReceiptMutation.mutate(receiptFile);
-                      }}
-                    >
-                      {uploadReceiptMutation.isPending
-                        ? t("actions.verifying")
-                        : t("actions.uploadVerifyReceipt")}
-                    </Button>
-                    {verifiedAttachmentId ? (
-                      <span className="erp-type-helper-text font-medium text-[var(--status-success-fg)]">
-                        {t("imports.attachedVerifiedText", {
-                          id: verifiedAttachmentId.slice(0, 8),
-                        })}
-                      </span>
+                    {uploadReceiptMutation.isPending ? (
+                      <UploadProgressBar
+                        percent={uploadProgress}
+                        label={t("actions.uploadingProgress", { percent: uploadProgress })}
+                        testId="imports-receipt-upload-progress"
+                      />
                     ) : null}
                   </div>
 

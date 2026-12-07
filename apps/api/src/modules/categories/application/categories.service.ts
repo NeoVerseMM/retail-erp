@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { normalizeBilingualText, normalizeOptionalBilingualText } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
@@ -7,6 +7,7 @@ import {
 } from "../../../common/application/unit-of-work.port.js";
 import { NotFoundDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { TenantCacheService } from "../../../common/infrastructure/cache/tenant-cache.service.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import {
   CATEGORY_REPOSITORY_PORT,
@@ -20,12 +21,20 @@ export class CategoriesService {
     @Inject(UNIT_OF_WORK_PORT) private readonly unitOfWork: UnitOfWorkPort,
     @Inject(CATEGORY_REPOSITORY_PORT) private readonly categoryRepo: CategoryRepositoryPort,
     private readonly auditLogsFacade: AuditLogsFacade,
+    @Optional() private readonly tenantCache?: TenantCacheService,
   ) {}
 
   async listCategories(
     principal: StaffTenantContext,
     filter: { readonly includeArchived: boolean; readonly search?: string },
   ): Promise<readonly CategoryRecord[]> {
+    const hasSearch = Boolean(filter.search && filter.search.trim().length > 0);
+    if (!hasSearch && this.tenantCache) {
+      const namespace = filter.includeArchived ? "categories:all:arch=1" : "categories:all:arch=0";
+      return this.tenantCache.getOrLoadTenantRef(principal.tenantId, namespace, () =>
+        this.unitOfWork.runInTenantTransaction(principal, () => this.categoryRepo.listAll(filter)),
+      );
+    }
     return this.unitOfWork.runInTenantTransaction(principal, () =>
       this.categoryRepo.listAll(filter),
     );
@@ -40,7 +49,7 @@ export class CategoriesService {
     },
   ): Promise<CategoryRecord> {
     const parentId = input.parentId ?? null;
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+    const created = await this.unitOfWork.runInTenantTransaction(principal, async () => {
       if (parentId) {
         const parent = await this.categoryRepo.findById(parentId);
         if (!parent || !parent.isActive || parent.archivedAt !== null) {
@@ -51,7 +60,7 @@ export class CategoriesService {
         }
       }
 
-      const created = await this.categoryRepo.create({
+      const row = await this.categoryRepo.create({
         id: uuidv7(),
         tenantId: principal.tenantId,
         parentId,
@@ -66,17 +75,23 @@ export class CategoriesService {
         actorType: "STAFF",
         action: "CATEGORY_CREATED",
         entityType: "CATEGORY",
-        entityId: created.id,
+        entityId: row.id,
         newValues: {
-          name: created.name,
-          nameSecondary: created.nameSecondary,
-          parentId: created.parentId,
+          name: row.name,
+          nameSecondary: row.nameSecondary,
+          parentId: row.parentId,
         },
         requestId: principal.requestId,
       });
 
-      return created;
+      return row;
     });
+    await this.tenantCache?.invalidateTenantRef(
+      principal.tenantId,
+      "categories:all:arch=0",
+      "categories:all:arch=1",
+    );
+    return created;
   }
 
   async updateCategory(
@@ -89,7 +104,7 @@ export class CategoriesService {
       readonly isActive?: boolean;
     },
   ): Promise<CategoryRecord> {
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+    const updated = await this.unitOfWork.runInTenantTransaction(principal, async () => {
       const existing = await this.categoryRepo.findById(categoryId);
       if (!existing) {
         throw new NotFoundDomainError(`Category "${categoryId}" not found.`, "CATEGORY_NOT_FOUND");
@@ -128,7 +143,7 @@ export class CategoriesService {
       const nextArchivedAt =
         patch.isActive === undefined ? undefined : patch.isActive ? null : new Date();
 
-      const updated = await this.categoryRepo.update(existing.id, {
+      const saved = await this.categoryRepo.update(existing.id, {
         ...(patch.parentId !== undefined ? { parentId: patch.parentId } : {}),
         ...(patch.name !== undefined ? { name: normalizeBilingualText(patch.name) } : {}),
         ...(patch.nameSecondary !== undefined
@@ -144,7 +159,7 @@ export class CategoriesService {
         actorType: "STAFF",
         action: "CATEGORY_UPDATED",
         entityType: "CATEGORY",
-        entityId: updated.id,
+        entityId: saved.id,
         oldValues: {
           name: existing.name,
           nameSecondary: existing.nameSecondary,
@@ -152,15 +167,21 @@ export class CategoriesService {
           isActive: existing.isActive,
         },
         newValues: {
-          name: updated.name,
-          nameSecondary: updated.nameSecondary,
-          parentId: updated.parentId,
-          isActive: updated.isActive,
+          name: saved.name,
+          nameSecondary: saved.nameSecondary,
+          parentId: saved.parentId,
+          isActive: saved.isActive,
         },
         requestId: principal.requestId,
       });
 
-      return updated;
+      return saved;
     });
+    await this.tenantCache?.invalidateTenantRef(
+      principal.tenantId,
+      "categories:all:arch=0",
+      "categories:all:arch=1",
+    );
+    return updated;
   }
 }

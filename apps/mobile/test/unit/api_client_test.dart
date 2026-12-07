@@ -6,8 +6,10 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:retail_erp_mobile/core/config/app_config.dart';
 import 'package:retail_erp_mobile/core/errors/app_failure.dart';
+import 'package:retail_erp_mobile/core/l10n/app_l10n.dart';
 import 'package:retail_erp_mobile/core/logging/app_logger.dart';
 import 'package:retail_erp_mobile/core/network/api_client.dart';
+import 'package:retail_erp_mobile/core/network/network_connectivity.dart';
 import 'package:retail_erp_mobile/core/security/token_storage.dart';
 
 typedef AdapterHandler = Future<ResponseBody> Function(
@@ -272,44 +274,41 @@ void main() {
     expect(lanTimeoutErr.message.toLowerCase(), contains('timed out'));
   });
 
-  test(
-    'timeout during refresh preserves stored tokens and does not fire onSessionExpired',
-    () async {
-      final storage = InMemoryTokenStorage();
-      await storage.writeTokens(accessToken: 'expired', refreshToken: 'ref-keep');
-      var expiredTriggered = false;
+  test('timeout during refresh preserves stored tokens, skips onSessionExpired, and propagates transient NetworkFailure', () async {
+    final storage = InMemoryTokenStorage();
+    await storage.writeTokens(accessToken: 'expired', refreshToken: 'ref-keep');
+    var expiredTriggered = false;
 
-      final mainDio = Dio(BaseOptions(baseUrl: testConfig.apiBaseUrl));
-      final refreshDio = Dio(BaseOptions(baseUrl: testConfig.apiBaseUrl));
+    final mainDio = Dio(BaseOptions(baseUrl: testConfig.apiBaseUrl));
+    final refreshDio = Dio(BaseOptions(baseUrl: testConfig.apiBaseUrl));
 
-      mainDio.httpClientAdapter = _FakeHttpClientAdapter((_, _, _) async {
-        return _jsonResponse(<String, Object?>{'message': 'Unauthorized'}, 401);
-      });
-      refreshDio.httpClientAdapter = _FakeHttpClientAdapter((options, _, _) async {
-        throw DioException(requestOptions: options, type: DioExceptionType.receiveTimeout);
-      });
+    mainDio.httpClientAdapter = _FakeHttpClientAdapter((_, _, _) async {
+      return _jsonResponse(<String, Object?>{'message': 'Unauthorized'}, 401);
+    });
+    refreshDio.httpClientAdapter = _FakeHttpClientAdapter((options, _, _) async {
+      throw DioException(requestOptions: options, type: DioExceptionType.receiveTimeout);
+    });
 
-      final client = ApiClient(
-        config: testConfig,
-        tokenStorage: storage,
-        dio: mainDio,
-        refreshDio: refreshDio,
-        onSessionExpired: () => expiredTriggered = true,
-      );
+    final client = ApiClient(
+      config: testConfig,
+      tokenStorage: storage,
+      dio: mainDio,
+      refreshDio: refreshDio,
+      onSessionExpired: () => expiredTriggered = true,
+    );
 
-      await expectLater(
-        client.get<Map<String, dynamic>>('/api/v1/portal/me'),
-        throwsA(isA<UnauthorizedFailure>()),
-      );
+    await expectLater(
+      client.get<Map<String, dynamic>>('/api/v1/portal/me'),
+      throwsA(isA<NetworkFailure>().having((f) => f.kind, 'kind', NetworkErrorKind.timeout)),
+    );
 
-      expect(expiredTriggered, isFalse);
-      final saved = await storage.readTokens();
-      expect(saved?.accessToken, 'expired');
-      expect(saved?.refreshToken, 'ref-keep');
-    },
-  );
+    expect(expiredTriggered, isFalse);
+    final saved = await storage.readTokens();
+    expect(saved?.accessToken, 'expired');
+    expect(saved?.refreshToken, 'ref-keep');
+  });
 
-  test('502 during refresh preserves stored tokens and does not fire onSessionExpired', () async {
+  test('502 during refresh preserves stored tokens, skips onSessionExpired, and propagates ServiceUnavailableFailure', () async {
     final storage = InMemoryTokenStorage();
     await storage.writeTokens(accessToken: 'expired', refreshToken: 'ref-keep');
     var expiredTriggered = false;
@@ -334,7 +333,7 @@ void main() {
 
     await expectLater(
       client.get<Map<String, dynamic>>('/api/v1/portal/me'),
-      throwsA(isA<UnauthorizedFailure>()),
+      throwsA(isA<ServiceUnavailableFailure>().having((f) => f.statusCode, 'statusCode', 502)),
     );
 
     expect(expiredTriggered, isFalse);
@@ -416,5 +415,254 @@ void main() {
     await expectation;
     expect(expiredTriggered, isFalse);
     expect(await storage.readTokens(), isNull);
+  });
+
+  test('AppConfig and ApiClient wire 15s sendTimeout alongside connect/receive timeouts', () {
+    expect(testConfig.connectTimeout, const Duration(seconds: 10));
+    expect(testConfig.sendTimeout, const Duration(seconds: 15));
+    expect(testConfig.receiveTimeout, const Duration(seconds: 20));
+
+    final custom = testConfig.copyWith(sendTimeout: const Duration(seconds: 18));
+    expect(custom.sendTimeout, const Duration(seconds: 18));
+
+    final defaultClient = ApiClient(config: testConfig, tokenStorage: InMemoryTokenStorage());
+    expect(defaultClient.raw.options.connectTimeout, const Duration(seconds: 10));
+    expect(defaultClient.raw.options.sendTimeout, const Duration(seconds: 15));
+    expect(defaultClient.raw.options.receiveTimeout, const Duration(seconds: 20));
+  });
+
+  test('mapDioException maps 429+Retry-After, 503, 403/404/422, sendTimeout/badCertificate/cancel, and HTML 502 header x-request-id fallback', () {
+    final reqOpts = RequestOptions(
+      path: 'https://api.duwunstar.com/api/v1/portal/invoices',
+      headers: <String, Object?>{'x-request-id': 'req-client-sent-1'},
+    );
+
+    // 429 with Retry-After header + JSON envelope
+    final rateLimit = mapDioException(
+      DioException(
+        requestOptions: reqOpts,
+        type: DioExceptionType.badResponse,
+        response: Response<Map<String, dynamic>>(
+          requestOptions: reqOpts,
+          statusCode: 429,
+          headers: Headers.fromMap(<String, List<String>>{
+            'retry-after': <String>['45'],
+            'x-request-id': <String>['req-hdr-429'],
+          }),
+          data: const <String, dynamic>{
+            'code': 'RATE_LIMIT_EXCEEDED',
+            'message': 'Too many requests',
+            'requestId': 'req-body-429',
+          },
+        ),
+      ),
+    );
+    expect(rateLimit, isA<RateLimitFailure>());
+    final rl = rateLimit as RateLimitFailure;
+    expect(rl.statusCode, 429);
+    expect(rl.errorCode, 'RATE_LIMIT_EXCEEDED');
+    expect(rl.retryAfterSeconds, 45);
+    expect(rl.requestId, 'req-body-429');
+    expect(rl.localizedMessage(AppL10n.en), contains('45 seconds'));
+    expect(rl.localizedMessage(AppL10n.my), contains('45 စက္ကန့်'));
+
+    // 503 maintenance JSON
+    final unavailable = mapDioException(
+      DioException(
+        requestOptions: reqOpts,
+        type: DioExceptionType.badResponse,
+        response: Response<Map<String, dynamic>>(
+          requestOptions: reqOpts,
+          statusCode: 503,
+          data: const <String, dynamic>{
+            'code': 'DATABASE_UNAVAILABLE',
+            'message': 'Service temporarily unavailable',
+          },
+        ),
+      ),
+    );
+    expect(unavailable, isA<ServiceUnavailableFailure>());
+    expect(unavailable.statusCode, 503);
+    expect(unavailable.errorCode, 'DATABASE_UNAVAILABLE');
+    // Body lacked requestId -> falls back to requestOptions x-request-id!
+    expect(unavailable.requestId, 'req-client-sent-1');
+    expect(unavailable.localizedMessage(AppL10n.my), AppL10n.my.errorServiceUnavailable);
+
+    // Non-JSON HTML 502 gateway response -> preserves response header x-request-id
+    final html502 = mapDioException(
+      DioException(
+        requestOptions: reqOpts,
+        type: DioExceptionType.badResponse,
+        response: Response<String>(
+          requestOptions: reqOpts,
+          statusCode: 502,
+          headers: Headers.fromMap(<String, List<String>>{
+            'x-request-id': <String>['req-gateway-502'],
+          }),
+          data: '<html><body>502 Bad Gateway</body></html>',
+        ),
+      ),
+    );
+    expect(html502, isA<ServiceUnavailableFailure>());
+    expect(html502.statusCode, 502);
+    expect(html502.requestId, 'req-gateway-502');
+    expect(html502.localizedMessage(AppL10n.en), AppL10n.en.errorServiceUnavailable);
+
+    // 403 TENANT_SUSPENDED, 404 RESOURCE_NOT_FOUND, 422 VALIDATION_ERROR
+    final forbidden = mapDioException(
+      DioException(
+        requestOptions: reqOpts,
+        type: DioExceptionType.badResponse,
+        response: Response<Map<String, dynamic>>(
+          requestOptions: reqOpts,
+          statusCode: 403,
+          data: const <String, dynamic>{
+            'code': 'TENANT_SUSPENDED',
+            'message': 'Tenant suspended',
+            'requestId': 'req-403',
+          },
+        ),
+      ),
+    );
+    expect(forbidden, isA<ForbiddenFailure>());
+    expect(forbidden.errorCode, 'TENANT_SUSPENDED');
+    expect(forbidden.localizedMessage(AppL10n.en), AppL10n.en.errorTenantSuspended);
+    expect(forbidden.localizedMessage(AppL10n.my), AppL10n.my.errorTenantSuspended);
+
+    final notFound = mapDioException(
+      DioException(
+        requestOptions: reqOpts,
+        type: DioExceptionType.badResponse,
+        response: Response<Map<String, dynamic>>(
+          requestOptions: reqOpts,
+          statusCode: 404,
+          data: const <String, dynamic>{
+            'code': 'RESOURCE_NOT_FOUND',
+            'message': 'Invoice not found',
+          },
+        ),
+      ),
+    );
+    expect(notFound, isA<NotFoundFailure>());
+    expect(notFound.localizedMessage(AppL10n.my), AppL10n.my.errorNotFound);
+
+    final validation = mapDioException(
+      DioException(
+        requestOptions: reqOpts,
+        type: DioExceptionType.badResponse,
+        response: Response<Map<String, dynamic>>(
+          requestOptions: reqOpts,
+          statusCode: 422,
+          data: const <String, dynamic>{
+            'code': 'VALIDATION_ERROR',
+            'message': 'Phone number format is invalid.',
+          },
+        ),
+      ),
+    );
+    expect(validation, isA<ValidationFailure>());
+    expect(validation.localizedMessage(AppL10n.en), 'Phone number format is invalid.');
+    expect(validation.localizedMessage(AppL10n.my), AppL10n.my.errorValidation);
+
+    // sendTimeout, badCertificate, cancel -> NetworkFailure with exact NetworkErrorKind + requestId
+    final sendTimeoutErr = mapDioException(
+      DioException(requestOptions: reqOpts, type: DioExceptionType.sendTimeout),
+    );
+    expect(
+      sendTimeoutErr,
+      isA<NetworkFailure>()
+          .having((f) => f.kind, 'kind', NetworkErrorKind.timeout)
+          .having((f) => f.requestId, 'requestId', 'req-client-sent-1'),
+    );
+    expect(sendTimeoutErr.localizedMessage(AppL10n.my), AppL10n.my.errorNetworkTimeout);
+
+    final certErr = mapDioException(
+      DioException(requestOptions: reqOpts, type: DioExceptionType.badCertificate),
+    );
+    expect(
+      certErr,
+      isA<NetworkFailure>().having((f) => f.kind, 'kind', NetworkErrorKind.badCertificate),
+    );
+    expect(certErr.localizedMessage(AppL10n.my), AppL10n.my.errorNetworkCertificate);
+
+    final cancelErr = mapDioException(
+      DioException(requestOptions: reqOpts, type: DioExceptionType.cancel),
+    );
+    expect(
+      cancelErr,
+      isA<NetworkFailure>().having((f) => f.kind, 'kind', NetworkErrorKind.cancelled),
+    );
+    expect(cancelErr.localizedMessage(AppL10n.my), AppL10n.my.errorRequestCancelled);
+  });
+
+  test('ApiClient updates NetworkConnectivityTracker to offline on connection/timeout errors and back to online on HTTP responses', () async {
+    final tracker = NetworkConnectivityTracker();
+    expect(tracker.isOffline, isFalse);
+
+    var failNetwork = true;
+    final mainDio = Dio(BaseOptions(baseUrl: testConfig.apiBaseUrl));
+    mainDio.httpClientAdapter = _FakeHttpClientAdapter((options, _, _) async {
+      if (failNetwork) {
+        throw DioException(requestOptions: options, type: DioExceptionType.connectionError);
+      }
+      return _jsonResponse(<String, Object?>{'status': 'ok'}, 200);
+    });
+
+    final client = ApiClient(
+      config: testConfig,
+      tokenStorage: InMemoryTokenStorage(),
+      dio: mainDio,
+      refreshDio: Dio(BaseOptions(baseUrl: testConfig.apiBaseUrl)),
+      connectivityTracker: tracker,
+    );
+
+    await expectLater(
+      client.get<Map<String, dynamic>>('/api/v1/health', skipAuth: true),
+      throwsA(isA<NetworkFailure>()),
+    );
+    expect(tracker.isOffline, isTrue);
+
+    failNetwork = false;
+    final res = await client.get<Map<String, dynamic>>('/api/v1/health', skipAuth: true);
+    expect(res.statusCode, 200);
+    expect(tracker.isOffline, isFalse);
+  });
+
+  test('_logDioFailure logs structured statusCode/code/requestId and omits non-token customer PII from response body', () async {
+    final logger = AppLogger();
+    final mainDio = Dio(BaseOptions(baseUrl: testConfig.apiBaseUrl));
+    mainDio.httpClientAdapter = _FakeHttpClientAdapter((_, _, _) async {
+      return _jsonResponse(<String, Object?>{
+        'statusCode': 422,
+        'code': 'CUSTOMER_CREDIT_HOLD',
+        'message': 'Invoice lookup rejected.',
+        'requestId': 'req-safe-422',
+        'customerName': 'Daw Mya Mya',
+        'customerPhone': '09450011223',
+        'outstandingBalance': '1850000',
+      }, 422);
+    });
+
+    final client = ApiClient(
+      config: testConfig,
+      tokenStorage: InMemoryTokenStorage(),
+      logger: logger,
+      dio: mainDio,
+      refreshDio: Dio(BaseOptions(baseUrl: testConfig.apiBaseUrl)),
+    );
+
+    await expectLater(
+      client.get<Map<String, dynamic>>('/api/v1/portal/invoices'),
+      throwsA(isA<ValidationFailure>()),
+    );
+
+    final errorEntry = logger.entries.singleWhere((e) => e.level == AppLogLevel.error);
+    expect(errorEntry.requestId, 'req-safe-422');
+    expect(errorEntry.errorDetail, contains('statusCode=422'));
+    expect(errorEntry.errorDetail, contains('code=CUSTOMER_CREDIT_HOLD'));
+    expect(errorEntry.errorDetail, contains('requestId=req-safe-422'));
+    expect(errorEntry.errorDetail, isNot(contains('Daw Mya Mya')));
+    expect(errorEntry.errorDetail, isNot(contains('09450011223')));
+    expect(errorEntry.errorDetail, isNot(contains('1850000')));
   });
 }

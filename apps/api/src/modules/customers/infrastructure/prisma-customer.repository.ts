@@ -1,6 +1,7 @@
-import { Injectable } from "@nestjs/common";
-import { buildMyanmarSearchVariants } from "@retail-erp/shared-utils";
+import { Injectable, Optional } from "@nestjs/common";
+import { buildMyanmarSearchVariants, roundMoney } from "@retail-erp/shared-utils";
 import { ConflictDomainError } from "../../../common/domain/domain-error.js";
+import { TenantCalendarService } from "../../../common/infrastructure/database/tenant-calendar.service.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma-business/client.js";
 import type { CustomerStatementSourceData } from "../domain/customer-statement.calculator.js";
@@ -40,7 +41,10 @@ function mapPortalSummary(
 
 @Injectable()
 export class PrismaCustomerRepository implements CustomerRepositoryPort {
-  constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
+  constructor(
+    private readonly unitOfWork: PrismaUnitOfWork,
+    @Optional() private readonly tenantCalendar?: TenantCalendarService,
+  ) {}
 
   async list(filter: ListCustomersFilter): Promise<{
     readonly items: readonly CustomerRecord[];
@@ -452,6 +456,60 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
     });
   }
 
+  async findActiveSummariesByCodesAndPhones(
+    tenantId: string,
+    codes: readonly string[],
+    normalizedPhones: readonly string[],
+  ) {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const uniqueCodes = [...new Set(codes.map((c) => c.trim()).filter(Boolean))];
+    const uniquePhones = [...new Set(normalizedPhones.map((p) => p.trim()).filter(Boolean))];
+
+    const byCode = new Map<
+      string,
+      { readonly id: string; readonly code: string; readonly isWalkIn: boolean }
+    >();
+    const byPhone = new Map<
+      string,
+      { readonly id: string; readonly code: string; readonly isWalkIn: boolean }
+    >();
+
+    if (uniqueCodes.length > 0) {
+      const codeRows = await tx.customer.findMany({
+        where: {
+          tenantId,
+          code: { in: uniqueCodes },
+          isActive: true,
+          archivedAt: null,
+        },
+        select: { id: true, code: true, isWalkIn: true },
+      });
+      for (const row of codeRows) {
+        byCode.set(row.code, { id: row.id, code: row.code, isWalkIn: row.isWalkIn });
+      }
+    }
+
+    if (uniquePhones.length > 0) {
+      const phoneRows = await tx.customer.findMany({
+        where: {
+          tenantId,
+          phone: { in: uniquePhones },
+          isActive: true,
+          archivedAt: null,
+        },
+        select: { id: true, code: true, phone: true, isWalkIn: true },
+        orderBy: { createdAt: "asc" },
+      });
+      for (const row of phoneRows) {
+        if (row.phone && !byPhone.has(row.phone)) {
+          byPhone.set(row.phone, { id: row.id, code: row.code, isWalkIn: row.isWalkIn });
+        }
+      }
+    }
+
+    return { byCode, byPhone };
+  }
+
   async listCredits(customerId: string): Promise<readonly CustomerCreditRecord[]> {
     const tx = this.unitOfWork.getActiveTransaction();
     const rows = await tx.customerCredit.findMany({
@@ -476,6 +534,8 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
     readonly customerId: string;
     readonly branchId?: string;
     readonly allowedBranchIds?: readonly string[];
+    readonly from?: Date | null;
+    readonly to?: Date | null;
   }): Promise<CustomerStatementSourceData | null> {
     const tx = this.unitOfWork.getActiveTransaction();
     const branchScopeIds = input.branchId
@@ -484,64 +544,163 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
         ? [...input.allowedBranchIds]
         : undefined;
     const branchWhere = branchScopeIds ? { in: branchScopeIds } : undefined;
+    const buildBranchRawSql = (colSql: string): Prisma.Sql => {
+      const col = Prisma.raw(colSql);
+      if (branchScopeIds !== undefined) {
+        if (branchScopeIds.length === 0) {
+          return Prisma.sql`AND FALSE`;
+        }
+        return Prisma.sql`AND ${col} = ANY(${branchScopeIds}::uuid[])`;
+      }
+      return Prisma.empty;
+    };
 
     const customer = await tx.customer.findUnique({ where: { id: input.customerId } });
     if (!customer) {
       return null;
     }
 
-    const platformClient = this.unitOfWork.getPlatformClient();
-    const tenant = await platformClient.tenant.findUnique({
-      where: { id: input.tenantId },
-      select: { defaultCurrency: true, currencyScale: true },
+    let defaultCurrency = "MMK";
+    let currencyScale = 2;
+    if (this.tenantCalendar) {
+      const calendar = await this.tenantCalendar.getTenantCalendar(input.tenantId);
+      defaultCurrency = calendar.defaultCurrency;
+      currencyScale = calendar.currencyScale;
+    } else {
+      const tenant = await this.unitOfWork.getPlatformClient().tenant.findUnique({
+        where: { id: input.tenantId },
+        select: { defaultCurrency: true, currencyScale: true },
+      });
+      defaultCurrency = tenant?.defaultCurrency ?? "MMK";
+      currencyScale = tenant?.currencyScale ?? 2;
+    }
+
+    const arAgg = await tx.invoice.aggregate({
+      where: {
+        customerId: customer.id,
+        status: { in: ["FINALIZED", "MIGRATED"] },
+        ...(branchWhere ? { branchId: branchWhere } : {}),
+      },
+      _sum: { outstandingAmount: true },
+    });
+    const creditAgg = await tx.customerCredit.aggregate({
+      where: { customerId: customer.id, remainingAmount: { gt: 0 } },
+      _sum: { remainingAmount: true },
     });
 
-    const [arAgg, creditAgg, invoices, payments, salesReturns] = await Promise.all([
-      tx.invoice.aggregate({
-        where: {
-          customerId: customer.id,
-          status: { in: ["FINALIZED", "MIGRATED"] },
-          ...(branchWhere ? { branchId: branchWhere } : {}),
+    let precomputedOpeningBalance: string | undefined;
+    if (input.from) {
+      const fromIso = input.from.toISOString();
+      const invBranchSql = buildBranchRawSql('"i"."branch_id"');
+      const srBranchSql = buildBranchRawSql('"sr"."branch_id"');
+      const payBranchSql = buildBranchRawSql('"p"."branch_id"');
+
+      const openingRows = await tx.$queryRaw<Array<{ opening_balance: { toString(): string } }>>`
+        SELECT (
+          COALESCE((
+            SELECT SUM(
+              CASE
+                WHEN "i"."source_type" = 'LIVE_SALE'::"business"."InvoiceSourceType"
+                  THEN "i"."grand_total"
+                ELSE "i"."grand_total" - GREATEST(
+                  "i"."paid_total" - COALESCE((
+                    SELECT SUM("pa"."allocated_amount")
+                    FROM "business"."payment_allocations" "pa"
+                    WHERE "pa"."tenant_id" = "i"."tenant_id"
+                      AND "pa"."invoice_id" = "i"."id"
+                      AND "pa"."reversed_at" IS NULL
+                  ), 0),
+                  0
+                )
+              END
+            )
+            FROM "business"."invoices" "i"
+            WHERE "i"."tenant_id" = ${input.tenantId}::uuid
+              AND "i"."customer_id" = ${customer.id}::uuid
+              AND "i"."status" IN (
+                'FINALIZED'::"business"."InvoiceStatus",
+                'MIGRATED'::"business"."InvoiceStatus"
+              )
+              AND "i"."issued_at" < ${fromIso}::timestamptz
+              ${invBranchSql}
+          ), 0)
+          - COALESCE((
+            SELECT SUM(
+              GREATEST(
+                CASE
+                  WHEN "sr"."settlement_type" = 'CREDIT_NOTE'::"business"."ReturnSettlementType"
+                    THEN "sr"."ar_credit_applied" + "sr"."net_settlement_amount"
+                  ELSE "sr"."ar_credit_applied"
+                END,
+                0
+              )
+            )
+            FROM "business"."sales_returns" "sr"
+            WHERE "sr"."tenant_id" = ${input.tenantId}::uuid
+              AND "sr"."customer_id" = ${customer.id}::uuid
+              AND "sr"."created_at" < ${fromIso}::timestamptz
+              ${srBranchSql}
+          ), 0)
+          - COALESCE((
+            SELECT SUM("p"."amount")
+            FROM "business"."payments" "p"
+            WHERE "p"."tenant_id" = ${input.tenantId}::uuid
+              AND "p"."customer_id" = ${customer.id}::uuid
+              AND "p"."status" = 'POSTED'::"business"."PaymentStatus"
+              AND "p"."payment_method" <> 'CREDIT_NOTE'::"business"."CustomerPaymentMethod"
+              AND "p"."paid_at" < ${fromIso}::timestamptz
+              ${payBranchSql}
+          ), 0)
+        ) AS "opening_balance"
+      `;
+      precomputedOpeningBalance = roundMoney(openingRows[0]?.opening_balance.toString() ?? "0", 2);
+    }
+
+    const issuedDateFilter =
+      input.from || input.to
+        ? {
+            ...(input.from ? { gte: input.from } : {}),
+            ...(input.to ? { lte: input.to } : {}),
+          }
+        : undefined;
+
+    const invoices = await tx.invoice.findMany({
+      where: {
+        customerId: customer.id,
+        status: { in: ["FINALIZED", "MIGRATED"] },
+        ...(branchWhere ? { branchId: branchWhere } : {}),
+        ...(issuedDateFilter ? { issuedAt: issuedDateFilter } : {}),
+      },
+      include: {
+        branch: { select: { name: true } },
+        allocations: {
+          where: { reversedAt: null },
+          select: { allocatedAmount: true },
         },
-        _sum: { outstandingAmount: true },
-      }),
-      tx.customerCredit.aggregate({
-        where: { customerId: customer.id, remainingAmount: { gt: 0 } },
-        _sum: { remainingAmount: true },
-      }),
-      tx.invoice.findMany({
-        where: {
-          customerId: customer.id,
-          status: { in: ["FINALIZED", "MIGRATED"] },
-          ...(branchWhere ? { branchId: branchWhere } : {}),
-        },
-        include: {
-          branch: { select: { name: true } },
-          allocations: {
-            where: { reversedAt: null },
-            select: { allocatedAmount: true },
-          },
-        },
-        orderBy: [{ issuedAt: "asc" }, { id: "asc" }],
-      }),
-      tx.payment.findMany({
-        where: {
-          customerId: customer.id,
-          status: "POSTED",
-          ...(branchWhere ? { branchId: branchWhere } : {}),
-        },
-        include: { branch: { select: { name: true } } },
-        orderBy: [{ paidAt: "asc" }, { id: "asc" }],
-      }),
-      tx.salesReturn.findMany({
-        where: {
-          customerId: customer.id,
-          ...(branchWhere ? { branchId: branchWhere } : {}),
-        },
-        include: { branch: { select: { name: true } } },
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      }),
-    ]);
+      },
+      orderBy: [{ issuedAt: "asc" }, { id: "asc" }],
+    });
+
+    const payments = await tx.payment.findMany({
+      where: {
+        customerId: customer.id,
+        status: "POSTED",
+        ...(branchWhere ? { branchId: branchWhere } : {}),
+        ...(issuedDateFilter ? { paidAt: issuedDateFilter } : {}),
+      },
+      include: { branch: { select: { name: true } } },
+      orderBy: [{ paidAt: "asc" }, { id: "asc" }],
+    });
+
+    const salesReturns = await tx.salesReturn.findMany({
+      where: {
+        customerId: customer.id,
+        ...(branchWhere ? { branchId: branchWhere } : {}),
+        ...(issuedDateFilter ? { createdAt: issuedDateFilter } : {}),
+      },
+      include: { branch: { select: { name: true } } },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    });
 
     return {
       customerId: customer.id,
@@ -552,8 +711,9 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
       creditDays: customer.creditDays,
       currentOutstandingAr: (arAgg._sum.outstandingAmount ?? new Prisma.Decimal(0)).toFixed(2),
       currentAvailableCredit: (creditAgg._sum.remainingAmount ?? new Prisma.Decimal(0)).toFixed(2),
-      currency: tenant?.defaultCurrency ?? "MMK",
-      currencyScale: tenant?.currencyScale ?? 2,
+      currency: defaultCurrency,
+      currencyScale,
+      ...(precomputedOpeningBalance !== undefined ? { precomputedOpeningBalance } : {}),
       invoices: invoices.map((inv) => {
         const activeAllocSum = inv.allocations.reduce(
           (sum, alloc) => sum.plus(alloc.allocatedAmount),

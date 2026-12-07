@@ -26,6 +26,10 @@ test("Milestone 4 Staff Admin ERP workflow: Loyalty Rules, CSV Import & Historic
   await page.waitForURL("**/admin");
 
   // 2. Navigate to /admin/imports -> Import CSV Customers (preview + idempotent commit)
+  const settingsToggle = page.getByTestId("sidebar-settings-toggle");
+  if ((await settingsToggle.getAttribute("aria-expanded")) !== "true") {
+    await settingsToggle.click();
+  }
   await page.getByRole("link", { name: "Excel / CSV Import", exact: true }).click();
   await page.waitForURL("**/admin/imports");
   await expect(page.getByRole("heading", { name: "Excel / CSV Data Import" })).toBeVisible();

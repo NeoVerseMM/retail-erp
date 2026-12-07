@@ -44,7 +44,7 @@ import {
 import {
   hasFormulaPrefix,
   MAX_IMPORT_FILE_BYTES,
-  parseSpreadsheetBuffer,
+  parseSpreadsheetBufferAsync,
   sanitizeTextCell,
 } from "../domain/spreadsheet-parser.js";
 
@@ -255,7 +255,7 @@ export class ImportsService {
       buffer = file.buffer;
     }
 
-    const parsed = parseSpreadsheetBuffer({ filename, mimeType, buffer });
+    const parsed = await parseSpreadsheetBufferAsync({ filename, mimeType, buffer });
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const { normalizedRows, errors } = await this.validateAndNormalizeRows(
@@ -647,6 +647,10 @@ export class ImportsService {
 
     if (importType === "OPENING_STOCK") {
       const branches = await this.batchRepo.resolveBranchMapByCode(principal.tenantId);
+      const productsBySku = await this.productsFacade.findImportProductsBySkusInCurrentTx(
+        principal.tenantId,
+        rows.map((r) => r.cells["sku"] ?? ""),
+      );
       for (const row of rows) {
         const branchCode = (row.cells["branch_code"] ?? "").trim().toUpperCase();
         const branch = branches.get(branchCode);
@@ -670,9 +674,7 @@ export class ImportsService {
         }
 
         const sku = (row.cells["sku"] ?? "").trim();
-        const product = sku
-          ? await this.productsFacade.findProductBySkuInCurrentTx(principal.tenantId, sku)
-          : null;
+        const product = sku ? (productsBySku.get(sku) ?? null) : null;
         if (!product || !product.isActive || product.archivedAt !== null) {
           errors.push({
             rowNumber: row.rowNumber,
@@ -805,6 +807,24 @@ export class ImportsService {
     const catalogRefs = await this.productsFacade.findImportReferenceMapsInCurrentTx(
       principal.tenantId,
     );
+    const productsBySku = await this.productsFacade.findImportProductsBySkusInCurrentTx(
+      principal.tenantId,
+      rows.map((r) => r.cells["sku"] ?? ""),
+    );
+    const customersLookup =
+      await this.customersFacade.findActiveCustomersByCodesAndPhonesInCurrentTx(
+        principal.tenantId,
+        {
+          codes: rows.map((r) => r.cells["customer_code"] ?? ""),
+          phones: rows.map((r) => r.cells["customer_phone"] ?? ""),
+        },
+      );
+    const existingInvoiceNumbers = this.batchRepo.findExistingOriginalInvoiceNumbers
+      ? await this.batchRepo.findExistingOriginalInvoiceNumbers(
+          principal.tenantId,
+          rows.map((r) => r.cells["original_invoice_number"] ?? ""),
+        )
+      : new Set<string>();
     const headerByOriginalInvoiceNo = new Map<
       string,
       {
@@ -846,14 +866,19 @@ export class ImportsService {
         });
         continue;
       }
+      if (existingInvoiceNumbers.has(originalInvoiceNumber)) {
+        errors.push({
+          rowNumber: row.rowNumber,
+          field: "original_invoice_number",
+          message: `Original paper invoice number "${originalInvoiceNumber}" has already been migrated.`,
+        });
+        continue;
+      }
 
-      const customer = await this.customersFacade.findActiveCustomerByCodeOrPhoneInCurrentTx(
-        principal.tenantId,
-        {
-          code: row.cells["customer_code"],
-          phone: row.cells["customer_phone"],
-        },
-      );
+      const customer = customersLookup.resolve({
+        code: row.cells["customer_code"],
+        phone: row.cells["customer_phone"],
+      });
       if (!customer) {
         errors.push({
           rowNumber: row.rowNumber,
@@ -899,10 +924,7 @@ export class ImportsService {
       let productId: string | null = null;
       let defaultDesc = "";
       if (sku) {
-        const product = await this.productsFacade.findProductBySkuInCurrentTx(
-          principal.tenantId,
-          sku,
-        );
+        const product = productsBySku.get(sku) ?? null;
         if (!product) {
           errors.push({
             rowNumber: row.rowNumber,

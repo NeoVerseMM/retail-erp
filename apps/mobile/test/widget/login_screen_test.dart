@@ -240,4 +240,34 @@ void main() {
       }
     },
   );
+
+  testWidgets('rejects passcodes shorter than 6 digits before calling portalLogin (AUD-P3-04)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final repo = MockAuthRepository();
+    when(() => repo.restoreSession()).thenAnswer((_) async => null);
+
+    await tester.pumpWidget(buildHarness(repo));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).at(0), '09123456789');
+    await tester.enterText(find.byType(TextFormField).at(1), '12345');
+
+    await tester.ensureVisible(find.text(AppL10n.en.signInCustomerPortal));
+    await tester.tap(find.text(AppL10n.en.signInCustomerPortal));
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppL10n.en.passcodeInvalidError), findsOneWidget);
+    verifyNever(
+      () => repo.portalLogin(
+        tenantCode: any(named: 'tenantCode'),
+        phone: any(named: 'phone'),
+        passcode: any(named: 'passcode'),
+      ),
+    );
+  });
 }

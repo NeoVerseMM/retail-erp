@@ -416,12 +416,10 @@ test.describe("Liquid Mist v3.3 — Tier 4: Real-World Operational Flows & POS v
     // Invoices workflow (guaranteed seeded finalized invoices in DUWUNSTAR — zero silent skips)
     await navigateAdminRoute(page, "/admin/invoices");
 
-    const finalizedChip = page
-      .locator("button.erp-chip", { hasText: /FINALIZED|Finalized/i })
-      .first();
-    await expect(finalizedChip).toBeVisible({ timeout: 10_000 });
-    await finalizedChip.click();
-    await expect(finalizedChip).toHaveAttribute("aria-pressed", "true");
+    const finalizedTab = page.getByRole("tab", { name: /FINALIZED|Finalized/i }).first();
+    await expect(finalizedTab).toBeVisible({ timeout: 10_000 });
+    await finalizedTab.click();
+    await expect(finalizedTab).toHaveAttribute("aria-selected", "true");
 
     await page.getByTestId("invoices-new-draft-button").click();
     await page.waitForURL("**/admin/invoices/new*");

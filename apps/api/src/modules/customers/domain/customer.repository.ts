@@ -144,12 +144,28 @@ export interface CustomerRepositoryPort {
     readonly isActive: boolean;
     readonly archivedAt: Date | null;
   } | null>;
+  findActiveSummariesByCodesAndPhones?(
+    tenantId: string,
+    codes: readonly string[],
+    normalizedPhones: readonly string[],
+  ): Promise<{
+    readonly byCode: ReadonlyMap<
+      string,
+      { readonly id: string; readonly code: string; readonly isWalkIn: boolean }
+    >;
+    readonly byPhone: ReadonlyMap<
+      string,
+      { readonly id: string; readonly code: string; readonly isWalkIn: boolean }
+    >;
+  }>;
   listCredits(customerId: string): Promise<readonly CustomerCreditRecord[]>;
   getStatementData(input: {
     readonly tenantId: string;
     readonly customerId: string;
     readonly branchId?: string;
     readonly allowedBranchIds?: readonly string[];
+    readonly from?: Date | null;
+    readonly to?: Date | null;
   }): Promise<CustomerStatementSourceData | null>;
 }
 

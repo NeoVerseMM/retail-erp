@@ -6,6 +6,7 @@ import type {
   PlatformUnitOfWorkPort,
   TenantTransactionOptions,
   TenantTransactionToken,
+  UnitOfWorkOptions,
   UnitOfWorkPort,
 } from "../../application/unit-of-work.port.js";
 import type { TenantContext } from "../../domain/tenant-context.js";
@@ -14,6 +15,7 @@ import { TenantConnectionManager } from "./tenant-connection-manager.service.js"
 
 const DEFAULT_TX_TIMEOUT_MS = 20_000;
 const DEFAULT_TX_MAX_WAIT_MS = 10_000;
+const DEFAULT_TX_LOCK_TIMEOUT_MS = 5_000;
 
 @Injectable()
 export class PrismaUnitOfWork implements UnitOfWorkPort, PlatformUnitOfWorkPort {
@@ -27,7 +29,8 @@ export class PrismaUnitOfWork implements UnitOfWorkPort, PlatformUnitOfWorkPort 
 
   /**
    * Executes `work` inside one PostgreSQL interactive transaction on the tenant's
-   * resolved Business Database, bound to transaction-local RLS GUCs (`is_local = true`).
+   * resolved Business Database, bound to transaction-local RLS GUCs (`is_local = true`)
+   * plus bounded `lock_timeout` and `statement_timeout`.
    */
   async runInTenantTransaction<T>(
     context: TenantContext,
@@ -35,17 +38,25 @@ export class PrismaUnitOfWork implements UnitOfWorkPort, PlatformUnitOfWorkPort 
     options?: TenantTransactionOptions,
   ): Promise<T> {
     const customerId = context.actorType === "CUSTOMER" ? context.customerId : "";
+    const timeoutMs = options?.timeoutMs ?? DEFAULT_TX_TIMEOUT_MS;
+    const maxWaitMs = options?.maxWaitMs ?? DEFAULT_TX_MAX_WAIT_MS;
+    const lockTimeoutMs = options?.lockTimeoutMs ?? DEFAULT_TX_LOCK_TIMEOUT_MS;
+    const lockTimeoutSetting = `${Math.max(1, Math.floor(lockTimeoutMs))}ms`;
+    const statementTimeoutSetting = `${Math.max(1, Math.floor(timeoutMs))}ms`;
+
     const businessClient = await this.tenantConnectionManager.getBusinessClientForTenant(
       context.tenantId,
     );
 
     return businessClient.$transaction(
       async (tx) => {
-        await tx.$executeRaw`
+        await tx.$queryRaw`
           SELECT
             set_config('app.current_tenant_id', ${context.tenantId}, true),
             set_config('app.actor_type', ${context.actorType}, true),
-            set_config('app.current_customer_id', ${customerId}, true)
+            set_config('app.current_customer_id', ${customerId}, true),
+            set_config('lock_timeout', ${lockTimeoutSetting}, true),
+            set_config('statement_timeout', ${statementTimeoutSetting}, true)
         `;
 
         const token: TenantTransactionToken = {
@@ -56,24 +67,39 @@ export class PrismaUnitOfWork implements UnitOfWorkPort, PlatformUnitOfWorkPort 
         return this.businessTxStorage.run(tx, () => work(token));
       },
       {
-        timeout: options?.timeoutMs ?? DEFAULT_TX_TIMEOUT_MS,
-        maxWait: options?.maxWaitMs ?? DEFAULT_TX_MAX_WAIT_MS,
+        timeout: timeoutMs,
+        maxWait: maxWaitMs,
       },
     );
   }
 
   /**
    * Runs `platform` database operations inside an interactive transaction on the
-   * separated Platform Database (`duwunstar_platform_*`).
+   * separated Platform Database (`duwunstar_platform_*`) with bounded lock and statement timeouts.
    */
-  async runInPlatformTransaction<T>(work: () => Promise<T>): Promise<T> {
+  async runInPlatformTransaction<T>(
+    work: () => Promise<T>,
+    options?: UnitOfWorkOptions,
+  ): Promise<T> {
+    const timeoutMs = options?.timeoutMs ?? DEFAULT_TX_TIMEOUT_MS;
+    const maxWaitMs = options?.maxWaitMs ?? DEFAULT_TX_MAX_WAIT_MS;
+    const lockTimeoutMs = options?.lockTimeoutMs ?? DEFAULT_TX_LOCK_TIMEOUT_MS;
+    const lockTimeoutSetting = `${Math.max(1, Math.floor(lockTimeoutMs))}ms`;
+    const statementTimeoutSetting = `${Math.max(1, Math.floor(timeoutMs))}ms`;
+
     return this.platformPrisma.$transaction(
       async (tx) => {
+        await tx.$queryRaw`
+          SELECT
+            set_config('lock_timeout', ${lockTimeoutSetting}, true),
+            set_config('statement_timeout', ${statementTimeoutSetting}, true)
+        `;
+
         return this.platformTxStorage.run(tx, work);
       },
       {
-        timeout: DEFAULT_TX_TIMEOUT_MS,
-        maxWait: DEFAULT_TX_MAX_WAIT_MS,
+        timeout: timeoutMs,
+        maxWait: maxWaitMs,
       },
     );
   }

@@ -4,7 +4,7 @@ import {
   UNIT_OF_WORK_PORT,
   type UnitOfWorkPort,
 } from "../../../common/application/unit-of-work.port.js";
-import { assertBranchAccess } from "../../../common/domain/branch-scope.js";
+import { assertBranchAccess, hasBranchPermission } from "../../../common/domain/branch-scope.js";
 import { ConflictDomainError, ForbiddenDomainError } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
@@ -63,48 +63,77 @@ export class ApprovalsFacade {
           ? APPROVAL_ACTION_PERMISSION_MAP[input.action]
           : null;
 
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      await this.repo.assertActiveBranchExists(principal.tenantId, input.branchId);
-      const creds = await this.repo.listActiveCredentialMemberships(principal.tenantId);
-      if (creds.length === 0) {
-        return [];
+    const candidateMembershipIds = await this.unitOfWork.runInTenantTransaction(
+      principal,
+      async () => {
+        await this.repo.assertActiveBranchExists(principal.tenantId, input.branchId);
+        const creds = await this.repo.listActiveCredentialMemberships(principal.tenantId);
+        if (creds.length === 0) {
+          return [] as string[];
+        }
+        const membershipIds = creds.map((c) => c.membershipId);
+        if (this.repo.getBatchStaffBranchAuthz) {
+          const authzByMembership = await this.repo.getBatchStaffBranchAuthz(
+            principal.tenantId,
+            membershipIds,
+            input.branchId,
+          );
+          return membershipIds.filter((id) => {
+            const authz = authzByMembership.get(id);
+            if (!authz || !authz.hasBranchAccess) {
+              return false;
+            }
+            return !requiredPermission || authz.permissions.includes(requiredPermission);
+          });
+        }
+
+        const matched: string[] = [];
+        for (const membershipId of membershipIds) {
+          const authz = await this.repo.getStaffBranchAuthz(
+            principal.tenantId,
+            membershipId,
+            input.branchId,
+          );
+          if (!authz.hasBranchAccess) {
+            continue;
+          }
+          if (requiredPermission && !authz.permissions.includes(requiredPermission)) {
+            continue;
+          }
+          matched.push(membershipId);
+        }
+        return matched;
+      },
+    );
+
+    if (candidateMembershipIds.length === 0) {
+      return [];
+    }
+
+    const memberships = await this.repo.findPlatformMembershipsByIds(
+      principal.tenantId,
+      candidateMembershipIds,
+    );
+
+    const eligible: Array<{
+      readonly membershipId: string;
+      readonly userId: string;
+      readonly displayName: string;
+    }> = [];
+
+    for (const membershipId of candidateMembershipIds) {
+      const member = memberships.get(membershipId);
+      if (!member || !member.isActive || member.status !== "ACTIVE") {
+        continue;
       }
-      const memberships = await this.repo.findPlatformMembershipsByIds(
-        principal.tenantId,
-        creds.map((c) => c.membershipId),
-      );
+      eligible.push({
+        membershipId,
+        userId: member.userId,
+        displayName: member.fullName,
+      });
+    }
 
-      const eligible: Array<{
-        readonly membershipId: string;
-        readonly userId: string;
-        readonly displayName: string;
-      }> = [];
-
-      for (const cred of creds) {
-        const member = memberships.get(cred.membershipId);
-        if (!member || !member.isActive || member.status !== "ACTIVE") {
-          continue;
-        }
-        const authz = await this.repo.getStaffBranchAuthz(
-          principal.tenantId,
-          cred.membershipId,
-          input.branchId,
-        );
-        if (!authz.hasBranchAccess) {
-          continue;
-        }
-        if (requiredPermission && !authz.permissions.includes(requiredPermission)) {
-          continue;
-        }
-        eligible.push({
-          membershipId: cred.membershipId,
-          userId: member.userId,
-          displayName: member.fullName,
-        });
-      }
-
-      return eligible.sort((a, b) => a.displayName.localeCompare(b.displayName));
-    });
+    return eligible.sort((a, b) => a.displayName.localeCompare(b.displayName));
   }
 
   async createApproval(
@@ -122,13 +151,28 @@ export class ApprovalsFacade {
     const requiredPermission = APPROVAL_ACTION_PERMISSION_MAP[input.action];
 
     try {
-      return await this.unitOfWork.runInTenantTransaction(principal, async () => {
-        await this.repo.assertActiveBranchExists(principal.tenantId, input.branchId);
+      const preloadedCredential = await this.unitOfWork.runInTenantTransaction(
+        principal,
+        async () => {
+          await this.repo.assertActiveBranchExists(principal.tenantId, input.branchId);
+          return this.posAccessFacade.readActiveCredentialForPinCheckInCurrentTx(
+            principal.tenantId,
+            input.approverMembershipId,
+          );
+        },
+      );
 
-        const approver = await this.posAccessFacade.verifyPinForMembershipInCurrentTx(
+      // Verify argon2id PIN + Platform membership snapshot outside the Business DB transaction
+      const approver = await this.posAccessFacade.verifyLoadedCredentialAndResolveMember(
+        principal.tenantId,
+        preloadedCredential,
+        input.approverPin,
+      );
+
+      return await this.unitOfWork.runInTenantTransaction(principal, async () => {
+        await this.posAccessFacade.resetPinFailedAttemptsInCurrentTx(
           principal.tenantId,
-          input.approverMembershipId,
-          input.approverPin,
+          approver.membershipId,
         );
 
         // Resolve full approver permissions (NOT intersected with POS_PIN_ALLOWED_PERMISSIONS)
@@ -155,7 +199,7 @@ export class ApprovalsFacade {
         if (
           approver.userId === principal.actorId &&
           principal.sessionKind !== "POS_PIN" &&
-          !principal.permissions.includes(requiredPermission)
+          !hasBranchPermission(principal, input.branchId, requiredPermission)
         ) {
           throw new ForbiddenDomainError(
             "Self-approval is not allowed unless the requester already holds the required permission.",
@@ -235,7 +279,7 @@ export class ApprovalsFacade {
       readonly consumedEntityId: string;
     },
   ): Promise<{ readonly approvedById: string; readonly consumedApprovalId: string | null }> {
-    if (principal.permissions.includes(input.permission)) {
+    if (hasBranchPermission(principal, input.branchId, input.permission)) {
       return {
         approvedById: principal.actorId,
         consumedApprovalId: null,

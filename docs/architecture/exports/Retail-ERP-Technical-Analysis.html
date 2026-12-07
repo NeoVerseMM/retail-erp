@@ -1,962 +1,2778 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en" data-theme="light">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Duwun Star Retail ERP SaaS — System Diagram, Use Case, DB Design &amp; Technical Analysis</title>
-  <style>
-    :root {
-      --bg: #f4f7fb;
-      --surface: #ffffff;
-      --surface-subtle: #f8fafc;
-      --text: #0f172a;
-      --muted: #475569;
-      --border: #cbd5e1;
-      --border-soft: #e2e8f0;
-      --primary: #1d4ed8;
-      --primary-soft: #dbeafe;
-      --teal: #0f766e;
-      --teal-soft: #ccfbf1;
-      --purple: #6d28d9;
-      --purple-soft: #ede9fe;
-      --amber: #b45309;
-      --amber-soft: #fef3c7;
-      --emerald: #047857;
-      --emerald-soft: #d1fae5;
-      --rose: #be123c;
-      --rose-soft: #ffe4e6;
-      --shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
-    }
-    html[data-theme="dark"] {
-      --bg: #0b1120;
-      --surface: #111827;
-      --surface-subtle: #1e293b;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --border: #334155;
-      --border-soft: #1e293b;
-      --primary: #60a5fa;
-      --primary-soft: rgba(59, 130, 246, 0.16);
-      --teal: #2dd4bf;
-      --teal-soft: rgba(20, 184, 166, 0.16);
-      --purple: #a78bfa;
-      --purple-soft: rgba(139, 92, 246, 0.16);
-      --amber: #fbbf24;
-      --amber-soft: rgba(245, 158, 11, 0.16);
-      --emerald: #34d399;
-      --emerald-soft: rgba(16, 185, 129, 0.16);
-      --rose: #fb7185;
-      --rose-soft: rgba(244, 63, 94, 0.16);
-      --shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Myanmar', sans-serif;
-      line-height: 1.55;
-      font-size: 14px;
-      -webkit-font-smoothing: antialiased;
-    }
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 10px 24px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      box-shadow: var(--shadow);
-    }
-    .topbar-nav {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-    .topbar a, .btn {
-      text-decoration: none;
-      font-size: 12.5px;
-      font-weight: 600;
-      padding: 6px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--surface-subtle);
-      color: var(--text);
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .topbar a:hover, .btn:hover {
-      border-color: var(--primary);
-      color: var(--primary);
-    }
-    .btn-primary {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #ffffff !important;
-    }
-    .container {
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 28px 24px 64px;
-      display: flex;
-      flex-direction: column;
-      gap: 28px;
-    }
-    .hero {
-      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0f766e 100%);
-      color: #ffffff;
-      border-radius: 18px;
-      padding: 32px 36px;
-      box-shadow: var(--shadow);
-    }
-    .hero-eyebrow {
-      display: inline-block;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      background: rgba(255, 255, 255, 0.14);
-      padding: 4px 12px;
-      border-radius: 999px;
-      margin-bottom: 12px;
-    }
-    .hero h1 {
-      margin: 0 0 8px;
-      font-size: 28px;
-      line-height: 1.2;
-      letter-spacing: -0.02em;
-    }
-    .hero p {
-      margin: 0;
-      color: rgba(255, 255, 255, 0.85);
-      max-width: 860px;
-      font-size: 14.5px;
-    }
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 14px;
-      margin-top: 24px;
-    }
-    .kpi-card {
-      background: rgba(255, 255, 255, 0.11);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      border-radius: 12px;
-      padding: 14px 16px;
-    }
-    .kpi-val {
-      font-size: 24px;
-      font-weight: 800;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      line-height: 1.15;
-    }
-    .kpi-lbl {
-      font-size: 12px;
-      color: rgba(255, 255, 255, 0.82);
-      margin-top: 4px;
-    }
-    .section-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 26px 28px;
-      box-shadow: var(--shadow);
-    }
-    .section-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
-      border-bottom: 1px solid var(--border-soft);
-      padding-bottom: 14px;
-      margin-bottom: 20px;
-    }
-    .section-num {
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--primary);
-    }
-    .section-title {
-      margin: 2px 0 0;
-      font-size: 21px;
-      font-weight: 800;
-      letter-spacing: -0.015em;
-    }
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 6px;
-      font-size: 11.5px;
-      font-weight: 700;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-    .b-blue { background: var(--primary-soft); color: var(--primary); }
-    .b-teal { background: var(--teal-soft); color: var(--teal); }
-    .b-purple { background: var(--purple-soft); color: var(--purple); }
-    .b-amber { background: var(--amber-soft); color: var(--amber); }
-    .b-emerald { background: var(--emerald-soft); color: var(--emerald); }
-    .b-rose { background: var(--rose-soft); color: var(--rose); }
-    .diagram-wrap {
-      width: 100%;
-      overflow-x: auto;
-      background: var(--surface-subtle);
-      border: 1px solid var(--border-soft);
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 18px;
-    }
-    svg text {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
-    .subcard {
-      background: var(--surface-subtle);
-      border: 1px solid var(--border-soft);
-      border-radius: 12px;
-      padding: 16px 18px;
-    }
-    .subcard h3 {
-      margin: 0 0 8px;
-      font-size: 15px;
-      font-weight: 700;
-    }
-    .subcard p, .subcard ul {
-      margin: 0;
-      font-size: 13px;
-      color: var(--muted);
-    }
-    .subcard ul { padding-left: 18px; }
-    .subcard li { margin-bottom: 5px; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12.5px;
-    }
-    th, td {
-      text-align: left;
-      padding: 9px 11px;
-      border-bottom: 1px solid var(--border-soft);
-      vertical-align: top;
-    }
-    th {
-      background: var(--surface-subtle);
-      font-weight: 700;
-      color: var(--text);
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    code, .mono {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 12px;
-    }
-    .filter-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 14px;
-      align-items: center;
-    }
-    .filter-bar input, .filter-bar select {
-      padding: 7px 11px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      font-size: 13px;
-    }
-    .callout {
-      border-left: 4px solid var(--primary);
-      background: var(--primary-soft);
-      padding: 12px 16px;
-      border-radius: 0 10px 10px 0;
-      font-size: 13px;
-      margin: 14px 0;
-    }
-    .formula-box {
-      background: var(--surface-subtle);
-      border: 1px dashed var(--border);
-      border-radius: 10px;
-      padding: 12px 16px;
-      text-align: center;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-weight: 700;
-      font-size: 13.5px;
-      margin: 12px 0;
-    }
-    @media print {
-      @page { size: A4 landscape; margin: 11mm; }
-      html, body { background: #ffffff !important; color: #0f172a !important; font-size: 11.5px; }
-      .no-print { display: none !important; }
-      .container { max-width: 100%; padding: 0; gap: 16px; }
-      .hero { padding: 22px 26px; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      .section-card { box-shadow: none; padding: 18px 20px; border: 1px solid #cbd5e1; break-before: page; }
-      .diagram-wrap { overflow: visible; padding: 10px; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      .subcard, tr { break-inside: avoid; }
-      .badge, th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    }
-  </style>
-</head>
-<body>
-  <!-- Sticky Interactive Toolbar (Hidden in PDF Print) -->
-  <header class="topbar no-print">
-    <div style="display:flex;align-items:center;gap:10px;">
-      <strong style="font-size:14px;">Duwun Star Retail ERP SaaS</strong>
-      <span class="badge b-blue">Architecture &amp; Technical Analysis</span>
-    </div>
-    <nav class="topbar-nav">
-      <a href="#sec-system">1. System Diagram</a>
-      <a href="#sec-usecase">2. Use Case Diagram</a>
-      <a href="#sec-db">3. DB Design &amp; ERD (78 Tables)</a>
-      <a href="#sec-analysis">4. Technical Analysis</a>
-      <button class="btn" onclick="toggleTheme()">Toggle Light/Dark</button>
-      <button class="btn btn-primary" onclick="window.print()">Print / Save PDF</button>
-    </nav>
-  </header>
-
-  <main class="container">
-    <!-- COVER / HERO -->
-    <section class="hero">
-      <span class="hero-eyebrow">Live Codebase Audit · Platform v0004 · Business v0013 · ADR-0001..0020</span>
-      <h1>Retail ERP SaaS — System Architecture, Use Cases, Database Design &amp; Technical Analysis</h1>
-      <p>
-        End-to-end engineering blueprint for <strong>Duwun Star</strong> (<code>ဓူ၀ံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်</code>) and multi-tenant SaaS expansion — covering the Next.js 16 Staff Web Portal, Customer-Only Flutter Mobile App, NestJS 12 Clean Architecture Modular Monolith, and Dual-Database PostgreSQL 16 Row-Level Security topology.
-      </p>
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-val">28</div>
-          <div class="kpi-lbl">Acyclic NestJS Modules (Clean Architecture)</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-val">78</div>
-          <div class="kpi-lbl">Live PostgreSQL Tables (10 Platform + 68 Business)</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-val">3</div>
-          <div class="kpi-lbl">Isolated JWT Audiences (Platform · Staff · Portal)</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-val">4×6=10dp</div>
-          <div class="kpi-lbl">ADR-0018 Zero-Drift Quantity Closure</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-val">FORCE RLS</div>
-          <div class="kpi-lbl">NOBYPASSRLS + Composite Tenant FKs</div>
-        </div>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>
+      Duwun Star Retail ERP SaaS — System Diagram, Use Case, DB Design &amp; Technical Analysis
+    </title>
+    <style>
+      :root {
+        --bg: #f4f7fb;
+        --surface: #ffffff;
+        --surface-subtle: #f8fafc;
+        --text: #0f172a;
+        --muted: #475569;
+        --border: #cbd5e1;
+        --border-soft: #e2e8f0;
+        --primary: #1d4ed8;
+        --primary-soft: #dbeafe;
+        --teal: #0f766e;
+        --teal-soft: #ccfbf1;
+        --purple: #6d28d9;
+        --purple-soft: #ede9fe;
+        --amber: #b45309;
+        --amber-soft: #fef3c7;
+        --emerald: #047857;
+        --emerald-soft: #d1fae5;
+        --rose: #be123c;
+        --rose-soft: #ffe4e6;
+        --shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+      }
+      html[data-theme="dark"] {
+        --bg: #0b1120;
+        --surface: #111827;
+        --surface-subtle: #1e293b;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --border: #334155;
+        --border-soft: #1e293b;
+        --primary: #60a5fa;
+        --primary-soft: rgba(59, 130, 246, 0.16);
+        --teal: #2dd4bf;
+        --teal-soft: rgba(20, 184, 166, 0.16);
+        --purple: #a78bfa;
+        --purple-soft: rgba(139, 92, 246, 0.16);
+        --amber: #fbbf24;
+        --amber-soft: rgba(245, 158, 11, 0.16);
+        --emerald: #34d399;
+        --emerald-soft: rgba(16, 185, 129, 0.16);
+        --rose: #fb7185;
+        --rose-soft: rgba(244, 63, 94, 0.16);
+        --shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family:
+          "Inter",
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          "Noto Sans Myanmar",
+          sans-serif;
+        line-height: 1.55;
+        font-size: 14px;
+        -webkit-font-smoothing: antialiased;
+      }
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        padding: 10px 24px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        box-shadow: var(--shadow);
+      }
+      .topbar-nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .topbar a,
+      .btn {
+        text-decoration: none;
+        font-size: 12.5px;
+        font-weight: 600;
+        padding: 6px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--surface-subtle);
+        color: var(--text);
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+      .topbar a:hover,
+      .btn:hover {
+        border-color: var(--primary);
+        color: var(--primary);
+      }
+      .btn-primary {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: #ffffff !important;
+      }
+      .container {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 28px 24px 64px;
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
+      }
+      .hero {
+        background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0f766e 100%);
+        color: #ffffff;
+        border-radius: 18px;
+        padding: 32px 36px;
+        box-shadow: var(--shadow);
+      }
+      .hero-eyebrow {
+        display: inline-block;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        background: rgba(255, 255, 255, 0.14);
+        padding: 4px 12px;
+        border-radius: 999px;
+        margin-bottom: 12px;
+      }
+      .hero h1 {
+        margin: 0 0 8px;
+        font-size: 28px;
+        line-height: 1.2;
+        letter-spacing: -0.02em;
+      }
+      .hero p {
+        margin: 0;
+        color: rgba(255, 255, 255, 0.85);
+        max-width: 860px;
+        font-size: 14.5px;
+      }
+      .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+        gap: 14px;
+        margin-top: 24px;
+      }
+      .kpi-card {
+        background: rgba(255, 255, 255, 0.11);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 12px;
+        padding: 14px 16px;
+      }
+      .kpi-val {
+        font-size: 24px;
+        font-weight: 800;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        line-height: 1.15;
+      }
+      .kpi-lbl {
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.82);
+        margin-top: 4px;
+      }
+      .section-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 26px 28px;
+        box-shadow: var(--shadow);
+      }
+      .section-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+        border-bottom: 1px solid var(--border-soft);
+        padding-bottom: 14px;
+        margin-bottom: 20px;
+      }
+      .section-num {
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--primary);
+      }
+      .section-title {
+        margin: 2px 0 0;
+        font-size: 21px;
+        font-weight: 800;
+        letter-spacing: -0.015em;
+      }
+      .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 6px;
+        font-size: 11.5px;
+        font-weight: 700;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .b-blue {
+        background: var(--primary-soft);
+        color: var(--primary);
+      }
+      .b-teal {
+        background: var(--teal-soft);
+        color: var(--teal);
+      }
+      .b-purple {
+        background: var(--purple-soft);
+        color: var(--purple);
+      }
+      .b-amber {
+        background: var(--amber-soft);
+        color: var(--amber);
+      }
+      .b-emerald {
+        background: var(--emerald-soft);
+        color: var(--emerald);
+      }
+      .b-rose {
+        background: var(--rose-soft);
+        color: var(--rose);
+      }
+      .diagram-wrap {
+        width: 100%;
+        overflow-x: auto;
+        background: var(--surface-subtle);
+        border: 1px solid var(--border-soft);
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 18px;
+      }
+      svg text {
+        font-family:
+          "Inter",
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 16px;
+      }
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 14px;
+      }
+      .subcard {
+        background: var(--surface-subtle);
+        border: 1px solid var(--border-soft);
+        border-radius: 12px;
+        padding: 16px 18px;
+      }
+      .subcard h3 {
+        margin: 0 0 8px;
+        font-size: 15px;
+        font-weight: 700;
+      }
+      .subcard p,
+      .subcard ul {
+        margin: 0;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .subcard ul {
+        padding-left: 18px;
+      }
+      .subcard li {
+        margin-bottom: 5px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12.5px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 9px 11px;
+        border-bottom: 1px solid var(--border-soft);
+        vertical-align: top;
+      }
+      th {
+        background: var(--surface-subtle);
+        font-weight: 700;
+        color: var(--text);
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      code,
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+      }
+      .filter-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 14px;
+        align-items: center;
+      }
+      .filter-bar input,
+      .filter-bar select {
+        padding: 7px 11px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        font-size: 13px;
+      }
+      .callout {
+        border-left: 4px solid var(--primary);
+        background: var(--primary-soft);
+        padding: 12px 16px;
+        border-radius: 0 10px 10px 0;
+        font-size: 13px;
+        margin: 14px 0;
+      }
+      .formula-box {
+        background: var(--surface-subtle);
+        border: 1px dashed var(--border);
+        border-radius: 10px;
+        padding: 12px 16px;
+        text-align: center;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-weight: 700;
+        font-size: 13.5px;
+        margin: 12px 0;
+      }
+      @media print {
+        @page {
+          size: A4 landscape;
+          margin: 11mm;
+        }
+        html,
+        body {
+          background: #ffffff !important;
+          color: #0f172a !important;
+          font-size: 11.5px;
+        }
+        .no-print {
+          display: none !important;
+        }
+        .container {
+          max-width: 100%;
+          padding: 0;
+          gap: 16px;
+        }
+        .hero {
+          padding: 22px 26px;
+          break-inside: avoid;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        .section-card {
+          box-shadow: none;
+          padding: 18px 20px;
+          border: 1px solid #cbd5e1;
+          break-before: page;
+        }
+        .diagram-wrap {
+          overflow: visible;
+          padding: 10px;
+          break-inside: avoid;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        .subcard,
+        tr {
+          break-inside: avoid;
+        }
+        .badge,
+        th {
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Sticky Interactive Toolbar (Hidden in PDF Print) -->
+    <header class="topbar no-print">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <strong style="font-size: 14px">Duwun Star Retail ERP SaaS</strong>
+        <span class="badge b-blue">Architecture &amp; Technical Analysis</span>
       </div>
-    </section>
+      <nav class="topbar-nav">
+        <a href="#sec-system">1. System Diagram</a>
+        <a href="#sec-usecase">2. Use Case Diagram</a>
+        <a href="#sec-db">3. DB Design &amp; ERD (78 Tables)</a>
+        <a href="#sec-analysis">4. Technical Analysis</a>
+        <button class="btn" onclick="toggleTheme()">Toggle Light/Dark</button>
+        <button class="btn btn-primary" onclick="window.print()">Print / Save PDF</button>
+      </nav>
+    </header>
 
-    <!-- =================================================================== -->
-    <!-- SECTION 1: SYSTEM ARCHITECTURE DIAGRAM                              -->
-    <!-- =================================================================== -->
-    <section id="sec-system" class="section-card first-print-section">
-      <div class="section-header">
-        <div>
-          <div class="section-num">Section 01 · System Architecture</div>
-          <h2 class="section-title">End-to-End Runtime Topology &amp; Clean Architecture Layers</h2>
+    <main class="container">
+      <!-- COVER / HERO -->
+      <section class="hero">
+        <span class="hero-eyebrow"
+          >Live Codebase Audit · Platform v0004 · Business v0013 · ADR-0001..0020</span
+        >
+        <h1>
+          Retail ERP SaaS — System Architecture, Use Cases, Database Design &amp; Technical Analysis
+        </h1>
+        <p>
+          End-to-end engineering blueprint for <strong>Duwun Star</strong> (<code
+            >ဓူ၀ံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်</code
+          >) and multi-tenant SaaS expansion — covering the Next.js 16 Staff Web Portal,
+          Customer-Only Flutter Mobile App, NestJS 12 Clean Architecture Modular Monolith, and
+          Dual-Database PostgreSQL 16 Row-Level Security topology.
+        </p>
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-val">28</div>
+            <div class="kpi-lbl">Acyclic NestJS Modules (Clean Architecture)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val">78</div>
+            <div class="kpi-lbl">Live PostgreSQL Tables (10 Platform + 68 Business)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val">3</div>
+            <div class="kpi-lbl">Isolated JWT Audiences (Platform · Staff · Portal)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val">4×6=10dp</div>
+            <div class="kpi-lbl">ADR-0018 Zero-Drift Quantity Closure</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val">FORCE RLS</div>
+            <div class="kpi-lbl">NOBYPASSRLS + Composite Tenant FKs</div>
+          </div>
         </div>
-        <span class="badge b-blue">API-First Modular Monolith · ADR-0002 / ADR-0008 / ADR-0012 / ADR-0013</span>
-      </div>
+      </section>
 
-      <div class="diagram-wrap">
-        <svg viewBox="0 0 1060 440" width="100%" style="min-width:860px;display:block;">
-          <defs>
-            <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
-            </marker>
-            <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8" />
-            </marker>
-            <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#047857" />
-            </marker>
-          </defs>
-
-          <!-- Zone 1: Clients & Shared Packages -->
-          <rect x="10" y="12" width="235" height="416" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
-          <text x="127" y="34" text-anchor="middle" font-size="12" font-weight="800" fill="#334155">CLIENT SURFACES &amp; PACKAGES</text>
-
-          <rect x="24" y="48" width="207" height="104" rx="10" fill="#ffffff" stroke="#1d4ed8" stroke-width="2" />
-          <text x="127" y="70" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">Staff Admin Web Portal</text>
-          <text x="127" y="89" text-anchor="middle" font-size="11" fill="#475569">apps/web · Next.js 16.4 + React 19</text>
-          <text x="127" y="107" text-anchor="middle" font-size="11" fill="#475569">DRAWER | TOP_MENU | TILES</text>
-          <text x="127" y="125" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4ed8">Domain Code + Cookie / CSRF</text>
-          <text x="127" y="142" text-anchor="middle" font-size="11" fill="#64748b">aud: retail-erp:staff (EN / MY)</text>
-
-          <rect x="24" y="166" width="207" height="104" rx="10" fill="#ffffff" stroke="#0f766e" stroke-width="2" />
-          <text x="127" y="188" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">Customer Mobile App</text>
-          <text x="127" y="207" text-anchor="middle" font-size="11" fill="#475569">apps/mobile · Flutter 3.50 / Dart 3.14</text>
-          <text x="127" y="225" text-anchor="middle" font-size="11" fill="#475569">iOS &amp; Android ONLY (No Web)</text>
-          <text x="127" y="243" text-anchor="middle" font-size="11" font-weight="700" fill="#0f766e">TENANT_CODE + Phone + PIN</text>
-          <text x="127" y="260" text-anchor="middle" font-size="11" fill="#64748b">aud: retail-erp:portal (/portal/*)</text>
-
-          <rect x="24" y="284" width="207" height="130" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="5 3" stroke-width="1.5" />
-          <text x="127" y="305" text-anchor="middle" font-size="12" font-weight="800" fill="#0f172a">Shared Packages (packages/*)</text>
-          <text x="127" y="325" text-anchor="middle" font-size="11" fill="#475569">design-tokens (Liquid Mist)</text>
-          <text x="127" y="344" text-anchor="middle" font-size="11" fill="#475569">api-contracts (OpenAPI 3.1)</text>
-          <text x="127" y="363" text-anchor="middle" font-size="11" fill="#475569">api-client (openapi-fetch)</text>
-          <text x="127" y="382" text-anchor="middle" font-size="11" fill="#475569">shared-utils (decimal.js)</text>
-          <text x="127" y="401" text-anchor="middle" font-size="11" fill="#475569">shared-config (TS / ESLint 9)</text>
-
-          <!-- Zone 2: NestJS Modular Monolith -->
-          <rect x="275" y="12" width="490" height="416" rx="12" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2" />
-          <text x="520" y="34" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1e3a8a">NESTJS 12.5 MODULAR MONOLITH (apps/api · Node 22 ESM · 28 Modules)</text>
-
-          <rect x="295" y="48" width="450" height="72" rx="9" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6" />
-          <text x="520" y="69" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">1. Presentation Layer &amp; 4 Global APP_GUARDs</text>
-          <text x="520" y="88" text-anchor="middle" font-size="11" fill="#475569">IdentityThrottler → JwtAuth → CsrfOrigin → PermissionGuard</text>
-          <text x="520" y="106" text-anchor="middle" font-size="11" font-weight="600" fill="#1d4ed8">REST Controllers (/api/v1/*) · ValidationPipe DTOs · OpenAPI</text>
-
-          <rect x="295" y="136" width="450" height="86" rx="9" fill="#ffffff" stroke="#6d28d9" stroke-width="1.6" />
-          <text x="520" y="157" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">2. Application Layer (Use Cases, Facades &amp; Ports)</text>
-          <text x="520" y="176" text-anchor="middle" font-size="11" fill="#475569">Acyclic Module Graph (No forwardRef): Platform → Catalog/Stock</text>
-          <text x="520" y="194" text-anchor="middle" font-size="11" fill="#475569">→ Purchases/AP → Cash/POS/Sales/Invoices → Payments/Loyalty → Reports</text>
-          <text x="520" y="212" text-anchor="middle" font-size="11" font-weight="600" fill="#6d28d9">Synchronous In-Transaction AuditLog + IdempotencyRecord Writes</text>
-
-          <rect x="295" y="238" width="450" height="74" rx="9" fill="#ffffff" stroke="#b45309" stroke-width="1.6" />
-          <text x="520" y="259" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">3. Domain Layer (Pure Entities, Value Objects &amp; Invariants)</text>
-          <text x="520" y="278" text-anchor="middle" font-size="11" fill="#475569">Zero Framework Imports · ADR-0018 (4dp × 6dp = 10dp) · WAC Costing</text>
-          <text x="520" y="297" text-anchor="middle" font-size="11" font-weight="600" fill="#b45309">Cumulative Discount Ceiling · Largest-Remainder Return Proration</text>
-
-          <rect x="295" y="328" width="450" height="86" rx="9" fill="#ffffff" stroke="#047857" stroke-width="1.6" />
-          <text x="520" y="349" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">4. Infrastructure Layer (Dual Prisma 7.10 + PrismaUnitOfWork)</text>
-          <text x="520" y="368" text-anchor="middle" font-size="11" fill="#475569">PlatformPrisma + TenantConnectionManager (db_key → BUSINESS_DB_URL)</text>
-          <text x="520" y="386" text-anchor="middle" font-size="11" fill="#475569">Interactive PG Tx: set_config(current_tenant_id | actor_type, true)</text>
-          <text x="520" y="404" text-anchor="middle" font-size="11" font-weight="600" fill="#047857">PgBouncer Transaction-Pooling Safe · Sequential Tx Repository Steps</text>
-
-          <!-- Zone 3: Data & Cloud Infrastructure -->
-          <rect x="795" y="12" width="255" height="416" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
-          <text x="922" y="34" text-anchor="middle" font-size="12" font-weight="800" fill="#334155">ISOLATED DATA &amp; CLOUD TIER</text>
-
-          <rect x="810" y="48" width="225" height="106" rx="10" fill="#ffffff" stroke="#6d28d9" stroke-width="2" />
-          <text x="922" y="70" text-anchor="middle" font-size="13.5" font-weight="800" fill="#0f172a">Platform PostgreSQL 16</text>
-          <text x="922" y="89" text-anchor="middle" font-size="12" fill="#475569">duwunstar_platform_{dev|uat|prod}</text>
-          <text x="922" y="107" text-anchor="middle" font-size="12" fill="#475569">schema: platform (10 Tables)</text>
-          <text x="922" y="126" text-anchor="middle" font-size="12" font-weight="700" fill="#6d28d9">Tenants, Users, MFA &amp; db_key</text>
-          <text x="922" y="143" text-anchor="middle" font-size="11.5" fill="#64748b">INSERT-only platform_audit_logs</text>
-
-          <rect x="810" y="168" width="225" height="122" rx="10" fill="#ecfdf5" stroke="#047857" stroke-width="2.2" />
-          <text x="922" y="190" text-anchor="middle" font-size="13.5" font-weight="800" fill="#0f172a">Shop Business DB(s)</text>
-          <text x="922" y="209" text-anchor="middle" font-size="12" fill="#475569">duwunstar{dev|uat|prod} (Per-Shop)</text>
-          <text x="922" y="227" text-anchor="middle" font-size="12" fill="#475569">schema: business (68 Tables)</text>
-          <text x="922" y="246" text-anchor="middle" font-size="12" font-weight="800" fill="#047857">FORCE RLS + NOBYPASSRLS</text>
-          <text x="922" y="264" text-anchor="middle" font-size="12" fill="#065f46">Composite FKs (tenant_id, ref_id)</text>
-          <text x="922" y="281" text-anchor="middle" font-size="11.5" fill="#065f46">Trigger-Frozen Financial Ledgers</text>
-
-          <rect x="810" y="304" width="225" height="110" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.6" />
-          <text x="922" y="325" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">Cloud &amp; Auxiliary Infra</text>
-          <text x="922" y="345" text-anchor="middle" font-size="12" fill="#475569">• Vercel Fluid Compute (Node 22.x)</text>
-          <text x="922" y="364" text-anchor="middle" font-size="12" fill="#475569">• Neon PgBouncer (-pooler, max: 5)</text>
-          <text x="922" y="383" text-anchor="middle" font-size="12" fill="#475569">• S3 / R2 Presigned POST Storage</text>
-          <text x="922" y="402" text-anchor="middle" font-size="12" fill="#475569">• Redis / Memory Rate-Limit Store</text>
-
-          <!-- Flow Arrows -->
-          <line x1="231" y1="84" x2="293" y2="84" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrow-blue)" />
-          <line x1="231" y1="215" x2="293" y2="96" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow-slate)" />
-          <line x1="520" y1="120" x2="520" y2="134" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow-slate)" />
-          <line x1="520" y1="222" x2="520" y2="236" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow-slate)" />
-          <line x1="520" y1="328" x2="520" y2="314" stroke="#047857" stroke-width="1.8" marker-end="url(#arrow-green)" />
-          <line x1="745" y1="355" x2="808" y2="104" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow-slate)" />
-          <line x1="745" y1="372" x2="808" y2="232" stroke="#047857" stroke-width="2.2" marker-end="url(#arrow-green)" />
-          <line x1="745" y1="390" x2="808" y2="360" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow-slate)" />
-        </svg>
-      </div>
-
-      <div class="grid-3">
-        <div class="subcard">
-          <h3>Tier 1 · Platform &amp; Identity (10 Modules)</h3>
-          <p class="mono">auth, platform, users, roles, permissions, branches, settings, audit-logs, attachments, health</p>
+      <!-- =================================================================== -->
+      <!-- SECTION 1: SYSTEM ARCHITECTURE DIAGRAM                              -->
+      <!-- =================================================================== -->
+      <section id="sec-system" class="section-card first-print-section">
+        <div class="section-header">
+          <div>
+            <div class="section-num">Section 01 · System Architecture</div>
+            <h2 class="section-title">
+              End-to-End Runtime Topology &amp; Clean Architecture Layers
+            </h2>
+          </div>
+          <span class="badge b-blue"
+            >API-First Modular Monolith · ADR-0002 / ADR-0008 / ADR-0012 / ADR-0013</span
+          >
         </div>
-        <div class="subcard">
-          <h3>Tier 2 · Catalog, Stock &amp; Supply (7 Modules)</h3>
-          <p class="mono">categories, brands, units, products, inventory (counts + adjustments), suppliers, purchases (PO + GRN + AP)</p>
+
+        <div class="diagram-wrap">
+          <svg viewBox="0 0 1060 440" width="100%" style="min-width: 860px; display: block">
+            <defs>
+              <marker
+                id="arrow-slate"
+                viewBox="0 0 10 10"
+                refX="8"
+                refY="5"
+                markerWidth="6"
+                markerHeight="6"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+              </marker>
+              <marker
+                id="arrow-blue"
+                viewBox="0 0 10 10"
+                refX="8"
+                refY="5"
+                markerWidth="6"
+                markerHeight="6"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8" />
+              </marker>
+              <marker
+                id="arrow-green"
+                viewBox="0 0 10 10"
+                refX="8"
+                refY="5"
+                markerWidth="6"
+                markerHeight="6"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#047857" />
+              </marker>
+            </defs>
+
+            <!-- Zone 1: Clients & Shared Packages -->
+            <rect
+              x="10"
+              y="12"
+              width="235"
+              height="416"
+              rx="12"
+              fill="#f8fafc"
+              stroke="#cbd5e1"
+              stroke-width="1.5"
+            />
+            <text
+              x="127"
+              y="34"
+              text-anchor="middle"
+              font-size="12"
+              font-weight="800"
+              fill="#334155"
+            >
+              CLIENT SURFACES &amp; PACKAGES
+            </text>
+
+            <rect
+              x="24"
+              y="48"
+              width="207"
+              height="104"
+              rx="10"
+              fill="#ffffff"
+              stroke="#1d4ed8"
+              stroke-width="2"
+            />
+            <text
+              x="127"
+              y="70"
+              text-anchor="middle"
+              font-size="13"
+              font-weight="800"
+              fill="#0f172a"
+            >
+              Staff Admin Web Portal
+            </text>
+            <text x="127" y="89" text-anchor="middle" font-size="11" fill="#475569">
+              apps/web · Next.js 16.4 + React 19
+            </text>
+            <text x="127" y="107" text-anchor="middle" font-size="11" fill="#475569">
+              DRAWER | TOP_MENU | TILES
+            </text>
+            <text
+              x="127"
+              y="125"
+              text-anchor="middle"
+              font-size="11"
+              font-weight="700"
+              fill="#1d4ed8"
+            >
+              Domain Code + Cookie / CSRF
+            </text>
+            <text x="127" y="142" text-anchor="middle" font-size="11" fill="#64748b">
+              aud: retail-erp:staff (EN / MY)
+            </text>
+
+            <rect
+              x="24"
+              y="166"
+              width="207"
+              height="104"
+              rx="10"
+              fill="#ffffff"
+              stroke="#0f766e"
+              stroke-width="2"
+            />
+            <text
+              x="127"
+              y="188"
+              text-anchor="middle"
+              font-size="13"
+              font-weight="800"
+              fill="#0f172a"
+            >
+              Customer Mobile App
+            </text>
+            <text x="127" y="207" text-anchor="middle" font-size="11" fill="#475569">
+              apps/mobile · Flutter 3.50 / Dart 3.14
+            </text>
+            <text x="127" y="225" text-anchor="middle" font-size="11" fill="#475569">
+              iOS &amp; Android ONLY (No Web)
+            </text>
+            <text
+              x="127"
+              y="243"
+              text-anchor="middle"
+              font-size="11"
+              font-weight="700"
+              fill="#0f766e"
+            >
+              TENANT_CODE + Phone + PIN
+            </text>
+            <text x="127" y="260" text-anchor="middle" font-size="11" fill="#64748b">
+              aud: retail-erp:portal (/portal/*)
+            </text>
+
+            <rect
+              x="24"
+              y="284"
+              width="207"
+              height="130"
+              rx="10"
+              fill="#ffffff"
+              stroke="#94a3b8"
+              stroke-dasharray="5 3"
+              stroke-width="1.5"
+            />
+            <text
+              x="127"
+              y="305"
+              text-anchor="middle"
+              font-size="12"
+              font-weight="800"
+              fill="#0f172a"
+            >
+              Shared Packages (packages/*)
+            </text>
+            <text x="127" y="325" text-anchor="middle" font-size="11" fill="#475569">
+              design-tokens (Liquid Mist)
+            </text>
+            <text x="127" y="344" text-anchor="middle" font-size="11" fill="#475569">
+              api-contracts (OpenAPI 3.1)
+            </text>
+            <text x="127" y="363" text-anchor="middle" font-size="11" fill="#475569">
+              api-client (openapi-fetch)
+            </text>
+            <text x="127" y="382" text-anchor="middle" font-size="11" fill="#475569">
+              shared-utils (decimal.js)
+            </text>
+            <text x="127" y="401" text-anchor="middle" font-size="11" fill="#475569">
+              shared-config (TS / ESLint 9)
+            </text>
+
+            <!-- Zone 2: NestJS Modular Monolith -->
+            <rect
+              x="275"
+              y="12"
+              width="490"
+              height="416"
+              rx="12"
+              fill="#eff6ff"
+              stroke="#1d4ed8"
+              stroke-width="2"
+            />
+            <text
+              x="520"
+              y="34"
+              text-anchor="middle"
+              font-size="12.5"
+              font-weight="800"
+              fill="#1e3a8a"
+            >
+              NESTJS 12.5 MODULAR MONOLITH (apps/api · Node 22 ESM · 28 Modules)
+            </text>
+
+            <rect
+              x="295"
+              y="48"
+              width="450"
+              height="72"
+              rx="9"
+              fill="#ffffff"
+              stroke="#1d4ed8"
+              stroke-width="1.6"
+            />
+            <text
+              x="520"
+              y="69"
+              text-anchor="middle"
+              font-size="13"
+              font-weight="800"
+              fill="#0f172a"
+            >
+              1. Presentation Layer &amp; 4 Global APP_GUARDs
+            </text>
+            <text x="520" y="88" text-anchor="middle" font-size="11" fill="#475569">
+              IdentityThrottler → JwtAuth → CsrfOrigin → PermissionGuard
+            </text>
+            <text
+              x="520"
+              y="106"
+              text-anchor="middle"
+              font-size="11"
+              font-weight="600"
+              fill="#1d4ed8"
+            >
+              REST Controllers (/api/v1/*) · ValidationPipe DTOs · OpenAPI
+            </text>
+
+            <rect
+              x="295"
+              y="136"
+              width="450"
+              height="86"
+              rx="9"
+              fill="#ffffff"
+              stroke="#6d28d9"
+              stroke-width="1.6"
+            />
+            <text
+              x="520"
+              y="157"
+              text-anchor="middle"
+              font-size="13"
+              font-weight="800"
+              fill="#0f172a"
+            >
+              2. Application Layer (Use Cases, Facades &amp; Ports)
+            </text>
+            <text x="520" y="176" text-anchor="middle" font-size="11" fill="#475569">
+              Acyclic Module Graph (No forwardRef): Platform → Catalog/Stock
+            </text>
+            <text x="520" y="194" text-anchor="middle" font-size="11" fill="#475569">
+              → Purchases/AP → Cash/POS/Sales/Invoices → Payments/Loyalty → Reports
+            </text>
+            <text
+              x="520"
+              y="212"
+              text-anchor="middle"
+              font-size="11"
+              font-weight="600"
+              fill="#6d28d9"
+            >
+              Synchronous In-Transaction AuditLog + IdempotencyRecord Writes
+            </text>
+
+            <rect
+              x="295"
+              y="238"
+              width="450"
+              height="74"
+              rx="9"
+              fill="#ffffff"
+              stroke="#b45309"
+              stroke-width="1.6"
+            />
+            <text
+              x="520"
+              y="259"
+              text-anchor="middle"
+              font-size="13"
+              font-weight="800"
+              fill="#0f172a"
+            >
+              3. Domain Layer (Pure Entities, Value Objects &amp; Invariants)
+            </text>
+            <text x="520" y="278" text-anchor="middle" font-size="11" fill="#475569">
+              Zero Framework Imports · ADR-0018 (4dp × 6dp = 10dp) · WAC Costing
+            </text>
+            <text
+              x="520"
+              y="297"
+              text-anchor="middle"
+              font-size="11"
+              font-weight="600"
+              fill="#b45309"
+            >
+              Cumulative Discount Ceiling · Largest-Remainder Return Proration
+            </text>
+
+            <rect
+              x="295"
+              y="328"
+              width="450"
+              height="86"
+              rx="9"
+              fill="#ffffff"
+              stroke="#047857"
+              stroke-width="1.6"
+            />
+            <text
+              x="520"
+              y="349"
+              text-anchor="middle"
+              font-size="13"
+              font-weight="800"
+              fill="#0f172a"
+            >
+              4. Infrastructure Layer (Dual Prisma 7.10 + PrismaUnitOfWork)
+            </text>
+            <text x="520" y="368" text-anchor="middle" font-size="11" fill="#475569">
+              PlatformPrisma + TenantConnectionManager (db_key → BUSINESS_DB_URL)
+            </text>
+            <text x="520" y="386" text-anchor="middle" font-size="11" fill="#475569">
+              Interactive PG Tx: set_config(current_tenant_id | actor_type, true)
+            </text>
+            <text
+              x="520"
+              y="404"
+              text-anchor="middle"
+              font-size="11"
+              font-weight="600"
+              fill="#047857"
+            >
+              PgBouncer Transaction-Pooling Safe · Sequential Tx Repository Steps
+            </text>
+
+            <!-- Zone 3: Data & Cloud Infrastructure -->
+            <rect
+              x="795"
+              y="12"
+              width="255"
+              height="416"
+              rx="12"
+              fill="#f8fafc"
+              stroke="#cbd5e1"
+              stroke-width="1.5"
+            />
+            <text
+              x="922"
+              y="34"
+              text-anchor="middle"
+              font-size="12"
+              font-weight="800"
+              fill="#334155"
+            >
+              ISOLATED DATA &amp; CLOUD TIER
+            </text>
+
+            <rect
+              x="810"
+              y="48"
+              width="225"
+              height="106"
+              rx="10"
+              fill="#ffffff"
+              stroke="#6d28d9"
+              stroke-width="2"
+            />
+            <text
+              x="922"
+              y="70"
+              text-anchor="middle"
+              font-size="13.5"
+              font-weight="800"
+              fill="#0f172a"
+            >
+              Platform PostgreSQL 16
+            </text>
+            <text x="922" y="89" text-anchor="middle" font-size="12" fill="#475569">
+              duwunstar_platform_{dev|uat|prod}
+            </text>
+            <text x="922" y="107" text-anchor="middle" font-size="12" fill="#475569">
+              schema: platform (10 Tables)
+            </text>
+            <text
+              x="922"
+              y="126"
+              text-anchor="middle"
+              font-size="12"
+              font-weight="700"
+              fill="#6d28d9"
+            >
+              Tenants, Users, MFA &amp; db_key
+            </text>
+            <text x="922" y="143" text-anchor="middle" font-size="11.5" fill="#64748b">
+              INSERT-only platform_audit_logs
+            </text>
+
+            <rect
+              x="810"
+              y="168"
+              width="225"
+              height="122"
+              rx="10"
+              fill="#ecfdf5"
+              stroke="#047857"
+              stroke-width="2.2"
+            />
+            <text
+              x="922"
+              y="190"
+              text-anchor="middle"
+              font-size="13.5"
+              font-weight="800"
+              fill="#0f172a"
+            >
+              Shop Business DB(s)
+            </text>
+            <text x="922" y="209" text-anchor="middle" font-size="12" fill="#475569">
+              duwunstar{dev|uat|prod} (Per-Shop)
+            </text>
+            <text x="922" y="227" text-anchor="middle" font-size="12" fill="#475569">
+              schema: business (68 Tables)
+            </text>
+            <text
+              x="922"
+              y="246"
+              text-anchor="middle"
+              font-size="12"
+              font-weight="800"
+              fill="#047857"
+            >
+              FORCE RLS + NOBYPASSRLS
+            </text>
+            <text x="922" y="264" text-anchor="middle" font-size="12" fill="#065f46">
+              Composite FKs (tenant_id, ref_id)
+            </text>
+            <text x="922" y="281" text-anchor="middle" font-size="11.5" fill="#065f46">
+              Trigger-Frozen Financial Ledgers
+            </text>
+
+            <rect
+              x="810"
+              y="304"
+              width="225"
+              height="110"
+              rx="10"
+              fill="#ffffff"
+              stroke="#94a3b8"
+              stroke-width="1.6"
+            />
+            <text
+              x="922"
+              y="325"
+              text-anchor="middle"
+              font-size="13"
+              font-weight="800"
+              fill="#0f172a"
+            >
+              Cloud &amp; Auxiliary Infra
+            </text>
+            <text x="922" y="345" text-anchor="middle" font-size="12" fill="#475569">
+              • Vercel Fluid Compute (Node 22.x)
+            </text>
+            <text x="922" y="364" text-anchor="middle" font-size="12" fill="#475569">
+              • Neon PgBouncer (-pooler, max: 5)
+            </text>
+            <text x="922" y="383" text-anchor="middle" font-size="12" fill="#475569">
+              • S3 / R2 Presigned POST Storage
+            </text>
+            <text x="922" y="402" text-anchor="middle" font-size="12" fill="#475569">
+              • Redis / Memory Rate-Limit Store
+            </text>
+
+            <!-- Flow Arrows -->
+            <line
+              x1="231"
+              y1="84"
+              x2="293"
+              y2="84"
+              stroke="#1d4ed8"
+              stroke-width="2"
+              marker-end="url(#arrow-blue)"
+            />
+            <line
+              x1="231"
+              y1="215"
+              x2="293"
+              y2="96"
+              stroke="#64748b"
+              stroke-width="1.8"
+              marker-end="url(#arrow-slate)"
+            />
+            <line
+              x1="520"
+              y1="120"
+              x2="520"
+              y2="134"
+              stroke="#64748b"
+              stroke-width="1.8"
+              marker-end="url(#arrow-slate)"
+            />
+            <line
+              x1="520"
+              y1="222"
+              x2="520"
+              y2="236"
+              stroke="#64748b"
+              stroke-width="1.8"
+              marker-end="url(#arrow-slate)"
+            />
+            <line
+              x1="520"
+              y1="328"
+              x2="520"
+              y2="314"
+              stroke="#047857"
+              stroke-width="1.8"
+              marker-end="url(#arrow-green)"
+            />
+            <line
+              x1="745"
+              y1="355"
+              x2="808"
+              y2="104"
+              stroke="#64748b"
+              stroke-width="1.8"
+              marker-end="url(#arrow-slate)"
+            />
+            <line
+              x1="745"
+              y1="372"
+              x2="808"
+              y2="232"
+              stroke="#047857"
+              stroke-width="2.2"
+              marker-end="url(#arrow-green)"
+            />
+            <line
+              x1="745"
+              y1="390"
+              x2="808"
+              y2="360"
+              stroke="#64748b"
+              stroke-width="1.6"
+              stroke-dasharray="4 3"
+              marker-end="url(#arrow-slate)"
+            />
+          </svg>
         </div>
-        <div class="subcard">
-          <h3>Tier 3 · Commercial, POS &amp; Analytics (11 Modules)</h3>
-          <p class="mono">cash-management, customers, sales, invoices, payments, receipts, loyalty, imports, expenses, reports, DatabaseModule</p>
+
+        <div class="grid-3">
+          <div class="subcard">
+            <h3>Tier 1 · Platform &amp; Identity (10 Modules)</h3>
+            <p class="mono">
+              auth, platform, users, roles, permissions, branches, settings, audit-logs,
+              attachments, health
+            </p>
+          </div>
+          <div class="subcard">
+            <h3>Tier 2 · Catalog, Stock &amp; Supply (7 Modules)</h3>
+            <p class="mono">
+              categories, brands, units, products, inventory (counts + adjustments), suppliers,
+              purchases (PO + GRN + AP)
+            </p>
+          </div>
+          <div class="subcard">
+            <h3>Tier 3 · Commercial, POS &amp; Analytics (11 Modules)</h3>
+            <p class="mono">
+              cash-management, customers, sales, invoices, payments, receipts, loyalty, imports,
+              expenses, reports, DatabaseModule
+            </p>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- =================================================================== -->
-    <!-- SECTION 2: USE CASE DIAGRAM                                         -->
-    <!-- =================================================================== -->
-    <section id="sec-usecase" class="section-card">
-      <div class="section-header">
-        <div>
-          <div class="section-num">Section 02 · Use Case Diagram</div>
-          <h2 class="section-title">6 Operational Personas Across 3 Strict Security Audiences</h2>
+      <!-- =================================================================== -->
+      <!-- SECTION 2: USE CASE DIAGRAM                                         -->
+      <!-- =================================================================== -->
+      <section id="sec-usecase" class="section-card">
+        <div class="section-header">
+          <div>
+            <div class="section-num">Section 02 · Use Case Diagram</div>
+            <h2 class="section-title">6 Operational Personas Across 3 Strict Security Audiences</h2>
+          </div>
+          <span class="badge b-teal"
+            >Zero In-App Tenant Switching · Mobile Customer-Only Portal</span
+          >
         </div>
-        <span class="badge b-teal">Zero In-App Tenant Switching · Mobile Customer-Only Portal</span>
-      </div>
 
-      <div class="diagram-wrap">
-        <svg viewBox="0 0 1060 470" width="100%" style="min-width:860px;display:block;">
-          <!-- System Boundary -->
-          <rect x="245" y="12" width="570" height="446" rx="16" fill="#ffffff" stroke="#94a3b8" stroke-width="2" />
-          <text x="530" y="36" text-anchor="middle" font-size="13" font-weight="800" fill="#334155">RETAIL ERP SAAS — AUTHORIZED USE CASE BOUNDARY</text>
+        <div class="diagram-wrap">
+          <svg viewBox="0 0 1060 470" width="100%" style="min-width: 860px; display: block">
+            <!-- System Boundary -->
+            <rect
+              x="245"
+              y="12"
+              width="570"
+              height="446"
+              rx="16"
+              fill="#ffffff"
+              stroke="#94a3b8"
+              stroke-width="2"
+            />
+            <text
+              x="530"
+              y="36"
+              text-anchor="middle"
+              font-size="13"
+              font-weight="800"
+              fill="#334155"
+            >
+              RETAIL ERP SAAS — AUTHORIZED USE CASE BOUNDARY
+            </text>
 
-          <!-- Left Actors -->
-          <rect x="14" y="34" width="195" height="64" rx="9" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.8" />
-          <text x="111" y="56" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">Platform Super-Admin</text>
-          <text x="111" y="74" text-anchor="middle" font-size="11.5" font-weight="700" fill="#6d28d9">aud: retail-erp:platform + MFA</text>
-          <text x="111" y="90" text-anchor="middle" font-size="11.5" fill="#475569">/api/v1/platform/*</text>
+            <!-- Left Actors -->
+            <rect
+              x="14"
+              y="34"
+              width="195"
+              height="64"
+              rx="9"
+              fill="#ede9fe"
+              stroke="#6d28d9"
+              stroke-width="1.8"
+            />
+            <text
+              x="111"
+              y="56"
+              text-anchor="middle"
+              font-size="13"
+              font-weight="800"
+              fill="#0f172a"
+            >
+              Platform Super-Admin
+            </text>
+            <text
+              x="111"
+              y="74"
+              text-anchor="middle"
+              font-size="11.5"
+              font-weight="700"
+              fill="#6d28d9"
+            >
+              aud: retail-erp:platform + MFA
+            </text>
+            <text x="111" y="90" text-anchor="middle" font-size="11.5" fill="#475569">
+              /api/v1/platform/*
+            </text>
 
-          <rect x="14" y="114" width="195" height="64" rx="9" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8" />
-          <text x="111" y="136" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">Shop Owner / Admin</text>
-          <text x="111" y="154" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1d4ed8">aud: retail-erp:staff (Owner)</text>
-          <text x="111" y="170" text-anchor="middle" font-size="11.5" fill="#475569">Web Admin · All Branches</text>
+            <rect
+              x="14"
+              y="114"
+              width="195"
+              height="64"
+              rx="9"
+              fill="#dbeafe"
+              stroke="#1d4ed8"
+              stroke-width="1.8"
+            />
+            <text
+              x="111"
+              y="136"
+              text-anchor="middle"
+              font-size="13"
+              font-weight="800"
+              fill="#0f172a"
+            >
+              Shop Owner / Admin
+            </text>
+            <text
+              x="111"
+              y="154"
+              text-anchor="middle"
+              font-size="11.5"
+              font-weight="700"
+              fill="#1d4ed8"
+            >
+              aud: retail-erp:staff (Owner)
+            </text>
+            <text x="111" y="170" text-anchor="middle" font-size="11.5" fill="#475569">
+              Web Admin · All Branches
+            </text>
 
-          <rect x="14" y="194" width="195" height="64" rx="9" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.8" />
-          <text x="111" y="216" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">Cashier / Counter Clerk</text>
-          <text x="111" y="234" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0369a1">Password OR PosTerminal + PIN</text>
-          <text x="111" y="250" text-anchor="middle" font-size="11.5" fill="#475569">Web POS · Drawer &amp; Cap Scoped</text>
+            <rect
+              x="14"
+              y="194"
+              width="195"
+              height="64"
+              rx="9"
+              fill="#e0f2fe"
+              stroke="#0284c7"
+              stroke-width="1.8"
+            />
+            <text
+              x="111"
+              y="216"
+              text-anchor="middle"
+              font-size="13"
+              font-weight="800"
+              fill="#0f172a"
+            >
+              Cashier / Counter Clerk
+            </text>
+            <text
+              x="111"
+              y="234"
+              text-anchor="middle"
+              font-size="11.5"
+              font-weight="700"
+              fill="#0369a1"
+            >
+              Password OR PosTerminal + PIN
+            </text>
+            <text x="111" y="250" text-anchor="middle" font-size="11.5" fill="#475569">
+              Web POS · Drawer &amp; Cap Scoped
+            </text>
 
-          <rect x="14" y="274" width="195" height="64" rx="9" fill="#d1fae5" stroke="#047857" stroke-width="1.8" />
-          <text x="111" y="296" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">Inventory &amp; Buyer</text>
-          <text x="111" y="314" text-anchor="middle" font-size="11.5" font-weight="700" fill="#047857">aud: retail-erp:staff (Stock)</text>
-          <text x="111" y="330" text-anchor="middle" font-size="11.5" fill="#475569">Web Catalog, GRN &amp; Counts</text>
+            <rect
+              x="14"
+              y="274"
+              width="195"
+              height="64"
+              rx="9"
+              fill="#d1fae5"
+              stroke="#047857"
+              stroke-width="1.8"
+            />
+            <text
+              x="111"
+              y="296"
+              text-anchor="middle"
+              font-size="13"
+              font-weight="800"
+              fill="#0f172a"
+            >
+              Inventory &amp; Buyer
+            </text>
+            <text
+              x="111"
+              y="314"
+              text-anchor="middle"
+              font-size="11.5"
+              font-weight="700"
+              fill="#047857"
+            >
+              aud: retail-erp:staff (Stock)
+            </text>
+            <text x="111" y="330" text-anchor="middle" font-size="11.5" fill="#475569">
+              Web Catalog, GRN &amp; Counts
+            </text>
 
-          <rect x="14" y="354" width="195" height="64" rx="9" fill="#fef3c7" stroke="#b45309" stroke-width="1.8" />
-          <text x="111" y="376" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">Accountant / Finance</text>
-          <text x="111" y="394" text-anchor="middle" font-size="11.5" font-weight="700" fill="#b45309">aud: retail-erp:staff (Finance)</text>
-          <text x="111" y="410" text-anchor="middle" font-size="11.5" fill="#475569">Web AR/AP, Closings &amp; Reports</text>
+            <rect
+              x="14"
+              y="354"
+              width="195"
+              height="64"
+              rx="9"
+              fill="#fef3c7"
+              stroke="#b45309"
+              stroke-width="1.8"
+            />
+            <text
+              x="111"
+              y="376"
+              text-anchor="middle"
+              font-size="13"
+              font-weight="800"
+              fill="#0f172a"
+            >
+              Accountant / Finance
+            </text>
+            <text
+              x="111"
+              y="394"
+              text-anchor="middle"
+              font-size="11.5"
+              font-weight="700"
+              fill="#b45309"
+            >
+              aud: retail-erp:staff (Finance)
+            </text>
+            <text x="111" y="410" text-anchor="middle" font-size="11.5" fill="#475569">
+              Web AR/AP, Closings &amp; Reports
+            </text>
 
-          <!-- Right Mobile Customer Actor -->
-          <rect x="851" y="346" width="195" height="90" rx="10" fill="#ccfbf1" stroke="#0f766e" stroke-width="2" />
-          <text x="948" y="372" text-anchor="middle" font-size="13.5" font-weight="800" fill="#0f172a">Customer (Portal User)</text>
-          <text x="948" y="391" text-anchor="middle" font-size="12" fill="#115e59">Flutter iOS / Android ONLY</text>
-          <text x="948" y="409" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f766e">aud: retail-erp:portal</text>
-          <text x="948" y="425" text-anchor="middle" font-size="11.5" fill="#115e59">Dual RLS: tenant_id + customer_id</text>
+            <!-- Right Mobile Customer Actor -->
+            <rect
+              x="851"
+              y="346"
+              width="195"
+              height="90"
+              rx="10"
+              fill="#ccfbf1"
+              stroke="#0f766e"
+              stroke-width="2"
+            />
+            <text
+              x="948"
+              y="372"
+              text-anchor="middle"
+              font-size="13.5"
+              font-weight="800"
+              fill="#0f172a"
+            >
+              Customer (Portal User)
+            </text>
+            <text x="948" y="391" text-anchor="middle" font-size="12" fill="#115e59">
+              Flutter iOS / Android ONLY
+            </text>
+            <text
+              x="948"
+              y="409"
+              text-anchor="middle"
+              font-size="11.5"
+              font-weight="700"
+              fill="#0f766e"
+            >
+              aud: retail-erp:portal
+            </text>
+            <text x="948" y="425" text-anchor="middle" font-size="11.5" fill="#115e59">
+              Dual RLS: tenant_id + customer_id
+            </text>
 
-          <!-- Use Case Pills (2 Columns inside System Boundary) -->
-          <!-- Row 1: Platform -->
-          <rect x="268" y="50" width="524" height="36" rx="18" fill="#f5f3ff" stroke="#6d28d9" stroke-width="1.4" />
-          <text x="530" y="73" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">UC-01/02 · Provision Tenants, Bind db_key, Subscriptions &amp; Suspension</text>
+            <!-- Use Case Pills (2 Columns inside System Boundary) -->
+            <!-- Row 1: Platform -->
+            <rect
+              x="268"
+              y="50"
+              width="524"
+              height="36"
+              rx="18"
+              fill="#f5f3ff"
+              stroke="#6d28d9"
+              stroke-width="1.4"
+            />
+            <text
+              x="530"
+              y="73"
+              text-anchor="middle"
+              font-size="11.5"
+              font-weight="700"
+              fill="#0f172a"
+            >
+              UC-01/02 · Provision Tenants, Bind db_key, Subscriptions &amp; Suspension
+            </text>
 
-          <!-- Row 2: Owner -->
-          <rect x="268" y="98" width="254" height="44" rx="22" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4" />
-          <text x="395" y="118" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">UC-03 · Branches, Staff Invites,</text>
-          <text x="395" y="133" text-anchor="middle" font-size="11.5" fill="#475569">Custom RBAC &amp; POS Terminals</text>
+            <!-- Row 2: Owner -->
+            <rect
+              x="268"
+              y="98"
+              width="254"
+              height="44"
+              rx="22"
+              fill="#eff6ff"
+              stroke="#1d4ed8"
+              stroke-width="1.4"
+            />
+            <text
+              x="395"
+              y="118"
+              text-anchor="middle"
+              font-size="12"
+              font-weight="700"
+              fill="#0f172a"
+            >
+              UC-03 · Branches, Staff Invites,
+            </text>
+            <text x="395" y="133" text-anchor="middle" font-size="11.5" fill="#475569">
+              Custom RBAC &amp; POS Terminals
+            </text>
 
-          <rect x="538" y="98" width="254" height="44" rx="22" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.4" />
-          <text x="665" y="118" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">UC-04 · Single-Use Manager</text>
-          <text x="665" y="133" text-anchor="middle" font-size="11.5" fill="#475569">Overrides (Discounts, Returns, Counts)</text>
+            <rect
+              x="538"
+              y="98"
+              width="254"
+              height="44"
+              rx="22"
+              fill="#eff6ff"
+              stroke="#1d4ed8"
+              stroke-width="1.4"
+            />
+            <text
+              x="665"
+              y="118"
+              text-anchor="middle"
+              font-size="12"
+              font-weight="700"
+              fill="#0f172a"
+            >
+              UC-04 · Single-Use Manager
+            </text>
+            <text x="665" y="133" text-anchor="middle" font-size="11.5" fill="#475569">
+              Overrides (Discounts, Returns, Counts)
+            </text>
 
-          <!-- Row 3: Cashier -->
-          <rect x="268" y="156" width="254" height="44" rx="22" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.4" />
-          <text x="395" y="176" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">UC-05 · Open/Close Cashier Shift,</text>
-          <text x="395" y="191" text-anchor="middle" font-size="11.5" fill="#475569">Simple Cash Count &amp; Shift Handover</text>
+            <!-- Row 3: Cashier -->
+            <rect
+              x="268"
+              y="156"
+              width="254"
+              height="44"
+              rx="22"
+              fill="#f0f9ff"
+              stroke="#0284c7"
+              stroke-width="1.4"
+            />
+            <text
+              x="395"
+              y="176"
+              text-anchor="middle"
+              font-size="12"
+              font-weight="700"
+              fill="#0f172a"
+            >
+              UC-05 · Open/Close Cashier Shift,
+            </text>
+            <text x="395" y="191" text-anchor="middle" font-size="11.5" fill="#475569">
+              Simple Cash Count &amp; Shift Handover
+            </text>
 
-          <rect x="538" y="156" width="254" height="44" rx="22" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.4" />
-          <text x="665" y="176" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">UC-06/07 · Multi-UOM POS Checkout,</text>
-          <text x="665" y="191" text-anchor="middle" font-size="11.5" fill="#475569">Split Tender, Receipts &amp; Returns</text>
+            <rect
+              x="538"
+              y="156"
+              width="254"
+              height="44"
+              rx="22"
+              fill="#f0f9ff"
+              stroke="#0284c7"
+              stroke-width="1.4"
+            />
+            <text
+              x="665"
+              y="176"
+              text-anchor="middle"
+              font-size="12"
+              font-weight="700"
+              fill="#0f172a"
+            >
+              UC-06/07 · Multi-UOM POS Checkout,
+            </text>
+            <text x="665" y="191" text-anchor="middle" font-size="11.5" fill="#475569">
+              Split Tender, Receipts &amp; Returns
+            </text>
 
-          <!-- Row 4: Inventory -->
-          <rect x="268" y="214" width="254" height="44" rx="22" fill="#ecfdf5" stroke="#047857" stroke-width="1.4" />
-          <text x="395" y="234" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">UC-08 · Bilingual Catalog &amp; Exact</text>
-          <text x="395" y="249" text-anchor="middle" font-size="11.5" fill="#475569">6-dp UOM Conversions (Roll/Mtr/Yrd)</text>
+            <!-- Row 4: Inventory -->
+            <rect
+              x="268"
+              y="214"
+              width="254"
+              height="44"
+              rx="22"
+              fill="#ecfdf5"
+              stroke="#047857"
+              stroke-width="1.4"
+            />
+            <text
+              x="395"
+              y="234"
+              text-anchor="middle"
+              font-size="12"
+              font-weight="700"
+              fill="#0f172a"
+            >
+              UC-08 · Bilingual Catalog &amp; Exact
+            </text>
+            <text x="395" y="249" text-anchor="middle" font-size="11.5" fill="#475569">
+              6-dp UOM Conversions (Roll/Mtr/Yrd)
+            </text>
 
-          <rect x="538" y="214" width="254" height="44" rx="22" fill="#ecfdf5" stroke="#047857" stroke-width="1.4" />
-          <text x="665" y="234" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">UC-09/10 · POs, GRNs (WAC Cost),</text>
-          <text x="665" y="249" text-anchor="middle" font-size="11.5" fill="#475569">Blind Stock Counts &amp; Excel Imports</text>
+            <rect
+              x="538"
+              y="214"
+              width="254"
+              height="44"
+              rx="22"
+              fill="#ecfdf5"
+              stroke="#047857"
+              stroke-width="1.4"
+            />
+            <text
+              x="665"
+              y="234"
+              text-anchor="middle"
+              font-size="12"
+              font-weight="700"
+              fill="#0f172a"
+            >
+              UC-09/10 · POs, GRNs (WAC Cost),
+            </text>
+            <text x="665" y="249" text-anchor="middle" font-size="11.5" fill="#475569">
+              Blind Stock Counts &amp; Excel Imports
+            </text>
 
-          <!-- Row 5: Accountant -->
-          <rect x="268" y="272" width="254" height="44" rx="22" fill="#fffbeb" stroke="#b45309" stroke-width="1.4" />
-          <text x="395" y="292" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">UC-11 · 3-Way Supplier Invoices,</text>
-          <text x="395" y="307" text-anchor="middle" font-size="11.5" fill="#475569">Batch AP Payments &amp; Vendor Returns</text>
+            <!-- Row 5: Accountant -->
+            <rect
+              x="268"
+              y="272"
+              width="254"
+              height="44"
+              rx="22"
+              fill="#fffbeb"
+              stroke="#b45309"
+              stroke-width="1.4"
+            />
+            <text
+              x="395"
+              y="292"
+              text-anchor="middle"
+              font-size="12"
+              font-weight="700"
+              fill="#0f172a"
+            >
+              UC-11 · 3-Way Supplier Invoices,
+            </text>
+            <text x="395" y="307" text-anchor="middle" font-size="11.5" fill="#475569">
+              Batch AP Payments &amp; Vendor Returns
+            </text>
 
-          <rect x="538" y="272" width="254" height="44" rx="22" fill="#fffbeb" stroke="#b45309" stroke-width="1.4" />
-          <text x="665" y="292" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">UC-12 · AR Allocations, Daily</text>
-          <text x="665" y="307" text-anchor="middle" font-size="11.5" fill="#475569">Z-Closings, Expenses &amp; Paper Migration</text>
+            <rect
+              x="538"
+              y="272"
+              width="254"
+              height="44"
+              rx="22"
+              fill="#fffbeb"
+              stroke="#b45309"
+              stroke-width="1.4"
+            />
+            <text
+              x="665"
+              y="292"
+              text-anchor="middle"
+              font-size="12"
+              font-weight="700"
+              fill="#0f172a"
+            >
+              UC-12 · AR Allocations, Daily
+            </text>
+            <text x="665" y="307" text-anchor="middle" font-size="11.5" fill="#475569">
+              Z-Closings, Expenses &amp; Paper Migration
+            </text>
 
-          <!-- Row 6: Shared Executive Reports -->
-          <rect x="268" y="330" width="524" height="36" rx="18" fill="#f8fafc" stroke="#475569" stroke-width="1.4" />
-          <text x="530" y="353" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Analytics: WAC Margin, Stock Valuation, AR/AP Aging &amp; In-Tx Audit Logs</text>
+            <!-- Row 6: Shared Executive Reports -->
+            <rect
+              x="268"
+              y="330"
+              width="524"
+              height="36"
+              rx="18"
+              fill="#f8fafc"
+              stroke="#475569"
+              stroke-width="1.4"
+            />
+            <text
+              x="530"
+              y="353"
+              text-anchor="middle"
+              font-size="11.5"
+              font-weight="700"
+              fill="#0f172a"
+            >
+              Analytics: WAC Margin, Stock Valuation, AR/AP Aging &amp; In-Tx Audit Logs
+            </text>
 
-          <!-- Row 7: Customer Portal -->
-          <rect x="268" y="382" width="254" height="52" rx="24" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.6" />
-          <text x="395" y="404" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">UC-13 · View Own Invoices,</text>
-          <text x="395" y="421" text-anchor="middle" font-size="11.5" fill="#115e59">Receipts, Credits &amp; Open AR Balance</text>
+            <!-- Row 7: Customer Portal -->
+            <rect
+              x="268"
+              y="382"
+              width="254"
+              height="52"
+              rx="24"
+              fill="#f0fdfa"
+              stroke="#0f766e"
+              stroke-width="1.6"
+            />
+            <text
+              x="395"
+              y="404"
+              text-anchor="middle"
+              font-size="12"
+              font-weight="700"
+              fill="#0f172a"
+            >
+              UC-13 · View Own Invoices,
+            </text>
+            <text x="395" y="421" text-anchor="middle" font-size="11.5" fill="#115e59">
+              Receipts, Credits &amp; Open AR Balance
+            </text>
 
-          <rect x="538" y="382" width="254" height="52" rx="24" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.6" />
-          <text x="665" y="404" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">UC-14 · Track Loyalty Point Lots,</text>
-          <text x="665" y="421" text-anchor="middle" font-size="11.5" fill="#115e59">Transactions &amp; EN/MY Theme Prefs</text>
+            <rect
+              x="538"
+              y="382"
+              width="254"
+              height="52"
+              rx="24"
+              fill="#f0fdfa"
+              stroke="#0f766e"
+              stroke-width="1.6"
+            />
+            <text
+              x="665"
+              y="404"
+              text-anchor="middle"
+              font-size="12"
+              font-weight="700"
+              fill="#0f172a"
+            >
+              UC-14 · Track Loyalty Point Lots,
+            </text>
+            <text x="665" y="421" text-anchor="middle" font-size="11.5" fill="#115e59">
+              Transactions &amp; EN/MY Theme Prefs
+            </text>
 
-          <!-- Connector Lines -->
-          <line x1="209" y1="66" x2="268" y2="68" stroke="#6d28d9" stroke-width="1.8" />
-          <line x1="209" y1="142" x2="268" y2="120" stroke="#1d4ed8" stroke-width="1.8" />
-          <line x1="209" y1="152" x2="268" y2="348" stroke="#1d4ed8" stroke-width="1.3" stroke-dasharray="4 3" />
-          <line x1="209" y1="224" x2="268" y2="178" stroke="#0284c7" stroke-width="1.8" />
-          <line x1="209" y1="306" x2="268" y2="236" stroke="#047857" stroke-width="1.8" />
-          <line x1="209" y1="386" x2="268" y2="294" stroke="#b45309" stroke-width="1.8" />
-          <line x1="209" y1="394" x2="268" y2="348" stroke="#b45309" stroke-width="1.3" stroke-dasharray="4 3" />
-          <line x1="851" y1="396" x2="792" y2="408" stroke="#0f766e" stroke-width="2" />
-        </svg>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- SECTION 3: DATABASE DESIGN & 78-TABLE VISUAL ERD                    -->
-    <!-- =================================================================== -->
-    <section id="sec-db" class="section-card">
-      <div class="section-header">
-        <div>
-          <div class="section-num">Section 03 · Database Design &amp; Visual ERD</div>
-          <h2 class="section-title">Dual-Database Architecture (10 Platform + 68 Business = 78 Live Tables)</h2>
+            <!-- Connector Lines -->
+            <line x1="209" y1="66" x2="268" y2="68" stroke="#6d28d9" stroke-width="1.8" />
+            <line x1="209" y1="142" x2="268" y2="120" stroke="#1d4ed8" stroke-width="1.8" />
+            <line
+              x1="209"
+              y1="152"
+              x2="268"
+              y2="348"
+              stroke="#1d4ed8"
+              stroke-width="1.3"
+              stroke-dasharray="4 3"
+            />
+            <line x1="209" y1="224" x2="268" y2="178" stroke="#0284c7" stroke-width="1.8" />
+            <line x1="209" y1="306" x2="268" y2="236" stroke="#047857" stroke-width="1.8" />
+            <line x1="209" y1="386" x2="268" y2="294" stroke="#b45309" stroke-width="1.8" />
+            <line
+              x1="209"
+              y1="394"
+              x2="268"
+              y2="348"
+              stroke="#b45309"
+              stroke-width="1.3"
+              stroke-dasharray="4 3"
+            />
+            <line x1="851" y1="396" x2="792" y2="408" stroke="#0f766e" stroke-width="2" />
+          </svg>
         </div>
-        <span class="badge b-emerald">Prisma 7.10 · Composite FKs · FORCE ROW LEVEL SECURITY</span>
-      </div>
+      </section>
 
-      <div class="formula-box">
-        ADR-0018 Three-Tier Quantity Precision Closure: Entered Qty DECIMAL(22,4) × Conversion Factor DECIMAL(24,6) = Exact Base Stock DECIMAL(28,10)
-      </div>
-
-      <!-- High-Level Domain Relational Map SVG -->
-      <div class="diagram-wrap">
-        <svg viewBox="0 0 1060 420" width="100%" style="min-width:860px;display:block;">
-          <!-- Left: Platform DB -->
-          <rect x="12" y="12" width="240" height="396" rx="12" fill="#f5f3ff" stroke="#6d28d9" stroke-width="2" />
-          <text x="132" y="35" text-anchor="middle" font-size="13" font-weight="800" fill="#5b21b6">PLATFORM DB (10 Tables)</text>
-          <text x="132" y="52" text-anchor="middle" font-size="11.5" fill="#6d28d9">schema: platform · Control Plane</text>
-
-          <rect x="26" y="68" width="212" height="92" rx="8" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.5" />
-          <text x="132" y="89" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">Tenant &amp; DB Routing (4)</text>
-          <text x="132" y="108" text-anchor="middle" font-size="11.5" fill="#475569">tenants (domain_code, MMK/scale)</text>
-          <text x="132" y="126" text-anchor="middle" font-size="11.5" fill="#475569">tenant_databases (db_key alias)</text>
-          <text x="132" y="144" text-anchor="middle" font-size="11.5" fill="#475569">subscription_plans · subscriptions</text>
-
-          <rect x="26" y="174" width="212" height="126" rx="8" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.5" />
-          <text x="132" y="195" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">Identity &amp; Sessions (5)</text>
-          <text x="132" y="214" text-anchor="middle" font-size="11.5" fill="#475569">users (argon2id, MFA, token_ver)</text>
-          <text x="132" y="232" text-anchor="middle" font-size="11.5" fill="#475569">user_preferences (shell/locale)</text>
-          <text x="132" y="250" text-anchor="middle" font-size="11.5" fill="#475569">tenant_memberships</text>
-          <text x="132" y="268" text-anchor="middle" font-size="11.5" fill="#475569">auth_refresh_tokens (30d family)</text>
-          <text x="132" y="286" text-anchor="middle" font-size="11.5" fill="#475569">staff_invitations</text>
-
-          <rect x="26" y="314" width="212" height="78" rx="8" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.5" />
-          <text x="132" y="336" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">Control Audit (1)</text>
-          <text x="132" y="355" text-anchor="middle" font-size="11.5" fill="#475569">platform_audit_logs</text>
-          <text x="132" y="373" text-anchor="middle" font-size="11.5" font-weight="700" fill="#b45309">INSERT-Only (No UPDATE/DELETE)</text>
-
-          <!-- Right: Business DB -->
-          <rect x="282" y="12" width="766" height="396" rx="12" fill="#ecfdf5" stroke="#047857" stroke-width="2" />
-          <text x="665" y="35" text-anchor="middle" font-size="13" font-weight="800" fill="#065f46">PER-SHOP BUSINESS DB (68 Tables · tenant_id + Composite FKs + FORCE RLS)</text>
-          <text x="665" y="52" text-anchor="middle" font-size="11.5" fill="#047857">No Cross-DB SQL FKs · Routed via TenantConnectionManager · Executed as retail_erp_app (NOBYPASSRLS)</text>
-
-          <!-- Cluster Boxes inside Business DB -->
-          <rect x="298" y="68" width="236" height="102" rx="8" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6" />
-          <text x="416" y="88" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1e3a8a">Org, RBAC &amp; Core Ops (11)</text>
-          <text x="416" y="106" text-anchor="middle" font-size="11.5" fill="#475569">branches · roles · permissions</text>
-          <text x="416" y="123" text-anchor="middle" font-size="11.5" fill="#475569">role_permissions · role_assignments</text>
-          <text x="416" y="140" text-anchor="middle" font-size="11.5" fill="#475569">settings · number_sequences · print</text>
-          <text x="416" y="157" text-anchor="middle" font-size="11.5" fill="#475569">attachments · idempotency · audit</text>
-
-          <rect x="548" y="68" width="236" height="102" rx="8" fill="#ffffff" stroke="#047857" stroke-width="1.6" />
-          <text x="666" y="88" text-anchor="middle" font-size="12.5" font-weight="800" fill="#065f46">Catalog, Stock &amp; Counts (11)</text>
-          <text x="666" y="106" text-anchor="middle" font-size="11.5" fill="#475569">categories · brands · units · products</text>
-          <text x="666" y="123" text-anchor="middle" font-size="11.5" fill="#475569">product_unit_conversions (24,6)</text>
-          <text x="666" y="140" text-anchor="middle" font-size="11.5" fill="#475569">inventory (28,10) · movements</text>
-          <text x="666" y="157" text-anchor="middle" font-size="11.5" fill="#475569">stock_adjustments · stock_counts (3)</text>
-
-          <rect x="798" y="68" width="234" height="102" rx="8" fill="#ffffff" stroke="#b45309" stroke-width="1.6" />
-          <text x="915" y="88" text-anchor="middle" font-size="12.5" font-weight="800" fill="#92400e">Procurement &amp; AP (11)</text>
-          <text x="915" y="106" text-anchor="middle" font-size="11.5" fill="#475569">suppliers · supplier_products (M:N)</text>
-          <text x="915" y="123" text-anchor="middle" font-size="11.5" fill="#475569">purchases · purchase_items</text>
-          <text x="915" y="140" text-anchor="middle" font-size="11.5" fill="#475569">goods_receipts · grn_items (WAC)</text>
-          <text x="915" y="157" text-anchor="middle" font-size="11.5" fill="#475569">supplier_invoices/payments/returns</text>
-
-          <rect x="298" y="186" width="360" height="104" rx="8" fill="#ffffff" stroke="#be123c" stroke-width="1.6" />
-          <text x="478" y="206" text-anchor="middle" font-size="12.5" font-weight="800" fill="#9f1239">Sales, Invoices, AR Allocations &amp; Returns (12)</text>
-          <text x="478" y="224" text-anchor="middle" font-size="11.5" fill="#475569">sales · sale_items · discount_override_approvals</text>
-          <text x="478" y="241" text-anchor="middle" font-size="11.5" fill="#475569">invoices · invoice_items · invoice_discounts (Frozen)</text>
-          <text x="478" y="258" text-anchor="middle" font-size="11.5" fill="#475569">payments · payment_allocations (3-Col Customer FK) · receipts</text>
-          <text x="478" y="275" text-anchor="middle" font-size="11.5" fill="#475569">sales_returns · sales_return_items · customer_credits</text>
-
-          <rect x="672" y="186" width="360" height="104" rx="8" fill="#ffffff" stroke="#6d28d9" stroke-width="1.6" />
-          <text x="852" y="206" text-anchor="middle" font-size="12.5" font-weight="800" fill="#5b21b6">POS Terminals, Cash Shifts &amp; Daily Closings (11)</text>
-          <text x="852" y="224" text-anchor="middle" font-size="11.5" fill="#475569">pos_terminals · staff_pos_credentials · cash_drawers</text>
-          <text x="852" y="241" text-anchor="middle" font-size="11.5" fill="#475569">cashier_sessions (1 OPEN/drawer) · cash_movements</text>
-          <text x="852" y="258" text-anchor="middle" font-size="11.5" fill="#475569">cash_counts · cash_count_lines · cash_denominations</text>
-          <text x="852" y="275" text-anchor="middle" font-size="11.5" fill="#475569">manager_approvals · daily_closings · closing_snapshots</text>
-
-          <rect x="298" y="304" width="360" height="88" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.6" />
-          <text x="478" y="325" text-anchor="middle" font-size="12.5" font-weight="800" fill="#115e59">Customers &amp; Mobile Portal Auth (4)</text>
-          <text x="478" y="344" text-anchor="middle" font-size="11.5" fill="#475569">customers · customer_users (Phone + Argon2id Passcode)</text>
-          <text x="478" y="362" text-anchor="middle" font-size="11.5" fill="#475569">customer_user_preferences · customer_refresh_tokens</text>
-          <text x="478" y="379" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f766e">Dual RLS: Restricts CUSTOMER to own customer_id</text>
-
-          <rect x="672" y="304" width="360" height="88" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.6" />
-          <text x="852" y="325" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0369a1">Loyalty Ledger, Expenses &amp; Batch Imports (8)</text>
-          <text x="852" y="344" text-anchor="middle" font-size="11.5" fill="#475569">loyalty_programs · loyalty_rules · loyalty_accounts</text>
-          <text x="852" y="362" text-anchor="middle" font-size="11.5" fill="#475569">loyalty_transactions (Append-Only) · loyalty_point_lots (FIFO)</text>
-          <text x="852" y="379" text-anchor="middle" font-size="11.5" fill="#475569">expense_categories · expenses · import_batches</text>
-
-          <!-- Routing dashed connector -->
-          <line x1="238" y1="115" x2="298" y2="115" stroke="#6d28d9" stroke-width="2" stroke-dasharray="5 4" />
-        </svg>
-      </div>
-
-      <!-- Interactive Search/Filter (Hidden on PDF Print so all 78 tables print cleanly) -->
-      <div class="filter-bar no-print">
-        <input id="q-input" type="text" placeholder="Filter 78 tables by name, column, or rule..." oninput="filterDir()" style="min-width:260px;" />
-        <select id="c-select" onchange="filterDir()">
-          <option value="ALL">All 8 Domain Clusters (78 Tables)</option>
-          <option value="1. Platform">1. Platform Control Plane (10)</option>
-          <option value="2. Org & RBAC">2. Org, RBAC &amp; Core Ops (11)</option>
-          <option value="3. Catalog & Stock">3. Catalog, Stock &amp; Counts (11)</option>
-          <option value="4. Procurement">4. Suppliers &amp; Procurement (11)</option>
-          <option value="5. Portal Auth">5. Customers &amp; Portal Auth (4)</option>
-          <option value="6. Sales & AR">6. Sales, Invoices, AR &amp; Returns (12)</option>
-          <option value="7. POS & Cash">7. POS Shifts, Cash &amp; Closings (11)</option>
-          <option value="8. Loyalty & Ops">8. Loyalty, Expenses &amp; Imports (8)</option>
-        </select>
-        <span id="dir-count" class="mono" style="color:var(--muted);">Showing 78 of 78 live tables</span>
-      </div>
-
-      <div style="overflow-x:auto;">
-        <table id="schema-table">
-          <thead>
-            <tr>
-              <th style="width:16%">Cluster</th>
-              <th style="width:22%">Schema.Table</th>
-              <th style="width:18%">Isolation &amp; Immutability</th>
-              <th style="width:44%">Key Columns, Precision &amp; Architectural Purpose</th>
-            </tr>
-          </thead>
-          <tbody id="schema-tbody"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- SECTION 4: TECHNICAL ANALYSIS & RECOMMENDATIONS                     -->
-    <!-- =================================================================== -->
-    <section id="sec-analysis" class="section-card">
-      <div class="section-header">
-        <div>
-          <div class="section-num">Section 04 · Technical Analysis</div>
-          <h2 class="section-title">Architectural Evaluation, Drift Audit &amp; Scalability Roadmap</h2>
+      <!-- =================================================================== -->
+      <!-- SECTION 3: DATABASE DESIGN & 78-TABLE VISUAL ERD                    -->
+      <!-- =================================================================== -->
+      <section id="sec-db" class="section-card">
+        <div class="section-header">
+          <div>
+            <div class="section-num">Section 03 · Database Design &amp; Visual ERD</div>
+            <h2 class="section-title">
+              Dual-Database Architecture (10 Platform + 68 Business = 78 Live Tables)
+            </h2>
+          </div>
+          <span class="badge b-emerald"
+            >Prisma 7.10 · Composite FKs · FORCE ROW LEVEL SECURITY</span
+          >
         </div>
-        <span class="badge b-amber">Principal Engineering Review</span>
-      </div>
 
-      <div class="grid-2" style="margin-bottom:20px;">
-        <div class="subcard">
-          <h3>1. Defense-in-Depth Multi-Tenancy &amp; Security</h3>
-          <ul>
-            <li><strong>4-Layer Isolation</strong>: Physical DB separation (<code>ADR-0012</code>) + <code>AsyncLocalStorage</code> context + PostgreSQL <code>FORCE ROW LEVEL SECURITY</code> under <code>retail_erp_app</code> (<code>NOBYPASSRLS</code>) + 3-column composite FKs <code>(tenant_id, invoice_id, customer_id)</code>.</li>
-            <li><strong>Triple JWT Audience Wall</strong>: Staff tokens (<code>retail-erp:staff</code>), Customer Mobile tokens (<code>retail-erp:portal</code>), and MFA-gated Super-Admin tokens (<code>retail-erp:platform</code>) fail closed (<code>403</code>) across surfaces.</li>
-            <li><strong>Tamper-Proof Overrides</strong>: Manager discount and POS approvals bind single-use tokens to <code>cart_payload_hash</code> / <code>binding_hash</code>, invalidating replay or post-approval cart edits.</li>
-          </ul>
+        <div class="formula-box">
+          ADR-0018 Three-Tier Quantity Precision Closure: Entered Qty DECIMAL(22,4) × Conversion
+          Factor DECIMAL(24,6) = Exact Base Stock DECIMAL(28,10)
         </div>
-        <div class="subcard">
-          <h3>2. Financial &amp; Retail Hardware Precision</h3>
-          <ul>
-            <li><strong>Exact Algebraic Closure (<code>ADR-0018</code>)</strong>: Widening entered quantities to <code>DECIMAL(22,4)</code>, unit factors to <code>DECIMAL(24,6)</code>, and base stock to <code>DECIMAL(28,10)</code> eliminates the ~1.58% Yard-to-Meter (<code>0.914400</code>) drift of legacy <code>1dp</code> schemas.</li>
-            <li><strong>Decoupled Currency Scale</strong>: Money uses <code>DECIMAL(18,2)</code> rounded at <code>tenants.currency_scale</code> (<code>0</code> whole-kyat step size for <code>MMK</code>), while internal WAC retains <code>DECIMAL(18,4)</code>.</li>
-            <li><strong>Immutable Ledgers</strong>: <code>REVOKE UPDATE, DELETE</code> on movement/loyalty/audit tables plus <code>BEFORE UPDATE OR DELETE</code> triggers on finalized commercial documents.</li>
-          </ul>
+
+        <!-- High-Level Domain Relational Map SVG -->
+        <div class="diagram-wrap">
+          <svg viewBox="0 0 1060 420" width="100%" style="min-width: 860px; display: block">
+            <!-- Left: Platform DB -->
+            <rect
+              x="12"
+              y="12"
+              width="240"
+              height="396"
+              rx="12"
+              fill="#f5f3ff"
+              stroke="#6d28d9"
+              stroke-width="2"
+            />
+            <text
+              x="132"
+              y="35"
+              text-anchor="middle"
+              font-size="13"
+              font-weight="800"
+              fill="#5b21b6"
+            >
+              PLATFORM DB (10 Tables)
+            </text>
+            <text x="132" y="52" text-anchor="middle" font-size="11.5" fill="#6d28d9">
+              schema: platform · Control Plane
+            </text>
+
+            <rect
+              x="26"
+              y="68"
+              width="212"
+              height="92"
+              rx="8"
+              fill="#ffffff"
+              stroke="#c4b5fd"
+              stroke-width="1.5"
+            />
+            <text
+              x="132"
+              y="89"
+              text-anchor="middle"
+              font-size="12.5"
+              font-weight="800"
+              fill="#0f172a"
+            >
+              Tenant &amp; DB Routing (4)
+            </text>
+            <text x="132" y="108" text-anchor="middle" font-size="11.5" fill="#475569">
+              tenants (domain_code, MMK/scale)
+            </text>
+            <text x="132" y="126" text-anchor="middle" font-size="11.5" fill="#475569">
+              tenant_databases (db_key alias)
+            </text>
+            <text x="132" y="144" text-anchor="middle" font-size="11.5" fill="#475569">
+              subscription_plans · subscriptions
+            </text>
+
+            <rect
+              x="26"
+              y="174"
+              width="212"
+              height="126"
+              rx="8"
+              fill="#ffffff"
+              stroke="#c4b5fd"
+              stroke-width="1.5"
+            />
+            <text
+              x="132"
+              y="195"
+              text-anchor="middle"
+              font-size="12.5"
+              font-weight="800"
+              fill="#0f172a"
+            >
+              Identity &amp; Sessions (5)
+            </text>
+            <text x="132" y="214" text-anchor="middle" font-size="11.5" fill="#475569">
+              users (argon2id, MFA, token_ver)
+            </text>
+            <text x="132" y="232" text-anchor="middle" font-size="11.5" fill="#475569">
+              user_preferences (shell/locale)
+            </text>
+            <text x="132" y="250" text-anchor="middle" font-size="11.5" fill="#475569">
+              tenant_memberships
+            </text>
+            <text x="132" y="268" text-anchor="middle" font-size="11.5" fill="#475569">
+              auth_refresh_tokens (30d family)
+            </text>
+            <text x="132" y="286" text-anchor="middle" font-size="11.5" fill="#475569">
+              staff_invitations
+            </text>
+
+            <rect
+              x="26"
+              y="314"
+              width="212"
+              height="78"
+              rx="8"
+              fill="#ffffff"
+              stroke="#c4b5fd"
+              stroke-width="1.5"
+            />
+            <text
+              x="132"
+              y="336"
+              text-anchor="middle"
+              font-size="12.5"
+              font-weight="800"
+              fill="#0f172a"
+            >
+              Control Audit (1)
+            </text>
+            <text x="132" y="355" text-anchor="middle" font-size="11.5" fill="#475569">
+              platform_audit_logs
+            </text>
+            <text
+              x="132"
+              y="373"
+              text-anchor="middle"
+              font-size="11.5"
+              font-weight="700"
+              fill="#b45309"
+            >
+              INSERT-Only (No UPDATE/DELETE)
+            </text>
+
+            <!-- Right: Business DB -->
+            <rect
+              x="282"
+              y="12"
+              width="766"
+              height="396"
+              rx="12"
+              fill="#ecfdf5"
+              stroke="#047857"
+              stroke-width="2"
+            />
+            <text
+              x="665"
+              y="35"
+              text-anchor="middle"
+              font-size="13"
+              font-weight="800"
+              fill="#065f46"
+            >
+              PER-SHOP BUSINESS DB (68 Tables · tenant_id + Composite FKs + FORCE RLS)
+            </text>
+            <text x="665" y="52" text-anchor="middle" font-size="11.5" fill="#047857">
+              No Cross-DB SQL FKs · Routed via TenantConnectionManager · Executed as retail_erp_app
+              (NOBYPASSRLS)
+            </text>
+
+            <!-- Cluster Boxes inside Business DB -->
+            <rect
+              x="298"
+              y="68"
+              width="236"
+              height="102"
+              rx="8"
+              fill="#ffffff"
+              stroke="#1d4ed8"
+              stroke-width="1.6"
+            />
+            <text
+              x="416"
+              y="88"
+              text-anchor="middle"
+              font-size="12.5"
+              font-weight="800"
+              fill="#1e3a8a"
+            >
+              Org, RBAC &amp; Core Ops (11)
+            </text>
+            <text x="416" y="106" text-anchor="middle" font-size="11.5" fill="#475569">
+              branches · roles · permissions
+            </text>
+            <text x="416" y="123" text-anchor="middle" font-size="11.5" fill="#475569">
+              role_permissions · role_assignments
+            </text>
+            <text x="416" y="140" text-anchor="middle" font-size="11.5" fill="#475569">
+              settings · number_sequences · print
+            </text>
+            <text x="416" y="157" text-anchor="middle" font-size="11.5" fill="#475569">
+              attachments · idempotency · audit
+            </text>
+
+            <rect
+              x="548"
+              y="68"
+              width="236"
+              height="102"
+              rx="8"
+              fill="#ffffff"
+              stroke="#047857"
+              stroke-width="1.6"
+            />
+            <text
+              x="666"
+              y="88"
+              text-anchor="middle"
+              font-size="12.5"
+              font-weight="800"
+              fill="#065f46"
+            >
+              Catalog, Stock &amp; Counts (11)
+            </text>
+            <text x="666" y="106" text-anchor="middle" font-size="11.5" fill="#475569">
+              categories · brands · units · products
+            </text>
+            <text x="666" y="123" text-anchor="middle" font-size="11.5" fill="#475569">
+              product_unit_conversions (24,6)
+            </text>
+            <text x="666" y="140" text-anchor="middle" font-size="11.5" fill="#475569">
+              inventory (28,10) · movements
+            </text>
+            <text x="666" y="157" text-anchor="middle" font-size="11.5" fill="#475569">
+              stock_adjustments · stock_counts (3)
+            </text>
+
+            <rect
+              x="798"
+              y="68"
+              width="234"
+              height="102"
+              rx="8"
+              fill="#ffffff"
+              stroke="#b45309"
+              stroke-width="1.6"
+            />
+            <text
+              x="915"
+              y="88"
+              text-anchor="middle"
+              font-size="12.5"
+              font-weight="800"
+              fill="#92400e"
+            >
+              Procurement &amp; AP (11)
+            </text>
+            <text x="915" y="106" text-anchor="middle" font-size="11.5" fill="#475569">
+              suppliers · supplier_products (M:N)
+            </text>
+            <text x="915" y="123" text-anchor="middle" font-size="11.5" fill="#475569">
+              purchases · purchase_items
+            </text>
+            <text x="915" y="140" text-anchor="middle" font-size="11.5" fill="#475569">
+              goods_receipts · grn_items (WAC)
+            </text>
+            <text x="915" y="157" text-anchor="middle" font-size="11.5" fill="#475569">
+              supplier_invoices/payments/returns
+            </text>
+
+            <rect
+              x="298"
+              y="186"
+              width="360"
+              height="104"
+              rx="8"
+              fill="#ffffff"
+              stroke="#be123c"
+              stroke-width="1.6"
+            />
+            <text
+              x="478"
+              y="206"
+              text-anchor="middle"
+              font-size="12.5"
+              font-weight="800"
+              fill="#9f1239"
+            >
+              Sales, Invoices, AR Allocations &amp; Returns (12)
+            </text>
+            <text x="478" y="224" text-anchor="middle" font-size="11.5" fill="#475569">
+              sales · sale_items · discount_override_approvals
+            </text>
+            <text x="478" y="241" text-anchor="middle" font-size="11.5" fill="#475569">
+              invoices · invoice_items · invoice_discounts (Frozen)
+            </text>
+            <text x="478" y="258" text-anchor="middle" font-size="11.5" fill="#475569">
+              payments · payment_allocations (3-Col Customer FK) · receipts
+            </text>
+            <text x="478" y="275" text-anchor="middle" font-size="11.5" fill="#475569">
+              sales_returns · sales_return_items · customer_credits
+            </text>
+
+            <rect
+              x="672"
+              y="186"
+              width="360"
+              height="104"
+              rx="8"
+              fill="#ffffff"
+              stroke="#6d28d9"
+              stroke-width="1.6"
+            />
+            <text
+              x="852"
+              y="206"
+              text-anchor="middle"
+              font-size="12.5"
+              font-weight="800"
+              fill="#5b21b6"
+            >
+              POS Terminals, Cash Shifts &amp; Daily Closings (11)
+            </text>
+            <text x="852" y="224" text-anchor="middle" font-size="11.5" fill="#475569">
+              pos_terminals · staff_pos_credentials · cash_drawers
+            </text>
+            <text x="852" y="241" text-anchor="middle" font-size="11.5" fill="#475569">
+              cashier_sessions (1 OPEN/drawer) · cash_movements
+            </text>
+            <text x="852" y="258" text-anchor="middle" font-size="11.5" fill="#475569">
+              cash_counts · cash_count_lines · cash_denominations
+            </text>
+            <text x="852" y="275" text-anchor="middle" font-size="11.5" fill="#475569">
+              manager_approvals · daily_closings · closing_snapshots
+            </text>
+
+            <rect
+              x="298"
+              y="304"
+              width="360"
+              height="88"
+              rx="8"
+              fill="#ffffff"
+              stroke="#0f766e"
+              stroke-width="1.6"
+            />
+            <text
+              x="478"
+              y="325"
+              text-anchor="middle"
+              font-size="12.5"
+              font-weight="800"
+              fill="#115e59"
+            >
+              Customers &amp; Mobile Portal Auth (4)
+            </text>
+            <text x="478" y="344" text-anchor="middle" font-size="11.5" fill="#475569">
+              customers · customer_users (Phone + Argon2id Passcode)
+            </text>
+            <text x="478" y="362" text-anchor="middle" font-size="11.5" fill="#475569">
+              customer_user_preferences · customer_refresh_tokens
+            </text>
+            <text
+              x="478"
+              y="379"
+              text-anchor="middle"
+              font-size="11.5"
+              font-weight="700"
+              fill="#0f766e"
+            >
+              Dual RLS: Restricts CUSTOMER to own customer_id
+            </text>
+
+            <rect
+              x="672"
+              y="304"
+              width="360"
+              height="88"
+              rx="8"
+              fill="#ffffff"
+              stroke="#0284c7"
+              stroke-width="1.6"
+            />
+            <text
+              x="852"
+              y="325"
+              text-anchor="middle"
+              font-size="12.5"
+              font-weight="800"
+              fill="#0369a1"
+            >
+              Loyalty Ledger, Expenses &amp; Batch Imports (8)
+            </text>
+            <text x="852" y="344" text-anchor="middle" font-size="11.5" fill="#475569">
+              loyalty_programs · loyalty_rules · loyalty_accounts
+            </text>
+            <text x="852" y="362" text-anchor="middle" font-size="11.5" fill="#475569">
+              loyalty_transactions (Append-Only) · loyalty_point_lots (FIFO)
+            </text>
+            <text x="852" y="379" text-anchor="middle" font-size="11.5" fill="#475569">
+              expense_categories · expenses · import_batches
+            </text>
+
+            <!-- Routing dashed connector -->
+            <line
+              x1="238"
+              y1="115"
+              x2="298"
+              y2="115"
+              stroke="#6d28d9"
+              stroke-width="2"
+              stroke-dasharray="5 4"
+            />
+          </svg>
         </div>
-      </div>
 
-      <h3 style="margin:18px 0 10px;font-size:16px;">Codebase vs. Documentation Drift Audit (5 Actionable Sync Items)</h3>
-      <div style="overflow-x:auto;margin-bottom:22px;">
-        <table>
-          <thead>
-            <tr>
-              <th>Target Document(s)</th>
-              <th>Current Documented Claim</th>
-              <th>Verified Live Codebase Truth</th>
-              <th>Recommended Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><code>docs/database/DATABASE_DESIGN.md</code>, <code>ERD.md</code></td>
-              <td><code>52</code> business tables (Migration <code>0003</code>)</td>
-              <td><strong><code>68</code> business models</strong> (Migration <code>0013</code>)</td>
-              <td>Document +16 POS, Cash, Daily Closing, Stock Count, AP &amp; Print tables</td>
-            </tr>
-            <tr>
-              <td><code>apps/api/prisma/business/schema.prisma</code> (L384)</td>
-              <td>Comment header states <code>49 tables</code></td>
-              <td>File defines <strong><code>68</code> Prisma models</strong></td>
-              <td>Update inline schema comment to <code>68 tables</code></td>
-            </tr>
-            <tr>
-              <td><code>AGENTS.md</code> §1.6, <code>.agents/rules/database.md</code></td>
-              <td><code>NUMERIC(18, 1)</code> quantities (<code>ADR-0014</code>)</td>
-              <td><strong><code>DECIMAL(22,4) / (24,6) / (28,10)</code></strong> (<code>ADR-0018</code>)</td>
-              <td>Sync governance rules &amp; DB docs to <code>ADR-0018</code> 3-tier precision</td>
-            </tr>
-            <tr>
-              <td><code>docs/architecture/SYSTEM_ARCHITECTURE.md</code> §2.1</td>
-              <td><code>26 Core Modules + Health</code></td>
-              <td><strong><code>27 Core Modules + Health</code></strong> (<code>CashManagementModule</code>)</td>
-              <td>Add <code>cash-management</code> to bounded module table</td>
-            </tr>
-            <tr>
-              <td><code>docs/development/ROADMAP.md</code></td>
-              <td>Lists <code>M6A: Flutter Mobile Staff POS</code></td>
-              <td><strong>Customer-Only Mobile App</strong> per <code>ADR-0013</code></td>
-              <td>Annotate <code>M6A</code> as superseded by <code>ADR-0013</code></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <h3 style="margin:18px 0 10px;font-size:16px;">Scalability Bottlenecks &amp; Engineering Recommendations</h3>
-      <div class="grid-2">
-        <div class="subcard">
-          <h3>R1 · Deterministic Lock Ordering &amp; Late Sequence Allocation</h3>
-          <p>POS checkout locks <code>inventory</code> and <code>number_sequences</code> via <code>SELECT ... FOR UPDATE</code>. Sort cart items by <code>product_id</code> before locking to guarantee zero multi-SKU deadlocks, and allocate <code>number_sequences</code> as the final step before <code>COMMIT</code> to minimize branch sequence contention.</p>
+        <!-- Interactive Search/Filter (Hidden on PDF Print so all 78 tables print cleanly) -->
+        <div class="filter-bar no-print">
+          <input
+            id="q-input"
+            type="text"
+            placeholder="Filter 78 tables by name, column, or rule..."
+            oninput="filterDir()"
+            style="min-width: 260px"
+          />
+          <select id="c-select" onchange="filterDir()">
+            <option value="ALL">All 8 Domain Clusters (78 Tables)</option>
+            <option value="1. Platform">1. Platform Control Plane (10)</option>
+            <option value="2. Org & RBAC">2. Org, RBAC &amp; Core Ops (11)</option>
+            <option value="3. Catalog & Stock">3. Catalog, Stock &amp; Counts (11)</option>
+            <option value="4. Procurement">4. Suppliers &amp; Procurement (11)</option>
+            <option value="5. Portal Auth">5. Customers &amp; Portal Auth (4)</option>
+            <option value="6. Sales & AR">6. Sales, Invoices, AR &amp; Returns (12)</option>
+            <option value="7. POS & Cash">7. POS Shifts, Cash &amp; Closings (11)</option>
+            <option value="8. Loyalty & Ops">8. Loyalty, Expenses &amp; Imports (8)</option>
+          </select>
+          <span id="dir-count" class="mono" style="color: var(--muted)"
+            >Showing 78 of 78 live tables</span
+          >
         </div>
-        <div class="subcard">
-          <h3>R2 · Idempotent Cross-DB Provisioning Sagas</h3>
-          <p>Because <code>platform</code> and <code>business</code> run in separate PostgreSQL databases without distributed 2PC, keep tenant bootstrap and invitation acceptance strictly idempotent using the <code>PROVISIONING → ACTIVE</code> state machine on <code>platform.tenant_databases</code>.</p>
+
+        <div style="overflow-x: auto">
+          <table id="schema-table">
+            <thead>
+              <tr>
+                <th style="width: 16%">Cluster</th>
+                <th style="width: 22%">Schema.Table</th>
+                <th style="width: 18%">Isolation &amp; Immutability</th>
+                <th style="width: 44%">Key Columns, Precision &amp; Architectural Purpose</th>
+              </tr>
+            </thead>
+            <tbody id="schema-tbody"></tbody>
+          </table>
         </div>
-        <div class="subcard">
-          <h3>R3 · LRU Pool Eviction in TenantConnectionManager</h3>
-          <p>Each dedicated shop <code>db_key</code> maintains a serverless <code>pg.Pool</code> (<code>max: 5</code>). Before scaling past 20+ dedicated-DB SaaS shops on Vercel Fluid Compute, add an LRU eviction policy for idle pools with zero active checkouts.</p>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- SECTION 4: TECHNICAL ANALYSIS & RECOMMENDATIONS                     -->
+      <!-- =================================================================== -->
+      <section id="sec-analysis" class="section-card">
+        <div class="section-header">
+          <div>
+            <div class="section-num">Section 04 · Technical Analysis</div>
+            <h2 class="section-title">
+              Architectural Evaluation, Drift Audit &amp; Scalability Roadmap
+            </h2>
+          </div>
+          <span class="badge b-amber">Principal Engineering Review</span>
         </div>
-        <div class="subcard">
-          <h3>R4 · Background Queue Trigger Thresholds</h3>
-          <p>Retain synchronous processing for <code>&lt;= 5,000</code>-row Excel imports during pilot launch; activate BullMQ / Vercel Queues (<code>actorType: 'SYSTEM'</code>) and read-replica routing when onboarding multi-branch chains or scheduled loyalty expiry sweeps.</p>
+
+        <div class="grid-2" style="margin-bottom: 20px">
+          <div class="subcard">
+            <h3>1. Defense-in-Depth Multi-Tenancy &amp; Security</h3>
+            <ul>
+              <li>
+                <strong>4-Layer Isolation</strong>: Physical DB separation (<code>ADR-0012</code>) +
+                <code>AsyncLocalStorage</code> context + PostgreSQL
+                <code>FORCE ROW LEVEL SECURITY</code> under
+                <code>retail_erp_app</code> (<code>NOBYPASSRLS</code>) + 3-column composite FKs
+                <code>(tenant_id, invoice_id, customer_id)</code>.
+              </li>
+              <li>
+                <strong>Triple JWT Audience Wall</strong>: Staff tokens
+                (<code>retail-erp:staff</code>), Customer Mobile tokens
+                (<code>retail-erp:portal</code>), and MFA-gated Super-Admin tokens
+                (<code>retail-erp:platform</code>) fail closed (<code>403</code>) across surfaces.
+              </li>
+              <li>
+                <strong>Tamper-Proof Overrides</strong>: Manager discount and POS approvals bind
+                single-use tokens to <code>cart_payload_hash</code> / <code>binding_hash</code>,
+                invalidating replay or post-approval cart edits.
+              </li>
+            </ul>
+          </div>
+          <div class="subcard">
+            <h3>2. Financial &amp; Retail Hardware Precision</h3>
+            <ul>
+              <li>
+                <strong>Exact Algebraic Closure (<code>ADR-0018</code>)</strong>: Widening entered
+                quantities to <code>DECIMAL(22,4)</code>, unit factors to
+                <code>DECIMAL(24,6)</code>, and base stock to <code>DECIMAL(28,10)</code> eliminates
+                the ~1.58% Yard-to-Meter (<code>0.914400</code>) drift of legacy
+                <code>1dp</code> schemas.
+              </li>
+              <li>
+                <strong>Decoupled Currency Scale</strong>: Money uses
+                <code>DECIMAL(18,2)</code> rounded at <code>tenants.currency_scale</code> (<code
+                  >0</code
+                >
+                whole-kyat step size for <code>MMK</code>), while internal WAC retains
+                <code>DECIMAL(18,4)</code>.
+              </li>
+              <li>
+                <strong>Immutable Ledgers</strong>: <code>REVOKE UPDATE, DELETE</code> on
+                movement/loyalty/audit tables plus <code>BEFORE UPDATE OR DELETE</code> triggers on
+                finalized commercial documents.
+              </li>
+            </ul>
+          </div>
         </div>
-      </div>
-    </section>
-  </main>
 
-  <script>
-    const ALL_TABLES = [
-      ['1. Platform', 'platform.tenants', 'Control Plane', 'id, domain_code (UK), slug (UK), status, workspace_mode, default_currency, currency_scale'],
-      ['1. Platform', 'platform.tenant_databases', 'Control Plane', 'id, tenant_id (UK FK), db_key, database_name, status — maps to BUSINESS_DB_URL_<KEY>'],
-      ['1. Platform', 'platform.users', 'Control Plane', 'id, email (UK), password_hash, platform_role, mfa_secret_enc, token_version, last_totp_counter'],
-      ['1. Platform', 'platform.user_preferences', 'Control Plane', 'user_id (PK), navigation_layout (DRAWER/TOP_MENU/TILES), theme_mode, locale (EN/MY)'],
-      ['1. Platform', 'platform.tenant_memberships', 'Control Plane', 'id, tenant_id, user_id, is_owner, status (INVITED/ACTIVE/SUSPENDED)'],
-      ['1. Platform', 'platform.subscription_plans', 'Control Plane', 'id, code (UK), monthly_price (18,2), max_branches, max_users'],
-      ['1. Platform', 'platform.subscriptions', 'Control Plane', 'id, tenant_id, plan_id, status (TRIAL/ACTIVE/PAST_DUE/SUSPENDED/CANCELLED)'],
-      ['1. Platform', 'platform.platform_audit_logs', 'INSERT-Only', 'id, actor_user_id, target_tenant_id, action, metadata (JSONB), request_id'],
-      ['1. Platform', 'platform.auth_refresh_tokens', 'Control Plane', 'id, user_id, tenant_id, actor_audience, session_kind, pos_terminal_id, family_expires_at'],
-      ['1. Platform', 'platform.staff_invitations', 'Control Plane', 'id, tenant_id, email, role_assignments_json, token_hash (UK), expires_at'],
+        <h3 style="margin: 18px 0 10px; font-size: 16px">
+          Codebase vs. Documentation Drift Audit (5 Actionable Sync Items)
+        </h3>
+        <div style="overflow-x: auto; margin-bottom: 22px">
+          <table>
+            <thead>
+              <tr>
+                <th>Target Document(s)</th>
+                <th>Current Documented Claim</th>
+                <th>Verified Live Codebase Truth</th>
+                <th>Recommended Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>docs/database/DATABASE_DESIGN.md</code>, <code>ERD.md</code></td>
+                <td><code>52</code> business tables (Migration <code>0003</code>)</td>
+                <td>
+                  <strong><code>68</code> business models</strong> (Migration <code>0013</code>)
+                </td>
+                <td>Document +16 POS, Cash, Daily Closing, Stock Count, AP &amp; Print tables</td>
+              </tr>
+              <tr>
+                <td><code>apps/api/prisma/business/schema.prisma</code> (L384)</td>
+                <td>Comment header states <code>49 tables</code></td>
+                <td>
+                  File defines <strong><code>68</code> Prisma models</strong>
+                </td>
+                <td>Update inline schema comment to <code>68 tables</code></td>
+              </tr>
+              <tr>
+                <td><code>AGENTS.md</code> §1.6, <code>.agents/rules/database.md</code></td>
+                <td><code>NUMERIC(18, 1)</code> quantities (<code>ADR-0014</code>)</td>
+                <td>
+                  <strong><code>DECIMAL(22,4) / (24,6) / (28,10)</code></strong>
+                  (<code>ADR-0018</code>)
+                </td>
+                <td>
+                  Sync governance rules &amp; DB docs to <code>ADR-0018</code> 3-tier precision
+                </td>
+              </tr>
+              <tr>
+                <td><code>docs/architecture/SYSTEM_ARCHITECTURE.md</code> §2.1</td>
+                <td><code>26 Core Modules + Health</code></td>
+                <td>
+                  <strong><code>27 Core Modules + Health</code></strong>
+                  (<code>CashManagementModule</code>)
+                </td>
+                <td>Add <code>cash-management</code> to bounded module table</td>
+              </tr>
+              <tr>
+                <td><code>docs/development/ROADMAP.md</code></td>
+                <td>Lists <code>M6A: Flutter Mobile Staff POS</code></td>
+                <td><strong>Customer-Only Mobile App</strong> per <code>ADR-0013</code></td>
+                <td>Annotate <code>M6A</code> as superseded by <code>ADR-0013</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
-      ['2. Org & RBAC', 'business.branches', 'FORCE RLS (Staff)', 'id, tenant_id, code, name, name_secondary, is_default, is_active'],
-      ['2. Org & RBAC', 'business.roles', 'FORCE RLS (Staff)', 'id, tenant_id, name, max_discount_percent DECIMAL(5,2), is_system'],
-      ['2. Org & RBAC', 'business.permissions', 'FORCE RLS (Staff)', 'id, tenant_id, code, module, description'],
-      ['2. Org & RBAC', 'business.role_permissions', 'FORCE RLS (Staff)', 'id, tenant_id, role_id, permission_id (composite FKs)'],
-      ['2. Org & RBAC', 'business.membership_role_assignments', 'FORCE RLS (Staff)', 'id, tenant_id, membership_id, role_id, branch_id (nullable scope)'],
-      ['2. Org & RBAC', 'business.settings', 'FORCE RLS (Staff)', 'id, tenant_id, key, value (JSONB), updated_by_id'],
-      ['2. Org & RBAC', 'business.number_sequences', 'FORCE RLS (Staff)', 'id, tenant_id, branch_id, entity_type (15 types), prefix, next_value, reset_period'],
-      ['2. Org & RBAC', 'business.file_attachments', 'FORCE RLS (Staff)', 'id, tenant_id, bucket, object_key (tenants/<id>/*), purpose, status'],
-      ['2. Org & RBAC', 'business.idempotency_records', 'FORCE RLS (Staff)', 'id, tenant_id, endpoint, idempotency_key, request_hash, response_body'],
-      ['2. Org & RBAC', 'business.audit_logs', 'RLS + Append-Only', 'id, tenant_id, actor_id, actor_type, action, entity_type, old_values, new_values'],
-      ['2. Org & RBAC', 'business.document_print_logs', 'RLS + Append-Only', 'id, tenant_id, branch_id, document_type, document_id, print_number, is_reprint'],
+        <h3 style="margin: 18px 0 10px; font-size: 16px">
+          Scalability Bottlenecks &amp; Engineering Recommendations
+        </h3>
+        <div class="grid-2">
+          <div class="subcard">
+            <h3>R1 · Deterministic Lock Ordering &amp; Late Sequence Allocation</h3>
+            <p>
+              POS checkout locks <code>inventory</code> and <code>number_sequences</code> via
+              <code>SELECT ... FOR UPDATE</code>. Sort cart items by <code>product_id</code> before
+              locking to guarantee zero multi-SKU deadlocks, and allocate
+              <code>number_sequences</code> as the final step before <code>COMMIT</code> to minimize
+              branch sequence contention.
+            </p>
+          </div>
+          <div class="subcard">
+            <h3>R2 · Idempotent Cross-DB Provisioning Sagas</h3>
+            <p>
+              Because <code>platform</code> and <code>business</code> run in separate PostgreSQL
+              databases without distributed 2PC, keep tenant bootstrap and invitation acceptance
+              strictly idempotent using the <code>PROVISIONING → ACTIVE</code> state machine on
+              <code>platform.tenant_databases</code>.
+            </p>
+          </div>
+          <div class="subcard">
+            <h3>R3 · LRU Pool Eviction in TenantConnectionManager</h3>
+            <p>
+              Each dedicated shop <code>db_key</code> maintains a serverless
+              <code>pg.Pool</code> (<code>max: 5</code>). Before scaling past 20+ dedicated-DB SaaS
+              shops on Vercel Fluid Compute, add an LRU eviction policy for idle pools with zero
+              active checkouts.
+            </p>
+          </div>
+          <div class="subcard">
+            <h3>R4 · Background Queue Trigger Thresholds</h3>
+            <p>
+              Retain synchronous processing for <code>&lt;= 5,000</code>-row Excel imports during
+              pilot launch; activate BullMQ / Vercel Queues (<code>actorType: 'SYSTEM'</code>) and
+              read-replica routing when onboarding multi-branch chains or scheduled loyalty expiry
+              sweeps.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
 
-      ['3. Catalog & Stock', 'business.categories', 'FORCE RLS (Staff)', 'id, tenant_id, parent_id (self-FK), name, name_secondary'],
-      ['3. Catalog & Stock', 'business.brands', 'FORCE RLS (Staff)', 'id, tenant_id, name, name_secondary, is_active'],
-      ['3. Catalog & Stock', 'business.units', 'FORCE RLS (Staff)', 'id, tenant_id, code, name, name_secondary, allows_decimal'],
-      ['3. Catalog & Stock', 'business.products', 'FORCE RLS (Staff)', 'id, tenant_id, sku, barcode, default_selling_price (18,2), average_cost (18,4), reorder_level (28,10)'],
-      ['3. Catalog & Stock', 'business.product_unit_conversions', 'FORCE RLS (Staff)', 'id, tenant_id, product_id, unit_id, factor_to_base DECIMAL(24,6), default_unit_price (18,2)'],
-      ['3. Catalog & Stock', 'business.inventory', 'FORCE RLS (Staff)', 'id, tenant_id, branch_id, product_id, quantity_on_hand (28,10), reserved_quantity (28,10)'],
-      ['3. Catalog & Stock', 'business.inventory_movements', 'RLS + Append-Only', 'id, tenant_id, branch_id, product_id, movement_type, quantity_delta (28,10), unit_cost (18,4)'],
-      ['3. Catalog & Stock', 'business.stock_adjustments', 'RLS + Trigger-Immutable', 'id, tenant_id, branch_id, product_id, status, entered_quantity (22,4), quantity_delta (28,10)'],
-      ['3. Catalog & Stock', 'business.stock_counts', 'FORCE RLS (Staff)', 'id, tenant_id, branch_id, count_number, count_type (FULL/CYCLE/CATEGORY/SPOT), status, is_blind'],
-      ['3. Catalog & Stock', 'business.stock_count_lines', 'FORCE RLS (Staff)', 'id, tenant_id, stock_count_id, product_id, system_quantity_snapshot (28,10), variance_base_quantity (28,10)'],
-      ['3. Catalog & Stock', 'business.stock_count_entries', 'RLS + Append-Only', 'id, tenant_id, stock_count_id, stock_count_line_id, attempt_number, counted_base_quantity (28,10)'],
+    <script>
+      const ALL_TABLES = [
+        [
+          "1. Platform",
+          "platform.tenants",
+          "Control Plane",
+          "id, domain_code (UK), slug (UK), status, workspace_mode, default_currency, currency_scale",
+        ],
+        [
+          "1. Platform",
+          "platform.tenant_databases",
+          "Control Plane",
+          "id, tenant_id (UK FK), db_key, database_name, status — maps to BUSINESS_DB_URL_<KEY>",
+        ],
+        [
+          "1. Platform",
+          "platform.users",
+          "Control Plane",
+          "id, email (UK), password_hash, platform_role, mfa_secret_enc, token_version, last_totp_counter",
+        ],
+        [
+          "1. Platform",
+          "platform.user_preferences",
+          "Control Plane",
+          "user_id (PK), navigation_layout (DRAWER/TOP_MENU/TILES), theme_mode, locale (EN/MY)",
+        ],
+        [
+          "1. Platform",
+          "platform.tenant_memberships",
+          "Control Plane",
+          "id, tenant_id, user_id, is_owner, status (INVITED/ACTIVE/SUSPENDED)",
+        ],
+        [
+          "1. Platform",
+          "platform.subscription_plans",
+          "Control Plane",
+          "id, code (UK), monthly_price (18,2), max_branches, max_users",
+        ],
+        [
+          "1. Platform",
+          "platform.subscriptions",
+          "Control Plane",
+          "id, tenant_id, plan_id, status (TRIAL/ACTIVE/PAST_DUE/SUSPENDED/CANCELLED)",
+        ],
+        [
+          "1. Platform",
+          "platform.platform_audit_logs",
+          "INSERT-Only",
+          "id, actor_user_id, target_tenant_id, action, metadata (JSONB), request_id",
+        ],
+        [
+          "1. Platform",
+          "platform.auth_refresh_tokens",
+          "Control Plane",
+          "id, user_id, tenant_id, actor_audience, session_kind, pos_terminal_id, family_expires_at",
+        ],
+        [
+          "1. Platform",
+          "platform.staff_invitations",
+          "Control Plane",
+          "id, tenant_id, email, role_assignments_json, token_hash (UK), expires_at",
+        ],
 
-      ['4. Procurement', 'business.suppliers', 'FORCE RLS (Staff)', 'id, tenant_id, code, name, name_secondary, payment_terms_days'],
-      ['4. Procurement', 'business.supplier_products', 'FORCE RLS (Staff)', 'id, tenant_id, supplier_id, product_id, last_purchase_price (18,4), is_preferred'],
-      ['4. Procurement', 'business.purchases', 'FORCE RLS (Staff)', 'id, tenant_id, branch_id, supplier_id, purchase_number, status, total_amount (18,2), outstanding_amount'],
-      ['4. Procurement', 'business.purchase_items', 'FORCE RLS (Staff)', 'id, tenant_id, purchase_id, product_id, ordered_quantity (22,4), received_quantity (22,4), conversion_factor (24,6)'],
-      ['4. Procurement', 'business.goods_receipts', 'RLS + Trigger-Immutable', 'id, tenant_id, branch_id, purchase_id, supplier_id, receipt_number, received_at'],
-      ['4. Procurement', 'business.goods_receipt_items', 'RLS + Trigger-Immutable', 'id, tenant_id, goods_receipt_id, purchase_item_id, received_quantity (22,4), base_quantity (28,10), base_unit_cost (18,4)'],
-      ['4. Procurement', 'business.supplier_invoices', 'RLS + Trigger-Locked', 'id, tenant_id, purchase_id, goods_receipt_id, invoice_number, status, credit_term_days, outstanding_amount'],
-      ['4. Procurement', 'business.supplier_payments', 'FORCE RLS (Staff)', 'id, tenant_id, branch_id, supplier_id, payment_number, payment_method, cashier_session_id, total_amount'],
-      ['4. Procurement', 'business.purchase_payments', 'FORCE RLS (Staff)', 'id, tenant_id, purchase_id, supplier_invoice_id, supplier_payment_id, cashier_session_id, amount (18,2)'],
-      ['4. Procurement', 'business.purchase_returns', 'RLS + Trigger-Immutable', 'id, tenant_id, branch_id, purchase_id, supplier_invoice_id, return_number, total_return_amount (18,2)'],
-      ['4. Procurement', 'business.purchase_return_items', 'RLS + Trigger-Immutable', 'id, tenant_id, purchase_return_id, purchase_item_id, quantity (22,4), base_quantity (28,10), base_unit_cost (18,4)'],
+        [
+          "2. Org & RBAC",
+          "business.branches",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, code, name, name_secondary, is_default, is_active",
+        ],
+        [
+          "2. Org & RBAC",
+          "business.roles",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, name, max_discount_percent DECIMAL(5,2), is_system",
+        ],
+        [
+          "2. Org & RBAC",
+          "business.permissions",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, code, module, description",
+        ],
+        [
+          "2. Org & RBAC",
+          "business.role_permissions",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, role_id, permission_id (composite FKs)",
+        ],
+        [
+          "2. Org & RBAC",
+          "business.membership_role_assignments",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, membership_id, role_id, branch_id (nullable scope)",
+        ],
+        [
+          "2. Org & RBAC",
+          "business.settings",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, key, value (JSONB), updated_by_id",
+        ],
+        [
+          "2. Org & RBAC",
+          "business.number_sequences",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, branch_id, entity_type (15 types), prefix, next_value, reset_period",
+        ],
+        [
+          "2. Org & RBAC",
+          "business.file_attachments",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, bucket, object_key (tenants/<id>/*), purpose, status",
+        ],
+        [
+          "2. Org & RBAC",
+          "business.idempotency_records",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, endpoint, idempotency_key, request_hash, response_body",
+        ],
+        [
+          "2. Org & RBAC",
+          "business.audit_logs",
+          "RLS + Append-Only",
+          "id, tenant_id, actor_id, actor_type, action, entity_type, old_values, new_values",
+        ],
+        [
+          "2. Org & RBAC",
+          "business.document_print_logs",
+          "RLS + Append-Only",
+          "id, tenant_id, branch_id, document_type, document_id, print_number, is_reprint",
+        ],
 
-      ['5. Portal Auth', 'business.customers', 'Dual Portal Read RLS', 'id, tenant_id, code, name, phone, credit_limit (18,2), credit_days, is_walk_in'],
-      ['5. Portal Auth', 'business.customer_users', 'Portal Auth RLS', 'id, tenant_id, customer_id, phone (UK), passcode_hash, failed_login_attempts, locked_until'],
-      ['5. Portal Auth', 'business.customer_user_preferences', 'Dual Portal R/W RLS', 'id, tenant_id, customer_id, customer_user_id, theme_mode, locale (3-col composite FK)'],
-      ['5. Portal Auth', 'business.customer_refresh_tokens', 'Portal Auth RLS', 'id, tenant_id, customer_user_id, token_family_id, token_hash (UK), family_expires_at'],
+        [
+          "3. Catalog & Stock",
+          "business.categories",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, parent_id (self-FK), name, name_secondary",
+        ],
+        [
+          "3. Catalog & Stock",
+          "business.brands",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, name, name_secondary, is_active",
+        ],
+        [
+          "3. Catalog & Stock",
+          "business.units",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, code, name, name_secondary, allows_decimal",
+        ],
+        [
+          "3. Catalog & Stock",
+          "business.products",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, sku, barcode, default_selling_price (18,2), average_cost (18,4), reorder_level (28,10)",
+        ],
+        [
+          "3. Catalog & Stock",
+          "business.product_unit_conversions",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, product_id, unit_id, factor_to_base DECIMAL(24,6), default_unit_price (18,2)",
+        ],
+        [
+          "3. Catalog & Stock",
+          "business.inventory",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, branch_id, product_id, quantity_on_hand (28,10), reserved_quantity (28,10)",
+        ],
+        [
+          "3. Catalog & Stock",
+          "business.inventory_movements",
+          "RLS + Append-Only",
+          "id, tenant_id, branch_id, product_id, movement_type, quantity_delta (28,10), unit_cost (18,4)",
+        ],
+        [
+          "3. Catalog & Stock",
+          "business.stock_adjustments",
+          "RLS + Trigger-Immutable",
+          "id, tenant_id, branch_id, product_id, status, entered_quantity (22,4), quantity_delta (28,10)",
+        ],
+        [
+          "3. Catalog & Stock",
+          "business.stock_counts",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, branch_id, count_number, count_type (FULL/CYCLE/CATEGORY/SPOT), status, is_blind",
+        ],
+        [
+          "3. Catalog & Stock",
+          "business.stock_count_lines",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, stock_count_id, product_id, system_quantity_snapshot (28,10), variance_base_quantity (28,10)",
+        ],
+        [
+          "3. Catalog & Stock",
+          "business.stock_count_entries",
+          "RLS + Append-Only",
+          "id, tenant_id, stock_count_id, stock_count_line_id, attempt_number, counted_base_quantity (28,10)",
+        ],
 
-      ['6. Sales & AR', 'business.sales', 'FORCE RLS (Staff)', 'id, tenant_id, branch_id, customer_id, cashier_session_id, sale_number, channel, status'],
-      ['6. Sales & AR', 'business.sale_items', 'FORCE RLS (Staff)', 'id, tenant_id, sale_id, product_id, unit_id, quantity (22,4), catalog_unit_price, actual_unit_price'],
-      ['6. Sales & AR', 'business.invoices', 'Dual Portal Read + Frozen', 'id, tenant_id, customer_id, sale_id, invoice_number, source_type, status, grand_total, outstanding_amount'],
-      ['6. Sales & AR', 'business.invoice_items', 'Dual Portal Read + Frozen', 'id, tenant_id, invoice_id, product_id, quantity (22,4), base_quantity (28,10), catalog/actual_unit_price'],
-      ['6. Sales & AR', 'business.invoice_discounts', 'Dual Portal Read + Frozen', 'id, tenant_id, invoice_id, discount_type, discount_value (18,2), computed_amount (18,2)'],
-      ['6. Sales & AR', 'business.discount_override_approvals', 'FORCE RLS (Staff)', 'id, tenant_id, branch_id, sale_id, token_hash (UK), cart_payload_hash, effective_discount_percent'],
-      ['6. Sales & AR', 'business.payments', 'Dual Portal Read RLS', 'id, tenant_id, branch_id, customer_id, cashier_session_id, payment_method, amount, unallocated_amount'],
-      ['6. Sales & AR', 'business.payment_allocations', 'Dual Portal Read RLS', 'id, tenant_id, payment_id, invoice_id, customer_id, allocated_amount (3-col same-customer FKs)'],
-      ['6. Sales & AR', 'business.receipts', 'Dual Portal Read + Frozen', 'id, tenant_id, payment_id, customer_id, receipt_number, issued_at, amount (18,2)'],
-      ['6. Sales & AR', 'business.sales_returns', 'RLS + Trigger-Immutable', 'id, tenant_id, branch_id, invoice_id, customer_id, return_number, settlement_type, total_refund_amount'],
-      ['6. Sales & AR', 'business.sales_return_items', 'RLS + Trigger-Immutable', 'id, tenant_id, sales_return_id, invoice_item_id, quantity (22,4), base_quantity (28,10), line_total'],
-      ['6. Sales & AR', 'business.customer_credits', 'FORCE RLS (Staff)', 'id, tenant_id, customer_id, source_type (SALES_RETURN/OVERPAYMENT), original_amount, remaining_amount'],
+        [
+          "4. Procurement",
+          "business.suppliers",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, code, name, name_secondary, payment_terms_days",
+        ],
+        [
+          "4. Procurement",
+          "business.supplier_products",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, supplier_id, product_id, last_purchase_price (18,4), is_preferred",
+        ],
+        [
+          "4. Procurement",
+          "business.purchases",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, branch_id, supplier_id, purchase_number, status, total_amount (18,2), outstanding_amount",
+        ],
+        [
+          "4. Procurement",
+          "business.purchase_items",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, purchase_id, product_id, ordered_quantity (22,4), received_quantity (22,4), conversion_factor (24,6)",
+        ],
+        [
+          "4. Procurement",
+          "business.goods_receipts",
+          "RLS + Trigger-Immutable",
+          "id, tenant_id, branch_id, purchase_id, supplier_id, receipt_number, received_at",
+        ],
+        [
+          "4. Procurement",
+          "business.goods_receipt_items",
+          "RLS + Trigger-Immutable",
+          "id, tenant_id, goods_receipt_id, purchase_item_id, received_quantity (22,4), base_quantity (28,10), base_unit_cost (18,4)",
+        ],
+        [
+          "4. Procurement",
+          "business.supplier_invoices",
+          "RLS + Trigger-Locked",
+          "id, tenant_id, purchase_id, goods_receipt_id, invoice_number, status, credit_term_days, outstanding_amount",
+        ],
+        [
+          "4. Procurement",
+          "business.supplier_payments",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, branch_id, supplier_id, payment_number, payment_method, cashier_session_id, total_amount",
+        ],
+        [
+          "4. Procurement",
+          "business.purchase_payments",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, purchase_id, supplier_invoice_id, supplier_payment_id, cashier_session_id, amount (18,2)",
+        ],
+        [
+          "4. Procurement",
+          "business.purchase_returns",
+          "RLS + Trigger-Immutable",
+          "id, tenant_id, branch_id, purchase_id, supplier_invoice_id, return_number, total_return_amount (18,2)",
+        ],
+        [
+          "4. Procurement",
+          "business.purchase_return_items",
+          "RLS + Trigger-Immutable",
+          "id, tenant_id, purchase_return_id, purchase_item_id, quantity (22,4), base_quantity (28,10), base_unit_cost (18,4)",
+        ],
 
-      ['7. POS & Cash', 'business.cash_denominations', 'FORCE RLS (Staff)', 'id, tenant_id, currency_code, value (18,2), sort_order'],
-      ['7. POS & Cash', 'business.cash_drawers', 'FORCE RLS (Staff)', 'id, tenant_id, branch_id, code, name, default_opening_float (18,2)'],
-      ['7. POS & Cash', 'business.pos_terminals', 'FORCE RLS (Staff)', 'id, tenant_id, branch_id, cash_drawer_id, name, device_token_hash (UK), is_active'],
-      ['7. POS & Cash', 'business.staff_pos_credentials', 'FORCE RLS (Staff)', 'id, tenant_id, membership_id, user_id, pin_hash, failed_attempts, locked_until'],
-      ['7. POS & Cash', 'business.cashier_sessions', 'RLS + Trigger-Hardened', 'id, tenant_id, branch_id, cash_drawer_id, session_number, status, opening_float, cash_variance'],
-      ['7. POS & Cash', 'business.cash_counts', 'RLS + Trigger-Immutable', 'id, tenant_id, cashier_session_id, count_type (OPENING/CLOSING/CORRECTION), total_amount (18,2)'],
-      ['7. POS & Cash', 'business.cash_count_lines', 'RLS + Trigger-Immutable', 'id, tenant_id, cash_count_id, denomination_value (18,2), quantity, line_total'],
-      ['7. POS & Cash', 'business.cash_movements', 'RLS + Append-Only', 'id, tenant_id, branch_id, cashier_session_id, movement_type (8 types), direction (IN/OUT), amount'],
-      ['7. POS & Cash', 'business.manager_approvals', 'FORCE RLS (Staff)', 'id, tenant_id, branch_id, action, binding_hash, token_hash (UK), expires_at, consumed_at'],
-      ['7. POS & Cash', 'business.daily_closings', 'RLS + Versioned Lock', 'id, tenant_id, branch_id, closing_number, business_date, status, total_sales, cash_variance'],
-      ['7. POS & Cash', 'business.daily_closing_snapshots', 'RLS + Append-Only', 'id, tenant_id, daily_closing_id, snapshot_version, action, snapshot_data (JSONB)'],
+        [
+          "5. Portal Auth",
+          "business.customers",
+          "Dual Portal Read RLS",
+          "id, tenant_id, code, name, phone, credit_limit (18,2), credit_days, is_walk_in",
+        ],
+        [
+          "5. Portal Auth",
+          "business.customer_users",
+          "Portal Auth RLS",
+          "id, tenant_id, customer_id, phone (UK), passcode_hash, failed_login_attempts, locked_until",
+        ],
+        [
+          "5. Portal Auth",
+          "business.customer_user_preferences",
+          "Dual Portal R/W RLS",
+          "id, tenant_id, customer_id, customer_user_id, theme_mode, locale (3-col composite FK)",
+        ],
+        [
+          "5. Portal Auth",
+          "business.customer_refresh_tokens",
+          "Portal Auth RLS",
+          "id, tenant_id, customer_user_id, token_family_id, token_hash (UK), family_expires_at",
+        ],
 
-      ['8. Loyalty & Ops', 'business.loyalty_programs', 'FORCE RLS (Staff)', 'id, tenant_id, name, points_currency_ratio (18,4), expiry_days, allow_negative_clawback'],
-      ['8. Loyalty & Ops', 'business.loyalty_rules', 'FORCE RLS (Staff)', 'id, tenant_id, program_id, rule_type, min_eligible_amount (18,2), points_per_unit (18,4)'],
-      ['8. Loyalty & Ops', 'business.loyalty_accounts', 'Dual Portal Read RLS', 'id, tenant_id, customer_id, program_id, current_balance (18,4), lifetime_earned (18,4)'],
-      ['8. Loyalty & Ops', 'business.loyalty_transactions', 'Dual Portal Read + Append', 'id, tenant_id, account_id, customer_id, tx_type, points_delta (18,4), balance_after (18,4)'],
-      ['8. Loyalty & Ops', 'business.loyalty_point_lots', 'FORCE RLS (Staff)', 'id, tenant_id, account_id, earn_transaction_id, earned_points (18,4), remaining_points, expires_at'],
-      ['8. Loyalty & Ops', 'business.import_batches', 'FORCE RLS (Staff)', 'id, tenant_id, import_type, attachment_id, status (PREVIEWED/COMMITTED/FAILED), total_rows'],
-      ['8. Loyalty & Ops', 'business.expense_categories', 'FORCE RLS (Staff)', 'id, tenant_id, name, name_secondary, is_active'],
-      ['8. Loyalty & Ops', 'business.expenses', 'RLS + Trigger-Frozen', 'id, tenant_id, branch_id, category_id, cashier_session_id, expense_number, status, amount (18,2)']
-    ];
+        [
+          "6. Sales & AR",
+          "business.sales",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, branch_id, customer_id, cashier_session_id, sale_number, channel, status",
+        ],
+        [
+          "6. Sales & AR",
+          "business.sale_items",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, sale_id, product_id, unit_id, quantity (22,4), catalog_unit_price, actual_unit_price",
+        ],
+        [
+          "6. Sales & AR",
+          "business.invoices",
+          "Dual Portal Read + Frozen",
+          "id, tenant_id, customer_id, sale_id, invoice_number, source_type, status, grand_total, outstanding_amount",
+        ],
+        [
+          "6. Sales & AR",
+          "business.invoice_items",
+          "Dual Portal Read + Frozen",
+          "id, tenant_id, invoice_id, product_id, quantity (22,4), base_quantity (28,10), catalog/actual_unit_price",
+        ],
+        [
+          "6. Sales & AR",
+          "business.invoice_discounts",
+          "Dual Portal Read + Frozen",
+          "id, tenant_id, invoice_id, discount_type, discount_value (18,2), computed_amount (18,2)",
+        ],
+        [
+          "6. Sales & AR",
+          "business.discount_override_approvals",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, branch_id, sale_id, token_hash (UK), cart_payload_hash, effective_discount_percent",
+        ],
+        [
+          "6. Sales & AR",
+          "business.payments",
+          "Dual Portal Read RLS",
+          "id, tenant_id, branch_id, customer_id, cashier_session_id, payment_method, amount, unallocated_amount",
+        ],
+        [
+          "6. Sales & AR",
+          "business.payment_allocations",
+          "Dual Portal Read RLS",
+          "id, tenant_id, payment_id, invoice_id, customer_id, allocated_amount (3-col same-customer FKs)",
+        ],
+        [
+          "6. Sales & AR",
+          "business.receipts",
+          "Dual Portal Read + Frozen",
+          "id, tenant_id, payment_id, customer_id, receipt_number, issued_at, amount (18,2)",
+        ],
+        [
+          "6. Sales & AR",
+          "business.sales_returns",
+          "RLS + Trigger-Immutable",
+          "id, tenant_id, branch_id, invoice_id, customer_id, return_number, settlement_type, total_refund_amount",
+        ],
+        [
+          "6. Sales & AR",
+          "business.sales_return_items",
+          "RLS + Trigger-Immutable",
+          "id, tenant_id, sales_return_id, invoice_item_id, quantity (22,4), base_quantity (28,10), line_total",
+        ],
+        [
+          "6. Sales & AR",
+          "business.customer_credits",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, customer_id, source_type (SALES_RETURN/OVERPAYMENT), original_amount, remaining_amount",
+        ],
 
-    function escHtml(s) {
-      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    }
+        [
+          "7. POS & Cash",
+          "business.cash_denominations",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, currency_code, value (18,2), sort_order",
+        ],
+        [
+          "7. POS & Cash",
+          "business.cash_drawers",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, branch_id, code, name, default_opening_float (18,2)",
+        ],
+        [
+          "7. POS & Cash",
+          "business.pos_terminals",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, branch_id, cash_drawer_id, name, device_token_hash (UK), is_active",
+        ],
+        [
+          "7. POS & Cash",
+          "business.staff_pos_credentials",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, membership_id, user_id, pin_hash, failed_attempts, locked_until",
+        ],
+        [
+          "7. POS & Cash",
+          "business.cashier_sessions",
+          "RLS + Trigger-Hardened",
+          "id, tenant_id, branch_id, cash_drawer_id, session_number, status, opening_float, cash_variance",
+        ],
+        [
+          "7. POS & Cash",
+          "business.cash_counts",
+          "RLS + Trigger-Immutable",
+          "id, tenant_id, cashier_session_id, count_type (OPENING/CLOSING/CORRECTION), total_amount (18,2)",
+        ],
+        [
+          "7. POS & Cash",
+          "business.cash_count_lines",
+          "RLS + Trigger-Immutable",
+          "id, tenant_id, cash_count_id, denomination_value (18,2), quantity, line_total",
+        ],
+        [
+          "7. POS & Cash",
+          "business.cash_movements",
+          "RLS + Append-Only",
+          "id, tenant_id, branch_id, cashier_session_id, movement_type (8 types), direction (IN/OUT), amount",
+        ],
+        [
+          "7. POS & Cash",
+          "business.manager_approvals",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, branch_id, action, binding_hash, token_hash (UK), expires_at, consumed_at",
+        ],
+        [
+          "7. POS & Cash",
+          "business.daily_closings",
+          "RLS + Versioned Lock",
+          "id, tenant_id, branch_id, closing_number, business_date, status, total_sales, cash_variance",
+        ],
+        [
+          "7. POS & Cash",
+          "business.daily_closing_snapshots",
+          "RLS + Append-Only",
+          "id, tenant_id, daily_closing_id, snapshot_version, action, snapshot_data (JSONB)",
+        ],
 
-    function filterDir() {
-      const q = document.getElementById('q-input').value.trim().toLowerCase();
-      const c = document.getElementById('c-select').value;
-      const rows = ALL_TABLES.filter(r => {
-        if (c !== 'ALL' && r[0] !== c) return false;
-        if (q && !(r[1].toLowerCase().includes(q) || r[2].toLowerCase().includes(q) || r[3].toLowerCase().includes(q))) return false;
-        return true;
-      });
-      document.getElementById('dir-count').textContent = `Showing ${rows.length} of ${ALL_TABLES.length} live tables`;
-      document.getElementById('schema-tbody').innerHTML = rows.map(r => `
+        [
+          "8. Loyalty & Ops",
+          "business.loyalty_programs",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, name, points_currency_ratio (18,4), expiry_days, allow_negative_clawback",
+        ],
+        [
+          "8. Loyalty & Ops",
+          "business.loyalty_rules",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, program_id, rule_type, min_eligible_amount (18,2), points_per_unit (18,4)",
+        ],
+        [
+          "8. Loyalty & Ops",
+          "business.loyalty_accounts",
+          "Dual Portal Read RLS",
+          "id, tenant_id, customer_id, program_id, current_balance (18,4), lifetime_earned (18,4)",
+        ],
+        [
+          "8. Loyalty & Ops",
+          "business.loyalty_transactions",
+          "Dual Portal Read + Append",
+          "id, tenant_id, account_id, customer_id, tx_type, points_delta (18,4), balance_after (18,4)",
+        ],
+        [
+          "8. Loyalty & Ops",
+          "business.loyalty_point_lots",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, account_id, earn_transaction_id, earned_points (18,4), remaining_points, expires_at",
+        ],
+        [
+          "8. Loyalty & Ops",
+          "business.import_batches",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, import_type, attachment_id, status (PREVIEWED/COMMITTED/FAILED), total_rows",
+        ],
+        [
+          "8. Loyalty & Ops",
+          "business.expense_categories",
+          "FORCE RLS (Staff)",
+          "id, tenant_id, name, name_secondary, is_active",
+        ],
+        [
+          "8. Loyalty & Ops",
+          "business.expenses",
+          "RLS + Trigger-Frozen",
+          "id, tenant_id, branch_id, category_id, cashier_session_id, expense_number, status, amount (18,2)",
+        ],
+      ];
+
+      function escHtml(s) {
+        return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      }
+
+      function filterDir() {
+        const q = document.getElementById("q-input").value.trim().toLowerCase();
+        const c = document.getElementById("c-select").value;
+        const rows = ALL_TABLES.filter((r) => {
+          if (c !== "ALL" && r[0] !== c) return false;
+          if (
+            q &&
+            !(
+              r[1].toLowerCase().includes(q) ||
+              r[2].toLowerCase().includes(q) ||
+              r[3].toLowerCase().includes(q)
+            )
+          )
+            return false;
+          return true;
+        });
+        document.getElementById("dir-count").textContent =
+          `Showing ${rows.length} of ${ALL_TABLES.length} live tables`;
+        document.getElementById("schema-tbody").innerHTML = rows
+          .map(
+            (r) => `
         <tr>
           <td><span class="badge b-blue">${escHtml(r[0])}</span></td>
           <td class="mono"><strong>${escHtml(r[1])}</strong></td>
-          <td><span class="badge ${r[2].includes('Portal') ? 'b-teal' : (r[2].includes('Immutable') || r[2].includes('Append') || r[2].includes('Frozen') || r[2].includes('INSERT') ? 'b-amber' : 'b-emerald')}">${escHtml(r[2])}</span></td>
+          <td><span class="badge ${r[2].includes("Portal") ? "b-teal" : r[2].includes("Immutable") || r[2].includes("Append") || r[2].includes("Frozen") || r[2].includes("INSERT") ? "b-amber" : "b-emerald"}">${escHtml(r[2])}</span></td>
           <td class="mono" style="color:var(--muted);">${escHtml(r[3])}</td>
         </tr>
-      `).join('');
-    }
+      `,
+          )
+          .join("");
+      }
 
-    function toggleTheme() {
-      const root = document.documentElement;
-      root.setAttribute('data-theme', root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
-    }
+      function toggleTheme() {
+        const root = document.documentElement;
+        root.setAttribute(
+          "data-theme",
+          root.getAttribute("data-theme") === "dark" ? "light" : "dark",
+        );
+      }
 
-    filterDir();
-  </script>
-</body>
+      filterDir();
+    </script>
+  </body>
 </html>

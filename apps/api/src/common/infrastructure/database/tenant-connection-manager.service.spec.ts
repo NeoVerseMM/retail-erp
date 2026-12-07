@@ -36,13 +36,33 @@ describe("TenantConnectionManager", () => {
     expect(() => manager.resolveBusinessDbUrl("../secret")).toThrow(ForbiddenDomainError);
   });
 
-  it("fails closed when the alias env configuration is missing", () => {
+  it("fails closed when the alias env configuration is missing without leaking dbKey in client message", () => {
     const manager = new TenantConnectionManager({} as PlatformPrismaService, makeConfig({}));
+    const loggerErrorSpy = vi
+      .spyOn(
+        (manager as unknown as { logger: { error: (...args: unknown[]) => void } }).logger,
+        "error",
+      )
+      .mockImplementation(() => undefined);
 
-    expect(() => manager.resolveBusinessDbUrl("shop_a")).toThrow(ServiceUnavailableException);
+    let thrown: unknown;
+    try {
+      manager.resolveBusinessDbUrl("shop_secret_alias");
+    } catch (err) {
+      thrown = err;
+    }
+
+    expect(thrown).toBeInstanceOf(ServiceUnavailableException);
+    const response = (thrown as ServiceUnavailableException).getResponse();
+    expect(response).toEqual({
+      code: "TENANT_DATABASE_UNAVAILABLE",
+      message: "Tenant business database is temporarily unavailable.",
+    });
+    expect(JSON.stringify(response)).not.toContain("shop_secret_alias");
+    expect(loggerErrorSpy).toHaveBeenCalledWith(expect.stringContaining("shop_secret_alias"));
   });
 
-  it("fails closed when tenant is missing, archived, suspended, or DB registry is inactive", async () => {
+  it("permits ACTIVE, TRIAL, and PAST_DUE tenants while rejecting missing, archived, or SUSPENDED tenants", async () => {
     const findUnique = vi.fn();
     const manager = new TenantConnectionManager(
       { tenant: { findUnique } } as unknown as PlatformPrismaService,
@@ -51,46 +71,91 @@ describe("TenantConnectionManager", () => {
           "postgresql://retail_erp_app:app_dev_only@localhost:5432/duwunstardev",
       }),
     );
+    const fakeClient = {} as never;
+    vi.spyOn(
+      manager as unknown as {
+        getOrCreatePoolForDbKey: (dbKey: string) => Promise<{ client: unknown }>;
+      },
+      "getOrCreatePoolForDbKey",
+    ).mockResolvedValue({ client: fakeClient });
+
+    for (const allowedStatus of ["ACTIVE", "TRIAL", "PAST_DUE"] as const) {
+      findUnique.mockResolvedValueOnce({
+        status: allowedStatus,
+        isArchivedWorkspace: false,
+        database: { dbKey: "duwunstar", status: "ACTIVE" },
+      });
+      await expect(
+        manager.getBusinessClientForTenant(`t-${allowedStatus.toLowerCase()}`),
+      ).resolves.toBe(fakeClient);
+    }
 
     findUnique.mockResolvedValueOnce(null);
-    await expect(manager.getBusinessClientForTenant("t-missing")).rejects.toThrow(
-      ForbiddenDomainError,
-    );
+    await expect(manager.getBusinessClientForTenant("t-missing")).rejects.toMatchObject({
+      statusCode: 403,
+      code: "TENANT_INACTIVE",
+    });
 
     findUnique.mockResolvedValueOnce({
       status: "SUSPENDED",
       isArchivedWorkspace: false,
       database: { dbKey: "duwunstar", status: "ACTIVE" },
     });
-    await expect(manager.getBusinessClientForTenant("t-suspended")).rejects.toThrow(
-      ForbiddenDomainError,
-    );
+    await expect(manager.getBusinessClientForTenant("t-suspended")).rejects.toMatchObject({
+      statusCode: 403,
+      code: "TENANT_SUSPENDED",
+    });
 
     findUnique.mockResolvedValueOnce({
       status: "ACTIVE",
       isArchivedWorkspace: true,
       database: { dbKey: "duwunstar", status: "ACTIVE" },
     });
-    await expect(manager.getBusinessClientForTenant("t-archived")).rejects.toThrow(
-      ForbiddenDomainError,
-    );
+    await expect(manager.getBusinessClientForTenant("t-archived")).rejects.toMatchObject({
+      statusCode: 403,
+      code: "TENANT_ARCHIVED",
+    });
 
     findUnique.mockResolvedValueOnce({
       status: "ACTIVE",
       isArchivedWorkspace: false,
       database: { dbKey: "duwunstar", status: "SUSPENDED" },
     });
-    await expect(manager.getBusinessClientForTenant("t-db-suspended")).rejects.toThrow(
-      ForbiddenDomainError,
-    );
+    await expect(manager.getBusinessClientForTenant("t-db-suspended")).rejects.toMatchObject({
+      statusCode: 403,
+      code: "TENANT_DATABASE_UNAVAILABLE",
+    });
 
     findUnique.mockResolvedValueOnce({
       status: "ACTIVE",
       isArchivedWorkspace: false,
       database: null,
     });
-    await expect(manager.getBusinessClientForTenant("t-no-db")).rejects.toThrow(
-      ForbiddenDomainError,
+    await expect(manager.getBusinessClientForTenant("t-no-db")).rejects.toMatchObject({
+      statusCode: 403,
+      code: "TENANT_DATABASE_UNAVAILABLE",
+    });
+  });
+
+  it("logs sanitized warning and returns false when checkReadiness fails", async () => {
+    const manager = new TenantConnectionManager(
+      {} as PlatformPrismaService,
+      makeConfig({ DEFAULT_BUSINESS_DB_KEY: "duwunstar" }),
     );
+    const loggerWarnSpy = vi
+      .spyOn(
+        (manager as unknown as { logger: { warn: (...args: unknown[]) => void } }).logger,
+        "warn",
+      )
+      .mockImplementation(() => undefined);
+    vi.spyOn(manager, "getBusinessClientByDbKey").mockRejectedValueOnce(
+      new Error("postgresql://retail_erp_app:topsecret@localhost:5432/duwunstardev unreachable"),
+    );
+
+    await expect(manager.checkReadiness()).resolves.toBe(false);
+    expect(loggerWarnSpy).toHaveBeenCalledOnce();
+    const warningMsg = String(loggerWarnSpy.mock.calls[0]?.[0] ?? "");
+    expect(warningMsg).toContain("dbKey=duwunstar");
+    expect(warningMsg).not.toContain("topsecret");
   });
 });

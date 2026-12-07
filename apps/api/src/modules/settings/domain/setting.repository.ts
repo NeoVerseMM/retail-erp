@@ -110,6 +110,15 @@ export interface SettingRepositoryPort {
     readonly shopProfileValue?: ShopProfileFields;
     readonly receiptFooterNote?: string;
   }): Promise<ShopProfileRecord>;
+
+  compensatePlatformTenant?(input: {
+    readonly tenantId: string;
+    readonly name?: string;
+    readonly nameSecondary?: string | null;
+    readonly timezone?: string;
+    readonly defaultCurrency?: string;
+    readonly currencyScale?: number;
+  }): Promise<void>;
 }
 
 export const SETTING_REPOSITORY_PORT = Symbol("SETTING_REPOSITORY_PORT");

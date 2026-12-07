@@ -173,11 +173,29 @@ describe("UsersService self-profile & password security", () => {
     expect(auditLogsFacade.recordInCurrentTx).not.toHaveBeenCalled();
   });
 
-  it("rejects blank fullName on updateMyProfile", async () => {
+  it("rejects blank fullName on updateMyProfile and blocks POS_PIN sessions on self-account mutations", async () => {
     const { service } = createTestUsersService({});
     await expect(
       service.updateMyProfile(staffPrincipal, { fullName: "   " }),
     ).rejects.toMatchObject({ code: "FULL_NAME_REQUIRED", statusCode: 422 });
+
+    const posPinPrincipal: StaffTenantContext = {
+      ...staffPrincipal,
+      sessionKind: "POS_PIN",
+    };
+    await expect(
+      service.updateMyProfile(posPinPrincipal, { fullName: "Cashier Override" }),
+    ).rejects.toMatchObject({ code: "PASSWORD_SESSION_REQUIRED", statusCode: 403 });
+    await expect(
+      service.changeMyPassword(posPinPrincipal, {
+        currentPassword: "OldPassword#2026!",
+        newPassword: "NewPassword#2026!",
+      }),
+    ).rejects.toMatchObject({ code: "PASSWORD_SESSION_REQUIRED", statusCode: 403 });
+    await expect(service.revokeAllSessions(posPinPrincipal)).rejects.toMatchObject({
+      code: "PASSWORD_SESSION_REQUIRED",
+      statusCode: 403,
+    });
   });
 
   it("enforces password change rules, hashes new password, preserves current session family, and forwards audit metadata", async () => {
@@ -531,33 +549,23 @@ describe("UsersService revokeAllSessions & optional Staff TOTP MFA", () => {
     const passwordHash = await hasher.hashSecret("StaffPassword#2026!");
     const confirmUserMfaEnrollment = vi.fn().mockResolvedValue(true);
     const disableUserMfa = vi.fn().mockResolvedValue(true);
-    const findUserSecurityCredential = vi
-      .fn()
-      .mockResolvedValueOnce({
-        id: staffPrincipal.actorId,
-        email: "cashier@duwun-star.local",
-        passwordHash,
-        mfaSecretEnc: null,
-        platformRole: "NONE",
-        isActive: true,
-        failedLoginAttempts: 0,
-        lockedUntil: null,
-      })
-      .mockResolvedValueOnce({
-        id: staffPrincipal.actorId,
-        email: "cashier@duwun-star.local",
-        passwordHash,
-        mfaSecretEnc: null,
-        platformRole: "NONE",
-        isActive: true,
-        failedLoginAttempts: 0,
-        lockedUntil: null,
-      });
+    const recordFailedPasswordVerification = vi.fn().mockResolvedValue(false);
+    const findUserSecurityCredential = vi.fn().mockResolvedValue({
+      id: staffPrincipal.actorId,
+      email: "cashier@duwun-star.local",
+      passwordHash,
+      mfaSecretEnc: null,
+      platformRole: "NONE",
+      isActive: true,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+    });
 
     const { service, totpMfa, sessionVerifier } = createTestUsersService({
       findUserSecurityCredential,
       confirmUserMfaEnrollment,
       disableUserMfa,
+      recordFailedPasswordVerification,
     });
 
     const statusBefore = await service.getMyMfaStatus(staffPrincipal);
@@ -572,6 +580,15 @@ describe("UsersService revokeAllSessions & optional Staff TOTP MFA", () => {
     expect(enrolled.otpauthUrl).toContain("otpauth://totp/");
 
     const code = generateTotpCode(enrolled.secret);
+    const wrongCode = code === "000000" ? "111111" : "000000";
+
+    await expect(
+      service.confirmMyMfa(staffPrincipal, {
+        enrollmentToken: enrolled.enrollmentToken,
+        code: wrongCode,
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_MFA_CODE", statusCode: 401 });
+    expect(recordFailedPasswordVerification).toHaveBeenCalledWith(staffPrincipal.actorId, 5, 15);
     await expect(
       service.confirmMyMfa(staffPrincipal, {
         enrollmentToken: enrolled.enrollmentToken,
@@ -616,5 +633,112 @@ describe("UsersService revokeAllSessions & optional Staff TOTP MFA", () => {
         code,
       }),
     ).rejects.toMatchObject({ code: "MFA_REQUIRED_FOR_PLATFORM", statusCode: 403 });
+  });
+
+  it("succeeds on changeMyPassword and confirmMyMfa while logging CROSS_DB_AUDIT_WRITE_FAILED when secondary Business DB audit write fails", async () => {
+    const hasher = new PasswordHasherService();
+    const passwordHash = await hasher.hashSecret("CurrentPassword#2026!");
+    const findUserSecurityCredential = vi.fn().mockResolvedValue({
+      id: staffPrincipal.actorId,
+      email: "cashier@duwun-star.local",
+      passwordHash,
+      mfaSecretEnc: null,
+      platformRole: "NONE",
+      isActive: true,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+    });
+    const updatePasswordAndRevokeOtherSessions = vi.fn().mockResolvedValue(2);
+    const confirmUserMfaEnrollment = vi.fn().mockResolvedValue(true);
+
+    const { service, auditLogsFacade, sessionVerifier } = createTestUsersService({
+      findUserSecurityCredential,
+      updatePasswordAndRevokeOtherSessions,
+      confirmUserMfaEnrollment,
+    });
+
+    const loggerErrorSpy = vi
+      .spyOn(
+        (service as unknown as { logger: { error: (...args: unknown[]) => void } }).logger,
+        "error",
+      )
+      .mockImplementation(() => undefined);
+
+    vi.mocked(auditLogsFacade.recordInCurrentTx).mockRejectedValue(
+      new Error("postgresql://retail_erp_app:secret@localhost:5432/duwunstardev timeout"),
+    );
+
+    const pwdResult = await service.changeMyPassword(staffPrincipal, {
+      currentPassword: "CurrentPassword#2026!",
+      newPassword: "UpdatedPassword#2026!",
+    });
+    expect(pwdResult).toEqual({ success: true, revokedOtherSessionsCount: 2 });
+    expect(sessionVerifier.invalidateUser).toHaveBeenCalledWith(staffPrincipal.actorId);
+
+    const enrolled = await service.enrollMyMfa(staffPrincipal, "CurrentPassword#2026!");
+    const code = generateTotpCode(enrolled.secret);
+    const mfaResult = await service.confirmMyMfa(staffPrincipal, {
+      enrollmentToken: enrolled.enrollmentToken,
+      code,
+    });
+    expect(mfaResult).toEqual({ enabled: true });
+
+    expect(loggerErrorSpy).toHaveBeenCalledTimes(2);
+    const firstLoggedPayload = String(loggerErrorSpy.mock.calls[0]?.[0] ?? "");
+    expect(firstLoggedPayload).toContain("CROSS_DB_AUDIT_WRITE_FAILED");
+    expect(firstLoggedPayload).toContain("USER_PASSWORD_CHANGED");
+    expect(firstLoggedPayload).not.toContain("secret@");
+  });
+
+  it("invokes compensateMemberPlatformUpdate when post-update audit logging fails in updateUser", async () => {
+    const existingMember = {
+      membershipId: "01930000-0000-7000-8000-000000000333",
+      tenantId: staffPrincipal.tenantId,
+      userId: "01930000-0000-7000-8000-000000000444",
+      email: "target@duwun-star.local",
+      fullName: "Target User",
+      phone: null,
+      isUserActive: true,
+      isOwner: false,
+      status: "ACTIVE" as const,
+      roleAssignments: [
+        { roleId: "role-cashier", roleName: "Cashier", branchId: null, branchCode: null },
+      ],
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    };
+    const updatedMember = { ...existingMember, status: "SUSPENDED" as const };
+    const updateMember = vi.fn().mockResolvedValue(updatedMember);
+    const compensateMemberPlatformUpdate = vi.fn().mockResolvedValue(undefined);
+
+    const { service, auditLogsFacade } = createTestUsersService({
+      getCallerAuthority: vi.fn().mockResolvedValue({
+        isOwner: true,
+        permissionCodes: ["users.read", "users.write"],
+        maxDiscountPercent: "100.00",
+      }),
+      findByMembershipId: vi.fn().mockResolvedValue(existingMember),
+      validateRolesAndBranches: vi.fn().mockResolvedValue({
+        validRoles: true,
+        validBranches: true,
+        roles: [],
+      }),
+      updateMember,
+      compensateMemberPlatformUpdate,
+    });
+
+    vi.mocked(auditLogsFacade.recordInCurrentTx).mockRejectedValueOnce(
+      new Error("Audit table write timeout"),
+    );
+
+    await expect(
+      service.updateUser(staffPrincipal, existingMember.membershipId, { status: "SUSPENDED" }),
+    ).rejects.toThrow("Audit table write timeout");
+
+    expect(compensateMemberPlatformUpdate).toHaveBeenCalledWith({
+      tenantId: staffPrincipal.tenantId,
+      membershipId: existingMember.membershipId,
+      isOwner: false,
+      status: "ACTIVE",
+    });
   });
 });

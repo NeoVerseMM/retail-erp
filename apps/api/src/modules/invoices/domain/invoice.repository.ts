@@ -469,6 +469,43 @@ export interface InvoiceRepositoryPort {
     readonly taxTotal: string;
     readonly grandTotal: string;
     readonly notes: string | null;
+    readonly skipReload: true;
+    readonly items: ReadonlyArray<{
+      readonly id: string;
+      readonly productId: string;
+      readonly descriptionSnapshot: string;
+      readonly unitId: string;
+      readonly quantity: string;
+      readonly conversionFactor: string;
+      readonly baseQuantity: string;
+      readonly catalogUnitPrice: string;
+      readonly actualUnitPrice: string;
+      readonly discountAmount: string;
+      readonly taxRate: string;
+      readonly taxAmount: string;
+      readonly lineTotal: string;
+      readonly priceOverrideApprovedById?: string | null;
+    }>;
+    readonly invoiceDiscount: {
+      readonly discountType: "FIXED" | "PERCENTAGE";
+      readonly discountValue: string;
+      readonly computedAmount: string;
+      readonly reason: string | null;
+      readonly appliedById: string;
+      readonly approvedById?: string | null;
+    } | null;
+  }): Promise<InvoiceDetailRecord | null>;
+  replaceDraftInvoice(input: {
+    readonly tenantId: string;
+    readonly invoiceId: string;
+    readonly customerId: string;
+    readonly dueAt: Date | null;
+    readonly subtotal: string;
+    readonly discountTotal: string;
+    readonly taxTotal: string;
+    readonly grandTotal: string;
+    readonly notes: string | null;
+    readonly skipReload?: false;
     readonly items: ReadonlyArray<{
       readonly id: string;
       readonly productId: string;
@@ -512,6 +549,7 @@ export interface InvoiceRepositoryPort {
     readonly createdById: string;
     readonly overrideApprovedById: string | null;
     readonly cashierSessionId?: string | null;
+    readonly skipReload?: boolean;
     readonly items: ReadonlyArray<{
       readonly id: string;
       readonly productId: string;
@@ -535,14 +573,15 @@ export interface InvoiceRepositoryPort {
       readonly appliedById: string;
       readonly approvedById: string | null;
     } | null;
-  }): Promise<InvoiceDetailRecord>;
+  }): Promise<InvoiceDetailRecord | null>;
   markDraftInvoiceFinalized(input: {
     readonly invoiceId: string;
     readonly invoiceNumber: string;
     readonly issuedAt: Date;
     readonly finalizedAt: Date;
     readonly cashierSessionId?: string | null;
-  }): Promise<InvoiceDetailRecord>;
+    readonly skipReload?: boolean;
+  }): Promise<InvoiceDetailRecord | null>;
   deleteDraftInvoice(tenantId: string, invoiceId: string): Promise<void>;
   lockInvoiceForVoid(tenantId: string, invoiceId: string): Promise<LockedInvoiceVoidState | null>;
   markInvoiceVoided(input: {

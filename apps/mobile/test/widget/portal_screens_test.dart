@@ -73,7 +73,7 @@ void main() {
         limit: any(named: 'limit'),
       ),
     ).thenAnswer(
-      (_) async => const [
+      (_) async => const PortalPaginatedList<PortalInvoiceSummary>.singlePage([
         PortalInvoiceSummary(
           id: 'inv-1',
           invoiceNumber: 'INV-2026-0001',
@@ -89,7 +89,7 @@ void main() {
           returnedTotal: '0.0000',
           outstandingAmount: '125000.0000',
         ),
-      ],
+      ]),
     );
     when(() => portalRepo.getInvoiceDetail('inv-1')).thenAnswer(
       (_) async => const PortalInvoiceDetail(
@@ -126,7 +126,7 @@ void main() {
         limit: any(named: 'limit'),
       ),
     ).thenAnswer(
-      (_) async => const [
+      (_) async => const PortalPaginatedList<PortalReceiptSummary>.singlePage([
         PortalReceiptSummary(
           id: 'rcp-1',
           paymentId: 'pay-1',
@@ -137,7 +137,7 @@ void main() {
           amount: '50000.0000',
           issuedAt: '2026-11-19T09:00:00.000Z',
         ),
-      ],
+      ]),
     );
     when(() => portalRepo.getReceiptDetail('rcp-1')).thenAnswer(
       (_) async => const PortalReceiptDetail(
@@ -456,7 +456,7 @@ void main() {
           limit: any(named: 'limit'),
         ),
       ).thenAnswer(
-        (_) async => const [
+        (_) async => const PortalPaginatedList<PortalReceiptSummary>.singlePage([
           PortalReceiptSummary(
             id: 'rcp-1',
             paymentId: 'pay-1',
@@ -477,7 +477,7 @@ void main() {
             amount: '10000.0000',
             issuedAt: '2026-11-19T10:00:00.000Z',
           ),
-        ],
+        ]),
       );
       when(
         () => portalRepo.getLoyalty(

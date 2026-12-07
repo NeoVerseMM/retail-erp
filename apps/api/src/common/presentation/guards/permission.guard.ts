@@ -1,5 +1,6 @@
 import { type CanActivate, type ExecutionContext, Injectable } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
+import { narrowPrincipalForRoutePermissions } from "../../domain/branch-scope.js";
 import { ForbiddenDomainError } from "../../domain/domain-error.js";
 import {
   REQUIRED_PERMISSIONS_KEY,
@@ -49,17 +50,26 @@ export class PermissionGuard implements CanActivate {
       }
     }
 
-    if (permissionOrApproval && !granted.has(permissionOrApproval)) {
+    if (permissionOrApproval) {
       const rawApprovalHeader = request.headers[APPROVAL_TOKEN_HEADER];
       const approvalToken = typeof rawApprovalHeader === "string" ? rawApprovalHeader.trim() : "";
-      if (approvalToken.length === 0) {
+      if (!granted.has(permissionOrApproval) && approvalToken.length === 0) {
         throw new ForbiddenDomainError(
           `Missing required permission "${permissionOrApproval}" or manager approval token.`,
           "MANAGER_APPROVAL_REQUIRED",
         );
       }
+      const activePerms = new Set<string>(requiredPermissions ?? []);
+      if (granted.has(permissionOrApproval) && approvalToken.length === 0) {
+        activePerms.add(permissionOrApproval);
+      }
+      request.principal = narrowPrincipalForRoutePermissions(principal, [...activePerms]);
+      return true;
     }
 
+    request.principal = narrowPrincipalForRoutePermissions(principal, [
+      ...(requiredPermissions ?? []),
+    ]);
     return true;
   }
 }

@@ -3,7 +3,11 @@ import { toDecimal } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { sanitizeAuditObject } from "../../../common/application/audit-sanitizer.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
-import { recordUserFailedAttemptInTx } from "../../../common/infrastructure/security/user-lockout.util.js";
+import {
+  PROGRESSIVE_LOCKOUT_TIER2_MINUTES,
+  PROGRESSIVE_LOCKOUT_TIER3_MINUTES,
+  recordUserFailedAttemptInTx,
+} from "../../../common/infrastructure/security/user-lockout.util.js";
 import type { Prisma } from "../../../generated/prisma-platform/client.js";
 import type {
   AuthPortalPreferencesRecord,
@@ -168,37 +172,33 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
   constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
 
   async findStaffUserByEmail(email: string): Promise<StaffUserRecord | null> {
-    return this.unitOfWork.runInPlatformTransaction(async () => {
-      const client = this.unitOfWork.getPlatformClient();
-      const row = await client.user.findUnique({
-        where: { email },
-        include: {
-          preference: true,
-          memberships: {
-            include: { tenant: true },
-            orderBy: { createdAt: "asc" },
-          },
+    const client = this.unitOfWork.getPlatformClient();
+    const row = await client.user.findUnique({
+      where: { email },
+      include: {
+        preference: true,
+        memberships: {
+          include: { tenant: true },
+          orderBy: { createdAt: "asc" },
         },
-      });
-      return row ? mapStaffUser(row) : null;
+      },
     });
+    return row ? mapStaffUser(row) : null;
   }
 
   async findStaffUserById(userId: string): Promise<StaffUserRecord | null> {
-    return this.unitOfWork.runInPlatformTransaction(async () => {
-      const client = this.unitOfWork.getPlatformClient();
-      const row = await client.user.findUnique({
-        where: { id: userId },
-        include: {
-          preference: true,
-          memberships: {
-            include: { tenant: true },
-            orderBy: { createdAt: "asc" },
-          },
+    const client = this.unitOfWork.getPlatformClient();
+    const row = await client.user.findUnique({
+      where: { id: userId },
+      include: {
+        preference: true,
+        memberships: {
+          include: { tenant: true },
+          orderBy: { createdAt: "asc" },
         },
-      });
-      return row ? mapStaffUser(row) : null;
+      },
     });
+    return row ? mapStaffUser(row) : null;
   }
 
   async recordStaffFailedLogin(
@@ -257,21 +257,17 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
   }
 
   async findTenantByDomainCode(domainCode: string): Promise<TenantSummaryRecord | null> {
-    return this.unitOfWork.runInPlatformTransaction(async () => {
-      const client = this.unitOfWork.getPlatformClient();
-      const row = await client.tenant.findUnique({
-        where: { domainCode: domainCode.trim().toUpperCase() },
-      });
-      return row ? mapTenantSummary(row) : null;
+    const client = this.unitOfWork.getPlatformClient();
+    const row = await client.tenant.findUnique({
+      where: { domainCode: domainCode.trim().toUpperCase() },
     });
+    return row ? mapTenantSummary(row) : null;
   }
 
   async findTenantById(tenantId: string): Promise<TenantSummaryRecord | null> {
-    return this.unitOfWork.runInPlatformTransaction(async () => {
-      const client = this.unitOfWork.getPlatformClient();
-      const row = await client.tenant.findUnique({ where: { id: tenantId } });
-      return row ? mapTenantSummary(row) : null;
-    });
+    const client = this.unitOfWork.getPlatformClient();
+    const row = await client.tenant.findUnique({ where: { id: tenantId } });
+    return row ? mapTenantSummary(row) : null;
   }
 
   async resolveStaffAuthorization(
@@ -303,41 +299,85 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
         });
 
         const permSet = new Set<string>();
+        const tenantWidePermSet = new Set<string>();
+        const branchPermSets = new Map<string, Set<string>>();
         const branchIds = new Set<string>();
         let hasTenantWideAssignment = false;
         let hasOwnerRole = false;
         let maxDiscount = toDecimal("0.00");
+        let tenantWideMaxDiscount = toDecimal("0.00");
+        const branchMaxDiscounts = new Map<string, ReturnType<typeof toDecimal>>();
 
         for (const assignment of assignments) {
           if (assignment.role.isSystem && assignment.role.name === "Owner") {
             hasOwnerRole = true;
           }
-          if (assignment.branchId === null) {
-            hasTenantWideAssignment = true;
-          } else {
-            branchIds.add(assignment.branchId);
-          }
-
           const roleMax = toDecimal(assignment.role.maxDiscountPercent.toString());
           if (roleMax.greaterThan(maxDiscount)) {
             maxDiscount = roleMax;
           }
 
+          if (assignment.branchId === null) {
+            hasTenantWideAssignment = true;
+            if (roleMax.greaterThan(tenantWideMaxDiscount)) {
+              tenantWideMaxDiscount = roleMax;
+            }
+          } else {
+            branchIds.add(assignment.branchId);
+            const prevBranchMax = branchMaxDiscounts.get(assignment.branchId) ?? toDecimal("0.00");
+            if (roleMax.greaterThan(prevBranchMax)) {
+              branchMaxDiscounts.set(assignment.branchId, roleMax);
+            }
+          }
+
+          let branchSet: Set<string> | undefined;
+          if (assignment.branchId !== null) {
+            branchSet = branchPermSets.get(assignment.branchId);
+            if (!branchSet) {
+              branchSet = new Set<string>();
+              branchPermSets.set(assignment.branchId, branchSet);
+            }
+          }
+
           for (const rp of assignment.role.rolePermissions) {
-            permSet.add(rp.permission.code);
+            const code = rp.permission.code;
+            permSet.add(code);
+            if (assignment.branchId === null) {
+              tenantWidePermSet.add(code);
+            } else {
+              branchSet?.add(code);
+            }
           }
         }
 
-        const restrictedBranches = hasTenantWideAssignment ? undefined : [...branchIds];
+        const branchPermissions: Record<string, readonly string[]> = {};
+        for (const [bId, set] of [...branchPermSets.entries()].sort(([a], [b]) =>
+          a.localeCompare(b),
+        )) {
+          branchPermissions[bId] = [...set].sort();
+        }
+
+        const branchMaxDiscountPercent: Record<string, string> = {};
+        for (const [bId, maxVal] of [...branchMaxDiscounts.entries()].sort(([a], [b]) =>
+          a.localeCompare(b),
+        )) {
+          branchMaxDiscountPercent[bId] = maxVal.toFixed(2);
+        }
+
+        const restrictedBranches =
+          hasOwnerRole || hasTenantWideAssignment ? undefined : [...branchIds].sort();
         return {
           permissions: [...permSet].sort(),
+          tenantWidePermissions: [...tenantWidePermSet].sort(),
+          branchPermissions,
+          hasTenantWideAssignment,
           ...(restrictedBranches && restrictedBranches.length === 1
             ? { branchId: restrictedBranches[0] }
             : {}),
-          ...(restrictedBranches && restrictedBranches.length > 0
-            ? { allowedBranchIds: restrictedBranches }
-            : {}),
+          ...(restrictedBranches !== undefined ? { allowedBranchIds: restrictedBranches } : {}),
           maxDiscountPercent: maxDiscount.toFixed(2),
+          tenantWideMaxDiscountPercent: tenantWideMaxDiscount.toFixed(2),
+          branchMaxDiscountPercent,
           isOwnerRole: hasOwnerRole,
         };
       },
@@ -408,12 +448,23 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
       }
 
       const now = new Date();
-      if (row.revoked_at !== null || row.replaced_by_id !== null) {
+      if (row.replaced_by_id !== null) {
         await tx.authRefreshToken.updateMany({
           where: { tokenFamilyId: row.token_family_id, revokedAt: null },
           data: { revokedAt: now },
         });
-        return { status: "REUSED" };
+        await tx.user.update({
+          where: { id: row.user_id },
+          data: { tokenVersion: { increment: 1 } },
+        });
+        return { status: "REUSED", userId: row.user_id, tenantId: row.tenant_id };
+      }
+      if (row.revoked_at !== null) {
+        await tx.authRefreshToken.updateMany({
+          where: { tokenFamilyId: row.token_family_id, revokedAt: null },
+          data: { revokedAt: now },
+        });
+        return { status: "NOT_FOUND" };
       }
 
       if (
@@ -501,7 +552,11 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
           where: { tokenFamilyId: row.token_family_id, revokedAt: null },
           data: { revokedAt: now },
         });
-        return { status: "REUSED" };
+        await tx.user.update({
+          where: { id: row.user_id },
+          data: { tokenVersion: { increment: 1 } },
+        });
+        return { status: "REUSED", userId: row.user_id, tenantId: row.tenant_id };
       }
 
       const rawNextExpiresAt =
@@ -539,28 +594,26 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
   }
 
   async findStaffRefreshTokenByHash(tokenHash: string): Promise<StaffRefreshTokenRecord | null> {
-    return this.unitOfWork.runInPlatformTransaction(async () => {
-      const client = this.unitOfWork.getPlatformClient();
-      const row = await client.authRefreshToken.findUnique({ where: { tokenHash } });
-      if (!row) {
-        return null;
-      }
-      return {
-        id: row.id,
-        userId: row.userId,
-        tenantId: row.tenantId,
-        actorAudience: row.actorAudience as "STAFF" | "PLATFORM",
-        sessionKind: (row.sessionKind === "POS_PIN" ? "POS_PIN" : "PASSWORD") as
-          "PASSWORD" | "POS_PIN",
-        posTerminalId: row.posTerminalId,
-        tokenFamilyId: row.tokenFamilyId,
-        tokenHash: row.tokenHash,
-        expiresAt: row.expiresAt,
-        familyExpiresAt: row.familyExpiresAt,
-        revokedAt: row.revokedAt,
-        replacedById: row.replacedById,
-      };
-    });
+    const client = this.unitOfWork.getPlatformClient();
+    const row = await client.authRefreshToken.findUnique({ where: { tokenHash } });
+    if (!row) {
+      return null;
+    }
+    return {
+      id: row.id,
+      userId: row.userId,
+      tenantId: row.tenantId,
+      actorAudience: row.actorAudience as "STAFF" | "PLATFORM",
+      sessionKind: (row.sessionKind === "POS_PIN" ? "POS_PIN" : "PASSWORD") as
+        "PASSWORD" | "POS_PIN",
+      posTerminalId: row.posTerminalId,
+      tokenFamilyId: row.tokenFamilyId,
+      tokenHash: row.tokenHash,
+      expiresAt: row.expiresAt,
+      familyExpiresAt: row.familyExpiresAt,
+      revokedAt: row.revokedAt,
+      replacedById: row.replacedById,
+    };
   }
 
   async revokeStaffTokenFamily(tokenFamilyId: string): Promise<void> {
@@ -631,20 +684,20 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
       },
       async () => {
         const tx = this.unitOfWork.getActiveTransaction();
+        const tier2Threshold = maxAttempts * 2;
+        const tier3Threshold = maxAttempts * 3;
+        const tier2Minutes = Math.max(lockMinutes, PROGRESSIVE_LOCKOUT_TIER2_MINUTES);
+        const tier3Minutes = Math.max(lockMinutes, PROGRESSIVE_LOCKOUT_TIER3_MINUTES);
         const rows = await tx.$queryRaw<Array<{ is_locked: boolean }>>`
           UPDATE "business"."customer_users"
           SET
-            "failed_login_attempts" = CASE
-              WHEN "locked_until" IS NOT NULL AND "locked_until" <= now() THEN 1
-              ELSE "failed_login_attempts" + 1
-            END,
+            "failed_login_attempts" = "failed_login_attempts" + 1,
             "locked_until" = CASE
-              WHEN (
-                CASE
-                  WHEN "locked_until" IS NOT NULL AND "locked_until" <= now() THEN 1
-                  ELSE "failed_login_attempts" + 1
-                END
-              ) >= ${maxAttempts}::int
+              WHEN ("failed_login_attempts" + 1) >= ${tier3Threshold}::int
+                THEN now() + (${tier3Minutes}::int * interval '1 minute')
+              WHEN ("failed_login_attempts" + 1) >= ${tier2Threshold}::int
+                THEN now() + (${tier2Minutes}::int * interval '1 minute')
+              WHEN ("failed_login_attempts" + 1) >= ${maxAttempts}::int
                 THEN now() + (${lockMinutes}::int * interval '1 minute')
               ELSE NULL
             END,
@@ -708,6 +761,10 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
     readonly expiresAt: Date;
     readonly requestId: string;
   }): Promise<ConsumeCustomerRefreshResult> {
+    // Resolve Platform tenant status before opening FOR UPDATE lock on Business DB
+    const platformClient = this.unitOfWork.getPlatformClient();
+    const tenantRow = await platformClient.tenant.findUnique({ where: { id: input.tenantId } });
+
     return this.unitOfWork.runInTenantTransaction(
       {
         actorType: "AUTH_LOOKUP",
@@ -738,7 +795,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
         }
 
         const now = new Date();
-        if (row.revoked_at !== null || row.replaced_by_id !== null) {
+        if (row.replaced_by_id !== null) {
           await tx.customerRefreshToken.updateMany({
             where: {
               tenantId: input.tenantId,
@@ -747,7 +804,18 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
             },
             data: { revokedAt: now },
           });
-          return { status: "REUSED" };
+          return { status: "REUSED", customerUserId: row.customer_user_id };
+        }
+        if (row.revoked_at !== null) {
+          await tx.customerRefreshToken.updateMany({
+            where: {
+              tenantId: input.tenantId,
+              tokenFamilyId: row.token_family_id,
+              revokedAt: null,
+            },
+            data: { revokedAt: now },
+          });
+          return { status: "NOT_FOUND" };
         }
 
         if (
@@ -765,8 +833,6 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
           return { status: "EXPIRED" };
         }
 
-        const platformClient = this.unitOfWork.getPlatformClient();
-        const tenantRow = await platformClient.tenant.findUnique({ where: { id: input.tenantId } });
         const customerUser = await tx.customerUser.findUnique({
           where: { id: row.customer_user_id },
           include: { customer: true },
@@ -835,7 +901,7 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
             },
             data: { revokedAt: now },
           });
-          return { status: "REUSED" };
+          return { status: "REUSED", customerUserId: row.customer_user_id };
         }
 
         const nextExpiresAt =

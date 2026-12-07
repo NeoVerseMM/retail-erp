@@ -294,6 +294,7 @@ model AuthRefreshToken {
 
   @@index([userId, tokenFamilyId])
   @@index([tokenFamilyId])
+  @@index([expiresAt])
   @@map("auth_refresh_tokens")
   @@schema("platform")
 }

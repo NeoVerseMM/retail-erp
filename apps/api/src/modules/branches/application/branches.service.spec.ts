@@ -150,6 +150,23 @@ describe("BranchesService", () => {
       ).rejects.toBeInstanceOf(ValidationDomainError);
       expect(repo.update).not.toHaveBeenCalled();
     });
+
+    it("rejects isDefault=true when caller is branch-scoped even if target branch is in allowedBranchIds (AUD-P2-02)", async () => {
+      const branchA = makeBranch({ id: "branch-a", isDefault: false, isActive: true });
+      const { service, repo } = createService({
+        findById: vi.fn().mockResolvedValue(branchA),
+      });
+
+      const scopedPrincipal = makePrincipal({ allowedBranchIds: ["branch-a"] });
+      await expect(
+        service.updateBranch(scopedPrincipal, "branch-a", { isDefault: true }),
+      ).rejects.toMatchObject({
+        code: "BRANCH_ACCESS_DENIED",
+        statusCode: 403,
+      });
+      expect(repo.clearDefaultBranch).not.toHaveBeenCalled();
+      expect(repo.update).not.toHaveBeenCalled();
+    });
   });
 
   describe("deleteBranch", () => {

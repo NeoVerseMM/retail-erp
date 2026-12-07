@@ -29,6 +29,10 @@ class AppL10n {
     required this.localeCode,
     required this.appTitle,
     required this.restoringSession,
+    required this.sessionRestoreFailedTitle,
+    required this.sessionRestoreOfflineMessage,
+    required this.sessionRestoreUnavailableMessage,
+    required this.backToSignInLabel,
     required this.sessionExpiredMessage,
     // Auth
     required this.customerPortalSignIn,
@@ -59,7 +63,32 @@ class AppL10n {
     required this.clearSearchTooltip,
     required this.dismissErrorTooltip,
     required this.retryLabel,
+    required this.loadMoreLabel,
+    required this.reconnectActionLabel,
+    required this.offlineBannerMessage,
+    required this.refreshFailedFallback,
     required this.loadingLabel,
+    required this.requestIdLabel,
+    // Localized API & Transport Errors
+    required this.errorNetworkOffline,
+    required this.errorNetworkTimeout,
+    required this.errorNetworkCleartext,
+    required this.errorNetworkCertificate,
+    required this.errorRequestCancelled,
+    required this.errorInvalidCredentials,
+    required this.errorAccountLocked,
+    required this.errorTenantSuspended,
+    required this.errorPortalAccountInactive,
+    required this.errorCustomerOnlyApp,
+    required this.errorRateLimited,
+    required this.errorServiceUnavailable,
+    required this.errorUnauthorized,
+    required this.errorForbidden,
+    required this.errorNotFound,
+    required this.errorConflict,
+    required this.errorValidation,
+    required this.errorServerUnexpected,
+    required this.authFailedFallback,
     // Navigation Tabs
     required this.portalNavOverview,
     required this.portalNavInvoices,
@@ -155,6 +184,15 @@ class AppL10n {
     required this.serverAndErrorLogsLabel,
     required this.viewErrorLogsAndServerSettings,
     required this.diagnosticsTitle,
+    required this.supportInfoTitle,
+    required this.viewSupportInfoLabel,
+    required this.supportSummaryTitle,
+    required this.supportSummaryDescription,
+    required this.appVersionLabel,
+    required this.latestRequestIdLabel,
+    required this.noRecentRequestIdLabel,
+    required this.copyReferenceIdLabel,
+    required this.referenceIdCopiedMessage,
     required this.serverConnectionTitle,
     required this.activeServerUrlLabel,
     required this.configuredTenantCodeLabel,
@@ -198,6 +236,10 @@ class AppL10n {
   final AppLocaleCode localeCode;
   final String appTitle;
   final String restoringSession;
+  final String sessionRestoreFailedTitle;
+  final String sessionRestoreOfflineMessage;
+  final String sessionRestoreUnavailableMessage;
+  final String backToSignInLabel;
   final String sessionExpiredMessage;
 
   final String customerPortalSignIn;
@@ -228,7 +270,32 @@ class AppL10n {
   final String clearSearchTooltip;
   final String dismissErrorTooltip;
   final String retryLabel;
+  final String loadMoreLabel;
+  final String reconnectActionLabel;
+  final String offlineBannerMessage;
+  final String refreshFailedFallback;
   final String loadingLabel;
+  final String requestIdLabel;
+
+  final String errorNetworkOffline;
+  final String errorNetworkTimeout;
+  final String errorNetworkCleartext;
+  final String errorNetworkCertificate;
+  final String errorRequestCancelled;
+  final String errorInvalidCredentials;
+  final String errorAccountLocked;
+  final String errorTenantSuspended;
+  final String errorPortalAccountInactive;
+  final String errorCustomerOnlyApp;
+  final String errorRateLimited;
+  final String errorServiceUnavailable;
+  final String errorUnauthorized;
+  final String errorForbidden;
+  final String errorNotFound;
+  final String errorConflict;
+  final String errorValidation;
+  final String errorServerUnexpected;
+  final String authFailedFallback;
 
   final String portalNavOverview;
   final String portalNavInvoices;
@@ -324,6 +391,15 @@ class AppL10n {
   final String serverAndErrorLogsLabel;
   final String viewErrorLogsAndServerSettings;
   final String diagnosticsTitle;
+  final String supportInfoTitle;
+  final String viewSupportInfoLabel;
+  final String supportSummaryTitle;
+  final String supportSummaryDescription;
+  final String appVersionLabel;
+  final String latestRequestIdLabel;
+  final String noRecentRequestIdLabel;
+  final String copyReferenceIdLabel;
+  final String referenceIdCopiedMessage;
   final String serverConnectionTitle;
   final String activeServerUrlLabel;
   final String configuredTenantCodeLabel;
@@ -369,6 +445,10 @@ class AppL10n {
   }
 
   static AppL10n forLocale(AppLocaleCode code) => code == AppLocaleCode.my ? my : en;
+
+  String rateLimitedWithSeconds(int seconds) => localeCode == AppLocaleCode.my
+      ? 'တောင်းဆိုမှု အကြိမ်ရေ များနေပါသည်။ $seconds စက္ကန့်ခန့် စောင့်ပြီး ထပ်မံကြိုးစားပါ။'
+      : 'Too many requests. Please wait $seconds seconds and try again.';
 
   /// Converts raw `UPPER_SNAKE_CASE` or `kebab-case` API enums into readable
   /// Title Case text so unknown codes never leak to the UI.
@@ -453,6 +533,10 @@ class AppL10n {
     localeCode: AppLocaleCode.en,
     appTitle: 'Duwun Star Customer',
     restoringSession: 'Restoring customer session...',
+    sessionRestoreFailedTitle: 'Unable to Restore Session',
+    sessionRestoreOfflineMessage: 'Unable to reach the server right now. Your saved sign-in is preserved — check your internet connection and tap Retry.',
+    sessionRestoreUnavailableMessage: 'The service is temporarily unavailable. Your saved sign-in is preserved — please tap Retry in a moment.',
+    backToSignInLabel: 'Back to Sign In',
     sessionExpiredMessage: 'Your session expired. Please sign in again.',
     customerPortalSignIn: 'Customer Portal Sign In',
     phoneNumberLabel: 'Phone Number',
@@ -460,7 +544,7 @@ class AppL10n {
     phoneInvalidError: 'Enter a valid phone number',
     passcodeLabel: 'Passcode',
     passcodeHint: 'Enter your customer passcode',
-    passcodeInvalidError: 'Passcode must be at least 4 digits',
+    passcodeInvalidError: 'Passcode must be at least 6 digits',
     showPasscodeTooltip: 'Show passcode',
     hidePasscodeTooltip: 'Hide passcode',
     signInCustomerPortal: 'Sign In to Customer Portal',
@@ -481,7 +565,37 @@ class AppL10n {
     clearSearchTooltip: 'Clear search',
     dismissErrorTooltip: 'Dismiss error',
     retryLabel: 'Retry',
+    loadMoreLabel: 'Load More',
+    reconnectActionLabel: 'Reconnect',
+    offlineBannerMessage: 'You appear to be offline. Showing available data.',
+    refreshFailedFallback: 'Unable to refresh right now. Showing latest loaded data.',
     loadingLabel: 'Loading...',
+    requestIdLabel: 'Reference ID',
+    errorNetworkOffline:
+        'Unable to reach the server. Please check your internet connection and try again.',
+    errorNetworkTimeout:
+        'The connection timed out. Please check your internet connection and try again.',
+    errorNetworkCleartext:
+        'Insecure HTTP connection was blocked. Please use an HTTPS server address.',
+    errorNetworkCertificate:
+        'Secure connection verification failed. Please check your network or device date and time.',
+    errorRequestCancelled: 'The request was cancelled. Please try again.',
+    errorInvalidCredentials: 'Invalid phone number or passcode. Please check and try again.',
+    errorAccountLocked: 'Too many failed sign-in attempts. Your account is temporarily locked — please try again later.',
+    errorTenantSuspended:
+        'This shop portal is currently unavailable. Please contact the shop directly.',
+    errorPortalAccountInactive:
+        'Your customer portal access is inactive. Please contact the shop for assistance.',
+    errorCustomerOnlyApp: 'This mobile app is for customers only. Staff and administrators must sign in through the web portal.',
+    errorRateLimited: 'Too many requests. Please wait a moment and try again.',
+    errorServiceUnavailable: 'The service is temporarily unavailable. Please try again shortly.',
+    errorUnauthorized: 'Your session is no longer valid. Please sign in again.',
+    errorForbidden: 'You do not have permission to view this information.',
+    errorNotFound: 'The requested record could not be found.',
+    errorConflict: 'This record was updated elsewhere. Please refresh and try again.',
+    errorValidation: 'Please check the entered details and try again.',
+    errorServerUnexpected: 'Something went wrong on our end. Please try again.',
+    authFailedFallback: 'Authentication failed. Please verify your details and try again.',
     portalNavOverview: 'Overview',
     portalNavInvoices: 'Invoices',
     portalNavReceipts: 'Receipts',
@@ -572,6 +686,16 @@ class AppL10n {
     serverAndErrorLogsLabel: 'Server & Error Logs',
     viewErrorLogsAndServerSettings: 'View Error Logs & Server Settings',
     diagnosticsTitle: 'Diagnostics & Server Logs',
+    supportInfoTitle: 'Support & Diagnostics',
+    viewSupportInfoLabel: 'View Support & Reference ID',
+    supportSummaryTitle: 'Support Information',
+    supportSummaryDescription:
+        'Share the reference ID below with shop support if you need assistance.',
+    appVersionLabel: 'App Version',
+    latestRequestIdLabel: 'Latest Reference ID',
+    noRecentRequestIdLabel: 'No reference ID recorded in this session',
+    copyReferenceIdLabel: 'Copy Reference ID',
+    referenceIdCopiedMessage: 'Reference ID copied to clipboard.',
     serverConnectionTitle: 'Dev Server Connection',
     activeServerUrlLabel: 'Active Server URL',
     configuredTenantCodeLabel: 'Configured Tenant Code',
@@ -615,6 +739,10 @@ class AppL10n {
     localeCode: AppLocaleCode.my,
     appTitle: 'ဓူဝံကြယ် ဖောက်သည်အက်ပ်',
     restoringSession: 'ဖောက်သည် အချက်အလက် ပြန်လည်ဖွင့်နေသည်...',
+    sessionRestoreFailedTitle: 'အကောင့်ပြန်လည်ချိတ်ဆက်၍ မရသေးပါ',
+    sessionRestoreOfflineMessage: 'လက်ရှိတွင် ဆာဗာသို့ ချိတ်ဆက်၍ မရသေးပါ။ သင့်အကောင့်ဝင်ရောက်မှုကို သိမ်းဆည်းထားဆဲဖြစ်ပါသည် — အင်တာနက်ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်စမ်းမည် ကို နှိပ်ပါ။',
+    sessionRestoreUnavailableMessage: 'ဝန်ဆောင်မှု ခေတ္တမရရှိနိုင်သေးပါ။ သင့်အကောင့်ဝင်ရောက်မှုကို သိမ်းဆည်းထားဆဲဖြစ်ပါသည် — ခေတ္တစောင့်ပြီး ထပ်စမ်းမည် ကို နှိပ်ပါ။',
+    backToSignInLabel: 'အကောင့်ပြန်ဝင်ရန်',
     sessionExpiredMessage: 'ဝင်ရောက်ချိန် သက်တမ်းကုန်သွားပါပြီ။ ထပ်မံဝင်ရောက်ပါ။',
     customerPortalSignIn: 'ဖောက်သည် ပေါ်တယ် ဝင်ရောက်ရန်',
     phoneNumberLabel: 'ဖုန်းနံပါတ်',
@@ -622,7 +750,7 @@ class AppL10n {
     phoneInvalidError: 'မှန်ကန်သော ဖုန်းနံပါတ် ထည့်သွင်းပါ',
     passcodeLabel: 'လျှို့ဝှက်ကုဒ်',
     passcodeHint: 'ဖောက်သည် လျှို့ဝှက်ကုဒ် ထည့်ပါ',
-    passcodeInvalidError: 'လျှို့ဝှက်ကုဒ်သည် အနည်းဆုံး ဂဏန်း ၄ လုံး ရှိရမည်',
+    passcodeInvalidError: 'လျှို့ဝှက်ကုဒ်သည် အနည်းဆုံး ဂဏန်း ၆ လုံး ရှိရမည်',
     showPasscodeTooltip: 'လျှို့ဝှက်ကုဒ် ပြရန်',
     hidePasscodeTooltip: 'လျှို့ဝှက်ကုဒ် ဖုံးရန်',
     signInCustomerPortal: 'ဖောက်သည် ပေါ်တယ်သို့ ဝင်မည်',
@@ -644,7 +772,39 @@ class AppL10n {
     clearSearchTooltip: 'ရှာဖွေမှု ရှင်းမည်',
     dismissErrorTooltip: 'အကြောင်းကြားချက် ပိတ်ရန်',
     retryLabel: 'ထပ်စမ်းမည်',
+    loadMoreLabel: 'နောက်ထပ် ကြည့်မည်',
+    reconnectActionLabel: 'ပြန်ချိတ်ဆက်မည်',
+    offlineBannerMessage:
+        'အင်တာနက်ချိတ်ဆက်မှု ပြတ်တောက်နေပါသည်။ ရရှိပြီးသား အချက်အလက်များကို ပြသထားပါသည်။',
+    refreshFailedFallback:
+        'လက်ရှိတွင် အသစ်ပြန်ဖွင့်၍ မရသေးပါ။ နောက်ဆုံးရရှိထားသော အချက်အလက်များကို ပြသထားပါသည်။',
     loadingLabel: 'ဖွင့်နေပါသည်...',
+    requestIdLabel: 'ရည်ညွှန်းအမှတ်',
+    errorNetworkOffline:
+        'ဆာဗာသို့ ချိတ်ဆက်၍ မရပါ။ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်မံကြိုးစားပါ။',
+    errorNetworkTimeout: 'ဆာဗာချိတ်ဆက်ချိန် ကုန်ဆုံးသွားပါသည်။ အင်တာနက်စစ်ဆေးပြီး ထပ်မံကြိုးစားပါ။',
+    errorNetworkCleartext:
+        'မလုံခြုံသော HTTP ချိတ်ဆက်မှုကို ပိတ်ပင်ထားပါသည်။ HTTPS ဆာဗာလိပ်စာကို အသုံးပြုပါ။',
+    errorNetworkCertificate:
+        'လုံခြုံရေးလက်မှတ် စစ်ဆေးမှု မအောင်မြင်ပါ။ ကွန်ရက် သို့မဟုတ် ဖုန်းအချိန်ကို စစ်ဆေးပါ။',
+    errorRequestCancelled: 'တောင်းဆိုမှုကို ပယ်ဖျက်လိုက်ပါသည်။ ထပ်မံကြိုးစားပါ။',
+    errorInvalidCredentials:
+        'ဖုန်းနံပါတ် သို့မဟုတ် လျှို့ဝှက်ကုဒ် မှားယွင်းနေပါသည်။ ပြန်လည်စစ်ဆေးပြီး ထပ်မံကြိုးစားပါ။',
+    errorAccountLocked: 'ဝင်ရောက်ရန် ကြိုးစားမှု အကြိမ်ရေ များသွားသောကြောင့် အကောင့်ကို ခေတ္တပိတ်ထားပါသည်။ ခေတ္တစောင့်ပြီးမှ ထပ်မံကြိုးစားပါ။',
+    errorTenantSuspended: 'ဤဆိုင်၏ ပေါ်တယ်ဝန်ဆောင်မှုကို လက်ရှိတွင် အသုံးပြု၍ မရနိုင်သေးပါ။ ဆိုင်သို့ တိုက်ရိုက်ဆက်သွယ်ပါ။',
+    errorPortalAccountInactive:
+        'သင့်ဖောက်သည်ပေါ်တယ် အကောင့်ကို ပိတ်ထားပါသည်။ အကူအညီရယူရန် ဆိုင်သို့ ဆက်သွယ်ပါ။',
+    errorCustomerOnlyApp:
+        'ဤမိုဘိုင်းအက်ပ်သည် ဖောက်သည်များအတွက်သာ ဖြစ်ပါသည်။ ဝန်ထမ်းများသည် ဝဘ်ပေါ်တယ်မှ ဝင်ရောက်ပါ။',
+    errorRateLimited: 'တောင်းဆိုမှု အကြိမ်ရေ များနေပါသည်။ ခေတ္တစောင့်ပြီး ထပ်မံကြိုးစားပါ။',
+    errorServiceUnavailable: 'ဝန်ဆောင်မှု ခေတ္တမရရှိနိုင်သေးပါ။ ခဏအကြာတွင် ထပ်မံကြိုးစားပါ။',
+    errorUnauthorized: 'သင့်အကောင့်ဝင်ရောက်မှု သက်တမ်းကုန်သွားပါပြီ။ ထပ်မံဝင်ရောက်ပါ။',
+    errorForbidden: 'ဤအချက်အလက်ကို ကြည့်ရှုရန် ခွင့်ပြုချက် မရှိပါ။',
+    errorNotFound: 'တောင်းဆိုထားသော အချက်အလက်ကို မတွေ့ရှိပါ။',
+    errorConflict: 'အချက်အလက် ပြောင်းလဲသွားပါသည်။ အသစ်ပြန်လည်ဖွင့်ပြီး ထပ်မံကြိုးစားပါ။',
+    errorValidation: 'ထည့်သွင်းထားသော အချက်အလက်များကို ပြန်လည်စစ်ဆေးပြီး ထပ်မံကြိုးစားပါ။',
+    errorServerUnexpected: 'စနစ်အတွင်း အမှားအယွင်းတစ်ခု ဖြစ်ပွားခဲ့ပါသည်။ ထပ်မံကြိုးစားပါ။',
+    authFailedFallback: 'ဝင်ရောက်မှု မအောင်မြင်ပါ။ အချက်အလက်များကို စစ်ဆေးပြီး ထပ်မံကြိုးစားပါ။',
     portalNavOverview: 'ခြုံငုံသုံးသပ်ချက်',
     portalNavInvoices: 'ဘောင်ချာများ',
     portalNavReceipts: 'ဖြတ်ပိုင်းများ',
@@ -735,6 +895,15 @@ class AppL10n {
     serverAndErrorLogsLabel: 'ဆာဗာနှင့် အမှားမှတ်တမ်းများ',
     viewErrorLogsAndServerSettings: 'အမှားမှတ်တမ်းနှင့် ဆာဗာဆက်တင် ကြည့်ရန်',
     diagnosticsTitle: 'စစ်ဆေးချက်နှင့် ဆာဗာမှတ်တမ်းများ',
+    supportInfoTitle: 'အကူအညီနှင့် စစ်ဆေးချက်',
+    viewSupportInfoLabel: 'အကူအညီနှင့် ရည်ညွှန်းအမှတ် ကြည့်ရန်',
+    supportSummaryTitle: 'အကူအညီ အချက်အလက်',
+    supportSummaryDescription: 'အကူအညီ လိုအပ်ပါက အောက်ပါ ရည်ညွှန်းအမှတ်ကို ဆိုင်သို့ ပေးပို့ပါ။',
+    appVersionLabel: 'အက်ပ်ဗားရှင်း',
+    latestRequestIdLabel: 'နောက်ဆုံး ရည်ညွှန်းအမှတ်',
+    noRecentRequestIdLabel: 'ဤအကြိမ်တွင် ရည်ညွှန်းအမှတ် မရှိသေးပါ',
+    copyReferenceIdLabel: 'ရည်ညွှန်းအမှတ် ကူးယူမည်',
+    referenceIdCopiedMessage: 'ရည်ညွှန်းအမှတ်ကို ကူးယူပြီးပါပြီ။',
     serverConnectionTitle: 'စမ်းသပ်ဆာဗာ ချိတ်ဆက်မှု',
     activeServerUrlLabel: 'လက်ရှိ ဆာဗာလိပ်စာ',
     configuredTenantCodeLabel: 'သတ်မှတ်ထားသော ဆိုင်ကုဒ်',

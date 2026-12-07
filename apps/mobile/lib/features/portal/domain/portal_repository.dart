@@ -3,7 +3,7 @@ import 'portal_models.dart';
 abstract interface class PortalRepository {
   Future<PortalProfile> getProfile();
 
-  Future<List<PortalInvoiceSummary>> listInvoices({
+  Future<PortalPaginatedList<PortalInvoiceSummary>> listInvoices({
     String? status,
     bool unpaidOnly = false,
     int page = 1,
@@ -12,7 +12,7 @@ abstract interface class PortalRepository {
 
   Future<PortalInvoiceDetail> getInvoiceDetail(String id);
 
-  Future<List<PortalReceiptSummary>> listReceipts({int page = 1, int limit = 25});
+  Future<PortalPaginatedList<PortalReceiptSummary>> listReceipts({int page = 1, int limit = 25});
 
   Future<PortalReceiptDetail> getReceiptDetail(String id);
 

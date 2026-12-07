@@ -758,16 +758,17 @@ export class StockCountsService {
               readonly line: (typeof allLines)[number];
               readonly adjustmentId: string;
             }> = [];
+            const linesToSkip: string[] = [];
 
             for (const line of allLines) {
               if (line.status === "SKIPPED" || line.status === "PENDING") {
                 if (line.status === "PENDING") {
-                  await this.stockCountRepo.markLineSkipped(line.id);
+                  linesToSkip.push(line.id);
                 }
                 continue;
               }
               if (skipSet.has(line.id)) {
-                await this.stockCountRepo.markLineSkipped(line.id);
+                linesToSkip.push(line.id);
                 continue;
               }
               if (line.status !== "COUNTED" || line.varianceBaseQuantity === null) {
@@ -780,8 +781,23 @@ export class StockCountsService {
               varianceAdjustments.push({ line, adjustmentId: uuidv7() });
             }
 
+            if (linesToSkip.length > 0) {
+              if (this.stockCountRepo.markLinesSkipped) {
+                await this.stockCountRepo.markLinesSkipped(linesToSkip);
+              } else {
+                for (const skipId of linesToSkip) {
+                  await this.stockCountRepo.markLineSkipped(skipId);
+                }
+              }
+            }
+
             // Deterministic lock order: inventory/products (productId ASC) before number_sequences
             varianceAdjustments.sort((a, b) => a.line.productId.localeCompare(b.line.productId));
+
+            const allowNegativeStock =
+              varianceAdjustments.length > 0 && this.inventoryRepo.isNegativeStockAllowed
+                ? await this.inventoryRepo.isNegativeStockAllowed()
+                : undefined;
 
             // Pass 1: apply all stock movements before allocating sequence numbers
             for (const { line, adjustmentId } of varianceAdjustments) {
@@ -793,6 +809,7 @@ export class StockCountsService {
                 quantityDelta: line.varianceBaseQuantity!,
                 unitCost: line.unitCostSnapshot,
                 updateWac: false,
+                ...(allowNegativeStock !== undefined ? { allowNegativeStock } : {}),
                 referenceType: "STOCK_ADJUSTMENT",
                 referenceId: adjustmentId,
                 actorId: principal.actorId,
@@ -800,41 +817,107 @@ export class StockCountsService {
             }
 
             // Pass 2: allocate ADJUSTMENT numbers, create adjustment rows, and mark lines adjusted
-            for (const { line, adjustmentId } of varianceAdjustments) {
-              const isInbound = compareDecimal(line.varianceBaseQuantity!, "0") > 0;
-              const adjustmentNumber = await this.numberSequencePort.nextSequenceNumber(
-                principal.tenantId,
-                "ADJUSTMENT",
-                summary.branchId,
-              );
+            if (
+              varianceAdjustments.length > 0 &&
+              this.inventoryRepo.createManyStockAdjustments &&
+              this.stockCountRepo.markLinesAdjusted
+            ) {
+              const adjustmentRows: Array<{
+                readonly id: string;
+                readonly tenantId: string;
+                readonly branchId: string;
+                readonly productId: string;
+                readonly unitId: string | null;
+                readonly stockCountId: string;
+                readonly stockCountLineId: string;
+                readonly adjustmentNumber: string;
+                readonly reasonCode: "COUNT_CORRECTION";
+                readonly status: "APPROVED";
+                readonly enteredQuantity: null;
+                readonly conversionFactor: null;
+                readonly quantityDelta: string;
+                readonly unitCost: string | null;
+                readonly notes: string;
+                readonly approvedById: string;
+                readonly approvedAt: Date;
+                readonly createdById: string;
+              }> = [];
+              const adjustedLineIds: string[] = [];
 
-              await this.inventoryRepo.createStockAdjustment({
-                id: adjustmentId,
-                tenantId: principal.tenantId,
-                branchId: summary.branchId,
-                productId: line.productId,
-                unitId: null,
-                stockCountId,
-                stockCountLineId: line.id,
-                adjustmentNumber,
-                reasonCode: "COUNT_CORRECTION",
-                status: "APPROVED",
-                enteredQuantity: null,
-                conversionFactor: null,
-                quantityDelta: line.varianceBaseQuantity!,
-                unitCost: isInbound ? line.unitCostSnapshot : null,
-                notes:
-                  line.notes ??
-                  (input.notes?.trim()
-                    ? input.notes.trim()
-                    : `Physical count variance from ${summary.countNumber}`),
-                approvedById: principal.actorId,
-                approvedAt: now,
-                createdById: line.countedById ?? principal.actorId,
-              });
+              for (const { line, adjustmentId } of varianceAdjustments) {
+                const isInbound = compareDecimal(line.varianceBaseQuantity!, "0") > 0;
+                const adjustmentNumber = await this.numberSequencePort.nextSequenceNumber(
+                  principal.tenantId,
+                  "ADJUSTMENT",
+                  summary.branchId,
+                );
+                adjustmentRows.push({
+                  id: adjustmentId,
+                  tenantId: principal.tenantId,
+                  branchId: summary.branchId,
+                  productId: line.productId,
+                  unitId: null,
+                  stockCountId,
+                  stockCountLineId: line.id,
+                  adjustmentNumber,
+                  reasonCode: "COUNT_CORRECTION",
+                  status: "APPROVED",
+                  enteredQuantity: null,
+                  conversionFactor: null,
+                  quantityDelta: line.varianceBaseQuantity!,
+                  unitCost: isInbound ? line.unitCostSnapshot : null,
+                  notes:
+                    line.notes ??
+                    (input.notes?.trim()
+                      ? input.notes.trim()
+                      : `Physical count variance from ${summary.countNumber}`),
+                  approvedById: principal.actorId,
+                  approvedAt: now,
+                  createdById: line.countedById ?? principal.actorId,
+                });
+                adjustedLineIds.push(line.id);
+                createdAdjustmentIds.push(adjustmentId);
+              }
 
-              await this.stockCountRepo.markLineAdjusted(line.id);
-              createdAdjustmentIds.push(adjustmentId);
+              await this.inventoryRepo.createManyStockAdjustments(adjustmentRows);
+              await this.stockCountRepo.markLinesAdjusted(adjustedLineIds);
+            } else {
+              for (const { line, adjustmentId } of varianceAdjustments) {
+                const isInbound = compareDecimal(line.varianceBaseQuantity!, "0") > 0;
+                const adjustmentNumber = await this.numberSequencePort.nextSequenceNumber(
+                  principal.tenantId,
+                  "ADJUSTMENT",
+                  summary.branchId,
+                );
+
+                await this.inventoryRepo.createStockAdjustment({
+                  id: adjustmentId,
+                  tenantId: principal.tenantId,
+                  branchId: summary.branchId,
+                  productId: line.productId,
+                  unitId: null,
+                  stockCountId,
+                  stockCountLineId: line.id,
+                  adjustmentNumber,
+                  reasonCode: "COUNT_CORRECTION",
+                  status: "APPROVED",
+                  enteredQuantity: null,
+                  conversionFactor: null,
+                  quantityDelta: line.varianceBaseQuantity!,
+                  unitCost: isInbound ? line.unitCostSnapshot : null,
+                  notes:
+                    line.notes ??
+                    (input.notes?.trim()
+                      ? input.notes.trim()
+                      : `Physical count variance from ${summary.countNumber}`),
+                  approvedById: principal.actorId,
+                  approvedAt: now,
+                  createdById: line.countedById ?? principal.actorId,
+                });
+
+                await this.stockCountRepo.markLineAdjusted(line.id);
+                createdAdjustmentIds.push(adjustmentId);
+              }
             }
 
             await this.stockCountRepo.updateStockCountStatus({

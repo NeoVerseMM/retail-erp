@@ -15,6 +15,7 @@ import {
   RequireAudience,
 } from "../../../common/presentation/decorators/auth.decorators.js";
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
+import { Throttle } from "../../../common/presentation/guards/throttle.decorator.js";
 import { UsersService } from "../application/users.service.js";
 import { AcceptStaffInvitationDto, AcceptStaffInvitationResponseDto } from "./users.dto.js";
 
@@ -27,6 +28,7 @@ export class StaffInvitationsAuthController {
 
   @Post("accept-invitation")
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 15, ttl: 60_000 }, identity: { limit: 5, ttl: 60_000 } })
   @ApiOperation({
     summary: "Accept a tenant staff invitation with an authenticated user account",
   })

@@ -78,24 +78,28 @@ class AppPreferencesState {
     this.locale = AppLocaleCode.en,
     this.isUpdating = false,
     this.errorMessage,
+    this.errorRequestId,
   });
 
   final AppThemePreference themeMode;
   final AppLocaleCode locale;
   final bool isUpdating;
   final String? errorMessage;
+  final String? errorRequestId;
 
   AppPreferencesState copyWith({
     AppThemePreference? themeMode,
     AppLocaleCode? locale,
     bool? isUpdating,
     String? errorMessage,
+    String? errorRequestId,
     bool clearError = false,
   }) => AppPreferencesState(
     themeMode: themeMode ?? this.themeMode,
     locale: locale ?? this.locale,
     isUpdating: isUpdating ?? this.isUpdating,
     errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+    errorRequestId: clearError ? null : (errorRequestId ?? this.errorRequestId),
   );
 
   @override
@@ -106,8 +110,9 @@ class AppPreferencesState {
           themeMode == other.themeMode &&
           locale == other.locale &&
           isUpdating == other.isUpdating &&
-          errorMessage == other.errorMessage;
+          errorMessage == other.errorMessage &&
+          errorRequestId == other.errorRequestId;
 
   @override
-  int get hashCode => Object.hash(themeMode, locale, isUpdating, errorMessage);
+  int get hashCode => Object.hash(themeMode, locale, isUpdating, errorMessage, errorRequestId);
 }

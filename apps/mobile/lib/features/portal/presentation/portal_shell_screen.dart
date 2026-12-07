@@ -2,12 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/errors/app_failure.dart';
 import '../../../core/l10n/app_l10n.dart';
+import '../../../core/network/network_connectivity.dart';
 import '../../../core/preferences/preferences_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../auth/presentation/auth_controller.dart';
+import 'portal_providers.dart';
 
 class PortalShellScreen extends ConsumerWidget {
   const PortalShellScreen({super.key, required this.navigationShell});
@@ -42,10 +45,44 @@ class PortalShellScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _reconnectActivePortal(BuildContext context, WidgetRef ref) async {
+    final notifier = ref.read(networkConnectivityProvider.notifier);
+    if (ref.read(networkConnectivityProvider).isReconnecting) {
+      return;
+    }
+    notifier.setReconnecting(true);
+    try {
+      AppFailure? failure;
+      switch (navigationShell.currentIndex) {
+        case 0:
+          final results = await Future.wait(<Future<AppFailure?>>[
+            ref.read(portalProfileProvider.notifier).refresh(),
+            ref.read(portalRecentInvoicesProvider.notifier).refresh(),
+          ]);
+          failure = results[0] ?? results[1];
+        case 1:
+          failure = await ref.read(portalInvoicesProvider.notifier).refresh();
+        case 2:
+          failure = await ref.read(portalReceiptsProvider.notifier).refresh();
+        case 3:
+          failure = await ref.read(portalLoyaltyProvider.notifier).refresh();
+      }
+      if (failure != null && context.mounted) {
+        showSafeRefreshErrorSnackBar(context, failure);
+      }
+    } finally {
+      notifier.setReconnecting(false);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(authControllerProvider).asData?.value;
+    final connectivity = ref.watch(networkConnectivityProvider);
     final prefsError = ref.watch(preferencesControllerProvider.select((s) => s.errorMessage));
+    final prefsErrorRequestId = ref.watch(
+      preferencesControllerProvider.select((s) => s.errorRequestId),
+    );
     final l10n = context.l10n;
     final isMyanmar = context.isMyanmarLocale;
     final shopName = session?.tenant?.name ?? l10n.customerPortalDefaultTitle;
@@ -66,15 +103,24 @@ class PortalShellScreen extends ConsumerWidget {
 
     final bodyContent = Column(
       children: [
+        if (connectivity.isOffline)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
+            child: AppOfflineBanner(
+              isReconnecting: connectivity.isReconnecting,
+              onReconnect: () => _reconnectActivePortal(context, ref),
+            ),
+          ),
         if (prefsError != null && prefsError.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
             child: AppErrorBanner(
               message: prefsError,
+              requestId: prefsErrorRequestId,
               onDismiss: () => ref.read(preferencesControllerProvider.notifier).clearError(),
             ),
           ),
-        Expanded(child: navigationShell),
+        Expanded(key: const ValueKey<String>('portal-navigation-shell'), child: navigationShell),
       ],
     );
 

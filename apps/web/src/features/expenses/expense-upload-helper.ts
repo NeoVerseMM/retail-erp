@@ -1,5 +1,5 @@
 import type { TranslateFn } from "@/i18n/types";
-import { API_BASE_URL, apiClient, extractApiErrorMessage } from "@/lib/api";
+import { uploadPresignedAttachment } from "@/lib/presigned-upload";
 
 export function currentLocalDateTimeInputValue(): string {
   const now = new Date();
@@ -10,48 +10,21 @@ export function currentLocalDateTimeInputValue(): string {
 export async function uploadAndVerifyExpenseReceipt(
   file: File,
   t: TranslateFn,
+  options?: {
+    readonly onProgress?: (percent: number) => void;
+    readonly signal?: AbortSignal;
+  },
 ): Promise<{ readonly id: string; readonly filename: string }> {
-  const { data: presigned, error: presignErr } = await apiClient.POST(
-    "/api/v1/attachments/presign",
-    {
-      body: {
-        purpose: "EXPENSE",
-        filename: file.name,
-        mimeType: file.type || "image/png",
-        byteSize: file.size,
-      },
+  const confirmed = await uploadPresignedAttachment({
+    file,
+    purpose: "EXPENSE",
+    onProgress: options?.onProgress,
+    signal: options?.signal,
+    messages: {
+      presignFailed: t("expenses.presignReceiptError"),
+      uploadStatusFailed: (status) => t("expenses.storageUploadError", { status }),
+      confirmFailed: t("expenses.verifyReceiptError"),
     },
-  );
-  if (presignErr || !presigned) {
-    throw new Error(extractApiErrorMessage(presignErr, t("expenses.presignReceiptError")));
-  }
-
-  const formData = new FormData();
-  for (const [key, value] of Object.entries(presigned.upload.fields)) {
-    formData.append(key, value);
-  }
-  formData.append("file", file);
-
-  const uploadTarget = presigned.upload.uploadUrl.startsWith("/")
-    ? `${API_BASE_URL}${presigned.upload.uploadUrl}`
-    : presigned.upload.uploadUrl;
-
-  const uploadRes = await fetch(uploadTarget, {
-    method: presigned.upload.method,
-    body: formData,
   });
-  if (!uploadRes.ok) {
-    throw new Error(t("expenses.storageUploadError", { status: uploadRes.status }));
-  }
-
-  const { data: confirmed, error: confirmErr } = await apiClient.POST(
-    "/api/v1/attachments/confirm",
-    {
-      body: { attachmentId: presigned.attachment.id },
-    },
-  );
-  if (confirmErr || !confirmed) {
-    throw new Error(extractApiErrorMessage(confirmErr, t("expenses.verifyReceiptError")));
-  }
   return { id: confirmed.id, filename: confirmed.filename };
 }

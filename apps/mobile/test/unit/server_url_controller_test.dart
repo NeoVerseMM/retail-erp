@@ -156,5 +156,38 @@ void main() {
       expect(errorEntry.level, AppLogLevel.error);
       expect(errorEntry.errorDetail, contains('SocketException'));
     });
+
+    test('testConnection ignores candidateUrl when isReleaseMode is true', () async {
+      final probedBaseUrls = <String>[];
+      final container = ProviderContainer(
+        overrides: [
+          preloadedServerUrlProvider.overrideWithValue('https://api.duwunstar.com'),
+          healthDioFactoryProvider.overrideWithValue((baseUrl) {
+            probedBaseUrls.add(baseUrl);
+            final dio = Dio(BaseOptions(baseUrl: baseUrl));
+            dio.httpClientAdapter = _HealthHttpAdapter((_) async {
+              return ResponseBody.fromString(
+                jsonEncode(<String, Object?>{'status': 'ok'}),
+                200,
+                headers: <String, List<String>>{
+                  Headers.contentTypeHeader: <String>['application/json'],
+                },
+              );
+            });
+            return dio;
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final activeUrl = container.read(serverUrlControllerProvider).activeUrl;
+      final result = await container
+          .read(serverUrlControllerProvider.notifier)
+          .testConnection('http://192.168.1.250:4000', true);
+
+      expect(result.ok, isTrue);
+      expect(result.testedUrl, activeUrl);
+      expect(probedBaseUrls, <String>[activeUrl]);
+    });
   });
 }

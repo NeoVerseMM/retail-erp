@@ -1,6 +1,11 @@
 import { deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { MAX_IMPORT_ROWS, parseSpreadsheetBuffer, sanitizeTextCell } from "./spreadsheet-parser.js";
+import {
+  MAX_IMPORT_ROWS,
+  parseSpreadsheetBuffer,
+  parseSpreadsheetBufferAsync,
+  sanitizeTextCell,
+} from "./spreadsheet-parser.js";
 
 function buildStoredZip(
   files: ReadonlyArray<{ readonly name: string; readonly content: string }>,
@@ -221,5 +226,26 @@ describe("spreadsheet-parser", () => {
     expect(() =>
       parseSpreadsheetBuffer({ filename: "rowbomb.csv", buffer: Buffer.from(manyCsvRows) }),
     ).toThrow(/maximum limit/i);
+  });
+
+  it("parseSpreadsheetBufferAsync matches synchronous parser for both CSV and XLSX", async () => {
+    const csv = Buffer.from("sku,name\nSKU-01,Item One\n", "utf8");
+    await expect(
+      parseSpreadsheetBufferAsync({ filename: "products.csv", buffer: csv }),
+    ).resolves.toEqual(parseSpreadsheetBuffer({ filename: "products.csv", buffer: csv }));
+
+    const zip = buildStoredZip([
+      {
+        name: "xl/sharedStrings.xml",
+        content: `<sst><si><t>sku</t></si><si><t>name</t></si><si><t>LED-9W</t></si><si><t>9W LED Bulb</t></si></sst>`,
+      },
+      {
+        name: "xl/worksheets/sheet1.xml",
+        content: `<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row><row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2" t="s"><v>3</v></c></row></sheetData></worksheet>`,
+      },
+    ]);
+    await expect(
+      parseSpreadsheetBufferAsync({ filename: "products.xlsx", buffer: zip }),
+    ).resolves.toEqual(parseSpreadsheetBuffer({ filename: "products.xlsx", buffer: zip }));
   });
 });

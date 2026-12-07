@@ -2,7 +2,7 @@
 
 import type { components } from "@retail-erp/api-client";
 import { IDEMPOTENCY_KEY_HEADER } from "@retail-erp/api-client";
-import { compareDecimal, generateSafeUuid, multiplyMoney } from "@retail-erp/shared-utils";
+import { compareDecimal, multiplyMoney } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Award, Clock, Coins, Gift, Sparkles } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -14,6 +14,7 @@ import {
   isInteractiveRowTarget,
   MetricStrip,
   PageHeader,
+  QueryErrorState,
   RowChevronCell,
   StatusBadge,
   TableSkeleton,
@@ -28,9 +29,11 @@ import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
 import { useI18n } from "@/i18n/i18n-provider";
-import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { apiClient, extractApiErrorMessage, toApiClientError } from "@/lib/api";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/date-format";
+import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
+import { triggerLockedMutation, useSubmitLock } from "@/lib/use-submit-lock";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
@@ -70,14 +73,18 @@ export default function AdminLoyaltyPage() {
 
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
+  const [idempotency] = useState(() => new PayloadIdempotencyTracker());
+  const programSubmitLock = useSubmitLock();
+  const ruleSubmitLock = useSubmitLock();
+  const adjustSubmitLock = useSubmitLock();
 
   const programQuery = useQuery({
     queryKey: ["loyalty-program"],
     enabled: canReadCustomers,
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/loyalty/program");
+      const { data, error, response } = await apiClient.GET("/api/v1/loyalty/program");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("loyalty.loadProgramError")));
+        throw toApiClientError(error, t("loyalty.loadProgramError"), response.status);
       }
       if (data.program) {
         setProgramName(data.program.name);
@@ -111,11 +118,14 @@ export default function AdminLoyaltyPage() {
     queryKey: ["loyalty-account", effectiveCustomerId],
     enabled: canReadCustomers && Boolean(effectiveCustomerId),
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/loyalty/accounts/{customerId}", {
-        params: { path: { customerId: effectiveCustomerId }, query: { page: 1, limit: 25 } },
-      });
+      const { data, error, response } = await apiClient.GET(
+        "/api/v1/loyalty/accounts/{customerId}",
+        {
+          params: { path: { customerId: effectiveCustomerId }, query: { page: 1, limit: 25 } },
+        },
+      );
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("loyalty.loadLedgerError")));
+        throw toApiClientError(error, t("loyalty.loadLedgerError"), response.status);
       }
       return data;
     },
@@ -211,15 +221,16 @@ export default function AdminLoyaltyPage() {
 
   const adjustPointsMutation = useMutation({
     mutationFn: async () => {
+      const body = {
+        customerId: effectiveCustomerId,
+        pointsDelta: adjustDelta.trim(),
+        notes: adjustNotes.trim(),
+      };
       const { data, error } = await apiClient.POST("/api/v1/loyalty/adjustments", {
         params: {
-          header: { [IDEMPOTENCY_KEY_HEADER]: generateSafeUuid() },
+          header: { [IDEMPOTENCY_KEY_HEADER]: idempotency.getKey("adjust-points", body) },
         },
-        body: {
-          customerId: effectiveCustomerId,
-          pointsDelta: adjustDelta.trim(),
-          notes: adjustNotes.trim(),
-        },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, t("loyalty.adjustPointsError")));
@@ -227,6 +238,7 @@ export default function AdminLoyaltyPage() {
       return data;
     },
     onSuccess: (tx) => {
+      idempotency.reset("adjust-points");
       setFeedbackError(null);
       const message = t("loyalty.adjustedBalanceToast", {
         delta: tx.pointsDelta,
@@ -270,17 +282,23 @@ export default function AdminLoyaltyPage() {
 
   function handleSaveProgram(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    saveProgramMutation.mutate();
+    triggerLockedMutation(programSubmitLock, saveProgramMutation.isPending, (release) => {
+      saveProgramMutation.mutate(undefined, { onSettled: release });
+    });
   }
 
   function handleCreateRule(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    createRuleMutation.mutate();
+    triggerLockedMutation(ruleSubmitLock, createRuleMutation.isPending, (release) => {
+      createRuleMutation.mutate(undefined, { onSettled: release });
+    });
   }
 
   function handleAdjustPoints(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    adjustPointsMutation.mutate();
+    triggerLockedMutation(adjustSubmitLock, adjustPointsMutation.isPending, (release) => {
+      adjustPointsMutation.mutate(undefined, { onSettled: release });
+    });
   }
 
   if (!canReadCustomers) {
@@ -509,6 +527,17 @@ export default function AdminLoyaltyPage() {
             {accountQuery.isLoading ? (
               <div className="p-3">
                 <TableSkeleton rows={4} columns={4} label={t("actions.loading")} />
+              </div>
+            ) : accountQuery.isError ? (
+              <div className="p-3">
+                <QueryErrorState
+                  error={accountQuery.error}
+                  title={t("loyalty.loadLedgerError")}
+                  fallbackMessage={t("loyalty.loadLedgerError")}
+                  isRetrying={accountQuery.isFetching}
+                  onRetry={() => accountQuery.refetch()}
+                  testId="loyalty-ledger-error"
+                />
               </div>
             ) : !account || account.transactions.length === 0 ? (
               <div className="p-3">
@@ -808,6 +837,17 @@ export default function AdminLoyaltyPage() {
           {programQuery.isLoading ? (
             <div className="p-3">
               <TableSkeleton rows={3} columns={6} label={t("actions.loading")} />
+            </div>
+          ) : programQuery.isError ? (
+            <div className="p-3">
+              <QueryErrorState
+                error={programQuery.error}
+                title={t("loyalty.loadProgramError")}
+                fallbackMessage={t("loyalty.loadProgramError")}
+                isRetrying={programQuery.isFetching}
+                onRetry={() => programQuery.refetch()}
+                testId="loyalty-program-error"
+              />
             </div>
           ) : rules.length === 0 ? (
             <div className="p-3">

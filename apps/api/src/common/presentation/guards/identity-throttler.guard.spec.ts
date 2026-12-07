@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import type { ExecutionContext } from "@nestjs/common";
 import type { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
@@ -15,6 +16,13 @@ function makeFakeJwt(payload: Record<string, unknown>): string {
   const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
   return `${header}.${body}.sig`;
+}
+
+function makeSignedHs256Jwt(payload: Record<string, unknown>, secret: string): string {
+  const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+  const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const sig = createHmac("sha256", secret).update(`${header}.${body}`, "utf8").digest("base64url");
+  return `${header}.${body}.${sig}`;
 }
 
 describe("extractIdentityTracker", () => {
@@ -160,6 +168,51 @@ describe("extractIdentityTracker", () => {
     expect(extractIdentityTracker(portalReq)).toBe("portal:DUWUNSTAR:09250000001");
   });
 
+  it("binds verified HS256 rotated access tokens to the same sub hash while keeping forged tokens isolated", () => {
+    const jwtSecret = "unit-test-jwt-secret-at-least-32-chars!!";
+    const validJwt1 = makeSignedHs256Jwt(
+      { sub: "user-rot-1", jti: "jti-1", exp: Math.floor(Date.now() / 1000) + 900 },
+      jwtSecret,
+    );
+    const validJwt2 = makeSignedHs256Jwt(
+      { sub: "user-rot-1", jti: "jti-2", exp: Math.floor(Date.now() / 1000) + 900 },
+      jwtSecret,
+    );
+    const forgedJwt = makeFakeJwt({ sub: "user-rot-1", jti: "forged" });
+
+    const req1 = {
+      originalUrl: "/api/v1/users/me/mfa/confirm",
+      method: "POST",
+      headers: { authorization: `Bearer ${validJwt1}` },
+    } as unknown as Request;
+    const req2 = {
+      originalUrl: "/api/v1/users/me/mfa/confirm",
+      method: "POST",
+      headers: { authorization: `Bearer ${validJwt2}` },
+    } as unknown as Request;
+    const reqForged = {
+      originalUrl: "/api/v1/users/me/mfa/confirm",
+      method: "POST",
+      headers: { authorization: `Bearer ${forgedJwt}` },
+    } as unknown as Request;
+    const refreshReq = {
+      originalUrl: "/api/v1/auth/refresh",
+      method: "POST",
+      headers: {},
+      cookies: { "__Host-staff_rt": "rt-opaque-secret-token" },
+      body: {},
+    } as unknown as Request;
+
+    const t1 = extractIdentityTracker(req1, jwtSecret);
+    const t2 = extractIdentityTracker(req2, jwtSecret);
+    const tForged = extractIdentityTracker(reqForged, jwtSecret);
+
+    expect(t1).toMatch(/^mfa-confirm-actor:[0-9a-f]{16}$/);
+    expect(t1).toBe(t2);
+    expect(tForged).not.toBe(t1);
+    expect(extractIdentityTracker(refreshReq, jwtSecret)).toMatch(/^refresh:[0-9a-f]{16}$/);
+  });
+
   it("ignores non-identity endpoints", () => {
     const req = {
       originalUrl: "/api/v1/users/me/profile",
@@ -249,7 +302,7 @@ describe("IdentityThrottlerGuard", () => {
     const makePublicCtx = (ip: string) =>
       createHttpContext(
         {
-          originalUrl: "/api/v1/health",
+          originalUrl: "/api/v1/branches",
           ip,
           headers: {},
         },
@@ -312,7 +365,7 @@ describe("IdentityThrottlerGuard", () => {
 
     const ctx = createHttpContext(
       {
-        originalUrl: "/api/v1/health",
+        originalUrl: "/api/v1/branches",
         ip: "10.0.0.10",
         headers: {},
       },
@@ -331,5 +384,40 @@ describe("IdentityThrottlerGuard", () => {
     await expect(guard.canActivate(ctx)).resolves.toBe(true);
     await expect(guard.canActivate(ctx)).resolves.toBe(true);
     await expect(guard.canActivate(ctx)).rejects.toThrow(RateLimitExceededException);
+  });
+
+  it("exempts /api/v1/health and /api/v1/health/ready liveness/readiness probes from throttling", async () => {
+    const overrides: ThrottleOverrides = {
+      default: { limit: 1, ttl: 60_000 },
+      identity: { limit: 1, ttl: 60_000 },
+    };
+    const reflector = {
+      getAllAndOverride: () => overrides,
+    } as unknown as Reflector;
+    const consume = vi.fn<RedisRateLimitStore["consume"]>();
+    const guard = new IdentityThrottlerGuard(reflector, undefined, {
+      consume,
+    } as unknown as RedisRateLimitStore);
+
+    const headers: Record<string, string> = {};
+    for (let i = 0; i < 10; i += 1) {
+      await expect(
+        guard.canActivate(
+          createHttpContext(
+            { originalUrl: "/api/v1/health", ip: "10.0.0.5", headers: {} },
+            headers,
+          ),
+        ),
+      ).resolves.toBe(true);
+      await expect(
+        guard.canActivate(
+          createHttpContext(
+            { originalUrl: "/api/v1/health/ready", ip: "10.0.0.5", headers: {} },
+            headers,
+          ),
+        ),
+      ).resolves.toBe(true);
+    }
+    expect(consume).not.toHaveBeenCalled();
   });
 });

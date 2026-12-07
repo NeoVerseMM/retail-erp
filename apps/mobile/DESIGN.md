@@ -2,7 +2,7 @@
 
 > Mobile platform specification for `apps/mobile` Flutter (iOS and Android only — strictly no Flutter Web), implementing the **Unified Cross-Platform Design System (`v3.3.0` · Liquid Mist Wave 3A)** ([`docs/design-system/DESIGN_SYSTEM.md`](../../docs/design-system/DESIGN_SYSTEM.md), [`ADR-0010`](../../docs/adr/ADR-0010-unified-cross-platform-design-system-and-tokens.md), [`ADR-0011`](../../docs/adr/ADR-0011-liquid-mist-v3-materials.md), [`ADR-0013`](../../docs/adr/ADR-0013-domain-code-web-auth-no-switching-and-customer-only-mobile.md)). Canonical color, material, spacing, radius, motion, breakpoint, and 15-role typography tokens are generated from [`packages/design-tokens`](../../packages/design-tokens/package.json) into committed [`lib/core/theme/app_tokens.g.dart`](./lib/core/theme/app_tokens.g.dart) (keeping Flutter independent of Node/`pnpm` per `ADR-0001`).
 
-This specification defines the mandatory visual language, Material 3 design tokens, dual-script typography (`Inter` + `NotoSansMyanmar`), 5-tier adaptive layout rhythm, accessibility rules, and shared UI component catalog for the **`apps/mobile` Customer Portal Flutter application** (`_SplashScreen`, `LoginScreen`, `PortalShellScreen`, `PortalOverviewScreen`, `PortalInvoicesScreen`, `PortalInvoiceDetailScreen`, `PortalReceiptsScreen`, `PortalReceiptDetailScreen`, `PortalLoyaltyScreen`, `PreferencesSheet`, `DiagnosticsSheet`). Per `ADR-0013`, staff POS/inventory workflows belong exclusively in `apps/web`.
+This specification defines the mandatory visual language, Material 3 design tokens, dual-script typography (`Inter` + `NotoSansMyanmar`), 5-tier adaptive layout rhythm, accessibility rules, and shared UI component catalog for the **`apps/mobile` Customer Portal Flutter application** (`SplashScreen`, `LoginScreen`, `PortalShellScreen`, `PortalOverviewScreen`, `PortalInvoicesScreen`, `PortalInvoiceDetailScreen`, `PortalReceiptsScreen`, `PortalReceiptDetailScreen`, `PortalLoyaltyScreen`, `PreferencesSheet`, `DiagnosticsSheet`). Per `ADR-0013`, staff POS/inventory workflows belong exclusively in `apps/web`.
 
 ---
 
@@ -125,13 +125,13 @@ No feature screen may invent bespoke card shells, custom buttons, unstyled text 
 | `AppMetricTile` & `AppMoneyText` | `app_money_metric.dart` | `AppMetricTile` renders compact KPI card using `AppTypography.financialAmount` (`16 sp w700 tabularFigures`, optional `valueStyle`); `AppMoneyText` formats exact `Decimal` strings (`MoneyFormatter`) with `FontFeature.tabularFigures()` + Myanmar safety. |
 | `AppReceiptShopHeader` & `AppReceiptWalletCard` | `app_receipt_sections.dart` | Receipt detail shop header and loyalty wallet summary bound directly to `AppTypography.{body, caption, subsectionTitle}` (zero `theme.textTheme` fallbacks). |
 | `AppSectionHeader`, `AppSheetDragHandle`, `AppKeyValueRow` | `app_layout_primitives.dart` | `AppSectionHeader` (`sectionTitle` + `buttonLabel` action), `AppSheetDragHandle` (`36x4 dp`, `ExcludeSemantics`), and `AppKeyValueRow` (`2.0x` safe ledger key-value layout). |
-| `AppEmptyState`, `AppErrorBanner`, `AppLoadingState` | `app_feedback.dart` | Semantic loading live region, centered empty state with recovery CTA, and high-contrast `dangerSoft` inline error banner (`>= 48dp` dismiss/retry targets). |
+| `AppEmptyState`, `AppErrorBanner`, `AppOfflineBanner`, `AppLoadingState` | `app_feedback.dart` | Semantic loading live region, centered empty state with recovery CTA, high-contrast `dangerSoft` inline error banner (`>= 48dp` dismiss/retry targets + optional localized `requestId` caption), and non-blocking Wave 3A `loyaltySoft` offline/reconnecting strip. |
 
 ---
 
 ## 6. Screen Architecture & Consistency Checklist (`ADR-0013`)
 
-1. **Splash (`_SplashScreen` in `app_router.dart`)**: Uses `AppLoadingState` with `Inter` + `NotoSansMyanmar`.
+1. **Splash (`SplashScreen` in `app_router.dart`)**: Uses `AppLoadingState` (`Inter` + `NotoSansMyanmar`) while restoring sessions, and renders a scrollable Liquid Mist offline/server recovery layout (`AppErrorBanner`, primary `Retry`, secondary `Back to Sign In`, pre-auth `EN`/`မြန်မာ` chips, and `PreferencesAppBarButton`) when cold-start session verification fails transiently without wiping stored tokens.
 2. **Authentication (`/login`, `LoginScreen`)**:
    - Unified clean card layout (`maxWidth: 440`) centered inside `SafeArea` + scrollable viewport, with a quiet tinted storefront badge (`accentSoft` fill + `border` outline), `AppTypography.pageTitle`, `AppTypography.subsectionTitle`, and `ChoiceChip` language selector (`accentSoft`/`accent` WCAG AA).
    - **Customer-Only Login (`Phone Number + Passcode`)** bound to build-configured `TENANT_CODE` (validated server-side; zero Domain Code input and zero Staff mode toggle per `ADR-0013`), plus top-right Preferences button (`>= 48x48dp`).

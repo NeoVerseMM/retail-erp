@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { normalizeBilingualText, normalizeOptionalBilingualText } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
@@ -7,6 +7,7 @@ import {
 } from "../../../common/application/unit-of-work.port.js";
 import { NotFoundDomainError } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { TenantCacheService } from "../../../common/infrastructure/cache/tenant-cache.service.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import {
   BRAND_REPOSITORY_PORT,
@@ -20,12 +21,20 @@ export class BrandsService {
     @Inject(UNIT_OF_WORK_PORT) private readonly unitOfWork: UnitOfWorkPort,
     @Inject(BRAND_REPOSITORY_PORT) private readonly brandRepo: BrandRepositoryPort,
     private readonly auditLogsFacade: AuditLogsFacade,
+    @Optional() private readonly tenantCache?: TenantCacheService,
   ) {}
 
   async listBrands(
     principal: StaffTenantContext,
     filter: { readonly includeArchived: boolean; readonly search?: string },
   ): Promise<readonly BrandRecord[]> {
+    const hasSearch = Boolean(filter.search && filter.search.trim().length > 0);
+    if (!hasSearch && this.tenantCache) {
+      const namespace = filter.includeArchived ? "brands:all:arch=1" : "brands:all:arch=0";
+      return this.tenantCache.getOrLoadTenantRef(principal.tenantId, namespace, () =>
+        this.unitOfWork.runInTenantTransaction(principal, () => this.brandRepo.listAll(filter)),
+      );
+    }
     return this.unitOfWork.runInTenantTransaction(principal, () => this.brandRepo.listAll(filter));
   }
 
@@ -33,8 +42,8 @@ export class BrandsService {
     principal: StaffTenantContext,
     input: { readonly name: string; readonly nameSecondary?: string | null },
   ): Promise<BrandRecord> {
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const created = await this.brandRepo.create({
+    const created = await this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const row = await this.brandRepo.create({
         id: uuidv7(),
         tenantId: principal.tenantId,
         name: normalizeBilingualText(input.name),
@@ -48,13 +57,19 @@ export class BrandsService {
         actorType: "STAFF",
         action: "BRAND_CREATED",
         entityType: "BRAND",
-        entityId: created.id,
-        newValues: { name: created.name, nameSecondary: created.nameSecondary },
+        entityId: row.id,
+        newValues: { name: row.name, nameSecondary: row.nameSecondary },
         requestId: principal.requestId,
       });
 
-      return created;
+      return row;
     });
+    await this.tenantCache?.invalidateTenantRef(
+      principal.tenantId,
+      "brands:all:arch=0",
+      "brands:all:arch=1",
+    );
+    return created;
   }
 
   async updateBrand(
@@ -66,7 +81,7 @@ export class BrandsService {
       readonly isActive?: boolean;
     },
   ): Promise<BrandRecord> {
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+    const updated = await this.unitOfWork.runInTenantTransaction(principal, async () => {
       const existing = await this.brandRepo.findById(brandId);
       if (!existing) {
         throw new NotFoundDomainError(`Brand "${brandId}" not found.`, "BRAND_NOT_FOUND");
@@ -75,7 +90,7 @@ export class BrandsService {
       const nextArchivedAt =
         patch.isActive === undefined ? undefined : patch.isActive ? null : new Date();
 
-      const updated = await this.brandRepo.update(existing.id, {
+      const saved = await this.brandRepo.update(existing.id, {
         ...(patch.name !== undefined ? { name: normalizeBilingualText(patch.name) } : {}),
         ...(patch.nameSecondary !== undefined
           ? { nameSecondary: normalizeOptionalBilingualText(patch.nameSecondary) ?? null }
@@ -90,21 +105,27 @@ export class BrandsService {
         actorType: "STAFF",
         action: "BRAND_UPDATED",
         entityType: "BRAND",
-        entityId: updated.id,
+        entityId: saved.id,
         oldValues: {
           name: existing.name,
           nameSecondary: existing.nameSecondary,
           isActive: existing.isActive,
         },
         newValues: {
-          name: updated.name,
-          nameSecondary: updated.nameSecondary,
-          isActive: updated.isActive,
+          name: saved.name,
+          nameSecondary: saved.nameSecondary,
+          isActive: saved.isActive,
         },
         requestId: principal.requestId,
       });
 
-      return updated;
+      return saved;
     });
+    await this.tenantCache?.invalidateTenantRef(
+      principal.tenantId,
+      "brands:all:arch=0",
+      "brands:all:arch=1",
+    );
+    return updated;
   }
 }

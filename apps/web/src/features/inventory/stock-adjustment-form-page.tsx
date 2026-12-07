@@ -29,6 +29,7 @@ import {
   isValidSignedQuantityInput,
 } from "@/lib/money";
 import { resolveSafeReturnTo } from "@/lib/navigation-context";
+import { triggerLockedMutation, useSubmitLock } from "@/lib/use-submit-lock";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
@@ -82,6 +83,7 @@ export function StockAdjustmentFormPage() {
   const [notes, setNotes] = useState("");
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [idempotency] = useState(() => new PayloadIdempotencyTracker());
+  const adjustSubmitLock = useSubmitLock();
 
   const branchesQuery = useQuery({
     queryKey: ["branches-options"],
@@ -226,7 +228,9 @@ export function StockAdjustmentFormPage() {
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setFeedbackError(null);
-    adjustMutation.mutate();
+    triggerLockedMutation(adjustSubmitLock, adjustMutation.isPending, (release) => {
+      adjustMutation.mutate(undefined, { onSettled: release });
+    });
   }
 
   const breadcrumbs = [

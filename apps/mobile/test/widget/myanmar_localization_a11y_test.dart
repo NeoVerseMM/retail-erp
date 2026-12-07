@@ -209,7 +209,7 @@ void main() {
             limit: any(named: 'limit'),
           ),
         ).thenAnswer(
-          (_) async => const [
+          (_) async => const PortalPaginatedList<PortalInvoiceSummary>.singlePage([
             PortalInvoiceSummary(
               id: 'inv-1',
               invoiceNumber: 'INV-2026-0001',
@@ -225,7 +225,7 @@ void main() {
               returnedTotal: '0.0000',
               outstandingAmount: '108000.0000',
             ),
-          ],
+          ]),
         );
         when(() => portalRepo.getInvoiceDetail('inv-1')).thenAnswer(
           (_) async => const PortalInvoiceDetail(
@@ -262,7 +262,7 @@ void main() {
             limit: any(named: 'limit'),
           ),
         ).thenAnswer(
-          (_) async => const [
+          (_) async => const PortalPaginatedList<PortalReceiptSummary>.singlePage([
             PortalReceiptSummary(
               id: 'rcp-1',
               paymentId: 'pay-1',
@@ -273,7 +273,7 @@ void main() {
               amount: '50000.0000',
               issuedAt: '2026-11-19T09:00:00.000Z',
             ),
-          ],
+          ]),
         );
         when(() => portalRepo.getReceiptDetail('rcp-1')).thenAnswer(
           (_) async => const PortalReceiptDetail(
@@ -367,13 +367,13 @@ void main() {
           () => prefsRepo.updatePortalPreferences(themeMode: AppThemePreference.dark, locale: null),
         ).called(1);
 
-        // Trigger failing PATCH back to Light and verify rollback + AppErrorBanner
+        // Trigger failing PATCH back to Light and verify rollback + localized MY AppErrorBanner
         await tester.tap(find.text(AppL10n.my.themeLight));
         await tester.pumpAndSettle();
         expect(
           find.descendant(
             of: find.byType(PreferencesSheet),
-            matching: find.text('Network offline during preference sync.'),
+            matching: find.text(AppL10n.my.errorNetworkOffline),
           ),
           findsOneWidget,
         );
@@ -489,7 +489,11 @@ void main() {
               page: any(named: 'page'),
               limit: any(named: 'limit'),
             ),
-          ).thenAnswer((_) async => const []);
+          ).thenAnswer(
+            (_) async => const PortalPaginatedList<PortalInvoiceSummary>.singlePage(
+              <PortalInvoiceSummary>[],
+            ),
+          );
 
           await tester.pumpWidget(
             ProviderScope(

@@ -88,7 +88,7 @@ test("Phase 4 (ADR-0015) Staff Admin ERP workflow: Product Attachments, M:N Supp
   await page.getByRole("link", { name: "Suppliers & Purchases", exact: true }).click();
   await page.waitForURL("**/admin/purchases");
 
-  await page.getByRole("button", { name: "Suppliers & AP" }).click();
+  await page.getByTestId("purchases-tab-suppliers").click();
   await expect(page.getByTestId("purchases-new-supplier-button")).toBeVisible();
   const supRow = page.locator("tr", { hasText: "SUP-0001" }).first();
   await expect(supRow).toBeVisible();
@@ -102,7 +102,7 @@ test("Phase 4 (ADR-0015) Staff Admin ERP workflow: Product Attachments, M:N Supp
   await supplierDetailPage.getByTestId("page-header-back-link").click();
   await page.waitForURL(/\/admin\/purchases(?:\?.*)?$/);
 
-  await page.getByRole("button", { name: "Purchase Orders" }).click();
+  await page.getByTestId("purchases-tab-orders").click();
   await page.getByTestId("purchases-new-po-button").click();
   await page.waitForURL("**/admin/purchases/new*");
   const poCreatePage = page.getByTestId("purchase-create-page");

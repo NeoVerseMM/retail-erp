@@ -31,6 +31,7 @@ import {
   RequirePermissions,
 } from "../../../common/presentation/decorators/auth.decorators.js";
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
+import { Throttle } from "../../../common/presentation/guards/throttle.decorator.js";
 import { CustomersService } from "../application/customers.service.js";
 import type {
   CustomerCreditRecord,
@@ -169,6 +170,7 @@ export class CustomersController {
 
   @Post(":id/portal-access")
   @RequirePermissions("customers.write")
+  @Throttle({ default: { limit: 30, ttl: 60_000 }, identity: { limit: 15, ttl: 60_000 } })
   @ApiOperation({
     summary: "Provision Mobile Customer Portal credentials (Phone + Passcode, OBD-05)",
   })
@@ -186,6 +188,7 @@ export class CustomersController {
 
   @Patch(":id/portal-access")
   @RequirePermissions("customers.write")
+  @Throttle({ default: { limit: 30, ttl: 60_000 }, identity: { limit: 15, ttl: 60_000 } })
   @ApiOperation({
     summary: "Update Mobile Customer Portal phone, passcode, or activation state",
   })

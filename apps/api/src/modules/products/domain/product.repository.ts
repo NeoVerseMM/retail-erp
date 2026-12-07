@@ -181,6 +181,24 @@ export interface ProductRepositoryPort {
     readonly categoryByName: ReadonlyMap<string, string>;
     readonly brandByName: ReadonlyMap<string, string>;
   }>;
+  findImportProductsBySkus?(
+    tenantId: string,
+    skus: readonly string[],
+  ): Promise<
+    ReadonlyMap<
+      string,
+      {
+        readonly id: string;
+        readonly sku: string;
+        readonly name: string;
+        readonly nameSecondary: string | null;
+        readonly isActive: boolean;
+        readonly archivedAt: Date | null;
+        readonly baseUnitCode: string;
+        readonly baseUnitAllowsDecimal: boolean;
+      }
+    >
+  >;
 }
 
 export const PRODUCT_REPOSITORY_PORT = Symbol("PRODUCT_REPOSITORY_PORT");

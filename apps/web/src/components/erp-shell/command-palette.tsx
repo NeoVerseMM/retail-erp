@@ -27,7 +27,7 @@ interface CommandPaletteProps {
 
 export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const router = useRouter();
-  const { hasPermission } = useAuth();
+  const { session, hasPermission } = useAuth();
   const { preferences, updatePreferences } = usePreferences();
   const { t } = useI18n();
 
@@ -52,7 +52,9 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   });
 
   const commands = useMemo<readonly CommandItem[]>(() => {
-    const modules = getVisibleModules(hasPermission).map<CommandItem>((mod) => ({
+    const modules = getVisibleModules(hasPermission, {
+      sessionKind: session?.sessionKind,
+    }).map<CommandItem>((mod) => ({
       id: `mod-${mod.key}`,
       category: t(`domains.${mod.domain}`),
       label: t(`nav.${mod.key}`),
@@ -126,7 +128,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
     }));
 
     return [...modules, ...layoutItems, ...themeItems, ...localeItems, ...densityItems];
-  }, [hasPermission, onClose, router, t, updatePreferences]);
+  }, [hasPermission, onClose, router, session?.sessionKind, t, updatePreferences]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

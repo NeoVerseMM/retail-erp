@@ -8,7 +8,7 @@
   "functions": {
     "api/index.mjs": {
       "includeFiles": "dist/**",
-      "maxDuration": 30
+      "maxDuration": 60
     }
   },
   "rewrites": [

@@ -25,11 +25,23 @@ export { FilterToolbar } from "./filter-toolbar";
 export { MetricStrip, type MetricStripItem, type MetricStripTone } from "./metric-strip";
 export { PageHeader, type PageBreadcrumbItem, type PageHeaderProps } from "./page-header";
 export {
+  DashboardPageSkeleton,
+  FormCardSkeleton,
+  PosCatalogSkeleton,
+  UploadProgressBar,
+  WorkspacePageSkeleton,
+  type FormCardSkeletonProps,
+  type PosCatalogSkeletonProps,
+  type SkeletonLabelProps,
+  type UploadProgressBarProps,
+} from "./page-loading-skeleton";
+export {
   buildQuantityDisplayModel,
   QuantityDisplay,
   type QuantityDisplayModel,
   type QuantityDisplayProps,
 } from "./quantity-display";
+export { QueryErrorState, type QueryErrorStateProps } from "./query-error-state";
 export {
   STATUS_REGISTRY,
   StatusBadge,
@@ -43,3 +55,14 @@ export {
   type StatusTone,
 } from "./status-badge";
 export { TableSkeleton } from "./table-skeleton";
+export {
+  ContextRail,
+  ExceptionBanner,
+  WorklistTabs,
+  type ContextRailItem,
+  type ContextRailProps,
+  type ContextRailTone,
+  type ExceptionBannerProps,
+  type WorklistTabItem,
+  type WorklistTabsProps,
+} from "./worklist-primitives";

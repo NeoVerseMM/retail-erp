@@ -189,12 +189,14 @@ export interface StockCountRepositoryPort {
   }): Promise<StockCountLineRecord>;
   markPendingLinesSkipped(stockCountId: string): Promise<number>;
   markLineSkipped(stockCountLineId: string): Promise<void>;
+  markLinesSkipped?(stockCountLineIds: readonly string[]): Promise<void>;
   markLinesForRecount(input: {
     readonly stockCountId: string;
     readonly lineIds: readonly string[];
     readonly reason: string;
   }): Promise<void>;
   markLineAdjusted(stockCountLineId: string): Promise<void>;
+  markLinesAdjusted?(stockCountLineIds: readonly string[]): Promise<void>;
   updateStockCountStatus(input: {
     readonly stockCountId: string;
     readonly status: StockCountStatusValue;

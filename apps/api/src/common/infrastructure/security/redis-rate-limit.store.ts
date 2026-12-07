@@ -1,8 +1,9 @@
 import * as net from "node:net";
 import * as tls from "node:tls";
 import { URL } from "node:url";
-import { Inject, Injectable, Optional } from "@nestjs/common";
+import { Inject, Injectable, Logger, type OnModuleDestroy, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { MetricsRegistryService } from "../observability/metrics-registry.service.js";
 
 export interface RedisConsumeResult {
   readonly count: number;
@@ -25,8 +26,15 @@ type RespValue =
   | { readonly kind: "bulk"; readonly value: string | null }
   | { readonly kind: "array"; readonly value: readonly RespValue[] | null };
 
+interface QueuedCommand {
+  readonly resolve: (value: RespValue) => void;
+  readonly reject: (reason: Error) => void;
+  readonly timer: ReturnType<typeof setTimeout>;
+}
+
 const DEFAULT_SOCKET_TIMEOUT_MS = 1_500;
-const REDIS_SOCKET_TIMEOUT_MS = Symbol("REDIS_SOCKET_TIMEOUT_MS");
+const FALLBACK_WARN_INTERVAL_MS = 30_000;
+export const REDIS_SOCKET_TIMEOUT_MS = Symbol("REDIS_SOCKET_TIMEOUT_MS");
 
 const INCREMENT_WITH_TTL_LUA = [
   "local count = redis.call('INCR', KEYS[1])",
@@ -190,14 +198,32 @@ function parseNumericRespItem(item: RespValue | undefined): number | null {
   return null;
 }
 
+function redactSecrets(message: string): string {
+  return message.replace(/rediss?:\/\/[^\s@]+@/gi, "redis://[REDACTED]@");
+}
+
+/**
+ * Persistent, pipelined RESP client for rate limiting, health readiness, and fail-open L2 caching.
+ * Reuses a single authenticated TCP/TLS socket per pod with automatic reconnect and zero npm deps.
+ */
 @Injectable()
-export class RedisRateLimitStore {
+export class RedisRateLimitStore implements OnModuleDestroy {
+  private readonly logger = new Logger(RedisRateLimitStore.name);
   private readonly redisUrl: string;
+  private readonly target: RedisConnectionTarget | null;
   private readonly socketTimeoutMs: number;
+
+  private activeSocket: net.Socket | null = null;
+  private connectPromise: Promise<net.Socket> | null = null;
+  private pendingQueue: QueuedCommand[] = [];
+  private recvBuffer: Buffer = Buffer.alloc(0);
+  private destroyed = false;
+  private lastWarnAtMs = 0;
 
   constructor(
     @Optional() @Inject(ConfigService) configServiceOrUrl?: ConfigService | string,
     @Optional() @Inject(REDIS_SOCKET_TIMEOUT_MS) socketTimeoutMs = DEFAULT_SOCKET_TIMEOUT_MS,
+    @Optional() private readonly metricsRegistry?: MetricsRegistryService,
   ) {
     if (typeof configServiceOrUrl === "string") {
       this.redisUrl = configServiceOrUrl.trim();
@@ -206,34 +232,188 @@ export class RedisRateLimitStore {
     } else {
       this.redisUrl = "";
     }
+    this.target = parseRedisTarget(this.redisUrl);
     this.socketTimeoutMs = socketTimeoutMs;
   }
 
+  isConfigured(): boolean {
+    return this.target !== null;
+  }
+
   async consume(key: string, ttlMs: number, now = Date.now()): Promise<RedisConsumeResult | null> {
-    const target = parseRedisTarget(this.redisUrl);
-    if (!target) {
+    if (!this.target) {
       return null;
     }
 
     const effectiveTtlMs = Math.max(1, Math.floor(ttlMs));
-    const commands: string[][] = [];
-    if (target.password.length > 0) {
-      commands.push(
-        target.username.length > 0
-          ? ["AUTH", target.username, target.password]
-          : ["AUTH", target.password],
+    try {
+      const reply = await this.sendCommand(
+        ["EVAL", INCREMENT_WITH_TTL_LUA, "1", key, String(effectiveTtlMs)],
+        this.socketTimeoutMs,
+      );
+      if (reply.kind !== "array" || !reply.value) {
+        this.recordFallback("Unexpected EVAL reply shape");
+        return null;
+      }
+
+      const count = parseNumericRespItem(reply.value[0]);
+      const remainingTtlMs = parseNumericRespItem(reply.value[1]);
+      if (count === null || remainingTtlMs === null || !Number.isFinite(count) || count < 1) {
+        this.recordFallback("Invalid EVAL numeric payload");
+        return null;
+      }
+
+      return {
+        count: Math.floor(count),
+        resetAt: now + Math.max(1, Math.floor(remainingTtlMs)),
+      };
+    } catch (error) {
+      this.recordFallback(error instanceof Error ? error.message : "Redis command failed");
+      return null;
+    }
+  }
+
+  async ping(timeoutMs = this.socketTimeoutMs): Promise<boolean> {
+    if (!this.target) {
+      return true;
+    }
+    try {
+      const reply = await this.sendCommand(["PING"], timeoutMs);
+      return (
+        (reply.kind === "simple" && reply.value.toUpperCase() === "PONG") ||
+        (reply.kind === "bulk" && reply.value?.toUpperCase() === "PONG")
+      );
+    } catch (error) {
+      this.recordFallback(error instanceof Error ? error.message : "Redis PING failed");
+      return false;
+    }
+  }
+
+  async get(key: string): Promise<string | null> {
+    if (!this.target) {
+      return null;
+    }
+    try {
+      const reply = await this.sendCommand(["GET", key], this.socketTimeoutMs);
+      return reply.kind === "bulk" ? reply.value : null;
+    } catch (error) {
+      this.recordFallback(error instanceof Error ? error.message : "Redis GET failed");
+      return null;
+    }
+  }
+
+  async setEx(key: string, ttlSeconds: number, value: string): Promise<boolean> {
+    if (!this.target) {
+      return false;
+    }
+    const effectiveTtl = Math.max(1, Math.floor(ttlSeconds));
+    try {
+      const reply = await this.sendCommand(
+        ["SET", key, value, "EX", String(effectiveTtl)],
+        this.socketTimeoutMs,
+      );
+      return reply.kind === "simple" && reply.value === "OK";
+    } catch (error) {
+      this.recordFallback(error instanceof Error ? error.message : "Redis SETEX failed");
+      return false;
+    }
+  }
+
+  async del(...keys: string[]): Promise<number> {
+    if (!this.target || keys.length === 0) {
+      return 0;
+    }
+    try {
+      const reply = await this.sendCommand(["DEL", ...keys], this.socketTimeoutMs);
+      return reply.kind === "integer" ? reply.value : 0;
+    } catch (error) {
+      this.recordFallback(error instanceof Error ? error.message : "Redis DEL failed");
+      return 0;
+    }
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    this.destroyed = true;
+    const sock = this.activeSocket;
+    this.teardownSocket(new Error("RedisRateLimitStore shutting down."));
+    if (sock && !sock.destroyed) {
+      try {
+        sock.end(encodeRespCommand(["QUIT"]));
+      } catch {
+        sock.destroy();
+      }
+    }
+  }
+
+  private recordFallback(reason: string): void {
+    this.metricsRegistry?.recordRedisFallback();
+    const now = Date.now();
+    if (now - this.lastWarnAtMs >= FALLBACK_WARN_INTERVAL_MS && this.target) {
+      this.lastWarnAtMs = now;
+      this.logger.warn(
+        `Redis transport fallback activated [host=${this.target.host}:${this.target.port}, reason=${redactSecrets(reason)}].`,
       );
     }
-    if (target.db > 0) {
-      commands.push(["SELECT", String(target.db)]);
+  }
+
+  private async sendCommand(args: readonly string[], timeoutMs: number): Promise<RespValue> {
+    if (this.destroyed || !this.target) {
+      throw new Error("Redis connection is unavailable.");
     }
-    commands.push(["EVAL", INCREMENT_WITH_TTL_LUA, "1", key, String(effectiveTtlMs)]);
 
-    const payload = Buffer.concat(commands.map(encodeRespCommand));
+    const socket = await this.ensureConnected(timeoutMs);
 
-    return new Promise<RedisConsumeResult | null>((resolve) => {
-      let settled = false;
-      let recvBuffer: Buffer = Buffer.alloc(0);
+    return new Promise<RespValue>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.teardownSocket(new Error("Redis command timed out."));
+      }, timeoutMs);
+      timer.unref?.();
+
+      const entry: QueuedCommand = {
+        resolve: (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        reject: (err) => {
+          clearTimeout(timer);
+          reject(err);
+        },
+        timer,
+      };
+
+      this.pendingQueue.push(entry);
+      try {
+        socket.write(encodeRespCommand(args));
+      } catch (err) {
+        this.teardownSocket(err instanceof Error ? err : new Error("Redis socket write failed."));
+      }
+    });
+  }
+
+  private async ensureConnected(timeoutMs: number): Promise<net.Socket> {
+    if (this.activeSocket && !this.activeSocket.destroyed) {
+      return this.activeSocket;
+    }
+    if (this.connectPromise) {
+      return this.connectPromise;
+    }
+
+    const target = this.target!;
+    this.connectPromise = new Promise<net.Socket>((resolve, reject) => {
+      let handshakeDone = false;
+      let handshakeBuf: Buffer = Buffer.alloc(0);
+
+      const handshakeCommands: string[][] = [];
+      if (target.password.length > 0) {
+        handshakeCommands.push(
+          target.username.length > 0
+            ? ["AUTH", target.username, target.password]
+            : ["AUTH", target.password],
+        );
+      }
+      if (target.db > 0) {
+        handshakeCommands.push(["SELECT", String(target.db)]);
+      }
 
       const socket = target.tls
         ? tls.connect({
@@ -246,80 +426,151 @@ export class RedisRateLimitStore {
             port: target.port,
           });
 
-      const finish = (result: RedisConsumeResult | null): void => {
-        if (settled) {
+      socket.setKeepAlive(true, 15_000);
+
+      const connectTimer = setTimeout(() => {
+        if (!handshakeDone) {
+          socket.destroy();
+          reject(new Error("Redis connection handshake timed out."));
+        }
+      }, timeoutMs);
+      connectTimer.unref?.();
+
+      const failHandshake = (err: Error): void => {
+        if (handshakeDone) {
           return;
         }
-        settled = true;
-        clearTimeout(timer);
+        handshakeDone = true;
+        clearTimeout(connectTimer);
         socket.removeAllListeners();
         socket.destroy();
-        resolve(result);
+        reject(err);
       };
 
-      const timer = setTimeout(() => {
-        finish(null);
-      }, this.socketTimeoutMs);
-      timer.unref?.();
-
-      socket.setTimeout(this.socketTimeoutMs, () => {
-        finish(null);
-      });
-
-      const sendPipeline = (): void => {
-        if (!settled) {
-          socket.write(payload);
-        }
-      };
-
-      socket.once(target.tls ? "secureConnect" : "connect", sendPipeline);
-
-      socket.on("data", (chunk: Buffer) => {
-        if (settled) {
+      const completeHandshake = (remainingBuffer: Buffer): void => {
+        if (handshakeDone) {
           return;
         }
-        recvBuffer = recvBuffer.length === 0 ? chunk : Buffer.concat([recvBuffer, chunk]);
+        handshakeDone = true;
+        clearTimeout(connectTimer);
+        socket.removeAllListeners();
 
+        this.activeSocket = socket;
+        this.recvBuffer = remainingBuffer;
+        this.attachRuntimeListeners(socket);
+        if (this.recvBuffer.length > 0) {
+          this.drainRecvBuffer();
+        }
+        resolve(socket);
+      };
+
+      socket.once(target.tls ? "secureConnect" : "connect", () => {
+        if (handshakeCommands.length === 0) {
+          completeHandshake(Buffer.alloc(0));
+          return;
+        }
+        socket.write(Buffer.concat(handshakeCommands.map(encodeRespCommand)));
+      });
+
+      socket.on("data", (chunk: Buffer) => {
+        if (handshakeDone) {
+          return;
+        }
+        handshakeBuf = handshakeBuf.length === 0 ? chunk : Buffer.concat([handshakeBuf, chunk]);
         try {
-          const replies: RespValue[] = [];
           let offset = 0;
-          while (replies.length < commands.length) {
-            const parsed = parseRespValue(recvBuffer, offset);
+          let count = 0;
+          while (count < handshakeCommands.length) {
+            const parsed = parseRespValue(handshakeBuf, offset);
             if (!parsed) {
               return;
             }
             if (parsed.value.kind === "error") {
-              finish(null);
+              failHandshake(new Error(`Redis handshake rejected: ${parsed.value.value}`));
               return;
             }
-            replies.push(parsed.value);
             offset = parsed.nextOffset;
+            count += 1;
           }
-
-          const evalReply = replies[replies.length - 1];
-          if (!evalReply || evalReply.kind !== "array" || !evalReply.value) {
-            finish(null);
-            return;
-          }
-
-          const count = parseNumericRespItem(evalReply.value[0]);
-          const remainingTtlMs = parseNumericRespItem(evalReply.value[1]);
-          if (count === null || remainingTtlMs === null || !Number.isFinite(count) || count < 1) {
-            finish(null);
-            return;
-          }
-
-          finish({
-            count: Math.floor(count),
-            resetAt: now + Math.max(1, Math.floor(remainingTtlMs)),
-          });
-        } catch {
-          finish(null);
+          completeHandshake(handshakeBuf.subarray(offset));
+        } catch (err) {
+          failHandshake(err instanceof Error ? err : new Error("Invalid Redis handshake frame."));
         }
       });
 
-      socket.on("error", () => finish(null));
-      socket.on("close", () => finish(null));
+      socket.once("error", (err) => {
+        failHandshake(err instanceof Error ? err : new Error("Redis socket connect error."));
+      });
+      socket.once("close", () => {
+        failHandshake(new Error("Redis socket closed during handshake."));
+      });
+      socket.once("end", () => {
+        failHandshake(new Error("Redis socket ended during handshake."));
+      });
+    }).finally(() => {
+      this.connectPromise = null;
     });
+
+    return this.connectPromise;
+  }
+
+  private attachRuntimeListeners(socket: net.Socket): void {
+    socket.on("data", (chunk: Buffer) => {
+      this.recvBuffer =
+        this.recvBuffer.length === 0 ? chunk : Buffer.concat([this.recvBuffer, chunk]);
+      this.drainRecvBuffer();
+    });
+
+    socket.once("error", (err) => {
+      this.teardownSocket(err instanceof Error ? err : new Error("Redis socket error."));
+    });
+    socket.once("close", () => {
+      this.teardownSocket(new Error("Redis socket closed."));
+    });
+    socket.once("end", () => {
+      this.teardownSocket(new Error("Redis socket ended by peer."));
+    });
+  }
+
+  private drainRecvBuffer(): void {
+    try {
+      let offset = 0;
+      while (this.pendingQueue.length > 0) {
+        const parsed = parseRespValue(this.recvBuffer, offset);
+        if (!parsed) {
+          break;
+        }
+        offset = parsed.nextOffset;
+        const head = this.pendingQueue.shift()!;
+        if (parsed.value.kind === "error") {
+          head.reject(new Error(`Redis error: ${parsed.value.value}`));
+        } else {
+          head.resolve(parsed.value);
+        }
+      }
+      if (offset > 0) {
+        this.recvBuffer =
+          offset >= this.recvBuffer.length ? Buffer.alloc(0) : this.recvBuffer.subarray(offset);
+      }
+    } catch (err) {
+      this.teardownSocket(err instanceof Error ? err : new Error("Malformed RESP frame."));
+    }
+  }
+
+  private teardownSocket(reason: Error): void {
+    const sock = this.activeSocket;
+    this.activeSocket = null;
+    this.recvBuffer = Buffer.alloc(0);
+    if (sock) {
+      sock.removeAllListeners();
+      if (!sock.destroyed) {
+        sock.destroy();
+      }
+    }
+    const inflight = this.pendingQueue.splice(0);
+    for (const item of inflight) {
+      clearTimeout(item.timer);
+      item.reject(reason);
+    }
   }
 }

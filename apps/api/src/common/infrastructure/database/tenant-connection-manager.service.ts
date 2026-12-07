@@ -1,6 +1,7 @@
 import {
   Injectable,
   Logger,
+  Optional,
   ServiceUnavailableException,
   type OnModuleDestroy,
 } from "@nestjs/common";
@@ -9,11 +10,16 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { PrismaClient as BusinessPrismaClient } from "../../../generated/prisma-business/client.js";
 import { ForbiddenDomainError } from "../../domain/domain-error.js";
-import { buildPgPoolConfig } from "./pg-pool.config.js";
+import { MetricsRegistryService } from "../observability/metrics-registry.service.js";
+import { buildPgPoolConfig, instrumentPgPoolForSlowQueries } from "./pg-pool.config.js";
 import { PlatformPrismaService } from "./platform-prisma.service.js";
 
 const VALID_DB_KEY_REGEX = /^[a-z][a-z0-9_]{1,63}$/;
 const TENANT_ROUTE_CACHE_TTL_MS = 30_000;
+const MAX_ROUTE_CACHE_ENTRIES = 2_000;
+const DEFAULT_MAX_ACTIVE_POOLS = 32;
+const DEFAULT_IDLE_POOL_EVICTION_MS = 10 * 60_000;
+const ALLOWED_TENANT_STATUSES = new Set(["ACTIVE", "TRIAL", "PAST_DUE"]);
 
 interface CachedTenantRoute {
   readonly dbKey: string;
@@ -23,6 +29,8 @@ interface CachedTenantRoute {
 interface PooledBusinessClient {
   readonly client: BusinessPrismaClient;
   readonly pool: Pool;
+  readonly max: number;
+  lastUsedAt: number;
 }
 
 /**
@@ -41,6 +49,7 @@ export class TenantConnectionManager implements OnModuleDestroy {
   constructor(
     private readonly platformPrisma: PlatformPrismaService,
     private readonly configService: ConfigService,
+    @Optional() private readonly metricsRegistry?: MetricsRegistryService,
   ) {}
 
   resolveBusinessDbUrl(dbKey: string): string {
@@ -51,9 +60,12 @@ export class TenantConnectionManager implements OnModuleDestroy {
     const envKey = `BUSINESS_DB_URL_${dbKey.toUpperCase()}`;
     const url = this.configService.get<string>(envKey)?.trim();
     if (!url) {
+      this.logger.error(
+        `Business database URL environment variable "${envKey}" for alias "${dbKey}" is not configured.`,
+      );
       throw new ServiceUnavailableException({
-        code: "TENANT_DATABASE_NOT_CONFIGURED",
-        message: `Business database configuration for alias "${dbKey}" is unavailable.`,
+        code: "TENANT_DATABASE_UNAVAILABLE",
+        message: "Tenant business database is temporarily unavailable.",
       });
     }
 
@@ -67,6 +79,9 @@ export class TenantConnectionManager implements OnModuleDestroy {
 
     if (cached && cached.expiresAt > now) {
       dbKey = cached.dbKey;
+      // Refresh LRU insertion order
+      this.tenantRouteCache.delete(tenantId);
+      this.tenantRouteCache.set(tenantId, cached);
     } else {
       const tenant = await this.platformPrisma.tenant.findUnique({
         where: { id: tenantId },
@@ -82,11 +97,25 @@ export class TenantConnectionManager implements OnModuleDestroy {
         },
       });
 
-      if (
-        !tenant ||
-        tenant.isArchivedWorkspace ||
-        (tenant.status !== "ACTIVE" && tenant.status !== "TRIAL")
-      ) {
+      if (!tenant) {
+        this.tenantRouteCache.delete(tenantId);
+        throw new ForbiddenDomainError(
+          "Tenant workspace is missing or inactive.",
+          "TENANT_INACTIVE",
+        );
+      }
+
+      if (tenant.isArchivedWorkspace) {
+        this.tenantRouteCache.delete(tenantId);
+        throw new ForbiddenDomainError("This workspace has been archived.", "TENANT_ARCHIVED");
+      }
+
+      if (tenant.status === "SUSPENDED") {
+        this.tenantRouteCache.delete(tenantId);
+        throw new ForbiddenDomainError("Tenant account is suspended.", "TENANT_SUSPENDED");
+      }
+
+      if (!ALLOWED_TENANT_STATUSES.has(tenant.status)) {
         this.tenantRouteCache.delete(tenantId);
         throw new ForbiddenDomainError(
           "Tenant workspace is missing or inactive.",
@@ -103,7 +132,7 @@ export class TenantConnectionManager implements OnModuleDestroy {
       }
 
       dbKey = tenant.database.dbKey;
-      this.tenantRouteCache.set(tenantId, {
+      this.setTenantRouteCache(tenantId, {
         dbKey,
         expiresAt: now + TENANT_ROUTE_CACHE_TTL_MS,
       });
@@ -123,17 +152,25 @@ export class TenantConnectionManager implements OnModuleDestroy {
   }
 
   async checkReadiness(): Promise<boolean> {
-    const defaultDbKey = (this.configService.get<string>("DEFAULT_BUSINESS_DB_KEY") ?? "duwunstar")
-      .trim()
-      .toLowerCase();
+    const defaultDbKey = this.getDefaultDbKey();
+    const keysToCheck = new Set<string>([defaultDbKey, ...this.clientPoolsByKey.keys()]);
 
-    try {
-      const client = await this.getBusinessClientByDbKey(defaultDbKey);
-      await client.$queryRaw`SELECT 1`;
-      return true;
-    } catch {
-      return false;
+    for (const dbKey of keysToCheck) {
+      try {
+        const client = await this.getBusinessClientByDbKey(dbKey);
+        await client.$queryRaw`SELECT 1`;
+      } catch (error) {
+        const reason =
+          error instanceof Error
+            ? `${error.name}: ${error.message.replace(/postgres(?:ql)?:\/\/[^\s@]+@/gi, "postgresql://[REDACTED]@")}`
+            : "UnknownError";
+        this.logger.warn(
+          `Business PostgreSQL readiness check failed [dbKey=${dbKey}, reason=${reason}].`,
+        );
+        return false;
+      }
     }
+    return true;
   }
 
   getPoolStats(): ReadonlyArray<{
@@ -141,12 +178,14 @@ export class TenantConnectionManager implements OnModuleDestroy {
     readonly totalCount: number;
     readonly idleCount: number;
     readonly waitingCount: number;
+    readonly max: number;
   }> {
     return [...this.clientPoolsByKey.entries()].map(([dbKey, entry]) => ({
       dbKey,
       totalCount: entry.pool.totalCount,
       idleCount: entry.pool.idleCount,
       waitingCount: entry.pool.waitingCount,
+      max: entry.max,
     }));
   }
 
@@ -160,9 +199,72 @@ export class TenantConnectionManager implements OnModuleDestroy {
     this.tenantRouteCache.clear();
   }
 
+  private getDefaultDbKey(): string {
+    return (this.configService.get<string>("DEFAULT_BUSINESS_DB_KEY") ?? "duwunstar")
+      .trim()
+      .toLowerCase();
+  }
+
+  private setTenantRouteCache(tenantId: string, entry: CachedTenantRoute): void {
+    const now = Date.now();
+    this.tenantRouteCache.delete(tenantId);
+    if (this.tenantRouteCache.size >= MAX_ROUTE_CACHE_ENTRIES) {
+      for (const [k, v] of this.tenantRouteCache.entries()) {
+        if (now >= v.expiresAt) {
+          this.tenantRouteCache.delete(k);
+        }
+      }
+      while (this.tenantRouteCache.size >= MAX_ROUTE_CACHE_ENTRIES) {
+        const oldest = this.tenantRouteCache.keys().next().value;
+        if (!oldest) {
+          break;
+        }
+        this.tenantRouteCache.delete(oldest);
+      }
+    }
+    this.tenantRouteCache.set(tenantId, entry);
+  }
+
+  private evictIdlePoolsIfNeeded(now: number): void {
+    const defaultDbKey = this.getDefaultDbKey();
+    const rawMaxPools = Number(this.configService.get<string>("MAX_ACTIVE_TENANT_POOLS"));
+    const maxActivePools =
+      Number.isFinite(rawMaxPools) && rawMaxPools > 0
+        ? Math.floor(rawMaxPools)
+        : DEFAULT_MAX_ACTIVE_POOLS;
+
+    for (const [key, entry] of this.clientPoolsByKey.entries()) {
+      if (key === defaultDbKey) {
+        continue;
+      }
+      const isIdleExpired = now - entry.lastUsedAt >= DEFAULT_IDLE_POOL_EVICTION_MS;
+      const isOverCap = this.clientPoolsByKey.size > maxActivePools;
+      if (
+        (isIdleExpired || isOverCap) &&
+        entry.pool.waitingCount === 0 &&
+        entry.pool.totalCount === entry.pool.idleCount
+      ) {
+        this.clientPoolsByKey.delete(key);
+        void entry.client
+          .$disconnect()
+          .then(() => entry.pool.end())
+          .catch((err: unknown) => {
+            const msg = err instanceof Error ? err.message : "UnknownError";
+            this.logger.warn(`Failed closing evicted idle Business pool "${key}": ${msg}`);
+          });
+      }
+    }
+  }
+
   private async getOrCreatePoolForDbKey(dbKey: string): Promise<PooledBusinessClient> {
+    const now = Date.now();
     const existing = this.clientPoolsByKey.get(dbKey);
     if (existing) {
+      existing.lastUsedAt = now;
+      // Refresh LRU insertion order
+      this.clientPoolsByKey.delete(dbKey);
+      this.clientPoolsByKey.set(dbKey, existing);
+      this.evictIdlePoolsIfNeeded(now);
       return existing;
     }
 
@@ -173,21 +275,32 @@ export class TenantConnectionManager implements OnModuleDestroy {
 
     const creation = (async (): Promise<PooledBusinessClient> => {
       const connectionString = this.resolveBusinessDbUrl(dbKey);
-      const pool = new Pool(
-        buildPgPoolConfig({
-          connectionString,
-          configuredMax:
-            this.configService.get<string>("BUSINESS_DB_POOL_MAX") ??
-            this.configService.get<string>("DB_POOL_MAX"),
-          defaultMax: 20,
-        }),
-      );
+      const poolConfig = buildPgPoolConfig({
+        connectionString,
+        configuredMax:
+          this.configService.get<string>("BUSINESS_DB_POOL_MAX") ??
+          this.configService.get<string>("DB_POOL_MAX"),
+        configuredConnectionTimeoutMs: this.configService.get<string>(
+          "DB_POOL_CONNECTION_TIMEOUT_MS",
+        ),
+        configuredIdleTimeoutMs: this.configService.get<string>("DB_POOL_IDLE_TIMEOUT_MS"),
+        defaultMax: 20,
+      });
+      const pool = new Pool(poolConfig);
+      instrumentPgPoolForSlowQueries(pool, `business:${dbKey}`, this.logger, this.metricsRegistry);
       const adapter = new PrismaPg(pool);
       const client = new BusinessPrismaClient({ adapter });
       await client.$connect();
 
-      const entry: PooledBusinessClient = { client, pool };
+      const createdAt = Date.now();
+      const entry: PooledBusinessClient = {
+        client,
+        pool,
+        max: poolConfig.max ?? 20,
+        lastUsedAt: createdAt,
+      };
       this.clientPoolsByKey.set(dbKey, entry);
+      this.evictIdlePoolsIfNeeded(createdAt);
       return entry;
     })();
 

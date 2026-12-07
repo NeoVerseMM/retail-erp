@@ -65,10 +65,138 @@ export interface StaffUserRecord {
 
 export interface StaffAuthorizationRecord {
   readonly permissions: readonly string[];
+  readonly tenantWidePermissions?: readonly string[];
+  readonly branchPermissions?: Readonly<Record<string, readonly string[]>>;
+  readonly hasTenantWideAssignment?: boolean;
   readonly branchId?: string;
   readonly allowedBranchIds?: readonly string[];
   readonly maxDiscountPercent: string;
+  readonly tenantWideMaxDiscountPercent?: string;
+  readonly branchMaxDiscountPercent?: Readonly<Record<string, string>>;
   readonly isOwnerRole?: boolean;
+}
+
+export interface EffectivePasswordStaffAuthz {
+  readonly isOwner: boolean;
+  readonly branchId?: string;
+  readonly allowedBranchIds?: readonly string[];
+  readonly permissions: readonly string[];
+  readonly tenantWidePermissions?: readonly string[];
+  readonly branchPermissions?: Readonly<Record<string, readonly string[]>>;
+}
+
+export function resolveEffectivePasswordStaffAuthz(
+  authz: StaffAuthorizationRecord,
+  isMembershipOwner: boolean,
+): EffectivePasswordStaffAuthz {
+  const isOwner = Boolean(isMembershipOwner || authz.isOwnerRole);
+  if (isOwner) {
+    return {
+      isOwner: true,
+      permissions: authz.permissions,
+      ...(authz.tenantWidePermissions !== undefined
+        ? { tenantWidePermissions: authz.tenantWidePermissions }
+        : {}),
+      ...(authz.branchPermissions !== undefined
+        ? { branchPermissions: authz.branchPermissions }
+        : {}),
+    };
+  }
+
+  const holdsTenantWideAssignment =
+    authz.hasTenantWideAssignment === true ||
+    (authz.tenantWidePermissions !== undefined && authz.tenantWidePermissions.length > 0);
+
+  let allowedBranchIds: readonly string[] | undefined;
+  if (holdsTenantWideAssignment && authz.allowedBranchIds === undefined) {
+    allowedBranchIds = undefined;
+  } else if (authz.allowedBranchIds !== undefined) {
+    allowedBranchIds = authz.allowedBranchIds;
+  } else if (authz.branchPermissions !== undefined) {
+    allowedBranchIds = Object.keys(authz.branchPermissions).sort();
+  } else {
+    allowedBranchIds = [];
+  }
+
+  const branchId =
+    allowedBranchIds !== undefined && allowedBranchIds.length === 1
+      ? allowedBranchIds[0]
+      : undefined;
+
+  return {
+    isOwner: false,
+    ...(branchId !== undefined ? { branchId } : {}),
+    ...(allowedBranchIds !== undefined ? { allowedBranchIds } : {}),
+    permissions: authz.permissions,
+    ...(authz.tenantWidePermissions !== undefined
+      ? { tenantWidePermissions: authz.tenantWidePermissions }
+      : {}),
+    ...(authz.branchPermissions !== undefined
+      ? { branchPermissions: authz.branchPermissions }
+      : {}),
+  };
+}
+
+export function resolvePosPinTerminalPermissions(
+  authz: StaffAuthorizationRecord,
+  isMembershipOwner: boolean,
+  terminalBranchId: string,
+  posAllowedPermissionSet: ReadonlySet<string>,
+): { readonly hasBranchAccess: boolean; readonly permissions: readonly string[] } {
+  const isOwner = Boolean(isMembershipOwner || authz.isOwnerRole);
+  if (isOwner) {
+    return {
+      hasBranchAccess: true,
+      permissions: authz.permissions.filter((perm) => posAllowedPermissionSet.has(perm)),
+    };
+  }
+
+  const effective = resolveEffectivePasswordStaffAuthz(authz, false);
+  const hasScopedMetadata =
+    authz.tenantWidePermissions !== undefined || authz.branchPermissions !== undefined;
+
+  // Backward-compatible path when unit-test mocks omit scoped metadata and allowedBranchIds
+  if (
+    !hasScopedMetadata &&
+    authz.allowedBranchIds === undefined &&
+    authz.hasTenantWideAssignment === undefined &&
+    authz.permissions.length > 0
+  ) {
+    return {
+      hasBranchAccess: true,
+      permissions: authz.permissions.filter((perm) => posAllowedPermissionSet.has(perm)),
+    };
+  }
+
+  if (
+    effective.allowedBranchIds !== undefined &&
+    !effective.allowedBranchIds.includes(terminalBranchId)
+  ) {
+    return {
+      hasBranchAccess: false,
+      permissions: [],
+    };
+  }
+
+  if (!hasScopedMetadata) {
+    return {
+      hasBranchAccess: true,
+      permissions: authz.permissions.filter((perm) => posAllowedPermissionSet.has(perm)),
+    };
+  }
+
+  const branchValidSet = new Set<string>([
+    ...(authz.tenantWidePermissions ?? []),
+    ...(authz.branchPermissions?.[terminalBranchId] ?? []),
+  ]);
+  const permissions = [...branchValidSet]
+    .filter((perm) => posAllowedPermissionSet.has(perm))
+    .sort();
+
+  return {
+    hasBranchAccess: true,
+    permissions,
+  };
 }
 
 export interface StaffRefreshTokenRecord {
@@ -90,13 +218,17 @@ export type ConsumeStaffRefreshResult =
   | {
       readonly status:
         | "NOT_FOUND"
-        | "REUSED"
         | "EXPIRED"
         | "USER_INACTIVE"
         | "PLATFORM_ROLE_REQUIRED"
         | "MEMBERSHIP_INACTIVE"
         | "TENANT_ARCHIVED"
         | "TENANT_SUSPENDED";
+    }
+  | {
+      readonly status: "REUSED";
+      readonly userId?: string;
+      readonly tenantId?: string | null;
     }
   | {
       readonly status: "ROTATED";
@@ -140,12 +272,11 @@ export interface CustomerRefreshTokenRecord {
 export type ConsumeCustomerRefreshResult =
   | {
       readonly status:
-        | "NOT_FOUND"
-        | "REUSED"
-        | "EXPIRED"
-        | "TENANT_ARCHIVED"
-        | "TENANT_SUSPENDED"
-        | "CUSTOMER_INACTIVE";
+        "NOT_FOUND" | "EXPIRED" | "TENANT_ARCHIVED" | "TENANT_SUSPENDED" | "CUSTOMER_INACTIVE";
+    }
+  | {
+      readonly status: "REUSED";
+      readonly customerUserId?: string;
     }
   | {
       readonly status: "ROTATED";

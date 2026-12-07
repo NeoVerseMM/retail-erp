@@ -97,14 +97,10 @@ class AppBottomSheetScaffold extends StatelessWidget {
       ),
     );
 
+    final effectiveBottomPadding = pinFooter ? AppSpacing.md : bottomPadding + viewInsetBottom;
     final scrollBody = Flexible(
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          4,
-          AppSpacing.lg,
-          pinFooter ? AppSpacing.md : bottomPadding + viewInsetBottom,
-        ),
+        padding: EdgeInsets.fromLTRB(AppSpacing.lg, 4, AppSpacing.lg, effectiveBottomPadding),
         child: isLargeText && footer != null
             ? Column(
                 mainAxisSize: MainAxisSize.min,

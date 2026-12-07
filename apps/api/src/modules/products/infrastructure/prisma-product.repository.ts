@@ -609,6 +609,66 @@ export class PrismaProductRepository implements ProductRepositoryPort {
     };
   }
 
+  async findImportProductsBySkus(
+    tenantId: string,
+    skus: readonly string[],
+  ): Promise<
+    ReadonlyMap<
+      string,
+      {
+        readonly id: string;
+        readonly sku: string;
+        readonly name: string;
+        readonly nameSecondary: string | null;
+        readonly isActive: boolean;
+        readonly archivedAt: Date | null;
+        readonly baseUnitCode: string;
+        readonly baseUnitAllowsDecimal: boolean;
+      }
+    >
+  > {
+    const uniqueSkus = [...new Set(skus.map((s) => s.trim()).filter(Boolean))];
+    if (uniqueSkus.length === 0) {
+      return new Map();
+    }
+    const tx = this.unitOfWork.getActiveTransaction();
+    const rows = await tx.product.findMany({
+      where: {
+        tenantId,
+        sku: { in: uniqueSkus },
+      },
+      select: {
+        id: true,
+        sku: true,
+        name: true,
+        nameSecondary: true,
+        isActive: true,
+        archivedAt: true,
+        baseUnit: {
+          select: {
+            code: true,
+            allowsDecimal: true,
+          },
+        },
+      },
+    });
+    return new Map(
+      rows.map((r) => [
+        r.sku,
+        {
+          id: r.id,
+          sku: r.sku,
+          name: r.name,
+          nameSecondary: r.nameSecondary,
+          isActive: r.isActive,
+          archivedAt: r.archivedAt,
+          baseUnitCode: r.baseUnit.code,
+          baseUnitAllowsDecimal: r.baseUnit.allowsDecimal,
+        },
+      ]),
+    );
+  }
+
   private mapUniqueError(error: unknown, sku?: string, barcode?: string | null): void {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") {
       return;

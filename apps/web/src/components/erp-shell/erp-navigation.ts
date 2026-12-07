@@ -190,20 +190,141 @@ export interface ErpDomainGroup {
   readonly modules: readonly ErpModuleDefinition[];
 }
 
+export type StaffSessionKind = "PASSWORD" | "POS_PIN";
+
+export interface NavigationVisibilityOptions {
+  readonly sessionKind?: StaffSessionKind | null;
+}
+
+export const DISALLOWED_POS_PIN_ROUTE_PREFIXES = [
+  "/admin/branches",
+  "/admin/users",
+  "/admin/roles",
+  "/admin/imports",
+  "/admin/settings",
+  "/admin/design-system",
+  "/admin/profile",
+  "/admin/audit-logs",
+] as const;
+
+/**
+ * Confines shared-tablet `POS_PIN` sessions strictly to counter operational modules,
+ * blocking back-office administration, RBAC, imports, audit logs, tenant settings, and
+ * personal account/password/MFA routes even if the staff member holds manager/owner roles.
+ */
+export function isPathnameAllowedForPosPin(rawPathname: string): boolean {
+  let normalized = rawPathname.trim();
+  if (!normalized || /[\\\r\n\t]/.test(normalized)) {
+    return false;
+  }
+  try {
+    const parsed = new URL(normalized, "http://localhost");
+    if (parsed.origin !== "http://localhost") {
+      return false;
+    }
+    normalized = parsed.pathname;
+  } catch {
+    return false;
+  }
+
+  for (const prefix of DISALLOWED_POS_PIN_ROUTE_PREFIXES) {
+    if (normalized === prefix || normalized.startsWith(`${prefix}/`)) {
+      return false;
+    }
+  }
+  return normalized === "/admin" || normalized.startsWith("/admin/");
+}
+
+export function resolvePosPinFallbackRoute(
+  hasPermission: (code: string) => boolean,
+): "/admin/pos" | "/counter" {
+  return hasPermission("sales.create") ? "/admin/pos" : "/counter";
+}
+
 export function getVisibleModules(
   hasPermission: (code: string) => boolean,
+  options?: NavigationVisibilityOptions,
 ): readonly ErpModuleDefinition[] {
-  return ERP_MODULES.filter((mod) => mod.isAllowed(hasPermission));
+  const isPinSession = options?.sessionKind === "POS_PIN";
+  return ERP_MODULES.filter((mod) => {
+    if (isPinSession && !isPathnameAllowedForPosPin(mod.href)) {
+      return false;
+    }
+    return mod.isAllowed(hasPermission);
+  });
 }
 
 export function getVisibleDomainGroups(
   hasPermission: (code: string) => boolean,
+  options?: NavigationVisibilityOptions,
 ): readonly ErpDomainGroup[] {
-  const visible = getVisibleModules(hasPermission);
+  const visible = getVisibleModules(hasPermission, options);
   return ERP_DOMAIN_ORDER.map((domain) => ({
     domain,
     modules: visible.filter((mod) => mod.domain === domain),
   })).filter((group) => group.modules.length > 0);
+}
+
+export type SidebarClusterKey = "dailySales" | "inventorySupply" | "peopleFinance";
+
+export interface SidebarClusterGroup {
+  readonly key: SidebarClusterKey;
+  readonly modules: readonly ErpModuleDefinition[];
+}
+
+export interface SidebarNavigationModel {
+  readonly pinnedTop: readonly ErpModuleDefinition[];
+  readonly clusters: readonly SidebarClusterGroup[];
+  readonly adminModules: readonly ErpModuleDefinition[];
+}
+
+const PINNED_TOP_KEYS: readonly ModuleKey[] = ["dashboard", "pos"];
+
+const SIDEBAR_CLUSTER_LAYOUT: readonly {
+  readonly key: SidebarClusterKey;
+  readonly moduleKeys: readonly ModuleKey[];
+}[] = [
+  {
+    key: "dailySales",
+    moduleKeys: ["invoices", "payments", "cash"],
+  },
+  {
+    key: "inventorySupply",
+    moduleKeys: ["catalog", "inventory", "purchases"],
+  },
+  {
+    key: "peopleFinance",
+    moduleKeys: ["customers", "loyalty", "expenses", "reports"],
+  },
+];
+
+/**
+ * Streamlined 3-cluster sidebar hierarchy (Shopify Polaris / Stripe pattern):
+ * Pinned Home + POS Counter on top, 3 focused operational clusters, and a
+ * collapsible Settings & Staff admin group at the bottom so all daily screens
+ * remain reachable without vertical scrolling on 1280×800 displays.
+ */
+export function getSidebarNavigationModel(
+  hasPermission: (code: string) => boolean,
+  options?: NavigationVisibilityOptions,
+): SidebarNavigationModel {
+  const visible = getVisibleModules(hasPermission, options);
+  const byKey = new Map(visible.map((mod) => [mod.key, mod]));
+
+  const pinnedTop = PINNED_TOP_KEYS.map((key) => byKey.get(key)).filter(
+    (mod): mod is ErpModuleDefinition => Boolean(mod),
+  );
+
+  const clusters = SIDEBAR_CLUSTER_LAYOUT.map((cluster) => ({
+    key: cluster.key,
+    modules: cluster.moduleKeys
+      .map((key) => byKey.get(key))
+      .filter((mod): mod is ErpModuleDefinition => Boolean(mod)),
+  })).filter((cluster) => cluster.modules.length > 0);
+
+  const adminModules = visible.filter((mod) => mod.domain === "admin");
+
+  return { pinnedTop, clusters, adminModules };
 }
 
 export function findModuleByPathname(pathname: string): ErpModuleDefinition {

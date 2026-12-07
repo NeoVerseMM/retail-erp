@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { compareDecimal } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { sanitizeAuditObject } from "../../../common/application/audit-sanitizer.js";
@@ -116,6 +116,8 @@ const USER_SUMMARY_INCLUDE = {
 
 @Injectable()
 export class PrismaUsersRepository implements UsersRepositoryPort {
+  private readonly logger = new Logger(PrismaUsersRepository.name);
+
   constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
 
   private async loadRoleAssignmentsByMembershipIds(
@@ -496,50 +498,115 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
       readonly roleAssignments?: readonly RoleAssignmentInput[];
     },
   ): Promise<TenantStaffMemberRecord> {
-    const updatedMembershipRow = await this.unitOfWork.runInPlatformTransaction(async () => {
-      const platformTx = this.unitOfWork.getActivePlatformTransaction();
-      const updated = await platformTx.tenantMembership.update({
-        where: { tenantId_id: { tenantId, id: membershipId } },
-        data: {
-          ...(patch.isOwner !== undefined ? { isOwner: patch.isOwner } : {}),
-          ...(patch.status !== undefined ? { status: patch.status } : {}),
-        },
-        include: USER_SUMMARY_INCLUDE,
+    const hasPlatformPatch = patch.isOwner !== undefined || patch.status !== undefined;
+    const revokedStamp = patch.status === "SUSPENDED" ? new Date() : null;
+
+    const { previousMembership, updatedMembershipRow } =
+      await this.unitOfWork.runInPlatformTransaction(async () => {
+        const platformTx = this.unitOfWork.getActivePlatformTransaction();
+        const previous = hasPlatformPatch
+          ? await platformTx.tenantMembership.findUnique({
+              where: { tenantId_id: { tenantId, id: membershipId } },
+              select: { isOwner: true, status: true },
+            })
+          : null;
+
+        const updated = await platformTx.tenantMembership.update({
+          where: { tenantId_id: { tenantId, id: membershipId } },
+          data: {
+            ...(patch.isOwner !== undefined ? { isOwner: patch.isOwner } : {}),
+            ...(patch.status !== undefined ? { status: patch.status } : {}),
+          },
+          include: USER_SUMMARY_INCLUDE,
+        });
+
+        if (patch.status === "SUSPENDED" && revokedStamp) {
+          await platformTx.authRefreshToken.updateMany({
+            where: { tenantId, userId, revokedAt: null },
+            data: { revokedAt: revokedStamp },
+          });
+        }
+
+        return { previousMembership: previous, updatedMembershipRow: updated };
       });
 
-      if (patch.status === "SUSPENDED") {
-        await platformTx.authRefreshToken.updateMany({
-          where: { tenantId, userId, revokedAt: null },
-          data: { revokedAt: new Date() },
+    try {
+      if (patch.roleAssignments) {
+        const tx = this.unitOfWork.getActiveTransaction();
+        await tx.membershipRoleAssignment.deleteMany({
+          where: { tenantId, membershipId },
+        });
+        await tx.membershipRoleAssignment.createMany({
+          data: patch.roleAssignments.map((assignment) => ({
+            id: uuidv7(),
+            tenantId,
+            membershipId,
+            roleId: assignment.roleId,
+            branchId: assignment.branchId ?? null,
+          })),
         });
       }
 
-      return updated;
-    });
-
-    if (patch.roleAssignments) {
-      const tx = this.unitOfWork.getActiveTransaction();
-      await tx.membershipRoleAssignment.deleteMany({
-        where: { tenantId, membershipId },
-      });
-      await tx.membershipRoleAssignment.createMany({
-        data: patch.roleAssignments.map((assignment) => ({
-          id: uuidv7(),
-          tenantId,
-          membershipId,
-          roleId: assignment.roleId,
-          branchId: assignment.branchId ?? null,
-        })),
-      });
+      const assignmentsByMembership = await this.loadRoleAssignmentsByMembershipIds(tenantId, [
+        updatedMembershipRow.id,
+      ]);
+      return mapMemberRow(
+        updatedMembershipRow,
+        assignmentsByMembership.get(updatedMembershipRow.id) ?? [],
+      );
+    } catch (error) {
+      if (hasPlatformPatch && previousMembership) {
+        try {
+          await this.unitOfWork.runInPlatformTransaction(async () => {
+            const platformTx = this.unitOfWork.getActivePlatformTransaction();
+            await platformTx.tenantMembership.update({
+              where: { tenantId_id: { tenantId, id: membershipId } },
+              data: {
+                isOwner: previousMembership.isOwner,
+                status: previousMembership.status,
+              },
+            });
+            if (revokedStamp && previousMembership.status !== "SUSPENDED") {
+              await platformTx.authRefreshToken.updateMany({
+                where: { tenantId, userId, revokedAt: revokedStamp },
+                data: { revokedAt: null },
+              });
+            }
+          });
+        } catch (compError) {
+          const reason = compError instanceof Error ? compError.name : "UnknownError";
+          this.logger.error(
+            `CROSS_DB_COMPENSATION_FAILED restoring platform membership after business role-assignment failure [tenantId=${tenantId}, membershipId=${membershipId}, reason=${reason}]`,
+          );
+        }
+      }
+      throw error;
     }
+  }
 
-    const assignmentsByMembership = await this.loadRoleAssignmentsByMembershipIds(tenantId, [
-      updatedMembershipRow.id,
-    ]);
-    return mapMemberRow(
-      updatedMembershipRow,
-      assignmentsByMembership.get(updatedMembershipRow.id) ?? [],
-    );
+  async compensateMemberPlatformUpdate(input: {
+    readonly tenantId: string;
+    readonly membershipId: string;
+    readonly isOwner: boolean;
+    readonly status: "INVITED" | "ACTIVE" | "SUSPENDED";
+  }): Promise<void> {
+    try {
+      await this.unitOfWork.runInPlatformTransaction(async () => {
+        const platformTx = this.unitOfWork.getActivePlatformTransaction();
+        await platformTx.tenantMembership.update({
+          where: { tenantId_id: { tenantId: input.tenantId, id: input.membershipId } },
+          data: {
+            isOwner: input.isOwner,
+            status: input.status,
+          },
+        });
+      });
+    } catch (compError) {
+      const reason = compError instanceof Error ? compError.name : "UnknownError";
+      this.logger.error(
+        `CROSS_DB_COMPENSATION_FAILED restoring platform membership after tenant transaction failure [tenantId=${input.tenantId}, membershipId=${input.membershipId}, reason=${reason}]`,
+      );
+    }
   }
 
   async createStaffInvitation(input: {

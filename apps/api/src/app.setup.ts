@@ -77,15 +77,10 @@ export function configureApp(app: INestApplication): void {
     requestIdMiddleware.use(typedReq, res, next);
   });
 
-  // Shop logo base64 payloads can reach ~136 KB, exceeding Express's 100 KB default; keep limit tight at 256 KB.
-  const bodyParserApp = app as INestApplication & {
-    useBodyParser?: (type: "json" | "urlencoded", options?: { limit?: string }) => unknown;
-  };
-  bodyParserApp.useBodyParser?.("json", { limit: "256kb" });
-
   app.use(helmet());
   app.use(cookieParser());
 
+  // Shop logo base64 payloads can reach ~136 KB, exceeding Express's 100 KB default; keep limit tight at 256 KB.
   if (
     "useBodyParser" in app &&
     typeof (app as NestExpressApplication).useBodyParser === "function"
@@ -158,7 +153,7 @@ export function configureApp(app: INestApplication): void {
     }),
   );
 
-  app.useGlobalFilters(new HttpExceptionFilter());
+  app.useGlobalFilters(new HttpExceptionFilter(metricsRegistry));
 }
 
 export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {

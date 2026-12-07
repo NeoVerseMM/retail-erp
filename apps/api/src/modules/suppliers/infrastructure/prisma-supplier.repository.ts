@@ -1,6 +1,7 @@
-import { Injectable } from "@nestjs/common";
-import { buildMyanmarSearchVariants } from "@retail-erp/shared-utils";
+import { Injectable, Optional } from "@nestjs/common";
+import { buildMyanmarSearchVariants, roundMoney } from "@retail-erp/shared-utils";
 import { ConflictDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
+import { TenantCalendarService } from "../../../common/infrastructure/database/tenant-calendar.service.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma-business/client.js";
 import type { SupplierStatementSourceData } from "../domain/supplier-statement.calculator.js";
@@ -54,7 +55,10 @@ function mapSupplierProduct(row: {
 
 @Injectable()
 export class PrismaSupplierRepository implements SupplierRepositoryPort {
-  constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
+  constructor(
+    private readonly unitOfWork: PrismaUnitOfWork,
+    @Optional() private readonly tenantCalendar?: TenantCalendarService,
+  ) {}
 
   async list(filter: ListSuppliersFilter): Promise<{
     readonly items: readonly SupplierRecord[];
@@ -378,6 +382,8 @@ export class PrismaSupplierRepository implements SupplierRepositoryPort {
     readonly supplierId: string;
     readonly branchId?: string;
     readonly allowedBranchIds?: readonly string[];
+    readonly from?: Date | null;
+    readonly to?: Date | null;
   }): Promise<SupplierStatementSourceData | null> {
     const tx = this.unitOfWork.getActiveTransaction();
     const branchScopeIds = input.branchId
@@ -386,77 +392,207 @@ export class PrismaSupplierRepository implements SupplierRepositoryPort {
         ? [...input.allowedBranchIds]
         : undefined;
     const branchWhere = branchScopeIds ? { in: branchScopeIds } : undefined;
+    const buildBranchRawSql = (colSql: string): Prisma.Sql => {
+      const col = Prisma.raw(colSql);
+      if (branchScopeIds !== undefined) {
+        if (branchScopeIds.length === 0) {
+          return Prisma.sql`AND FALSE`;
+        }
+        return Prisma.sql`AND ${col} = ANY(${branchScopeIds}::uuid[])`;
+      }
+      return Prisma.empty;
+    };
 
     const supplier = await tx.supplier.findUnique({ where: { id: input.supplierId } });
     if (!supplier) {
       return null;
     }
 
-    const platformClient = this.unitOfWork.getPlatformClient();
-    const tenant = await platformClient.tenant.findUnique({
-      where: { id: input.tenantId },
-      select: { defaultCurrency: true, currencyScale: true },
+    let defaultCurrency = "MMK";
+    let currencyScale = 2;
+    if (this.tenantCalendar) {
+      const calendar = await this.tenantCalendar.getTenantCalendar(input.tenantId);
+      defaultCurrency = calendar.defaultCurrency;
+      currencyScale = calendar.currencyScale;
+    } else {
+      const tenant = await this.unitOfWork.getPlatformClient().tenant.findUnique({
+        where: { id: input.tenantId },
+        select: { defaultCurrency: true, currencyScale: true },
+      });
+      defaultCurrency = tenant?.defaultCurrency ?? "MMK";
+      currencyScale = tenant?.currencyScale ?? 2;
+    }
+
+    const apAgg = await tx.purchase.aggregate({
+      where: {
+        supplierId: supplier.id,
+        status: { not: "CANCELLED" },
+        ...(branchWhere ? { branchId: branchWhere } : {}),
+      },
+      _sum: { outstandingAmount: true },
     });
 
-    const [apAgg, purchases, supplierPayments, standalonePayments, purchaseReturns] =
-      await Promise.all([
-        tx.purchase.aggregate({
-          where: {
-            supplierId: supplier.id,
-            status: { not: "CANCELLED" },
-            ...(branchWhere ? { branchId: branchWhere } : {}),
-          },
-          _sum: { outstandingAmount: true },
-        }),
-        tx.purchase.findMany({
-          where: {
-            supplierId: supplier.id,
-            status: { not: "CANCELLED" },
-            ...(branchWhere ? { branchId: branchWhere } : {}),
-          },
-          include: {
+    let precomputedOpeningBalance: string | undefined;
+    if (input.from) {
+      const fromIso = input.from.toISOString();
+      const poBranchSql = buildBranchRawSql('"pu"."branch_id"');
+      const spBranchSql = buildBranchRawSql('"sp"."branch_id"');
+      const ppPoBranchSql = buildBranchRawSql('"pu"."branch_id"');
+      const prtBranchSql = buildBranchRawSql('"prt"."branch_id"');
+
+      const openingRows = await tx.$queryRaw<Array<{ opening_balance: { toString(): string } }>>`
+        SELECT (
+          COALESCE((
+            SELECT SUM("si"."total_amount")
+            FROM "business"."supplier_invoices" "si"
+            JOIN "business"."purchases" "pu"
+              ON "pu"."tenant_id" = "si"."tenant_id"
+             AND "pu"."id" = "si"."purchase_id"
+            WHERE "si"."tenant_id" = ${input.tenantId}::uuid
+              AND "pu"."supplier_id" = ${supplier.id}::uuid
+              AND "pu"."status" <> 'CANCELLED'::"business"."PurchaseStatus"
+              AND "si"."status" <> 'VOIDED'::"business"."SupplierInvoiceStatus"
+              AND "si"."invoice_date" < ${fromIso}::timestamptz
+              ${poBranchSql}
+          ), 0)
+          + COALESCE((
+            SELECT SUM("pu"."total_amount")
+            FROM "business"."purchases" "pu"
+            WHERE "pu"."tenant_id" = ${input.tenantId}::uuid
+              AND "pu"."supplier_id" = ${supplier.id}::uuid
+              AND "pu"."status" <> 'CANCELLED'::"business"."PurchaseStatus"
+              AND "pu"."purchased_at" < ${fromIso}::timestamptz
+              ${poBranchSql}
+              AND NOT EXISTS (
+                SELECT 1
+                FROM "business"."supplier_invoices" "si2"
+                WHERE "si2"."tenant_id" = "pu"."tenant_id"
+                  AND "si2"."purchase_id" = "pu"."id"
+                  AND "si2"."status" <> 'VOIDED'::"business"."SupplierInvoiceStatus"
+              )
+          ), 0)
+          - COALESCE((
+            SELECT SUM("prt"."ap_credit_applied")
+            FROM "business"."purchase_returns" "prt"
+            WHERE "prt"."tenant_id" = ${input.tenantId}::uuid
+              AND "prt"."supplier_id" = ${supplier.id}::uuid
+              AND "prt"."ap_credit_applied" > 0
+              AND "prt"."returned_at" < ${fromIso}::timestamptz
+              ${prtBranchSql}
+          ), 0)
+          - COALESCE((
+            SELECT SUM("sp"."total_amount")
+            FROM "business"."supplier_payments" "sp"
+            WHERE "sp"."tenant_id" = ${input.tenantId}::uuid
+              AND "sp"."supplier_id" = ${supplier.id}::uuid
+              AND "sp"."paid_at" < ${fromIso}::timestamptz
+              ${spBranchSql}
+          ), 0)
+          - COALESCE((
+            SELECT SUM("pp"."amount")
+            FROM "business"."purchase_payments" "pp"
+            JOIN "business"."purchases" "pu"
+              ON "pu"."tenant_id" = "pp"."tenant_id"
+             AND "pu"."id" = "pp"."purchase_id"
+            WHERE "pp"."tenant_id" = ${input.tenantId}::uuid
+              AND "pp"."supplier_id" = ${supplier.id}::uuid
+              AND "pp"."supplier_payment_id" IS NULL
+              AND "pp"."paid_at" < ${fromIso}::timestamptz
+              ${ppPoBranchSql}
+          ), 0)
+        ) AS "opening_balance"
+      `;
+      precomputedOpeningBalance = roundMoney(openingRows[0]?.opening_balance.toString() ?? "0", 2);
+    }
+
+    const dateFilter =
+      input.from || input.to
+        ? {
+            ...(input.from ? { gte: input.from } : {}),
+            ...(input.to ? { lte: input.to } : {}),
+          }
+        : undefined;
+
+    const purchases = await tx.purchase.findMany({
+      where: {
+        supplierId: supplier.id,
+        status: { not: "CANCELLED" },
+        ...(branchWhere ? { branchId: branchWhere } : {}),
+        ...(dateFilter
+          ? {
+              OR: [
+                {
+                  purchasedAt: dateFilter,
+                  supplierInvoices: { none: { status: { not: "VOIDED" } } },
+                },
+                {
+                  supplierInvoices: {
+                    some: {
+                      status: { not: "VOIDED" },
+                      invoiceDate: dateFilter,
+                    },
+                  },
+                },
+              ],
+            }
+          : {}),
+      },
+      include: {
+        branch: { select: { name: true } },
+        supplierInvoices: {
+          ...(dateFilter
+            ? {
+                where: {
+                  status: { not: "VOIDED" },
+                  invoiceDate: dateFilter,
+                },
+              }
+            : {}),
+          include: { branch: { select: { name: true } } },
+          orderBy: [{ invoiceDate: "asc" }, { id: "asc" }],
+        },
+      },
+      orderBy: [{ purchasedAt: "asc" }, { id: "asc" }],
+    });
+
+    const supplierPayments = await tx.supplierPayment.findMany({
+      where: {
+        supplierId: supplier.id,
+        ...(branchWhere ? { branchId: branchWhere } : {}),
+        ...(dateFilter ? { paidAt: dateFilter } : {}),
+      },
+      include: { branch: { select: { name: true } } },
+      orderBy: [{ paidAt: "asc" }, { id: "asc" }],
+    });
+
+    const standalonePayments = await tx.purchasePayment.findMany({
+      where: {
+        supplierId: supplier.id,
+        supplierPaymentId: null,
+        ...(branchWhere ? { purchase: { branchId: branchWhere } } : {}),
+        ...(dateFilter ? { paidAt: dateFilter } : {}),
+      },
+      include: {
+        purchase: {
+          select: {
+            purchaseNumber: true,
+            branchId: true,
             branch: { select: { name: true } },
-            supplierInvoices: {
-              include: { branch: { select: { name: true } } },
-              orderBy: [{ invoiceDate: "asc" }, { id: "asc" }],
-            },
           },
-          orderBy: [{ purchasedAt: "asc" }, { id: "asc" }],
-        }),
-        tx.supplierPayment.findMany({
-          where: {
-            supplierId: supplier.id,
-            ...(branchWhere ? { branchId: branchWhere } : {}),
-          },
-          include: { branch: { select: { name: true } } },
-          orderBy: [{ paidAt: "asc" }, { id: "asc" }],
-        }),
-        tx.purchasePayment.findMany({
-          where: {
-            supplierId: supplier.id,
-            supplierPaymentId: null,
-            ...(branchWhere ? { purchase: { branchId: branchWhere } } : {}),
-          },
-          include: {
-            purchase: {
-              select: {
-                purchaseNumber: true,
-                branchId: true,
-                branch: { select: { name: true } },
-              },
-            },
-          },
-          orderBy: [{ paidAt: "asc" }, { id: "asc" }],
-        }),
-        tx.purchaseReturn.findMany({
-          where: {
-            supplierId: supplier.id,
-            ...(branchWhere ? { branchId: branchWhere } : {}),
-          },
-          include: { branch: { select: { name: true } } },
-          orderBy: [{ returnedAt: "asc" }, { id: "asc" }],
-        }),
-      ]);
+        },
+      },
+      orderBy: [{ paidAt: "asc" }, { id: "asc" }],
+    });
+
+    const purchaseReturns = await tx.purchaseReturn.findMany({
+      where: {
+        supplierId: supplier.id,
+        ...(branchWhere ? { branchId: branchWhere } : {}),
+        ...(dateFilter ? { returnedAt: dateFilter } : {}),
+      },
+      include: { branch: { select: { name: true } } },
+      orderBy: [{ returnedAt: "asc" }, { id: "asc" }],
+    });
 
     return {
       supplierId: supplier.id,
@@ -464,8 +600,9 @@ export class PrismaSupplierRepository implements SupplierRepositoryPort {
       supplierName: supplier.name,
       paymentTermsDays: supplier.paymentTermsDays,
       currentApBalance: (apAgg._sum.outstandingAmount ?? new Prisma.Decimal(0)).toFixed(2),
-      currency: tenant?.defaultCurrency ?? "MMK",
-      currencyScale: tenant?.currencyScale ?? 2,
+      currency: defaultCurrency,
+      currencyScale,
+      ...(precomputedOpeningBalance !== undefined ? { precomputedOpeningBalance } : {}),
       purchases: purchases.map((po) => ({
         id: po.id,
         branchId: po.branchId,

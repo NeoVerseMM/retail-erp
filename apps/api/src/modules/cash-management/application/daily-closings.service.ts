@@ -287,17 +287,19 @@ export class DailyClosingsService {
     const bounds = businessDateBounds(businessDate, calendar.timezone);
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const [existing, raw] = await Promise.all([
-        this.repo.findDailyClosingByBranchDate(principal.tenantId, branchId, businessDate),
-        this.repo.collectDailyClosingRawData({
-          tenantId: principal.tenantId,
-          branchId,
-          businessDateStr: businessDate,
-          startUtc: bounds.startUtc,
-          endUtc: bounds.endUtc,
-          lockSessionsShare: false,
-        }),
-      ]);
+      const existing = await this.repo.findDailyClosingByBranchDate(
+        principal.tenantId,
+        branchId,
+        businessDate,
+      );
+      const raw = await this.repo.collectDailyClosingRawData({
+        tenantId: principal.tenantId,
+        branchId,
+        businessDateStr: businessDate,
+        startUtc: bounds.startUtc,
+        endUtc: bounds.endUtc,
+        lockSessionsShare: false,
+      });
 
       const { metrics, cashierSummaries, sessions } = buildMetricsAndSummaries(
         raw,

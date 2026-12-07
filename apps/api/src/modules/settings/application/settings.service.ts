@@ -243,60 +243,93 @@ export class SettingsService {
 
     const validated = updates.map((item) => validateAndNormalizeSetting(item.key, item.value));
 
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      for (const item of validated) {
-        const previous: SettingRecord | null = await this.settingRepo.findByKey(item.key);
-        if (item.syncTenantCurrency) {
-          const prevCurrency =
-            typeof previous?.value["currency"] === "string"
-              ? previous.value["currency"]
-              : undefined;
-          const prevScale =
-            typeof previous?.value["scale"] === "number" ? previous.value["scale"] : undefined;
-          const changed =
-            prevCurrency !== item.syncTenantCurrency.defaultCurrency ||
-            prevScale !== item.syncTenantCurrency.currencyScale;
-          if (
-            changed &&
-            (await this.settingRepo.hasFinancialOrInventoryHistory(principal.tenantId))
-          ) {
-            throw new ValidationDomainError(
-              "Cannot change tenant currency or decimal scale after inventory movements or purchases exist.",
-              "CURRENCY_LOCKED",
-            );
-          }
-        }
-        const saved = await this.settingRepo.upsertSetting({
-          tenantId: principal.tenantId,
-          key: item.key,
-          value: item.normalizedValue,
-          updatedById: principal.actorId,
-          syncTenantCurrency: item.syncTenantCurrency,
-        });
+    let currencyCompensationTarget:
+      { readonly defaultCurrency: string; readonly currencyScale: number } | undefined;
 
-        await this.auditLogsFacade.recordInCurrentTx({
+    try {
+      return await this.unitOfWork.runInTenantTransaction(principal, async () => {
+        const needsInitialCurrencySnapshot = validated.some((item) =>
+          Boolean(item.syncTenantCurrency),
+        );
+        const initialSnapshot = needsInitialCurrencySnapshot
+          ? await this.settingRepo.getSnapshot(principal.tenantId)
+          : undefined;
+
+        for (const item of validated) {
+          const previous: SettingRecord | null = await this.settingRepo.findByKey(item.key);
+          if (item.syncTenantCurrency) {
+            const prevCurrency =
+              typeof previous?.value["currency"] === "string"
+                ? previous.value["currency"]
+                : initialSnapshot?.defaultCurrency;
+            const prevScale =
+              typeof previous?.value["scale"] === "number"
+                ? previous.value["scale"]
+                : initialSnapshot?.currencyScale;
+            const changed =
+              prevCurrency !== item.syncTenantCurrency.defaultCurrency ||
+              prevScale !== item.syncTenantCurrency.currencyScale;
+            if (
+              changed &&
+              (await this.settingRepo.hasFinancialOrInventoryHistory(principal.tenantId))
+            ) {
+              throw new ValidationDomainError(
+                "Cannot change tenant currency or decimal scale after inventory movements or purchases exist.",
+                "CURRENCY_LOCKED",
+              );
+            }
+          }
+          const saved = await this.settingRepo.upsertSetting({
+            tenantId: principal.tenantId,
+            key: item.key,
+            value: item.normalizedValue,
+            updatedById: principal.actorId,
+            syncTenantCurrency: item.syncTenantCurrency,
+          });
+          if (
+            item.syncTenantCurrency &&
+            initialSnapshot &&
+            currencyCompensationTarget === undefined
+          ) {
+            currencyCompensationTarget = {
+              defaultCurrency: initialSnapshot.defaultCurrency,
+              currencyScale: initialSnapshot.currencyScale,
+            };
+          }
+
+          await this.auditLogsFacade.recordInCurrentTx({
+            tenantId: principal.tenantId,
+            actorId: principal.actorId,
+            actorType: "STAFF",
+            action: "SETTING_UPDATED",
+            entityType: "SETTING",
+            entityId: saved.id,
+            oldValues: previous
+              ? {
+                  key: previous.key,
+                  value: redactAuditSettingValue(previous.key, previous.value),
+                }
+              : null,
+            newValues: {
+              key: saved.key,
+              value: redactAuditSettingValue(saved.key, saved.value),
+            },
+            requestId: principal.requestId,
+          });
+        }
+
+        return this.settingRepo.getSnapshot(principal.tenantId);
+      });
+    } catch (error) {
+      if (currencyCompensationTarget) {
+        await this.settingRepo.compensatePlatformTenant?.({
           tenantId: principal.tenantId,
-          actorId: principal.actorId,
-          actorType: "STAFF",
-          action: "SETTING_UPDATED",
-          entityType: "SETTING",
-          entityId: saved.id,
-          oldValues: previous
-            ? {
-                key: previous.key,
-                value: redactAuditSettingValue(previous.key, previous.value),
-              }
-            : null,
-          newValues: {
-            key: saved.key,
-            value: redactAuditSettingValue(saved.key, saved.value),
-          },
-          requestId: principal.requestId,
+          defaultCurrency: currencyCompensationTarget.defaultCurrency,
+          currencyScale: currencyCompensationTarget.currencyScale,
         });
       }
-
-      return this.settingRepo.getSnapshot(principal.tenantId);
-    });
+      throw error;
+    }
   }
 
   async listNumberSequences(
@@ -486,82 +519,108 @@ export class SettingsService {
       normalizedTimezone !== undefined;
     const hasProfileUpdates = SHOP_PROFILE_KEYS.some((key) => input[key] !== undefined);
 
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const existing = await this.settingRepo.getShopProfile(principal.tenantId);
+    let profileCompensationTarget:
+      | { readonly name: string; readonly nameSecondary: string | null; readonly timezone: string }
+      | undefined;
 
-      const nextProfileValue = hasProfileUpdates
-        ? mergeAndValidateShopProfile(existing, input)
-        : undefined;
+    try {
+      return await this.unitOfWork.runInTenantTransaction(principal, async () => {
+        const existing = await this.settingRepo.getShopProfile(principal.tenantId);
 
-      if (!hasTenantUpdates && !hasProfileUpdates && normalizedFooterNote === undefined) {
-        return existing;
+        const nextProfileValue = hasProfileUpdates
+          ? mergeAndValidateShopProfile(existing, input)
+          : undefined;
+
+        if (!hasTenantUpdates && !hasProfileUpdates && normalizedFooterNote === undefined) {
+          return existing;
+        }
+
+        const updated = await this.settingRepo.updateShopProfile({
+          tenantId: principal.tenantId,
+          updatedById: principal.actorId,
+          ...(hasTenantUpdates
+            ? {
+                tenantPatch: {
+                  ...(normalizedName !== undefined ? { name: normalizedName } : {}),
+                  ...(normalizedNameSecondary !== undefined
+                    ? { nameSecondary: normalizedNameSecondary }
+                    : {}),
+                  ...(normalizedTimezone !== undefined ? { timezone: normalizedTimezone } : {}),
+                },
+              }
+            : {}),
+          ...(nextProfileValue !== undefined ? { shopProfileValue: nextProfileValue } : {}),
+          ...(normalizedFooterNote !== undefined
+            ? { receiptFooterNote: normalizedFooterNote }
+            : {}),
+        });
+
+        if (hasTenantUpdates) {
+          profileCompensationTarget = {
+            name: existing.name,
+            nameSecondary: existing.nameSecondary,
+            timezone: existing.timezone,
+          };
+        }
+
+        await this.auditLogsFacade.recordInCurrentTx({
+          tenantId: principal.tenantId,
+          actorId: principal.actorId,
+          actorType: "STAFF",
+          action: "SHOP_PROFILE_UPDATED",
+          entityType: "SETTING",
+          entityId: principal.tenantId,
+          oldValues: {
+            name: existing.name,
+            nameSecondary: existing.nameSecondary,
+            timezone: existing.timezone,
+            tagline: existing.tagline,
+            phone: existing.phone,
+            email: existing.email,
+            address: existing.address,
+            taxId: existing.taxId,
+            facebookPage: existing.facebookPage,
+            kbzPayPhone: existing.kbzPayPhone,
+            kbzPayName: existing.kbzPayName,
+            wavePayPhone: existing.wavePayPhone,
+            wavePayName: existing.wavePayName,
+            receiptHeaderNote: existing.receiptHeaderNote,
+            receiptFooterNote: existing.receiptFooterNote,
+            hasLogo: existing.logoUrl.length > 0,
+          },
+          newValues: {
+            name: updated.name,
+            nameSecondary: updated.nameSecondary,
+            timezone: updated.timezone,
+            tagline: updated.tagline,
+            phone: updated.phone,
+            email: updated.email,
+            address: updated.address,
+            taxId: updated.taxId,
+            facebookPage: updated.facebookPage,
+            kbzPayPhone: updated.kbzPayPhone,
+            kbzPayName: updated.kbzPayName,
+            wavePayPhone: updated.wavePayPhone,
+            wavePayName: updated.wavePayName,
+            receiptHeaderNote: updated.receiptHeaderNote,
+            receiptFooterNote: updated.receiptFooterNote,
+            hasLogo: updated.logoUrl.length > 0,
+          },
+          requestId: principal.requestId,
+        });
+
+        return updated;
+      });
+    } catch (error) {
+      if (profileCompensationTarget) {
+        await this.settingRepo.compensatePlatformTenant?.({
+          tenantId: principal.tenantId,
+          name: profileCompensationTarget.name,
+          nameSecondary: profileCompensationTarget.nameSecondary,
+          timezone: profileCompensationTarget.timezone,
+        });
       }
-
-      const updated = await this.settingRepo.updateShopProfile({
-        tenantId: principal.tenantId,
-        updatedById: principal.actorId,
-        ...(hasTenantUpdates
-          ? {
-              tenantPatch: {
-                ...(normalizedName !== undefined ? { name: normalizedName } : {}),
-                ...(normalizedNameSecondary !== undefined
-                  ? { nameSecondary: normalizedNameSecondary }
-                  : {}),
-                ...(normalizedTimezone !== undefined ? { timezone: normalizedTimezone } : {}),
-              },
-            }
-          : {}),
-        ...(nextProfileValue !== undefined ? { shopProfileValue: nextProfileValue } : {}),
-        ...(normalizedFooterNote !== undefined ? { receiptFooterNote: normalizedFooterNote } : {}),
-      });
-
-      await this.auditLogsFacade.recordInCurrentTx({
-        tenantId: principal.tenantId,
-        actorId: principal.actorId,
-        actorType: "STAFF",
-        action: "SHOP_PROFILE_UPDATED",
-        entityType: "SETTING",
-        entityId: principal.tenantId,
-        oldValues: {
-          name: existing.name,
-          nameSecondary: existing.nameSecondary,
-          timezone: existing.timezone,
-          tagline: existing.tagline,
-          phone: existing.phone,
-          email: existing.email,
-          address: existing.address,
-          taxId: existing.taxId,
-          facebookPage: existing.facebookPage,
-          kbzPayPhone: existing.kbzPayPhone,
-          kbzPayName: existing.kbzPayName,
-          wavePayPhone: existing.wavePayPhone,
-          wavePayName: existing.wavePayName,
-          receiptHeaderNote: existing.receiptHeaderNote,
-          receiptFooterNote: existing.receiptFooterNote,
-          hasLogo: existing.logoUrl.length > 0,
-        },
-        newValues: {
-          name: updated.name,
-          nameSecondary: updated.nameSecondary,
-          timezone: updated.timezone,
-          tagline: updated.tagline,
-          phone: updated.phone,
-          email: updated.email,
-          address: updated.address,
-          taxId: updated.taxId,
-          facebookPage: updated.facebookPage,
-          kbzPayPhone: updated.kbzPayPhone,
-          kbzPayName: updated.kbzPayName,
-          wavePayPhone: updated.wavePayPhone,
-          wavePayName: updated.wavePayName,
-          receiptHeaderNote: updated.receiptHeaderNote,
-          receiptFooterNote: updated.receiptFooterNote,
-          hasLogo: updated.logoUrl.length > 0,
-        },
-        requestId: principal.requestId,
-      });
-
-      return updated;
-    });
+      throw error;
+    }
   }
 }

@@ -479,16 +479,23 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
       readonly conversionFactor: string;
     }> = [];
 
+    const uniqueProductIds = [...new Set(input.lines.map((line) => line.productId))];
+    const products =
+      uniqueProductIds.length > 0
+        ? await tx.product.findMany({
+            where: { id: { in: uniqueProductIds } },
+            include: {
+              baseUnit: { select: { id: true, allowsDecimal: true } },
+              unitConversions: {
+                include: { unit: { select: { allowsDecimal: true } } },
+              },
+            },
+          })
+        : [];
+    const productById = new Map(products.map((product) => [product.id, product]));
+
     for (const line of input.lines) {
-      const product = await tx.product.findUnique({
-        where: { id: line.productId },
-        include: {
-          baseUnit: { select: { id: true, allowsDecimal: true } },
-          unitConversions: {
-            include: { unit: { select: { allowsDecimal: true } } },
-          },
-        },
-      });
+      const product = productById.get(line.productId);
 
       if (!product || !product.isActive || product.archivedAt !== null) {
         throw new ValidationDomainError(
@@ -582,9 +589,9 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
       },
     });
 
-    for (const item of input.items) {
-      await tx.purchaseItem.create({
-        data: {
+    if (input.items.length > 0) {
+      await tx.purchaseItem.createMany({
+        data: input.items.map((item) => ({
           id: item.id,
           tenantId: input.tenantId,
           purchaseId: input.id,
@@ -597,7 +604,7 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
           unitCost: item.unitCost,
           taxAmount: item.taxAmount,
           lineTotal: item.lineTotal,
-        },
+        })),
       });
     }
 
@@ -768,9 +775,9 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
       },
     });
 
-    for (const update of input.itemUpdates) {
-      await tx.goodsReceiptItem.create({
-        data: {
+    if (input.itemUpdates.length > 0) {
+      await tx.goodsReceiptItem.createMany({
+        data: input.itemUpdates.map((update) => ({
           id: update.goodsReceiptItemId,
           tenantId: input.tenantId,
           goodsReceiptId: input.goodsReceiptId,
@@ -783,9 +790,11 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
           unitCost: update.unitCost,
           baseUnitCost: update.baseUnitCost,
           lineTotal: update.lineTotal,
-        },
+        })),
       });
+    }
 
+    for (const update of input.itemUpdates) {
       await tx.purchaseItem.update({
         where: { id: update.purchaseItemId },
         data: { receivedQuantity: update.nextReceivedQuantity },
@@ -1277,9 +1286,9 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
       },
     });
 
-    for (const item of input.items) {
-      await tx.purchaseReturnItem.create({
-        data: {
+    if (input.items.length > 0) {
+      await tx.purchaseReturnItem.createMany({
+        data: input.items.map((item) => ({
           id: item.id,
           tenantId: input.tenantId,
           purchaseReturnId: input.returnId,
@@ -1293,9 +1302,11 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
           baseUnitCost: item.baseUnitCost,
           taxRefundAmount: item.taxRefundAmount,
           lineTotal: item.lineTotal,
-        },
+        })),
       });
+    }
 
+    for (const item of input.items) {
       await tx.purchaseItem.update({
         where: { id: item.purchaseItemId },
         data: { returnedQuantity: item.nextReturnedQuantity },

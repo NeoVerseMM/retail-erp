@@ -1,5 +1,6 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger, Optional } from "@nestjs/common";
 import { v7 as uuidv7 } from "uuid";
+import { TenantCalendarService } from "../../../common/infrastructure/database/tenant-calendar.service.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import type { Prisma } from "../../../generated/prisma-business/client.js";
 import {
@@ -65,7 +66,12 @@ function resolveQuantityScale(
 
 @Injectable()
 export class PrismaSettingRepository implements SettingRepositoryPort {
-  constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
+  private readonly logger = new Logger(PrismaSettingRepository.name);
+
+  constructor(
+    private readonly unitOfWork: PrismaUnitOfWork,
+    @Optional() private readonly tenantCalendar?: TenantCalendarService,
+  ) {}
 
   async getSnapshot(tenantId: string): Promise<TenantSettingsSnapshot> {
     const tx = this.unitOfWork.getActiveTransaction();
@@ -161,30 +167,24 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
     };
   }): Promise<SettingRecord> {
     const tx = this.unitOfWork.getActiveTransaction();
-    const row = await tx.setting.upsert({
-      where: {
-        tenantId_key: {
-          tenantId: input.tenantId,
-          key: input.key,
-        },
-      },
-      update: {
-        value: input.value as Prisma.InputJsonValue,
-        updatedById: input.updatedById,
-      },
-      create: {
-        id: uuidv7(),
-        tenantId: input.tenantId,
-        key: input.key,
-        value: input.value as Prisma.InputJsonValue,
-        updatedById: input.updatedById,
-      },
-    });
-
     const syncTenantCurrency = input.syncTenantCurrency;
+    let previousCurrencySnapshot:
+      { readonly defaultCurrency: string; readonly currencyScale: number } | undefined;
+
     if (syncTenantCurrency) {
-      await this.unitOfWork.runInPlatformTransaction(async () => {
+      previousCurrencySnapshot = await this.unitOfWork.runInPlatformTransaction(async () => {
         const platformTx = this.unitOfWork.getActivePlatformTransaction();
+        const prevRows = await platformTx.$queryRaw<
+          Array<{ defaultCurrency: string; currencyScale: number }>
+        >`
+          SELECT
+            "default_currency" AS "defaultCurrency",
+            "currency_scale" AS "currencyScale"
+          FROM "platform"."tenants"
+          WHERE "id" = ${input.tenantId}::uuid
+          FOR UPDATE
+        `;
+        const prev = prevRows[0];
         await platformTx.tenant.update({
           where: { id: input.tenantId },
           data: {
@@ -192,16 +192,53 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
             currencyScale: syncTenantCurrency.currencyScale,
           },
         });
+        return prev;
       });
     }
 
-    return {
-      id: row.id,
-      key: row.key,
-      value: toRecordValue(row.value),
-      updatedById: row.updatedById,
-      updatedAt: row.updatedAt,
-    };
+    try {
+      const row = await tx.setting.upsert({
+        where: {
+          tenantId_key: {
+            tenantId: input.tenantId,
+            key: input.key,
+          },
+        },
+        update: {
+          value: input.value as Prisma.InputJsonValue,
+          updatedById: input.updatedById,
+        },
+        create: {
+          id: uuidv7(),
+          tenantId: input.tenantId,
+          key: input.key,
+          value: input.value as Prisma.InputJsonValue,
+          updatedById: input.updatedById,
+        },
+      });
+
+      if (syncTenantCurrency) {
+        this.tenantCalendar?.invalidateTenant(input.tenantId);
+      }
+
+      return {
+        id: row.id,
+        key: row.key,
+        value: toRecordValue(row.value),
+        updatedById: row.updatedById,
+        updatedAt: row.updatedAt,
+      };
+    } catch (error) {
+      if (previousCurrencySnapshot) {
+        await this.compensatePlatformTenant({
+          tenantId: input.tenantId,
+          defaultCurrency: previousCurrencySnapshot.defaultCurrency,
+          currencyScale: previousCurrencySnapshot.currencyScale,
+        });
+        this.tenantCalendar?.invalidateTenant(input.tenantId);
+      }
+      throw error;
+    }
   }
 
   async listNumberSequences(
@@ -357,20 +394,30 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
   }): Promise<ShopProfileRecord> {
     const tx = this.unitOfWork.getActiveTransaction();
     const tenantPatch = input.tenantPatch;
+    let previousTenantSnapshot:
+      | { readonly name: string; readonly nameSecondary: string | null; readonly timezone: string }
+      | undefined;
+
     if (
       tenantPatch &&
       (tenantPatch.name !== undefined ||
         tenantPatch.nameSecondary !== undefined ||
         tenantPatch.timezone !== undefined)
     ) {
-      await this.unitOfWork.runInPlatformTransaction(async () => {
+      previousTenantSnapshot = await this.unitOfWork.runInPlatformTransaction(async () => {
         const platformTx = this.unitOfWork.getActivePlatformTransaction();
-        await platformTx.$queryRaw`
-          SELECT id
-          FROM platform.tenants
-          WHERE id = ${input.tenantId}::uuid
+        const prevRows = await platformTx.$queryRaw<
+          Array<{ name: string; nameSecondary: string | null; timezone: string }>
+        >`
+          SELECT
+            "name",
+            "name_secondary" AS "nameSecondary",
+            "timezone"
+          FROM "platform"."tenants"
+          WHERE "id" = ${input.tenantId}::uuid
           FOR UPDATE
         `;
+        const prev = prevRows[0];
         await platformTx.tenant.update({
           where: { id: input.tenantId },
           data: {
@@ -381,55 +428,105 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
             ...(tenantPatch.timezone !== undefined ? { timezone: tenantPatch.timezone } : {}),
           },
         });
+        return prev;
       });
     }
 
-    if (input.shopProfileValue !== undefined) {
-      const jsonVal = input.shopProfileValue as unknown as Prisma.InputJsonValue;
-      await tx.setting.upsert({
-        where: {
-          tenantId_key: {
+    try {
+      if (input.shopProfileValue !== undefined) {
+        const jsonVal = input.shopProfileValue as unknown as Prisma.InputJsonValue;
+        await tx.setting.upsert({
+          where: {
+            tenantId_key: {
+              tenantId: input.tenantId,
+              key: "shop.profile",
+            },
+          },
+          update: {
+            value: jsonVal,
+            updatedById: input.updatedById,
+          },
+          create: {
+            id: uuidv7(),
             tenantId: input.tenantId,
             key: "shop.profile",
+            value: jsonVal,
+            updatedById: input.updatedById,
           },
-        },
-        update: {
-          value: jsonVal,
-          updatedById: input.updatedById,
-        },
-        create: {
-          id: uuidv7(),
-          tenantId: input.tenantId,
-          key: "shop.profile",
-          value: jsonVal,
-          updatedById: input.updatedById,
-        },
-      });
-    }
+        });
+      }
 
-    if (input.receiptFooterNote !== undefined) {
-      const footerVal = { text: input.receiptFooterNote } as Prisma.InputJsonValue;
-      await tx.setting.upsert({
-        where: {
-          tenantId_key: {
+      if (input.receiptFooterNote !== undefined) {
+        const footerVal = { text: input.receiptFooterNote } as Prisma.InputJsonValue;
+        await tx.setting.upsert({
+          where: {
+            tenantId_key: {
+              tenantId: input.tenantId,
+              key: "receipt.footer_note",
+            },
+          },
+          update: {
+            value: footerVal,
+            updatedById: input.updatedById,
+          },
+          create: {
+            id: uuidv7(),
             tenantId: input.tenantId,
             key: "receipt.footer_note",
+            value: footerVal,
+            updatedById: input.updatedById,
           },
-        },
-        update: {
-          value: footerVal,
-          updatedById: input.updatedById,
-        },
-        create: {
-          id: uuidv7(),
-          tenantId: input.tenantId,
-          key: "receipt.footer_note",
-          value: footerVal,
-          updatedById: input.updatedById,
-        },
-      });
-    }
+        });
+      }
 
-    return this.getShopProfile(input.tenantId);
+      if (previousTenantSnapshot) {
+        this.tenantCalendar?.invalidateTenant(input.tenantId);
+      }
+
+      return await this.getShopProfile(input.tenantId);
+    } catch (error) {
+      if (previousTenantSnapshot) {
+        await this.compensatePlatformTenant({
+          tenantId: input.tenantId,
+          name: previousTenantSnapshot.name,
+          nameSecondary: previousTenantSnapshot.nameSecondary,
+          timezone: previousTenantSnapshot.timezone,
+        });
+        this.tenantCalendar?.invalidateTenant(input.tenantId);
+      }
+      throw error;
+    }
+  }
+
+  async compensatePlatformTenant(input: {
+    readonly tenantId: string;
+    readonly name?: string;
+    readonly nameSecondary?: string | null;
+    readonly timezone?: string;
+    readonly defaultCurrency?: string;
+    readonly currencyScale?: number;
+  }): Promise<void> {
+    try {
+      await this.unitOfWork.runInPlatformTransaction(async () => {
+        const platformTx = this.unitOfWork.getActivePlatformTransaction();
+        await platformTx.tenant.update({
+          where: { id: input.tenantId },
+          data: {
+            ...(input.name !== undefined ? { name: input.name } : {}),
+            ...(input.nameSecondary !== undefined ? { nameSecondary: input.nameSecondary } : {}),
+            ...(input.timezone !== undefined ? { timezone: input.timezone } : {}),
+            ...(input.defaultCurrency !== undefined
+              ? { defaultCurrency: input.defaultCurrency }
+              : {}),
+            ...(input.currencyScale !== undefined ? { currencyScale: input.currencyScale } : {}),
+          },
+        });
+      });
+    } catch (compError) {
+      const reason = compError instanceof Error ? compError.name : "UnknownError";
+      this.logger.error(
+        `CROSS_DB_COMPENSATION_FAILED restoring platform.tenants metadata [tenantId=${input.tenantId}, reason=${reason}]`,
+      );
+    }
   }
 }

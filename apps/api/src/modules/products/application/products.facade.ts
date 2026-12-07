@@ -36,6 +36,42 @@ export class ProductsFacade {
     return this.productRepo.findImportReferenceMaps(tenantId);
   }
 
+  async findImportProductsBySkusInCurrentTx(tenantId: string, skus: readonly string[]) {
+    if (this.productRepo.findImportProductsBySkus) {
+      return this.productRepo.findImportProductsBySkus(tenantId, skus);
+    }
+    const uniqueSkus = [...new Set(skus.map((s) => s.trim()).filter(Boolean))];
+    const map = new Map<
+      string,
+      {
+        readonly id: string;
+        readonly sku: string;
+        readonly name: string;
+        readonly nameSecondary: string | null;
+        readonly isActive: boolean;
+        readonly archivedAt: Date | null;
+        readonly baseUnitCode: string;
+        readonly baseUnitAllowsDecimal: boolean;
+      }
+    >();
+    for (const sku of uniqueSkus) {
+      const p = await this.productRepo.findDetailBySku(tenantId, sku);
+      if (p) {
+        map.set(p.sku, {
+          id: p.id,
+          sku: p.sku,
+          name: p.name,
+          nameSecondary: p.nameSecondary,
+          isActive: p.isActive,
+          archivedAt: p.archivedAt,
+          baseUnitCode: p.baseUnitCode,
+          baseUnitAllowsDecimal: p.baseUnitAllowsDecimal,
+        });
+      }
+    }
+    return map;
+  }
+
   async upsertImportedProductInCurrentTx(
     principal: StaffTenantContext,
     input: {

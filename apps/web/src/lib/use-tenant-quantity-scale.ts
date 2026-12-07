@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api";
 import { DEFAULT_QUANTITY_DISPLAY_SCALE } from "@/lib/money";
+import { queryKeys } from "@/lib/query-keys";
 import { useAuth } from "@/providers/auth-provider";
 
 /**
@@ -14,7 +15,7 @@ export function useTenantQuantityScale(): number {
   const activeTenantId = session?.tenant?.id ?? null;
 
   const shopProfileQuery = useQuery({
-    queryKey: ["shop-profile"],
+    queryKey: queryKeys.shopProfile(activeTenantId),
     enabled: Boolean(session && session.actorType === "STAFF" && activeTenantId),
     staleTime: 60_000,
     queryFn: async () => {

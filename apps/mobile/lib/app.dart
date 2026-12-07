@@ -31,7 +31,79 @@ class RetailErpApp extends ConsumerWidget {
         AppL10n.delegate,
         ...GlobalMaterialLocalizations.delegates,
       ],
+      builder: (context, child) => AppLifecyclePrivacyVeil(child: child ?? const SizedBox.shrink()),
       routerConfig: router,
+    );
+  }
+}
+
+/// Masks sensitive customer balances, invoices, and passcodes whenever the app
+/// enters `inactive` / `hidden` / `paused` OS app-switcher states.
+class AppLifecyclePrivacyVeil extends StatefulWidget {
+  const AppLifecyclePrivacyVeil({super.key, required this.child});
+
+  static const ValueKey<String> veilKey = ValueKey<String>('app-privacy-veil');
+
+  final Widget child;
+
+  @override
+  State<AppLifecyclePrivacyVeil> createState() => _AppLifecyclePrivacyVeilState();
+}
+
+class _AppLifecyclePrivacyVeilState extends State<AppLifecyclePrivacyVeil>
+    with WidgetsBindingObserver {
+  bool _obscure = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final shouldObscure = switch (state) {
+      AppLifecycleState.resumed => false,
+      AppLifecycleState.inactive ||
+      AppLifecycleState.hidden ||
+      AppLifecycleState.paused ||
+      AppLifecycleState.detached => true,
+    };
+    if (_obscure != shouldObscure && mounted) {
+      setState(() {
+        _obscure = shouldObscure;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_obscure) {
+      return widget.child;
+    }
+    final colors = context.appColors;
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        ExcludeSemantics(child: widget.child),
+        Positioned.fill(
+          child: BlockSemantics(
+            child: ExcludeSemantics(
+              child: ColoredBox(
+                key: AppLifecyclePrivacyVeil.veilKey,
+                color: colors.canvas,
+                child: Center(child: Icon(Icons.lock_outline, size: 36, color: colors.textMuted)),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

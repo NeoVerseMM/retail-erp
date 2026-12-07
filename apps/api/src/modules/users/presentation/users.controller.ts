@@ -32,6 +32,7 @@ import {
   RequirePermissions,
 } from "../../../common/presentation/decorators/auth.decorators.js";
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
+import { Throttle } from "../../../common/presentation/guards/throttle.decorator.js";
 import { PosAccessFacade } from "../../cash-management/application/pos-access.facade.js";
 import { UsersService } from "../application/users.service.js";
 import type {
@@ -124,6 +125,7 @@ export class UsersController {
 
   @Post()
   @RequirePermissions("users.write")
+  @Throttle({ default: { limit: 30, ttl: 60_000 }, identity: { limit: 15, ttl: 60_000 } })
   @ApiOperation({ summary: "Create and onboard a brand-new staff user for the active tenant" })
   @ApiCreatedResponse({ type: StaffMemberItemDto })
   @ApiConflictResponse({ type: ApiErrorResponseDto })
@@ -181,6 +183,7 @@ export class UsersController {
 
   @Put(":membershipId/pos-pin")
   @RequirePermissions("users.write")
+  @Throttle({ default: { limit: 20, ttl: 60_000 }, identity: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: "Set or reset a staff member's POS PIN and clear PIN lockout" })
   @ApiOkResponse({ type: PosPinStatusResponseDto })
   @ApiNotFoundResponse({ type: ApiErrorResponseDto })

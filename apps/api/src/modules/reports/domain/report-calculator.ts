@@ -104,18 +104,11 @@ export function classifyAgingBucket(
   dueAt: Date | null,
   fallbackOriginAt: Date,
   asOfDate: Date,
+  timeZone = "UTC",
 ): AgingBucketKey {
   const baseline = dueAt ?? fallbackOriginAt;
-  const baselineUtcDay = Date.UTC(
-    baseline.getUTCFullYear(),
-    baseline.getUTCMonth(),
-    baseline.getUTCDate(),
-  );
-  const asOfUtcDay = Date.UTC(
-    asOfDate.getUTCFullYear(),
-    asOfDate.getUTCMonth(),
-    asOfDate.getUTCDate(),
-  );
+  const baselineUtcDay = parseBusinessDateToUtcDate(toBusinessDate(baseline, timeZone)).getTime();
+  const asOfUtcDay = parseBusinessDateToUtcDate(toBusinessDate(asOfDate, timeZone)).getTime();
   const daysOverdue = Math.floor((asOfUtcDay - baselineUtcDay) / DAY_MS);
 
   if (daysOverdue <= 0) {
@@ -303,8 +296,10 @@ export function computeArAgingReport(input: {
   readonly currencyScale: number;
   readonly asOfDateStr: string;
   readonly asOf: Date;
+  readonly timeZone?: string;
   readonly rows: readonly OpenArInvoiceRow[];
 }) {
+  const tz = input.timeZone ?? "UTC";
   const summaryBuckets = emptyBuckets();
   const byCustomer = new Map<
     string,
@@ -320,7 +315,7 @@ export function computeArAgingReport(input: {
   >();
 
   for (const row of input.rows) {
-    const bucket = classifyAgingBucket(row.dueAt, row.issuedAt, input.asOf);
+    const bucket = classifyAgingBucket(row.dueAt, row.issuedAt, input.asOf, tz);
     summaryBuckets[bucket] = addMoney(summaryBuckets[bucket], row.outstandingAmount, 2);
 
     let entry = byCustomer.get(row.customerId);
@@ -366,8 +361,10 @@ export function computeApAgingReport(input: {
   readonly currencyScale: number;
   readonly asOfDateStr: string;
   readonly asOf: Date;
+  readonly timeZone?: string;
   readonly rows: readonly OpenApPurchaseRow[];
 }) {
+  const tz = input.timeZone ?? "UTC";
   const summaryBuckets = emptyBuckets();
   const bySupplier = new Map<
     string,
@@ -384,7 +381,7 @@ export function computeApAgingReport(input: {
   for (const row of input.rows) {
     const effectiveDue =
       row.dueAt ?? new Date(row.purchasedAt.getTime() + Math.max(0, row.paymentTermsDays) * DAY_MS);
-    const bucket = classifyAgingBucket(effectiveDue, row.purchasedAt, input.asOf);
+    const bucket = classifyAgingBucket(effectiveDue, row.purchasedAt, input.asOf, tz);
     summaryBuckets[bucket] = addMoney(summaryBuckets[bucket], row.outstandingAmount, 2);
 
     let entry = bySupplier.get(row.supplierId);
@@ -431,14 +428,12 @@ export function computeSupplierDuesReport(input: {
   readonly currencyScale: number;
   readonly asOfDateStr: string;
   readonly asOf: Date;
+  readonly timeZone?: string;
   readonly horizonDays: number;
   readonly rows: readonly OpenSupplierDueRow[];
 }) {
-  const asOfUtcDay = Date.UTC(
-    input.asOf.getUTCFullYear(),
-    input.asOf.getUTCMonth(),
-    input.asOf.getUTCDate(),
-  );
+  const tz = input.timeZone ?? "UTC";
+  const asOfUtcDay = parseBusinessDateToUtcDate(input.asOfDateStr).getTime();
 
   let overdueTotal = "0.00";
   let dueIn7DaysTotal = "0.00";
@@ -465,11 +460,7 @@ export function computeSupplierDuesReport(input: {
     let withinHorizon = false;
 
     if (derivedDueDate) {
-      const dueUtcDay = Date.UTC(
-        derivedDueDate.getUTCFullYear(),
-        derivedDueDate.getUTCMonth(),
-        derivedDueDate.getUTCDate(),
-      );
+      const dueUtcDay = parseBusinessDateToUtcDate(toBusinessDate(derivedDueDate, tz)).getTime();
       daysUntilDue = Math.round((dueUtcDay - asOfUtcDay) / DAY_MS);
 
       if (daysUntilDue < 0) {

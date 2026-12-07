@@ -2,29 +2,31 @@
 
 import { compareDecimal, sumMoney, toDecimal } from "@retail-erp/shared-utils";
 import { useQuery } from "@tanstack/react-query";
-import { CreditCard, Smartphone, UserPlus, Users, Wallet } from "lucide-react";
+import { UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import {
+  ContextRail,
   EmptyState,
   FilterToolbar,
   isInteractiveRowTarget,
-  MetricStrip,
   PageHeader,
+  QueryErrorState,
   RowChevronCell,
   StatusBadge,
   TableSkeleton,
+  WorklistTabs,
 } from "@/components/erp-ui";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useI18n } from "@/i18n/i18n-provider";
-import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { apiClient, toApiClientError } from "@/lib/api";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
 import { appendReturnTo, buildReturnTo } from "@/lib/navigation-context";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useAuth } from "@/providers/auth-provider";
 
 type CustomerQuickFilter = "ALL" | "OPEN_AR" | "STORE_CREDIT" | "PORTAL_ACTIVE";
@@ -102,6 +104,8 @@ function CustomersPageContent() {
   } | null>(null);
   const searchTerm =
     searchOverride && searchOverride.param === urlSearch ? searchOverride.value : urlSearch;
+  const debouncedSearchTerm = useDebouncedValue(searchTerm, 250);
+  const effectivePage = debouncedSearchTerm !== urlSearch ? 1 : page;
 
   function buildUrlParams(overrides: {
     readonly search?: string;
@@ -109,10 +113,10 @@ function CustomersPageContent() {
     readonly archived?: boolean;
     readonly page?: number;
   }): URLSearchParams {
-    const nextSearch = overrides.search !== undefined ? overrides.search : searchTerm;
+    const nextSearch = overrides.search !== undefined ? overrides.search : debouncedSearchTerm;
     const nextFilter = overrides.filter !== undefined ? overrides.filter : quickFilter;
     const nextArchived = overrides.archived !== undefined ? overrides.archived : includeArchived;
-    const nextPage = overrides.page !== undefined ? overrides.page : page;
+    const nextPage = overrides.page !== undefined ? overrides.page : effectivePage;
 
     const params = new URLSearchParams();
     if (nextSearch.trim()) {
@@ -140,26 +144,43 @@ function CustomersPageContent() {
     router.replace(next, { scroll: false });
   }
 
+  useEffect(() => {
+    if (debouncedSearchTerm === urlSearch) {
+      return;
+    }
+    const params = new URLSearchParams();
+    if (debouncedSearchTerm.trim()) {
+      params.set("search", debouncedSearchTerm.trim());
+    }
+    if (quickFilter !== "ALL") {
+      params.set("filter", quickFilter);
+    }
+    if (includeArchived) {
+      params.set("archived", "1");
+    }
+    router.replace(buildReturnTo("/admin/customers", params), { scroll: false });
+  }, [debouncedSearchTerm, includeArchived, quickFilter, router, urlSearch]);
+
   const currentReturnTo = buildReturnTo("/admin/customers", buildUrlParams({}));
   const newCustomerHref = appendReturnTo("/admin/customers/new", currentReturnTo);
 
   const customersQuery = useQuery({
-    queryKey: ["customers", searchTerm, includeArchived, page],
+    queryKey: ["customers", debouncedSearchTerm, includeArchived, effectivePage],
     enabled: canRead,
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/customers", {
+      const { data, error, response } = await apiClient.GET("/api/v1/customers", {
         params: {
           query: {
-            page,
+            page: effectivePage,
             limit: 100,
             sortOrder: "asc",
             includeArchived,
-            ...(searchTerm.trim() ? { search: searchTerm.trim() } : {}),
+            ...(debouncedSearchTerm.trim() ? { search: debouncedSearchTerm.trim() } : {}),
           },
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("errors.loadCustomers")));
+        throw toApiClientError(error, t("errors.loadCustomers"), response.status);
       }
       return data;
     },
@@ -189,6 +210,20 @@ function CustomersPageContent() {
     customers.map((c) => c.availableCreditBalance),
     currencyScale,
   );
+  const openArCount = customers.filter((c) => {
+    try {
+      return compareDecimal(c.outstandingArBalance, "0") > 0;
+    } catch {
+      return false;
+    }
+  }).length;
+  const storeCreditCount = customers.filter((c) => {
+    try {
+      return compareDecimal(c.availableCreditBalance, "0") > 0;
+    } catch {
+      return false;
+    }
+  }).length;
   const portalEnabledCount = customers.filter((c) => Boolean(c.portalAccount?.isActive)).length;
 
   const visibleCustomers = customers.filter((c) => {
@@ -213,12 +248,10 @@ function CustomersPageContent() {
   });
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       <PageHeader
         compact
-        eyebrow={t("domains.crm")}
         title={t("pages.customers.title")}
-        subtitle={t("pages.customers.subtitle")}
         actions={
           canWrite ? (
             <Button asChild size="sm" data-testid="customers-new-button" className="gap-1.5">
@@ -231,32 +264,14 @@ function CustomersPageContent() {
         }
       />
 
-      {customersQuery.isError ? (
-        <Alert variant="destructive">
-          <AlertTitle>{t("customers.actionErrorTitle")}</AlertTitle>
-          <AlertDescription>{customersQuery.error.message}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      <MetricStrip
+      <ContextRail
         ariaLabel={t("customers.metricStripAria")}
         items={[
-          {
-            id: "cust-total-count",
-            label: t("customers.accountsTitle"),
-            value: customersMeta?.totalItems ?? customers.length,
-            detail: t("customers.metricAccountsDetail"),
-            icon: <Users className="size-4" />,
-            active: quickFilter === "ALL",
-            onClick: () => syncUrl({ filter: "ALL" }),
-          },
           {
             id: "cust-open-ar",
             label: t("customers.metricOpenArLabel"),
             value: formatMoneyDisplay(totalOpenAr, currencyScale, currency),
-            detail: t("customers.metricOpenArDetail"),
             tone: compareDecimal(totalOpenAr, "0") > 0 ? "warning" : "neutral",
-            icon: <CreditCard className="size-4" />,
             active: quickFilter === "OPEN_AR",
             onClick: () => syncUrl({ filter: quickFilter === "OPEN_AR" ? "ALL" : "OPEN_AR" }),
           },
@@ -264,64 +279,61 @@ function CustomersPageContent() {
             id: "cust-store-credit",
             label: t("customers.metricStoreCreditLabel"),
             value: formatMoneyDisplay(totalStoreCredit, currencyScale, currency),
-            detail: t("customers.metricStoreCreditDetail"),
-            icon: <Wallet className="size-4" />,
             active: quickFilter === "STORE_CREDIT",
             onClick: () =>
               syncUrl({ filter: quickFilter === "STORE_CREDIT" ? "ALL" : "STORE_CREDIT" }),
           },
-          {
-            id: "cust-portal-active",
-            label: t("customers.metricPortalActiveLabel"),
-            value: portalEnabledCount,
-            detail: t("customers.metricPortalActiveDetail"),
-            tone: portalEnabledCount > 0 ? "success" : "neutral",
-            icon: <Smartphone className="size-4" />,
-            active: quickFilter === "PORTAL_ACTIVE",
-            onClick: () =>
-              syncUrl({ filter: quickFilter === "PORTAL_ACTIVE" ? "ALL" : "PORTAL_ACTIVE" }),
-          },
         ]}
+        trailing={
+          <span className="erp-type-caption text-[var(--text-muted)] tabular-nums">
+            {customersMeta?.totalItems ?? customers.length} {t("customers.accountsTitle")} ·{" "}
+            {portalEnabledCount} {t("customers.filterPortalActive")}
+          </span>
+        }
       />
 
       <Card variant="worklist">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-            <h2 id="customers-table-heading" className="erp-type-section-title">
-              {t("customers.accountsTitle")}
-            </h2>
-            <p className="erp-type-caption hidden text-[var(--text-secondary)] md:inline">
-              {t("customers.directorySubheading")}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: "ALL", label: t("customers.filterAll") },
-                { id: "OPEN_AR", label: t("table.openAr") },
-                { id: "STORE_CREDIT", label: t("table.storeCredit") },
-                { id: "PORTAL_ACTIVE", label: t("customers.filterPortalActive") },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={quickFilter === opt.id}
-                onClick={() => syncUrl({ filter: opt.id })}
-                className="erp-chip"
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        <h2 id="customers-table-heading" className="sr-only">
+          {t("customers.accountsTitle")}
+        </h2>
+
+        <WorklistTabs<CustomerQuickFilter>
+          ariaLabel={t("customers.accountsTitle")}
+          activeId={quickFilter}
+          onChange={(nextFilter) => syncUrl({ filter: nextFilter })}
+          tabs={[
+            {
+              id: "ALL",
+              label: t("customers.filterAll"),
+              count: customers.length,
+              testId: "customers-tab-all",
+            },
+            {
+              id: "OPEN_AR",
+              label: t("table.openAr"),
+              count: openArCount,
+              testId: "customers-tab-open-ar",
+            },
+            {
+              id: "STORE_CREDIT",
+              label: t("table.storeCredit"),
+              count: storeCreditCount,
+              testId: "customers-tab-store-credit",
+            },
+            {
+              id: "PORTAL_ACTIVE",
+              label: t("customers.filterPortalActive"),
+              count: portalEnabledCount,
+              testId: "customers-tab-portal-active",
+            },
+          ]}
+        />
 
         <FilterToolbar
           embedded
           searchValue={searchTerm}
           onSearchChange={(val) => {
             setSearchOverride({ param: urlSearch, value: val });
-            syncUrl({ search: val, page: 1 });
           }}
           searchInputId="cust-search"
           searchLabel={t("customers.searchLabel")}
@@ -345,6 +357,17 @@ function CustomersPageContent() {
           {customersQuery.isLoading ? (
             <div className="p-4">
               <TableSkeleton rows={6} columns={8} label={t("actions.loading")} />
+            </div>
+          ) : customersQuery.isError ? (
+            <div className="p-4">
+              <QueryErrorState
+                error={customersQuery.error}
+                title={t("customers.actionErrorTitle")}
+                fallbackMessage={t("errors.loadCustomers")}
+                isRetrying={customersQuery.isFetching}
+                onRetry={() => customersQuery.refetch()}
+                testId="customers-query-error"
+              />
             </div>
           ) : visibleCustomers.length === 0 ? (
             <div className="p-4">

@@ -1,4 +1,5 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 import {
   normalizeBilingualText,
   normalizeOptionalBilingualText,
@@ -6,6 +7,10 @@ import {
   toDecimal,
 } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
+import {
+  AUTH_SESSION_VERIFIER_PORT,
+  type AuthSessionVerifierPort,
+} from "../../../common/application/auth-session-verifier.port.js";
 import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
 import {
   TENANT_CALENDAR_PORT,
@@ -25,6 +30,7 @@ import { normalizePhone } from "../../../common/domain/phone.util.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { parseStatementDateBounds } from "../../suppliers/domain/supplier-statement.calculator.js";
 import {
   buildCustomerStatement,
   type CustomerStatementReport,
@@ -73,7 +79,14 @@ export class CustomersService {
     @Inject(TENANT_CALENDAR_PORT) private readonly calendarPort: TenantCalendarPort,
     private readonly passwordHasher: PasswordHasherService,
     private readonly auditLogsFacade: AuditLogsFacade,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
+
+  private invalidatePortalSessionCache(tenantId: string, customerId: string): void {
+    this.moduleRef
+      ?.get<AuthSessionVerifierPort>(AUTH_SESSION_VERIFIER_PORT, { strict: false })
+      ?.invalidateCustomer?.(tenantId, customerId);
+  }
 
   async listCustomers(
     principal: StaffTenantContext,
@@ -203,7 +216,7 @@ export class CustomersService {
     const normalizedPhone =
       phoneRaw === undefined ? undefined : phoneRaw === null ? null : normalizePhone(phoneRaw);
 
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+    const updatedCustomer = await this.unitOfWork.runInTenantTransaction(principal, async () => {
       const existing = await this.customerRepo.findById(customerId, principal.allowedBranchIds);
       if (!existing) {
         throw new NotFoundDomainError(`Customer "${customerId}" not found.`, "CUSTOMER_NOT_FOUND");
@@ -279,6 +292,10 @@ export class CustomersService {
 
       return updated;
     });
+    if (input.isActive !== undefined) {
+      this.invalidatePortalSessionCache(principal.tenantId, customerId);
+    }
+    return updatedCustomer;
   }
 
   async provisionPortalAccess(
@@ -379,7 +396,7 @@ export class CustomersService {
     const email =
       input.email !== undefined ? (normalizeNullableEmail(input.email) ?? null) : undefined;
 
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+    const updatedAccount = await this.unitOfWork.runInTenantTransaction(principal, async () => {
       const lookup = await this.customerRepo.findCustomerForPortalAction(customerId);
       if (!lookup) {
         throw new NotFoundDomainError(`Customer "${customerId}" not found.`, "CUSTOMER_NOT_FOUND");
@@ -438,6 +455,8 @@ export class CustomersService {
 
       return updated;
     });
+    this.invalidatePortalSessionCache(principal.tenantId, customerId);
+    return updatedAccount;
   }
 
   async revokePortalAccess(principal: StaffTenantContext, customerId: string): Promise<void> {
@@ -466,6 +485,7 @@ export class CustomersService {
         requestId: principal.requestId,
       });
     });
+    this.invalidatePortalSessionCache(principal.tenantId, customerId);
   }
 
   async listCustomerCredits(
@@ -492,11 +512,14 @@ export class CustomersService {
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const { timezone } = await this.calendarPort.getTenantCalendar(principal.tenantId);
+      const bounds = parseStatementDateBounds(query.fromDate, query.toDate, timezone);
       const source = await this.customerRepo.getStatementData({
         tenantId: principal.tenantId,
         customerId,
         branchId: query.branchId,
         allowedBranchIds: principal.allowedBranchIds,
+        from: bounds.from,
+        to: bounds.to,
       });
       if (!source) {
         throw new NotFoundDomainError(`Customer "${customerId}" not found.`, "CUSTOMER_NOT_FOUND");

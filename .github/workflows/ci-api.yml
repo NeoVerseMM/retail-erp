@@ -53,15 +53,17 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 10.34.9
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: "pnpm"
@@ -140,7 +142,6 @@ jobs:
           DEFAULT_BUSINESS_DB_KEY: duwunstar
           BUSINESS_DB_URL_DUWUNSTAR: postgresql://retail_erp_app:app_dev_only@localhost:5432/duwunstar_test
           JWT_ACCESS_SECRET: ci-test-jwt-access-secret-min-32-chars!!
-          MFA_ENCRYPTION_KEY: ci-test-mfa-encryption-key-min-32-chars!!
         run: pnpm turbo run test --filter=@retail-erp/api...
 
       - name: Run PostgreSQL RLS & tenant isolation integration tests (NOBYPASSRLS role only)

@@ -39,6 +39,13 @@ function isOutsideDialogBounds(
  * opener focus restoration (including Safari/WebKit mouse clicks and stacked
  * drawer -> modal transitions), and safe backdrop light-dismiss.
  */
+export function shouldIgnoreDialogCloseEvent(
+  dialog: Pick<HTMLDialogElement, "open" | "isConnected">,
+  isMounted: boolean,
+): boolean {
+  return !isMounted || !dialog.isConnected || dialog.open;
+}
+
 export function useNativeModalDialog({
   open,
   onClose,
@@ -48,6 +55,7 @@ export function useNativeModalDialog({
   const headingId = useId();
   const pointerDownOutsideRef = useRef(false);
   const openerRef = useRef<HTMLElement | null>(null);
+  const isMountedRef = useRef(false);
 
   useEffect(() => {
     ensureModalPointerTracker();
@@ -79,8 +87,10 @@ export function useNativeModalDialog({
   }, [open]);
 
   useEffect(() => {
+    isMountedRef.current = true;
     const dialog = dialogRef.current;
     return () => {
+      isMountedRef.current = false;
       if (!dialog) {
         return;
       }
@@ -93,7 +103,11 @@ export function useNativeModalDialog({
 
   function handleDialogClose(event: SyntheticEvent<HTMLDialogElement>): void {
     const dialog = dialogRef.current;
-    if (!dialog || event.target !== dialog) {
+    if (
+      !dialog ||
+      event.target !== dialog ||
+      shouldIgnoreDialogCloseEvent(dialog, isMountedRef.current)
+    ) {
       return;
     }
     dialog.returnValue = "";

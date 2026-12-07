@@ -15,27 +15,19 @@ Future<void> main() async {
 
   final previousOnError = FlutterError.onError;
   FlutterError.onError = (FlutterErrorDetails details) {
-    logger.error(
-      tag: 'FLUTTER',
-      message: details.exceptionAsString(),
-      errorType: details.exception.runtimeType.toString(),
-      errorDetail: details.stack?.toString() ?? details.summary.toString(),
-    );
-    if (previousOnError != null) {
-      previousOnError(details);
-    } else {
-      FlutterError.presentError(details);
+    logger.recordCrash(details.exception, details.stack ?? StackTrace.current, source: 'FLUTTER');
+    if (!kReleaseMode) {
+      if (previousOnError != null) {
+        previousOnError(details);
+      } else {
+        FlutterError.presentError(details);
+      }
     }
   };
 
   PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
-    logger.error(
-      tag: 'PLATFORM',
-      message: error.toString(),
-      errorType: error.runtimeType.toString(),
-      errorDetail: stack.toString(),
-    );
-    return false;
+    logger.recordCrash(error, stack, source: 'PLATFORM');
+    return kReleaseMode;
   };
 
   String? preloadedServerUrl;

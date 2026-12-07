@@ -121,7 +121,7 @@ void _stubPortalData(
       limit: any(named: 'limit'),
     ),
   ).thenAnswer(
-    (_) async => const <PortalInvoiceSummary>[
+    (_) async => const PortalPaginatedList<PortalInvoiceSummary>.singlePage(<PortalInvoiceSummary>[
       PortalInvoiceSummary(
         id: 'inv-1',
         invoiceNumber: 'INV-2026-0001',
@@ -137,7 +137,7 @@ void _stubPortalData(
         returnedTotal: '0.0000',
         outstandingAmount: '125000.0000',
       ),
-    ],
+    ]),
   );
 
   when(() => portalRepo.getInvoiceDetail('inv-1')).thenAnswer(
@@ -176,7 +176,7 @@ void _stubPortalData(
       limit: any(named: 'limit'),
     ),
   ).thenAnswer(
-    (_) async => const <PortalReceiptSummary>[
+    (_) async => const PortalPaginatedList<PortalReceiptSummary>.singlePage(<PortalReceiptSummary>[
       PortalReceiptSummary(
         id: 'rcp-1',
         paymentId: 'pay-1',
@@ -187,7 +187,7 @@ void _stubPortalData(
         amount: '50000.0000',
         issuedAt: '2026-11-19T09:00:00.000Z',
       ),
-    ],
+    ]),
   );
 
   when(() => portalRepo.getReceiptDetail('rcp-1')).thenAnswer(
@@ -758,7 +758,7 @@ void main() {
           // Trigger inline login failure to expose and inspect DiagnosticsSheet
           final Finder fields = find.byType(TextFormField);
           await tester.enterText(fields.at(0), '09400000001');
-          await tester.enterText(fields.at(1), '1234');
+          await tester.enterText(fields.at(1), '123456');
           final Finder signInBtn = find.text(AppL10n.en.signInCustomerPortal);
           await tester.ensureVisible(signInBtn);
           await tester.pumpAndSettle();

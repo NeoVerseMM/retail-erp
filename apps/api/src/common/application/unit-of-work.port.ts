@@ -10,10 +10,13 @@ export interface TenantTransactionToken {
   readonly requestId: string;
 }
 
-export interface TenantTransactionOptions {
+export interface UnitOfWorkOptions {
   readonly timeoutMs?: number;
   readonly maxWaitMs?: number;
+  readonly lockTimeoutMs?: number;
 }
+
+export type TenantTransactionOptions = UnitOfWorkOptions;
 
 /**
  * Application boundary port for executing multi-step business operations within
@@ -24,7 +27,7 @@ export interface UnitOfWorkPort {
   runInTenantTransaction<T>(
     context: TenantContext,
     work: (txToken: TenantTransactionToken) => Promise<T>,
-    options?: TenantTransactionOptions,
+    options?: UnitOfWorkOptions,
   ): Promise<T>;
 }
 
@@ -33,7 +36,7 @@ export interface UnitOfWorkPort {
  * platform admin tenant provisioning) that intentionally operate outside `business` RLS.
  */
 export interface PlatformUnitOfWorkPort {
-  runInPlatformTransaction<T>(work: () => Promise<T>): Promise<T>;
+  runInPlatformTransaction<T>(work: () => Promise<T>, options?: UnitOfWorkOptions): Promise<T>;
 }
 
 export const UNIT_OF_WORK_PORT = Symbol("UNIT_OF_WORK_PORT");

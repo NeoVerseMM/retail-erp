@@ -397,5 +397,87 @@ describe("Staff & Role Permissions Customization RLS Integration", () => {
       (entry) => entry.entityId === customRoleId && entry.action === "ROLE_DELETED",
     );
     expect(deletedLog).toBeDefined();
+
+    // 9. AUD-P0-01 Multi-role per-branch isolation: Manager@Main + Cashier@BranchB and CatalogViewer@All + Manager@Main
+    const branchesRes = await request(app.getHttpServer())
+      .get("/api/v1/branches")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    const branchList = (branchesRes.body.data ?? branchesRes.body) as Array<{ id: string }>;
+    const mainBranchId = branchList[0]!.id;
+
+    const branchBRes = await request(app.getHttpServer())
+      .post("/api/v1/branches")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({
+        code: `BRB-${runSuffix.slice(-4).toUpperCase()}`,
+        name: "Alpha Branch B",
+      })
+      .expect(201);
+    const branchBId = branchBRes.body.id as string;
+
+    const managerRoleIdA = (rolesAfterDelete.body as RoleDto[]).find(
+      (r) => r.name === "Manager",
+    )!.id;
+
+    // (a) Manager@MainBranch + Cashier@BranchB: reports.read allowed on MainBranch, DENIED on BranchB (403 BRANCH_ACCESS_DENIED)
+    await request(app.getHttpServer())
+      .patch(`/api/v1/users/${staffAMembershipId}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({
+        roleAssignments: [
+          { roleId: managerRoleIdA, branchId: mainBranchId },
+          { roleId: cashierRoleIdA, branchId: branchBId },
+        ],
+      })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .get("/api/v1/reports/sales-summary")
+      .query({ branchId: mainBranchId })
+      .set("Authorization", `Bearer ${staffAToken}`)
+      .expect(200);
+
+    const deniedBranchBReport = await request(app.getHttpServer())
+      .get("/api/v1/reports/sales-summary")
+      .query({ branchId: branchBId })
+      .set("Authorization", `Bearer ${staffAToken}`)
+      .expect(403);
+    expect(deniedBranchBReport.body.code).toBe("BRANCH_ACCESS_DENIED");
+
+    // (b) CatalogViewer@AllBranches + Manager@MainBranch: products.read works, reports.read on BranchB is DENIED (403 BRANCH_ACCESS_DENIED)
+    const catalogViewerRoleRes = await request(app.getHttpServer())
+      .post("/api/v1/roles")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({
+        name: `Catalog Viewer ${runSuffix}`,
+        maxDiscountPercent: "0.00",
+        permissionCodes: ["branches.read", "products.read"],
+      })
+      .expect(201);
+    const catalogViewerRoleId = catalogViewerRoleRes.body.id as string;
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/users/${staffAMembershipId}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({
+        roleAssignments: [
+          { roleId: catalogViewerRoleId, branchId: null },
+          { roleId: managerRoleIdA, branchId: mainBranchId },
+        ],
+      })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .get("/api/v1/products")
+      .set("Authorization", `Bearer ${staffAToken}`)
+      .expect(200);
+
+    const deniedTenantWideEscalation = await request(app.getHttpServer())
+      .get("/api/v1/reports/sales-summary")
+      .query({ branchId: branchBId })
+      .set("Authorization", `Bearer ${staffAToken}`)
+      .expect(403);
+    expect(deniedTenantWideEscalation.body.code).toBe("BRANCH_ACCESS_DENIED");
   });
 });

@@ -142,6 +142,7 @@ export class ReportsService {
         currencyScale: currencyInfo.currencyScale,
         asOfDateStr,
         asOf,
+        timeZone: timezone,
         rows,
       });
     });
@@ -166,6 +167,7 @@ export class ReportsService {
         currencyScale: currencyInfo.currencyScale,
         asOfDateStr,
         asOf,
+        timeZone: timezone,
         rows,
       });
     });
@@ -195,6 +197,7 @@ export class ReportsService {
         currencyScale: currencyInfo.currencyScale,
         asOfDateStr,
         asOf,
+        timeZone: timezone,
         horizonDays,
         rows,
       });
@@ -259,25 +262,24 @@ export class ReportsService {
       const bounds = businessDateBounds(effectiveBusinessDate, timezone);
       const { asOfDateStr, asOf } = parseReportAsOfDate(effectiveBusinessDate, now, timezone);
 
-      const [queryData, supplierDueRows] = await Promise.all([
-        this.reportRepo.getOwnerDashboardData({
-          tenantId: principal.tenantId,
-          branchFilter,
-          businessDate: effectiveBusinessDate,
-          startUtc: bounds.startUtc,
-          endUtc: bounds.endUtc,
-        }),
-        this.reportRepo.getOpenSupplierDues({
-          tenantId: principal.tenantId,
-          branchFilter,
-        }),
-      ]);
+      const queryData = await this.reportRepo.getOwnerDashboardData({
+        tenantId: principal.tenantId,
+        branchFilter,
+        businessDate: effectiveBusinessDate,
+        startUtc: bounds.startUtc,
+        endUtc: bounds.endUtc,
+      });
+      const supplierDueRows = await this.reportRepo.getOpenSupplierDues({
+        tenantId: principal.tenantId,
+        branchFilter,
+      });
 
       const supplierDues = computeSupplierDuesReport({
         currency: queryData.currency,
         currencyScale: queryData.currencyScale,
         asOfDateStr,
         asOf,
+        timeZone: timezone,
         horizonDays: 30,
         rows: supplierDueRows,
       });
@@ -299,29 +301,28 @@ export class ReportsService {
     const range = resolveReportDateRange(input.fromDate, input.toDate, new Date(), timezone);
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const [salesData, expensesData, monthlyRows] = await Promise.all([
-        this.reportRepo.getSalesSummaryData({
-          tenantId: principal.tenantId,
-          from: range.from,
-          to: range.to,
-          timezone,
-          branchFilter,
-        }),
-        this.reportRepo.getExpensesReportData({
-          tenantId: principal.tenantId,
-          branchFilter,
-          from: range.from,
-          to: range.to,
-          timezone,
-        }),
-        this.reportRepo.getProfitLossMonthlyRows({
-          tenantId: principal.tenantId,
-          from: range.from,
-          to: range.to,
-          timezone,
-          branchFilter,
-        }),
-      ]);
+      const salesData = await this.reportRepo.getSalesSummaryData({
+        tenantId: principal.tenantId,
+        from: range.from,
+        to: range.to,
+        timezone,
+        branchFilter,
+        includeBreakdowns: false,
+      });
+      const expensesData = await this.reportRepo.getExpensesReportData({
+        tenantId: principal.tenantId,
+        branchFilter,
+        from: range.from,
+        to: range.to,
+        timezone,
+      });
+      const monthlyRows = await this.reportRepo.getProfitLossMonthlyRows({
+        tenantId: principal.tenantId,
+        from: range.from,
+        to: range.to,
+        timezone,
+        branchFilter,
+      });
 
       return computeProfitLossReport({
         salesData,
@@ -344,18 +345,16 @@ export class ReportsService {
     const { asOfDateStr, asOf } = parseReportAsOfDate(range.toDateStr, now, timezone);
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const [data, openDueRows] = await Promise.all([
-        this.reportRepo.getPurchasesSummaryData({
-          tenantId: principal.tenantId,
-          from: range.from,
-          to: range.to,
-          branchFilter,
-        }),
-        this.reportRepo.getOpenSupplierDues({
-          tenantId: principal.tenantId,
-          branchFilter,
-        }),
-      ]);
+      const data = await this.reportRepo.getPurchasesSummaryData({
+        tenantId: principal.tenantId,
+        from: range.from,
+        to: range.to,
+        branchFilter,
+      });
+      const openDueRows = await this.reportRepo.getOpenSupplierDues({
+        tenantId: principal.tenantId,
+        branchFilter,
+      });
 
       const supplierDues = computeSupplierDuesReport({
         currency: data.currency,

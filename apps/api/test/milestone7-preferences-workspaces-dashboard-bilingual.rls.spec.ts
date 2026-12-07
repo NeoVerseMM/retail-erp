@@ -1043,7 +1043,12 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashb
   }, 45_000);
 
   it("5. Computes exact MMK decimal KPIs on GET /api/v1/reports/dashboard and enforces reports.read RBAC, tenant isolation & branch scope", async () => {
-    const todayUtc = new Date().toISOString().slice(0, 10);
+    const todayUtc = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Yangon",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
 
     // Seed controlled product, stock, received PO (AP), pending PO, finalized sale + partial payment (AR), and expense on Tenant A Branch 1
     const dashProductId = (
@@ -1168,7 +1173,7 @@ describe("Milestone 7 — Server Preferences, Dual Portal RLS, Workspaces, Dashb
         categoryId: expCatId,
         paymentMethod: "CASH",
         amount: "1500",
-        incurredAt: `${todayUtc}T08:00:00.000Z`,
+        incurredAt: new Date(`${todayUtc}T12:00:00+06:30`).toISOString(),
         description: "Daily meter bill",
       })
       .expect(201);

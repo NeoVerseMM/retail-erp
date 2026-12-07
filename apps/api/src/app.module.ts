@@ -4,7 +4,6 @@ import { APP_GUARD } from "@nestjs/core";
 import { JwtModule } from "@nestjs/jwt";
 import { isStrictEnv, validateEnv } from "./common/infrastructure/config/env.validation.js";
 import { DatabaseModule } from "./common/infrastructure/database/database.module.js";
-import { RedisRateLimitStore } from "./common/infrastructure/security/redis-rate-limit.store.js";
 import { CsrfOriginGuard } from "./common/presentation/guards/csrf-origin.guard.js";
 import { IdentityThrottlerGuard } from "./common/presentation/guards/identity-throttler.guard.js";
 import { JwtAuthGuard } from "./common/presentation/guards/jwt-auth.guard.js";
@@ -89,7 +88,6 @@ import { UsersModule } from "./modules/users/users.module.js";
     ReportsModule,
   ],
   providers: [
-    RedisRateLimitStore,
     { provide: APP_GUARD, useClass: IdentityThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: CsrfOriginGuard },

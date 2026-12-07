@@ -167,7 +167,11 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
     page.getByRole("heading", { name: "Customer Receipts & Collections" }),
   ).toBeVisible();
 
-  const payCustSelect = page.getByLabel("Payment Customer", { exact: true });
+  await page.getByTestId("payments-record-payment-button").click();
+  const paymentModal = page.getByTestId("record-payment-modal");
+  await expect(paymentModal).toBeVisible();
+
+  const payCustSelect = paymentModal.getByLabel("Payment Customer", { exact: true });
   await expect(payCustSelect.locator("option", { hasText: custCode })).toBeAttached();
   const targetCustVal = await payCustSelect.evaluate((el, code) => {
     const select = el as HTMLSelectElement;
@@ -175,12 +179,12 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   }, custCode);
   await payCustSelect.selectOption(targetCustVal);
 
-  const allocInput = page.getByLabel(/Allocate to INV-/).first();
+  const allocInput = paymentModal.getByLabel(/Allocate to INV-/).first();
   await expect(allocInput).toBeVisible();
   await allocInput.fill("9000");
-  await page.getByLabel(/Payment amount/i).fill("9000");
-  await page.getByLabel(/Reference no/i).fill(`PAY-E2E-${uniqueSuffix}`);
-  await page.getByRole("button", { name: "Record Payment" }).click();
+  await paymentModal.getByLabel(/Payment amount/i).fill("9000");
+  await paymentModal.getByLabel(/Reference no/i).fill(`PAY-E2E-${uniqueSuffix}`);
+  await paymentModal.getByTestId("payments-modal-submit-button").click();
 
   await expect(page.getByRole("heading", { name: /Receipt RCP-/ })).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();

@@ -3,6 +3,8 @@ import { compareDecimal, subtractMoney, toDecimal } from "@retail-erp/shared-uti
 import type { TranslateFn } from "@/i18n/types";
 import { API_BASE_URL, apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatEditableDecimal } from "@/lib/money";
+import { uploadPresignedAttachment } from "@/lib/presigned-upload";
+import { isSafeDownloadUrl } from "@/providers/auth-session-helpers";
 
 export type ProductSummaryRow = components["schemas"]["ProductSummaryDto"];
 export type ProductDetailRow = components["schemas"]["ProductDetailDto"];
@@ -150,49 +152,22 @@ export function isImageMimeType(mimeType: string | null | undefined): boolean {
 export async function uploadAndVerifyProductAttachment(
   file: File,
   t: TranslateFn,
+  options?: {
+    readonly onProgress?: (percent: number) => void;
+    readonly signal?: AbortSignal;
+  },
 ): Promise<{ id: string; filename: string }> {
-  const { data: presigned, error: presignErr } = await apiClient.POST(
-    "/api/v1/attachments/presign",
-    {
-      body: {
-        purpose: "PRODUCT",
-        filename: file.name,
-        mimeType: file.type || "image/png",
-        byteSize: file.size,
-      },
+  const confirmed = await uploadPresignedAttachment({
+    file,
+    purpose: "PRODUCT",
+    onProgress: options?.onProgress,
+    signal: options?.signal,
+    messages: {
+      presignFailed: t("catalog.errors.presignFailed"),
+      uploadStatusFailed: (status) => t("catalog.errors.uploadStatusFailed", { status }),
+      confirmFailed: t("catalog.errors.verifyFailed"),
     },
-  );
-  if (presignErr || !presigned) {
-    throw new Error(extractApiErrorMessage(presignErr, t("catalog.errors.presignFailed")));
-  }
-
-  const formData = new FormData();
-  for (const [key, value] of Object.entries(presigned.upload.fields)) {
-    formData.append(key, value);
-  }
-  formData.append("file", file);
-
-  const uploadTarget = presigned.upload.uploadUrl.startsWith("/")
-    ? `${API_BASE_URL}${presigned.upload.uploadUrl}`
-    : presigned.upload.uploadUrl;
-
-  const uploadRes = await fetch(uploadTarget, {
-    method: presigned.upload.method,
-    body: formData,
   });
-  if (!uploadRes.ok) {
-    throw new Error(t("catalog.errors.uploadStatusFailed", { status: uploadRes.status }));
-  }
-
-  const { data: confirmed, error: confirmErr } = await apiClient.POST(
-    "/api/v1/attachments/confirm",
-    {
-      body: { attachmentId: presigned.attachment.id },
-    },
-  );
-  if (confirmErr || !confirmed) {
-    throw new Error(extractApiErrorMessage(confirmErr, t("catalog.errors.verifyFailed")));
-  }
   return { id: confirmed.id, filename: confirmed.filename };
 }
 
@@ -206,5 +181,11 @@ export async function fetchAttachmentDownloadUrl(
   if (error || !data) {
     throw new Error(extractApiErrorMessage(error, t("catalog.errors.downloadUrl")));
   }
-  return data.downloadUrl.startsWith("/") ? `${API_BASE_URL}${data.downloadUrl}` : data.downloadUrl;
+  const resolvedUrl = data.downloadUrl.startsWith("/")
+    ? `${API_BASE_URL}${data.downloadUrl}`
+    : data.downloadUrl;
+  if (!isSafeDownloadUrl(resolvedUrl)) {
+    throw new Error(t("catalog.errors.downloadUrl"));
+  }
+  return resolvedUrl;
 }

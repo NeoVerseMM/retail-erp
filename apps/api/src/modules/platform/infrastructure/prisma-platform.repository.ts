@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { v7 as uuidv7 } from "uuid";
 import { sanitizeAuditObject } from "../../../common/application/audit-sanitizer.js";
@@ -96,6 +96,8 @@ function extractDatabaseName(connectionUrl: string, fallback: string): string {
 
 @Injectable()
 export class PrismaPlatformRepository implements PlatformRepositoryPort {
+  private readonly logger = new Logger(PrismaPlatformRepository.name);
+
   constructor(
     private readonly unitOfWork: PrismaUnitOfWork,
     private readonly tenantConnectionManager: TenantConnectionManager,
@@ -537,8 +539,15 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
             });
           },
         );
-      } catch {
+      } catch (error) {
         // Tenant may not be active or have a provisioned business DB yet; platform suspension still proceeds.
+        const reason =
+          error instanceof Error
+            ? `${error.name}: ${error.message.replace(/postgres(?:ql)?:\/\/[^\s@]+@/gi, "postgresql://[REDACTED]@")}`
+            : "UnknownError";
+        this.logger.warn(
+          `Skipped business customer_refresh_tokens revocation during tenant suspension [tenantId=${input.tenantId}, requestId=${input.requestId}, reason=${reason}]`,
+        );
       }
     }
 

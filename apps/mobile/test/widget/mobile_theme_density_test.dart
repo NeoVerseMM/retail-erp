@@ -76,7 +76,7 @@ void main() {
         limit: any(named: 'limit'),
       ),
     ).thenAnswer(
-      (_) async => [
+      (_) async => PortalPaginatedList<PortalInvoiceSummary>.singlePage([
         for (var i = 1; i <= 6; i++)
           PortalInvoiceSummary(
             id: 'inv-$i',
@@ -93,7 +93,7 @@ void main() {
             returnedTotal: '0.0000',
             outstandingAmount: '0.0000',
           ),
-      ],
+      ]),
     );
     when(
       () => portalRepo.listReceipts(
@@ -101,7 +101,7 @@ void main() {
         limit: any(named: 'limit'),
       ),
     ).thenAnswer(
-      (_) async => [
+      (_) async => PortalPaginatedList<PortalReceiptSummary>.singlePage([
         for (var i = 1; i <= 6; i++)
           PortalReceiptSummary(
             id: 'rcp-$i',
@@ -113,7 +113,7 @@ void main() {
             amount: '${i * 10000}.0000',
             issuedAt: '2026-11-23T11:0$i:00.000Z',
           ),
-      ],
+      ]),
     );
     when(
       () => portalRepo.getLoyalty(

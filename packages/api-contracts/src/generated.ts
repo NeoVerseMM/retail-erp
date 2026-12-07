@@ -28,7 +28,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Service readiness check verifying Platform and Business PostgreSQL connectivity */
+    /** Service readiness check verifying Platform PostgreSQL, Business PostgreSQL, and optional Redis connectivity within 2s */
     get: operations["HealthController_getReadiness_v1"];
     put?: never;
     post?: never;
@@ -168,6 +168,23 @@ export interface paths {
     };
     /** Runtime latency, error, and DB pool metrics (Platform Super-Admin) */
     get: operations["PlatformController_getMetrics_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/platform/metrics/prometheus": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Prometheus text exposition metrics endpoint (Platform Super-Admin) */
+    get: operations["PlatformController_getPrometheusMetrics_v1"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3212,10 +3229,31 @@ export interface components {
       data: components["schemas"]["PlatformAuditLogDto"][];
       meta: components["schemas"]["PaginationMetaDto"];
     };
+    LatencyWindowStatsDto: {
+      count: number;
+      p50Ms: number;
+      p95Ms: number;
+      p99Ms: number;
+      maxMs: number;
+      avgMs: number;
+    };
+    HttpStatusClassCountersDto: {
+      status2xx: number;
+      status4xx: number;
+      status5xx: number;
+    };
     DbPoolMetricsDto: {
       totalCount: number;
       idleCount: number;
       waitingCount: number;
+    };
+    PoolConnectionMetricsDto: {
+      /** @example platform */
+      key: string;
+      totalCount: number;
+      idleCount: number;
+      waitingCount: number;
+      max: number;
     };
     PlatformMetricsResponseDto: {
       uptimeSeconds: number;
@@ -3229,7 +3267,19 @@ export interface components {
       posCheckoutCount: number;
       posCheckoutP95Ms: number;
       posCheckoutAvgMs: number;
+      overall: components["schemas"]["LatencyWindowStatsDto"];
+      posCheckout: components["schemas"]["LatencyWindowStatsDto"];
+      statusClasses: components["schemas"]["HttpStatusClassCountersDto"];
+      slowQueriesOver100Ms: number;
+      dbTimeoutsAndConflicts: number;
+      tenantRoutingFailures: number;
+      rateLimitRejections: number;
+      redisRateLimitFallbacks: number;
+      authFailures: number;
+      accountLockouts: number;
+      refreshTokenReuses: number;
       dbPool: components["schemas"]["DbPoolMetricsDto"];
+      pools: components["schemas"]["PoolConnectionMetricsDto"][];
     };
     RoleItemDto: {
       /** Format: uuid */
@@ -8728,6 +8778,42 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  PlatformController_getPrometheusMetrics_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Prometheus text format 0.0.4 metrics payload */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/plain": string;
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/plain": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/plain": components["schemas"]["ApiErrorEnvelope"];
         };
       };
     };

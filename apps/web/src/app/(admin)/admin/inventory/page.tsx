@@ -2,31 +2,25 @@
 
 import { compareDecimal, multiplyMoney, sumMoney } from "@retail-erp/shared-utils";
 import { useQuery } from "@tanstack/react-query";
-import {
-  AlertTriangle,
-  ArrowUpDown,
-  Boxes,
-  ClipboardCheck,
-  PackageX,
-  Sliders,
-  Wallet,
-} from "lucide-react";
+import { Sliders } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ContextRail,
   DetailActionSection,
   DetailField,
   DetailSummaryGrid,
   EmptyState,
   FilterToolbar,
   isInteractiveRowTarget,
-  MetricStrip,
   PageHeader,
   QuantityDisplay,
+  QueryErrorState,
   RowChevronCell,
   StatusBadge,
   TableSkeleton,
+  WorklistTabs,
 } from "@/components/erp-ui";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Button } from "@/components/ui/button";
@@ -38,11 +32,13 @@ import { StockAdjustmentsTab } from "@/features/inventory/stock-adjustments-tab"
 import { StockCountsTab } from "@/features/inventory/stock-counts-tab";
 import { useI18n } from "@/i18n/i18n-provider";
 import type { TranslateFn } from "@/i18n/types";
-import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { apiClient, extractApiErrorMessage, toApiClientError } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
 import { formatDisplayDateTime } from "@/lib/date-format";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
 import { appendReturnTo, buildReturnTo } from "@/lib/navigation-context";
+import { queryKeys } from "@/lib/query-keys";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 
@@ -199,6 +195,7 @@ function AdminInventoryContent({
   const [activeTab, setActiveTab] = useState<InventoryTab>(initialTab);
   const [branchFilter, setBranchFilter] = useState(initialBranchId);
   const [searchTerm, setSearchTerm] = useState(initialSearch);
+  const debouncedSearchTerm = useDebouncedValue(searchTerm, 250);
   const [stockBand, setStockBand] = useState<StockBandFilter>(initialStockBand);
   const [balancesPage, setBalancesPage] = useState(initialPage);
 
@@ -219,86 +216,48 @@ function AdminInventoryContent({
   const currentListUrl = buildInventoryListUrl({
     tab: activeTab,
     branchId: branchFilter,
-    search: searchTerm,
+    search: debouncedSearchTerm,
     stock: stockBand,
     page: balancesPage,
   });
+  const syncedUrlRef = useRef(currentListUrl);
+
+  useEffect(() => {
+    if (syncedUrlRef.current !== currentListUrl) {
+      syncedUrlRef.current = currentListUrl;
+      syncBrowserUrl(currentListUrl);
+    }
+  }, [currentListUrl]);
 
   function updateTab(nextTab: InventoryTab): void {
     setActiveTab(nextTab);
-    syncBrowserUrl(
-      buildInventoryListUrl({
-        tab: nextTab,
-        branchId: branchFilter,
-        search: searchTerm,
-        stock: stockBand,
-        page: balancesPage,
-      }),
-    );
   }
 
   function updateBranch(nextBranch: string): void {
     setBranchFilter(nextBranch);
     setBalancesPage(1);
     setMovementsPage(1);
-    syncBrowserUrl(
-      buildInventoryListUrl({
-        tab: activeTab,
-        branchId: nextBranch,
-        search: searchTerm,
-        stock: stockBand,
-        page: 1,
-      }),
-    );
   }
 
   function updateSearch(nextSearch: string): void {
     setSearchTerm(nextSearch);
     setBalancesPage(1);
-    syncBrowserUrl(
-      buildInventoryListUrl({
-        tab: activeTab,
-        branchId: branchFilter,
-        search: nextSearch,
-        stock: stockBand,
-        page: 1,
-      }),
-    );
   }
 
   function updateStockBand(nextBand: StockBandFilter, switchToBalances = false): void {
-    const nextTab = switchToBalances ? "balances" : activeTab;
     if (switchToBalances) {
       setActiveTab("balances");
     }
     setStockBand(nextBand);
     setBalancesPage(1);
-    syncBrowserUrl(
-      buildInventoryListUrl({
-        tab: nextTab,
-        branchId: branchFilter,
-        search: searchTerm,
-        stock: nextBand,
-        page: 1,
-      }),
-    );
   }
 
   function updateBalancesPage(nextPage: number): void {
     setBalancesPage(nextPage);
-    syncBrowserUrl(
-      buildInventoryListUrl({
-        tab: activeTab,
-        branchId: branchFilter,
-        search: searchTerm,
-        stock: stockBand,
-        page: nextPage,
-      }),
-    );
   }
 
   const branchesQuery = useQuery({
-    queryKey: ["branches-options"],
+    queryKey: queryKeys.branches.options(session?.tenant?.id),
     enabled: canRead && canReadBranches,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/branches", {
@@ -321,10 +280,16 @@ function AdminInventoryContent({
 
   const queryLowStockFlag = lowStockOnly || outOfStockOnly;
   const inventoryQuery = useQuery({
-    queryKey: ["inventory-balances", branchFilter, searchTerm, queryLowStockFlag, balancesPage],
-    enabled: canRead,
+    queryKey: [
+      "inventory-balances",
+      branchFilter,
+      debouncedSearchTerm,
+      queryLowStockFlag,
+      balancesPage,
+    ],
+    enabled: canRead && activeTab === "balances",
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/inventory", {
+      const { data, error, response } = await apiClient.GET("/api/v1/inventory", {
         params: {
           query: {
             page: balancesPage,
@@ -332,12 +297,12 @@ function AdminInventoryContent({
             sortOrder: "desc",
             lowStockOnly: queryLowStockFlag,
             ...(branchFilter ? { branchId: branchFilter } : {}),
-            ...(searchTerm.trim() ? { search: searchTerm.trim() } : {}),
+            ...(debouncedSearchTerm.trim() ? { search: debouncedSearchTerm.trim() } : {}),
           },
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("inventory.errors.loadBalances")));
+        throw toApiClientError(error, t("inventory.errors.loadBalances"), response.status);
       }
       return data;
     },
@@ -351,9 +316,9 @@ function AdminInventoryContent({
       ledgerProductFilter?.id ?? "",
       movementsPage,
     ],
-    enabled: canRead,
+    enabled: canRead && activeTab === "movements",
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/inventory/movements", {
+      const { data, error, response } = await apiClient.GET("/api/v1/inventory/movements", {
         params: {
           query: {
             page: movementsPage,
@@ -366,7 +331,7 @@ function AdminInventoryContent({
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("inventory.errors.loadMovements")));
+        throw toApiClientError(error, t("inventory.errors.loadMovements"), response.status);
       }
       return data;
     },
@@ -462,12 +427,10 @@ function AdminInventoryContent({
   );
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       <PageHeader
         compact
-        eyebrow={t("domains.supplyChain")}
         title={t("pages.inventory.title")}
-        subtitle={t("pages.inventory.subtitle")}
         actions={
           canAdjust ? (
             <Button
@@ -485,29 +448,19 @@ function AdminInventoryContent({
         }
       />
 
-      <MetricStrip
+      <ContextRail
         ariaLabel={t("inventory.metrics.ariaLabel")}
         items={[
           {
-            id: "total-skus",
-            label: t("inventory.metrics.branchSkusLabel"),
-            value: totalBranchSkus,
-            detail: branchFilter
-              ? t("inventory.metrics.filteredBranch")
-              : t("inventory.metrics.acrossBranches"),
-            icon: <Boxes className="size-4" />,
-            active: activeTab === "balances" && stockBand === "all",
-            onClick: () => updateStockBand("all", true),
+            id: "visible-wac-value",
+            label: t("inventory.metrics.visibleValueLabel"),
+            value: formatMoneyDisplay(visibleStockValue, currencyScale, currency),
           },
           {
             id: "low-stock",
             label: t("common.lowStockAlerts"),
             value: lowStockCount,
-            detail: lowStockOnly
-              ? t("inventory.metrics.filterActive")
-              : t("inventory.metrics.atOrBelowReorder"),
             tone: lowStockCount > 0 ? "warning" : "neutral",
-            icon: <AlertTriangle className="size-4" />,
             active: lowStockOnly,
             onClick: () => updateStockBand(stockBand === "low" ? "all" : "low", true),
           },
@@ -515,109 +468,65 @@ function AdminInventoryContent({
             id: "out-of-stock",
             label: t("status.OUT_OF_STOCK"),
             value: outOfStockCount,
-            detail: outOfStockOnly
-              ? t("inventory.metrics.filterActive")
-              : t("inventory.metrics.zeroOrNegative"),
             tone: outOfStockCount > 0 ? "danger" : "neutral",
-            icon: <PackageX className="size-4" />,
             active: outOfStockOnly,
             onClick: () => updateStockBand(stockBand === "out" ? "all" : "out", true),
-          },
-          {
-            id: "visible-wac-value",
-            label: t("inventory.metrics.visibleValueLabel"),
-            value: formatMoneyDisplay(visibleStockValue, currencyScale, currency),
-            detail: t("inventory.metrics.loadedRows", { count: allBalances.length }),
-            icon: <Wallet className="size-4" />,
           },
         ]}
       />
 
       <Card variant="worklist">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
-          <div
-            className="erp-tablist erp-tablist--wrap max-w-full min-w-0 gap-y-1.5"
-            role="tablist"
-            aria-label={t("inventory.tabs.ariaLabel")}
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "balances"}
-              onClick={() => updateTab("balances")}
-              className="erp-tab"
-            >
-              <span>{t("inventoryOps.tabBalances")}</span>
-              <span className="erp-type-caption ms-1.5 text-current opacity-75 tabular-nums">
-                ({totalBranchSkus})
-              </span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "movements"}
-              onClick={() => updateTab("movements")}
-              className="erp-tab flex items-center gap-1.5"
-            >
-              <ArrowUpDown className="size-3.5" aria-hidden="true" />
-              <span>{t("inventoryOps.tabMovements")}</span>
-              {movementsMeta ? (
-                <span className="erp-type-caption text-current opacity-75 tabular-nums">
-                  ({movementsMeta.totalItems})
-                </span>
-              ) : null}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              data-testid="inv-tab-adjustments"
-              aria-selected={activeTab === "adjustments"}
-              onClick={() => updateTab("adjustments")}
-              className="erp-tab flex items-center gap-1.5"
-            >
-              <Sliders className="size-3.5" aria-hidden="true" />
-              <span>{t("inventoryOps.tabAdjustments")}</span>
-              {(pendingAdjustmentsQuery.data ?? 0) > 0 ? (
-                <span className="erp-type-label rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-1.5 py-0.5 text-[var(--status-warning-fg)] tabular-nums">
-                  {pendingAdjustmentsQuery.data}
-                </span>
-              ) : null}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              data-testid="inv-tab-counts"
-              aria-selected={activeTab === "counts"}
-              onClick={() => updateTab("counts")}
-              className="erp-tab flex items-center gap-1.5"
-            >
-              <ClipboardCheck className="size-3.5" aria-hidden="true" />
-              <span>{t("inventoryOps.tabStockCounts")}</span>
-            </button>
-          </div>
-
-          {showBranchSelector ? (
-            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-              <Label htmlFor="inv-branch-filter" className="sr-only">
-                {t("table.branch")}
-              </Label>
-              <Select
-                id="inv-branch-filter"
-                aria-label={t("table.branch")}
-                className="w-full sm:w-52"
-                value={branchFilter}
-                onChange={(event) => updateBranch(event.target.value)}
-              >
-                <option value="">{t("common.allBranches")}</option>
-                {activeBranches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.code} — {branch.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          ) : null}
-        </div>
+        <WorklistTabs<InventoryTab>
+          ariaLabel={t("inventory.tabs.ariaLabel")}
+          activeId={activeTab}
+          onChange={updateTab}
+          tabs={[
+            {
+              id: "balances",
+              label: t("inventoryOps.tabBalances"),
+              count: totalBranchSkus,
+            },
+            {
+              id: "movements",
+              label: t("inventoryOps.tabMovements"),
+              count: movementsMeta?.totalItems,
+            },
+            {
+              id: "adjustments",
+              label: t("inventoryOps.tabAdjustments"),
+              count: (pendingAdjustmentsQuery.data ?? 0) > 0 ? pendingAdjustmentsQuery.data : undefined,
+              testId: "inv-tab-adjustments",
+            },
+            {
+              id: "counts",
+              label: t("inventoryOps.tabStockCounts"),
+              testId: "inv-tab-counts",
+            },
+          ]}
+          trailing={
+            showBranchSelector ? (
+              <div className="flex items-center">
+                <Label htmlFor="inv-branch-filter" className="sr-only">
+                  {t("table.branch")}
+                </Label>
+                <Select
+                  id="inv-branch-filter"
+                  aria-label={t("table.branch")}
+                  className="h-8 w-44 sm:w-52"
+                  value={branchFilter}
+                  onChange={(event) => updateBranch(event.target.value)}
+                >
+                  <option value="">{t("common.allBranches")}</option>
+                  {activeBranches.map((branch) => (
+                    <option key={branch.id} value={branch.id}>
+                      {branch.code} — {branch.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            ) : undefined
+          }
+        />
 
         {activeTab === "balances" ? (
           <FilterToolbar
@@ -728,6 +637,17 @@ function AdminInventoryContent({
               {inventoryQuery.isLoading ? (
                 <div className="p-4">
                   <TableSkeleton rows={6} columns={8} label={t("actions.loading")} />
+                </div>
+              ) : inventoryQuery.isError ? (
+                <div className="p-4">
+                  <QueryErrorState
+                    error={inventoryQuery.error}
+                    title={t("inventory.errors.loadBalances")}
+                    fallbackMessage={t("inventory.errors.loadBalances")}
+                    isRetrying={inventoryQuery.isFetching}
+                    onRetry={() => inventoryQuery.refetch()}
+                    testId="inventory-balances-error"
+                  />
                 </div>
               ) : visibleBalances.length === 0 ? (
                 <div className="p-4">
@@ -927,6 +847,17 @@ function AdminInventoryContent({
               {movementsQuery.isLoading ? (
                 <div className="p-4">
                   <TableSkeleton rows={6} columns={8} label={t("actions.loading")} />
+                </div>
+              ) : movementsQuery.isError ? (
+                <div className="p-4">
+                  <QueryErrorState
+                    error={movementsQuery.error}
+                    title={t("inventory.errors.loadMovements")}
+                    fallbackMessage={t("inventory.errors.loadMovements")}
+                    isRetrying={movementsQuery.isFetching}
+                    onRetry={() => movementsQuery.refetch()}
+                    testId="inventory-movements-error"
+                  />
                 </div>
               ) : movements.length === 0 ? (
                 <div className="p-4">

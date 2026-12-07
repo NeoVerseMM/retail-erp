@@ -1,3 +1,7 @@
+import { Logger } from "@nestjs/common";
+
+const envLogger = new Logger("EnvValidation");
+
 export function parseTrustProxyHops(env: Record<string, unknown>): number {
   const raw = env["TRUST_PROXY_HOPS"] ?? env["TRUST_PROXY"] ?? "1";
   const text = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : "";
@@ -86,13 +90,18 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
     }
   }
 
-  if (nodeEnv === "production" && config["COOKIE_SECURE"] === "false") {
-    throw new Error("COOKIE_SECURE cannot be set to false in production.");
+  if (strictEnv && config["COOKIE_SECURE"] === "false") {
+    throw new Error(`COOKIE_SECURE cannot be set to false in ${nodeEnv}.`);
   }
 
   const redisUrl = typeof config["REDIS_URL"] === "string" ? config["REDIS_URL"].trim() : "";
   if (redisUrl.length > 0 && !/^rediss?:\/\/.+/.test(redisUrl)) {
     throw new Error("REDIS_URL must be a valid redis:// or rediss:// connection URL.");
+  }
+  if (strictEnv && redisUrl.length === 0 && config["ALLOW_IN_MEMORY_RATE_LIMIT"] !== "true") {
+    envLogger.warn(
+      `REDIS_URL is not configured in ${nodeEnv}; falling back to per-instance in-memory rate limiting and L1 cache.`,
+    );
   }
 
   const posRefreshTtl =

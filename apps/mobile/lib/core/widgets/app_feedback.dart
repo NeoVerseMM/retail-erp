@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../errors/app_failure.dart';
 import '../l10n/app_l10n.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import 'app_button.dart';
 import 'app_card.dart';
+import 'app_layout_primitives.dart';
 
 final RegExp _myanmarScriptPattern = RegExp(r'[\u1000-\u109F\uAA60-\uAA7F\uA9E0-\uA9FF]');
 
@@ -105,9 +107,16 @@ class AppEmptyState extends StatelessWidget {
 }
 
 class AppErrorBanner extends StatelessWidget {
-  const AppErrorBanner({super.key, required this.message, this.onRetry, this.onDismiss});
+  const AppErrorBanner({
+    super.key,
+    required this.message,
+    this.requestId,
+    this.onRetry,
+    this.onDismiss,
+  });
 
   final String message;
+  final String? requestId;
   final VoidCallback? onRetry;
   final VoidCallback? onDismiss;
 
@@ -115,7 +124,10 @@ class AppErrorBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final l10n = context.l10n;
-    final hasMyanmar = context.isMyanmarLocale || _myanmarScriptPattern.hasMatch(message);
+    final isMyanmar = context.isMyanmarLocale;
+    final hasMyanmar = isMyanmar || _myanmarScriptPattern.hasMatch(message);
+    final trimmedRequestId = requestId?.trim();
+    final hasRequestId = trimmedRequestId != null && trimmedRequestId.isNotEmpty;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bannerBg = Color.alphaBlend(
       colors.danger.withValues(alpha: isDark ? 0.07 : 0.045),
@@ -127,6 +139,14 @@ class AppErrorBanner extends StatelessWidget {
     );
     final iconWellBg = colors.danger.withValues(alpha: isDark ? 0.15 : 0.11);
     final iconWellBorder = colors.danger.withValues(alpha: isDark ? 0.24 : 0.18);
+
+    final messageText = Text(
+      message,
+      style: AppTypography.withMyanmarSafety(
+        AppTypography.bodyStrong(colors.textPrimary, myanmar: hasMyanmar),
+        forceLineHeight: hasMyanmar,
+      ),
+    );
 
     return AppCard(
       backgroundColor: bannerBg,
@@ -156,13 +176,23 @@ class AppErrorBanner extends StatelessWidget {
                   child: Semantics(
                     container: true,
                     liveRegion: true,
-                    child: Text(
-                      message,
-                      style: AppTypography.withMyanmarSafety(
-                        AppTypography.bodyStrong(colors.textPrimary, myanmar: hasMyanmar),
-                        forceLineHeight: hasMyanmar,
-                      ),
-                    ),
+                    child: hasRequestId
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              messageText,
+                              const SizedBox(height: AppSpacing.xs),
+                              Text(
+                                '${l10n.requestIdLabel}: $trimmedRequestId',
+                                style: AppTypography.withMyanmarSafety(
+                                  AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
+                                  forceLineHeight: isMyanmar,
+                                ),
+                              ),
+                            ],
+                          )
+                        : messageText,
                   ),
                 ),
               ),
@@ -190,4 +220,88 @@ class AppErrorBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Non-blocking opaque Liquid Mist offline/reconnecting strip (`ADR-0011` Wave 3A)
+/// displayed inside [PortalShellScreen] without obstructing cached tab navigation.
+class AppOfflineBanner extends StatelessWidget {
+  const AppOfflineBanner({super.key, required this.onReconnect, this.isReconnecting = false});
+
+  final VoidCallback onReconnect;
+  final bool isReconnecting;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final l10n = context.l10n;
+    final isMyanmar = context.isMyanmarLocale;
+    final message = l10n.offlineBannerMessage;
+    final hasMyanmar = isMyanmar || _myanmarScriptPattern.hasMatch(message);
+
+    return AppCard(
+      backgroundColor: colors.loyaltySoft,
+      borderColor: colors.loyaltyBorder,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+      child: AppResponsiveHeader(
+        rowCrossAxisAlignment: CrossAxisAlignment.center,
+        minHorizontalWidth: 300,
+        leading: Semantics(
+          container: true,
+          liveRegion: true,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              Icon(Icons.cloud_off_outlined, size: 18, color: colors.loyalty),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  message,
+                  style: AppTypography.withMyanmarSafety(
+                    AppTypography.bodyStrong(colors.textPrimary, myanmar: hasMyanmar),
+                    forceLineHeight: hasMyanmar,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        trailing: AppButton(
+          label: l10n.reconnectActionLabel,
+          icon: Icons.refresh_rounded,
+          variant: AppButtonVariant.secondary,
+          isLoading: isReconnecting,
+          onPressed: onReconnect,
+        ),
+      ),
+    );
+  }
+}
+
+/// Displays a concise localized [SnackBar] when a background pull-to-refresh or
+/// pagination load-more fails while keeping previously rendered items visible.
+void showSafeRefreshErrorSnackBar(BuildContext context, AppFailure failure) {
+  if (!context.mounted) {
+    return;
+  }
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) {
+    return;
+  }
+  final l10n = context.l10n;
+  final colors = context.appColors;
+  final text = failure.localizedMessage(l10n, fallback: l10n.refreshFailedFallback);
+  final hasMyanmar = context.isMyanmarLocale || _myanmarScriptPattern.hasMatch(text);
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(
+          text,
+          style: AppTypography.withMyanmarSafety(
+            AppTypography.body(colors.textPrimary, myanmar: hasMyanmar),
+            forceLineHeight: hasMyanmar,
+          ),
+        ),
+      ),
+    );
 }

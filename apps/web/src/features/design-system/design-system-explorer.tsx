@@ -1249,8 +1249,7 @@ export function DesignSystemExplorer() {
                     onClick={() =>
                       pushToast({
                         title: "Invoice Finalized",
-                        description:
-                          "Branch stock updated in base units on YGN-MAIN cash drawer.",
+                        description: "Branch stock updated in base units on YGN-MAIN cash drawer.",
                         variant: "success",
                       })
                     }
@@ -1265,8 +1264,7 @@ export function DesignSystemExplorer() {
                     onClick={() =>
                       pushToast({
                         title: "Low Stock Threshold Reached",
-                        description:
-                          "2.5mm Pure Copper Cable dropped to 8.0 PCS at Yangon Main.",
+                        description: "2.5mm Pure Copper Cable dropped to 8.0 PCS at Yangon Main.",
                         variant: "warning",
                       })
                     }

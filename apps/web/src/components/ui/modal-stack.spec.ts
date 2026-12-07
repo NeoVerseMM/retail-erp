@@ -6,6 +6,7 @@ import {
   type ModalDialogNode,
   type TabCandidate,
 } from "./modal-stack";
+import { shouldIgnoreDialogCloseEvent } from "./use-native-modal-dialog";
 
 class FakeDialog implements ModalDialogNode {
   open = true;
@@ -179,5 +180,20 @@ describe("Modal deterministic Tab focus cycling (WebKit/Safari safe)", () => {
     const single: FakeControl[] = [{ id: "close", tagName: "BUTTON", type: "button" }];
     expect(resolveNextTabTarget(single, single[0]!, false)?.id).toBe("close");
     expect(resolveNextTabTarget(single, single[0]!, true)?.id).toBe("close");
+  });
+});
+
+describe("shouldIgnoreDialogCloseEvent (React Strict Mode & dynamic mount safety)", () => {
+  it("ignores stale queued close events when Strict Mode remount has already re-opened the dialog", () => {
+    expect(shouldIgnoreDialogCloseEvent({ open: true, isConnected: true }, true)).toBe(true);
+  });
+
+  it("ignores close events emitted after component unmount or DOM detachment", () => {
+    expect(shouldIgnoreDialogCloseEvent({ open: false, isConnected: true }, false)).toBe(true);
+    expect(shouldIgnoreDialogCloseEvent({ open: false, isConnected: false }, true)).toBe(true);
+  });
+
+  it("processes genuine user Escape, backdrop, and cancel closes on a mounted closed dialog", () => {
+    expect(shouldIgnoreDialogCloseEvent({ open: false, isConnected: true }, true)).toBe(false);
   });
 });

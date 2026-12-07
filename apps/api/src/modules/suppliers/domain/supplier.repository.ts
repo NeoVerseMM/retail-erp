@@ -108,6 +108,8 @@ export interface SupplierRepositoryPort {
     readonly supplierId: string;
     readonly branchId?: string;
     readonly allowedBranchIds?: readonly string[];
+    readonly from?: Date | null;
+    readonly to?: Date | null;
   }): Promise<SupplierStatementSourceData | null>;
 }
 

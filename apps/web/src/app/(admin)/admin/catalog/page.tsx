@@ -1,22 +1,24 @@
 "use client";
 
+import { IDEMPOTENCY_KEY_HEADER } from "@retail-erp/api-client";
 import { toDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Boxes, Layers, Plus, Ruler, ScanBarcode, Tag } from "lucide-react";
+import { Plus, ScanBarcode } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import {
   DetailField,
   DetailSummaryGrid,
   EmptyState,
   FilterToolbar,
   isInteractiveRowTarget,
-  MetricStrip,
   PageHeader,
+  QueryErrorState,
   RowChevronCell,
   StatusBadge,
   TableSkeleton,
+  WorklistTabs,
 } from "@/components/erp-ui";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -29,9 +31,12 @@ import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
 import { computeGrossMarginPercent } from "@/features/catalog/product-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
-import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { apiClient, extractApiErrorMessage, toApiClientError } from "@/lib/api";
+import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
 import { appendReturnTo, buildReturnTo } from "@/lib/navigation-context";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { triggerLockedMutation, useSubmitLock } from "@/lib/use-submit-lock";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
@@ -147,6 +152,7 @@ function CatalogPageContent({
 
   const [activeTab, setActiveTab] = useState<CatalogTab>(initialTab);
   const [searchTerm, setSearchTerm] = useState(initialSearch);
+  const debouncedSearchTerm = useDebouncedValue(searchTerm, 250);
   const [categoryFilter, setCategoryFilter] = useState(initialCategoryId);
   const [productsPage, setProductsPage] = useState(initialPage);
   const [selectedTaxonomyDetail, setSelectedTaxonomyDetail] = useState<TaxonomyDetail | null>(null);
@@ -163,85 +169,57 @@ function CatalogPageContent({
 
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
+  const [idempotency] = useState(() => new PayloadIdempotencyTracker());
+  const categorySubmitLock = useSubmitLock();
+  const brandSubmitLock = useSubmitLock();
+  const unitSubmitLock = useSubmitLock();
 
   const currentListUrl = buildCatalogListUrl({
     tab: activeTab,
-    search: searchTerm,
+    search: debouncedSearchTerm,
     categoryId: categoryFilter,
     page: productsPage,
   });
+  const syncedUrlRef = useRef(currentListUrl);
+
+  useEffect(() => {
+    if (syncedUrlRef.current !== currentListUrl) {
+      syncedUrlRef.current = currentListUrl;
+      syncBrowserUrl(currentListUrl);
+    }
+  }, [currentListUrl]);
 
   function updateTab(nextTab: CatalogTab): void {
     setActiveTab(nextTab);
-    syncBrowserUrl(
-      buildCatalogListUrl({
-        tab: nextTab,
-        search: searchTerm,
-        categoryId: categoryFilter,
-        page: productsPage,
-      }),
-    );
   }
 
   function updateSearch(nextSearch: string): void {
     setSearchTerm(nextSearch);
     setProductsPage(1);
-    syncBrowserUrl(
-      buildCatalogListUrl({
-        tab: activeTab,
-        search: nextSearch,
-        categoryId: categoryFilter,
-        page: 1,
-      }),
-    );
   }
 
   function updateCategory(nextCategoryId: string): void {
     setCategoryFilter(nextCategoryId);
     setProductsPage(1);
-    syncBrowserUrl(
-      buildCatalogListUrl({
-        tab: activeTab,
-        search: searchTerm,
-        categoryId: nextCategoryId,
-        page: 1,
-      }),
-    );
   }
 
   function updatePage(nextPage: number): void {
     setProductsPage(nextPage);
-    syncBrowserUrl(
-      buildCatalogListUrl({
-        tab: activeTab,
-        search: searchTerm,
-        categoryId: categoryFilter,
-        page: nextPage,
-      }),
-    );
   }
 
   function clearProductFilters(): void {
     setSearchTerm("");
     setCategoryFilter("");
     setProductsPage(1);
-    syncBrowserUrl(
-      buildCatalogListUrl({
-        tab: activeTab,
-        search: "",
-        categoryId: "",
-        page: 1,
-      }),
-    );
   }
 
   const categoriesQuery = useQuery({
     queryKey: ["categories"],
     enabled: canRead,
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/categories");
+      const { data, error, response } = await apiClient.GET("/api/v1/categories");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("errors.loadCategories")));
+        throw toApiClientError(error, t("errors.loadCategories"), response.status);
       }
       return data;
     },
@@ -251,9 +229,9 @@ function CatalogPageContent({
     queryKey: ["brands"],
     enabled: canRead,
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/brands");
+      const { data, error, response } = await apiClient.GET("/api/v1/brands");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("catalog.errors.loadBrands")));
+        throw toApiClientError(error, t("catalog.errors.loadBrands"), response.status);
       }
       return data;
     },
@@ -263,31 +241,31 @@ function CatalogPageContent({
     queryKey: ["units"],
     enabled: canRead,
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/units");
+      const { data, error, response } = await apiClient.GET("/api/v1/units");
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("errors.loadUnits")));
+        throw toApiClientError(error, t("errors.loadUnits"), response.status);
       }
       return data;
     },
   });
 
   const productsQuery = useQuery({
-    queryKey: ["products", searchTerm, categoryFilter, productsPage],
+    queryKey: ["products", debouncedSearchTerm, categoryFilter, productsPage],
     enabled: canRead,
     queryFn: async () => {
-      const { data, error } = await apiClient.GET("/api/v1/products", {
+      const { data, error, response } = await apiClient.GET("/api/v1/products", {
         params: {
           query: {
             page: productsPage,
             limit: 25,
             sortOrder: "asc",
-            ...(searchTerm.trim() ? { search: searchTerm.trim() } : {}),
+            ...(debouncedSearchTerm.trim() ? { search: debouncedSearchTerm.trim() } : {}),
             ...(categoryFilter ? { categoryId: categoryFilter } : {}),
           },
         },
       });
       if (error || !data) {
-        throw new Error(extractApiErrorMessage(error, t("errors.loadProducts")));
+        throw toApiClientError(error, t("errors.loadProducts"), response.status);
       }
       return data;
     },
@@ -295,11 +273,15 @@ function CatalogPageContent({
 
   const createCategoryMutation = useMutation({
     mutationFn: async () => {
+      const body = {
+        name: newCategoryName.trim(),
+        nameSecondary: newCategoryNameSecondary.trim() || null,
+      };
       const { data, error } = await apiClient.POST("/api/v1/categories", {
-        body: {
-          name: newCategoryName.trim(),
-          nameSecondary: newCategoryNameSecondary.trim() || null,
+        headers: {
+          [IDEMPOTENCY_KEY_HEADER]: idempotency.getKey("create-category", body),
         },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, t("catalog.errors.createCategory")));
@@ -307,6 +289,7 @@ function CatalogPageContent({
       return data;
     },
     onSuccess: (created) => {
+      idempotency.reset("create-category");
       setNewCategoryName("");
       setNewCategoryNameSecondary("");
       setFeedbackError(null);
@@ -323,11 +306,15 @@ function CatalogPageContent({
 
   const createBrandMutation = useMutation({
     mutationFn: async () => {
+      const body = {
+        name: newBrandName.trim(),
+        nameSecondary: newBrandNameSecondary.trim() || null,
+      };
       const { data, error } = await apiClient.POST("/api/v1/brands", {
-        body: {
-          name: newBrandName.trim(),
-          nameSecondary: newBrandNameSecondary.trim() || null,
+        headers: {
+          [IDEMPOTENCY_KEY_HEADER]: idempotency.getKey("create-brand", body),
         },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, t("catalog.errors.createBrand")));
@@ -335,6 +322,7 @@ function CatalogPageContent({
       return data;
     },
     onSuccess: (created) => {
+      idempotency.reset("create-brand");
       setNewBrandName("");
       setNewBrandNameSecondary("");
       setFeedbackError(null);
@@ -351,13 +339,17 @@ function CatalogPageContent({
 
   const createUnitMutation = useMutation({
     mutationFn: async () => {
+      const body = {
+        code: newUnitCode.trim().toUpperCase(),
+        name: newUnitName.trim(),
+        nameSecondary: newUnitNameSecondary.trim() || null,
+        allowsDecimal: newUnitAllowsDecimal,
+      };
       const { data, error } = await apiClient.POST("/api/v1/units", {
-        body: {
-          code: newUnitCode.trim().toUpperCase(),
-          name: newUnitName.trim(),
-          nameSecondary: newUnitNameSecondary.trim() || null,
-          allowsDecimal: newUnitAllowsDecimal,
+        headers: {
+          [IDEMPOTENCY_KEY_HEADER]: idempotency.getKey("create-unit", body),
         },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, t("catalog.errors.createUnit")));
@@ -365,6 +357,7 @@ function CatalogPageContent({
       return data;
     },
     onSuccess: (created) => {
+      idempotency.reset("create-unit");
       setNewUnitCode("");
       setNewUnitName("");
       setNewUnitNameSecondary("");
@@ -408,12 +401,10 @@ function CatalogPageContent({
   const newProductHref = appendReturnTo("/admin/catalog/new", currentListUrl);
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       <PageHeader
         compact
-        eyebrow={t("domains.supplyChain")}
         title={t("pages.catalog.title")}
-        subtitle={t("pages.catalog.subtitle")}
         actions={
           canWrite ? (
             <Button asChild size="sm" data-testid="catalog-new-product-button" className="gap-1.5">
@@ -434,90 +425,34 @@ function CatalogPageContent({
       ) : null}
 
       {feedbackSuccess ? (
-        <Alert>
+        <Alert variant="success">
           <AlertTitle>{t("common.success")}</AlertTitle>
           <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 
-      <MetricStrip
-        ariaLabel={t("catalog.metrics.ariaLabel")}
-        items={[
-          {
-            id: "catalog-products-count",
-            label: t("pos.productCatalog"),
-            value: productsMeta?.totalItems ?? products.length,
-            detail: categoryFilter
-              ? t("catalog.metrics.filteredCategory")
-              : t("catalog.metrics.activeSkus"),
-            icon: <Boxes className="size-4" />,
-            active: activeTab === "products",
-            onClick: () => updateTab("products"),
-          },
-          {
-            id: "catalog-categories-count",
-            label: t("common.categories"),
-            value: categories.length,
-            detail: t("catalog.metrics.categoriesDetail"),
-            icon: <Tag className="size-4" />,
-            active: activeTab === "taxonomy",
-            onClick: () => updateTab("taxonomy"),
-          },
-          {
-            id: "catalog-brands-count",
-            label: t("common.brands"),
-            value: brands.length,
-            detail: t("catalog.metrics.brandsDetail"),
-            icon: <Layers className="size-4" />,
-            active: activeTab === "taxonomy",
-            onClick: () => updateTab("taxonomy"),
-          },
-          {
-            id: "catalog-units-count",
-            label: t("common.measurementUnits"),
-            value: units.length,
-            detail: t("catalog.metrics.unitsDetail"),
-            icon: <Ruler className="size-4" />,
-            active: activeTab === "taxonomy",
-            onClick: () => updateTab("taxonomy"),
-          },
-        ]}
-      />
-
       <Card variant="worklist">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
-          <div
-            className="erp-tablist erp-tablist--wrap max-w-full min-w-0 gap-y-1.5"
-            role="tablist"
-            aria-label={t("catalog.tabs.ariaLabel")}
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "products"}
-              aria-controls="catalog-products-panel"
-              onClick={() => updateTab("products")}
-              className="erp-tab flex items-center gap-1.5"
-            >
-              <Boxes className="size-3.5" aria-hidden="true" />
-              <span>{t("pos.productCatalog")}</span>
-              <span className="erp-type-caption text-current opacity-75">
-                ({productsMeta?.totalItems ?? products.length})
-              </span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "taxonomy"}
-              aria-controls="catalog-setup-panel"
-              onClick={() => updateTab("taxonomy")}
-              className="erp-tab flex items-center gap-1.5"
-            >
-              <Layers className="size-3.5" aria-hidden="true" />
-              <span>{t("actions.manageTaxonomy")}</span>
-            </button>
-          </div>
-        </div>
+        <WorklistTabs<CatalogTab>
+          ariaLabel={t("catalog.tabs.ariaLabel")}
+          activeId={activeTab}
+          onChange={updateTab}
+          tabs={[
+            {
+              id: "products",
+              label: t("pos.productCatalog"),
+              count: productsMeta?.totalItems ?? products.length,
+              controls: "catalog-products-panel",
+              testId: "catalog-tab-products",
+            },
+            {
+              id: "taxonomy",
+              label: t("actions.manageTaxonomy"),
+              count: categories.length + brands.length + units.length,
+              controls: "catalog-setup-panel",
+              testId: "catalog-tab-taxonomy",
+            },
+          ]}
+        />
 
         {activeTab === "products" ? (
           <section id="catalog-products-panel" aria-label={t("pos.productCatalog")}>
@@ -575,6 +510,17 @@ function CatalogPageContent({
               <div className="p-4">
                 <TableSkeleton rows={6} columns={6} label={t("actions.loading")} />
               </div>
+            ) : productsQuery.isError ? (
+              <div className="p-4">
+                <QueryErrorState
+                  error={productsQuery.error}
+                  title={t("errors.loadProducts")}
+                  fallbackMessage={t("errors.loadProducts")}
+                  isRetrying={productsQuery.isFetching}
+                  onRetry={() => productsQuery.refetch()}
+                  testId="catalog-products-error"
+                />
+              </div>
             ) : products.length === 0 ? (
               <div className="p-4">
                 <EmptyState
@@ -612,7 +558,13 @@ function CatalogPageContent({
                           product.defaultSellingPrice,
                           product.averageCost,
                         );
-                        const categoryBrandMeta = `${product.categoryName ?? t("catalog.products.uncategorized")} · ${product.brandName ?? t("catalog.products.noBrand")}`;
+                        const metaParts = [product.categoryName, product.brandName].filter(
+                          (part): part is string => Boolean(part && part.trim().length > 0),
+                        );
+                        const categoryBrandMeta = metaParts.join(" · ");
+                        const secondaryLineTitle = [prodLabel.secondary, categoryBrandMeta]
+                          .filter(Boolean)
+                          .join(" · ");
                         const detailHref = appendReturnTo(
                           `/admin/catalog/${encodeURIComponent(product.id)}`,
                           currentListUrl,
@@ -630,20 +582,16 @@ function CatalogPageContent({
                               <div className="min-w-0">
                                 <Link
                                   href={detailHref}
-                                  className="erp-type-table-cell font-mono font-semibold text-[var(--text-primary)] hover:text-[var(--accent-interactive)] hover:underline"
+                                  className="erp-type-table-cell font-mono font-semibold text-[var(--accent-interactive)] hover:underline"
                                 >
                                   {product.sku}
                                 </Link>
                                 {product.barcode ? (
-                                  <div className="erp-type-caption mt-0.5 flex items-center gap-1 font-mono text-[var(--text-secondary)]">
+                                  <div className="erp-type-caption mt-0.5 flex items-center gap-1 font-mono text-[var(--text-muted)]">
                                     <ScanBarcode className="size-3 shrink-0" aria-hidden="true" />
                                     <span>{product.barcode}</span>
                                   </div>
-                                ) : (
-                                  <div className="erp-type-caption mt-0.5 text-[var(--text-muted)]">
-                                    {t("catalog.products.noBarcode")}
-                                  </div>
-                                )}
+                                ) : null}
                               </div>
                             </td>
                             <td
@@ -659,21 +607,20 @@ function CatalogPageContent({
                                 >
                                   {prodLabel.primary}
                                 </Link>
-                                <div
-                                  className="erp-type-caption erp-cell-clamp text-[var(--text-muted)]"
-                                  title={
-                                    prodLabel.secondary
-                                      ? `${prodLabel.secondary} · ${categoryBrandMeta}`
-                                      : categoryBrandMeta
-                                  }
-                                >
-                                  {prodLabel.secondary ? (
-                                    <span className="font-myanmar text-[var(--text-secondary)]">
-                                      {prodLabel.secondary} ·{" "}
-                                    </span>
-                                  ) : null}
-                                  <span>{categoryBrandMeta}</span>
-                                </div>
+                                {secondaryLineTitle ? (
+                                  <div
+                                    className="erp-type-caption erp-cell-clamp text-[var(--text-muted)]"
+                                    title={secondaryLineTitle}
+                                  >
+                                    {prodLabel.secondary ? (
+                                      <span className="font-myanmar text-[var(--text-secondary)]">
+                                        {prodLabel.secondary}
+                                        {categoryBrandMeta ? " · " : ""}
+                                      </span>
+                                    ) : null}
+                                    {categoryBrandMeta ? <span>{categoryBrandMeta}</span> : null}
+                                  </div>
+                                ) : null}
                               </div>
                             </td>
                             <td
@@ -789,7 +736,13 @@ function CatalogPageContent({
                       className="space-y-2.5"
                       onSubmit={(event) => {
                         event.preventDefault();
-                        createCategoryMutation.mutate();
+                        triggerLockedMutation(
+                          categorySubmitLock,
+                          createCategoryMutation.isPending,
+                          (release) => {
+                            createCategoryMutation.mutate(undefined, { onSettled: release });
+                          },
+                        );
                       }}
                     >
                       <Label htmlFor="cat-name">{t("common.categoryName")}</Label>
@@ -816,65 +769,81 @@ function CatalogPageContent({
                   <h3 id="categories-heading" className="sr-only">
                     {t("common.categories")}
                   </h3>
-                  <ResponsiveTableWrapper headingId="categories-heading" mode="scroll" flush>
-                    <table className="responsive-table">
-                      <thead>
-                        <tr>
-                          <th className="min-w-[130px]">{t("table.name")}</th>
-                          <th>{t("table.status")}</th>
-                          <th className="w-8 text-end">
-                            <span className="sr-only">{t("actions.viewDetails")}</span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {categories.map((catItem) => {
-                          const catLabel = formatBilingualName(catItem.name, catItem.nameSecondary);
-                          return (
-                            <tr
-                              key={catItem.id}
-                              className="erp-row-clickable"
-                              onClick={(event) => {
-                                if (isInteractiveRowTarget(event.target)) return;
-                                setSelectedTaxonomyDetail({
-                                  kind: "category",
-                                  name: catItem.name,
-                                  nameSecondary: catItem.nameSecondary,
-                                });
-                              }}
-                            >
-                              <td data-label={t("table.name")} className="min-w-[130px]">
-                                <div className="min-w-0">
-                                  <div className="erp-cell-clamp font-medium text-[var(--text-primary)]">
-                                    {catLabel.primary}
-                                  </div>
-                                  {catLabel.secondary ? (
-                                    <div className="erp-type-caption font-myanmar erp-cell-clamp text-[var(--text-muted)]">
-                                      {catLabel.secondary}
-                                    </div>
-                                  ) : null}
-                                </div>
-                              </td>
-                              <td data-label={t("table.status")}>
-                                <StatusBadge status="ACTIVE" />
-                              </td>
-                              <RowChevronCell
-                                label={`${t("actions.viewDetails")}: ${catLabel.primary}`}
-                                dataLabel={t("actions.viewDetails")}
-                                onOpen={() =>
+                  {categoriesQuery.isLoading ? (
+                    <TableSkeleton rows={4} columns={3} label={t("actions.loading")} />
+                  ) : categoriesQuery.isError ? (
+                    <QueryErrorState
+                      error={categoriesQuery.error}
+                      title={t("errors.loadCategories")}
+                      fallbackMessage={t("errors.loadCategories")}
+                      isRetrying={categoriesQuery.isFetching}
+                      onRetry={() => categoriesQuery.refetch()}
+                      testId="catalog-categories-error"
+                    />
+                  ) : (
+                    <ResponsiveTableWrapper headingId="categories-heading" mode="scroll" flush>
+                      <table className="responsive-table">
+                        <thead>
+                          <tr>
+                            <th className="min-w-[130px]">{t("table.name")}</th>
+                            <th>{t("table.status")}</th>
+                            <th className="w-8 text-end">
+                              <span className="sr-only">{t("actions.viewDetails")}</span>
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {categories.map((catItem) => {
+                            const catLabel = formatBilingualName(
+                              catItem.name,
+                              catItem.nameSecondary,
+                            );
+                            return (
+                              <tr
+                                key={catItem.id}
+                                className="erp-row-clickable"
+                                onClick={(event) => {
+                                  if (isInteractiveRowTarget(event.target)) return;
                                   setSelectedTaxonomyDetail({
                                     kind: "category",
                                     name: catItem.name,
                                     nameSecondary: catItem.nameSecondary,
-                                  })
-                                }
-                              />
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </ResponsiveTableWrapper>
+                                  });
+                                }}
+                              >
+                                <td data-label={t("table.name")} className="min-w-[130px]">
+                                  <div className="min-w-0">
+                                    <div className="erp-cell-clamp font-medium text-[var(--text-primary)]">
+                                      {catLabel.primary}
+                                    </div>
+                                    {catLabel.secondary ? (
+                                      <div className="erp-type-caption font-myanmar erp-cell-clamp text-[var(--text-muted)]">
+                                        {catLabel.secondary}
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                </td>
+                                <td data-label={t("table.status")}>
+                                  <StatusBadge status="ACTIVE" />
+                                </td>
+                                <RowChevronCell
+                                  label={`${t("actions.viewDetails")}: ${catLabel.primary}`}
+                                  dataLabel={t("actions.viewDetails")}
+                                  onOpen={() =>
+                                    setSelectedTaxonomyDetail({
+                                      kind: "category",
+                                      name: catItem.name,
+                                      nameSecondary: catItem.nameSecondary,
+                                    })
+                                  }
+                                />
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </ResponsiveTableWrapper>
+                  )}
                 </CardContent>
               </Card>
 
@@ -889,7 +858,13 @@ function CatalogPageContent({
                       className="space-y-2.5"
                       onSubmit={(event) => {
                         event.preventDefault();
-                        createBrandMutation.mutate();
+                        triggerLockedMutation(
+                          brandSubmitLock,
+                          createBrandMutation.isPending,
+                          (release) => {
+                            createBrandMutation.mutate(undefined, { onSettled: release });
+                          },
+                        );
                       }}
                     >
                       <Label htmlFor="brand-name">{t("catalog.brands.nameLabel")}</Label>
@@ -916,65 +891,78 @@ function CatalogPageContent({
                   <h3 id="brands-heading" className="sr-only">
                     {t("common.brands")}
                   </h3>
-                  <ResponsiveTableWrapper headingId="brands-heading" mode="scroll" flush>
-                    <table className="responsive-table">
-                      <thead>
-                        <tr>
-                          <th className="min-w-[130px]">{t("table.name")}</th>
-                          <th>{t("table.status")}</th>
-                          <th className="w-8 text-end">
-                            <span className="sr-only">{t("actions.viewDetails")}</span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {brands.map((brand) => {
-                          const brandLabel = formatBilingualName(brand.name, brand.nameSecondary);
-                          return (
-                            <tr
-                              key={brand.id}
-                              className="erp-row-clickable"
-                              onClick={(event) => {
-                                if (isInteractiveRowTarget(event.target)) return;
-                                setSelectedTaxonomyDetail({
-                                  kind: "brand",
-                                  name: brand.name,
-                                  nameSecondary: brand.nameSecondary,
-                                });
-                              }}
-                            >
-                              <td data-label={t("table.name")} className="min-w-[130px]">
-                                <div className="min-w-0">
-                                  <div className="erp-cell-clamp font-medium text-[var(--text-primary)]">
-                                    {brandLabel.primary}
-                                  </div>
-                                  {brandLabel.secondary ? (
-                                    <div className="erp-type-caption font-myanmar erp-cell-clamp text-[var(--text-muted)]">
-                                      {brandLabel.secondary}
-                                    </div>
-                                  ) : null}
-                                </div>
-                              </td>
-                              <td data-label={t("table.status")}>
-                                <StatusBadge status="ACTIVE" />
-                              </td>
-                              <RowChevronCell
-                                label={`${t("actions.viewDetails")}: ${brandLabel.primary}`}
-                                dataLabel={t("actions.viewDetails")}
-                                onOpen={() =>
+                  {brandsQuery.isLoading ? (
+                    <TableSkeleton rows={4} columns={3} label={t("actions.loading")} />
+                  ) : brandsQuery.isError ? (
+                    <QueryErrorState
+                      error={brandsQuery.error}
+                      title={t("catalog.errors.loadBrands")}
+                      fallbackMessage={t("catalog.errors.loadBrands")}
+                      isRetrying={brandsQuery.isFetching}
+                      onRetry={() => brandsQuery.refetch()}
+                      testId="catalog-brands-error"
+                    />
+                  ) : (
+                    <ResponsiveTableWrapper headingId="brands-heading" mode="scroll" flush>
+                      <table className="responsive-table">
+                        <thead>
+                          <tr>
+                            <th className="min-w-[130px]">{t("table.name")}</th>
+                            <th>{t("table.status")}</th>
+                            <th className="w-8 text-end">
+                              <span className="sr-only">{t("actions.viewDetails")}</span>
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {brands.map((brand) => {
+                            const brandLabel = formatBilingualName(brand.name, brand.nameSecondary);
+                            return (
+                              <tr
+                                key={brand.id}
+                                className="erp-row-clickable"
+                                onClick={(event) => {
+                                  if (isInteractiveRowTarget(event.target)) return;
                                   setSelectedTaxonomyDetail({
                                     kind: "brand",
                                     name: brand.name,
                                     nameSecondary: brand.nameSecondary,
-                                  })
-                                }
-                              />
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </ResponsiveTableWrapper>
+                                  });
+                                }}
+                              >
+                                <td data-label={t("table.name")} className="min-w-[130px]">
+                                  <div className="min-w-0">
+                                    <div className="erp-cell-clamp font-medium text-[var(--text-primary)]">
+                                      {brandLabel.primary}
+                                    </div>
+                                    {brandLabel.secondary ? (
+                                      <div className="erp-type-caption font-myanmar erp-cell-clamp text-[var(--text-muted)]">
+                                        {brandLabel.secondary}
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                </td>
+                                <td data-label={t("table.status")}>
+                                  <StatusBadge status="ACTIVE" />
+                                </td>
+                                <RowChevronCell
+                                  label={`${t("actions.viewDetails")}: ${brandLabel.primary}`}
+                                  dataLabel={t("actions.viewDetails")}
+                                  onOpen={() =>
+                                    setSelectedTaxonomyDetail({
+                                      kind: "brand",
+                                      name: brand.name,
+                                      nameSecondary: brand.nameSecondary,
+                                    })
+                                  }
+                                />
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </ResponsiveTableWrapper>
+                  )}
                 </CardContent>
               </Card>
 
@@ -989,7 +977,13 @@ function CatalogPageContent({
                       className="space-y-2.5"
                       onSubmit={(event) => {
                         event.preventDefault();
-                        createUnitMutation.mutate();
+                        triggerLockedMutation(
+                          unitSubmitLock,
+                          createUnitMutation.isPending,
+                          (release) => {
+                            createUnitMutation.mutate(undefined, { onSettled: release });
+                          },
+                        );
                       }}
                     >
                       <div className="grid gap-2 sm:grid-cols-2">
@@ -1037,81 +1031,94 @@ function CatalogPageContent({
                   <h3 id="units-heading" className="sr-only">
                     {t("common.measurementUnits")}
                   </h3>
-                  <ResponsiveTableWrapper headingId="units-heading" mode="scroll" flush>
-                    <table className="responsive-table">
-                      <thead>
-                        <tr>
-                          <th>{t("table.code")}</th>
-                          <th>{t("table.name")}</th>
-                          <th>{t("catalog.units.precisionHeader")}</th>
-                          <th className="w-8 text-end">
-                            <span className="sr-only">{t("actions.viewDetails")}</span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {units.map((unit) => {
-                          const unitLabel = formatBilingualName(unit.name, unit.nameSecondary);
-                          return (
-                            <tr
-                              key={unit.id}
-                              className="erp-row-clickable"
-                              onClick={(event) => {
-                                if (isInteractiveRowTarget(event.target)) return;
-                                setSelectedTaxonomyDetail({
-                                  kind: "unit",
-                                  code: unit.code,
-                                  name: unit.name,
-                                  nameSecondary: unit.nameSecondary,
-                                  allowsDecimal: unit.allowsDecimal,
-                                });
-                              }}
-                            >
-                              <td
-                                data-label={t("table.code")}
-                                className="erp-type-table-cell font-mono font-semibold"
-                              >
-                                {unit.code}
-                              </td>
-                              <td data-label={t("table.name")}>
-                                <div className="min-w-0">
-                                  <div className="erp-cell-clamp font-medium text-[var(--text-primary)]">
-                                    {unitLabel.primary}
-                                  </div>
-                                  {unitLabel.secondary ? (
-                                    <div className="erp-type-caption font-myanmar erp-cell-clamp text-[var(--text-muted)]">
-                                      {unitLabel.secondary}
-                                    </div>
-                                  ) : null}
-                                </div>
-                              </td>
-                              <td
-                                data-label={t("catalog.units.precisionHeader")}
-                                className="erp-type-table-cell"
-                              >
-                                {unit.allowsDecimal
-                                  ? t("catalog.units.decimal")
-                                  : t("catalog.units.integer")}
-                              </td>
-                              <RowChevronCell
-                                label={`${t("actions.viewDetails")}: ${unit.code}`}
-                                dataLabel={t("actions.viewDetails")}
-                                onOpen={() =>
+                  {unitsQuery.isLoading ? (
+                    <TableSkeleton rows={4} columns={4} label={t("actions.loading")} />
+                  ) : unitsQuery.isError ? (
+                    <QueryErrorState
+                      error={unitsQuery.error}
+                      title={t("errors.loadUnits")}
+                      fallbackMessage={t("errors.loadUnits")}
+                      isRetrying={unitsQuery.isFetching}
+                      onRetry={() => unitsQuery.refetch()}
+                      testId="catalog-units-error"
+                    />
+                  ) : (
+                    <ResponsiveTableWrapper headingId="units-heading" mode="scroll" flush>
+                      <table className="responsive-table">
+                        <thead>
+                          <tr>
+                            <th>{t("table.code")}</th>
+                            <th>{t("table.name")}</th>
+                            <th>{t("catalog.units.precisionHeader")}</th>
+                            <th className="w-8 text-end">
+                              <span className="sr-only">{t("actions.viewDetails")}</span>
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {units.map((unit) => {
+                            const unitLabel = formatBilingualName(unit.name, unit.nameSecondary);
+                            return (
+                              <tr
+                                key={unit.id}
+                                className="erp-row-clickable"
+                                onClick={(event) => {
+                                  if (isInteractiveRowTarget(event.target)) return;
                                   setSelectedTaxonomyDetail({
                                     kind: "unit",
                                     code: unit.code,
                                     name: unit.name,
                                     nameSecondary: unit.nameSecondary,
                                     allowsDecimal: unit.allowsDecimal,
-                                  })
-                                }
-                              />
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </ResponsiveTableWrapper>
+                                  });
+                                }}
+                              >
+                                <td
+                                  data-label={t("table.code")}
+                                  className="erp-type-table-cell font-mono font-semibold"
+                                >
+                                  {unit.code}
+                                </td>
+                                <td data-label={t("table.name")}>
+                                  <div className="min-w-0">
+                                    <div className="erp-cell-clamp font-medium text-[var(--text-primary)]">
+                                      {unitLabel.primary}
+                                    </div>
+                                    {unitLabel.secondary ? (
+                                      <div className="erp-type-caption font-myanmar erp-cell-clamp text-[var(--text-muted)]">
+                                        {unitLabel.secondary}
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                </td>
+                                <td
+                                  data-label={t("catalog.units.precisionHeader")}
+                                  className="erp-type-table-cell"
+                                >
+                                  {unit.allowsDecimal
+                                    ? t("catalog.units.decimal")
+                                    : t("catalog.units.integer")}
+                                </td>
+                                <RowChevronCell
+                                  label={`${t("actions.viewDetails")}: ${unit.code}`}
+                                  dataLabel={t("actions.viewDetails")}
+                                  onOpen={() =>
+                                    setSelectedTaxonomyDetail({
+                                      kind: "unit",
+                                      code: unit.code,
+                                      name: unit.name,
+                                      nameSecondary: unit.nameSecondary,
+                                      allowsDecimal: unit.allowsDecimal,
+                                    })
+                                  }
+                                />
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </ResponsiveTableWrapper>
+                  )}
                 </CardContent>
               </Card>
             </div>

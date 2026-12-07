@@ -23,7 +23,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { getUserInitials } from "@/components/erp-shell/user-initials";
-import { PageHeader, StatusBadge } from "@/components/erp-ui";
+import { FormCardSkeleton, PageHeader, StatusBadge } from "@/components/erp-ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -573,48 +573,52 @@ export default function MyProfilePage() {
                 </Alert>
               ) : null}
 
-              <form
-                id="user-profile-form"
-                data-testid="user-profile-form"
-                onSubmit={handleProfileSubmit}
-                noValidate
-                className="grid items-end gap-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"
-              >
-                <div className="space-y-1">
-                  <Label htmlFor="profile-full-name">{t("profile.fullNameLabel")}</Label>
-                  <Input
-                    ref={fullNameRef}
-                    id="profile-full-name"
-                    name="fullName"
-                    autoComplete="name"
-                    required
-                    maxLength={120}
-                    aria-invalid={Boolean(profileError && !fullNameValue.trim())}
-                    value={fullNameValue}
-                    onChange={(e) => {
-                      setProfileError(null);
-                      setProfileDraft((prev) => ({ ...prev, fullName: e.target.value }));
-                    }}
-                  />
-                </div>
+              {userProfileQuery.isLoading && !serverProfile ? (
+                <FormCardSkeleton rows={2} columns={2} label={t("actions.loading")} />
+              ) : (
+                <form
+                  id="user-profile-form"
+                  data-testid="user-profile-form"
+                  onSubmit={handleProfileSubmit}
+                  noValidate
+                  className="grid items-end gap-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"
+                >
+                  <div className="space-y-1">
+                    <Label htmlFor="profile-full-name">{t("profile.fullNameLabel")}</Label>
+                    <Input
+                      ref={fullNameRef}
+                      id="profile-full-name"
+                      name="fullName"
+                      autoComplete="name"
+                      required
+                      maxLength={120}
+                      aria-invalid={Boolean(profileError && !fullNameValue.trim())}
+                      value={fullNameValue}
+                      onChange={(e) => {
+                        setProfileError(null);
+                        setProfileDraft((prev) => ({ ...prev, fullName: e.target.value }));
+                      }}
+                    />
+                  </div>
 
-                <div className="space-y-1">
-                  <Label htmlFor="profile-phone">{t("profile.phoneLabel")}</Label>
-                  <Input
-                    id="profile-phone"
-                    name="phone"
-                    type="tel"
-                    autoComplete="tel"
-                    maxLength={40}
-                    placeholder={t("profile.phonePlaceholder")}
-                    value={phoneValue}
-                    onChange={(e) => {
-                      setProfileError(null);
-                      setProfileDraft((prev) => ({ ...prev, phone: e.target.value }));
-                    }}
-                  />
-                </div>
-              </form>
+                  <div className="space-y-1">
+                    <Label htmlFor="profile-phone">{t("profile.phoneLabel")}</Label>
+                    <Input
+                      id="profile-phone"
+                      name="phone"
+                      type="tel"
+                      autoComplete="tel"
+                      maxLength={40}
+                      placeholder={t("profile.phonePlaceholder")}
+                      value={phoneValue}
+                      onChange={(e) => {
+                        setProfileError(null);
+                        setProfileDraft((prev) => ({ ...prev, phone: e.target.value }));
+                      }}
+                    />
+                  </div>
+                </form>
+              )}
             </CardContent>
           </Card>
 
@@ -1190,7 +1194,7 @@ export default function MyProfilePage() {
                   ) : null}
 
                   {mfaStatusQuery.isLoading ? (
-                    <p className="erp-type-caption">{t("actions.loading")}</p>
+                    <FormCardSkeleton rows={2} columns={1} label={t("actions.loading")} />
                   ) : mfaStatusQuery.data?.enabled ? (
                     <div className="space-y-2.5">
                       <div className="erp-surface-subtle flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-md)] px-3 py-2">

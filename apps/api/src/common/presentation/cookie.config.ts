@@ -1,5 +1,6 @@
 import type { ConfigService } from "@nestjs/config";
 import type { CookieOptions } from "express";
+import { isStrictEnv } from "../infrastructure/config/env.validation.js";
 
 export const POS_DEVICE_COOKIE_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
 
@@ -12,17 +13,14 @@ export interface AuthCookieNames {
 
 export function shouldUseSecureCookies(configService: ConfigService): boolean {
   const nodeEnv = configService.get<string>("NODE_ENV");
-  if (nodeEnv === "production") {
+  if (isStrictEnv(nodeEnv)) {
     return true;
   }
   const override = configService.get<string>("COOKIE_SECURE");
   if (override === "true") {
     return true;
   }
-  if (override === "false") {
-    return false;
-  }
-  return nodeEnv === "staging" || nodeEnv === "uat";
+  return false;
 }
 
 export function getAuthCookieNames(configService: ConfigService): AuthCookieNames {

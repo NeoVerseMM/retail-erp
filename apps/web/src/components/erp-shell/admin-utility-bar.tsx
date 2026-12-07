@@ -27,6 +27,7 @@ import { useI18n } from "@/i18n/i18n-provider";
 import type { ModuleKey } from "@/i18n/types";
 import {
   getBoundTerminalServerSnapshot,
+  isBoundTerminalForTenant,
   readBoundTerminal,
   subscribeBoundTerminal,
 } from "@/lib/pos-terminal-storage";
@@ -61,6 +62,10 @@ export function AdminUtilityBar({
     getBoundTerminalServerSnapshot,
   );
   const posPinActive = isPosPinSession(session);
+  const hasTenantBoundTerminal = isBoundTerminalForTenant(
+    boundTerminal,
+    session?.tenant?.domainCode,
+  );
 
   const userPopoverId = useId();
   const userTriggerRef = useRef<HTMLButtonElement>(null);
@@ -251,7 +256,7 @@ export function AdminUtilityBar({
               data-testid="header-actions-slot"
               className="flex min-w-0 items-center gap-1.5 empty:hidden [&:not(:empty)]:border-e [&:not(:empty)]:border-[var(--border-subtle)] [&:not(:empty)]:pe-2"
             />
-            {posPinActive || boundTerminal ? (
+            {posPinActive || hasTenantBoundTerminal ? (
               <Button
                 type="button"
                 variant="outline"
@@ -345,28 +350,30 @@ export function AdminUtilityBar({
                   </div>
                 </div>
 
-                {/* 2. Profile Link */}
-                <div className="erp-popover-divider border-t pt-1.5">
-                  <Link
-                    href="/admin/profile"
-                    data-testid="popover-user-profile-link"
-                    data-erp-control
-                    onClick={hideUserPopover}
-                    className="erp-popover-row erp-type-navigation-label group flex min-h-[max(2rem,var(--target-size))] items-center justify-between gap-2 px-2.5 py-1.5 text-[var(--text-secondary)]"
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <User
-                        className="size-3.5 shrink-0 text-[var(--text-muted)] transition-colors duration-[var(--motion-fast)] group-hover:text-[var(--text-primary)]"
+                {/* 2. Profile Link (hidden during shared-counter POS_PIN sessions) */}
+                {!posPinActive ? (
+                  <div className="erp-popover-divider border-t pt-1.5">
+                    <Link
+                      href="/admin/profile"
+                      data-testid="popover-user-profile-link"
+                      data-erp-control
+                      onClick={hideUserPopover}
+                      className="erp-popover-row erp-type-navigation-label group flex min-h-[max(2rem,var(--target-size))] items-center justify-between gap-2 px-2.5 py-1.5 text-[var(--text-secondary)]"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <User
+                          className="size-3.5 shrink-0 text-[var(--text-muted)] transition-colors duration-[var(--motion-fast)] group-hover:text-[var(--text-primary)]"
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{t("nav.profile")}</span>
+                      </span>
+                      <ChevronRight
+                        className="size-3.5 shrink-0 text-[var(--text-muted)] transition-transform duration-[var(--motion-fast)] group-hover:translate-x-0.5 group-hover:text-[var(--text-primary)] motion-reduce:transform-none"
                         aria-hidden="true"
                       />
-                      <span className="truncate">{t("nav.profile")}</span>
-                    </span>
-                    <ChevronRight
-                      className="size-3.5 shrink-0 text-[var(--text-muted)] transition-transform duration-[var(--motion-fast)] group-hover:translate-x-0.5 group-hover:text-[var(--text-primary)] motion-reduce:transform-none"
-                      aria-hidden="true"
-                    />
-                  </Link>
-                </div>
+                    </Link>
+                  </div>
+                ) : null}
 
                 {/* 3. Sculpted Tier 1 Display Controls */}
                 <div className="erp-popover-divider space-y-2 border-t px-2 py-2">
@@ -479,7 +486,7 @@ export function AdminUtilityBar({
 
                 {/* 4. Switch Staff (if bound/PIN) & Sign Out */}
                 <div className="erp-popover-divider space-y-0.5 border-t pt-1.5">
-                  {posPinActive || boundTerminal ? (
+                  {posPinActive || hasTenantBoundTerminal ? (
                     <button
                       type="button"
                       data-testid="popover-switch-staff-button"

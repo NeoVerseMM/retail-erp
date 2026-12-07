@@ -33,6 +33,10 @@ export class DisabledStorageAdapter implements StoragePort {
     throw new ServiceUnavailableException(STORAGE_DISABLED_MESSAGE);
   }
 
+  deleteObject(): Promise<void> {
+    throw new ServiceUnavailableException(STORAGE_DISABLED_MESSAGE);
+  }
+
   createSignedDownloadUrl(): Promise<SignedDownloadResult> {
     throw new ServiceUnavailableException(STORAGE_DISABLED_MESSAGE);
   }

@@ -45,25 +45,36 @@ jobs:
           fi
 
       - name: Checkout repository
-        if: ${{ inputs.run_migrations }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
-        if: ${{ inputs.run_migrations }}
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 10.34.9
 
       - name: Setup Node.js
-        if: ${{ inputs.run_migrations }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: "pnpm"
 
       - name: Install dependencies
-        if: ${{ inputs.run_migrations }}
         run: pnpm install --frozen-lockfile
+
+      - name: Pre-migration quality gate (production dependency audit & API unit tests)
+        env:
+          NODE_ENV: test
+          PLATFORM_DATABASE_URL: postgresql://retail_erp_app:app_dev_only@127.0.0.1:5432/duwunstar_platform_test
+          DEFAULT_BUSINESS_DB_KEY: duwunstar
+          BUSINESS_DB_URL_DUWUNSTAR: postgresql://retail_erp_app:app_dev_only@127.0.0.1:5432/duwunstar_test
+          JWT_ACCESS_SECRET: ci-test-jwt-access-secret-min-32-chars!!
+        run: |
+          pnpm audit --prod --audit-level=high
+          pnpm turbo run build '--filter=@retail-erp/api^...'
+          pnpm --filter @retail-erp/api run prisma:generate
+          pnpm --filter @retail-erp/api test
 
       - name: Validate & apply Neon Prisma migrations (retail_erp_migrator direct URLs only)
         if: ${{ inputs.run_migrations }}
@@ -119,6 +130,9 @@ jobs:
     timeout-minutes: 20
     needs: [migrate-neon-production]
     if: ${{ inputs.deploy_target == 'all' || inputs.deploy_target == 'api' }}
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_API_URL || steps.stage_deploy.outputs.url }}
     outputs:
       staged_url: ${{ steps.stage_deploy.outputs.url }}
 
@@ -130,20 +144,22 @@ jobs:
           HAS_VERCEL_API_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID != '' }}
         run: |
           if [ "${HAS_VERCEL_TOKEN}" != "true" ] || [ "${HAS_VERCEL_ORG_ID}" != "true" ] || [ "${HAS_VERCEL_API_PROJECT_ID}" != "true" ]; then
-            echo "::error::Configure VERCEL_TOKEN, VERCEL_ORG_ID, and VERCEL_API_PROJECT_ID in GitHub Secrets before running Production deploys."
+            echo "::error::Configure VERCEL_TOKEN (in the 'production' GitHub Environment secrets), VERCEL_ORG_ID, and VERCEL_API_PROJECT_ID before running Production deploys."
             exit 1
           fi
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 10.34.9
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: "pnpm"
@@ -174,7 +190,6 @@ jobs:
 
       - name: Build Vercel API prebuilt artifact
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
         run: vercel build --prod --yes
@@ -294,6 +309,9 @@ jobs:
       needs.migrate-neon-production.result == 'success' &&
       (needs.deploy-api-production.result == 'success' || needs.deploy-api-production.result == 'skipped') &&
       (inputs.deploy_target == 'all' || inputs.deploy_target == 'web')
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_WEB_URL || steps.stage_deploy.outputs.url }}
     outputs:
       staged_url: ${{ steps.stage_deploy.outputs.url }}
 
@@ -305,20 +323,22 @@ jobs:
           HAS_VERCEL_WEB_PROJECT_ID: ${{ secrets.VERCEL_WEB_PROJECT_ID != '' }}
         run: |
           if [ "${HAS_VERCEL_TOKEN}" != "true" ] || [ "${HAS_VERCEL_ORG_ID}" != "true" ] || [ "${HAS_VERCEL_WEB_PROJECT_ID}" != "true" ]; then
-            echo "::error::Configure VERCEL_TOKEN, VERCEL_ORG_ID, and VERCEL_WEB_PROJECT_ID in GitHub Secrets before running Production deploys."
+            echo "::error::Configure VERCEL_TOKEN (in the 'production' GitHub Environment secrets), VERCEL_ORG_ID, and VERCEL_WEB_PROJECT_ID before running Production deploys."
             exit 1
           fi
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 10.34.9
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: "pnpm"
@@ -349,7 +369,6 @@ jobs:
 
       - name: Build Vercel Web prebuilt artifact
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_WEB_PROJECT_ID }}
         run: vercel build --prod --yes

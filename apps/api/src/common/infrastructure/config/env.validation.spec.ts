@@ -85,4 +85,16 @@ describe("validateEnv strict secret hardening", () => {
       }),
     ).toThrow(/STORAGE_DRIVER/);
   });
+
+  it("rejects COOKIE_SECURE=false across production, staging, and uat", () => {
+    for (const env of ["production", "staging", "uat"]) {
+      expect(() =>
+        validateEnv({
+          NODE_ENV: env,
+          ...baseStrictConfig,
+          COOKIE_SECURE: "false",
+        }),
+      ).toThrow(/COOKIE_SECURE/);
+    }
+  });
 });

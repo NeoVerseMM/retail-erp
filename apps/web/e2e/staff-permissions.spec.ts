@@ -32,6 +32,10 @@ test("Staff & Role Permissions customization across /admin/users and /admin/sett
     await page.waitForURL("**/admin");
 
     // 2. Navigate to /admin/users via sidebar
+    const settingsToggle = page.getByTestId("sidebar-settings-toggle");
+    if ((await settingsToggle.getAttribute("aria-expanded")) !== "true") {
+      await settingsToggle.click();
+    }
     await page
       .getByRole("navigation", { name: "Primary ERP Navigation" })
       .getByRole("link", { name: "Staff & Permissions", exact: true })

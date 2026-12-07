@@ -9,6 +9,7 @@ import { v7 as uuidv7 } from "uuid";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import { configureApp } from "../../src/app.setup.js";
+import { PasswordHasherService } from "../../src/common/infrastructure/security/password-hasher.service.js";
 import { generateTotpCode } from "../../src/common/infrastructure/security/totp-mfa.service.js";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
@@ -132,6 +133,11 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
 
     await platformPool.query(
       "UPDATE platform.users SET last_totp_counter = NULL WHERE email = 'superadmin@retail-erp.local'",
+    );
+    const seedPasswordHash = await new PasswordHasherService().hashSecret(SEED_ADMIN_PASSWORD);
+    await platformPool.query(
+      "UPDATE platform.users SET password_hash = $1, failed_login_attempts = 0, locked_until = NULL WHERE email = 'cashier@duwun-star.local'",
+      [seedPasswordHash],
     );
 
     const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
@@ -581,16 +587,59 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
           id: string;
           baseUnitId: string;
           defaultSellingPrice: string;
+          averageCost?: string;
         }>
       )[0]!;
+
+      await request(app.getHttpServer())
+        .post("/api/v1/stock-adjustments")
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .set("Idempotency-Key", uuidv7())
+        .send({
+          branchId: liveMainBranchId,
+          productId: cableProduct.id,
+          reasonCode: "OPENING",
+          quantityDelta: "1.0",
+          unitCost:
+            cableProduct.averageCost && Number(cableProduct.averageCost) > 0
+              ? cableProduct.averageCost
+              : "1000.0000",
+        })
+        .expect(201);
 
       const currentSessionRes = await request(app.getHttpServer())
         .get(`/api/v1/cashier-sessions/current?branchId=${liveMainBranchId}`)
         .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
         .expect(200);
 
+      const todayYangon = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Yangon",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date());
+      let activeSession = currentSessionRes.body.session as {
+        id: string;
+        businessDate?: string;
+        openingFloat?: string;
+        expectedClosingCash?: string | null;
+      } | null;
+      if (activeSession && activeSession.businessDate !== todayYangon) {
+        await request(app.getHttpServer())
+          .post(`/api/v1/cashier-sessions/${activeSession.id}/close`)
+          .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+          .set("Idempotency-Key", uuidv7())
+          .send({
+            closeReason: "END_OF_DAY",
+            actualClosingCash:
+              activeSession.expectedClosingCash ?? activeSession.openingFloat ?? "0",
+          })
+          .expect(200);
+        activeSession = null;
+      }
+
       let openedTempSessionId: string | null = null;
-      if (!currentSessionRes.body.session) {
+      if (!activeSession) {
         const drawersRes = await request(app.getHttpServer())
           .get(`/api/v1/cash/drawers?branchId=${liveMainBranchId}`)
           .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
@@ -994,23 +1043,11 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
         .expect(401);
     } finally {
       if (passwordChangedToTemp) {
-        const recoveryLogin = await request(app.getHttpServer())
-          .post("/api/v1/auth/staff/login")
-          .send({
-            domainCode: "DUWUNSTAR",
-            email: "cashier@duwun-star.local",
-            password: tempPassword,
-            surface: "staff",
-          });
-        if (recoveryLogin.status === 200) {
-          await request(app.getHttpServer())
-            .post("/api/v1/users/me/change-password")
-            .set("Authorization", `Bearer ${recoveryLogin.body.accessToken as string}`)
-            .send({
-              currentPassword: tempPassword,
-              newPassword: SEED_ADMIN_PASSWORD,
-            });
-        }
+        const restoredHash = await new PasswordHasherService().hashSecret(SEED_ADMIN_PASSWORD);
+        await platformPool.query(
+          "UPDATE platform.users SET password_hash = $1, failed_login_attempts = 0, locked_until = NULL, token_version = token_version + 1 WHERE email = 'cashier@duwun-star.local'",
+          [restoredHash],
+        );
       }
     }
   });

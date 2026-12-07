@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import {
   type CanActivate,
   type ExecutionContext,
@@ -9,6 +9,7 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
 import type { Request, Response } from "express";
+import { MetricsRegistryService } from "../../infrastructure/observability/metrics-registry.service.js";
 import { RedisRateLimitStore } from "../../infrastructure/security/redis-rate-limit.store.js";
 import {
   RateLimitExceededException,
@@ -25,27 +26,136 @@ function sha256ShortHash(value: string): string {
   return createHash("sha256").update(value, "utf8").digest("hex").slice(0, 16);
 }
 
-function extractSelfSecurityTracker(req: Request, prefix: string): string {
+/**
+ * Verifies an HS256 JWT signature and `exp` without external DB I/O so rotating access tokens
+ * via `/auth/refresh` cannot reset per-actor self-security rate limits (`AUD-P1-02`).
+ * Never trusts unverified claims — forged tokens return `null` and fall back to raw header hash.
+ */
+function extractVerifiedJwtSub(authHeader: string, jwtSecret?: string): string | null {
+  if (!jwtSecret || jwtSecret.length === 0) {
+    return null;
+  }
+  const match = /^Bearer\s+([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/i.exec(
+    authHeader.trim(),
+  );
+  if (!match || !match[1] || !match[2] || !match[3]) {
+    return null;
+  }
+
+  try {
+    const headerJson = JSON.parse(Buffer.from(match[1], "base64url").toString("utf8")) as Record<
+      string,
+      unknown
+    >;
+    if (headerJson["alg"] !== "HS256") {
+      return null;
+    }
+
+    const signingInput = `${match[1]}.${match[2]}`;
+    const expectedSig = createHmac("sha256", jwtSecret).update(signingInput, "utf8").digest();
+    const providedSig = Buffer.from(match[3], "base64url");
+    if (expectedSig.length !== providedSig.length || !timingSafeEqual(expectedSig, providedSig)) {
+      return null;
+    }
+
+    const payloadJson = JSON.parse(Buffer.from(match[2], "base64url").toString("utf8")) as Record<
+      string,
+      unknown
+    >;
+    const exp = payloadJson["exp"];
+    if (typeof exp === "number" && exp * 1000 <= Date.now()) {
+      return null;
+    }
+    const sub = payloadJson["sub"];
+    return typeof sub === "string" && sub.trim().length > 0 ? sub.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function extractSelfSecurityTracker(req: Request, prefix: string, jwtSecret?: string): string {
   const authHeader =
     typeof req.headers.authorization === "string" ? req.headers.authorization.trim() : "";
   if (authHeader.length > 0) {
+    const verifiedSub = extractVerifiedJwtSub(authHeader, jwtSecret);
+    if (verifiedSub) {
+      return `${prefix}-actor:${sha256ShortHash(verifiedSub)}`;
+    }
     return `${prefix}-actor:${sha256ShortHash(authHeader)}`;
   }
   return `${prefix}-ip:${sha256ShortHash(req.ip ?? req.socket?.remoteAddress ?? "anon")}`;
 }
 
-export function extractIdentityTracker(req: Request): string | undefined {
-  const path = (req.originalUrl ?? req.url ?? "").toLowerCase();
+export function extractIdentityTracker(req: Request, jwtSecret?: string): string | undefined {
+  const rawPath = (req.originalUrl ?? req.url ?? "").split("?")[0] ?? "";
+  const path = rawPath.toLowerCase();
+  const method = (req.method ?? "GET").toUpperCase();
 
   if (path.includes("/users/me/change-password")) {
-    return extractSelfSecurityTracker(req, "change-password");
+    return extractSelfSecurityTracker(req, "change-password", jwtSecret);
   }
 
   if (path.includes("/users/me/pos-pin")) {
-    return extractSelfSecurityTracker(req, "pos-pin");
+    return extractSelfSecurityTracker(req, "pos-pin", jwtSecret);
+  }
+
+  if (path.includes("/users/me/mfa/enroll")) {
+    return extractSelfSecurityTracker(req, "mfa-enroll", jwtSecret);
+  }
+
+  if (path.includes("/users/me/mfa/confirm")) {
+    return extractSelfSecurityTracker(req, "mfa-confirm", jwtSecret);
+  }
+
+  if (path.includes("/users/me/mfa/disable")) {
+    return extractSelfSecurityTracker(req, "mfa-disable", jwtSecret);
+  }
+
+  if (path.includes("/users/me/revoke-all-sessions")) {
+    return extractSelfSecurityTracker(req, "revoke-sessions", jwtSecret);
+  }
+
+  if (path.includes("/auth/staff/accept-invitation")) {
+    return extractSelfSecurityTracker(req, "accept-invitation", jwtSecret);
+  }
+
+  if (
+    path.includes("/customers/") &&
+    path.endsWith("/portal-access") &&
+    (method === "POST" || method === "PATCH")
+  ) {
+    return extractSelfSecurityTracker(req, "customer-portal-access", jwtSecret);
+  }
+
+  if (path.includes("/users/") && path.endsWith("/pos-pin") && method === "PUT") {
+    return extractSelfSecurityTracker(req, "admin-pos-pin", jwtSecret);
+  }
+
+  if (path.endsWith("/api/v1/users") && method === "POST") {
+    return extractSelfSecurityTracker(req, "create-staff-user", jwtSecret);
   }
 
   const body = req.body as Record<string, unknown> | undefined;
+
+  if (path.endsWith("/auth/refresh") || path.endsWith("/auth/portal/refresh")) {
+    const cookies = (req as Request & { cookies?: Record<string, unknown> }).cookies ?? {};
+    const cookieToken =
+      typeof cookies["__Host-staff_rt"] === "string"
+        ? cookies["__Host-staff_rt"].trim()
+        : typeof cookies["staff_rt"] === "string"
+          ? cookies["staff_rt"].trim()
+          : "";
+    const bodyToken =
+      body && typeof body === "object" && typeof body["refreshToken"] === "string"
+        ? body["refreshToken"].trim()
+        : "";
+    const rawRefresh = cookieToken || bodyToken;
+    if (rawRefresh.length > 0) {
+      return `refresh:${sha256ShortHash(rawRefresh)}`;
+    }
+    return undefined;
+  }
+
   if (!body || typeof body !== "object") {
     return undefined;
   }
@@ -119,11 +229,7 @@ export function extractIdentityTracker(req: Request): string | undefined {
     if (approverMembershipId.length > 0) {
       return `override:${approverMembershipId}`;
     }
-    const authHeader =
-      typeof req.headers.authorization === "string"
-        ? req.headers.authorization
-        : (req.ip ?? "anon");
-    return `override-actor:${sha256ShortHash(authHeader)}`;
+    return extractSelfSecurityTracker(req, "override", jwtSecret);
   }
 
   return undefined;
@@ -138,6 +244,16 @@ interface RateLimitBucket {
 const DEFAULT_THROTTLE_RULE: ThrottleRule = { ttl: 60_000, limit: 120 };
 const IDENTITY_THROTTLE_RULE: ThrottleRule = { ttl: 60_000, limit: 15 };
 export const MAX_TRACKED_BUCKETS = 10_000;
+
+function isHealthProbePath(req: Request, controllerName: string): boolean {
+  if (controllerName === "HealthController") {
+    return true;
+  }
+  const cleanPath = ((req.originalUrl ?? req.url ?? "").split("?")[0] ?? "")
+    .toLowerCase()
+    .replace(/\/+$/, "");
+  return cleanPath === "/api/v1/health" || cleanPath === "/api/v1/health/ready";
+}
 
 function evictBucketIfNeeded(
   buckets: Map<string, RateLimitBucket>,
@@ -201,6 +317,7 @@ export class IdentityThrottlerGuard implements CanActivate {
     @Inject(Reflector) private readonly reflector: Reflector,
     @Optional() @Inject(ConfigService) private readonly configService?: ConfigService,
     @Optional() @Inject(RedisRateLimitStore) private readonly redisStore?: RedisRateLimitStore,
+    @Optional() private readonly metricsRegistry?: MetricsRegistryService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -211,6 +328,11 @@ export class IdentityThrottlerGuard implements CanActivate {
     const http = context.switchToHttp();
     const req = http.getRequest<Request>();
     const res = http.getResponse<Response>();
+    const controllerName = context.getClass().name;
+
+    if (isHealthProbePath(req, controllerName)) {
+      return true;
+    }
 
     const overrides = this.reflector.getAllAndOverride<ThrottleOverrides>(THROTTLE_METADATA_KEY, [
       context.getHandler(),
@@ -219,7 +341,7 @@ export class IdentityThrottlerGuard implements CanActivate {
 
     const defaultRule = overrides?.default ?? DEFAULT_THROTTLE_RULE;
     const identityRule = overrides?.identity ?? IDENTITY_THROTTLE_RULE;
-    const scope = `${context.getClass().name}:${context.getHandler().name}`;
+    const scope = `${controllerName}:${context.getHandler().name}`;
     const now = Date.now();
 
     const ipTracker = req.ip ?? req.socket?.remoteAddress ?? "unknown";
@@ -231,7 +353,8 @@ export class IdentityThrottlerGuard implements CanActivate {
       res,
     );
 
-    const identityKey = extractIdentityTracker(req);
+    const jwtSecret = this.configService?.get<string>("JWT_ACCESS_SECRET")?.trim();
+    const identityKey = extractIdentityTracker(req, jwtSecret);
     if (identityKey) {
       await this.consumeHit(
         this.identityBuckets,
@@ -255,7 +378,7 @@ export class IdentityThrottlerGuard implements CanActivate {
     }
     if (!this.cachedRedisStore || this.cachedRedisUrl !== redisUrl) {
       this.cachedRedisUrl = redisUrl;
-      this.cachedRedisStore = new RedisRateLimitStore(redisUrl);
+      this.cachedRedisStore = new RedisRateLimitStore(redisUrl, undefined, this.metricsRegistry);
     }
     return this.cachedRedisStore;
   }
@@ -300,6 +423,7 @@ export class IdentityThrottlerGuard implements CanActivate {
     }
 
     if (count > rule.limit) {
+      this.metricsRegistry?.recordRateLimitRejection();
       if (typeof res?.setHeader === "function") {
         res.setHeader("Retry-After", String(resetSeconds));
       }

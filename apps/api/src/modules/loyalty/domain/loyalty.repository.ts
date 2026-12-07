@@ -173,7 +173,11 @@ export interface LoyaltyRepositoryPort {
     accountId: string,
   ): Promise<readonly LoyaltyPointLotRecord[]>;
 
-  findAccountIdsWithExpiredLots(tenantId: string, asOf: Date): Promise<readonly string[]>;
+  findAccountIdsWithExpiredLots(
+    tenantId: string,
+    asOf: Date,
+    options?: { readonly limit?: number; readonly afterAccountId?: string },
+  ): Promise<readonly string[]>;
 
   createPointLot(input: {
     readonly id: string;

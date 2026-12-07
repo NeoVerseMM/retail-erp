@@ -99,14 +99,22 @@ class PreferencesController extends Notifier<AppPreferencesState> {
       if (!ref.mounted || seq != _requestSeq) {
         return false;
       }
-      state = _lastConfirmed.copyWith(isUpdating: false, errorMessage: failure.message);
+      final activeL10n = AppL10n.forLocale(_lastConfirmed.locale);
+      state = _lastConfirmed.copyWith(
+        isUpdating: false,
+        errorMessage: failure.localizedMessage(
+          activeL10n,
+          fallback: activeL10n.preferencesSaveErrorFallback,
+        ),
+        errorRequestId: extractErrorRequestId(failure),
+      );
       return false;
     } catch (_) {
       if (!ref.mounted || seq != _requestSeq) {
         return false;
       }
       final fallback = AppL10n.forLocale(_lastConfirmed.locale).preferencesSaveErrorFallback;
-      state = _lastConfirmed.copyWith(isUpdating: false, errorMessage: fallback);
+      state = _lastConfirmed.copyWith(isUpdating: false, errorMessage: fallback, clearError: false);
       return false;
     }
   }

@@ -1,6 +1,6 @@
 # Database Design — Retail ERP SaaS
 
-**Status:** Phase 5 Synchronized Baseline (`ADR-0012` through `ADR-0015`, Business Migration `0003`)  
+**Status:** Synchronized Baseline (`ADR-0012` through `ADR-0015`, Platform Migration `0005`, Business Migration `0014`)  
 **Database Engine:** PostgreSQL 15+ / 16 (Prisma 7.10.1 with `@prisma/adapter-pg`, `platform.config.ts` + `business.config.ts`, `dotenv/config`)  
 **Related Docs:** [Multi-Tenant Design](../architecture/MULTI_TENANT_DESIGN.md) · [ERD](./ERD.md) · [ADR-0003](../adr/ADR-0003-shared-database-multi-tenancy-and-postgresql-rls.md) · [ADR-0004](../adr/ADR-0004-decimal-monetary-precision-and-immutable-ledgers.md) · [ADR-0009](../adr/ADR-0009-duwun-star-erp-ux-server-preferences-workspaces-and-i18n.md) · [ADR-0012](../adr/ADR-0012-separate-platform-and-shop-business-databases.md) · [ADR-0014](../adr/ADR-0014-standardized-money-quantity-and-wac-precision.md) · [ADR-0015](../adr/ADR-0015-product-attachments-supplier-products-and-normalized-grn-supplier-invoices.md)
 
@@ -53,7 +53,7 @@ Each environment runs **physically separated Platform and Business PostgreSQL da
 | `subscription_plans`  | `id`, `code` (UNIQUE), `name`, `monthly_price NUMERIC(18,2)`, `max_branches`, `max_users`, `is_active`, `created_at`, `updated_at`                                                                                                                                                                                                                                                                     | Configurable SaaS pricing tiers.                                                                                                                                                |
 | `subscriptions`       | `id`, `tenant_id`, `plan_id`, `status` (`TRIAL\|ACTIVE\|PAST_DUE\|SUSPENDED\|CANCELLED`), `starts_at`, `ends_at`, `created_at`, `updated_at`                                                                                                                                                                                                                                                           | Partial unique index ensuring at most one active/trial/past-due subscription per tenant.                                                                                        |
 | `platform_audit_logs` | `id`, `actor_user_id`, `target_tenant_id`, `action`, `metadata JSONB`, `request_id`, `created_at`                                                                                                                                                                                                                                                                                                      | Append-only audit trail (`INSERT`-only for `retail_erp_app`; `UPDATE`/`DELETE` revoked).                                                                                        |
-| `auth_refresh_tokens` | `id`, `user_id`, `tenant_id` (nullable for `PLATFORM` super-admin tokens), `actor_audience` (`STAFF\|PLATFORM`), `token_family_id`, `token_hash` (UNIQUE), `expires_at`, `revoked_at`, `replaced_by_id`, `created_at`                                                                                                                                                                                  | Staff/Platform rotating refresh tokens with reuse family revocation.                                                                                                            |
+| `auth_refresh_tokens` | `id`, `user_id`, `tenant_id` (nullable for `PLATFORM` super-admin tokens), `actor_audience` (`STAFF\|PLATFORM`), `token_family_id`, `token_hash` (UNIQUE), `expires_at`, `family_expires_at`, `revoked_at`, `replaced_by_id`, `created_at`                                                                                                                                                             | Staff/Platform rotating refresh tokens with reuse family revocation; indexed on `(user_id, token_family_id)`, `(token_family_id)`, and `(expires_at)`.                          |
 | `staff_invitations`   | `id`, `tenant_id`, `email` (lowercase CHECK), `is_owner`, `role_assignments_json`, `token_hash` (UNIQUE), `invited_by_id`, `expires_at`, `accepted_at`, `revoked_at`, `created_at`                                                                                                                                                                                                                     | Tenant-scoped staff invitation tokens (`SELECT, INSERT, UPDATE` granted to `retail_erp_app`).                                                                                   |
 
 ---
@@ -146,7 +146,22 @@ Exact policy separation across `business.*` (detailed in [MULTI_TENANT_DESIGN.md
 
 ---
 
-## 6. Prisma 7 Configuration Notes
+## 6. Composite & Partial Performance Indexes (`AUD-P1-06`)
+
+Migrations `20261206230000_0005_refresh_token_expiry_index` (`platform`) and `20261206230000_0014_performance_composite_indexes` (`business`) add strictly non-destructive, tenant-leading composite and partial covering indexes for high-traffic list, report, aging, and maintenance paths:
+
+- **Line-item product history & report joins**: `(tenant_id, product_id)` on `sale_items`, `invoice_items`, `purchase_items`, `goods_receipt_items`, `purchase_return_items`, and `sales_return_items`.
+- **Inventory, cycle-count `LATERAL` & dead-stock anti-joins**: `inventory(tenant_id, branch_id, updated_at DESC)`, `inventory_movements(tenant_id, created_at DESC)`, `inventory_movements(tenant_id, branch_id, created_at DESC)`, `inventory_movements(tenant_id, product_id, movement_type, created_at DESC)`, `stock_adjustments(tenant_id, branch_id, product_id, created_at DESC)`, and `stock_adjustments(tenant_id, created_at DESC)`.
+- **Date-ordered sales, billing, procurement & expenses**: `sales(tenant_id, branch_id, sold_at DESC)`, `sales(tenant_id, sold_at DESC)`, `invoices(tenant_id, issued_at DESC)`, `invoices(tenant_id, branch_id, issued_at DESC)`, `payments(tenant_id, status, paid_at DESC)`, `receipts(tenant_id, issued_at DESC)`, `sales_returns(tenant_id, created_at DESC)`, `purchases(tenant_id, purchased_at DESC)`, `purchase_payments(tenant_id, paid_at DESC)`, and `expenses(tenant_id, branch_id, status, incurred_at DESC)`.
+- **Partial covering & expiry sweep indexes (SQL-maintained)**:
+  - `invoices_tenant_branch_open_ar_due_idx` on `business.invoices (tenant_id, branch_id, due_at) INCLUDE (customer_id, outstanding_amount) WHERE outstanding_amount > 0 AND status IN ('FINALIZED', 'MIGRATED')`
+  - `purchases_tenant_branch_open_ap_due_idx` on `business.purchases (tenant_id, branch_id, due_at) INCLUDE (supplier_id, outstanding_amount) WHERE outstanding_amount > 0`
+  - `loyalty_point_lots_tenant_active_expiry_idx` on `business.loyalty_point_lots (tenant_id, expires_at) WHERE remaining_points > 0 AND expires_at IS NOT NULL`
+- **Refresh token expiry cleanup**: `business.customer_refresh_tokens(tenant_id, expires_at)` and `platform.auth_refresh_tokens(expires_at)`.
+
+---
+
+## 7. Prisma 7 Configuration Notes
 
 - `apps/api/prisma/platform/schema.prisma` (`prisma-platform`) and `apps/api/prisma/business/schema.prisma` (`prisma-business`) each use Prisma 7's native ESM generator (`provider = "prisma-client"`, `moduleFormat = "esm"`, `importFileExtension = "js"`).
 - `apps/api/prisma/platform.config.ts` and `apps/api/prisma/business.config.ts` import `"dotenv/config"` and supply `PLATFORM_DIRECT_DATABASE_URL` / `BUSINESS_DIRECT_DATABASE_URL` plus `_SHADOW_DATABASE_URL` (`retail_erp_migrator`).

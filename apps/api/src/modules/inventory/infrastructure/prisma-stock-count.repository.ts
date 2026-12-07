@@ -122,6 +122,14 @@ export class PrismaStockCountRepository implements StockCountRepositoryPort {
       ) AS cnt_hist ON true
       WHERE p.is_active = true
         AND p.archived_at IS NULL
+      ORDER BY
+        COALESCE(adj.cnt, 0) DESC,
+        COALESCE(mov.cnt, 0) DESC,
+        (GREATEST(COALESCE(inv.quantity_on_hand, 0), 0) * p.average_cost) DESC,
+        (cnt_hist.last_counted_at IS NULL) DESC,
+        cnt_hist.last_counted_at ASC NULLS FIRST,
+        p.sku ASC
+      LIMIT 500
     `;
 
     return rows.map((r) => {
@@ -527,6 +535,17 @@ export class PrismaStockCountRepository implements StockCountRepositoryPort {
     });
   }
 
+  async markLinesSkipped(stockCountLineIds: readonly string[]): Promise<void> {
+    if (stockCountLineIds.length === 0) {
+      return;
+    }
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.stockCountLine.updateMany({
+      where: { id: { in: [...stockCountLineIds] } },
+      data: { status: "SKIPPED" },
+    });
+  }
+
   async markLinesForRecount(input: {
     readonly stockCountId: string;
     readonly lineIds: readonly string[];
@@ -558,6 +577,17 @@ export class PrismaStockCountRepository implements StockCountRepositoryPort {
     const tx = this.unitOfWork.getActiveTransaction();
     await tx.stockCountLine.update({
       where: { id: stockCountLineId },
+      data: { status: "ADJUSTED" },
+    });
+  }
+
+  async markLinesAdjusted(stockCountLineIds: readonly string[]): Promise<void> {
+    if (stockCountLineIds.length === 0) {
+      return;
+    }
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.stockCountLine.updateMany({
+      where: { id: { in: [...stockCountLineIds] } },
       data: { status: "ADJUSTED" },
     });
   }

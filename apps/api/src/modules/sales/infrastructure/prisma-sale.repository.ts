@@ -154,9 +154,9 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
       },
     });
 
-    for (const item of input.items) {
-      await tx.saleItem.create({
-        data: {
+    if (input.items.length > 0) {
+      await tx.saleItem.createMany({
+        data: input.items.map((item) => ({
           id: item.id,
           tenantId: input.tenantId,
           saleId: input.id,
@@ -167,7 +167,7 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
           catalogUnitPrice: item.catalogUnitPrice,
           actualUnitPrice: item.actualUnitPrice,
           lineTotal: item.lineTotal,
-        },
+        })),
       });
     }
 
@@ -282,9 +282,9 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
       },
     });
 
-    for (const item of input.items) {
-      await tx.saleItem.create({
-        data: {
+    if (input.items.length > 0) {
+      await tx.saleItem.createMany({
+        data: input.items.map((item) => ({
           id: item.id,
           tenantId: input.tenantId,
           saleId: input.saleId,
@@ -295,7 +295,7 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
           catalogUnitPrice: item.catalogUnitPrice,
           actualUnitPrice: item.actualUnitPrice,
           lineTotal: item.lineTotal,
-        },
+        })),
       });
     }
 

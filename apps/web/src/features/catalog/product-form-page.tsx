@@ -1,12 +1,13 @@
 "use client";
 
+import { IDEMPOTENCY_KEY_HEADER } from "@retail-erp/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Paperclip, ScanBarcode, Trash2 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { BarcodeScannerModal } from "@/components/barcode-scanner-modal";
-import { EmptyState, PageHeader, TableSkeleton } from "@/components/erp-ui";
+import { EmptyState, PageHeader, TableSkeleton, UploadProgressBar } from "@/components/erp-ui";
 import { PermissionDeniedAlert } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -18,8 +19,10 @@ import { Select } from "@/components/ui/select";
 import { BARCODE_MAX_LENGTH, validateBarcodeInput } from "@/features/pos/barcode-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
+import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { isValidQuantityInput } from "@/lib/money";
 import { appendReturnTo, resolveSafeReturnTo } from "@/lib/navigation-context";
+import { triggerLockedMutation, useSubmitLock } from "@/lib/use-submit-lock";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 import {
@@ -31,6 +34,11 @@ import {
   type ProductDetailRow,
   type ProductFormDraft,
 } from "./product-helpers";
+
+const BarcodeScannerModal = dynamic(
+  () => import("@/components/barcode-scanner-modal").then((mod) => mod.BarcodeScannerModal),
+  { ssr: false },
+);
 
 export interface ProductFormPageProps {
   readonly mode: "create" | "edit";
@@ -161,6 +169,10 @@ export function ProductFormPage({ mode, productId }: ProductFormPageProps) {
     setCreateDraft((prev) => ({ ...prev, ...patch }));
   }
 
+  const [createIdempotency] = useState(() => new PayloadIdempotencyTracker());
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const submitLock = useSubmitLock();
+
   const createMutation = useMutation({
     mutationFn: async () => {
       const trimmedSku = activeDraft.sku.trim();
@@ -176,21 +188,25 @@ export function ProductFormPage({ mode, productId }: ProductFormPageProps) {
       if (!isValidQuantityInput(normalizedReorder)) {
         throw new Error(t("catalog.errors.invalidReorderLevel"));
       }
+      const body = {
+        sku: trimmedSku,
+        barcode: barcodeCheck.normalized,
+        name: trimmedName,
+        nameSecondary: activeDraft.nameSecondary.trim() || null,
+        categoryId: activeDraft.categoryId || null,
+        brandId: activeDraft.brandId || null,
+        baseUnitId: effectiveBaseUnitId,
+        defaultSellingPrice: activeDraft.defaultSellingPrice.trim(),
+        taxRate: activeDraft.isTaxExempt ? "0.00" : activeDraft.taxRate.trim() || "0.00",
+        isTaxExempt: activeDraft.isTaxExempt,
+        reorderLevel: normalizedReorder,
+        attachmentId: attachmentOverride?.id ?? null,
+      };
       const { data, error } = await apiClient.POST("/api/v1/products", {
-        body: {
-          sku: trimmedSku,
-          barcode: barcodeCheck.normalized,
-          name: trimmedName,
-          nameSecondary: activeDraft.nameSecondary.trim() || null,
-          categoryId: activeDraft.categoryId || null,
-          brandId: activeDraft.brandId || null,
-          baseUnitId: effectiveBaseUnitId,
-          defaultSellingPrice: activeDraft.defaultSellingPrice.trim(),
-          taxRate: activeDraft.isTaxExempt ? "0.00" : activeDraft.taxRate.trim() || "0.00",
-          isTaxExempt: activeDraft.isTaxExempt,
-          reorderLevel: normalizedReorder,
-          attachmentId: attachmentOverride?.id ?? null,
+        headers: {
+          [IDEMPOTENCY_KEY_HEADER]: createIdempotency.getKey("create-product", body),
         },
+        body,
       });
       if (error || !data) {
         throw new Error(extractApiErrorMessage(error, t("catalog.errors.createProduct")));
@@ -198,6 +214,7 @@ export function ProductFormPage({ mode, productId }: ProductFormPageProps) {
       return data;
     },
     onSuccess: (created) => {
+      createIdempotency.reset("create-product");
       const message = t("catalog.messages.createdProduct", {
         sku: created.sku,
         name: created.name,
@@ -279,8 +296,11 @@ export function ProductFormPage({ mode, productId }: ProductFormPageProps) {
   async function handleFileUpload(file: File): Promise<void> {
     setFeedbackError(null);
     setIsUploadingAttachment(true);
+    setUploadProgress(0);
     try {
-      const uploaded = await uploadAndVerifyProductAttachment(file, t);
+      const uploaded = await uploadAndVerifyProductAttachment(file, t, {
+        onProgress: setUploadProgress,
+      });
       setAttachmentOverride({ id: uploaded.id, filename: uploaded.filename });
       pushToast({
         title: t("catalog.messages.uploadedFile", { filename: uploaded.filename }),
@@ -298,11 +318,15 @@ export function ProductFormPage({ mode, productId }: ProductFormPageProps) {
     setFeedbackError(null);
     if (mode === "edit") {
       if (detail) {
-        updateMutation.mutate(detail);
+        triggerLockedMutation(submitLock, updateMutation.isPending, (release) => {
+          updateMutation.mutate(detail, { onSettled: release });
+        });
       }
       return;
     }
-    createMutation.mutate();
+    triggerLockedMutation(submitLock, createMutation.isPending, (release) => {
+      createMutation.mutate(undefined, { onSettled: release });
+    });
   }
 
   const baseBreadcrumbs = [
@@ -739,6 +763,13 @@ export function ProductFormPage({ mode, productId }: ProductFormPageProps) {
                     }
                   }}
                 />
+                {isUploadingAttachment ? (
+                  <UploadProgressBar
+                    percent={uploadProgress}
+                    label={t("actions.uploadingProgress", { percent: uploadProgress })}
+                    testId="product-form-upload-progress"
+                  />
+                ) : null}
                 {currentAttachmentFilename ? (
                   <p className="erp-type-helper-text text-[var(--text-secondary)]">
                     {t("catalog.createDrawer.uploadedPrefix")}{" "}
@@ -774,22 +805,24 @@ export function ProductFormPage({ mode, productId }: ProductFormPageProps) {
         </CardContent>
       </Card>
 
-      <BarcodeScannerModal
-        open={scannerOpen}
-        onClose={() => setScannerOpen(false)}
-        mode="assign"
-        onScan={(scannedCode) => {
-          patchDraft({ barcode: scannedCode });
-          pushToast({
-            title:
-              mode === "edit"
-                ? t("catalog.messages.scannedBarcodeForSave", { barcode: scannedCode })
-                : t("catalog.messages.scannedBarcodeForCreate", { barcode: scannedCode }),
-            variant: "info",
-          });
-          setScannerOpen(false);
-        }}
-      />
+      {scannerOpen ? (
+        <BarcodeScannerModal
+          open={scannerOpen}
+          onClose={() => setScannerOpen(false)}
+          mode="assign"
+          onScan={(scannedCode) => {
+            patchDraft({ barcode: scannedCode });
+            pushToast({
+              title:
+                mode === "edit"
+                  ? t("catalog.messages.scannedBarcodeForSave", { barcode: scannedCode })
+                  : t("catalog.messages.scannedBarcodeForCreate", { barcode: scannedCode }),
+              variant: "info",
+            });
+            setScannerOpen(false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -350,10 +350,24 @@ export async function navigateAdminRoute(page: Page, targetPath: string): Promis
 
   const targetHrefSelector = `a[href="${targetPath}"]`;
   const sidebar = page.getByTestId("erp-drawer-sidebar");
+  const viewportWidth = page.viewportSize()?.width ?? 1440;
+  if (viewportWidth >= 1024 && currentUrl.pathname.startsWith("/admin")) {
+    await sidebar.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
+  }
   const isSidebarVisible = await sidebar.isVisible().catch(() => false);
 
   if (isSidebarVisible) {
-    const link = sidebar.locator(targetHrefSelector).first();
+    let link = sidebar.locator(targetHrefSelector).first();
+    if (!(await link.isVisible().catch(() => false))) {
+      const settingsToggle = sidebar.getByTestId("sidebar-settings-toggle");
+      if (
+        (await settingsToggle.isVisible().catch(() => false)) &&
+        (await settingsToggle.getAttribute("aria-expanded")) !== "true"
+      ) {
+        await settingsToggle.click();
+        link = sidebar.locator(targetHrefSelector).first();
+      }
+    }
     if (await link.isVisible().catch(() => false)) {
       await link.click();
       await page.waitForURL((url) => url.pathname === targetPath, { timeout: 15_000 });

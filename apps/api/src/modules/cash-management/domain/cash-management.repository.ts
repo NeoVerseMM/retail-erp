@@ -370,6 +370,11 @@ export interface CashManagementRepositoryPort {
     membershipId: string,
     branchId: string,
   ): Promise<StaffBranchAuthzSnapshot>;
+  getBatchStaffBranchAuthz?(
+    tenantId: string,
+    membershipIds: readonly string[],
+    branchId: string,
+  ): Promise<ReadonlyMap<string, StaffBranchAuthzSnapshot>>;
   getStaffAuthority(tenantId: string, membershipId: string): Promise<StaffAuthoritySnapshot | null>;
   assertActiveBranchExists(tenantId: string, branchId: string): Promise<void>;
 

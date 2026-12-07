@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { ChevronDown, ChevronRight, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -8,6 +9,7 @@ import { AdminUtilityBar } from "@/components/erp-shell/admin-utility-bar";
 import { CommandPalette } from "@/components/erp-shell/command-palette";
 import {
   findModuleByPathname,
+  getSidebarNavigationModel,
   getVisibleDomainGroups,
 } from "@/components/erp-shell/erp-navigation";
 import { MobileNavDrawer } from "@/components/erp-shell/mobile-nav-drawer";
@@ -19,6 +21,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient } from "@/lib/api";
+import { queryKeys } from "@/lib/query-keys";
 import { useAuth } from "@/providers/auth-provider";
 import { isPosPinSession } from "@/providers/auth-session-helpers";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -35,10 +38,20 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const posPinActive = isPosPinSession(session);
   const currentModule = findModuleByPathname(pathname);
+  const isAdminRoute = currentModule.domain === "admin";
+  const [adminMenuOverride, setAdminMenuOverride] = useState<{
+    readonly routeIsAdmin: boolean;
+    readonly open: boolean;
+  } | null>(null);
+  const adminMenuOpen =
+    adminMenuOverride && adminMenuOverride.routeIsAdmin === isAdminRoute
+      ? adminMenuOverride.open
+      : isAdminRoute;
+  const activeTenantId = session?.tenant?.id ?? null;
 
   const shopProfileQuery = useQuery({
-    queryKey: ["shop-profile"],
-    enabled: Boolean(session?.tenant),
+    queryKey: queryKeys.shopProfile(activeTenantId),
+    enabled: Boolean(activeTenantId),
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/settings/shop-profile");
@@ -50,8 +63,12 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
   });
 
   const tenant = session?.tenant ?? null;
-  const tenantName = shopProfileQuery.data?.name || tenant?.name || "";
-  const shopLogoUrl = shopProfileQuery.data?.logoUrl ?? null;
+  const verifiedShopProfile =
+    activeTenantId && shopProfileQuery.data?.tenantId === activeTenantId
+      ? shopProfileQuery.data
+      : null;
+  const tenantName = verifiedShopProfile?.name || tenant?.name || "";
+  const shopLogoUrl = verifiedShopProfile?.logoUrl ?? null;
 
   useEffect(() => {
     if (!tenantName) {
@@ -116,7 +133,12 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
     return null;
   }
 
-  const domainGroups = getVisibleDomainGroups(hasPermission);
+  const domainGroups = getVisibleDomainGroups(hasPermission, {
+    sessionKind: session.sessionKind,
+  });
+  const sidebarNav = getSidebarNavigationModel(hasPermission, {
+    sessionKind: session.sessionKind,
+  });
   const layout = preferences.navigationLayout;
   const activeMembership = session.memberships.find(
     (membership) => membership.tenantId === tenant.id,
@@ -212,19 +234,15 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
 
             <nav
               aria-label={t("shell.primaryNavLabel")}
-              className="flex-1 space-y-2 overflow-y-auto px-1.5 py-2"
+              className="flex flex-1 flex-col overflow-y-auto px-1.5 py-2"
             >
-              {domainGroups.map((group) => (
-                <div key={group.domain} className="space-y-0.5">
-                  {!isCollapsed ? (
-                    <p className="erp-type-label px-2 pb-0.5 font-medium text-[var(--text-muted)]">
-                      {t(`domains.${group.domain}`)}
-                    </p>
-                  ) : null}
+              <div className="space-y-3">
+                {sidebarNav.pinnedTop.length > 0 ? (
                   <ul className="space-y-0.5">
-                    {group.modules.map((mod) => {
+                    {sidebarNav.pinnedTop.map((mod) => {
                       const Icon = mod.icon;
                       const active = mod.key === currentModule.key;
+                      const isPos = mod.key === "pos";
                       return (
                         <li key={mod.key}>
                           <Link
@@ -232,19 +250,23 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                             title={t(`nav.${mod.key}`)}
                             aria-label={isCollapsed ? t(`nav.${mod.key}`) : undefined}
                             aria-current={active ? "page" : undefined}
-                            className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                            className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
                               isCollapsed ? "justify-center" : ""
                             } ${
                               active
                                 ? "erp-nav-active font-semibold"
-                                : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                                : isPos
+                                  ? "font-semibold text-[var(--accent-interactive)] hover:bg-[var(--bg-surface-muted)]"
+                                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                             }`}
                           >
                             <Icon
-                              className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
+                              className={`size-3.5 shrink-0 ${
+                                active || isPos ? "text-[var(--accent-interactive)]" : ""
+                              }`}
                               aria-hidden="true"
                             />
-                            <span className={isCollapsed ? "sr-only" : "line-clamp-2"}>
+                            <span className={isCollapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>
                               {t(`nav.${mod.key}`)}
                             </span>
                           </Link>
@@ -252,25 +274,153 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                       );
                     })}
                   </ul>
+                ) : null}
+
+                {sidebarNav.clusters.map((cluster) => (
+                  <div key={cluster.key} className="space-y-0.5">
+                    {!isCollapsed ? (
+                      <p className="erp-type-label px-2 pb-0.5 font-medium text-[var(--text-muted)]">
+                        {t(`shell.clusters.${cluster.key}`)}
+                      </p>
+                    ) : null}
+                    <ul className="space-y-0.5">
+                      {cluster.modules.map((mod) => {
+                        const Icon = mod.icon;
+                        const active = mod.key === currentModule.key;
+                        return (
+                          <li key={mod.key}>
+                            <Link
+                              href={mod.href}
+                              title={t(`nav.${mod.key}`)}
+                              aria-label={isCollapsed ? t(`nav.${mod.key}`) : undefined}
+                              aria-current={active ? "page" : undefined}
+                              className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                                isCollapsed ? "justify-center" : ""
+                              } ${
+                                active
+                                  ? "erp-nav-active font-semibold"
+                                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                              }`}
+                            >
+                              <Icon
+                                className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
+                                aria-hidden="true"
+                              />
+                              <span className={isCollapsed ? "sr-only" : "truncate"}>
+                                {t(`nav.${mod.key}`)}
+                              </span>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+
+              {sidebarNav.adminModules.length > 0 ? (
+                <div className="mt-3 border-t border-[var(--border-subtle)] pt-2">
+                  {isCollapsed ? (
+                    <ul className="space-y-0.5">
+                      {sidebarNav.adminModules.map((mod) => {
+                        const Icon = mod.icon;
+                        const active = mod.key === currentModule.key;
+                        return (
+                          <li key={mod.key}>
+                            <Link
+                              href={mod.href}
+                              title={t(`nav.${mod.key}`)}
+                              aria-label={t(`nav.${mod.key}`)}
+                              aria-current={active ? "page" : undefined}
+                              className={`erp-type-navigation-label relative flex items-center justify-center rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                                active
+                                  ? "erp-nav-active font-semibold"
+                                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                              }`}
+                            >
+                              <Icon
+                                className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
+                                aria-hidden="true"
+                              />
+                              <span className="sr-only">{t(`nav.${mod.key}`)}</span>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <div className="space-y-0.5">
+                      <button
+                        type="button"
+                        data-testid="sidebar-settings-toggle"
+                        aria-expanded={adminMenuOpen}
+                        onClick={() =>
+                          setAdminMenuOverride({
+                            routeIsAdmin: isAdminRoute,
+                            open: !adminMenuOpen,
+                          })
+                        }
+                        className={`erp-type-navigation-label flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control-web)] px-2 py-1.5 font-medium transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                          isAdminRoute && !adminMenuOpen
+                            ? "erp-nav-active font-semibold"
+                            : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <Settings className="size-3.5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{t("shell.settingsAndStaff")}</span>
+                        </span>
+                        {adminMenuOpen ? (
+                          <ChevronDown className="size-3.5 shrink-0 opacity-75" aria-hidden="true" />
+                        ) : (
+                          <ChevronRight className="size-3.5 shrink-0 opacity-75" aria-hidden="true" />
+                        )}
+                      </button>
+
+                      {adminMenuOpen ? (
+                        <ul className="space-y-0.5 pt-0.5 pl-1">
+                          {sidebarNav.adminModules.map((mod) => {
+                            const Icon = mod.icon;
+                            const active = mod.key === currentModule.key;
+                            return (
+                              <li key={mod.key}>
+                                <Link
+                                  href={mod.href}
+                                  title={t(`nav.${mod.key}`)}
+                                  aria-current={active ? "page" : undefined}
+                                  className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                                    active
+                                      ? "erp-nav-active font-semibold"
+                                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                                  }`}
+                                >
+                                  <Icon
+                                    className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
+                                    aria-hidden="true"
+                                  />
+                                  <span className="truncate">{t(`nav.${mod.key}`)}</span>
+                                </Link>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      ) : null}
+                    </div>
+                  )}
                 </div>
-              ))}
+              ) : null}
             </nav>
 
-            {!isCollapsed && activeMembership ? (
+            {!isCollapsed && activeMembership && posPinActive ? (
               <div className="border-t border-[var(--border-subtle)] p-1.5">
-                <Link
-                  href="/admin/profile"
-                  data-testid="sidebar-user-profile-link"
-                  title={t("nav.profile")}
-                  className="block rounded-[var(--radius-sm)] px-2 py-1 text-[var(--text-muted)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
-                >
+                <div className="rounded-[var(--radius-sm)] px-2 py-1 text-[var(--text-muted)]">
                   <p className="erp-type-navigation-label truncate font-semibold text-[var(--text-primary)]">
                     {session.user.fullName}
                   </p>
                   <p className="erp-type-caption truncate text-[var(--text-muted)]">
                     {roleLabel} · {session.user.email}
                   </p>
-                </Link>
+                </div>
               </div>
             ) : null}
           </aside>

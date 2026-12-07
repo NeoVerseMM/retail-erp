@@ -53,5 +53,24 @@ describe("configureApp JSON body limit", () => {
       .send({ payload: oversizedPayload });
 
     expect(tooLargeRes.status).toBe(413);
+    expect(tooLargeRes.body).toMatchObject({
+      statusCode: 413,
+      code: "PAYLOAD_TOO_LARGE",
+      path: "/api/v1/test-body-limit",
+    });
+    expect(typeof tooLargeRes.body.requestId).toBe("string");
+
+    const invalidJsonRes = await request(httpServer as Parameters<typeof request>[0])
+      .post("/api/v1/test-body-limit")
+      .set("Content-Type", "application/json")
+      .send("{ invalid-json ");
+
+    expect(invalidJsonRes.status).toBe(400);
+    expect(invalidJsonRes.body).toMatchObject({
+      statusCode: 400,
+      code: "INVALID_JSON_PAYLOAD",
+      path: "/api/v1/test-body-limit",
+    });
+    expect(typeof invalidJsonRes.body.requestId).toBe("string");
   });
 });
