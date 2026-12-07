@@ -356,6 +356,7 @@ export function PurchasesReportTab({
   locale,
   quantityScale,
   localizeStatus,
+  resolvePaymentMethodLabel,
   t,
   loadingLabel,
 }: {
@@ -367,9 +368,11 @@ export function PurchasesReportTab({
   readonly locale: AppLocale;
   readonly quantityScale: number;
   readonly localizeStatus: (status: string) => string;
+  readonly resolvePaymentMethodLabel?: (method: string) => string;
   readonly t: TranslateFn;
   readonly loadingLabel: string;
 }) {
+  const formatMethod = resolvePaymentMethodLabel ?? localizeStatus;
   if (error) {
     return (
       <QueryErrorState
@@ -642,7 +645,7 @@ export function PurchasesReportTab({
                     data.paymentsByMethod.map((pm) => (
                       <tr key={pm.paymentMethod}>
                         <td className="font-medium text-[var(--text-primary)]">
-                          {localizeStatus(pm.paymentMethod)}
+                          {formatMethod(pm.paymentMethod)}
                         </td>
                         <td className="text-end whitespace-nowrap tabular-nums">{pm.count}</td>
                         <td className="text-end font-sans font-medium whitespace-nowrap tabular-nums">
@@ -669,6 +672,7 @@ export function CashFlowTab({
   onRetry,
   locale,
   localizeStatus,
+  resolvePaymentMethodLabel,
   t,
   loadingLabel,
 }: {
@@ -679,9 +683,11 @@ export function CashFlowTab({
   readonly onRetry?: () => unknown;
   readonly locale: AppLocale;
   readonly localizeStatus: (status: string) => string;
+  readonly resolvePaymentMethodLabel?: (method: string) => string;
   readonly t: TranslateFn;
   readonly loadingLabel: string;
 }) {
+  const formatMethod = resolvePaymentMethodLabel ?? localizeStatus;
   if (error) {
     return (
       <QueryErrorState
@@ -792,7 +798,7 @@ export function CashFlowTab({
                     data.inflowsByMethod.map((item) => (
                       <tr key={item.paymentMethod}>
                         <td className="font-medium text-[var(--text-primary)]">
-                          {localizeStatus(item.paymentMethod)}
+                          {formatMethod(item.paymentMethod)}
                         </td>
                         <td className="text-end whitespace-nowrap tabular-nums">{item.count}</td>
                         <td className="text-end font-sans font-medium whitespace-nowrap tabular-nums">
@@ -836,7 +842,7 @@ export function CashFlowTab({
                           {resolveOutflowCategoryLabel(item.category, t)}
                         </td>
                         <td className="text-[var(--text-secondary)]">
-                          {localizeStatus(item.paymentMethod)}
+                          {formatMethod(item.paymentMethod)}
                         </td>
                         <td className="text-end whitespace-nowrap tabular-nums">{item.count}</td>
                         <td className="text-end font-sans font-medium whitespace-nowrap tabular-nums">

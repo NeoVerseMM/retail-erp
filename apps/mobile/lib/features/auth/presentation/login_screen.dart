@@ -75,134 +75,127 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
-                  children: [
+                  children: <Widget>[
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: colors.accentSoft,
-                            border: Border.all(color: colors.accentSoftBorder),
-                            borderRadius: BorderRadius.circular(AppRadius.lg),
-                          ),
-                          child: Icon(Icons.storefront_outlined, color: colors.accent, size: 24),
-                        ),
-                        const SizedBox(width: AppSpacing.md),
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: <Widget>[
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Semantics(
-                                header: true,
-                                child: Text(
-                                  l10n.appTitle,
+                          child: Wrap(
+                            spacing: AppSpacing.sm,
+                            runSpacing: AppSpacing.xs,
+                            children: <Widget>[
+                              ChoiceChip(
+                                tooltip: l10n.languageEnglish,
+                                label: Text(
+                                  'EN',
                                   style: AppTypography.withMyanmarSafety(
-                                    AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
+                                    AppTypography.label(
+                                      activeLocale == AppLocaleCode.en
+                                          ? colors.accent
+                                          : colors.textPrimary,
+                                      myanmar: true,
+                                    ),
                                   ),
                                 ),
+                                selected: activeLocale == AppLocaleCode.en,
+                                showCheckmark: false,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.md,
+                                  vertical: 6,
+                                ),
+                                materialTapTargetSize: MaterialTapTargetSize.padded,
+                                onSelected: isBusy
+                                    ? null
+                                    : (_) => ref
+                                          .read(preferencesControllerProvider.notifier)
+                                          .updatePreferences(locale: AppLocaleCode.en),
                               ),
-                              const SizedBox(height: 1),
-                              Text(
-                                l10n.customerPortalSignIn,
-                                style: AppTypography.withMyanmarSafety(
-                                  AppTypography.subsectionTitle(
-                                    colors.textSecondary,
-                                    myanmar: isMyanmar,
+                              ChoiceChip(
+                                tooltip: isMyanmar ? null : 'Myanmar (မြန်မာ)',
+                                label: Text(
+                                  'မြန်မာ',
+                                  style: AppTypography.withMyanmarSafety(
+                                    AppTypography.label(
+                                      activeLocale == AppLocaleCode.my
+                                          ? colors.accent
+                                          : colors.textPrimary,
+                                      myanmar: true,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: 1),
-                              Text(
-                                l10n.loginBrandSubtitle,
-                                style: AppTypography.withMyanmarSafety(
-                                  AppTypography.helperText(colors.textMuted, myanmar: isMyanmar),
+                                selected: activeLocale == AppLocaleCode.my,
+                                showCheckmark: false,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.md,
+                                  vertical: 6,
                                 ),
+                                materialTapTargetSize: MaterialTapTargetSize.padded,
+                                onSelected: isBusy
+                                    ? null
+                                    : (_) => ref
+                                          .read(preferencesControllerProvider.notifier)
+                                          .updatePreferences(locale: AppLocaleCode.my),
                               ),
                             ],
                           ),
                         ),
+                        const SizedBox(width: AppSpacing.sm),
                         PreferencesAppBarButton(isReleaseMode: widget.isReleaseMode),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: AppSpacing.xs,
-                      children: [
-                        ChoiceChip(
-                          tooltip: l10n.languageEnglish,
-                          avatar: Icon(
-                            activeLocale == AppLocaleCode.en
-                                ? Icons.check_circle
-                                : Icons.translate_outlined,
-                            size: 16,
-                            color: activeLocale == AppLocaleCode.en
-                                ? colors.accent
-                                : colors.textSecondary,
-                          ),
-                          label: Text(
-                            'EN',
-                            style: AppTypography.withMyanmarSafety(
-                              AppTypography.label(
-                                activeLocale == AppLocaleCode.en
-                                    ? colors.accent
-                                    : colors.textPrimary,
-                                myanmar: true,
-                              ),
+                    const SizedBox(height: AppSpacing.lg),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        ExcludeSemantics(
+                          child: Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              color: colors.accentSoft,
+                              border: Border.all(color: colors.accentSoftBorder, width: 1),
+                              borderRadius: BorderRadius.circular(AppRadius.lg),
                             ),
+                            child: Icon(Icons.storefront_rounded, color: colors.accent, size: 26),
                           ),
-                          selected: activeLocale == AppLocaleCode.en,
-                          showCheckmark: false,
-                          materialTapTargetSize: MaterialTapTargetSize.padded,
-                          onSelected: isBusy
-                              ? null
-                              : (_) => ref
-                                    .read(preferencesControllerProvider.notifier)
-                                    .updatePreferences(locale: AppLocaleCode.en),
                         ),
-                        ChoiceChip(
-                          tooltip: l10n.languageMyanmar,
-                          avatar: Icon(
-                            activeLocale == AppLocaleCode.my
-                                ? Icons.check_circle
-                                : Icons.translate_outlined,
-                            size: 16,
-                            color: activeLocale == AppLocaleCode.my
-                                ? colors.accent
-                                : colors.textSecondary,
-                          ),
-                          label: Text(
-                            'မြန်မာ',
+                        const SizedBox(height: AppSpacing.md),
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            l10n.appTitle,
+                            textAlign: TextAlign.center,
                             style: AppTypography.withMyanmarSafety(
-                              AppTypography.label(
-                                activeLocale == AppLocaleCode.my
-                                    ? colors.accent
-                                    : colors.textPrimary,
-                                myanmar: true,
-                              ),
+                              AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
                             ),
                           ),
-                          selected: activeLocale == AppLocaleCode.my,
-                          showCheckmark: false,
-                          materialTapTargetSize: MaterialTapTargetSize.padded,
-                          onSelected: isBusy
-                              ? null
-                              : (_) => ref
-                                    .read(preferencesControllerProvider.notifier)
-                                    .updatePreferences(locale: AppLocaleCode.my),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          l10n.customerPortalSignIn,
+                          textAlign: TextAlign.center,
+                          style: AppTypography.withMyanmarSafety(
+                            AppTypography.subsectionTitle(colors.textSecondary, myanmar: isMyanmar),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          l10n.loginBrandSubtitle,
+                          textAlign: TextAlign.center,
+                          style: AppTypography.withMyanmarSafety(
+                            AppTypography.caption(colors.textMuted, myanmar: isMyanmar),
+                          ),
                         ),
                       ],
                     ),
-                    if (resolvedActionError != null && resolvedActionError.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.sm),
+                    const SizedBox(height: AppSpacing.lg),
+                    if (resolvedActionError != null && resolvedActionError.isNotEmpty) ...<Widget>[
                       AppErrorBanner(
                         message: resolvedActionError,
                         requestId: extractErrorRequestId(actionFailure),
                         onDismiss: () => ref.read(authControllerProvider.notifier).clearError(),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: AppSpacing.sm),
                       AppButton(
                         label: widget.isReleaseMode
                             ? l10n.viewSupportInfoLabel
@@ -214,14 +207,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         onPressed: () =>
                             showDiagnosticsSheet(context, isReleaseMode: widget.isReleaseMode),
                       ),
+                      const SizedBox(height: AppSpacing.md),
                     ],
-                    const SizedBox(height: AppSpacing.sm),
                     AppCard(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(AppSpacing.lg),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         mainAxisSize: MainAxisSize.min,
-                        children: [
+                        children: <Widget>[
                           AppTextField(
                             label: l10n.phoneNumberLabel,
                             hintText: l10n.phoneNumberHint,
@@ -230,7 +223,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             keyboardType: TextInputType.phone,
                             textInputAction: TextInputAction.next,
                             prefixIcon: const Icon(Icons.phone_outlined, size: 18),
-                            autofillHints: const [AutofillHints.telephoneNumber],
+                            autofillHints: const <String>[AutofillHints.telephoneNumber],
                             validator: (value) {
                               final trimmed = value?.trim() ?? '';
                               if (trimmed.length < 6) {
@@ -239,7 +232,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               return null;
                             },
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: AppSpacing.md),
                           AppTextField(
                             label: l10n.passcodeLabel,
                             hintText: l10n.passcodeHint,
@@ -248,7 +241,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             obscureText: _obscureSecret,
                             keyboardType: TextInputType.number,
                             textInputAction: TextInputAction.done,
-                            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                            inputFormatters: <TextInputFormatter>[
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
                             prefixIcon: const Icon(Icons.pin_outlined, size: 18),
                             suffixIcon: IconButton(
                               tooltip: _obscureSecret
@@ -279,10 +274,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               return null;
                             },
                           ),
-                          const SizedBox(height: AppSpacing.md),
+                          const SizedBox(height: AppSpacing.lg),
                           AppButton(
                             label: l10n.signInCustomerPortal,
-                            icon: Icons.login,
                             isLoading: isBusy,
                             fullWidth: true,
                             onPressed: _submit,

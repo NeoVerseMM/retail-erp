@@ -27,6 +27,7 @@ import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDateTime } from "@/lib/date-format";
 import { formatMoneyDisplay } from "@/lib/money";
 import { resolveSafeReturnTo } from "@/lib/navigation-context";
+import { useTenantPaymentMethods } from "@/lib/use-tenant-payment-methods";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
@@ -49,6 +50,7 @@ function CashSessionDetailContent() {
   const queryClient = useQueryClient();
   const { session: authSession, hasPermission } = useAuth();
   const { t, locale, localizeStatus } = useI18n();
+  const { getMethodLabel } = useTenantPaymentMethods();
   const { pushToast } = useToast();
 
   const rawId = params?.id;
@@ -525,7 +527,7 @@ function CashSessionDetailContent() {
                         className="erp-surface-subtle rounded-[var(--radius-md)] px-3 py-2"
                       >
                         <p className="erp-type-label text-[var(--text-secondary)]">
-                          {localizeStatus(pm.paymentMethod)} ({pm.count})
+                          {getMethodLabel(pm.paymentMethod)} ({pm.count})
                         </p>
                         <p className="erp-type-financial-amount">
                           {formatMoneyDisplay(pm.totalAmount, currencyScale, currency)}

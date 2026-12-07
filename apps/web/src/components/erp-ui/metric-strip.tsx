@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type MetricStripTone = "neutral" | "accent" | "success" | "warning" | "danger";
+export type MetricStripTone =
+  "neutral" | "accent" | "success" | "warning" | "danger" | "loyalty" | "teal";
 
 export interface MetricStripItem {
   readonly id?: string;
@@ -32,22 +33,33 @@ const TONE_VALUE_CLASSES: Record<MetricStripTone, string> = {
   success: "text-[var(--status-success-fg)]",
   warning: "text-[var(--status-warning-fg)]",
   danger: "text-[var(--status-danger-fg)]",
+  loyalty: "text-[var(--text-primary)]",
+  teal: "text-[var(--text-primary)]",
 };
 
 const TONE_ICON_CLASSES: Record<MetricStripTone, string> = {
   neutral: "text-[var(--text-muted)]",
-  accent: "text-[var(--accent-interactive)]",
-  success: "text-[var(--status-success-fg)]",
-  warning: "text-[var(--status-warning-fg)]",
-  danger: "text-[var(--status-danger-fg)]",
+  accent:
+    "inline-flex size-6 items-center justify-center rounded-[7px] bg-[color-mix(in_oklab,var(--icon-signal-info)_14%,transparent)] text-[var(--icon-signal-info)]",
+  success:
+    "inline-flex size-6 items-center justify-center rounded-[7px] bg-[color-mix(in_oklab,var(--icon-signal-success)_14%,transparent)] text-[var(--icon-signal-success)]",
+  warning:
+    "inline-flex size-6 items-center justify-center rounded-[7px] bg-[color-mix(in_oklab,var(--icon-signal-warning)_15%,transparent)] text-[var(--icon-signal-warning)]",
+  danger:
+    "inline-flex size-6 items-center justify-center rounded-[7px] bg-[color-mix(in_oklab,var(--icon-signal-danger)_13%,transparent)] text-[var(--icon-signal-danger)]",
+  loyalty:
+    "inline-flex size-6 items-center justify-center rounded-[7px] bg-[color-mix(in_oklab,var(--icon-signal-purple)_14%,transparent)] text-[var(--icon-signal-purple)]",
+  teal: "inline-flex size-6 items-center justify-center rounded-[7px] bg-[color-mix(in_oklab,var(--icon-signal-teal)_14%,transparent)] text-[var(--icon-signal-teal)]",
 };
 
 const TONE_DOT_CLASSES: Record<MetricStripTone, string> = {
   neutral: "",
-  accent: "bg-[var(--accent-interactive)]",
-  success: "bg-[var(--status-success-fg)]",
-  warning: "bg-[var(--status-warning-fg)]",
-  danger: "bg-[var(--status-danger-fg)]",
+  accent: "bg-[var(--icon-signal-info)]",
+  success: "bg-[var(--icon-signal-success)]",
+  warning: "bg-[var(--icon-signal-warning)]",
+  danger: "bg-[var(--icon-signal-danger)]",
+  loyalty: "bg-[var(--icon-signal-purple)]",
+  teal: "bg-[var(--icon-signal-teal)]",
 };
 
 function MetricCellBody({
@@ -73,7 +85,7 @@ function MetricCellBody({
               )}
             />
           ) : null}
-          <p className="erp-type-label line-clamp-2 break-words text-[var(--text-muted)]">
+          <p className="erp-type-label line-clamp-2 break-words font-medium text-[var(--text-secondary)]">
             {item.label}
           </p>
         </div>
@@ -102,7 +114,7 @@ function MetricCellBody({
       {item.detail ? (
         <div
           className={cn(
-            "erp-type-caption min-w-0 text-[var(--text-secondary)]",
+            "erp-type-caption min-w-0 text-[var(--text-muted)]",
             typeof item.detail === "string" ? "line-clamp-2 break-words" : undefined,
           )}
         >

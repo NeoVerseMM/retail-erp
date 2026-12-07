@@ -55,6 +55,7 @@ import { filterActiveBranches } from "@/lib/branch-helpers";
 import { formatDisplayDateTime } from "@/lib/date-format";
 import { formatMoneyDisplay } from "@/lib/money";
 import { appendReturnTo, buildReturnTo } from "@/lib/navigation-context";
+import { useTenantPaymentMethods } from "@/lib/use-tenant-payment-methods";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
@@ -79,6 +80,7 @@ function CashManagementPageContent() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
   const { t, locale, localizeStatus } = useI18n();
+  const { getMethodLabel } = useTenantPaymentMethods();
   const { pushToast } = useToast();
 
   const canOperate = hasPermission("cash.session.operate");
@@ -678,7 +680,7 @@ function CashManagementPageContent() {
                         className="erp-surface-subtle flex items-center justify-between rounded-[var(--radius-md)] px-3 py-2"
                       >
                         <div>
-                          <p className="erp-type-body-strong">{localizeStatus(pm.paymentMethod)}</p>
+                          <p className="erp-type-body-strong">{getMethodLabel(pm.paymentMethod)}</p>
                           <p className="erp-type-caption">
                             {t("common.receiptsCount", { count: pm.count })}
                           </p>

@@ -20,6 +20,7 @@ import { formatDisplayDate } from "@/lib/date-format";
 import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
 import { appendReturnTo, resolveSafeReturnTo } from "@/lib/navigation-context";
+import { useTenantPaymentMethods } from "@/lib/use-tenant-payment-methods";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 import { previewOldestFirstAllocations } from "./credit-helpers";
@@ -40,6 +41,15 @@ export function SupplierPaymentFormPage() {
   const canReadBranches = hasPermission("branches.read");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? DEFAULT_MONEY_DISPLAY_SCALE;
+  const { filterMethods: filterPaymentMethods, getMethodLabel } = useTenantPaymentMethods();
+  const availablePayMethods = filterPaymentMethods([
+    "CASH",
+    "BANK_TRANSFER",
+    "KPAY",
+    "MMQR",
+    "CARD",
+    "OTHER",
+  ] as const);
 
   const paymentsListHref = buildPurchasesListHref({ tab: "payments" });
   const backHref = resolveSafeReturnTo(searchParams.get("returnTo"), paymentsListHref);
@@ -247,7 +257,7 @@ export function SupplierPaymentFormPage() {
       const body = {
         branchId: effectiveBranchId,
         supplierId: effectiveSupplierId,
-        paymentMethod,
+        paymentMethod: availablePayMethods.includes(paymentMethod) ? paymentMethod : "CASH",
         totalAmount: totalAmount.trim(),
         ...(paidAt ? { paidAt: new Date(`${paidAt}T12:00:00.000Z`).toISOString() } : {}),
         referenceNo: referenceNo.trim() || null,
@@ -420,17 +430,16 @@ export function SupplierPaymentFormPage() {
                 <Label htmlFor="spay-method">{t("table.paymentMethod")}</Label>
                 <Select
                   id="spay-method"
-                  value={paymentMethod}
+                  value={availablePayMethods.includes(paymentMethod) ? paymentMethod : "CASH"}
                   onChange={(event) =>
                     setPaymentMethod(event.target.value as SupplierPaymentMethod)
                   }
                 >
-                  <option value="CASH">{localizeStatus("CASH")}</option>
-                  <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
-                  <option value="KPAY">{localizeStatus("KPAY")}</option>
-                  <option value="MMQR">{localizeStatus("MMQR")}</option>
-                  <option value="CARD">{localizeStatus("CARD")}</option>
-                  <option value="OTHER">{localizeStatus("OTHER")}</option>
+                  {availablePayMethods.map((method) => (
+                    <option key={method} value={method}>
+                      {getMethodLabel(method)}
+                    </option>
+                  ))}
                 </Select>
               </div>
 

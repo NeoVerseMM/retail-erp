@@ -1,6 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../features/auth/domain/auth_models.dart';
 import '../../features/auth/presentation/auth_controller.dart';
@@ -153,16 +153,39 @@ class SplashScreen extends ConsumerWidget {
     final authState = ref.watch(authControllerProvider);
     final isBusy = ref.watch(authBusyProvider);
     final l10n = context.l10n;
+    final colors = context.appColors;
 
     if (authState.isLoading || isBusy || !authState.hasError) {
       return Scaffold(
         body: SafeArea(
-          child: Center(child: AppLoadingState(message: l10n.restoringSession)),
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: colors.accentSoft,
+                        border: Border.all(color: colors.accentSoftBorder, width: 1),
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
+                      ),
+                      child: Icon(Icons.storefront_rounded, color: colors.accent, size: 24),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  AppLoadingState(message: l10n.restoringSession),
+                ],
+              ),
+            ),
+          ),
         ),
       );
     }
 
-    final colors = context.appColors;
     final isMyanmar = context.isMyanmarLocale;
     final activeLocale = ref.watch(preferencesControllerProvider.select((s) => s.locale));
     final horizontalPadding = AppBreakpoints.isTabletOrWider(MediaQuery.sizeOf(context).width)
@@ -182,129 +205,130 @@ class SplashScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: colors.accentSoft,
-                          border: Border.all(color: colors.accentSoftBorder),
-                          borderRadius: BorderRadius.circular(AppRadius.lg),
-                        ),
-                        child: Icon(Icons.storefront_outlined, color: colors.accent, size: 24),
-                      ),
-                      const SizedBox(width: AppSpacing.md),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Wrap(
+                          spacing: AppSpacing.sm,
+                          runSpacing: AppSpacing.xs,
                           children: <Widget>[
-                            Semantics(
-                              header: true,
-                              child: Text(
-                                l10n.appTitle,
+                            ChoiceChip(
+                              tooltip: l10n.languageEnglish,
+                              label: Text(
+                                'EN',
                                 style: AppTypography.withMyanmarSafety(
-                                  AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
+                                  AppTypography.label(
+                                    activeLocale == AppLocaleCode.en
+                                        ? colors.accent
+                                        : colors.textPrimary,
+                                    myanmar: true,
+                                  ),
                                 ),
                               ),
+                              selected: activeLocale == AppLocaleCode.en,
+                              showCheckmark: false,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md,
+                                vertical: 6,
+                              ),
+                              materialTapTargetSize: MaterialTapTargetSize.padded,
+                              onSelected: (_) => ref
+                                  .read(preferencesControllerProvider.notifier)
+                                  .updatePreferences(locale: AppLocaleCode.en),
                             ),
-                            const SizedBox(height: AppSpacing.xs),
-                            Text(
-                              l10n.sessionRestoreFailedTitle,
-                              style: AppTypography.withMyanmarSafety(
-                                AppTypography.subsectionTitle(
-                                  colors.textSecondary,
-                                  myanmar: isMyanmar,
+                            ChoiceChip(
+                              tooltip: isMyanmar ? null : 'Myanmar (မြန်မာ)',
+                              label: Text(
+                                'မြန်မာ',
+                                style: AppTypography.withMyanmarSafety(
+                                  AppTypography.label(
+                                    activeLocale == AppLocaleCode.my
+                                        ? colors.accent
+                                        : colors.textPrimary,
+                                    myanmar: true,
+                                  ),
                                 ),
                               ),
+                              selected: activeLocale == AppLocaleCode.my,
+                              showCheckmark: false,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md,
+                                vertical: 6,
+                              ),
+                              materialTapTargetSize: MaterialTapTargetSize.padded,
+                              onSelected: (_) => ref
+                                  .read(preferencesControllerProvider.notifier)
+                                  .updatePreferences(locale: AppLocaleCode.my),
                             ),
                           ],
                         ),
                       ),
+                      const SizedBox(width: AppSpacing.sm),
                       const PreferencesAppBarButton(),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.xs,
-                    children: <Widget>[
-                      ChoiceChip(
-                        tooltip: l10n.languageEnglish,
-                        avatar: Icon(
-                          activeLocale == AppLocaleCode.en
-                              ? Icons.check_circle
-                              : Icons.translate_outlined,
-                          size: 16,
-                          color: activeLocale == AppLocaleCode.en
-                              ? colors.accent
-                              : colors.textSecondary,
-                        ),
-                        label: Text(
-                          'EN',
-                          style: AppTypography.withMyanmarSafety(
-                            AppTypography.label(
-                              activeLocale == AppLocaleCode.en ? colors.accent : colors.textPrimary,
-                              myanmar: true,
+                  const SizedBox(height: AppSpacing.lg),
+                  AppCard(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Center(
+                          child: ExcludeSemantics(
+                            child: Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: colors.accentSoft,
+                                border: Border.all(color: colors.accentSoftBorder, width: 1),
+                                borderRadius: BorderRadius.circular(AppRadius.lg),
+                              ),
+                              child: Icon(Icons.storefront_rounded, color: colors.accent, size: 24),
                             ),
                           ),
                         ),
-                        selected: activeLocale == AppLocaleCode.en,
-                        showCheckmark: false,
-                        materialTapTargetSize: MaterialTapTargetSize.padded,
-                        onSelected: (_) => ref
-                            .read(preferencesControllerProvider.notifier)
-                            .updatePreferences(locale: AppLocaleCode.en),
-                      ),
-                      ChoiceChip(
-                        tooltip: l10n.languageMyanmar,
-                        avatar: Icon(
-                          activeLocale == AppLocaleCode.my
-                              ? Icons.check_circle
-                              : Icons.translate_outlined,
-                          size: 16,
-                          color: activeLocale == AppLocaleCode.my
-                              ? colors.accent
-                              : colors.textSecondary,
-                        ),
-                        label: Text(
-                          'မြန်မာ',
-                          style: AppTypography.withMyanmarSafety(
-                            AppTypography.label(
-                              activeLocale == AppLocaleCode.my ? colors.accent : colors.textPrimary,
-                              myanmar: true,
+                        const SizedBox(height: AppSpacing.md),
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            l10n.appTitle,
+                            textAlign: TextAlign.center,
+                            style: AppTypography.withMyanmarSafety(
+                              AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
                             ),
                           ),
                         ),
-                        selected: activeLocale == AppLocaleCode.my,
-                        showCheckmark: false,
-                        materialTapTargetSize: MaterialTapTargetSize.padded,
-                        onSelected: (_) => ref
-                            .read(preferencesControllerProvider.notifier)
-                            .updatePreferences(locale: AppLocaleCode.my),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  AppErrorBanner(
-                    message: recoveryMessage,
-                    requestId: extractErrorRequestId(authState.error),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  AppButton(
-                    label: l10n.retryLabel,
-                    icon: Icons.refresh_rounded,
-                    variant: AppButtonVariant.primary,
-                    fullWidth: true,
-                    onPressed: () => ref.read(authControllerProvider.notifier).retryRestore(),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  AppButton(
-                    label: l10n.backToSignInLabel,
-                    icon: Icons.logout_rounded,
-                    variant: AppButtonVariant.secondary,
-                    fullWidth: true,
-                    onPressed: () => ref.read(authControllerProvider.notifier).logout(),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          l10n.sessionRestoreFailedTitle,
+                          textAlign: TextAlign.center,
+                          style: AppTypography.withMyanmarSafety(
+                            AppTypography.subsectionTitle(colors.textSecondary, myanmar: isMyanmar),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        AppErrorBanner(
+                          message: recoveryMessage,
+                          requestId: extractErrorRequestId(authState.error),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        AppButton(
+                          label: l10n.retryLabel,
+                          icon: Icons.refresh_rounded,
+                          variant: AppButtonVariant.primary,
+                          fullWidth: true,
+                          onPressed: () => ref.read(authControllerProvider.notifier).retryRestore(),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        AppButton(
+                          label: l10n.backToSignInLabel,
+                          variant: AppButtonVariant.secondary,
+                          fullWidth: true,
+                          onPressed: () => ref.read(authControllerProvider.notifier).logout(),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

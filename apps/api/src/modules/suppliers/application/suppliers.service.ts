@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import {
   normalizeBilingualText,
   normalizeOptionalBilingualText,
@@ -15,6 +15,7 @@ import { assertBranchAccess } from "../../../common/domain/branch-scope.js";
 import { NotFoundDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { SettingsFacade } from "../../settings/application/settings.facade.js";
 import {
   buildSupplierStatement,
   parseStatementDateBounds,
@@ -92,6 +93,7 @@ export class SuppliersService {
     @Inject(UNIT_OF_WORK_PORT) private readonly unitOfWork: UnitOfWorkPort,
     @Inject(SUPPLIER_REPOSITORY_PORT) private readonly supplierRepo: SupplierRepositoryPort,
     private readonly auditLogsFacade: AuditLogsFacade,
+    @Optional() private readonly settingsFacade?: SettingsFacade,
   ) {}
 
   async listSuppliers(
@@ -453,7 +455,15 @@ export class SuppliersService {
       if (!source) {
         throw new NotFoundDomainError(`Supplier "${supplierId}" not found.`, "SUPPLIER_NOT_FOUND");
       }
-      return buildSupplierStatement(source, query.fromDate, query.toDate);
+      const configuredMethods = this.settingsFacade
+        ? await this.settingsFacade.getPaymentMethodsInCurrentTx()
+        : [];
+      const customLabels = new Map(
+        configuredMethods
+          .filter((m) => m.label.trim().length > 0)
+          .map((m) => [m.method, m.label.trim()]),
+      );
+      return buildSupplierStatement(source, query.fromDate, query.toDate, "UTC", customLabels);
     });
   }
 }

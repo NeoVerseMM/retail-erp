@@ -254,13 +254,24 @@ Widget _buildPortalApp(
       preferencesRepositoryProvider.overrideWithValue(prefsRepo),
       tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
     ],
-    child: MediaQuery(
-      data: MediaQueryData(
-        textScaler: TextScaler.linear(textScale),
-        highContrast: highContrast,
-        disableAnimations: disableAnimations,
-      ),
-      child: const RetailErpApp(),
+    child: Builder(
+      builder: (BuildContext context) {
+        return MediaQuery.fromView(
+          view: View.of(context),
+          child: Builder(
+            builder: (BuildContext innerContext) {
+              return MediaQuery(
+                data: MediaQuery.of(innerContext).copyWith(
+                  textScaler: TextScaler.linear(textScale),
+                  highContrast: highContrast,
+                  disableAnimations: disableAnimations,
+                ),
+                child: const RetailErpApp(),
+              );
+            },
+          ),
+        );
+      },
     ),
   );
 }
@@ -278,7 +289,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  group('Liquid Mist v3.3 — Tier 1: Typography, Fonts, Tabular Numerals & Wave 3A Materials', () {
+  group('Liquid Mist v3.3 — Tier 1: Typography, Fonts, Tabular Numerals & Wave 3B Materials', () {
     test('All 15 AppTypography roles, ThemeData.textTheme slots, Inter + NotoSansMyanmar wiring & tabular numerals', () {
       final Color inkEn = AppSemanticColors.light.textPrimary;
       final Color inkMy = AppSemanticColors.dark.textPrimary;
@@ -373,7 +384,7 @@ void main() {
               name: 'label',
               en: AppTypography.label(inkEn),
               my: AppTypography.label(inkMy, myanmar: true),
-              size: 11.5,
+              size: 12,
               weight: FontWeight.w600,
               tabular: false,
               minMyHeight: 1.55,
@@ -382,7 +393,7 @@ void main() {
               name: 'caption',
               en: AppTypography.caption(inkEn),
               my: AppTypography.caption(inkMy, myanmar: true),
-              size: 11.5,
+              size: 12,
               weight: FontWeight.w400,
               tabular: true,
               minMyHeight: 1.55,
@@ -391,7 +402,7 @@ void main() {
               name: 'helperText',
               en: AppTypography.helperText(inkEn),
               my: AppTypography.helperText(inkMy, myanmar: true),
-              size: 11.5,
+              size: 12,
               weight: FontWeight.w400,
               tabular: false,
               minMyHeight: 1.55,
@@ -409,7 +420,7 @@ void main() {
               name: 'tableHeader',
               en: AppTypography.tableHeader(inkEn),
               my: AppTypography.tableHeader(inkMy, myanmar: true),
-              size: 11.5,
+              size: 12,
               weight: FontWeight.w600,
               tabular: false,
               minMyHeight: 1.55,
@@ -418,7 +429,7 @@ void main() {
               name: 'tableCell',
               en: AppTypography.tableCell(inkEn),
               my: AppTypography.tableCell(inkMy, myanmar: true),
-              size: 12.5,
+              size: 13,
               weight: FontWeight.w400,
               tabular: true,
               minMyHeight: 1.55,
@@ -427,7 +438,7 @@ void main() {
               name: 'navigationLabel',
               en: AppTypography.navigationLabel(inkEn),
               my: AppTypography.navigationLabel(inkMy, myanmar: true),
-              size: 12.5,
+              size: 13,
               weight: FontWeight.w500,
               tabular: false,
               minMyHeight: 1.55,
@@ -529,7 +540,7 @@ void main() {
               slot: 'bodySmall',
               en: lightEn.textTheme.bodySmall,
               my: darkMy.textTheme.bodySmall,
-              expectedSize: 11.5,
+              expectedSize: 12,
               minMyHeight: 1.55,
             ),
             (
@@ -543,14 +554,14 @@ void main() {
               slot: 'labelMedium',
               en: lightEn.textTheme.labelMedium,
               my: darkMy.textTheme.labelMedium,
-              expectedSize: 11.5,
+              expectedSize: 12,
               minMyHeight: 1.55,
             ),
             (
               slot: 'labelSmall',
               en: lightEn.textTheme.labelSmall,
               my: darkMy.textTheme.labelSmall,
-              expectedSize: 11.5,
+              expectedSize: 12,
               minMyHeight: 1.55,
             ),
           ];
@@ -570,8 +581,10 @@ void main() {
         );
       }
 
+      expect(AppMaterialTokens.light.chromeBlurSigma, lessThanOrEqualTo(14));
       expect(AppMaterialTokens.light.floatingBlurSigma, lessThanOrEqualTo(14));
       expect(AppMaterialTokens.light.overlayBlurSigma, lessThanOrEqualTo(14));
+      expect(AppMaterialTokens.dark.chromeBlurSigma, lessThanOrEqualTo(14));
       expect(AppMaterialTokens.dark.floatingBlurSigma, lessThanOrEqualTo(14));
       expect(AppMaterialTokens.dark.overlayBlurSigma, lessThanOrEqualTo(14));
 
@@ -619,41 +632,125 @@ void main() {
       },
     );
 
-    testWidgets('Wave 3A keeps AppBar, NavigationBar, and AppCard opaque (zero BackdropFilter)', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
+    testWidgets(
+      'Wave 3B bounds BackdropFilter to <= 2 shell regions, keeps AppCard/Login opaque, and suppresses underlying blurs under stacked modals or highContrast/disableAnimations',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
 
-      final _MockAuthRepository authRepo = _MockAuthRepository();
-      final _MockPortalRepository portalRepo = _MockPortalRepository();
-      final _MockPreferencesRepository prefsRepo = _MockPreferencesRepository();
-      _stubPortalData(
-        authRepo,
-        portalRepo,
-        prefsRepo,
-        themeMode: AppThemePreference.light,
-        locale: AppLocaleCode.en,
-      );
+        final _MockAuthRepository authRepo = _MockAuthRepository();
+        final _MockPortalRepository portalRepo = _MockPortalRepository();
+        final _MockPreferencesRepository prefsRepo = _MockPreferencesRepository();
+        _stubPortalData(
+          authRepo,
+          portalRepo,
+          prefsRepo,
+          themeMode: AppThemePreference.light,
+          locale: AppLocaleCode.en,
+        );
 
-      await tester.pumpWidget(_buildPortalApp(authRepo, portalRepo, prefsRepo));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(_buildPortalApp(authRepo, portalRepo, prefsRepo));
+        await tester.pumpAndSettle();
 
-      expect(
-        find.descendant(of: find.byType(AppBar), matching: find.byType(BackdropFilter)),
-        findsNothing,
-      );
-      expect(
-        find.descendant(of: find.byType(NavigationBar), matching: find.byType(BackdropFilter)),
-        findsNothing,
-      );
-      expect(
-        find.descendant(of: find.byType(AppCard), matching: find.byType(BackdropFilter)),
-        findsNothing,
-      );
-      expect(find.byType(BackdropFilter), findsNothing);
-    });
+        // Phone shell (< 1024 dp): AppGlassAppBar (1) + AppFloatingNavCapsule (1) = 2 BackdropFilters; AppCard = 0.
+        expect(find.byType(AppGlassAppBar), findsOneWidget);
+        expect(find.byType(AppFloatingNavCapsule), findsOneWidget);
+        expect(find.byType(NavigationBar), findsNothing);
+        expect(
+          find.descendant(of: find.byType(AppGlassAppBar), matching: find.byType(BackdropFilter)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(AppFloatingNavCapsule),
+            matching: find.byType(BackdropFilter),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: find.byType(AppCard), matching: find.byType(BackdropFilter)),
+          findsNothing,
+        );
+        expect(find.byType(BackdropFilter), findsNWidgets(2));
+
+        // Stacked modal blur suppression: opening PreferencesSheet suppresses shell blurs -> total = 1.
+        await tester.tap(find.byTooltip(AppL10n.en.preferencesTooltip));
+        await tester.pumpAndSettle();
+        expect(find.byType(PreferencesSheet), findsOneWidget);
+        expect(find.byType(BackdropFilter), findsOneWidget);
+
+        // Stacking DiagnosticsSheet over PreferencesSheet suppresses PreferencesSheet too -> total = 1.
+        await tester.tap(find.text(AppL10n.en.serverAndErrorLogsLabel));
+        await tester.pumpAndSettle();
+        expect(find.byType(DiagnosticsSheet), findsOneWidget);
+        expect(find.byType(BackdropFilter), findsOneWidget);
+
+        // Popping DiagnosticsSheet restores PreferencesSheet blur (1); popping PreferencesSheet restores shell blurs (2).
+        await tester.tap(find.byTooltip(AppL10n.en.closeTooltip).last);
+        await tester.pumpAndSettle();
+        expect(find.byType(BackdropFilter), findsOneWidget);
+
+        await tester.tap(find.byTooltip(AppL10n.en.closeTooltip));
+        await tester.pumpAndSettle();
+        expect(find.byType(BackdropFilter), findsNWidgets(2));
+
+        // Detail screen pushes onto root navigator -> suppresses shell blurs, keeping only detail AppGlassAppBar (1).
+        await tester.tap(find.text('INV-2026-0001').first);
+        await tester.pumpAndSettle();
+        expect(find.byType(BackdropFilter), findsOneWidget);
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        expect(find.byType(BackdropFilter), findsNWidgets(2));
+
+        // >= 1024 dp desktop/landscape tablet uses opaque NavigationRail + AppGlassAppBar -> total = 1.
+        tester.view.physicalSize = const Size(1024, 768);
+        await tester.pumpAndSettle();
+        expect(find.byType(NavigationRail), findsOneWidget);
+        expect(find.byType(AppFloatingNavCapsule), findsNothing);
+        expect(find.byType(BackdropFilter), findsOneWidget);
+
+        // High Contrast & Reduce Motion degrade all glass surfaces to opaque (0 BackdropFilters).
+        tester.view.physicalSize = const Size(390, 844);
+        await tester.pumpWidget(
+          _buildPortalApp(
+            authRepo,
+            portalRepo,
+            prefsRepo,
+            scopeKey: const ValueKey<String>('hc'),
+            highContrast: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(BackdropFilter), findsNothing);
+
+        await tester.pumpWidget(
+          _buildPortalApp(
+            authRepo,
+            portalRepo,
+            prefsRepo,
+            scopeKey: const ValueKey<String>('rm'),
+            disableAnimations: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(BackdropFilter), findsNothing);
+
+        // Pre-auth LoginScreen has 0 BackdropFilters.
+        final _MockAuthRepository unauthRepo = _MockAuthRepository();
+        when(() => unauthRepo.restoreSession()).thenAnswer((_) async => null);
+        await tester.pumpWidget(
+          _buildPortalApp(
+            unauthRepo,
+            portalRepo,
+            prefsRepo,
+            scopeKey: const ValueKey<String>('login-opaque'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(BackdropFilter), findsNothing);
+      },
+    );
 
     testWidgets('AppMoneyText preserves tabular figures and exact decimal display', (
       WidgetTester tester,
@@ -850,19 +947,27 @@ void main() {
                 );
                 await tester.pumpAndSettle();
 
-                // 1. Overview
+                // 1. Overview (Wave 3B: AppGlassAppBar + AppFloatingNavCapsule = 2 blurs; AppCard = 0)
                 await _expectPortalAccessibility(tester);
                 expect(
-                  find.descendant(of: find.byType(AppBar), matching: find.byType(BackdropFilter)),
-                  findsNothing,
+                  find.descendant(
+                    of: find.byType(AppGlassAppBar),
+                    matching: find.byType(BackdropFilter),
+                  ),
+                  findsOneWidget,
                 );
                 expect(
                   find.descendant(
-                    of: find.byType(NavigationBar),
+                    of: find.byType(AppFloatingNavCapsule),
                     matching: find.byType(BackdropFilter),
                   ),
+                  findsOneWidget,
+                );
+                expect(
+                  find.descendant(of: find.byType(AppCard), matching: find.byType(BackdropFilter)),
                   findsNothing,
                 );
+                expect(find.byType(BackdropFilter), findsNWidgets(2));
 
                 final AppL10n l10n = AppL10n.forLocale(locale);
 

@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
-/// Shared card surface implementing `DESIGN.md`: `surface` background,
-/// `1 dp` hairline border, `18 dp` radius, optional leading accent stripe,
-/// and accessible tap surface.
+/// Shared opaque card surface implementing `DESIGN.md`: `surface` background,
+/// crisp flat `1 dp` hairline border (no muddy drop shadows), `18 dp` radius,
+/// optional leading accent stripe, and accessible tap surface.
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
@@ -31,8 +31,6 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final highContrast = MediaQuery.highContrastOf(context);
     final radius = BorderRadius.circular(AppRadius.card);
     final shape = RoundedRectangleBorder(
       borderRadius: radius,
@@ -57,6 +55,8 @@ class AppCard extends StatelessWidget {
 
     Widget content = Material(
       color: backgroundColor ?? colors.surface,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
       shape: shape,
       clipBehavior: Clip.antiAlias,
       child: onTap != null
@@ -70,33 +70,6 @@ class AppCard extends StatelessWidget {
             )
           : inner,
     );
-
-    if (!highContrast && backgroundColor != Colors.transparent) {
-      content = DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          boxShadow: isDark
-              ? const <BoxShadow>[
-                  BoxShadow(
-                    color: Color(0x66000000),
-                    blurRadius: 18,
-                    spreadRadius: -10,
-                    offset: Offset(0, 8),
-                  ),
-                ]
-              : const <BoxShadow>[
-                  BoxShadow(color: Color(0x0A0D1B31), blurRadius: 2, offset: Offset(0, 1)),
-                  BoxShadow(
-                    color: Color(0x140D1B31),
-                    blurRadius: 14,
-                    spreadRadius: -6,
-                    offset: Offset(0, 6),
-                  ),
-                ],
-        ),
-        child: content,
-      );
-    }
 
     if (onTap != null) {
       content = MergeSemantics(

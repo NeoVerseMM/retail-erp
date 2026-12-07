@@ -22,6 +22,7 @@ import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/resp
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
+import { myanmarScriptClassName } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage, toApiClientError } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
@@ -452,7 +453,7 @@ function InvoicesPageContent() {
                           <td
                             data-label={t("table.invoiceNumber")}
                             data-stack-primary
-                            className="font-mono font-semibold whitespace-nowrap"
+                            className="font-mono font-medium whitespace-nowrap"
                           >
                             <Link
                               href={detailHref}
@@ -467,7 +468,9 @@ function InvoicesPageContent() {
                           >
                             <div className="min-w-0">
                               <div
-                                className="erp-cell-clamp font-medium text-[var(--text-primary)]"
+                                className={`erp-type-body-strong erp-cell-clamp text-[var(--text-primary)] ${
+                                  myanmarScriptClassName(custLabel.primary) ?? ""
+                                }`.trim()}
                                 title={custLabel.primary}
                               >
                                 {custLabel.primary}
@@ -501,11 +504,11 @@ function InvoicesPageContent() {
                           </td>
                           <td
                             data-label={t("table.balance")}
-                            className={`text-end font-semibold whitespace-nowrap tabular-nums ${
+                            className={`text-end whitespace-nowrap tabular-nums ${
                               inv.status === "DRAFT"
                                 ? "text-[var(--text-muted)]"
                                 : hasBalance
-                                  ? "text-[var(--status-danger-fg)]"
+                                  ? "font-semibold text-[var(--status-danger-fg)]"
                                   : "text-[var(--text-muted)]"
                             }`}
                           >

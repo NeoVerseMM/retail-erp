@@ -11,6 +11,7 @@ import {
   DESIGN_SYSTEM_VERSION,
   designPrinciples,
   foundationSwatches,
+  iconSignals,
   materials,
   motion,
   motionDistanceCatalog,
@@ -45,8 +46,9 @@ describe("@retail-erp/design-tokens", () => {
         ["accent on accentSoft", scheme.accent, scheme.accentSoft],
         ["onPrimary on primary", scheme.onPrimary, scheme.primary],
         ["onPrimary on primaryHover", scheme.onPrimary, scheme.primaryHover],
-        ["onDanger on danger", scheme.onDanger, scheme.danger],
+        ["onDanger on dangerSolid", scheme.onDanger, scheme.dangerSolid],
         ["onDanger on dangerHover", scheme.onDanger, scheme.dangerHover],
+        ["danger on surface", scheme.danger, scheme.surface],
         ["success on successSoft", scheme.success, scheme.successSoft],
         ["warning on warningSoft", scheme.warning, scheme.warningSoft],
         ["danger on dangerSoft", scheme.danger, scheme.dangerSoft],
@@ -80,7 +82,7 @@ describe("@retail-erp/design-tokens", () => {
     );
   });
 
-  it("locks all Light Mode semantic tokens, surface presets, and materials unchanged", () => {
+  it("locks Light Mode surfaces, Royal Indigo primary, and Apple-aligned AA status & icon signal tokens", () => {
     expect(semanticColors.light).toEqual({
       canvas: "#F8F9FC",
       surface: "#FFFFFF",
@@ -94,17 +96,18 @@ describe("@retail-erp/design-tokens", () => {
       accent: "#2D43D6",
       accentSoft: "#EEF1FF",
       accentSoftBorder: "#C5D0FA",
-      success: "#0F766E",
-      successSoft: "#ECFDF5",
-      successBorder: "#86EFAC",
-      warning: "#8F420A",
-      warningSoft: "#FEF3C7",
-      warningBorder: "#FCD34D",
-      danger: "#B91C1C",
-      dangerHover: "#991B1B",
+      success: "#16793A",
+      successSoft: "#EAF9EE",
+      successBorder: "#A3E6B4",
+      warning: "#C93400",
+      warningSoft: "#FFF4E5",
+      warningBorder: "#FFCC80",
+      danger: "#D70015",
+      dangerSolid: "#D70015",
+      dangerHover: "#B80012",
       onDanger: "#FFFFFF",
-      dangerSoft: "#FEF2F2",
-      dangerBorder: "#FCA5A5",
+      dangerSoft: "#FFECEB",
+      dangerBorder: "#FFB3AE",
       neutral: "#283347",
       neutralSoft: "#F2F4F9",
       neutralBorder: "#DADDE8",
@@ -112,6 +115,19 @@ describe("@retail-erp/design-tokens", () => {
       textSecondary: "#283347",
       textMuted: "#58637A",
       focusRing: "#2D43D6",
+    });
+    expect(iconSignals.light).toEqual({
+      success: "#34C759",
+      warning: "#FF9500",
+      danger: "#FF3B30",
+      info: "#007AFF",
+      teal: "#007AFF",
+      purple: "#FF9500",
+      loyaltyText: "#C93400",
+      loyaltySoft: "#FFF4E5",
+      loyaltyBorder: "#FFCC80",
+      pillDangerBg: "#FF3B30",
+      pillDangerHover: "#E0201A",
     });
     expect(surfacePresets.light).toEqual({
       bgSurface: "#ffffff",
@@ -128,9 +144,9 @@ describe("@retail-erp/design-tokens", () => {
       tableRowHover: "#f1f4fa",
       segmentSelectedBg: "#ffffff",
       scrollbarThumb: "#6c768d",
-      statusSuccessBg: "#ecfdf5",
-      statusWarningBg: "#fef3c7",
-      statusDangerBg: "#fef2f2",
+      statusSuccessBg: "#eaf9ee",
+      statusWarningBg: "#fff4e5",
+      statusDangerBg: "#ffeceb",
       statusInfoBg: "#eef1ff",
       statusNeutralBg: "#f2f4f9",
     });
@@ -140,7 +156,7 @@ describe("@retail-erp/design-tokens", () => {
     expect(materials.light.scrim.baseHex).toBe("#0D1B31");
   });
 
-  it("enforces Liquid Mist True Dark neutral charcoal semantic tokens and Web/Flutter parity", () => {
+  it("enforces Liquid Mist True Dark neutral charcoal semantic tokens, Apple Dark signals, and Web/Flutter parity", () => {
     expect(semanticColors.dark).toEqual({
       canvas: "#09090B",
       surface: "#18181B",
@@ -154,17 +170,18 @@ describe("@retail-erp/design-tokens", () => {
       accent: "#8AB4FF",
       accentSoft: "#161D31",
       accentSoftBorder: "#2D3D66",
-      success: "#34D399",
-      successSoft: "#0B241E",
-      successBorder: "#184F40",
-      warning: "#FBBF24",
-      warningSoft: "#2A1C07",
-      warningBorder: "#6B420F",
-      danger: "#FCA5A5",
-      dangerHover: "#F87171",
-      onDanger: "#09090B",
-      dangerSoft: "#2C1216",
-      dangerBorder: "#752026",
+      success: "#30D158",
+      successSoft: "#0F2615",
+      successBorder: "#1D5E32",
+      warning: "#FF9F0A",
+      warningSoft: "#291A06",
+      warningBorder: "#78490A",
+      danger: "#FF453A",
+      dangerSolid: "#D70015",
+      dangerHover: "#E0201A",
+      onDanger: "#FFFFFF",
+      dangerSoft: "#291110",
+      dangerBorder: "#7A2024",
       neutral: "#D4D4DC",
       neutralSoft: "#202024",
       neutralBorder: "#3A3A42",
@@ -173,6 +190,26 @@ describe("@retail-erp/design-tokens", () => {
       textMuted: "#9A9AA4",
       focusRing: "#8AB4FF",
     });
+    expect(iconSignals.dark).toEqual({
+      success: "#30D158",
+      warning: "#FF9F0A",
+      danger: "#FF453A",
+      info: "#0A84FF",
+      teal: "#0A84FF",
+      purple: "#FF9F0A",
+      loyaltyText: "#FF9F0A",
+      loyaltySoft: "#291A06",
+      loyaltyBorder: "#78490A",
+      pillDangerBg: "#FF453A",
+      pillDangerHover: "#FF6961",
+    });
+    expect(contrastRatio("#FFFFFF", iconSignals.light.pillDangerBg)).toBeGreaterThanOrEqual(3.0);
+    expect(
+      contrastRatio(iconSignals.light.loyaltyText, semanticColors.light.surface),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio(iconSignals.dark.loyaltyText, semanticColors.dark.surface),
+    ).toBeGreaterThanOrEqual(4.5);
     expect(surfacePresets.dark.bgSidebar).toBe("#111114");
     expect(surfacePresets.dark.bgInput).toBe("#121215");
     expect(surfacePresets.dark.tableHeaderBg).toBe("#1c1c20");
@@ -187,11 +224,18 @@ describe("@retail-erp/design-tokens", () => {
     expect(css).toContain("--bg-surface-elevated: #252529;");
     expect(css).toContain("--bg-sidebar: #111114;");
     expect(css).toContain("--accent-interactive: #8ab4ff;");
+    expect(css).toContain("--icon-signal-success: #34c759;");
+    expect(css).toContain("--icon-signal-warning: #ff9500;");
+    expect(css).toContain("--icon-signal-danger: #ff3b30;");
+    expect(css).toContain("--icon-signal-info: #007aff;");
+    expect(css).toContain("--status-danger-on-solid: #ffffff;");
     expect(dart).toContain("static const Color darkCanvas = Color(0xFF09090B);");
     expect(dart).toContain("static const Color darkSurface = Color(0xFF18181B);");
     expect(dart).toContain("static const Color darkSurfaceSubtle = Color(0xFF202024);");
     expect(dart).toContain("static const Color darkSurfaceElevated = Color(0xFF252529);");
     expect(dart).toContain("static const Color darkAccent = Color(0xFF8AB4FF);");
+    expect(dart).toContain("static const Color lightIconSuccess = Color(0xFF34C759);");
+    expect(dart).toContain("static const Color darkIconWarning = Color(0xFFFF9F0A);");
   });
 
   it("enforces 4-based spatial scale, 8-step rounded geometry radii, accessible touch floors, and Myanmar safe line height", () => {
@@ -292,7 +336,7 @@ describe("@retail-erp/design-tokens", () => {
       const token = typography.scale[roleKey];
       expect(token.displayName.length).toBeGreaterThan(2);
       expect(token.fontFamily).toBe("latin");
-      expect(token.fontSizePx).toBeGreaterThan(0);
+      expect(token.fontSizePx).toBeGreaterThanOrEqual(12);
       expect(token.lineHeightPx).toBeGreaterThanOrEqual(token.fontSizePx);
       expect([400, 500, 600, 700]).toContain(token.fontWeight);
       expect(["textPrimary", "textSecondary", "textMuted"]).toContain(token.colorRole);
@@ -321,9 +365,11 @@ describe("@retail-erp/design-tokens", () => {
     expect(css).toContain("--bp-lg: 1024px;");
     expect(css).toContain("--bp-xl: 1280px;");
     expect(css).toContain("--bp-wide: 1440px;");
-    expect(css).toContain("--type-display-hero-size: 24px;");
-    expect(css).toContain("--type-page-title-size: 20px;");
-    expect(css).toContain("--type-financial-amount-size: 16px;");
+    expect(css).toContain("--type-display-hero-size: 1.5rem;");
+    expect(css).toContain("--type-page-title-size: 1.25rem;");
+    expect(css).toContain("--type-financial-amount-size: 1rem;");
+    expect(css).toContain("--type-table-cell-size: 0.8125rem;");
+    expect(css).toContain("--type-label-size: 0.75rem;");
     expect(css).toContain("--type-button-label-weight: 600;");
     for (const line of css.split("\n")) {
       expect(line.length, `CSS line exceeds 100 chars: ${line}`).toBeLessThanOrEqual(100);

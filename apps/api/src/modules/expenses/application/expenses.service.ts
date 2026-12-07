@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import {
   normalizeBilingualText,
   normalizeOptionalBilingualText,
@@ -37,6 +37,7 @@ import type { StaffTenantContext } from "../../../common/domain/tenant-context.j
 import { AttachmentsFacade } from "../../attachments/application/attachments.facade.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import { CashManagementFacade } from "../../cash-management/application/cash-management.facade.js";
+import { SettingsFacade } from "../../settings/application/settings.facade.js";
 import {
   EXPENSE_REPOSITORY_PORT,
   type ExpenseCategoryRecord,
@@ -148,6 +149,7 @@ export class ExpensesService {
     private readonly attachmentsFacade: AttachmentsFacade,
     private readonly auditLogs: AuditLogsFacade,
     private readonly cashFacade: CashManagementFacade,
+    @Optional() private readonly settingsFacade?: SettingsFacade,
   ) {}
 
   async listCategories(
@@ -398,6 +400,7 @@ export class ExpensesService {
         },
         successStatusCode: 201,
         work: async () => {
+          await this.settingsFacade?.assertPaymentMethodEnabledInCurrentTx(input.paymentMethod);
           await this.cashFacade.assertBusinessDateOpenInCurrentTx(
             principal.tenantId,
             input.branchId,

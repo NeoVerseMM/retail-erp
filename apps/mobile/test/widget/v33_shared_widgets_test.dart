@@ -14,8 +14,10 @@ import 'package:retail_erp_mobile/core/theme/app_tokens.dart';
 import 'package:retail_erp_mobile/core/widgets/app_widgets.dart';
 import 'package:retail_erp_mobile/features/auth/domain/auth_models.dart';
 import 'package:retail_erp_mobile/features/auth/domain/auth_repository.dart';
+import 'package:retail_erp_mobile/features/auth/presentation/login_screen.dart';
 import 'package:retail_erp_mobile/features/portal/domain/portal_models.dart';
 import 'package:retail_erp_mobile/features/portal/domain/portal_repository.dart';
+import 'package:retail_erp_mobile/features/portal/presentation/portal_overview_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'a11y_test_helper.dart';
@@ -494,13 +496,13 @@ void main() {
     );
 
     testWidgets(
-      'PortalShellScreen uses NavigationBar + 840dp constraint at 820x1180 and NavigationRail at 1024x768',
+      'PortalShellScreen uses centered maxWidth 480 AppFloatingNavCapsule + 840dp constraint at 820x1180 and NavigationRail at 1024x768',
       (WidgetTester tester) async {
         final authRepo = _MockAuthRepository();
         final portalRepo = _MockPortalRepository();
         _stubPortal(authRepo, portalRepo);
 
-        // Tablet portrait (820x1180): keeps Wave 3A opaque NavigationBar + 840dp ConstrainedBox.
+        // Tablet portrait (820x1180): Wave 3B centered AppFloatingNavCapsule (maxWidth 480) + 840dp ConstrainedBox.
         tester.view.physicalSize = const Size(820, 1180);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
@@ -517,23 +519,41 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(NavigationBar), findsOneWidget);
+        expect(find.byType(AppFloatingNavCapsule), findsOneWidget);
+        expect(find.byType(NavigationBar), findsNothing);
         expect(find.byType(NavigationRail), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(AppFloatingNavCapsule),
+            matching: find.byWidgetPredicate(
+              (w) => w is ConstrainedBox && w.constraints.maxWidth == 480,
+            ),
+          ),
+          findsOneWidget,
+        );
+        final Finder capsuleSurface = find.descendant(
+          of: find.byType(AppFloatingNavCapsule),
+          matching: find.byType(AppGlassSurface),
+        );
+        expect(tester.getSize(capsuleSurface).width, 480.0);
         expect(
           find.byWidgetPredicate((w) => w is ConstrainedBox && w.constraints.maxWidth == 840),
           findsOneWidget,
         );
+        expect(find.byType(BackdropFilter), findsNWidgets(2));
 
-        // Wide tablet landscape (1024x768): adapts to opaque NavigationRail + 840dp ConstrainedBox.
+        // Wide tablet landscape (1024x768): adapts to opaque NavigationRail + 840dp ConstrainedBox (1 BackdropFilter).
         tester.view.physicalSize = const Size(1024, 768);
         await tester.pumpAndSettle();
 
         expect(find.byType(NavigationRail), findsOneWidget);
+        expect(find.byType(AppFloatingNavCapsule), findsNothing);
         expect(find.byType(NavigationBar), findsNothing);
         expect(
           find.byWidgetPredicate((w) => w is ConstrainedBox && w.constraints.maxWidth == 840),
           findsOneWidget,
         );
+        expect(find.byType(BackdropFilter), findsOneWidget);
       },
     );
 
@@ -735,7 +755,7 @@ void main() {
     );
 
     testWidgets(
-      'PortalShellScreen keeps NavigationRail compact (<= 220dp) at 1024x768 MY 2.0x and prevents NavigationBar label clipping at 320x568 MY 2.0x',
+      'PortalShellScreen keeps NavigationRail compact (<= 220dp) at 1024x768 MY 2.0x and prevents AppFloatingNavCapsule label clipping at 320x568 MY 2.0x',
       (WidgetTester tester) async {
         final handle = tester.ensureSemantics();
         try {
@@ -775,18 +795,18 @@ void main() {
           expect(tester.getSize(railFinder).width, lessThanOrEqualTo(220.0));
           await expectAccessible(tester);
 
-          // 2. Narrow phone 320x568 MY 2.0x: preserves 72dp opaque NavigationBar with zero bottom label clipping.
+          // 2. Narrow phone 320x568 MY 2.0x: renders AppFloatingNavCapsule with >= 48x48dp targets & zero label clipping.
           tester.view.physicalSize = const Size(320, 568);
           await tester.pumpAndSettle();
 
           expect(tester.takeException(), isNull);
-          final Finder navBarFinder = find.byType(NavigationBar);
-          expect(navBarFinder, findsOneWidget);
-          expect(tester.getSize(navBarFinder).height, 72.0);
+          final Finder capsuleFinder = find.byType(AppFloatingNavCapsule);
+          expect(capsuleFinder, findsOneWidget);
           expect(
-            find.descendant(of: navBarFinder, matching: find.byType(BackdropFilter)),
-            findsNothing,
+            find.descendant(of: capsuleFinder, matching: find.byType(BackdropFilter)),
+            findsOneWidget,
           );
+          final Rect capsuleRect = tester.getRect(capsuleFinder);
 
           for (final String label in <String>[
             AppL10n.my.portalNavOverview,
@@ -794,14 +814,41 @@ void main() {
             AppL10n.my.portalNavReceipts,
             AppL10n.my.portalNavLoyalty,
           ]) {
-            final Rect labelRect = tester.getRect(
-              find.descendant(of: navBarFinder, matching: find.text(label)),
+            final Finder labelFinder = find.descendant(
+              of: capsuleFinder,
+              matching: find.text(label),
             );
-            expect(labelRect.top, greaterThanOrEqualTo(496.0), reason: '$label top inside bar');
+            final Rect labelRect = tester.getRect(labelFinder);
+            expect(
+              labelRect.top,
+              greaterThanOrEqualTo(capsuleRect.top),
+              reason: '$label top inside floating capsule',
+            );
+            expect(
+              labelRect.bottom,
+              lessThanOrEqualTo(capsuleRect.bottom),
+              reason: '$label bottom inside floating capsule',
+            );
             expect(
               labelRect.bottom,
               lessThanOrEqualTo(568.0),
               reason: '$label must not clip below 568.0 viewport',
+            );
+
+            final Finder itemInkWell = find.ancestor(
+              of: labelFinder,
+              matching: find.byType(InkWell),
+            );
+            final Size targetSize = tester.getSize(itemInkWell);
+            expect(
+              targetSize.width,
+              greaterThanOrEqualTo(48.0),
+              reason: '$label tap width >= 48dp',
+            );
+            expect(
+              targetSize.height,
+              greaterThanOrEqualTo(48.0),
+              reason: '$label tap height >= 48dp',
             );
           }
           await expectAccessible(tester);
@@ -904,7 +951,7 @@ void main() {
             find.descendant(of: smBadgeFinder, matching: find.byType(Icon)),
           );
           expect(smIcon.size, 13);
-          expect(smIcon.color, AppSemanticColors.light.success);
+          expect(smIcon.color, AppSemanticColors.light.iconSuccess);
           final Row smRow = tester.widget<Row>(
             find.descendant(of: smBadgeFinder, matching: find.byType(Row)),
           );
@@ -923,7 +970,7 @@ void main() {
             find.descendant(of: mdBadgeFinder, matching: find.byType(Icon)),
           );
           expect(mdIcon.size, 15);
-          expect(mdIcon.color, AppSemanticColors.light.accent);
+          expect(mdIcon.color, AppSemanticColors.light.iconInfo);
           await expectAccessible(tester);
 
           // MY Dark checks: Myanmar vertical padding safety + localized labels.
@@ -1021,5 +1068,417 @@ void main() {
       expect(AppL10n.en.loyaltyReferenceTypeLabel('MANUAL_ADJUSTMENT'), 'Manual Adjustment');
       expect(AppL10n.en.loyaltyReferenceTypeLabel('CAMPAIGN_BONUS'), 'Campaign Bonus');
     });
+
+    testWidgets(
+      'PortalInvoicesScreen & PortalReceiptsScreen support instant EN/MY search, clear tooltip button, and empty-search Clear Search recovery',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final handle = tester.ensureSemantics();
+        try {
+          final authRepo = _MockAuthRepository();
+          final portalRepo = _MockPortalRepository();
+          final prefsRepo = _MockPreferencesRepository();
+          _stubPortal(
+            authRepo,
+            portalRepo,
+            themeMode: AppThemePreference.light,
+            locale: AppLocaleCode.my,
+          );
+
+          when(
+            () => portalRepo.listInvoices(
+              status: any(named: 'status'),
+              unpaidOnly: any(named: 'unpaidOnly'),
+              page: any(named: 'page'),
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer(
+            (_) async =>
+                const PortalPaginatedList<PortalInvoiceSummary>.singlePage(<PortalInvoiceSummary>[
+                  PortalInvoiceSummary(
+                    id: 'inv-1',
+                    invoiceNumber: 'INV-2026-0001',
+                    sourceType: 'LIVE_SALE',
+                    status: 'FINALIZED',
+                    issuedAt: '2026-11-20T10:00:00.000Z',
+                    subtotal: '125000.0000',
+                    discountTotal: '0.0000',
+                    taxTotal: '0.0000',
+                    grandTotal: '125000.0000',
+                    paidTotal: '125000.0000',
+                    creditedTotal: '0.0000',
+                    returnedTotal: '0.0000',
+                    outstandingAmount: '0.0000',
+                  ),
+                  PortalInvoiceSummary(
+                    id: 'inv-2',
+                    invoiceNumber: 'INV-2026-0002',
+                    sourceType: 'HISTORICAL_MANUAL',
+                    status: 'MIGRATED',
+                    issuedAt: '2026-11-18T10:00:00.000Z',
+                    subtotal: '80000.0000',
+                    discountTotal: '0.0000',
+                    taxTotal: '0.0000',
+                    grandTotal: '80000.0000',
+                    paidTotal: '0.0000',
+                    creditedTotal: '0.0000',
+                    returnedTotal: '0.0000',
+                    outstandingAmount: '80000.0000',
+                  ),
+                ]),
+          );
+
+          when(
+            () => portalRepo.listReceipts(
+              page: any(named: 'page'),
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer(
+            (_) async =>
+                const PortalPaginatedList<PortalReceiptSummary>.singlePage(<PortalReceiptSummary>[
+                  PortalReceiptSummary(
+                    id: 'rcp-1',
+                    paymentId: 'pay-1',
+                    receiptNumber: 'RCP-2026-0001',
+                    paymentNumber: 'PAY-2026-0001',
+                    paymentMethod: 'CASH',
+                    paymentStatus: 'POSTED',
+                    amount: '50000.0000',
+                    issuedAt: '2026-11-19T09:00:00.000Z',
+                  ),
+                  PortalReceiptSummary(
+                    id: 'rcp-2',
+                    paymentId: 'pay-2',
+                    receiptNumber: 'RCP-2026-0002',
+                    paymentNumber: 'PAY-2026-0002',
+                    paymentMethod: 'LOYALTY',
+                    paymentStatus: 'POSTED',
+                    amount: '25000.0000',
+                    issuedAt: '2026-11-20T09:00:00.000Z',
+                  ),
+                ]),
+          );
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                authRepositoryProvider.overrideWithValue(authRepo),
+                portalRepositoryProvider.overrideWithValue(portalRepo),
+                preferencesRepositoryProvider.overrideWithValue(prefsRepo),
+                tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+              ],
+              child: const RetailErpApp(),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          // 1. Invoices tab: Myanmar script search + circular clear icon + empty-search Clear Search CTA
+          await tester.tap(find.text(AppL10n.my.portalNavInvoices).last);
+          await tester.pumpAndSettle();
+          expect(find.text('INV-2026-0001'), findsOneWidget);
+          expect(find.text('INV-2026-0002'), findsOneWidget);
+
+          final Finder invoiceSearchInput = find.descendant(
+            of: find.byType(AppSearchField),
+            matching: find.byType(TextFormField),
+          );
+          // Filter by Burmese localized sourceType ('တိုက်ရိုက်အရောင်း' -> LIVE_SALE -> INV-2026-0001)
+          await tester.enterText(invoiceSearchInput, 'တိုက်ရိုက်');
+          await tester.pumpAndSettle();
+          expect(find.text('INV-2026-0001'), findsOneWidget);
+          expect(find.text('INV-2026-0002'), findsNothing);
+          await expectAccessible(tester);
+
+          // Tap circular clear button in AppSearchField -> restores both invoices
+          await tester.tap(find.byTooltip(AppL10n.my.clearSearchTooltip));
+          await tester.pumpAndSettle();
+          expect(find.text('INV-2026-0001'), findsOneWidget);
+          expect(find.text('INV-2026-0002'), findsOneWidget);
+
+          // Non-matching query -> shows AppEmptyState with Clear Search recovery button
+          await tester.enterText(invoiceSearchInput, 'NO-SUCH-INV');
+          await tester.pumpAndSettle();
+          expect(find.text(AppL10n.my.noMatchingInvoicesTitle), findsOneWidget);
+          expect(find.text(AppL10n.my.clearFiltersAction), findsOneWidget);
+          await expectAccessible(tester);
+
+          await tester.tap(find.text(AppL10n.my.clearFiltersAction));
+          await tester.pumpAndSettle();
+          expect(find.text('INV-2026-0001'), findsOneWidget);
+          expect(find.text('INV-2026-0002'), findsOneWidget);
+
+          // 2. Receipts tab: Myanmar script search ('ဖောက်သည်အမှတ်' -> LOYALTY -> RCP-2026-0002) + recovery
+          await tester.tap(find.text(AppL10n.my.portalNavReceipts).last);
+          await tester.pumpAndSettle();
+          expect(find.text('RCP-2026-0001'), findsOneWidget);
+          expect(find.text('RCP-2026-0002'), findsOneWidget);
+
+          final Finder receiptSearchInput = find.descendant(
+            of: find.byType(AppSearchField),
+            matching: find.byType(TextFormField),
+          );
+          await tester.enterText(receiptSearchInput, 'ဖောက်သည်အမှတ်');
+          await tester.pumpAndSettle();
+          expect(find.text('RCP-2026-0002'), findsOneWidget);
+          expect(find.text('RCP-2026-0001'), findsNothing);
+          await expectAccessible(tester);
+
+          await tester.enterText(receiptSearchInput, 'NO-SUCH-RCP');
+          await tester.pumpAndSettle();
+          expect(find.text(AppL10n.my.clearFiltersAction), findsOneWidget);
+          await tester.tap(find.text(AppL10n.my.clearFiltersAction));
+          await tester.pumpAndSettle();
+          expect(find.text('RCP-2026-0001'), findsOneWidget);
+          expect(find.text('RCP-2026-0002'), findsOneWidget);
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'PreferencesSheet omits Sign Out on LoginScreen and displays account summary + Sign Out when authenticated',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final handle = tester.ensureSemantics();
+        try {
+          // 1. Unauthenticated LoginScreen -> PreferencesSheet hides account summary & Sign Out
+          final unauthRepo = _MockAuthRepository();
+          final portalRepo = _MockPortalRepository();
+          when(() => unauthRepo.restoreSession()).thenAnswer((_) async => null);
+
+          await tester.pumpWidget(
+            ProviderScope(
+              key: const ValueKey<String>('pre-auth-prefs'),
+              overrides: [
+                authRepositoryProvider.overrideWithValue(unauthRepo),
+                portalRepositoryProvider.overrideWithValue(portalRepo),
+                tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+              ],
+              child: const RetailErpApp(),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.byType(LoginScreen), findsOneWidget);
+
+          await tester.tap(find.byTooltip(AppL10n.en.preferencesTooltip));
+          await tester.pumpAndSettle();
+          expect(find.byType(PreferencesSheet), findsOneWidget);
+          expect(find.text(AppL10n.en.accountSectionLabel), findsNothing);
+          expect(find.text(AppL10n.en.signOutLabel), findsNothing);
+          await expectAccessible(tester);
+
+          await tester.tap(find.byTooltip(AppL10n.en.closeTooltip));
+          await tester.pumpAndSettle();
+
+          // 2. Authenticated PortalShellScreen -> toolbar omits 1-tap logout; PreferencesSheet shows account + Sign Out
+          final authRepo = _MockAuthRepository();
+          _stubPortal(authRepo, portalRepo);
+          when(() => authRepo.logout()).thenAnswer((_) async {});
+
+          await tester.pumpWidget(
+            ProviderScope(
+              key: const ValueKey<String>('authed-prefs'),
+              overrides: [
+                authRepositoryProvider.overrideWithValue(authRepo),
+                portalRepositoryProvider.overrideWithValue(portalRepo),
+                tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+              ],
+              child: const RetailErpApp(),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.byType(PortalOverviewScreen), findsOneWidget);
+          expect(find.byIcon(Icons.logout), findsNothing);
+          expect(find.byIcon(Icons.logout_rounded), findsNothing);
+
+          await tester.tap(find.byTooltip(AppL10n.en.preferencesTooltip));
+          await tester.pumpAndSettle();
+          expect(
+            find.descendant(
+              of: find.byType(PreferencesSheet),
+              matching: find.text(AppL10n.en.accountSectionLabel),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(
+              of: find.byType(PreferencesSheet),
+              matching: find.text('CUST-0001 • 09400000001'),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(
+              of: find.byType(PreferencesSheet),
+              matching: find.text(AppL10n.en.signOutLabel),
+            ),
+            findsOneWidget,
+          );
+          await expectAccessible(tester);
+
+          await tester.tap(find.text(AppL10n.en.signOutLabel));
+          await tester.pumpAndSettle();
+          verify(() => authRepo.logout()).called(1);
+          expect(find.byType(LoginScreen), findsOneWidget);
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'Wave 3B a11y audit guards: clamped 1.34x AppGlassAppBar title, clean sibling suffixIcon semantics, Dark progress/chip contrast, highContrast search border, loading liveRegion, and tab hints',
+      (WidgetTester tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          // M1: Dark mode progressIndicatorTheme uses Periwinkle Sky accent (8.48:1) & selected chip uses 1.5dp accent border
+          final ThemeData darkTheme = AppTheme.dark();
+          expect(darkTheme.progressIndicatorTheme.color, AppSemanticColors.dark.accent);
+          final WidgetStateBorderSide? chipSide =
+              darkTheme.chipTheme.side as WidgetStateBorderSide?;
+          final BorderSide? selectedChipBorder = chipSide?.resolve(<WidgetState>{
+            WidgetState.selected,
+          });
+          final BorderSide? unselectedChipBorder = chipSide?.resolve(<WidgetState>{});
+          expect(selectedChipBorder?.color, AppSemanticColors.dark.accent);
+          expect(selectedChipBorder?.width, 1.5);
+          expect(unselectedChipBorder?.width, 1.0);
+
+          final searchController = TextEditingController(text: 'INV-2026');
+          addTearDown(searchController.dispose);
+
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: darkTheme,
+              home: MediaQuery(
+                data: const MediaQueryData(
+                  textScaler: TextScaler.linear(2.0),
+                  highContrast: true,
+                  disableAnimations: true,
+                ),
+                child: Scaffold(
+                  appBar: const AppGlassAppBar(title: Text('Invoice Detail')),
+                  body: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: <Widget>[
+                        AppSearchField(
+                          label: 'Search invoices',
+                          controller: searchController,
+                          showClearButton: true,
+                          onClear: () {},
+                        ),
+                        const SizedBox(height: 12),
+                        AppTextField(
+                          label: 'Passcode',
+                          suffixIcon: IconButton(
+                            tooltip: 'Show passcode',
+                            onPressed: () {},
+                            icon: const Icon(Icons.visibility_outlined),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        AppButton(label: 'Sign In', isLoading: true, onPressed: () {}),
+                      ],
+                    ),
+                  ),
+                  bottomNavigationBar: AppFloatingNavCapsule(
+                    selectedIndex: 0,
+                    onDestinationSelected: (_) {},
+                    destinations: const <AppFloatingNavDestination>[
+                      AppFloatingNavDestination(
+                        icon: Icons.home_outlined,
+                        selectedIcon: Icons.home_rounded,
+                        label: 'Overview',
+                      ),
+                      AppFloatingNavDestination(
+                        icon: Icons.receipt_long_outlined,
+                        selectedIcon: Icons.receipt_long_rounded,
+                        label: 'Invoices',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+
+          // H1: AppGlassAppBar clamps title text scaling to <= 1.34 even at 2.0x outer TextScaler
+          final BuildContext titleContext = tester.element(find.text('Invoice Detail'));
+          expect(MediaQuery.textScalerOf(titleContext).scale(1), closeTo(1.34, 0.001));
+
+          // M1: High-contrast AppSearchField resting border upgrades to controlBorder
+          final TextField searchTextField = tester.widget<TextField>(
+            find.descendant(of: find.byType(AppSearchField), matching: find.byType(TextField)),
+          );
+          final OutlineInputBorder? searchBorder =
+              searchTextField.decoration?.enabledBorder as OutlineInputBorder?;
+          expect(searchBorder?.borderSide.color, AppSemanticColors.dark.controlBorder);
+
+          // H2: Zero custom outer Semantics(textField: true) wrapper around TextFormField + suffixIcon
+          expect(
+            find.descendant(
+              of: find.byType(AppSearchField),
+              matching: find.byWidgetPredicate(
+                (Widget w) => w is Semantics && (w.properties.textField ?? false),
+              ),
+            ),
+            findsNothing,
+          );
+          expect(
+            find.descendant(
+              of: find.byType(AppTextField),
+              matching: find.byWidgetPredicate(
+                (Widget w) => w is Semantics && (w.properties.textField ?? false),
+              ),
+            ),
+            findsNothing,
+          );
+          final SemanticsNode clearSemantics = tester.getSemantics(
+            find.byTooltip(AppL10n.en.clearSearchTooltip),
+          );
+          expect(clearSemantics.flagsCollection.isTextField, isFalse);
+          expect(clearSemantics.parent?.parent?.flagsCollection.isTextField ?? false, isFalse);
+
+          final SemanticsNode toggleSemantics = tester.getSemantics(
+            find.byTooltip('Show passcode'),
+          );
+          expect(toggleSemantics.flagsCollection.isTextField, isFalse);
+          expect(toggleSemantics.parent?.parent?.flagsCollection.isTextField ?? false, isFalse);
+
+          // L1: Loading AppButton announces liveRegion loading value safely even without AppL10n.delegate
+          final SemanticsNode loadingBtnSemantics = tester.getSemantics(
+            find.ancestor(of: find.text('Sign In'), matching: find.byType(Semantics)).first,
+          );
+          expect(loadingBtnSemantics.flagsCollection.isLiveRegion, isTrue);
+          expect(loadingBtnSemantics.value, 'Loading...');
+
+          // L2: AppFloatingNavCapsule destinations expose localized "Tab 1 of 2" positional hint
+          final SemanticsNode navTabSemantics = tester.getSemantics(
+            find
+                .descendant(
+                  of: find.byType(AppFloatingNavCapsule),
+                  matching: find.ancestor(
+                    of: find.text('Overview'),
+                    matching: find.byType(MergeSemantics),
+                  ),
+                )
+                .first,
+          );
+          expect(navTabSemantics.hint, contains('1'));
+          expect(navTabSemantics.hint, contains('2'));
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
   });
 }

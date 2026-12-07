@@ -36,11 +36,13 @@ import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { getCustomPaymentMethodLabel } from "@/features/settings/payment-methods-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { filterActiveBranches, type BranchSelectorCandidate } from "@/lib/branch-helpers";
 import { formatMoneyDisplay } from "@/lib/money";
 import { appendReturnTo, buildReturnTo } from "@/lib/navigation-context";
+import { useTenantPaymentMethods } from "@/lib/use-tenant-payment-methods";
 import { useAuth } from "@/providers/auth-provider";
 import { isPosPinSession } from "@/providers/auth-session-helpers";
 import { useToast } from "@/providers/toast-provider";
@@ -64,6 +66,8 @@ export function DailyClosingTab({ branches }: DailyClosingTabProps) {
   const queryClient = useQueryClient();
   const { session: authSession, hasPermission } = useAuth();
   const { t, localizeStatus } = useI18n();
+  const { paymentMethods, getMethodLabel, getPosChipLabel, isMethodEnabled } =
+    useTenantPaymentMethods();
   const { pushToast } = useToast();
 
   const currency = authSession?.tenant?.defaultCurrency ?? "MMK";
@@ -547,35 +551,100 @@ export function DailyClosingTab({ branches }: DailyClosingTabProps) {
                   <CardDescription>{t("cash.dailyClosing.subtitle")}</CardDescription>
                 </CardHeader>
                 <CardContent className="erp-type-body space-y-2">
-                  {[
-                    {
-                      label: t("cash.dailyClosing.totalSalesLabel"),
-                      value: metrics.totalSales,
-                      bold: true,
-                    },
-                    { label: t("dashboard.cashSales"), value: metrics.cashSales },
-                    { label: t("cash.dailyClosing.mmqrSalesLabel"), value: metrics.mmqrSales },
-                    { label: t("cash.dailyClosing.kpaySalesLabel"), value: metrics.kpaySales },
-                    {
-                      label: t("cash.dailyClosing.bankCardSalesLabel"),
-                      value: metrics.bankCardSales,
-                    },
-                    { label: t("cash.dailyClosing.otherSalesLabel"), value: metrics.otherSales },
-                    { label: t("cash.dailyClosing.creditSalesLabel"), value: metrics.creditSales },
-                    { label: t("cash.dailyClosing.discountsLabel"), value: metrics.discountsTotal },
-                    {
-                      label: `${t("cash.dailyClosing.refundsLabel")} (${metrics.refundsCount})`,
-                      value: metrics.refundsTotal,
-                    },
-                    {
-                      label: t("cash.dailyClosing.customerCollectionsLabel"),
-                      value: metrics.customerCollections,
-                    },
-                    {
-                      label: t("cash.dailyClosing.customerCashCollectionsLabel"),
-                      value: metrics.customerCashCollections,
-                    },
-                  ].map((row) => (
+                  {(() => {
+                    const customCash = getCustomPaymentMethodLabel(paymentMethods, "CASH");
+                    const customMmqr = getCustomPaymentMethodLabel(paymentMethods, "MMQR");
+                    const customKpay = getCustomPaymentMethodLabel(paymentMethods, "KPAY");
+                    const bankEnabled = isMethodEnabled("BANK_TRANSFER");
+                    const cardEnabled = isMethodEnabled("CARD");
+                    const customBank = getCustomPaymentMethodLabel(paymentMethods, "BANK_TRANSFER");
+                    const customCard = getCustomPaymentMethodLabel(paymentMethods, "CARD");
+                    const bankCardCustomized =
+                      Boolean(customBank || customCard) || bankEnabled !== cardEnabled;
+                    const activeBankCardParts = [
+                      ...(bankEnabled || (!bankEnabled && !cardEnabled)
+                        ? [getPosChipLabel("BANK_TRANSFER")]
+                        : []),
+                      ...(cardEnabled || (!bankEnabled && !cardEnabled)
+                        ? [getPosChipLabel("CARD")]
+                        : []),
+                    ];
+                    const bankCardLabel = bankCardCustomized
+                      ? t("cash.dailyClosing.methodSalesLabel", {
+                          method: activeBankCardParts.join(" / "),
+                        })
+                      : t("cash.dailyClosing.bankCardSalesLabel");
+
+                    const rows: Array<{ label: string; value: string; bold?: boolean }> = [
+                      {
+                        label: t("cash.dailyClosing.totalSalesLabel"),
+                        value: metrics.totalSales,
+                        bold: true,
+                      },
+                      {
+                        label: customCash
+                          ? t("cash.dailyClosing.methodSalesLabel", { method: customCash })
+                          : t("dashboard.cashSales"),
+                        value: metrics.cashSales,
+                      },
+                      ...(isMethodEnabled("MMQR") || compareDecimal(metrics.mmqrSales, "0") > 0
+                        ? [
+                            {
+                              label: customMmqr
+                                ? t("cash.dailyClosing.methodSalesLabel", { method: customMmqr })
+                                : t("cash.dailyClosing.mmqrSalesLabel"),
+                              value: metrics.mmqrSales,
+                            },
+                          ]
+                        : []),
+                      ...(isMethodEnabled("KPAY") || compareDecimal(metrics.kpaySales, "0") > 0
+                        ? [
+                            {
+                              label: customKpay
+                                ? t("cash.dailyClosing.methodSalesLabel", { method: customKpay })
+                                : t("cash.dailyClosing.kpaySalesLabel"),
+                              value: metrics.kpaySales,
+                            },
+                          ]
+                        : []),
+                      ...(bankEnabled ||
+                      cardEnabled ||
+                      compareDecimal(metrics.bankCardSales, "0") > 0
+                        ? [{ label: bankCardLabel, value: metrics.bankCardSales }]
+                        : []),
+                      ...(isMethodEnabled("CREDIT_NOTE") ||
+                      isMethodEnabled("OTHER") ||
+                      compareDecimal(metrics.otherSales, "0") > 0
+                        ? [
+                            {
+                              label: t("cash.dailyClosing.otherSalesLabel"),
+                              value: metrics.otherSales,
+                            },
+                          ]
+                        : []),
+                      {
+                        label: t("cash.dailyClosing.creditSalesLabel"),
+                        value: metrics.creditSales,
+                      },
+                      {
+                        label: t("cash.dailyClosing.discountsLabel"),
+                        value: metrics.discountsTotal,
+                      },
+                      {
+                        label: `${t("cash.dailyClosing.refundsLabel")} (${metrics.refundsCount})`,
+                        value: metrics.refundsTotal,
+                      },
+                      {
+                        label: t("cash.dailyClosing.customerCollectionsLabel"),
+                        value: metrics.customerCollections,
+                      },
+                      {
+                        label: t("cash.dailyClosing.customerCashCollectionsLabel"),
+                        value: metrics.customerCashCollections,
+                      },
+                    ];
+                    return rows;
+                  })().map((row) => (
                     <div
                       key={row.label}
                       className="flex items-center justify-between border-b border-[var(--border-subtle)]/60 py-1 last:border-b-0"
@@ -676,7 +745,7 @@ export function DailyClosingTab({ branches }: DailyClosingTabProps) {
                         >
                           <div>
                             <p className="erp-type-body-strong">
-                              {localizeStatus(pm.paymentMethod)}
+                              {getMethodLabel(pm.paymentMethod)}
                             </p>
                             <p className="erp-type-caption">
                               {t("cash.dailyClosingUi.txCountDetail", { count: pm.count })}
@@ -758,8 +827,10 @@ export function DailyClosingTab({ branches }: DailyClosingTabProps) {
                           <th>{t("table.cashier")}</th>
                           <th>{t("cash.dailyClosingUi.colShifts")}</th>
                           <th className="text-end">{t("cash.dailyClosingUi.colSales")}</th>
-                          <th className="text-end">{t("status.CASH")}</th>
-                          <th className="text-end">{t("common.mmqrKpayShort")}</th>
+                          <th className="text-end">{getPosChipLabel("CASH")}</th>
+                          <th className="text-end">
+                            {`${getPosChipLabel("MMQR")} / ${getPosChipLabel("KPAY")}`}
+                          </th>
                           <th className="text-end">{t("cash.expectedCashLabel")}</th>
                           <th className="text-end">{t("cash.actualCashLabel")}</th>
                           <th className="text-end">{t("cash.varianceLabel")}</th>
@@ -804,10 +875,13 @@ export function DailyClosingTab({ branches }: DailyClosingTabProps) {
                                 {formatMoneyDisplay(cs.salesTotal, currencyScale, currency)} (
                                 {cs.salesCount})
                               </td>
-                              <td data-label={t("status.CASH")} className="text-end">
+                              <td data-label={getPosChipLabel("CASH")} className="text-end">
                                 {formatMoneyDisplay(cs.cashSales, currencyScale, currency)}
                               </td>
-                              <td data-label={t("common.mmqrKpayShort")} className="text-end">
+                              <td
+                                data-label={`${getPosChipLabel("MMQR")} / ${getPosChipLabel("KPAY")}`}
+                                className="text-end"
+                              >
                                 {formatMoneyDisplay(cs.mmqrSales, currencyScale, currency)} /{" "}
                                 {formatMoneyDisplay(cs.kpaySales, currencyScale, currency)}
                               </td>
@@ -1280,11 +1354,11 @@ export function DailyClosingTab({ branches }: DailyClosingTabProps) {
                     value={`${formatMoneyDisplay(inspectedCashier.salesTotal, currencyScale, currency)} (${inspectedCashier.salesCount})`}
                   />
                   <DetailField
-                    label={t("status.CASH")}
+                    label={getPosChipLabel("CASH")}
                     value={formatMoneyDisplay(inspectedCashier.cashSales, currencyScale, currency)}
                   />
                   <DetailField
-                    label={t("common.mmqrKpayShort")}
+                    label={`${getPosChipLabel("MMQR")} / ${getPosChipLabel("KPAY")}`}
                     value={`${formatMoneyDisplay(inspectedCashier.mmqrSales, currencyScale, currency)} / ${formatMoneyDisplay(inspectedCashier.kpaySales, currencyScale, currency)}`}
                   />
                   <DetailField

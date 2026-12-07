@@ -3,6 +3,8 @@ export 'app_bottom_sheet_scaffold.dart';
 export 'app_button.dart';
 export 'app_card.dart';
 export 'app_feedback.dart';
+export 'app_floating_nav_capsule.dart';
+export 'app_glass_app_bar.dart';
 export 'app_glass_surface.dart';
 export 'app_layout_primitives.dart';
 export 'app_money_metric.dart';

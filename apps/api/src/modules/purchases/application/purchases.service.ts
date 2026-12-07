@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { compareDecimal } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
@@ -32,6 +32,7 @@ import type { StaffTenantContext } from "../../../common/domain/tenant-context.j
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import { CashManagementFacade } from "../../cash-management/application/cash-management.facade.js";
 import { InventoryFacade } from "../../inventory/application/inventory.facade.js";
+import { SettingsFacade } from "../../settings/application/settings.facade.js";
 import {
   calculatePaymentUpdate,
   calculatePurchaseDraft,
@@ -315,6 +316,7 @@ export class PurchasesService {
     private readonly inventoryFacade: InventoryFacade,
     private readonly auditLogsFacade: AuditLogsFacade,
     private readonly cashFacade: CashManagementFacade,
+    @Optional() private readonly settingsFacade?: SettingsFacade,
   ) {}
 
   async listPurchases(
@@ -818,6 +820,7 @@ export class PurchasesService {
             input.amount,
             calendar.currencyScale,
           );
+          await this.settingsFacade?.assertPaymentMethodEnabledInCurrentTx(input.paymentMethod);
           const paymentId = uuidv7();
           const cashierSessionId =
             input.paymentMethod === "CASH"
@@ -1514,6 +1517,8 @@ export class PurchasesService {
             lockedPurchasesById,
             currencyScale: calendar.currencyScale,
           });
+
+          await this.settingsFacade?.assertPaymentMethodEnabledInCurrentTx(input.paymentMethod);
 
           const cashierSessionId =
             input.paymentMethod === "CASH"

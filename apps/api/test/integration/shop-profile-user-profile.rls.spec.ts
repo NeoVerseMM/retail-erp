@@ -785,6 +785,271 @@ describe("Wave 3A — Shop Profile Customization, Receipt Branding, User Profile
     }
   });
 
+  it("persists dynamic paymentMethods toggles & custom labels per tenant and blocks disabled methods at checkout", async () => {
+    const defaultMethods = [
+      { method: "CASH", enabled: true, label: "" },
+      { method: "MMQR", enabled: true, label: "" },
+      { method: "KPAY", enabled: true, label: "" },
+      { method: "BANK_TRANSFER", enabled: true, label: "" },
+      { method: "CARD", enabled: true, label: "" },
+      { method: "CREDIT_NOTE", enabled: true, label: "" },
+      { method: "OTHER", enabled: true, label: "" },
+    ];
+
+    try {
+      // Disabling CASH is strictly rejected with 422 INVALID_SETTING_VALUE
+      const disableCashRes = await request(app.getHttpServer())
+        .patch("/api/v1/settings/shop-profile")
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .send({
+          paymentMethods: [{ method: "CASH", enabled: false, label: "" }],
+        })
+        .expect(422);
+      expect(disableCashRes.body.code).toBe("INVALID_SETTING_VALUE");
+
+      // Owner disables CARD & MMQR and customizes BANK_TRANSFER label
+      const customLabel = `AYA Pay ${runSuffix}`;
+      const patchRes = await request(app.getHttpServer())
+        .patch("/api/v1/settings/shop-profile")
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .send({
+          paymentMethods: [
+            { method: "CARD", enabled: false, label: "" },
+            { method: "MMQR", enabled: false, label: "" },
+            { method: "BANK_TRANSFER", enabled: true, label: customLabel },
+          ],
+        })
+        .expect(200);
+
+      const cardEntry = (
+        patchRes.body.paymentMethods as Array<{ method: string; enabled: boolean; label: string }>
+      ).find((m) => m.method === "CARD");
+      const bankEntry = (
+        patchRes.body.paymentMethods as Array<{ method: string; enabled: boolean; label: string }>
+      ).find((m) => m.method === "BANK_TRANSFER");
+      expect(cardEntry).toEqual({ method: "CARD", enabled: false, label: "" });
+      expect(bankEntry).toEqual({ method: "BANK_TRANSFER", enabled: true, label: customLabel });
+
+      // Cashier (without settings.read) sees updated paymentMethods via GET /api/v1/settings/shop-profile
+      const cashierProfileRes = await request(app.getHttpServer())
+        .get("/api/v1/settings/shop-profile")
+        .set("Authorization", `Bearer ${duwunCashierLiveToken}`)
+        .expect(200);
+      expect(cashierProfileRes.body.paymentMethods).toEqual(patchRes.body.paymentMethods);
+
+      // Tenant B remains strictly isolated with all default paymentMethods enabled
+      const tenantBRes = await request(app.getHttpServer())
+        .get("/api/v1/settings/shop-profile")
+        .set("Authorization", `Bearer ${ownerBToken}`)
+        .expect(200);
+      expect(tenantBRes.body.paymentMethods).toEqual(defaultMethods);
+
+      // POS checkout with disabled CARD method is rejected with 422 PAYMENT_METHOD_DISABLED
+      const branchesRes = await request(app.getHttpServer())
+        .get("/api/v1/branches")
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .expect(200);
+      const liveMainBranchId = (branchesRes.body.data as Array<{ id: string }>)[0]!.id;
+
+      const customersRes = await request(app.getHttpServer())
+        .get("/api/v1/customers")
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .expect(200);
+      const walkInCustomer = (
+        customersRes.body.data as Array<{ id: string; isWalkIn: boolean }>
+      ).find((c) => c.isWalkIn)!;
+
+      const productsRes = await request(app.getHttpServer())
+        .get("/api/v1/products?search=DW-CBL-25")
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .expect(200);
+      const cableProduct = (
+        productsRes.body.data as Array<{
+          id: string;
+          baseUnitId: string;
+          defaultSellingPrice: string;
+        }>
+      )[0]!;
+
+      const currentSessionRes = await request(app.getHttpServer())
+        .get(`/api/v1/cashier-sessions/current?branchId=${liveMainBranchId}`)
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .expect(200);
+      let tempSessionId: string | null = null;
+      if (!currentSessionRes.body.session) {
+        const drawersRes = await request(app.getHttpServer())
+          .get(`/api/v1/cash/drawers?branchId=${liveMainBranchId}`)
+          .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+          .expect(200);
+        const occupiedIds = new Set(
+          (
+            (currentSessionRes.body.openDrawerSessions as Array<{ cashDrawerId: string }>) ?? []
+          ).map((s) => s.cashDrawerId),
+        );
+        const freeDrawer = (drawersRes.body as Array<{ id: string; isActive: boolean }>).find(
+          (d) => d.isActive && !occupiedIds.has(d.id),
+        );
+        if (freeDrawer) {
+          tempSessionId = (
+            await request(app.getHttpServer())
+              .post("/api/v1/cashier-sessions/open")
+              .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+              .set("Idempotency-Key", uuidv7())
+              .send({
+                branchId: liveMainBranchId,
+                cashDrawerId: freeDrawer.id,
+                openingFloatAmount: "0",
+              })
+              .expect(201)
+          ).body.id as string;
+        }
+      }
+
+      const blockedCheckoutRes = await request(app.getHttpServer())
+        .post("/api/v1/sales/checkout")
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .set("Idempotency-Key", uuidv7())
+        .send({
+          branchId: liveMainBranchId,
+          customerId: walkInCustomer.id,
+          channel: "POS",
+          items: [
+            {
+              productId: cableProduct.id,
+              unitId: cableProduct.baseUnitId,
+              quantity: "1",
+              actualUnitPrice: cableProduct.defaultSellingPrice,
+            },
+          ],
+          payments: [
+            {
+              paymentMethod: "CARD",
+              amount: cableProduct.defaultSellingPrice,
+            },
+          ],
+        })
+        .expect(422);
+      expect(blockedCheckoutRes.body.code).toBe("PAYMENT_METHOD_DISABLED");
+
+      // Customer Portal & Customer Statement expose the tenant's custom paymentMethodLabel across RLS safely
+      await request(app.getHttpServer())
+        .post("/api/v1/stock-adjustments")
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .set("Idempotency-Key", uuidv7())
+        .send({
+          branchId: liveMainBranchId,
+          productId: cableProduct.id,
+          reasonCode: "OPENING",
+          quantityDelta: "1.0",
+          unitCost: "1000.0000",
+        })
+        .expect(201);
+
+      const portalCustPhone = `0998${String(Date.now()).slice(-7)}`;
+      const portalCustRes = await request(app.getHttpServer())
+        .post("/api/v1/customers")
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .send({
+          code: `PC-${runSuffix.slice(-6).toUpperCase()}`,
+          name: `Portal Label Tester ${runSuffix}`,
+          phone: portalCustPhone,
+        })
+        .expect(201);
+      const portalCustId = portalCustRes.body.id as string;
+
+      await request(app.getHttpServer())
+        .post(`/api/v1/customers/${portalCustId}/portal-access`)
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .send({ phone: portalCustPhone, passcode: "246810" })
+        .expect(201);
+
+      const allowedCheckoutRes = await request(app.getHttpServer())
+        .post("/api/v1/sales/checkout")
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .set("Idempotency-Key", uuidv7())
+        .send({
+          branchId: liveMainBranchId,
+          customerId: portalCustId,
+          channel: "POS",
+          items: [
+            {
+              productId: cableProduct.id,
+              unitId: cableProduct.baseUnitId,
+              quantity: "1",
+              actualUnitPrice: cableProduct.defaultSellingPrice,
+            },
+          ],
+          payments: [
+            {
+              paymentMethod: "BANK_TRANSFER",
+              amount: cableProduct.defaultSellingPrice,
+              referenceNo: `AYA-${runSuffix}`,
+            },
+          ],
+        })
+        .expect(201);
+
+      const portalInvoiceId = allowedCheckoutRes.body.invoice.id as string;
+      const portalReceiptId = allowedCheckoutRes.body.payments[0]?.receiptId as string;
+
+      const statementRes = await request(app.getHttpServer())
+        .get(`/api/v1/customers/${portalCustId}/statement`)
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .expect(200);
+      expect(
+        (statementRes.body.entries as Array<{ description: string }>).some((e) =>
+          e.description.includes(`Payment Received (${customLabel})`),
+        ),
+      ).toBe(true);
+
+      const portalLoginRes = await request(app.getHttpServer())
+        .post("/api/v1/auth/portal/login")
+        .send({ tenantCode: "DUWUNSTAR", phone: portalCustPhone, passcode: "246810" })
+        .expect(200);
+      const portalToken = portalLoginRes.body.accessToken as string;
+
+      const portalReceiptsRes = await request(app.getHttpServer())
+        .get("/api/v1/portal/receipts")
+        .set("Authorization", `Bearer ${portalToken}`)
+        .expect(200);
+      expect(portalReceiptsRes.body.data[0]).toMatchObject({
+        id: portalReceiptId,
+        paymentMethod: "BANK_TRANSFER",
+        paymentMethodLabel: customLabel,
+      });
+
+      const portalReceiptDetailRes = await request(app.getHttpServer())
+        .get(`/api/v1/portal/receipts/${portalReceiptId}`)
+        .set("Authorization", `Bearer ${portalToken}`)
+        .expect(200);
+      expect(portalReceiptDetailRes.body.paymentMethodLabel).toBe(customLabel);
+
+      const portalInvoiceDetailRes = await request(app.getHttpServer())
+        .get(`/api/v1/portal/invoices/${portalInvoiceId}`)
+        .set("Authorization", `Bearer ${portalToken}`)
+        .expect(200);
+      expect(portalInvoiceDetailRes.body.allocations[0]?.paymentMethodLabel).toBe(customLabel);
+
+      if (tempSessionId) {
+        await request(app.getHttpServer())
+          .post(`/api/v1/cashier-sessions/${tempSessionId}/close`)
+          .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+          .set("Idempotency-Key", uuidv7())
+          .send({
+            closeReason: "END_OF_DAY",
+            actualClosingCash: "0",
+          })
+          .expect(200);
+      }
+    } finally {
+      await request(app.getHttpServer())
+        .patch("/api/v1/settings/shop-profile")
+        .set("Authorization", `Bearer ${duwunOwnerLiveToken}`)
+        .send({ paymentMethods: defaultMethods })
+        .expect(200);
+    }
+  });
+
   it("updates GET/PATCH /api/v1/users/me/profile and revokes ONLY other device sessions on POST /api/v1/users/me/change-password", async () => {
     // 1. Update Cashier fullName & phone, verify via GET, and restore cleanly
     try {

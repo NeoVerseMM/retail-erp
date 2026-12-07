@@ -112,6 +112,23 @@ void main() {
       expect(AppSemanticColors.dark.textSecondary, const Color(0xFFC4C4CC));
       expect(AppSemanticColors.dark.textMuted, const Color(0xFF9A9AA4));
 
+      expect(AppSemanticColors.light.iconSuccess, const Color(0xFF34C759));
+      expect(AppSemanticColors.light.iconWarning, const Color(0xFFFF9500));
+      expect(AppSemanticColors.light.iconDanger, const Color(0xFFFF3B30));
+      expect(AppSemanticColors.light.iconInfo, const Color(0xFF007AFF));
+      expect(AppSemanticColors.light.iconTeal, const Color(0xFF007AFF));
+      expect(AppSemanticColors.light.iconPurple, const Color(0xFFFF9500));
+      expect(AppSemanticColors.light.onDanger, const Color(0xFFFFFFFF));
+
+      expect(AppSemanticColors.dark.iconSuccess, const Color(0xFF30D158));
+      expect(AppSemanticColors.dark.iconWarning, const Color(0xFFFF9F0A));
+      expect(AppSemanticColors.dark.iconDanger, const Color(0xFFFF453A));
+      expect(AppSemanticColors.dark.iconInfo, const Color(0xFF0A84FF));
+      expect(AppSemanticColors.dark.iconTeal, const Color(0xFF0A84FF));
+      expect(AppSemanticColors.dark.iconPurple, const Color(0xFFFF9F0A));
+      expect(AppSemanticColors.dark.dangerSolid, const Color(0xFFD70015));
+      expect(AppSemanticColors.dark.onDanger, const Color(0xFFFFFFFF));
+
       for (final scheme in <AppSemanticColors>[AppSemanticColors.light, AppSemanticColors.dark]) {
         expect(_contrastRatio(scheme.textPrimary, scheme.surface), greaterThanOrEqualTo(4.5));
         expect(_contrastRatio(scheme.textPrimary, scheme.canvas), greaterThanOrEqualTo(4.5));
@@ -119,13 +136,28 @@ void main() {
         expect(_contrastRatio(scheme.textMuted, scheme.surface), greaterThanOrEqualTo(4.5));
         expect(_contrastRatio(scheme.accent, scheme.surface), greaterThanOrEqualTo(4.5));
         expect(_contrastRatio(scheme.onPrimary, scheme.primary), greaterThanOrEqualTo(4.5));
-        expect(_contrastRatio(scheme.onDanger, scheme.danger), greaterThanOrEqualTo(4.5));
+        expect(_contrastRatio(scheme.onDanger, scheme.dangerSolid), greaterThanOrEqualTo(4.5));
+        expect(_contrastRatio(scheme.danger, scheme.surface), greaterThanOrEqualTo(4.5));
         expect(_contrastRatio(scheme.success, scheme.successSoft), greaterThanOrEqualTo(4.5));
+        expect(_contrastRatio(scheme.warning, scheme.warningSoft), greaterThanOrEqualTo(4.5));
         expect(_contrastRatio(scheme.loyalty, scheme.loyaltySoft), greaterThanOrEqualTo(4.5));
         expect(_contrastRatio(scheme.danger, scheme.dangerSoft), greaterThanOrEqualTo(4.5));
         expect(_contrastRatio(scheme.controlBorder, scheme.canvas), greaterThanOrEqualTo(3.0));
         expect(_contrastRatio(scheme.controlBorder, scheme.surface), greaterThanOrEqualTo(3.0));
       }
+
+      expect(
+        _contrastRatio(AppSemanticColors.highContrastLight.iconSuccess, AppPalette.lightSurface),
+        greaterThanOrEqualTo(4.4),
+      );
+      expect(
+        _contrastRatio(AppSemanticColors.highContrastLight.iconWarning, AppPalette.lightSurface),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        _contrastRatio(AppSemanticColors.highContrastLight.iconDanger, AppPalette.lightSurface),
+        greaterThanOrEqualTo(4.5),
+      );
     });
 
     test('Liquid Mist materials satisfy blur sigma caps and alpha-composited WCAG AA contrast', () {
@@ -209,6 +241,7 @@ void main() {
         for (final TextStyle style in allEnRoles) {
           expect(style.fontFamily, 'Inter');
           expect(style.fontFamilyFallback?.first, 'NotoSansMyanmar');
+          expect(style.fontSize, greaterThanOrEqualTo(12));
         }
 
         expect(AppTypography.pageTitle(fg).fontSize, 20);
@@ -254,6 +287,7 @@ void main() {
 
         for (final TextStyle style in allMyRoles) {
           expect(style.height, greaterThanOrEqualTo(1.55));
+          expect(style.letterSpacing, 0);
         }
       },
     );

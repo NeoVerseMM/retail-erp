@@ -1,6 +1,18 @@
 "use client";
 
-import { AlertTriangle, Check, CheckCircle2, Wallet, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  MoreHorizontal,
+  Pause,
+  Printer,
+  ScanBarcode,
+  Sparkles,
+  Wallet,
+  X,
+  XCircle,
+} from "lucide-react";
 import { StatusBadge } from "@/components/erp-ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -63,16 +75,16 @@ const RESPONSIBILITY_ROWS = [
     swatchStyle: { backgroundColor: "#283347", borderColor: "#DADDE8" },
   },
   {
-    role: "Semantic Status Registry",
-    foundation: "Green · Amber · Red · Info Blue · Neutral Grey",
-    tokens: "--status-{success,warning,danger,info,neutral}-{fg,bg,border}",
+    role: "4-Color Apple System Signals & AA Status",
+    foundation: "Apple Green #34C759 · Orange #FF9500 · Red #FF3B30 · Blue #007AFF",
+    tokens: "--icon-signal-{success,warning,danger,info}, --status-*-{fg,bg,border,solid}",
     useFor:
-      "Genuine operational states only: Low Stock, Out of Stock, Overdue AR, Balance Due, Voided, Finalized, Settled — always with icon + text.",
+      "StatusBadge micro-glyphs, Alert/Toast squircle icon wells, floating camera/print/POS pills, white-ink Destructive CTAs (#D70015), and >= 4.5:1 AA status text.",
     avoid:
-      "Replacing operational warnings with neutral grey, or using warning amber / success green on normal chart series or neutral totals.",
+      "Introducing extra purple/mint hue sprawl, black text on dark-mode destructive buttons, or full-chroma icon green/orange directly on 12-13px body text.",
     swatchStyle: {
-      backgroundColor: "var(--status-warning-bg)",
-      borderColor: "var(--status-warning-fg)",
+      backgroundColor: "var(--icon-signal-success)",
+      borderColor: "var(--icon-signal-success)",
     },
   },
 ] as const;
@@ -430,7 +442,7 @@ export function ColorUsageGuidelines({ isMy }: ColorUsageGuidelinesProps) {
                   <div className="flex items-center justify-between gap-1">
                     <span className="erp-type-caption text-[var(--text-muted)]">Low Stock</span>
                     <AlertTriangle
-                      className="size-3.5 text-[var(--status-warning-fg)]"
+                      className="size-3.5 text-[var(--icon-signal-warning)]"
                       aria-hidden="true"
                     />
                   </div>
@@ -583,7 +595,63 @@ export function ColorUsageGuidelines({ isMy }: ColorUsageGuidelinesProps) {
           </div>
         </div>
 
-        {/* 6. Dual Light & True Dark Theme Previews */}
+        {/* 6. Dual-Tier Apple Signal Icons & Floating Control Pills */}
+        <div
+          className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-md)] p-3"
+          data-testid="ds-apple-signal-floating-controls"
+        >
+          <div className="space-y-0.5">
+            <h3 className="erp-type-subsection-title text-[var(--text-primary)]">
+              Dual-Tier Signal Icons &amp; Floating Utility Pills
+            </h3>
+            <p className="erp-type-helper-text text-[var(--text-secondary)]">
+              Paired icons, tinted squircle wells, and floating utility pills use luminous Apple
+              signals (`--icon-signal-*`), while standalone colored figures use hue-matched &ge;
+              4.5:1 AA tokens (`--status-*-fg`).
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="floating" size="sm" className="gap-1.5">
+              <ScanBarcode
+                className="size-3.5 text-[var(--icon-signal-success)]"
+                aria-hidden="true"
+              />
+              <span>Scan Barcode</span>
+            </Button>
+            <Button type="button" variant="floating" size="sm" className="gap-1.5">
+              <Pause className="size-3.5 text-[var(--icon-signal-warning)]" aria-hidden="true" />
+              <span>Hold Cart</span>
+            </Button>
+            <Button type="button" variant="floating" size="sm" className="gap-1.5">
+              <Printer className="size-3.5 text-[var(--icon-signal-info)]" aria-hidden="true" />
+              <span>Print Receipt</span>
+            </Button>
+            <Button type="button" variant="floating" size="sm" className="gap-1.5">
+              <Sparkles className="size-3.5 text-[var(--icon-signal-warning)]" aria-hidden="true" />
+              <span>Loyalty +148 pts</span>
+            </Button>
+            <Button
+              type="button"
+              variant="floatingGlass"
+              size="icon"
+              aria-label="More actions"
+              title="More actions"
+            >
+              <MoreHorizontal className="size-4" aria-hidden="true" />
+            </Button>
+            <Button
+              type="button"
+              variant="floatingDanger"
+              size="icon"
+              aria-label="Void cart"
+              title="Void cart"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
+
+        {/* 7. Dual Light & True Dark Theme Previews */}
         <div className="space-y-2" data-testid="ds-color-usage-dual-preview">
           <div>
             <h3 className="erp-type-subsection-title text-[var(--text-primary)]">

@@ -146,6 +146,7 @@ void main() {
         'receiptNumber': 'RCP-1',
         'paymentNumber': 'PAY-1',
         'paymentMethod': 'BANK_TRANSFER',
+        'paymentMethodLabel': 'AYA Pay',
         'paymentStatus': 'POSTED',
         'amount': '25000.0000',
         'issuedAt': '2026-11-23T08:00:00.000Z',
@@ -156,6 +157,22 @@ void main() {
       expect(portalReceipt.shopTagline, 'Duwun Tagline');
       expect(portalReceipt.kbzPayPhone, '09777111222');
       expect(portalReceipt.wavePayPhone, isNull);
+      expect(portalReceipt.paymentMethodLabel, 'AYA Pay');
+      expect(portalReceipt.resolvePaymentMethodDisplay((code) => 'Fallback:$code'), 'AYA Pay');
+
+      final defaultLabelAllocation = PortalInvoiceAllocation.fromJson(<String, dynamic>{
+        'id': 'alloc-1',
+        'paymentId': 'pay-2',
+        'paymentNumber': 'PAY-2',
+        'paymentMethod': 'KPAY',
+        'paymentMethodLabel': '   ',
+        'allocatedAmount': '1000.00',
+        'paidAt': '2026-11-23T08:00:00.000Z',
+      });
+      expect(
+        defaultLabelAllocation.resolvePaymentMethodDisplay((code) => 'Localized:$code'),
+        'Localized:KPAY',
+      );
 
       final page1Meta = PortalPageMeta.fromJson(<String, dynamic>{
         'page': 1,

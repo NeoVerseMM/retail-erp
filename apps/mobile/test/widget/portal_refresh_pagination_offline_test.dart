@@ -272,7 +272,10 @@ void main() {
     // Switch to Invoices tab and select Voided filter -> Invoices tab shows INV-2026-0999.
     await tester.tap(find.text(AppL10n.en.portalNavInvoices).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilterChip, AppL10n.en.filterVoided));
+    final voidedChip = find.widgetWithText(FilterChip, AppL10n.en.filterVoided);
+    await tester.ensureVisible(voidedChip);
+    await tester.pumpAndSettle();
+    await tester.tap(voidedChip);
     await tester.pumpAndSettle();
     expect(find.text('INV-2026-0999'), findsOneWidget);
 

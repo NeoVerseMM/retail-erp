@@ -494,7 +494,8 @@ function AdminInventoryContent({
             {
               id: "adjustments",
               label: t("inventoryOps.tabAdjustments"),
-              count: (pendingAdjustmentsQuery.data ?? 0) > 0 ? pendingAdjustmentsQuery.data : undefined,
+              count:
+                (pendingAdjustmentsQuery.data ?? 0) > 0 ? pendingAdjustmentsQuery.data : undefined,
               testId: "inv-tab-adjustments",
             },
             {

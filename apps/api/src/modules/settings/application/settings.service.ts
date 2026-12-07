@@ -19,6 +19,11 @@ import {
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import {
+  DEFAULT_PAYMENT_METHODS_CONFIG,
+  mergeAndValidatePaymentMethods,
+  normalizePaymentMethodsSettingValue,
+} from "../domain/payment-methods-config.js";
+import {
   type NumberSequenceRecord,
   SETTING_REPOSITORY_PORT,
   type SettingRecord,
@@ -41,6 +46,7 @@ export const ALLOWED_SETTING_KEYS = [
   "tax.default_rate_percent",
   "receipt.footer_note",
   "shop.profile",
+  "payments.methods",
   "pos.require_manager_pin_for_override",
   "invoices.void_window_hours",
 ] as const;
@@ -187,6 +193,16 @@ function validateAndNormalizeSetting(
       return {
         key: "shop.profile",
         normalizedValue: normalizeShopProfileValue(value),
+      };
+    }
+
+    case "payments.methods": {
+      return {
+        key: "payments.methods",
+        normalizedValue: normalizePaymentMethodsSettingValue(value) as unknown as Record<
+          string,
+          unknown
+        >,
       };
     }
 
@@ -518,6 +534,7 @@ export class SettingsService {
       normalizedNameSecondary !== undefined ||
       normalizedTimezone !== undefined;
     const hasProfileUpdates = SHOP_PROFILE_KEYS.some((key) => input[key] !== undefined);
+    const hasPaymentMethodsUpdates = input.paymentMethods !== undefined;
 
     let profileCompensationTarget:
       | { readonly name: string; readonly nameSecondary: string | null; readonly timezone: string }
@@ -530,8 +547,19 @@ export class SettingsService {
         const nextProfileValue = hasProfileUpdates
           ? mergeAndValidateShopProfile(existing, input)
           : undefined;
+        const nextPaymentMethods = hasPaymentMethodsUpdates
+          ? mergeAndValidatePaymentMethods(
+              existing.paymentMethods ?? DEFAULT_PAYMENT_METHODS_CONFIG,
+              input.paymentMethods,
+            )
+          : undefined;
 
-        if (!hasTenantUpdates && !hasProfileUpdates && normalizedFooterNote === undefined) {
+        if (
+          !hasTenantUpdates &&
+          !hasProfileUpdates &&
+          normalizedFooterNote === undefined &&
+          nextPaymentMethods === undefined
+        ) {
           return existing;
         }
 
@@ -553,6 +581,7 @@ export class SettingsService {
           ...(normalizedFooterNote !== undefined
             ? { receiptFooterNote: normalizedFooterNote }
             : {}),
+          ...(nextPaymentMethods !== undefined ? { paymentMethods: nextPaymentMethods } : {}),
         });
 
         if (hasTenantUpdates) {
@@ -587,6 +616,9 @@ export class SettingsService {
             receiptHeaderNote: existing.receiptHeaderNote,
             receiptFooterNote: existing.receiptFooterNote,
             hasLogo: existing.logoUrl.length > 0,
+            ...(nextPaymentMethods !== undefined
+              ? { paymentMethods: existing.paymentMethods ?? DEFAULT_PAYMENT_METHODS_CONFIG }
+              : {}),
           },
           newValues: {
             name: updated.name,
@@ -605,6 +637,9 @@ export class SettingsService {
             receiptHeaderNote: updated.receiptHeaderNote,
             receiptFooterNote: updated.receiptFooterNote,
             hasLogo: updated.logoUrl.length > 0,
+            ...(nextPaymentMethods !== undefined
+              ? { paymentMethods: updated.paymentMethods ?? nextPaymentMethods }
+              : {}),
           },
           requestId: principal.requestId,
         });

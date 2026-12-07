@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsObject,
@@ -18,6 +19,11 @@ import {
 } from "class-validator";
 import { TrimString } from "../../../common/presentation/dto/trim.decorator.js";
 import { ALLOWED_SETTING_KEYS } from "../application/settings.service.js";
+import {
+  CONFIGURABLE_PAYMENT_METHODS,
+  type ConfigurablePaymentMethodCode,
+  PAYMENT_METHOD_LABEL_MAX_LENGTH,
+} from "../domain/payment-methods-config.js";
 import { SHOP_PROFILE_MAX_LENGTHS } from "../domain/shop-profile.js";
 
 export class SettingUpdateItemDto {
@@ -196,6 +202,38 @@ export class ShopProfileResponseDto {
 
   @ApiProperty({ example: "" })
   readonly logoUrl!: string;
+
+  @ApiProperty({ type: () => [PaymentMethodSettingDto] })
+  readonly paymentMethods!: PaymentMethodSettingDto[];
+}
+
+export class PaymentMethodSettingDto {
+  @ApiProperty({ enum: CONFIGURABLE_PAYMENT_METHODS, example: "BANK_TRANSFER" })
+  readonly method!: ConfigurablePaymentMethodCode;
+
+  @ApiProperty({ example: true })
+  readonly enabled!: boolean;
+
+  @ApiProperty({ example: "" })
+  readonly label!: string;
+}
+
+export class UpdatePaymentMethodItemDto {
+  @ApiProperty({ enum: CONFIGURABLE_PAYMENT_METHODS, example: "BANK_TRANSFER" })
+  @IsIn(CONFIGURABLE_PAYMENT_METHODS)
+  readonly method!: ConfigurablePaymentMethodCode;
+
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  @IsBoolean()
+  readonly enabled?: boolean;
+
+  @ApiPropertyOptional({ example: "AYA Pay", maxLength: PAYMENT_METHOD_LABEL_MAX_LENGTH })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(PAYMENT_METHOD_LABEL_MAX_LENGTH)
+  readonly label?: string;
 }
 
 export class UpdateShopProfileDto {
@@ -317,4 +355,13 @@ export class UpdateShopProfileDto {
   @IsString()
   @MaxLength(SHOP_PROFILE_MAX_LENGTHS.logoUrl)
   readonly logoUrl?: string;
+
+  @ApiPropertyOptional({ type: () => [UpdatePaymentMethodItemDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(CONFIGURABLE_PAYMENT_METHODS.length)
+  @ValidateNested({ each: true })
+  @Type(() => UpdatePaymentMethodItemDto)
+  readonly paymentMethods?: UpdatePaymentMethodItemDto[];
 }

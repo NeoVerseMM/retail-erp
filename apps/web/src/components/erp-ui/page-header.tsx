@@ -8,7 +8,7 @@ import {
   usePageHeaderSlot,
   type HeaderInlineBreakpoint,
 } from "@/components/erp-shell/page-header-context";
-import { translate } from "@/i18n/helpers";
+import { containsMyanmarScript, translate } from "@/i18n/helpers";
 import { useOptionalLocale } from "@/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
 
@@ -210,7 +210,16 @@ export function PageHeader({
                     </div>
                   ) : null}
                   {subtitle ? (
-                    <div className="erp-type-caption text-[var(--text-secondary)]">{subtitle}</div>
+                    <div
+                      className={cn(
+                        "erp-type-caption text-[var(--text-muted)]",
+                        typeof subtitle === "string" && containsMyanmarScript(subtitle)
+                          ? "font-myanmar"
+                          : undefined,
+                      )}
+                    >
+                      {subtitle}
+                    </div>
                   ) : null}
                 </div>
               ) : null}

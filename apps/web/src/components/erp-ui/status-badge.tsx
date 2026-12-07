@@ -2,12 +2,13 @@
 
 import { createElement, type HTMLAttributes, type ReactNode } from "react";
 import enMessages from "@/i18n/en.json";
-import { localizeStatus } from "@/i18n/helpers";
+import { localizeStatus, myanmarScriptClassName } from "@/i18n/helpers";
 import { useOptionalLocale } from "@/i18n/i18n-provider";
+import { useOptionalPaymentMethodCustomLabel } from "@/features/settings/payment-methods-context";
 import { cn } from "@/lib/utils";
 import type { AppLocale } from "@/providers/preferences-helpers";
 
-export type StatusTone = "success" | "warning" | "danger" | "info" | "neutral";
+export type StatusTone = "success" | "warning" | "danger" | "info" | "neutral" | "loyalty";
 export type StatusBadgeSize = "sm" | "md";
 export type StatusIconKind = "check" | "alert" | "x" | "info" | "clock" | "minus" | "file";
 
@@ -22,6 +23,7 @@ const DEFAULT_TONE_ICON: Record<StatusTone, StatusIconKind> = {
   danger: "x",
   info: "info",
   neutral: "clock",
+  loyalty: "check",
 };
 
 export const STATUS_REGISTRY: Readonly<Record<string, StatusRegistryEntry>> = {
@@ -186,16 +188,17 @@ const BADGE_SURFACE_CLASS =
   "border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)]";
 
 const TONE_ICON_CLASSES: Record<StatusTone, string> = {
-  success: "text-[var(--status-success-fg)]",
-  warning: "text-[var(--status-warning-fg)]",
-  danger: "text-[var(--status-danger-fg)]",
-  info: "text-[var(--status-info-fg)]",
+  success: "text-[var(--icon-signal-success)]",
+  warning: "text-[var(--icon-signal-warning)]",
+  danger: "text-[var(--icon-signal-danger)]",
+  info: "text-[var(--icon-signal-info)]",
   neutral: "text-[var(--text-muted)]",
+  loyalty: "text-[var(--icon-signal-purple)]",
 };
 
 const SIZE_CLASSES: Record<StatusBadgeSize, string> = {
   sm: "px-2 py-0.5 font-medium",
-  md: "px-2.5 py-1 text-[12.5px] font-medium",
+  md: "erp-type-navigation-label px-2.5 py-1 font-medium",
 };
 
 const ICON_SIZE_CLASSES: Record<StatusBadgeSize, string> = {
@@ -342,7 +345,13 @@ export function StatusBadge({
   ...rest
 }: StatusBadgeProps) {
   const locale = useOptionalLocale();
-  const resolved = resolveStatusBadge({ status, label, tone, locale });
+  const customPaymentLabel = useOptionalPaymentMethodCustomLabel(status);
+  const resolved = resolveStatusBadge({
+    status,
+    label: label ?? customPaymentLabel ?? undefined,
+    tone,
+    locale,
+  });
   const iconNode =
     icon === false
       ? null
@@ -366,6 +375,7 @@ export function StatusBadge({
         "erp-type-label erp-status-badge inline-flex items-center gap-1.5 rounded-[var(--radius-badge)] border whitespace-nowrap",
         BADGE_SURFACE_CLASS,
         SIZE_CLASSES[size],
+        myanmarScriptClassName(resolved.label),
         className,
       ),
       ...rest,

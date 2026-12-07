@@ -105,71 +105,67 @@ class _AppSearchFieldState extends State<AppSearchField> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final highContrast = MediaQuery.highContrastOf(context);
     final isMyanmar = context.isMyanmarLocale;
     final textMyanmar = isMyanmar || _hasMyanmarValue;
+    final effectiveHintText = widget.hintText ?? widget.label;
     final hintMyanmar =
-        widget.hintText != null &&
-        (isMyanmar || AppSearchField._myanmarScriptPattern.hasMatch(widget.hintText!));
+        isMyanmar || AppSearchField._myanmarScriptPattern.hasMatch(effectiveHintText);
     final effectiveClearTooltip = widget.clearTooltip ?? context.l10n.clearSearchTooltip;
     final pillRadius = BorderRadius.circular(AppRadius.search);
+    final restingBorderColor = highContrast ? colors.controlBorder : colors.border;
     final outline = OutlineInputBorder(
       borderRadius: pillRadius,
-      borderSide: BorderSide(color: colors.border),
+      borderSide: BorderSide(color: restingBorderColor),
     );
 
-    return Semantics(
-      textField: true,
-      label: widget.label,
-      child: TextFormField(
-        controller: widget.controller,
-        focusNode: widget.focusNode,
-        enabled: widget.enabled,
-        onChanged: _handleChanged,
-        onFieldSubmitted: widget.onSubmitted,
-        textInputAction: TextInputAction.search,
-        style: AppTypography.body(colors.textPrimary, myanmar: textMyanmar),
-        decoration: InputDecoration(
-          hintText: widget.hintText,
-          hintStyle: widget.hintText != null
-              ? AppTypography.body(colors.textMuted, myanmar: hintMyanmar)
-              : null,
-          filled: true,
-          fillColor: colors.surfaceSubtle,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          prefixIcon: Icon(Icons.search, size: 18, color: colors.textMuted),
-          prefixIconConstraints: const BoxConstraints(
-            minWidth: AppTouchTarget.minSize,
-            minHeight: AppTouchTarget.minSize,
-          ),
-          suffixIcon: widget.onClear != null
-              ? AnimatedSwitcher(
-                  duration: AppMotion.duration(context, AppMotion.micro),
-                  switchInCurve: AppMotion.curve(context, AppMotion.curveEnter),
-                  switchOutCurve: AppMotion.curve(context, AppMotion.curveExit),
-                  child: widget.showClearButton
-                      ? IconButton(
-                          key: const ValueKey<String>('clear-button'),
-                          tooltip: effectiveClearTooltip,
-                          onPressed: widget.onClear,
-                          constraints: const BoxConstraints(
-                            minWidth: AppTouchTarget.minSize,
-                            minHeight: AppTouchTarget.minSize,
-                          ),
-                          icon: Icon(Icons.clear, size: 18, color: colors.textMuted),
-                        )
-                      : const SizedBox.shrink(key: ValueKey<String>('clear-empty')),
-                )
-              : null,
-          border: outline,
-          enabledBorder: outline,
-          disabledBorder: OutlineInputBorder(
-            borderRadius: pillRadius,
-            borderSide: BorderSide(color: colors.border.withValues(alpha: 0.5)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: pillRadius,
-            borderSide: BorderSide(color: colors.accent, width: 1.5),
-          ),
+    return TextFormField(
+      controller: widget.controller,
+      focusNode: widget.focusNode,
+      enabled: widget.enabled,
+      onChanged: _handleChanged,
+      onFieldSubmitted: widget.onSubmitted,
+      textInputAction: TextInputAction.search,
+      style: AppTypography.body(colors.textPrimary, myanmar: textMyanmar),
+      decoration: InputDecoration(
+        hintText: effectiveHintText,
+        hintStyle: AppTypography.body(colors.textMuted, myanmar: hintMyanmar),
+        filled: true,
+        fillColor: colors.surfaceSubtle,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        prefixIcon: Icon(Icons.search, size: 18, color: colors.textMuted),
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: AppTouchTarget.minSize,
+          minHeight: AppTouchTarget.minSize,
+        ),
+        suffixIcon: widget.onClear != null
+            ? AnimatedSwitcher(
+                duration: AppMotion.duration(context, AppMotion.micro),
+                switchInCurve: AppMotion.curve(context, AppMotion.curveEnter),
+                switchOutCurve: AppMotion.curve(context, AppMotion.curveExit),
+                child: widget.showClearButton
+                    ? IconButton(
+                        key: const ValueKey<String>('clear-button'),
+                        tooltip: effectiveClearTooltip,
+                        onPressed: widget.onClear,
+                        constraints: const BoxConstraints(
+                          minWidth: AppTouchTarget.minSize,
+                          minHeight: AppTouchTarget.minSize,
+                        ),
+                        icon: Icon(Icons.clear, size: 18, color: colors.textMuted),
+                      )
+                    : const SizedBox.shrink(key: ValueKey<String>('clear-empty')),
+              )
+            : null,
+        border: outline,
+        enabledBorder: outline,
+        disabledBorder: OutlineInputBorder(
+          borderRadius: pillRadius,
+          borderSide: BorderSide(color: restingBorderColor.withValues(alpha: 0.5)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: pillRadius,
+          borderSide: BorderSide(color: colors.accent, width: 1.5),
         ),
       ),
     );

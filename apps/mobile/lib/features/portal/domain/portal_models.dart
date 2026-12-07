@@ -244,20 +244,28 @@ class PortalInvoiceAllocation {
     required this.paymentMethod,
     required this.allocatedAmount,
     required this.paidAt,
+    this.paymentMethodLabel,
   });
 
   final String id;
   final String paymentId;
   final String paymentNumber;
   final String paymentMethod;
+  final String? paymentMethodLabel;
   final String allocatedAmount;
   final String paidAt;
+
+  String resolvePaymentMethodDisplay(String Function(String) fallbackResolver) {
+    final custom = paymentMethodLabel?.trim();
+    return (custom != null && custom.isNotEmpty) ? custom : fallbackResolver(paymentMethod);
+  }
 
   factory PortalInvoiceAllocation.fromJson(Map<String, dynamic> json) => PortalInvoiceAllocation(
     id: json['id'] as String? ?? '',
     paymentId: json['paymentId'] as String? ?? '',
     paymentNumber: json['paymentNumber'] as String? ?? '',
     paymentMethod: json['paymentMethod'] as String? ?? '',
+    paymentMethodLabel: json['paymentMethodLabel'] as String?,
     allocatedAmount: json['allocatedAmount'] as String? ?? '0',
     paidAt: json['paidAt'] as String? ?? '',
   );
@@ -332,6 +340,7 @@ class PortalReceiptSummary {
     required this.paymentStatus,
     required this.amount,
     required this.issuedAt,
+    this.paymentMethodLabel,
     this.notes,
   });
 
@@ -340,10 +349,16 @@ class PortalReceiptSummary {
   final String receiptNumber;
   final String paymentNumber;
   final String paymentMethod;
+  final String? paymentMethodLabel;
   final String paymentStatus;
   final String amount;
   final String issuedAt;
   final String? notes;
+
+  String resolvePaymentMethodDisplay(String Function(String) fallbackResolver) {
+    final custom = paymentMethodLabel?.trim();
+    return (custom != null && custom.isNotEmpty) ? custom : fallbackResolver(paymentMethod);
+  }
 
   factory PortalReceiptSummary.fromJson(Map<String, dynamic> json) => PortalReceiptSummary(
     id: json['id'] as String? ?? '',
@@ -351,6 +366,7 @@ class PortalReceiptSummary {
     receiptNumber: json['receiptNumber'] as String? ?? '',
     paymentNumber: json['paymentNumber'] as String? ?? '',
     paymentMethod: json['paymentMethod'] as String? ?? '',
+    paymentMethodLabel: json['paymentMethodLabel'] as String?,
     paymentStatus: json['paymentStatus'] as String? ?? 'POSTED',
     amount: json['amount'] as String? ?? '0',
     issuedAt: json['issuedAt'] as String? ?? '',
@@ -397,6 +413,7 @@ class PortalReceiptDetail extends PortalReceiptSummary {
     required super.amount,
     required super.issuedAt,
     required this.unallocatedAmount,
+    super.paymentMethodLabel,
     super.notes,
     this.referenceNo,
     this.tenantName,
@@ -437,6 +454,7 @@ class PortalReceiptDetail extends PortalReceiptSummary {
       receiptNumber: summary.receiptNumber,
       paymentNumber: summary.paymentNumber,
       paymentMethod: summary.paymentMethod,
+      paymentMethodLabel: summary.paymentMethodLabel,
       paymentStatus: summary.paymentStatus,
       amount: summary.amount,
       issuedAt: summary.issuedAt,

@@ -127,9 +127,8 @@ class _AppTextFieldState extends State<AppTextField> {
     final isMyanmar = context.isMyanmarLocale;
     final labelMyanmar = isMyanmar || AppTextField._myanmarScriptPattern.hasMatch(widget.label);
     final valueMyanmar = isMyanmar || _hasMyanmarValue;
-    final hintMyanmar =
-        widget.hintText != null &&
-        (isMyanmar || AppTextField._myanmarScriptPattern.hasMatch(widget.hintText!));
+    final effectiveHintText = widget.hintText ?? widget.label;
+    final hintMyanmar = isMyanmar || AppTextField._myanmarScriptPattern.hasMatch(effectiveHintText);
     final helperMyanmar =
         widget.helperText != null &&
         (isMyanmar || AppTextField._myanmarScriptPattern.hasMatch(widget.helperText!));
@@ -137,55 +136,49 @@ class _AppTextFieldState extends State<AppTextField> {
         widget.errorText != null &&
         (isMyanmar || AppTextField._myanmarScriptPattern.hasMatch(widget.errorText!));
 
-    final field = Semantics(
-      textField: true,
-      label: widget.label,
-      child: TextFormField(
-        controller: widget.controller,
-        focusNode: widget.focusNode,
-        autofocus: widget.autofocus,
-        obscureText: widget.obscureText,
-        enabled: widget.enabled,
-        readOnly: widget.readOnly,
-        keyboardType: widget.keyboardType,
-        textInputAction: widget.textInputAction,
-        inputFormatters: widget.inputFormatters,
-        validator: widget.validator,
-        errorBuilder: widget.errorText != null
-            ? null
-            : (BuildContext context, String errorMessage) {
-                final hasMyanmarError =
-                    isMyanmar || AppTextField._myanmarScriptPattern.hasMatch(errorMessage);
-                return Text(
-                  errorMessage,
-                  style: AppTypography.helperText(colors.danger, myanmar: hasMyanmarError),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 3,
-                );
-              },
-        onChanged: _handleChanged,
-        onFieldSubmitted: widget.onFieldSubmitted,
-        maxLines: widget.obscureText ? 1 : widget.maxLines,
-        autofillHints: widget.autofillHints,
-        style: AppTypography.body(colors.textPrimary, myanmar: valueMyanmar),
-        decoration: InputDecoration(
-          hintText: widget.hintText,
-          hintStyle: widget.hintText != null
-              ? AppTypography.body(colors.textMuted, myanmar: hintMyanmar)
-              : null,
-          helperText: widget.helperText,
-          helperMaxLines: 3,
-          helperStyle: widget.helperText != null
-              ? AppTypography.helperText(colors.textMuted, myanmar: helperMyanmar)
-              : null,
-          errorText: widget.errorText,
-          errorMaxLines: 3,
-          errorStyle: widget.errorText != null
-              ? AppTypography.helperText(colors.danger, myanmar: errorMyanmar)
-              : null,
-          prefixIcon: widget.prefixIcon,
-          suffixIcon: widget.suffixIcon,
-        ),
+    final field = TextFormField(
+      controller: widget.controller,
+      focusNode: widget.focusNode,
+      autofocus: widget.autofocus,
+      obscureText: widget.obscureText,
+      enabled: widget.enabled,
+      readOnly: widget.readOnly,
+      keyboardType: widget.keyboardType,
+      textInputAction: widget.textInputAction,
+      inputFormatters: widget.inputFormatters,
+      validator: widget.validator,
+      errorBuilder: widget.errorText != null
+          ? null
+          : (BuildContext context, String errorMessage) {
+              final hasMyanmarError =
+                  isMyanmar || AppTextField._myanmarScriptPattern.hasMatch(errorMessage);
+              return Text(
+                errorMessage,
+                style: AppTypography.helperText(colors.danger, myanmar: hasMyanmarError),
+                overflow: TextOverflow.ellipsis,
+                maxLines: 3,
+              );
+            },
+      onChanged: _handleChanged,
+      onFieldSubmitted: widget.onFieldSubmitted,
+      maxLines: widget.obscureText ? 1 : widget.maxLines,
+      autofillHints: widget.autofillHints,
+      style: AppTypography.body(colors.textPrimary, myanmar: valueMyanmar),
+      decoration: InputDecoration(
+        hintText: effectiveHintText,
+        hintStyle: AppTypography.body(colors.textMuted, myanmar: hintMyanmar),
+        helperText: widget.helperText,
+        helperMaxLines: 3,
+        helperStyle: widget.helperText != null
+            ? AppTypography.helperText(colors.textMuted, myanmar: helperMyanmar)
+            : null,
+        errorText: widget.errorText,
+        errorMaxLines: 3,
+        errorStyle: widget.errorText != null
+            ? AppTypography.helperText(colors.danger, myanmar: errorMyanmar)
+            : null,
+        prefixIcon: widget.prefixIcon,
+        suffixIcon: widget.suffixIcon,
       ),
     );
 
@@ -197,12 +190,7 @@ class _AppTextFieldState extends State<AppTextField> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        ExcludeSemantics(
-          child: Text(
-            widget.label,
-            style: AppTypography.label(colors.textSecondary, myanmar: labelMyanmar),
-          ),
-        ),
+        Text(widget.label, style: AppTypography.label(colors.textSecondary, myanmar: labelMyanmar)),
         const SizedBox(height: 3),
         field,
       ],

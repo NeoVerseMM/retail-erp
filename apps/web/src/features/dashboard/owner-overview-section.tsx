@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDate } from "@/lib/date-format";
+import { useTenantPaymentMethods } from "@/lib/use-tenant-payment-methods";
 import { cn } from "@/lib/utils";
 
 export function DashboardMoneyFigure({
@@ -159,7 +160,7 @@ export function NeedsAttentionCard({
           ? [
               {
                 id: "cash-variance",
-                dotClass: "bg-[var(--status-danger-fg)]",
+                dotClass: "bg-[var(--icon-signal-danger)]",
                 message: t("dashboard.attentionCashVariance", {
                   amount: formatMoneyDisplay(
                     data.cashControl.totalCashVariance,
@@ -178,7 +179,7 @@ export function NeedsAttentionCard({
           ? [
               {
                 id: "daily-closing",
-                dotClass: "bg-[var(--status-warning-fg)]",
+                dotClass: "bg-[var(--icon-signal-warning)]",
                 message:
                   data.cashControl.closingStatus === "REOPENED"
                     ? t("dashboard.attentionDailyClosingReopened")
@@ -194,7 +195,7 @@ export function NeedsAttentionCard({
           ? [
               {
                 id: "pending-approvals",
-                dotClass: "bg-[var(--status-warning-fg)]",
+                dotClass: "bg-[var(--icon-signal-warning)]",
                 message: t("dashboard.attentionPendingSuffix", {
                   items: pendingParts.join(", "),
                 }),
@@ -212,8 +213,8 @@ export function NeedsAttentionCard({
                 id: "inventory-stock",
                 dotClass:
                   data.inventory.outOfStockCount > 0
-                    ? "bg-[var(--status-danger-fg)]"
-                    : "bg-[var(--status-warning-fg)]",
+                    ? "bg-[var(--icon-signal-danger)]"
+                    : "bg-[var(--icon-signal-warning)]",
                 message:
                   data.inventory.outOfStockCount > 0 && data.inventory.lowStockCount > 0
                     ? t("dashboard.attentionInventoryStock", {
@@ -236,7 +237,7 @@ export function NeedsAttentionCard({
           ? [
               {
                 id: "overdue-ar",
-                dotClass: "bg-[var(--status-danger-fg)]",
+                dotClass: "bg-[var(--icon-signal-danger)]",
                 message: t("dashboard.attentionOverdueAr", {
                   count: data.credit.overdueInvoiceCount,
                   amount: formatMoneyDisplay(
@@ -257,8 +258,8 @@ export function NeedsAttentionCard({
                 id: "supplier-ap",
                 dotClass:
                   data.credit.overdueSupplierCount > 0
-                    ? "bg-[var(--status-danger-fg)]"
-                    : "bg-[var(--status-warning-fg)]",
+                    ? "bg-[var(--icon-signal-danger)]"
+                    : "bg-[var(--icon-signal-warning)]",
                 message: t("dashboard.attentionSupplierAp", {
                   due7d: formatMoneyDisplay(
                     data.credit.dueIn7DaysApTotal,
@@ -281,7 +282,7 @@ export function NeedsAttentionCard({
           ? [
               {
                 id: "open-drawers",
-                dotClass: "bg-[var(--accent-interactive)]",
+                dotClass: "bg-[var(--icon-signal-info)]",
                 message:
                   openSessions.length === 1
                     ? t("dashboard.attentionOpenDrawerSingle", {
@@ -392,6 +393,7 @@ export function TodaysOperationsCard({
   readonly onBusinessDateChange: (next: string) => void;
 }) {
   const { locale, t, localizeStatus } = useI18n();
+  const { getPosChipLabel, isMethodEnabled } = useTenantPaymentMethods();
 
   const hasCashVariance = data
     ? compareDecimal(data.cashControl.totalCashVariance, "0") !== 0
@@ -488,29 +490,33 @@ export function TodaysOperationsCard({
                   </div>
                   <div className="space-y-1 border-t border-[var(--border-subtle)]/70 pt-2">
                     <SummaryStatRow
-                      label={t("status.CASH")}
+                      label={getPosChipLabel("CASH")}
                       value={formatMoneyDisplay(
                         data.sales.cashSales,
                         data.currencyScale,
                         data.currency,
                       )}
                     />
-                    <SummaryStatRow
-                      label={t("status.MMQR")}
-                      value={formatMoneyDisplay(
-                        data.sales.mmqrSales,
-                        data.currencyScale,
-                        data.currency,
-                      )}
-                    />
-                    <SummaryStatRow
-                      label={t("pos.quickPayChips.KPAY")}
-                      value={formatMoneyDisplay(
-                        data.sales.kpaySales,
-                        data.currencyScale,
-                        data.currency,
-                      )}
-                    />
+                    {isMethodEnabled("MMQR") || compareDecimal(data.sales.mmqrSales, "0") > 0 ? (
+                      <SummaryStatRow
+                        label={getPosChipLabel("MMQR")}
+                        value={formatMoneyDisplay(
+                          data.sales.mmqrSales,
+                          data.currencyScale,
+                          data.currency,
+                        )}
+                      />
+                    ) : null}
+                    {isMethodEnabled("KPAY") || compareDecimal(data.sales.kpaySales, "0") > 0 ? (
+                      <SummaryStatRow
+                        label={getPosChipLabel("KPAY")}
+                        value={formatMoneyDisplay(
+                          data.sales.kpaySales,
+                          data.currencyScale,
+                          data.currency,
+                        )}
+                      />
+                    ) : null}
                     <SummaryStatRow
                       label={t("dashboard.creditSalesShort")}
                       value={formatMoneyDisplay(

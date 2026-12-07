@@ -71,6 +71,7 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
 
   let capturedUatProfile: CapturedShopProfile | null = null;
   let shopProfileRestored = true;
+  let paymentMethodsRestored = true;
   let ownerPreferencesRestored = true;
 
   try {
@@ -306,6 +307,23 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
       page.getByTestId("shop-profile-card").getByTestId("shop-receipt-preview-logo"),
     ).toBeVisible();
 
+    // Customize Dynamic Payment Methods: disable CARD and rename BANK_TRANSFER -> "AYA Pay / WavePay"
+    const customBankLabel = `AYA Pay / WavePay ${uniqueSuffix}`;
+    const paymentMethodsCard = page.getByTestId("payment-methods-card");
+    await expect(paymentMethodsCard).toBeVisible();
+    await expect(paymentMethodsCard.getByTestId("pm-toggle-CASH")).toBeDisabled();
+    paymentMethodsRestored = false;
+    await paymentMethodsCard.getByTestId("pm-toggle-CARD").click();
+    await expect(paymentMethodsCard.getByTestId("pm-toggle-CARD")).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+    await paymentMethodsCard.getByTestId("pm-label-BANK_TRANSFER").fill(customBankLabel);
+    await paymentMethodsCard.getByTestId("save-payment-methods-button").click();
+    await expect(
+      page.getByText("Payment methods and custom labels updated immediately.").first(),
+    ).toBeVisible();
+
     // Ensure today's cash drawer is open and seed a deterministic 1,200 MMK stocked item for POS verification
     const ensuredSession = await ensureOpenCashDrawerForTodayApi(apiRequest, {
       domainCode: "DUWUNSTAR",
@@ -357,10 +375,8 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
 
     const chipsGroup = page.getByTestId("pos-payment-method-chips");
     await expect(chipsGroup.getByTestId("pos-chip-CASH")).toContainText("Cash");
-    await expect(chipsGroup.getByTestId("pos-chip-BANK_TRANSFER")).toContainText(
-      "KBZPay / WavePay",
-    );
-    await expect(chipsGroup.getByTestId("pos-chip-CARD")).toContainText("Card");
+    await expect(chipsGroup.getByTestId("pos-chip-BANK_TRANSFER")).toContainText(customBankLabel);
+    await expect(chipsGroup.getByTestId("pos-chip-CARD")).toHaveCount(0);
     await expect(chipsGroup.getByTestId("pos-chip-CREDIT_NOTE")).toContainText("Shop Credit");
 
     // Selecting KBZPay / WavePay reveals updated Shop Digital Wallet Receivers box
@@ -412,9 +428,20 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
     await expect(invoiceSheet).toContainText(customHeaderNote);
     await expect(invoiceSheet).toContainText(`KBZPay: ${customKbzPhone}`);
     await expect(invoiceSheet).toContainText(`WavePay: ${customWavePhone}`);
+    await expect(invoiceSheet).toContainText(`${customBankLabel} (KBZ-${uniqueSuffix})`);
     await expect(invoiceSheet).toContainText(customFooterNote);
 
     await page.getByRole("button", { name: "Done" }).click();
+
+    // Verify ledger StatusBadge on /admin/payments also displays the custom payment method label
+    await page
+      .getByRole("navigation", { name: "Primary ERP Navigation" })
+      .getByRole("link", { name: "Customer Receipts", exact: true })
+      .click();
+    await page.waitForURL("**/admin/payments");
+    await expect(
+      page.locator(".erp-status-badge", { hasText: customBankLabel }).first(),
+    ).toBeVisible();
 
     // Restore original Duwun Star UAT Shop Profile cleanly via UI
     const restoreSettingsToggle = page.getByTestId("sidebar-settings-toggle");
@@ -445,6 +472,14 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
       page.getByText("Shop profile and receipt branding updated immediately.").first(),
     ).toBeVisible();
     shopProfileRestored = true;
+
+    const restorePmCard = page.getByTestId("payment-methods-card");
+    await restorePmCard.getByTestId("reset-payment-methods-button").click();
+    await restorePmCard.getByTestId("save-payment-methods-button").click();
+    await expect(
+      page.getByText("Payment methods and custom labels updated immediately.").first(),
+    ).toBeVisible();
+    paymentMethodsRestored = true;
   } finally {
     if (!cashierProfileRestored) {
       const cashierToken = await loginForCleanup(
@@ -467,6 +502,28 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Admin vs Staff Login S
       await apiRequest.patch(`${API_BASE_URL}/api/v1/settings/shop-profile`, {
         headers: { Authorization: `Bearer ${ownerUatToken}` },
         data: capturedUatProfile,
+      });
+    }
+
+    if (!paymentMethodsRestored) {
+      const ownerUatToken = await loginForCleanup(
+        apiRequest,
+        "owner@duwun-star.local",
+        "DUWUNSTAR",
+      );
+      await apiRequest.patch(`${API_BASE_URL}/api/v1/settings/shop-profile`, {
+        headers: { Authorization: `Bearer ${ownerUatToken}` },
+        data: {
+          paymentMethods: [
+            { method: "CASH", enabled: true, label: "" },
+            { method: "MMQR", enabled: true, label: "" },
+            { method: "KPAY", enabled: true, label: "" },
+            { method: "BANK_TRANSFER", enabled: true, label: "" },
+            { method: "CARD", enabled: true, label: "" },
+            { method: "CREDIT_NOTE", enabled: true, label: "" },
+            { method: "OTHER", enabled: true, label: "" },
+          ],
+        },
       });
     }
 

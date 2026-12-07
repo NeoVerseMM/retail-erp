@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { roundMoney } from "@retail-erp/shared-utils";
 import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
 import {
@@ -7,6 +7,7 @@ import {
 } from "../../../common/application/unit-of-work.port.js";
 import { NotFoundDomainError } from "../../../common/domain/domain-error.js";
 import type { CustomerTenantContext } from "../../../common/domain/tenant-context.js";
+import { SettingsFacade } from "../../settings/application/settings.facade.js";
 import {
   CUSTOMER_PORTAL_REPOSITORY_PORT,
   type CustomerPortalRepositoryPort,
@@ -23,6 +24,7 @@ export class PortalCustomersService {
     @Inject(UNIT_OF_WORK_PORT) private readonly unitOfWork: UnitOfWorkPort,
     @Inject(CUSTOMER_PORTAL_REPOSITORY_PORT)
     private readonly portalRepo: CustomerPortalRepositoryPort,
+    @Optional() private readonly settingsFacade?: SettingsFacade,
   ) {}
 
   async getMe(principal: CustomerTenantContext) {
@@ -113,16 +115,21 @@ export class PortalCustomersService {
   }
 
   async getInvoice(principal: CustomerTenantContext, invoiceId: string) {
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const detail = await this.portalRepo.findOwnInvoiceById(principal.customerId, invoiceId);
-      if (!detail) {
+    const detail = await this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const found = await this.portalRepo.findOwnInvoiceById(principal.customerId, invoiceId);
+      if (!found) {
         throw new NotFoundDomainError(
           `Invoice "${invoiceId}" not found.`,
           "PORTAL_INVOICE_NOT_FOUND",
         );
       }
-      return this.serializeInvoiceDetail(detail);
+      return found;
     });
+    const customLabels =
+      detail.allocations.length > 0
+        ? await this.loadCustomPaymentMethodLabels(principal)
+        : new Map<string, string>();
+    return this.serializeInvoiceDetail(detail, customLabels);
   }
 
   async listReceipts(
@@ -133,32 +140,38 @@ export class PortalCustomersService {
       readonly sortOrder: "asc" | "desc";
     },
   ) {
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const result = await this.portalRepo.listOwnReceipts({
+    const result = await this.unitOfWork.runInTenantTransaction(principal, async () =>
+      this.portalRepo.listOwnReceipts({
         customerId: principal.customerId,
         page: query.page,
         limit: query.limit,
         sortOrder: query.sortOrder,
-      });
+      }),
+    );
+    const customLabels =
+      result.items.length > 0
+        ? await this.loadCustomPaymentMethodLabels(principal)
+        : new Map<string, string>();
 
-      return {
-        data: result.items.map((item) => this.serializeReceiptSummary(item)),
-        meta: buildPaginationMeta(query.page, query.limit, result.totalItems),
-      };
-    });
+    return {
+      data: result.items.map((item) => this.serializeReceiptSummary(item, customLabels)),
+      meta: buildPaginationMeta(query.page, query.limit, result.totalItems),
+    };
   }
 
   async getReceipt(principal: CustomerTenantContext, receiptId: string) {
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const detail = await this.portalRepo.findOwnReceiptById(principal.customerId, receiptId);
-      if (!detail) {
+    const detail = await this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const found = await this.portalRepo.findOwnReceiptById(principal.customerId, receiptId);
+      if (!found) {
         throw new NotFoundDomainError(
           `Receipt "${receiptId}" not found.`,
           "PORTAL_RECEIPT_NOT_FOUND",
         );
       }
-      return this.serializeReceiptDetail(detail);
+      return found;
     });
+    const customLabels = await this.loadCustomPaymentMethodLabels(principal);
+    return this.serializeReceiptDetail(detail, customLabels);
   }
 
   async getLoyalty(
@@ -185,6 +198,26 @@ export class PortalCustomersService {
     });
   }
 
+  private async loadCustomPaymentMethodLabels(
+    principal: CustomerTenantContext,
+  ): Promise<ReadonlyMap<string, string>> {
+    if (!this.settingsFacade) {
+      return new Map();
+    }
+    const methods = await this.unitOfWork.runInTenantTransaction(
+      {
+        actorType: "SYSTEM",
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        requestId: principal.requestId,
+      },
+      () => this.settingsFacade!.getPaymentMethodsInCurrentTx(),
+    );
+    return new Map(
+      methods.filter((m) => m.label.trim().length > 0).map((m) => [m.method, m.label.trim()]),
+    );
+  }
+
   private serializeInvoiceSummary(item: PortalInvoiceSummaryRecord) {
     return {
       ...item,
@@ -193,7 +226,10 @@ export class PortalCustomersService {
     };
   }
 
-  private serializeInvoiceDetail(detail: PortalInvoiceDetailRecord) {
+  private serializeInvoiceDetail(
+    detail: PortalInvoiceDetailRecord,
+    customLabels: ReadonlyMap<string, string>,
+  ) {
     return {
       ...this.serializeInvoiceSummary(detail),
       notes: detail.notes,
@@ -201,21 +237,29 @@ export class PortalCustomersService {
       discounts: detail.discounts.map((d) => ({ ...d })),
       allocations: detail.allocations.map((alloc) => ({
         ...alloc,
+        paymentMethodLabel: customLabels.get(alloc.paymentMethod) ?? null,
         paidAt: alloc.paidAt.toISOString(),
       })),
     };
   }
 
-  private serializeReceiptSummary(item: PortalReceiptSummaryRecord) {
+  private serializeReceiptSummary(
+    item: PortalReceiptSummaryRecord,
+    customLabels: ReadonlyMap<string, string>,
+  ) {
     return {
       ...item,
+      paymentMethodLabel: customLabels.get(item.paymentMethod) ?? null,
       issuedAt: item.issuedAt.toISOString(),
     };
   }
 
-  private serializeReceiptDetail(detail: PortalReceiptDetailRecord) {
+  private serializeReceiptDetail(
+    detail: PortalReceiptDetailRecord,
+    customLabels: ReadonlyMap<string, string>,
+  ) {
     return {
-      ...this.serializeReceiptSummary(detail),
+      ...this.serializeReceiptSummary(detail, customLabels),
       referenceNo: detail.referenceNo,
       unallocatedAmount: detail.unallocatedAmount,
       allocations: detail.allocations.map((alloc) => ({ ...alloc })),

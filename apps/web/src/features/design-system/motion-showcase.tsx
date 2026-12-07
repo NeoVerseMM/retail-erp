@@ -490,7 +490,7 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-7 px-2 text-xs"
+                      className="erp-type-label h-7 px-2"
                       onClick={() => handleToggleSingleDuration(token.id)}
                     >
                       <RotateCcw className="size-3" aria-hidden="true" />
@@ -659,14 +659,14 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
 
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/40 px-3 py-2">
               <div className="flex flex-wrap items-center gap-3">
-                <label className="flex cursor-pointer items-center gap-1.5 text-sm">
+                <label className="erp-type-body flex cursor-pointer items-center gap-1.5">
                   <Checkbox
                     checked={checkboxDemo}
                     onChange={(event) => setCheckboxDemo(event.target.checked)}
                   />
                   <span>Auto-print</span>
                 </label>
-                <label className="flex cursor-pointer items-center gap-1.5 text-sm">
+                <label className="erp-type-body flex cursor-pointer items-center gap-1.5">
                   <Radio
                     name="ds-motion-payment"
                     checked={radioDemo === "cash"}
@@ -674,7 +674,7 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
                   />
                   <span>Cash</span>
                 </label>
-                <label className="flex cursor-pointer items-center gap-1.5 text-sm">
+                <label className="erp-type-body flex cursor-pointer items-center gap-1.5">
                   <Radio
                     name="ds-motion-payment"
                     checked={radioDemo === "bank"}
@@ -770,9 +770,9 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
                       data-selected={selectedRowSku === row.sku ? "true" : "false"}
                       onClick={() => setSelectedRowSku(row.sku)}
                     >
-                      <td className="font-mono text-xs">{row.sku}</td>
+                      <td className="erp-type-table-cell font-mono">{row.sku}</td>
                       <td>{row.name}</td>
-                      <td className="text-right font-mono text-xs tabular-nums">{row.stock}</td>
+                      <td className="erp-type-table-cell text-right tabular-nums">{row.stock}</td>
                       <td className="text-right">
                         <ChevronRight
                           className="erp-row-chevron inline-block size-4 text-[var(--text-muted)]"
@@ -1050,13 +1050,13 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
                 {CROSS_PLATFORM_PARITY_ROWS.map((row) => (
                   <tr key={row.category}>
                     <td className="font-medium text-[var(--text-primary)]">{row.category}</td>
-                    <td className="font-mono text-xs text-[var(--accent-interactive)]">
+                    <td className="erp-type-caption font-mono text-[var(--accent-interactive)]">
                       {row.webToken}
                     </td>
-                    <td className="font-mono text-xs text-[var(--text-secondary)]">
+                    <td className="erp-type-caption font-mono text-[var(--text-secondary)]">
                       {row.flutterToken}
                     </td>
-                    <td className="text-xs text-[var(--text-secondary)]">{row.role}</td>
+                    <td className="erp-type-caption text-[var(--text-secondary)]">{row.role}</td>
                   </tr>
                 ))}
               </tbody>

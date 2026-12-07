@@ -4536,6 +4536,7 @@ export interface components {
         | "tax.default_rate_percent"
         | "receipt.footer_note"
         | "shop.profile"
+        | "payments.methods"
         | "pos.require_manager_pin_for_override"
         | "invoices.void_window_hours";
       /**
@@ -4550,6 +4551,17 @@ export interface components {
     };
     UpdateSettingsDto: {
       settings: components["schemas"]["SettingUpdateItemDto"][];
+    };
+    PaymentMethodSettingDto: {
+      /**
+       * @example BANK_TRANSFER
+       * @enum {string}
+       */
+      method: "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "OTHER";
+      /** @example true */
+      enabled: boolean;
+      /** @example  */
+      label: string;
     };
     ShopProfileResponseDto: {
       /** Format: uuid */
@@ -4599,6 +4611,18 @@ export interface components {
       receiptFooterNote: string;
       /** @example  */
       logoUrl: string;
+      paymentMethods: components["schemas"]["PaymentMethodSettingDto"][];
+    };
+    UpdatePaymentMethodItemDto: {
+      /**
+       * @example BANK_TRANSFER
+       * @enum {string}
+       */
+      method: "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "OTHER";
+      /** @example true */
+      enabled?: boolean;
+      /** @example AYA Pay */
+      label?: string;
     };
     UpdateShopProfileDto: {
       /** @example Duwun Star */
@@ -4620,6 +4644,7 @@ export interface components {
       receiptHeaderNote?: string;
       receiptFooterNote?: string;
       logoUrl?: string;
+      paymentMethods?: components["schemas"]["UpdatePaymentMethodItemDto"][];
     };
     NumberSequenceDto: {
       /** Format: uuid */
@@ -4900,6 +4925,7 @@ export interface components {
       paymentId: string;
       paymentNumber: string;
       paymentMethod: string;
+      paymentMethodLabel?: string | null;
       allocatedAmount: string;
       /** Format: date-time */
       paidAt: string;
@@ -4937,6 +4963,7 @@ export interface components {
       receiptNumber: string;
       paymentNumber: string;
       paymentMethod: string;
+      paymentMethodLabel?: string | null;
       paymentStatus: string;
       amount: string;
       /** Format: date-time */
@@ -4963,6 +4990,7 @@ export interface components {
       receiptNumber: string;
       paymentNumber: string;
       paymentMethod: string;
+      paymentMethodLabel?: string | null;
       paymentStatus: string;
       amount: string;
       /** Format: date-time */

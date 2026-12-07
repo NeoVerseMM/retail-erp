@@ -41,12 +41,14 @@ import {
   TodaysOperationsCard,
   useOwnerDashboardQuery,
 } from "@/features/dashboard/owner-overview-section";
+import { myanmarScriptClassName } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage, toApiClientError } from "@/lib/api";
 import { filterActiveBranches, hasMultipleBranches } from "@/lib/branch-helpers";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/date-format";
 import { formatMoneyDisplay } from "@/lib/money";
 import { queryKeys } from "@/lib/query-keys";
+import { useTenantPaymentMethods } from "@/lib/use-tenant-payment-methods";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 
@@ -84,15 +86,6 @@ const DashboardDonutChart = dynamic(
 );
 
 type DatePreset = "7D" | "30D" | "90D" | "MTD";
-
-const QUICK_PAY_CHIP_KEYS = {
-  CASH: "status.CASH",
-  MMQR: "status.MMQR",
-  KPAY: "pos.quickPayChips.KPAY",
-  BANK_TRANSFER: "pos.quickPayChips.BANK_TRANSFER",
-  CARD: "status.CARD",
-  CREDIT_NOTE: "pos.quickPayChips.CREDIT_NOTE",
-} as const;
 
 function formatLocalIsoDate(date: Date): string {
   const y = date.getFullYear();
@@ -133,6 +126,7 @@ export default function AdminDashboardPage() {
   const canReadReports = hasPermission("reports.read");
   const canReadBranches = hasPermission("branches.read");
   const quantityScale = useTenantQuantityScale();
+  const { getPosChipLabel, isMethodEnabled } = useTenantPaymentMethods();
 
   const [datePreset, setDatePreset] = useState<DatePreset>("30D");
   const [branchId, setBranchId] = useState<string>("");
@@ -275,19 +269,11 @@ export default function AdminDashboardPage() {
 
   const dailyTrend = dashboardQuery.data?.dailyTrend ?? [];
   const paymentMix = dashboardQuery.data?.paymentMix ?? [];
-  const paymentMixBreakdown = buildPaymentMixSlices(paymentMix, (method) => {
-    if (
-      method === "CASH" ||
-      method === "MMQR" ||
-      method === "KPAY" ||
-      method === "BANK_TRANSFER" ||
-      method === "CARD" ||
-      method === "CREDIT_NOTE"
-    ) {
-      return t(QUICK_PAY_CHIP_KEYS[method]);
-    }
-    return localizeStatus(method);
-  });
+  const paymentMixBreakdown = buildPaymentMixSlices(
+    paymentMix,
+    (method) => getPosChipLabel(method),
+    isMethodEnabled,
+  );
 
   const paymentMixDonutSlices: readonly DonutSliceItem[] = paymentMixBreakdown.slices.map(
     (slice) => ({
@@ -384,7 +370,13 @@ export default function AdminDashboardPage() {
         headerBreakpoint="lg"
         title={t("pages.dashboard.title")}
         subtitle={
-          <span>
+          <span
+            className={
+              tenant.nameSecondary && /[\u1000-\u109F]/.test(tenant.nameSecondary)
+                ? "font-myanmar"
+                : undefined
+            }
+          >
             {tenant.name}
             {tenant.nameSecondary ? ` · ${tenant.nameSecondary}` : ""}
           </span>
@@ -395,7 +387,9 @@ export default function AdminDashboardPage() {
               {tenant.defaultCurrency}
             </span>
             <span>{t("dashboard.currencyDecimalsMeta", { scale: tenant.currencyScale })}</span>
-            <span className="hidden opacity-75 xl:inline">· {tenant.timezone}</span>
+            <span className="hidden font-normal text-[var(--text-muted)] xl:inline">
+              · {tenant.timezone}
+            </span>
           </span>
         }
         actions={
@@ -876,7 +870,11 @@ export default function AdminDashboardPage() {
                                       {item.branchName}
                                     </td>
                                     <td data-label={t("table.name")} className="min-w-[140px]">
-                                      <div className="font-medium text-[var(--text-primary)]">
+                                      <div
+                                        className={`font-medium text-[var(--text-primary)] ${
+                                          myanmarScriptClassName(label.primary) ?? ""
+                                        }`.trim()}
+                                      >
                                         {label.primary}
                                       </div>
                                       <div className="erp-type-caption font-mono whitespace-nowrap">
@@ -975,7 +973,11 @@ export default function AdminDashboardPage() {
                                   </Link>
                                 </td>
                                 <td data-label={t("table.customer")} className="min-w-[160px]">
-                                  <div className="font-medium text-[var(--text-primary)]">
+                                  <div
+                                    className={`font-medium text-[var(--text-primary)] ${
+                                      myanmarScriptClassName(customerLabel.primary) ?? ""
+                                    }`.trim()}
+                                  >
                                     {customerLabel.primary}
                                   </div>
                                   {customerLabel.secondary ? (
@@ -1004,10 +1006,10 @@ export default function AdminDashboardPage() {
                                 </td>
                                 <td
                                   data-label={t("table.balance")}
-                                  className={`text-end font-sans font-semibold whitespace-nowrap tabular-nums ${
+                                  className={`text-end font-sans whitespace-nowrap tabular-nums ${
                                     hasBalance
-                                      ? "text-[var(--status-danger-fg)]"
-                                      : "text-[var(--text-muted)]"
+                                      ? "font-semibold text-[var(--status-danger-fg)]"
+                                      : "font-normal text-[var(--text-muted)]"
                                   }`}
                                 >
                                   {formatMoneyDisplay(

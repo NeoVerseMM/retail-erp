@@ -34,6 +34,7 @@ import { formatDisplayDate, formatDisplayDateTime } from "@/lib/date-format";
 import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay, isValidQuantityInput } from "@/lib/money";
 import { appendReturnTo, buildReturnTo, resolveSafeReturnTo } from "@/lib/navigation-context";
+import { useTenantPaymentMethods } from "@/lib/use-tenant-payment-methods";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
@@ -62,6 +63,14 @@ export function InvoiceDetailPage({ invoiceId }: { readonly invoiceId: string })
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? DEFAULT_MONEY_DISPLAY_SCALE;
   const quantityScale = useTenantQuantityScale();
+  const { filterMethods: filterPaymentMethods, getMethodLabel } = useTenantPaymentMethods();
+  const availableRefundMethods = filterPaymentMethods([
+    "CASH",
+    "MMQR",
+    "KPAY",
+    "BANK_TRANSFER",
+    "OTHER",
+  ] as const);
 
   const listReturnTo = resolveSafeReturnTo(searchParams.get("returnTo"), "/admin/invoices");
   const currentSelfUrl = buildReturnTo(`/admin/invoices/${invoiceId}`, searchParams);
@@ -235,11 +244,16 @@ export function InvoiceDetailPage({ invoiceId }: { readonly invoiceId: string })
         throw new Error(t("invoices.requireReturnQtyError"));
       }
 
+      const effectiveRefundMethod = availableRefundMethods.includes(refundPaymentMethod)
+        ? refundPaymentMethod
+        : "CASH";
       const body = {
         invoiceId: input.detail.id,
         reason: returnReason.trim(),
         settlementType: returnSettlementType,
-        ...(returnSettlementType === "CASH_REFUND" ? { refundPaymentMethod } : {}),
+        ...(returnSettlementType === "CASH_REFUND"
+          ? { refundPaymentMethod: effectiveRefundMethod }
+          : {}),
         items: [...items],
       };
       const { data, error } = await apiClient.POST("/api/v1/sales-returns", {
@@ -1050,17 +1064,23 @@ export function InvoiceDetailPage({ invoiceId }: { readonly invoiceId: string })
               <Label htmlFor="ret-refund-method">{t("invoices.refundMethodLabel")}</Label>
               <Select
                 id="ret-refund-method"
-                value={refundPaymentMethod}
+                value={
+                  availableRefundMethods.includes(refundPaymentMethod)
+                    ? refundPaymentMethod
+                    : "CASH"
+                }
                 onChange={(event) => setRefundPaymentMethod(event.target.value as RefundPayMethod)}
                 className="min-h-[max(2rem,var(--target-size))]"
               >
-                <option value="CASH">{localizeStatus("CASH")}</option>
-                <option value="MMQR">{localizeStatus("MMQR")}</option>
-                <option value="KPAY">{localizeStatus("KPAY")}</option>
-                <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
-                <option value="OTHER">{localizeStatus("OTHER")}</option>
+                {availableRefundMethods.map((method) => (
+                  <option key={method} value={method}>
+                    {getMethodLabel(method)}
+                  </option>
+                ))}
               </Select>
-              {refundPaymentMethod === "CASH" ? (
+              {(availableRefundMethods.includes(refundPaymentMethod)
+                ? refundPaymentMethod
+                : "CASH") === "CASH" ? (
                 <p className="erp-type-helper-text">{t("invoices.cashRefundHint")}</p>
               ) : null}
             </div>

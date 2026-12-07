@@ -265,6 +265,10 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: 5-Tier Breakpoints, PageHeader/B
     for (const route of tablistRoutes) {
       await adminPage.setViewportSize({ width: 1440, height: 900 });
       await navigateAdminRoute(adminPage, route);
+      await expect(
+        adminPage.locator('.erp-tablist, [role="tablist"]').first(),
+        `Expected tablist on ${route}`,
+      ).toBeVisible({ timeout: 15_000 });
 
       for (const vp of viewports) {
         await adminPage.setViewportSize(vp);

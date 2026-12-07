@@ -563,7 +563,7 @@ export function StockAdjustmentDetailPage({ adjustmentId }: StockAdjustmentDetai
             <dl className="space-y-2.5">
               <DetailField
                 label={t("detailNav.recordId")}
-                value={<span className="break-all text-xs">{adjustment.id}</span>}
+                value={<span className="erp-type-caption break-all">{adjustment.id}</span>}
                 mono
               />
               <DetailField

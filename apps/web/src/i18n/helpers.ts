@@ -60,6 +60,21 @@ export function areEquivalentBilingualLabels(
   );
 }
 
+const MYANMAR_SCRIPT_PATTERN = /[\u1000-\u109F\uAA60-\uAA7F\uA9E0-\uA9FF]/;
+
+/**
+ * Detects whether a text string contains Myanmar Unicode characters so mixed-script
+ * master data (category pills, shop subtitles, product/customer names) automatically
+ * receives relaxed 1.6 line-height and zero letter-spacing even inside an EN UI shell.
+ */
+export function containsMyanmarScript(value?: string | null): boolean {
+  return Boolean(value && MYANMAR_SCRIPT_PATTERN.test(value));
+}
+
+export function myanmarScriptClassName(value?: string | null): string | undefined {
+  return containsMyanmarScript(value) ? "font-myanmar" : undefined;
+}
+
 export function formatBilingualName(
   primary: string,
   secondary?: string | null,

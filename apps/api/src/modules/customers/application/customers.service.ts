@@ -30,6 +30,7 @@ import { normalizePhone } from "../../../common/domain/phone.util.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { SettingsFacade } from "../../settings/application/settings.facade.js";
 import { parseStatementDateBounds } from "../../suppliers/domain/supplier-statement.calculator.js";
 import {
   buildCustomerStatement,
@@ -80,6 +81,7 @@ export class CustomersService {
     private readonly passwordHasher: PasswordHasherService,
     private readonly auditLogsFacade: AuditLogsFacade,
     @Optional() private readonly moduleRef?: ModuleRef,
+    @Optional() private readonly settingsFacade?: SettingsFacade,
   ) {}
 
   private invalidatePortalSessionCache(tenantId: string, customerId: string): void {
@@ -524,7 +526,15 @@ export class CustomersService {
       if (!source) {
         throw new NotFoundDomainError(`Customer "${customerId}" not found.`, "CUSTOMER_NOT_FOUND");
       }
-      return buildCustomerStatement(source, query.fromDate, query.toDate, timezone);
+      const configuredMethods = this.settingsFacade
+        ? await this.settingsFacade.getPaymentMethodsInCurrentTx()
+        : [];
+      const customLabels = new Map(
+        configuredMethods
+          .filter((m) => m.label.trim().length > 0)
+          .map((m) => [m.method, m.label.trim()]),
+      );
+      return buildCustomerStatement(source, query.fromDate, query.toDate, timezone, customLabels);
     });
   }
 }

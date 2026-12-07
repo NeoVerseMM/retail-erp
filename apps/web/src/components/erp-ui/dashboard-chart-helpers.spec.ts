@@ -88,6 +88,22 @@ describe("dashboard-chart-helpers", () => {
     expect(kpaySlice?.percent).toBe("20.0");
   });
 
+  it("hides disabled zero-revenue payment methods while retaining disabled methods with historical revenue", () => {
+    const result = buildPaymentMixSlices(
+      [
+        { method: "CASH", amount: "70000.00", count: 7 },
+        { method: "CARD", amount: "30000.00", count: 3 },
+      ],
+      (method) => (method === "BANK_TRANSFER" ? "AYA Pay" : method),
+      (method) => method !== "MMQR" && method !== "CARD",
+    );
+
+    // MMQR is disabled with 0 revenue -> hidden; CARD is disabled with 30,000 revenue -> retained; BANK_TRANSFER enabled -> custom label
+    expect(result.slices.map((s) => s.method)).not.toContain("MMQR");
+    expect(result.slices.find((s) => s.method === "CARD")?.amount).toBe("30000.00");
+    expect(result.slices.find((s) => s.method === "BANK_TRANSFER")?.label).toBe("AYA Pay");
+  });
+
   it("reconciles normal, low stock, and out of stock SKU buckets against totalSkus", () => {
     const health = computeInventoryHealth({
       totalSkus: 20,

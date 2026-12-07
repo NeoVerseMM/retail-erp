@@ -20,12 +20,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { getCustomPaymentMethodLabel } from "@/features/settings/payment-methods-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDateTime } from "@/lib/date-format";
 import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { formatMoneyDisplay } from "@/lib/money";
 import { resolveSafeReturnTo } from "@/lib/navigation-context";
+import { useTenantPaymentMethods } from "@/lib/use-tenant-payment-methods";
 import { useAuth } from "@/providers/auth-provider";
 import { isPosPinSession } from "@/providers/auth-session-helpers";
 import { useToast } from "@/providers/toast-provider";
@@ -49,6 +51,7 @@ function DailyClosingDetailContent() {
   const queryClient = useQueryClient();
   const { session: authSession, hasPermission } = useAuth();
   const { t, locale, localizeStatus } = useI18n();
+  const { paymentMethods, getPosChipLabel, isMethodEnabled } = useTenantPaymentMethods();
   const { pushToast } = useToast();
 
   const rawId = params?.id;
@@ -284,52 +287,78 @@ function DailyClosingDetailContent() {
                 <CardTitle>{t("cash.dailyClosing.salesSectionTitle")}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-1.5">
-                <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">{t("dashboard.cashSales")}</span>
-                  <span className="erp-type-table-cell font-medium tabular-nums">
-                    {formatMoneyDisplay(detail.cashSales, currencyScale, currency)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">
-                    {t("cash.dailyClosing.mmqrSalesLabel")}
-                  </span>
-                  <span className="erp-type-table-cell font-medium tabular-nums">
-                    {formatMoneyDisplay(detail.mmqrSales, currencyScale, currency)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">
-                    {t("cash.dailyClosing.kpaySalesLabel")}
-                  </span>
-                  <span className="erp-type-table-cell font-medium tabular-nums">
-                    {formatMoneyDisplay(detail.kpaySales, currencyScale, currency)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">
-                    {t("cash.dailyClosing.bankCardSalesLabel")}
-                  </span>
-                  <span className="erp-type-table-cell font-medium tabular-nums">
-                    {formatMoneyDisplay(detail.bankCardSales, currencyScale, currency)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">
-                    {t("cash.dailyClosing.creditSalesLabel")}
-                  </span>
-                  <span className="erp-type-table-cell font-medium tabular-nums">
-                    {formatMoneyDisplay(detail.creditSales, currencyScale, currency)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">
-                    {t("cash.dailyClosing.customerCollectionsLabel")}
-                  </span>
-                  <span className="erp-type-table-cell font-medium tabular-nums">
-                    {formatMoneyDisplay(detail.customerCollections, currencyScale, currency)}
-                  </span>
-                </div>
+                {(() => {
+                  const customCash = getCustomPaymentMethodLabel(paymentMethods, "CASH");
+                  const customMmqr = getCustomPaymentMethodLabel(paymentMethods, "MMQR");
+                  const customKpay = getCustomPaymentMethodLabel(paymentMethods, "KPAY");
+                  const bankEnabled = isMethodEnabled("BANK_TRANSFER");
+                  const cardEnabled = isMethodEnabled("CARD");
+                  const customBank = getCustomPaymentMethodLabel(paymentMethods, "BANK_TRANSFER");
+                  const customCard = getCustomPaymentMethodLabel(paymentMethods, "CARD");
+                  const bankCardCustomized =
+                    Boolean(customBank || customCard) || bankEnabled !== cardEnabled;
+                  const activeBankCardParts = [
+                    ...(bankEnabled || (!bankEnabled && !cardEnabled)
+                      ? [getPosChipLabel("BANK_TRANSFER")]
+                      : []),
+                    ...(cardEnabled || (!bankEnabled && !cardEnabled)
+                      ? [getPosChipLabel("CARD")]
+                      : []),
+                  ];
+                  const bankCardLabel = bankCardCustomized
+                    ? t("cash.dailyClosing.methodSalesLabel", {
+                        method: activeBankCardParts.join(" / "),
+                      })
+                    : t("cash.dailyClosing.bankCardSalesLabel");
+
+                  const salesRows: Array<{ label: string; value: string }> = [
+                    {
+                      label: customCash
+                        ? t("cash.dailyClosing.methodSalesLabel", { method: customCash })
+                        : t("dashboard.cashSales"),
+                      value: detail.cashSales,
+                    },
+                    ...(isMethodEnabled("MMQR") || compareDecimal(detail.mmqrSales, "0") > 0
+                      ? [
+                          {
+                            label: customMmqr
+                              ? t("cash.dailyClosing.methodSalesLabel", { method: customMmqr })
+                              : t("cash.dailyClosing.mmqrSalesLabel"),
+                            value: detail.mmqrSales,
+                          },
+                        ]
+                      : []),
+                    ...(isMethodEnabled("KPAY") || compareDecimal(detail.kpaySales, "0") > 0
+                      ? [
+                          {
+                            label: customKpay
+                              ? t("cash.dailyClosing.methodSalesLabel", { method: customKpay })
+                              : t("cash.dailyClosing.kpaySalesLabel"),
+                            value: detail.kpaySales,
+                          },
+                        ]
+                      : []),
+                    ...(bankEnabled || cardEnabled || compareDecimal(detail.bankCardSales, "0") > 0
+                      ? [{ label: bankCardLabel, value: detail.bankCardSales }]
+                      : []),
+                    {
+                      label: t("cash.dailyClosing.creditSalesLabel"),
+                      value: detail.creditSales,
+                    },
+                    {
+                      label: t("cash.dailyClosing.customerCollectionsLabel"),
+                      value: detail.customerCollections,
+                    },
+                  ];
+                  return salesRows.map((row) => (
+                    <div key={row.label} className="flex justify-between">
+                      <span className="text-[var(--text-secondary)]">{row.label}</span>
+                      <span className="erp-type-table-cell font-medium tabular-nums">
+                        {formatMoneyDisplay(row.value, currencyScale, currency)}
+                      </span>
+                    </div>
+                  ));
+                })()}
               </CardContent>
             </Card>
 

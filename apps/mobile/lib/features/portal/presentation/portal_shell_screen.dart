@@ -28,23 +28,6 @@ class PortalShellScreen extends ConsumerWidget {
     );
   }
 
-  Widget _navDestination({
-    required IconData icon,
-    required IconData selectedIcon,
-    required String label,
-  }) {
-    return DefaultTextStyle.merge(
-      maxLines: 1,
-      softWrap: false,
-      overflow: TextOverflow.ellipsis,
-      child: NavigationDestination(
-        icon: Icon(icon),
-        selectedIcon: Icon(selectedIcon),
-        label: label,
-      ),
-    );
-  }
-
   Future<void> _reconnectActivePortal(BuildContext context, WidgetRef ref) async {
     final notifier = ref.read(networkConnectivityProvider.notifier);
     if (ref.read(networkConnectivityProvider).isReconnecting) {
@@ -87,192 +70,240 @@ class PortalShellScreen extends ConsumerWidget {
     final isMyanmar = context.isMyanmarLocale;
     final shopName = session?.tenant?.name ?? l10n.customerPortalDefaultTitle;
     final customerName = session?.customer?.name;
-    final shopMyanmar = isMyanmar || _myanmarScriptPattern.hasMatch(shopName);
-    final customerMyanmar =
-        customerName != null && (isMyanmar || _myanmarScriptPattern.hasMatch(customerName));
+    final activeIndex = navigationShell.currentIndex;
+
+    final String primaryTitle = switch (activeIndex) {
+      0 => shopName,
+      1 => l10n.portalNavInvoices,
+      2 => l10n.portalNavReceipts,
+      _ => l10n.portalNavLoyalty,
+    };
+    final String? secondaryTitle = activeIndex == 0
+        ? ((customerName != null && customerName.isNotEmpty) ? customerName : null)
+        : shopName;
+
+    final primaryMyanmar = isMyanmar || _myanmarScriptPattern.hasMatch(primaryTitle);
+    final secondaryMyanmar =
+        secondaryTitle != null && (isMyanmar || _myanmarScriptPattern.hasMatch(secondaryTitle));
+    final anyMyanmar = primaryMyanmar || secondaryMyanmar;
     final scaleFactor = MediaQuery.textScalerOf(context).scale(1);
-    // AppBar clamps title text scaling at 1.34; scale two-line toolbar height accordingly.
     final effectiveTitleScale = scaleFactor.clamp(1.0, 1.34);
     final colors = context.appColors;
-    final hasSubtitle = customerName != null && customerName.isNotEmpty;
-    final baseHeight = hasSubtitle ? (isMyanmar ? 58.0 : 56.0) : 52.0;
+    final hasSubtitle = secondaryTitle != null && secondaryTitle.isNotEmpty;
+    final baseHeight = hasSubtitle ? (anyMyanmar ? 60.0 : 56.0) : (anyMyanmar ? 54.0 : 52.0);
     final toolbarHeight = (baseHeight * effectiveTitleScale).ceilToDouble();
     final viewportWidth = MediaQuery.sizeOf(context).width;
     final useNavigationRail = AppBreakpoints.isDesktopOrWider(viewportWidth);
     final constrainTabletContent = AppBreakpoints.isTabletOrWider(viewportWidth);
+    final hasPrefsError = prefsError != null && prefsError.isNotEmpty;
+    final hasTopBanners = connectivity.isOffline || hasPrefsError;
 
-    final bodyContent = Column(
-      children: [
-        if (connectivity.isOffline)
+    Widget buildBodyContent(BuildContext bodyContext) {
+      if (!hasTopBanners) {
+        return Column(
+          children: <Widget>[
+            Expanded(
+              key: const ValueKey<String>('portal-navigation-shell'),
+              child: navigationShell,
+            ),
+          ],
+        );
+      }
+
+      final bannerTopInset = MediaQuery.paddingOf(bodyContext).top;
+      return Column(
+        children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
-            child: AppOfflineBanner(
-              isReconnecting: connectivity.isReconnecting,
-              onReconnect: () => _reconnectActivePortal(context, ref),
+            padding: EdgeInsets.only(top: bannerTopInset),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (connectivity.isOffline)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                      AppSpacing.md,
+                      0,
+                    ),
+                    child: AppOfflineBanner(
+                      isReconnecting: connectivity.isReconnecting,
+                      onReconnect: () => _reconnectActivePortal(context, ref),
+                    ),
+                  ),
+                if (hasPrefsError)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                      AppSpacing.md,
+                      0,
+                    ),
+                    child: AppErrorBanner(
+                      message: prefsError,
+                      requestId: prefsErrorRequestId,
+                      onDismiss: () =>
+                          ref.read(preferencesControllerProvider.notifier).clearError(),
+                    ),
+                  ),
+              ],
             ),
           ),
-        if (prefsError != null && prefsError.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
-            child: AppErrorBanner(
-              message: prefsError,
-              requestId: prefsErrorRequestId,
-              onDismiss: () => ref.read(preferencesControllerProvider.notifier).clearError(),
+          Expanded(
+            key: const ValueKey<String>('portal-navigation-shell'),
+            child: MediaQuery.removePadding(
+              context: bodyContext,
+              removeTop: true,
+              child: navigationShell,
             ),
           ),
-        Expanded(key: const ValueKey<String>('portal-navigation-shell'), child: navigationShell),
-      ],
-    );
+        ],
+      );
+    }
 
-    final framedBody = constrainTabletContent
-        ? Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 840),
-              child: bodyContent,
-            ),
-          )
-        : bodyContent;
+    Widget buildFramedBody(BuildContext bodyContext) {
+      final content = buildBodyContent(bodyContext);
+      if (!constrainTabletContent) {
+        return content;
+      }
+      return Center(
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 840), child: content),
+      );
+    }
 
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      extendBody: !useNavigationRail,
+      appBar: AppGlassAppBar(
         toolbarHeight: toolbarHeight,
         title: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+          children: <Widget>[
             Text(
-              shopName,
+              primaryTitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTypography.withMyanmarSafety(
-                AppTypography.sectionTitle(colors.textPrimary, myanmar: shopMyanmar),
-                forceLineHeight: shopMyanmar,
+                AppTypography.sectionTitle(colors.textPrimary, myanmar: primaryMyanmar),
+                forceLineHeight: primaryMyanmar,
               ),
             ),
             if (hasSubtitle)
               Text(
-                customerName,
+                secondaryTitle,
                 style: AppTypography.withMyanmarSafety(
-                  AppTypography.caption(colors.textSecondary, myanmar: customerMyanmar),
-                  forceLineHeight: customerMyanmar,
+                  AppTypography.caption(colors.textSecondary, myanmar: secondaryMyanmar),
+                  forceLineHeight: secondaryMyanmar,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
           ],
         ),
-        actions: [
-          const PreferencesAppBarButton(),
-          IconButton(
-            tooltip: l10n.signOutTooltip,
-            constraints: const BoxConstraints(
-              minWidth: AppTouchTarget.minSize,
-              minHeight: AppTouchTarget.minSize,
-            ),
-            onPressed: () => ref.read(authControllerProvider.notifier).logout(),
-            icon: const Icon(Icons.logout),
-          ),
-        ],
+        actions: const <Widget>[PreferencesAppBarButton()],
       ),
-      body: SafeArea(
-        child: useNavigationRail
-            ? Row(
-                children: [
-                  MediaQuery.withClampedTextScaling(
-                    maxScaleFactor: 1.35,
-                    child: NavigationRail(
-                      backgroundColor: colors.surface,
-                      indicatorColor: colors.accentSoft,
-                      indicatorShape: AppRadius.pillShape,
-                      labelType: NavigationRailLabelType.all,
-                      selectedIndex: navigationShell.currentIndex,
-                      selectedIconTheme: IconThemeData(color: colors.accent, size: 22),
-                      unselectedIconTheme: IconThemeData(color: colors.textMuted, size: 22),
-                      selectedLabelTextStyle: AppTypography.navigationLabel(
-                        colors.accent,
-                        myanmar: isMyanmar,
+      body: Builder(
+        builder: (scaffoldBodyContext) {
+          if (useNavigationRail) {
+            final topInset = MediaQuery.paddingOf(scaffoldBodyContext).top;
+            return SafeArea(
+              top: false,
+              child: Padding(
+                padding: EdgeInsets.only(top: topInset),
+                child: Row(
+                  children: <Widget>[
+                    MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.35,
+                      child: NavigationRail(
+                        backgroundColor: colors.surface,
+                        indicatorColor: colors.accentSoft,
+                        indicatorShape: AppRadius.pillShape,
+                        labelType: NavigationRailLabelType.all,
+                        selectedIndex: activeIndex,
+                        selectedIconTheme: IconThemeData(color: colors.accent, size: 22),
+                        unselectedIconTheme: IconThemeData(color: colors.textSecondary, size: 22),
+                        selectedLabelTextStyle: AppTypography.navigationLabel(
+                          colors.accent,
+                          myanmar: isMyanmar,
+                        ),
+                        unselectedLabelTextStyle: AppTypography.navigationLabel(
+                          colors.textSecondary,
+                          myanmar: isMyanmar,
+                        ),
+                        onDestinationSelected: (index) {
+                          navigationShell.goBranch(index, initialLocation: index == activeIndex);
+                        },
+                        destinations: <NavigationRailDestination>[
+                          NavigationRailDestination(
+                            icon: const Icon(Icons.home_outlined),
+                            selectedIcon: const Icon(Icons.home_rounded),
+                            label: _railDestinationLabel(l10n.portalNavOverview),
+                          ),
+                          NavigationRailDestination(
+                            icon: const Icon(Icons.receipt_long_outlined),
+                            selectedIcon: const Icon(Icons.receipt_long_rounded),
+                            label: _railDestinationLabel(l10n.portalNavInvoices),
+                          ),
+                          NavigationRailDestination(
+                            icon: const Icon(Icons.payments_outlined),
+                            selectedIcon: const Icon(Icons.payments_rounded),
+                            label: _railDestinationLabel(l10n.portalNavReceipts),
+                          ),
+                          NavigationRailDestination(
+                            icon: const Icon(Icons.stars_outlined),
+                            selectedIcon: const Icon(Icons.stars_rounded),
+                            label: _railDestinationLabel(l10n.portalNavLoyalty),
+                          ),
+                        ],
                       ),
-                      unselectedLabelTextStyle: AppTypography.navigationLabel(
-                        colors.textMuted,
-                        myanmar: isMyanmar,
+                    ),
+                    VerticalDivider(width: 1, thickness: 1, color: colors.border),
+                    Expanded(
+                      child: MediaQuery.removePadding(
+                        context: scaffoldBodyContext,
+                        removeTop: true,
+                        child: Builder(builder: buildFramedBody),
                       ),
-                      onDestinationSelected: (index) {
-                        navigationShell.goBranch(
-                          index,
-                          initialLocation: index == navigationShell.currentIndex,
-                        );
-                      },
-                      destinations: [
-                        NavigationRailDestination(
-                          icon: const Icon(Icons.home_outlined),
-                          selectedIcon: const Icon(Icons.home),
-                          label: _railDestinationLabel(l10n.portalNavOverview),
-                        ),
-                        NavigationRailDestination(
-                          icon: const Icon(Icons.receipt_long_outlined),
-                          selectedIcon: const Icon(Icons.receipt_long),
-                          label: _railDestinationLabel(l10n.portalNavInvoices),
-                        ),
-                        NavigationRailDestination(
-                          icon: const Icon(Icons.payments_outlined),
-                          selectedIcon: const Icon(Icons.payments),
-                          label: _railDestinationLabel(l10n.portalNavReceipts),
-                        ),
-                        NavigationRailDestination(
-                          icon: const Icon(Icons.stars_outlined),
-                          selectedIcon: const Icon(Icons.stars),
-                          label: _railDestinationLabel(l10n.portalNavLoyalty),
-                        ),
-                      ],
-                    ),
-                  ),
-                  VerticalDivider(width: 1, thickness: 1, color: colors.border),
-                  Expanded(child: framedBody),
-                ],
-              )
-            : framedBody,
-      ),
-      bottomNavigationBar: useNavigationRail
-          ? null
-          : DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: colors.border)),
-              ),
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.3,
-                child: NavigationBar(
-                  animationDuration: AppMotion.duration(context, AppMotion.normal),
-                  selectedIndex: navigationShell.currentIndex,
-                  onDestinationSelected: (index) {
-                    navigationShell.goBranch(
-                      index,
-                      initialLocation: index == navigationShell.currentIndex,
-                    );
-                  },
-                  destinations: [
-                    _navDestination(
-                      icon: Icons.home_outlined,
-                      selectedIcon: Icons.home,
-                      label: l10n.portalNavOverview,
-                    ),
-                    _navDestination(
-                      icon: Icons.receipt_long_outlined,
-                      selectedIcon: Icons.receipt_long,
-                      label: l10n.portalNavInvoices,
-                    ),
-                    _navDestination(
-                      icon: Icons.payments_outlined,
-                      selectedIcon: Icons.payments,
-                      label: l10n.portalNavReceipts,
-                    ),
-                    _navDestination(
-                      icon: Icons.stars_outlined,
-                      selectedIcon: Icons.stars,
-                      label: l10n.portalNavLoyalty,
                     ),
                   ],
                 ),
               ),
+            );
+          }
+
+          return SafeArea(top: false, bottom: false, child: buildFramedBody(scaffoldBodyContext));
+        },
+      ),
+      bottomNavigationBar: useNavigationRail
+          ? null
+          : AppFloatingNavCapsule(
+              selectedIndex: activeIndex,
+              onDestinationSelected: (index) {
+                navigationShell.goBranch(index, initialLocation: index == activeIndex);
+              },
+              destinations: <AppFloatingNavDestination>[
+                AppFloatingNavDestination(
+                  icon: Icons.home_outlined,
+                  selectedIcon: Icons.home_rounded,
+                  label: l10n.portalNavOverview,
+                ),
+                AppFloatingNavDestination(
+                  icon: Icons.receipt_long_outlined,
+                  selectedIcon: Icons.receipt_long_rounded,
+                  label: l10n.portalNavInvoices,
+                ),
+                AppFloatingNavDestination(
+                  icon: Icons.payments_outlined,
+                  selectedIcon: Icons.payments_rounded,
+                  label: l10n.portalNavReceipts,
+                ),
+                AppFloatingNavDestination(
+                  icon: Icons.stars_outlined,
+                  selectedIcon: Icons.stars_rounded,
+                  label: l10n.portalNavLoyalty,
+                ),
+              ],
             ),
     );
   }

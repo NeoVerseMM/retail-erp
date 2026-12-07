@@ -22,6 +22,7 @@ import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/resp
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { myanmarScriptClassName } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, toApiClientError } from "@/lib/api";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
@@ -429,7 +430,7 @@ function CustomersPageContent() {
                         >
                           <td
                             data-label={t("table.code")}
-                            className="font-mono font-semibold whitespace-nowrap"
+                            className="font-mono font-medium whitespace-nowrap text-[var(--text-secondary)]"
                           >
                             <div className="flex flex-wrap items-center justify-end gap-1 sm:justify-start">
                               <span>{customer.code}</span>
@@ -443,11 +444,16 @@ function CustomersPageContent() {
                           <td
                             data-label={t("table.name")}
                             data-stack-primary
-                            className="min-w-[150px] font-medium text-[var(--text-primary)] sm:max-w-[260px]"
+                            className="min-w-[150px] text-[var(--text-primary)] sm:max-w-[260px]"
                           >
                             <div className="min-w-0">
                               <div className="flex items-center justify-start gap-1.5">
-                                <span className="erp-cell-clamp" title={custLabel.primary}>
+                                <span
+                                  className={`erp-type-body-strong erp-cell-clamp ${
+                                    myanmarScriptClassName(custLabel.primary) ?? ""
+                                  }`.trim()}
+                                  title={custLabel.primary}
+                                >
                                   {custLabel.primary}
                                 </span>
                                 {!customer.isActive ? <StatusBadge status="ARCHIVED" /> : null}
@@ -512,8 +518,10 @@ function CustomersPageContent() {
                           </td>
                           <td
                             data-label={t("table.openAr")}
-                            className={`text-end font-sans font-semibold whitespace-nowrap tabular-nums ${
-                              hasAr ? "text-[var(--status-warning-fg)]" : "text-[var(--text-muted)]"
+                            className={`text-end font-sans whitespace-nowrap tabular-nums ${
+                              hasAr
+                                ? "font-semibold text-[var(--status-warning-fg)]"
+                                : "text-[var(--text-muted)]"
                             }`}
                           >
                             {formatMoneyDisplay(

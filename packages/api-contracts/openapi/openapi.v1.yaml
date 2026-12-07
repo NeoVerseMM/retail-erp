@@ -9849,14 +9849,14 @@ components:
       type: object
       properties:
         themeMode:
-          enum: &a10
+          enum: &a11
             - LIGHT
             - DARK
             - SYSTEM
           type: string
           example: LIGHT
         locale:
-          enum: &a11
+          enum: &a12
             - EN
             - MY
           type: string
@@ -12520,6 +12520,7 @@ components:
             - tax.default_rate_percent
             - receipt.footer_note
             - shop.profile
+            - payments.methods
             - pos.require_manager_pin_for_override
             - invoices.void_window_hours
           example: finance.currency
@@ -12543,6 +12544,30 @@ components:
             $ref: "#/components/schemas/SettingUpdateItemDto"
       required:
         - settings
+    PaymentMethodSettingDto:
+      type: object
+      properties:
+        method:
+          enum: &a10
+            - CASH
+            - MMQR
+            - KPAY
+            - BANK_TRANSFER
+            - CARD
+            - CREDIT_NOTE
+            - OTHER
+          type: string
+          example: BANK_TRANSFER
+        enabled:
+          type: boolean
+          example: true
+        label:
+          type: string
+          example: ""
+      required:
+        - method
+        - enabled
+        - label
     ShopProfileResponseDto:
       type: object
       properties:
@@ -12620,6 +12645,10 @@ components:
         logoUrl:
           type: string
           example: ""
+        paymentMethods:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentMethodSettingDto"
       required:
         - tenantId
         - slug
@@ -12642,6 +12671,23 @@ components:
         - receiptHeaderNote
         - receiptFooterNote
         - logoUrl
+        - paymentMethods
+    UpdatePaymentMethodItemDto:
+      type: object
+      properties:
+        method:
+          enum: *a10
+          type: string
+          example: BANK_TRANSFER
+        enabled:
+          type: boolean
+          example: true
+        label:
+          type: string
+          maxLength: 40
+          example: AYA Pay
+      required:
+        - method
     UpdateShopProfileDto:
       type: object
       properties:
@@ -12700,6 +12746,12 @@ components:
         logoUrl:
           type: string
           maxLength: 150000
+        paymentMethods:
+          minItems: 1
+          maxItems: 7
+          type: array
+          items:
+            $ref: "#/components/schemas/UpdatePaymentMethodItemDto"
     NumberSequenceDto:
       type: object
       properties:
@@ -13253,10 +13305,10 @@ components:
       type: object
       properties:
         themeMode:
-          enum: *a10
+          enum: *a11
           type: string
         locale:
-          enum: *a11
+          enum: *a12
           type: string
     PortalInvoiceSummaryDto:
       type: object
@@ -13276,7 +13328,7 @@ components:
           type: string
         status:
           type: string
-          enum: &a12
+          enum: &a13
             - FINALIZED
             - MIGRATED
             - VOIDED
@@ -13392,6 +13444,10 @@ components:
           type: string
         paymentMethod:
           type: string
+        paymentMethodLabel:
+          type:
+            - string
+            - "null"
         allocatedAmount:
           type: string
         paidAt:
@@ -13422,7 +13478,7 @@ components:
           type: string
         status:
           type: string
-          enum: *a12
+          enum: *a13
         issuedAt:
           type: string
           format: date-time
@@ -13494,6 +13550,10 @@ components:
           type: string
         paymentMethod:
           type: string
+        paymentMethodLabel:
+          type:
+            - string
+            - "null"
         paymentStatus:
           type: string
         amount:
@@ -13563,6 +13623,10 @@ components:
           type: string
         paymentMethod:
           type: string
+        paymentMethodLabel:
+          type:
+            - string
+            - "null"
         paymentStatus:
           type: string
         amount:
@@ -14547,7 +14611,7 @@ components:
       type: object
       properties:
         purpose:
-          enum: &a13
+          enum: &a14
             - IMPORT
             - EXPENSE
             - RECEIPT
@@ -14582,7 +14646,7 @@ components:
         byteSize:
           type: number
         purpose:
-          enum: *a13
+          enum: *a14
           type: string
         status:
           type: string
@@ -14888,7 +14952,7 @@ components:
           type: string
           example: ADJ-2026-00001
         reasonCode:
-          enum: &a14
+          enum: &a15
             - DAMAGE
             - SHRINKAGE
             - COUNT_CORRECTION
@@ -15015,7 +15079,7 @@ components:
           format: uuid
           description: Optional base or conversion unitId. Defaults to product base unit.
         reasonCode:
-          enum: *a14
+          enum: *a15
           type: string
         quantityDelta:
           type: string
@@ -15138,7 +15202,7 @@ components:
           type: string
           example: SC-2026-00001
         countType:
-          enum: &a15
+          enum: &a16
             - FULL
             - CYCLE
             - CATEGORY
@@ -15286,7 +15350,7 @@ components:
           type: string
           format: uuid
         countType:
-          enum: *a15
+          enum: *a16
           type: string
         isBlind:
           type: boolean
@@ -16019,7 +16083,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: &a16
+          enum: &a17
             - DRAFT
             - PARTIALLY_RECEIVED
             - RECEIVED
@@ -16462,7 +16526,7 @@ components:
             - "null"
           format: uuid
         paymentMethod:
-          enum: &a17
+          enum: &a18
             - CASH
             - MMQR
             - KPAY
@@ -16662,7 +16726,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: *a16
+          enum: *a17
           type: string
         purchasedAt:
           type: string
@@ -16881,7 +16945,7 @@ components:
             - "null"
           format: uuid
         paymentMethod:
-          enum: *a17
+          enum: *a18
           type: string
         amount:
           type: string
@@ -17079,7 +17143,7 @@ components:
           type: string
           example: SPAY-2026-00001
         paymentMethod:
-          enum: *a17
+          enum: *a18
           type: string
         cashierSessionId:
           type:
@@ -17160,7 +17224,7 @@ components:
           type: string
           format: uuid
         paymentMethod:
-          enum: *a17
+          enum: *a18
           type: string
         totalAmount:
           type: string
@@ -17254,7 +17318,7 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: &a18
+          enum: &a19
             - CASH
             - MMQR
             - KPAY
@@ -17376,7 +17440,7 @@ components:
           type: string
           format: uuid
         paymentMethod:
-          enum: *a18
+          enum: *a19
           type: string
           example: CASH
         amount:
@@ -17467,7 +17531,7 @@ components:
         programId:
           type: string
         ruleType:
-          enum: &a19
+          enum: &a20
             - EARN_ON_PAID
             - REDEEM_VALUE
             - BONUS
@@ -17536,7 +17600,7 @@ components:
       type: object
       properties:
         ruleType:
-          enum: *a19
+          enum: *a20
           type: string
         minEligibleAmount:
           type: string
@@ -17681,10 +17745,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a18
+          enum: *a19
           type: string
         paymentStatus:
-          enum: &a20
+          enum: &a21
             - POSTED
             - REVERSED
           type: string
@@ -17802,10 +17866,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a18
+          enum: *a19
           type: string
         paymentStatus:
-          enum: *a20
+          enum: *a21
           type: string
         branchId:
           type: string
@@ -17965,7 +18029,7 @@ components:
           type: string
           format: uuid
         documentType:
-          enum: &a21
+          enum: &a22
             - INVOICE
             - RECEIPT
             - DAILY_CLOSING
@@ -18036,7 +18100,7 @@ components:
           type: string
           format: uuid
         documentType:
-          enum: *a21
+          enum: *a22
           type: string
         documentId:
           type: string
@@ -18105,13 +18169,13 @@ components:
             - string
             - "null"
         sourceType:
-          enum: &a23
+          enum: &a24
             - LIVE_SALE
             - HISTORICAL_MANUAL
             - HISTORICAL_IMPORT
           type: string
         status:
-          enum: &a24
+          enum: &a25
             - DRAFT
             - FINALIZED
             - MIGRATED
@@ -18207,7 +18271,7 @@ components:
       type: object
       properties:
         discountType:
-          enum: &a22
+          enum: &a23
             - FIXED
             - PERCENTAGE
           type: string
@@ -18374,7 +18438,7 @@ components:
           type: string
           format: uuid
         discountType:
-          enum: *a22
+          enum: *a23
           type: string
         discountValue:
           type: string
@@ -18450,7 +18514,7 @@ components:
           type: string
           example: "1500.00"
         settlementType:
-          enum: &a25
+          enum: &a26
             - CASH_REFUND
             - CREDIT_NOTE
           type: string
@@ -18505,10 +18569,10 @@ components:
             - string
             - "null"
         sourceType:
-          enum: *a23
+          enum: *a24
           type: string
         status:
-          enum: *a24
+          enum: *a25
           type: string
         issuedAt:
           type: string
@@ -18787,10 +18851,10 @@ components:
             - string
             - "null"
         sourceType:
-          enum: *a23
+          enum: *a24
           type: string
         status:
-          enum: *a24
+          enum: *a25
           type: string
         branchId:
           type: string
@@ -18997,7 +19061,7 @@ components:
       type: object
       properties:
         paymentMethod:
-          enum: *a18
+          enum: *a19
           type: string
           example: CASH
         amount:
@@ -19147,7 +19211,7 @@ components:
           type: string
           example: "0.00"
         settlementType:
-          enum: *a25
+          enum: *a26
           type: string
         refundPaymentMethod:
           type:
@@ -19234,7 +19298,7 @@ components:
           maxLength: 500
           example: Damaged LED drivers returned by contractor
         settlementType:
-          enum: *a25
+          enum: *a26
           type: string
           example: CREDIT_NOTE
         refundPaymentMethod:
@@ -19599,7 +19663,7 @@ components:
           type: string
           example: SAL-2026-00001
         channel:
-          enum: &a26
+          enum: &a27
             - POS
             - BACKOFFICE
           type: string
@@ -19694,7 +19758,7 @@ components:
           type: string
           format: uuid
         channel:
-          enum: *a26
+          enum: *a27
           type: string
         invoiceDiscount:
           anyOf:
@@ -19749,7 +19813,7 @@ components:
             - "null"
           format: uuid
         channel:
-          enum: *a26
+          enum: *a27
           type: string
         dueAt:
           type:
@@ -19805,7 +19869,7 @@ components:
       type: object
       properties:
         importType:
-          enum: &a27
+          enum: &a28
             - PRODUCTS
             - OPENING_STOCK
             - CUSTOMERS
@@ -19836,7 +19900,7 @@ components:
           type: string
           format: uuid
         importType:
-          enum: *a27
+          enum: *a28
           type: string
         attachmentId:
           type:

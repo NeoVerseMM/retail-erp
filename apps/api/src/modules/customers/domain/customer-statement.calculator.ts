@@ -111,6 +111,7 @@ export function buildCustomerStatement(
   fromDate?: string,
   toDate?: string,
   timeZone = "UTC",
+  paymentMethodLabels?: ReadonlyMap<string, string>,
 ): CustomerStatementReport {
   const bounds = parseStatementDateBounds(fromDate, toDate, timeZone);
   const events: RawCustomerEvent[] = [];
@@ -177,6 +178,8 @@ export function buildCustomerStatement(
   for (const pay of source.payments) {
     if (pay.paymentMethod === "CREDIT_NOTE") {
       // Credit balance was already recognized when the return or overpayment occurred; show informational zero-effect line
+      const creditNoteLabel =
+        paymentMethodLabels?.get("CREDIT_NOTE") ?? "Store Credit / Credit Note";
       events.push({
         date: pay.paidAt,
         sortPriority: 4,
@@ -186,11 +189,12 @@ export function buildCustomerStatement(
         documentNumber: pay.paymentNumber,
         referenceNo: pay.referenceNo,
         branchName: pay.branchName,
-        description: `Store Credit / Credit Note Applied${pay.notes ? ` — ${pay.notes}` : ""}`,
+        description: `${creditNoteLabel} Applied${pay.notes ? ` — ${pay.notes}` : ""}`,
         debit: "0.00",
         credit: "0.00",
       });
     } else {
+      const methodLabel = paymentMethodLabels?.get(pay.paymentMethod) ?? pay.paymentMethod;
       events.push({
         date: pay.paidAt,
         sortPriority: 4,
@@ -200,7 +204,7 @@ export function buildCustomerStatement(
         documentNumber: pay.paymentNumber,
         referenceNo: pay.referenceNo,
         branchName: pay.branchName,
-        description: `Payment Received (${pay.paymentMethod})${pay.notes ? ` — ${pay.notes}` : ""}`,
+        description: `Payment Received (${methodLabel})${pay.notes ? ` — ${pay.notes}` : ""}`,
         debit: "0.00",
         credit: pay.amount,
       });

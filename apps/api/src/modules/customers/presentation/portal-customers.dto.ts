@@ -211,6 +211,9 @@ export class PortalInvoicePaymentAllocationDto {
   @ApiProperty()
   readonly paymentMethod!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly paymentMethodLabel?: string | null;
+
   @ApiProperty()
   readonly allocatedAmount!: string;
 
@@ -255,6 +258,9 @@ export class PortalReceiptSummaryDto {
 
   @ApiProperty()
   readonly paymentMethod!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly paymentMethodLabel?: string | null;
 
   @ApiProperty()
   readonly paymentStatus!: string;

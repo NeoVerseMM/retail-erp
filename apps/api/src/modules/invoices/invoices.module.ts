@@ -5,6 +5,7 @@ import { CashManagementModule } from "../cash-management/cash-management.module.
 import { InventoryModule } from "../inventory/inventory.module.js";
 import { LoyaltyModule } from "../loyalty/loyalty.module.js";
 import { PaymentsModule } from "../payments/payments.module.js";
+import { SettingsModule } from "../settings/settings.module.js";
 import { DiscountOverrideFacade } from "./application/discount-override.facade.js";
 import { InvoicesFacade } from "./application/invoices.facade.js";
 import { InvoicesService } from "./application/invoices.service.js";
@@ -21,6 +22,7 @@ import { SalesReturnsController } from "./presentation/sales-returns.controller.
     LoyaltyModule,
     AuditLogsModule,
     CashManagementModule,
+    SettingsModule,
   ],
   controllers: [InvoicesController, SalesReturnsController],
   providers: [

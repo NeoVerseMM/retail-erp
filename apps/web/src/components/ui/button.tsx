@@ -17,6 +17,9 @@ const buttonVariants = cva(
         ghost:
           "text-[var(--text-secondary)] enabled:hover:bg-[var(--bg-surface-muted)] enabled:hover:text-[var(--text-primary)]",
         destructive: "erp-btn-destructive border text-[var(--status-danger-on-solid)]",
+        floating: "erp-btn-floating border text-[var(--text-primary)]",
+        floatingGlass: "erp-btn-floating-glass border text-white",
+        floatingDanger: "erp-btn-floating-danger border text-white",
       },
       size: {
         xs: "erp-type-label min-h-[max(1.5rem,var(--target-size))] rounded-[var(--radius-button)] px-2 py-0.5",

@@ -89,7 +89,7 @@ export function WorklistTabs<T extends string = string>({
                 "erp-type-navigation-label relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 py-2.5 whitespace-nowrap transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)] motion-reduce:transition-none",
                 isActive
                   ? "font-semibold text-[var(--text-primary)] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:rounded-[var(--radius-pill)] after:bg-[var(--accent-interactive)]"
-                  : "font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]",
+                  : "font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
               )}
             >
               {tab.icon ? (
@@ -160,13 +160,7 @@ const RAIL_VALUE_TONE_CLASSES: Record<ContextRailTone, string> = {
   danger: "text-[var(--status-danger-fg)]",
 };
 
-export function ContextRail({
-  items,
-  trailing,
-  ariaLabel,
-  testId,
-  className,
-}: ContextRailProps) {
+export function ContextRail({ items, trailing, ariaLabel, testId, className }: ContextRailProps) {
   return (
     <section
       aria-label={ariaLabel}
@@ -181,14 +175,11 @@ export function ContextRail({
           const tone = item.tone ?? "neutral";
           const content = (
             <div className="min-w-0">
-              <p className="erp-type-caption text-[var(--text-muted)]">{item.label}</p>
+              <p className="erp-type-label font-medium text-[var(--text-secondary)]">
+                {item.label}
+              </p>
               <div className="flex flex-wrap items-baseline gap-1.5">
-                <span
-                  className={cn(
-                    "erp-type-subsection-title font-bold tracking-tight tabular-nums",
-                    RAIL_VALUE_TONE_CLASSES[tone],
-                  )}
-                >
+                <span className={cn("erp-type-financial-amount", RAIL_VALUE_TONE_CLASSES[tone])}>
                   {item.value}
                 </span>
                 {item.hint ? (
@@ -341,9 +332,7 @@ export function ExceptionBanner({
         <ExceptionGlyph tone={tone} />
         <p className="erp-type-body min-w-0 text-[var(--text-primary)]">
           <strong className="font-semibold">{title}</strong>
-          {detail ? (
-            <span className="text-[var(--text-secondary)]"> · {detail}</span>
-          ) : null}
+          {detail ? <span className="text-[var(--text-secondary)]"> · {detail}</span> : null}
         </p>
       </div>
       {action ? <div className="flex shrink-0 items-center gap-1.5">{action}</div> : null}

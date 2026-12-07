@@ -43,7 +43,7 @@ class AppMoneyText extends StatelessWidget {
 }
 
 /// Shared `DESIGN.md` KPI card with icon badge, label, tabular financial
-/// value, and optional hint line.
+/// value, optional hint line, and disclosure chevron when interactive (`onTap != null`).
 class AppMetricTile extends StatelessWidget {
   const AppMetricTile({
     super.key,
@@ -82,7 +82,7 @@ class AppMetricTile extends StatelessWidget {
 
     return AppCard(
       onTap: onTap,
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -103,6 +103,10 @@ class AppMetricTile extends StatelessWidget {
                   style: AppTypography.label(colors.textSecondary, myanmar: labelMyanmar),
                 ),
               ),
+              if (onTap != null) ...<Widget>[
+                const SizedBox(width: AppSpacing.xs),
+                Icon(Icons.chevron_right_rounded, size: 18, color: colors.textMuted),
+              ],
             ],
           ),
           const SizedBox(height: 6),

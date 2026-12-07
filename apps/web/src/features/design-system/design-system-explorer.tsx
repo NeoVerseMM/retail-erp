@@ -17,7 +17,18 @@ import {
   typography,
   type TypographyRoleKey,
 } from "@retail-erp/design-tokens";
-import { CheckCircle2, Compass, Layers, Palette, ShieldCheck, Smartphone } from "lucide-react";
+import {
+  CheckCircle2,
+  Compass,
+  Layers,
+  MoreHorizontal,
+  Palette,
+  Printer,
+  ScanBarcode,
+  ShieldCheck,
+  Smartphone,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, type CSSProperties } from "react";
 import {
@@ -1190,6 +1201,33 @@ export function DesignSystemExplorer() {
                   </Button>
                   <Button type="button" disabled>
                     Disabled
+                  </Button>
+                </div>
+                <div
+                  data-testid="ds-floating-pill-hierarchy"
+                  className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-2.5"
+                >
+                  <Button type="button" variant="floating" size="sm" className="gap-1.5">
+                    <ScanBarcode
+                      className="size-3.5 text-[var(--icon-signal-success)]"
+                      aria-hidden="true"
+                    />
+                    <span>Floating (Scan)</span>
+                  </Button>
+                  <Button type="button" variant="floating" size="sm" className="gap-1.5">
+                    <Printer
+                      className="size-3.5 text-[var(--icon-signal-info)]"
+                      aria-hidden="true"
+                    />
+                    <span>Floating (Print)</span>
+                  </Button>
+                  <Button type="button" variant="floatingGlass" size="sm" className="gap-1.5">
+                    <MoreHorizontal className="size-3.5" aria-hidden="true" />
+                    <span>Floating Glass</span>
+                  </Button>
+                  <Button type="button" variant="floatingDanger" size="sm" className="gap-1.5">
+                    <X className="size-3.5" aria-hidden="true" />
+                    <span>Floating Danger</span>
                   </Button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-2.5">

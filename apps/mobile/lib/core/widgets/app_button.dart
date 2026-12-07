@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_l10n.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
 enum AppButtonVariant { primary, secondary, tertiary, destructive, ghost }
 
-/// Shared `DESIGN.md` capsule button enforcing >= 48 dp accessible tap targets,
-/// pill (`StadiumBorder`) corners, compact density option, and accessible loading feedback.
+/// Shared `DESIGN.md` flat tactile capsule button enforcing `>= 48 dp` accessible
+/// tap targets, `StadiumBorder` corners, compact density option, and accessible
+/// loading feedback without skeuomorphic glossy gradients or colored drop shadows.
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
@@ -53,7 +55,7 @@ class AppButton extends StatelessWidget {
             height: iconSize,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              value: reducedMotion ? 0.75 : null,
+              value: reducedMotion ? 0.72 : null,
               valueColor: AlwaysStoppedAnimation<Color>(_foregroundFor(colors)),
             ),
           )
@@ -78,12 +80,19 @@ class AppButton extends StatelessWidget {
       ],
     );
 
-    final Widget buttonChild = semanticLabel == null
+    final Widget baseButtonChild = semanticLabel == null
         ? content
         : Semantics(
             label: semanticLabel,
             child: ExcludeSemantics(child: content),
           );
+    final Widget buttonChild = isLoading
+        ? Semantics(
+            liveRegion: true,
+            value: Localizations.of<AppL10n>(context, AppL10n)?.loadingLabel ?? 'Loading...',
+            child: baseButtonChild,
+          )
+        : baseButtonChild;
 
     const shape = AppRadius.pillShape;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -97,144 +106,71 @@ class AppButton extends StatelessWidget {
         ? const EdgeInsets.symmetric(horizontal: 14, vertical: 6)
         : const EdgeInsets.symmetric(horizontal: 18, vertical: 10);
 
-    ButtonLayerBuilder sculptedSheen({
-      required List<Color> gradientColors,
-      List<double> stops = const <double>[0.0, 0.58, 1.0],
-    }) {
-      return (BuildContext _, Set<WidgetState> states, Widget? child) {
-        if (highContrast || states.contains(WidgetState.disabled) || child == null) {
-          return child ?? const SizedBox.shrink();
-        }
-        return Ink(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              stops: stops,
-              colors: gradientColors,
-            ),
-          ),
-          child: child,
-        );
-      };
-    }
-
     return switch (variant) {
       AppButtonVariant.primary => FilledButton(
         onPressed: effectivePressed,
-        style:
-            FilledButton.styleFrom(
-              backgroundColor: colors.primary,
-              foregroundColor: colors.onPrimary,
-              side: highContrast || effectivePressed == null
-                  ? BorderSide.none
-                  : BorderSide(
-                      color: const Color(0xFF1D2FA6).withValues(alpha: isDark ? 0.55 : 0.3),
-                      width: 0.75,
-                    ),
-              elevation: highContrast ? 0 : 1.5,
-              shadowColor: isDark ? const Color(0x99000000) : const Color(0x521E2E99),
-              minimumSize: minSize,
-              tapTargetSize: MaterialTapTargetSize.padded,
-              padding: buttonPadding,
-              shape: shape,
-              animationDuration: microDuration,
-              textStyle: buttonTextStyle(colors.onPrimary),
-            ).copyWith(
-              backgroundBuilder: sculptedSheen(
-                stops: const <double>[0.0, 0.06, 0.58, 1.0],
-                gradientColors: <Color>[
-                  Colors.white.withValues(alpha: 0.22),
-                  Colors.white.withValues(alpha: 0.09),
-                  Colors.transparent,
-                  Colors.black.withValues(alpha: 0.16),
-                ],
-              ),
-            ),
+        style: FilledButton.styleFrom(
+          backgroundColor: colors.primary,
+          foregroundColor: colors.onPrimary,
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          minimumSize: minSize,
+          tapTargetSize: MaterialTapTargetSize.padded,
+          padding: buttonPadding,
+          shape: shape,
+          animationDuration: microDuration,
+          textStyle: buttonTextStyle(colors.onPrimary),
+        ),
         child: buttonChild,
       ),
       AppButtonVariant.secondary => OutlinedButton(
         onPressed: effectivePressed,
-        style:
-            OutlinedButton.styleFrom(
-              foregroundColor: colors.textPrimary,
-              backgroundColor: isDark ? colors.surfaceSubtle : colors.surface,
-              side: BorderSide(color: colors.border),
-              elevation: highContrast ? 0 : 0.5,
-              shadowColor: isDark ? const Color(0x66000000) : const Color(0x1A0D1B31),
-              minimumSize: minSize,
-              tapTargetSize: MaterialTapTargetSize.padded,
-              padding: buttonPadding,
-              shape: shape,
-              animationDuration: microDuration,
-              textStyle: buttonTextStyle(colors.textPrimary),
-            ).copyWith(
-              backgroundBuilder: sculptedSheen(
-                stops: const <double>[0.0, 1.0],
-                gradientColors: isDark
-                    ? <Color>[
-                        Colors.white.withValues(alpha: 0.06),
-                        Colors.black.withValues(alpha: 0.08),
-                      ]
-                    : <Color>[
-                        Colors.white.withValues(alpha: 0.9),
-                        const Color(0xFFF3F5FB).withValues(alpha: 0.75),
-                      ],
-              ),
-            ),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: colors.textPrimary,
+          backgroundColor: isDark ? colors.surfaceSubtle : colors.surface,
+          side: BorderSide(color: highContrast ? colors.controlBorder : colors.border, width: 1),
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          minimumSize: minSize,
+          tapTargetSize: MaterialTapTargetSize.padded,
+          padding: buttonPadding,
+          shape: shape,
+          animationDuration: microDuration,
+          textStyle: buttonTextStyle(colors.textPrimary),
+        ),
         child: buttonChild,
       ),
       AppButtonVariant.tertiary => FilledButton(
         onPressed: effectivePressed,
-        style:
-            FilledButton.styleFrom(
-              backgroundColor: colors.accentSoft,
-              foregroundColor: colors.accent,
-              side: BorderSide(color: colors.accentSoftBorder),
-              minimumSize: minSize,
-              tapTargetSize: MaterialTapTargetSize.padded,
-              padding: buttonPadding,
-              shape: shape,
-              animationDuration: microDuration,
-              textStyle: buttonTextStyle(colors.accent),
-            ).copyWith(
-              backgroundBuilder: sculptedSheen(
-                stops: const <double>[0.0, 1.0],
-                gradientColors: <Color>[
-                  Colors.white.withValues(alpha: isDark ? 0.06 : 0.35),
-                  Colors.transparent,
-                ],
-              ),
-            ),
+        style: FilledButton.styleFrom(
+          backgroundColor: colors.accentSoft,
+          foregroundColor: colors.accent,
+          side: BorderSide(color: colors.accentSoftBorder, width: 1),
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          minimumSize: minSize,
+          tapTargetSize: MaterialTapTargetSize.padded,
+          padding: buttonPadding,
+          shape: shape,
+          animationDuration: microDuration,
+          textStyle: buttonTextStyle(colors.accent),
+        ),
         child: buttonChild,
       ),
       AppButtonVariant.destructive => FilledButton(
         onPressed: effectivePressed,
-        style:
-            FilledButton.styleFrom(
-              backgroundColor: colors.danger,
-              foregroundColor: colors.onDanger,
-              side: BorderSide.none,
-              elevation: highContrast ? 0 : 1.25,
-              shadowColor: isDark ? const Color(0x80000000) : const Color(0x47991B1B),
-              minimumSize: minSize,
-              tapTargetSize: MaterialTapTargetSize.padded,
-              padding: buttonPadding,
-              shape: shape,
-              animationDuration: microDuration,
-              textStyle: buttonTextStyle(colors.onDanger),
-            ).copyWith(
-              backgroundBuilder: sculptedSheen(
-                stops: const <double>[0.0, 0.06, 0.58, 1.0],
-                gradientColors: <Color>[
-                  Colors.white.withValues(alpha: isDark ? 0.22 : 0.18),
-                  Colors.white.withValues(alpha: 0.07),
-                  Colors.transparent,
-                  Colors.black.withValues(alpha: isDark ? 0.08 : 0.14),
-                ],
-              ),
-            ),
+        style: FilledButton.styleFrom(
+          backgroundColor: colors.dangerSolid,
+          foregroundColor: colors.onDanger,
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          minimumSize: minSize,
+          tapTargetSize: MaterialTapTargetSize.padded,
+          padding: buttonPadding,
+          shape: shape,
+          animationDuration: microDuration,
+          textStyle: buttonTextStyle(colors.onDanger),
+        ),
         child: buttonChild,
       ),
       AppButtonVariant.ghost => TextButton(

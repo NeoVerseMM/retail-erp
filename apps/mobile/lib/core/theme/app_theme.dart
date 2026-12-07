@@ -52,8 +52,8 @@ abstract final class AppTheme {
       primary: colors.primary,
       onPrimary: colors.onPrimary,
       secondary: colors.accent,
-      onSecondary: isDark ? colors.onDanger : colors.onPrimary,
-      error: colors.danger,
+      onSecondary: isDark ? colors.canvas : colors.onPrimary,
+      error: colors.dangerSolid,
       onError: colors.onDanger,
       surface: colors.surface,
       onSurface: colors.textPrimary,
@@ -135,9 +135,12 @@ abstract final class AppTheme {
         shape: AppRadius.pillShape,
         side: WidgetStateBorderSide.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return BorderSide(color: colors.accentSoftBorder, width: 1);
+            return BorderSide(color: colors.accent, width: 1.5);
           }
-          return BorderSide(color: colors.border, width: 1);
+          return BorderSide(
+            color: materials.reduceTransparency ? colors.controlBorder : colors.border,
+            width: 1,
+          );
         }),
         labelStyle: AppTypography.label(colors.textPrimary, myanmar: isMyanmar).copyWith(
           color: WidgetStateColor.resolveWith((states) {
@@ -271,7 +274,7 @@ abstract final class AppTheme {
         shape: AppRadius.pillShape,
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: colors.primary,
+        color: colors.accent,
         linearTrackColor: colors.surfaceSubtle,
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),

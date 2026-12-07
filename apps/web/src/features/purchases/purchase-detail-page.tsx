@@ -34,6 +34,7 @@ import {
 } from "@/lib/money";
 import { appendReturnTo, resolveSafeReturnTo } from "@/lib/navigation-context";
 import { triggerLockedMutation, useSubmitLock } from "@/lib/use-submit-lock";
+import { useTenantPaymentMethods } from "@/lib/use-tenant-payment-methods";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
@@ -73,6 +74,15 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? DEFAULT_MONEY_DISPLAY_SCALE;
   const quantityScale = useTenantQuantityScale();
+  const { filterMethods: filterPaymentMethods, getMethodLabel } = useTenantPaymentMethods();
+  const availablePayMethods = filterPaymentMethods([
+    "CASH",
+    "MMQR",
+    "KPAY",
+    "BANK_TRANSFER",
+    "CARD",
+    "OTHER",
+  ] as const);
 
   const ordersListHref = buildPurchasesListHref({ tab: "orders" });
   const rawReturnTo = searchParams.get("returnTo");
@@ -357,7 +367,7 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
         throw new Error(t("purchases.errors.enterPaymentAmount"));
       }
       const body = {
-        paymentMethod: payMethod,
+        paymentMethod: availablePayMethods.includes(payMethod) ? payMethod : "CASH",
         amount: payAmount.trim(),
         referenceNo: payRef.trim() || null,
         supplierInvoiceId: paySupplierInvoiceId || null,
@@ -1324,7 +1334,7 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
                         <StatusBadge status={pay.paymentMethod} />
                         <span>{formatDisplayDate(pay.paidAt, locale)}</span>
                         {pay.referenceNo ? (
-                          <span className="font-mono text-[var(--text-secondary)]">
+                          <span className="erp-type-caption text-[var(--text-secondary)]">
                             · {t("common.refPrefix", { ref: pay.referenceNo })}
                           </span>
                         ) : null}
@@ -1365,15 +1375,14 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
                     <Label htmlFor="pay-method">{t("table.paymentMethod")}</Label>
                     <Select
                       id="pay-method"
-                      value={payMethod}
+                      value={availablePayMethods.includes(payMethod) ? payMethod : "CASH"}
                       onChange={(event) => setPayMethod(event.target.value as SupplierPayMethod)}
                     >
-                      <option value="CASH">{localizeStatus("CASH")}</option>
-                      <option value="MMQR">{localizeStatus("MMQR")}</option>
-                      <option value="KPAY">{localizeStatus("KPAY")}</option>
-                      <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
-                      <option value="CARD">{localizeStatus("CARD")}</option>
-                      <option value="OTHER">{localizeStatus("OTHER")}</option>
+                      {availablePayMethods.map((method) => (
+                        <option key={method} value={method}>
+                          {getMethodLabel(method)}
+                        </option>
+                      ))}
                     </Select>
                   </div>
                   <div className="min-w-0 space-y-1">

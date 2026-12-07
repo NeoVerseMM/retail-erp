@@ -30,6 +30,7 @@ import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
 import { computeGrossMarginPercent } from "@/features/catalog/product-helpers";
+import { myanmarScriptClassName } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage, toApiClientError } from "@/lib/api";
 import { PayloadIdempotencyTracker } from "@/lib/idempotency";
@@ -582,7 +583,7 @@ function CatalogPageContent({
                               <div className="min-w-0">
                                 <Link
                                   href={detailHref}
-                                  className="erp-type-table-cell font-mono font-semibold text-[var(--accent-interactive)] hover:underline"
+                                  className="erp-type-table-cell font-mono font-medium text-[var(--accent-interactive)] hover:underline"
                                 >
                                   {product.sku}
                                 </Link>
@@ -602,7 +603,9 @@ function CatalogPageContent({
                               <div className="min-w-0">
                                 <Link
                                   href={detailHref}
-                                  className="erp-cell-clamp block font-medium text-[var(--text-primary)] hover:text-[var(--accent-interactive)] hover:underline"
+                                  className={`erp-type-body-strong erp-cell-clamp block text-[var(--text-primary)] hover:text-[var(--accent-interactive)] hover:underline ${
+                                    myanmarScriptClassName(prodLabel.primary) ?? ""
+                                  }`.trim()}
                                   title={prodLabel.primary}
                                 >
                                   {prodLabel.primary}
@@ -618,7 +621,11 @@ function CatalogPageContent({
                                         {categoryBrandMeta ? " · " : ""}
                                       </span>
                                     ) : null}
-                                    {categoryBrandMeta ? <span>{categoryBrandMeta}</span> : null}
+                                    {categoryBrandMeta ? (
+                                      <span className={myanmarScriptClassName(categoryBrandMeta)}>
+                                        {categoryBrandMeta}
+                                      </span>
+                                    ) : null}
                                   </div>
                                 ) : null}
                               </div>
@@ -628,7 +635,7 @@ function CatalogPageContent({
                               className="erp-type-table-cell whitespace-nowrap"
                             >
                               <span className="min-w-0">
-                                <span className="font-mono font-semibold text-[var(--text-primary)]">
+                                <span className="text-[var(--text-primary)]">
                                   {product.baseUnitCode}
                                 </span>{" "}
                                 <span className="erp-type-caption text-[var(--text-muted)]">
@@ -645,7 +652,7 @@ function CatalogPageContent({
                               className="text-end whitespace-nowrap"
                             >
                               <div className="min-w-0">
-                                <div className="erp-type-table-cell font-semibold text-[var(--text-primary)]">
+                                <div className="erp-type-body-strong text-[var(--text-primary)]">
                                   {formatMoneyDisplay(
                                     product.defaultSellingPrice,
                                     currencyScale,

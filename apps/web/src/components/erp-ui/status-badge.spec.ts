@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TenantPaymentMethodsProvider } from "@/features/settings/payment-methods-context";
 import type { AppLocale } from "@/providers/preferences-helpers";
 
 let currentLocale: AppLocale = "EN";
@@ -32,25 +33,25 @@ describe("StatusBadge", () => {
       {
         status: "FINALIZED",
         expectedTone: "success",
-        expectedIconClass: "text-[var(--status-success-fg)]",
+        expectedIconClass: "text-[var(--icon-signal-success)]",
         expectedLabel: "Finalized",
       },
       {
         status: "LIVE",
         expectedTone: "info",
-        expectedIconClass: "text-[var(--status-info-fg)]",
+        expectedIconClass: "text-[var(--icon-signal-info)]",
         expectedLabel: "Production (Live)",
       },
       {
         status: "LOW_STOCK",
         expectedTone: "warning",
-        expectedIconClass: "text-[var(--status-warning-fg)]",
+        expectedIconClass: "text-[var(--icon-signal-warning)]",
         expectedLabel: "Low Stock",
       },
       {
         status: "VOIDED",
         expectedTone: "danger",
-        expectedIconClass: "text-[var(--status-danger-fg)]",
+        expectedIconClass: "text-[var(--icon-signal-danger)]",
         expectedLabel: "Voided",
       },
       {
@@ -90,7 +91,7 @@ describe("StatusBadge", () => {
       createElement(StatusBadge, { status: "ACTIVE", size: "md" }),
     );
     expect(mdHtml).toContain('data-status-size="md"');
-    expect(mdHtml).toContain("px-2.5 py-1 text-[12.5px] font-medium");
+    expect(mdHtml).toContain("erp-type-navigation-label px-2.5 py-1 font-medium");
     expect(mdHtml).toContain("size-4 shrink-0");
   });
 
@@ -220,5 +221,32 @@ describe("StatusBadge", () => {
     expect(customIconHtml).toContain('data-testid="custom-icon"');
     expect(customIconHtml).toContain("<span>Pending Sync</span>");
     expect(customIconHtml).toContain('data-status-tone="warning"');
+  });
+
+  it("propagates tenant custom payment method labels to payment StatusBadges without affecting workflow statuses", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        TenantPaymentMethodsProvider,
+        {
+          paymentMethods: [
+            { method: "BANK_TRANSFER", enabled: true, label: "AYA Pay" },
+            { method: "KPAY", enabled: true, label: "" },
+          ],
+        },
+        createElement(
+          "div",
+          null,
+          createElement(StatusBadge, { status: "BANK_TRANSFER" }),
+          createElement(StatusBadge, { status: "KPAY" }),
+          createElement(StatusBadge, { status: "FINALIZED" }),
+          createElement(StatusBadge, { status: "BANK_TRANSFER", label: "Explicit Override" }),
+        ),
+      ),
+    );
+
+    expect(html).toContain("<span>AYA Pay</span>");
+    expect(html).toContain("<span>KBZPay (KPay)</span>");
+    expect(html).toContain("<span>Finalized</span>");
+    expect(html).toContain("<span>Explicit Override</span>");
   });
 });

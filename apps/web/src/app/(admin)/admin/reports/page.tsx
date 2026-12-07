@@ -46,6 +46,7 @@ import { formatDisplayDate } from "@/lib/date-format";
 import { formatQuantityDisplay } from "@/lib/money";
 import { queryKeys } from "@/lib/query-keys";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { useTenantPaymentMethods } from "@/lib/use-tenant-payment-methods";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
@@ -221,6 +222,7 @@ export default function AdminReportsPage() {
   const canReadBranches = hasPermission("branches.read");
   const canReadProducts = hasPermission("products.read");
   const quantityScale = useTenantQuantityScale();
+  const { getMethodLabel } = useTenantPaymentMethods();
 
   const [isExportingCsv, setIsExportingCsv] = useState(false);
   const isExportingRef = useRef(false);
@@ -1411,7 +1413,7 @@ export default function AdminReportsPage() {
                               <tr key={pm.paymentMethod}>
                                 <td>
                                   <div className="font-medium text-[var(--text-primary)]">
-                                    {localizeStatus(pm.paymentMethod)}
+                                    {getMethodLabel(pm.paymentMethod)}
                                   </div>
                                   <div className="mt-1 h-1 w-full max-w-[10rem] overflow-hidden rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]">
                                     <div
@@ -2409,6 +2411,7 @@ export default function AdminReportsPage() {
           locale={locale}
           quantityScale={quantityScale}
           localizeStatus={localizeStatus}
+          resolvePaymentMethodLabel={getMethodLabel}
           t={t}
           loadingLabel={t("actions.loading")}
         />
@@ -2429,6 +2432,7 @@ export default function AdminReportsPage() {
           error={cashFlowQuery.error}
           locale={locale}
           localizeStatus={localizeStatus}
+          resolvePaymentMethodLabel={getMethodLabel}
           t={t}
           loadingLabel={t("actions.loading")}
         />

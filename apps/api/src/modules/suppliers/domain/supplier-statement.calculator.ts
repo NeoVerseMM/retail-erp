@@ -140,6 +140,7 @@ export function buildSupplierStatement(
   fromDate?: string,
   toDate?: string,
   timeZone = "UTC",
+  paymentMethodLabels?: ReadonlyMap<string, string>,
 ): SupplierStatementReport {
   const bounds = parseStatementDateBounds(fromDate, toDate, timeZone);
   const events: RawEvent[] = [];
@@ -199,6 +200,7 @@ export function buildSupplierStatement(
   }
 
   for (const sp of source.supplierPayments) {
+    const methodLabel = paymentMethodLabels?.get(sp.paymentMethod) ?? sp.paymentMethod;
     events.push({
       date: sp.paidAt,
       sortPriority: 3,
@@ -208,13 +210,14 @@ export function buildSupplierStatement(
       documentNumber: sp.paymentNumber,
       referenceNo: sp.referenceNo,
       branchName: sp.branchName,
-      description: `Supplier Payment (${sp.paymentMethod})${sp.notes ? ` — ${sp.notes}` : ""}`,
+      description: `Supplier Payment (${methodLabel})${sp.notes ? ` — ${sp.notes}` : ""}`,
       debit: "0.00",
       credit: sp.totalAmount,
     });
   }
 
   for (const pp of source.standalonePurchasePayments) {
+    const methodLabel = paymentMethodLabels?.get(pp.paymentMethod) ?? pp.paymentMethod;
     events.push({
       date: pp.paidAt,
       sortPriority: 3,
@@ -224,7 +227,7 @@ export function buildSupplierStatement(
       documentNumber: pp.purchaseNumber,
       referenceNo: pp.referenceNo,
       branchName: pp.branchName,
-      description: `PO Payment (${pp.paymentMethod})${pp.notes ? ` — ${pp.notes}` : ""}`,
+      description: `PO Payment (${methodLabel})${pp.notes ? ` — ${pp.notes}` : ""}`,
       debit: "0.00",
       credit: pp.amount,
     });

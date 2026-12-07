@@ -16,6 +16,7 @@ import {
 } from "../../../common/presentation/decorators/auth.decorators.js";
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
 import { SettingsService } from "../application/settings.service.js";
+import { DEFAULT_PAYMENT_METHODS_CONFIG } from "../domain/payment-methods-config.js";
 import type { ShopProfileRecord, TenantSettingsSnapshot } from "../domain/setting.repository.js";
 import {
   ShopProfileResponseDto,
@@ -65,6 +66,11 @@ function toShopProfileDto(profile: ShopProfileRecord): ShopProfileResponseDto {
     receiptHeaderNote: profile.receiptHeaderNote,
     receiptFooterNote: profile.receiptFooterNote,
     logoUrl: profile.logoUrl,
+    paymentMethods: (profile.paymentMethods ?? DEFAULT_PAYMENT_METHODS_CONFIG).map((item) => ({
+      method: item.method,
+      enabled: item.enabled,
+      label: item.label,
+    })),
   };
 }
 

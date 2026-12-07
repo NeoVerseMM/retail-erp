@@ -100,32 +100,120 @@ export const colorPrimitives = {
     200: "#D4D4DC",
     50: "#FAFAFA",
   },
-  emerald: {
-    50: "#ECFDF5",
-    200: "#86EFAC",
-    400: "#34D399",
-    700: "#0F766E",
-    900: "#145344",
-    950: "#092E26",
-  },
-  amber: {
-    50: "#FEF3C7",
-    200: "#FCD34D",
-    400: "#FBBF24",
-    800: "#8F420A",
-    900: "#78350F",
-    950: "#312008",
-  },
-  crimson: {
-    50: "#FEF2F2",
-    200: "#FCA5A5",
-    400: "#F87171",
-    700: "#B91C1C",
-    800: "#991B1B",
-    900: "#7F1D1D",
-    950: "#351319",
+  appleSystem: {
+    greenLight: "#34C759",
+    greenDark: "#30D158",
+    greenHcLight: "#16793A",
+    greenHcDark: "#30DB5B",
+    greenSoftLight: "#EAF9EE",
+    greenBorderLight: "#A3E6B4",
+    greenSoftDark: "#0F2615",
+    greenBorderDark: "#1D5E32",
+    orangeLight: "#FF9500",
+    orangeDark: "#FF9F0A",
+    orangeHcLight: "#C93400",
+    orangeHcDark: "#FFB340",
+    orangeSoftLight: "#FFF4E5",
+    orangeBorderLight: "#FFCC80",
+    orangeSoftDark: "#291A06",
+    orangeBorderDark: "#78490A",
+    redLight: "#FF3B30",
+    redDark: "#FF453A",
+    redAccessibleSolid: "#D70015",
+    redSolidHoverLight: "#B80012",
+    redSolidHoverDark: "#E0201A",
+    redHcDark: "#FF6961",
+    redSoftLight: "#FFECEB",
+    redBorderLight: "#FFB3AE",
+    redSoftDark: "#291110",
+    redBorderDark: "#7A2024",
+    blueLight: "#007AFF",
+    blueDark: "#0A84FF",
+    blueHcLight: "#0040DD",
+    blueHcDark: "#409CFF",
   },
 } as const;
+
+export interface IconSignalScheme {
+  readonly success: string;
+  readonly warning: string;
+  readonly danger: string;
+  readonly info: string;
+  readonly teal: string;
+  readonly purple: string;
+  readonly loyaltyText: string;
+  readonly loyaltySoft: string;
+  readonly loyaltyBorder: string;
+  readonly pillDangerBg: string;
+  readonly pillDangerHover: string;
+}
+
+/**
+ * Disciplined 4-Color Apple System Signal Palette (Green, Orange, Red, Blue):
+ * Consolidates all semantic status icons, tinted squircle wells, and floating utility pills
+ * onto Apple's core system colors (`#34C759`/`#30D158`, `#FF9500`/`#FF9F0A`,
+ * `#FF3B30`/`#FF453A`, `#007AFF`/`#0A84FF`) without extra purple/mint hue sprawl.
+ * Legacy `teal` / `purple` / `loyalty*` slots alias cleanly onto Apple Blue and Apple Orange.
+ */
+export const iconSignals = {
+  light: {
+    success: "#34C759",
+    warning: "#FF9500",
+    danger: "#FF3B30",
+    info: "#007AFF",
+    teal: "#007AFF",
+    purple: "#FF9500",
+    loyaltyText: "#C93400",
+    loyaltySoft: "#FFF4E5",
+    loyaltyBorder: "#FFCC80",
+    pillDangerBg: "#FF3B30",
+    pillDangerHover: "#E0201A",
+  },
+  dark: {
+    success: "#30D158",
+    warning: "#FF9F0A",
+    danger: "#FF453A",
+    info: "#0A84FF",
+    teal: "#0A84FF",
+    purple: "#FF9F0A",
+    loyaltyText: "#FF9F0A",
+    loyaltySoft: "#291A06",
+    loyaltyBorder: "#78490A",
+    pillDangerBg: "#FF453A",
+    pillDangerHover: "#FF6961",
+  },
+  highContrastLight: {
+    success: "#16793A",
+    warning: "#C93400",
+    danger: "#D70015",
+    info: "#0040DD",
+    teal: "#0040DD",
+    purple: "#C93400",
+    loyaltyText: "#C93400",
+    loyaltySoft: "#FFF4E5",
+    loyaltyBorder: "#C93400",
+    pillDangerBg: "#D70015",
+    pillDangerHover: "#B80012",
+  },
+  highContrastDark: {
+    success: "#30DB5B",
+    warning: "#FFB340",
+    danger: "#FF6961",
+    info: "#409CFF",
+    teal: "#409CFF",
+    purple: "#FFB340",
+    loyaltyText: "#FFB340",
+    loyaltySoft: "#291A06",
+    loyaltyBorder: "#FFB340",
+    pillDangerBg: "#D70015",
+    pillDangerHover: "#E0201A",
+  },
+} as const satisfies {
+  readonly light: IconSignalScheme;
+  readonly dark: IconSignalScheme;
+  readonly highContrastLight: IconSignalScheme;
+  readonly highContrastDark: IconSignalScheme;
+};
 
 export interface SemanticColorScheme {
   readonly canvas: string;
@@ -147,6 +235,7 @@ export interface SemanticColorScheme {
   readonly warningSoft: string;
   readonly warningBorder: string;
   readonly danger: string;
+  readonly dangerSolid: string;
   readonly dangerHover: string;
   readonly onDanger: string;
   readonly dangerSoft: string;
@@ -175,17 +264,18 @@ export const semanticColors = {
     accent: "#2D43D6",
     accentSoft: "#EEF1FF",
     accentSoftBorder: "#C5D0FA",
-    success: "#0F766E",
-    successSoft: "#ECFDF5",
-    successBorder: "#86EFAC",
-    warning: "#8F420A",
-    warningSoft: "#FEF3C7",
-    warningBorder: "#FCD34D",
-    danger: "#B91C1C",
-    dangerHover: "#991B1B",
+    success: "#16793A",
+    successSoft: "#EAF9EE",
+    successBorder: "#A3E6B4",
+    warning: "#C93400",
+    warningSoft: "#FFF4E5",
+    warningBorder: "#FFCC80",
+    danger: "#D70015",
+    dangerSolid: "#D70015",
+    dangerHover: "#B80012",
     onDanger: "#FFFFFF",
-    dangerSoft: "#FEF2F2",
-    dangerBorder: "#FCA5A5",
+    dangerSoft: "#FFECEB",
+    dangerBorder: "#FFB3AE",
     neutral: "#283347",
     neutralSoft: "#F2F4F9",
     neutralBorder: "#DADDE8",
@@ -207,17 +297,18 @@ export const semanticColors = {
     accent: "#8AB4FF",
     accentSoft: "#161D31",
     accentSoftBorder: "#2D3D66",
-    success: "#34D399",
-    successSoft: "#0B241E",
-    successBorder: "#184F40",
-    warning: "#FBBF24",
-    warningSoft: "#2A1C07",
-    warningBorder: "#6B420F",
-    danger: "#FCA5A5",
-    dangerHover: "#F87171",
-    onDanger: "#09090B",
-    dangerSoft: "#2C1216",
-    dangerBorder: "#752026",
+    success: "#30D158",
+    successSoft: "#0F2615",
+    successBorder: "#1D5E32",
+    warning: "#FF9F0A",
+    warningSoft: "#291A06",
+    warningBorder: "#78490A",
+    danger: "#FF453A",
+    dangerSolid: "#D70015",
+    dangerHover: "#E0201A",
+    onDanger: "#FFFFFF",
+    dangerSoft: "#291110",
+    dangerBorder: "#7A2024",
     neutral: "#D4D4DC",
     neutralSoft: "#202024",
     neutralBorder: "#3A3A42",
@@ -543,8 +634,8 @@ export const typography = {
     label: {
       displayName: "Label",
       fontFamily: "latin",
-      fontSizePx: 11.5,
-      lineHeightPx: 15,
+      fontSizePx: 12,
+      lineHeightPx: 16,
       myanmarLineHeight: 1.6,
       fontWeight: 600,
       letterSpacingPx: 0.15,
@@ -555,8 +646,8 @@ export const typography = {
     caption: {
       displayName: "Caption",
       fontFamily: "latin",
-      fontSizePx: 11.5,
-      lineHeightPx: 15,
+      fontSizePx: 12,
+      lineHeightPx: 16,
       myanmarLineHeight: 1.6,
       fontWeight: 400,
       letterSpacingPx: 0.05,
@@ -567,8 +658,8 @@ export const typography = {
     helperText: {
       displayName: "Helper Text",
       fontFamily: "latin",
-      fontSizePx: 11.5,
-      lineHeightPx: 16,
+      fontSizePx: 12,
+      lineHeightPx: 17,
       myanmarLineHeight: 1.6,
       fontWeight: 400,
       letterSpacingPx: 0.05,
@@ -591,8 +682,8 @@ export const typography = {
     tableHeader: {
       displayName: "Table Header",
       fontFamily: "latin",
-      fontSizePx: 11.5,
-      lineHeightPx: 15,
+      fontSizePx: 12,
+      lineHeightPx: 16,
       myanmarLineHeight: 1.6,
       fontWeight: 600,
       letterSpacingPx: 0.2,
@@ -603,7 +694,7 @@ export const typography = {
     tableCell: {
       displayName: "Table Cell",
       fontFamily: "latin",
-      fontSizePx: 12.5,
+      fontSizePx: 13,
       lineHeightPx: 18,
       myanmarLineHeight: 1.6,
       fontWeight: 400,
@@ -615,7 +706,7 @@ export const typography = {
     navigationLabel: {
       displayName: "Navigation Label",
       fontFamily: "latin",
-      fontSizePx: 12.5,
+      fontSizePx: 13,
       lineHeightPx: 17,
       myanmarLineHeight: 1.6,
       fontWeight: 500,

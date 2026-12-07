@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { UnitOfWorkPort } from "../../../common/application/unit-of-work.port.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import type { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { DEFAULT_PAYMENT_METHODS_CONFIG } from "../domain/payment-methods-config.js";
 import type { SettingRepositoryPort } from "../domain/setting.repository.js";
 import { SettingsService } from "./settings.service.js";
 
@@ -61,6 +62,7 @@ describe("SettingsService shop profile & setting key validation", () => {
     receiptHeaderNote: "Header",
     receiptFooterNote: "Thank you!",
     logoUrl: "",
+    paymentMethods: DEFAULT_PAYMENT_METHODS_CONFIG,
   };
 
   it("validates and normalizes shop.profile via updateSettings", async () => {

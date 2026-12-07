@@ -1,6 +1,7 @@
 import { toCssRgbAlpha, toDartColorWithAlphaLiteral } from "./contrast.js";
 import {
   breakpoints,
+  iconSignals,
   materials,
   motion,
   radii,
@@ -9,6 +10,7 @@ import {
   surfacePresets,
   touchTargets,
   typography,
+  type IconSignalScheme,
   type LiquidMistScheme,
   type SemanticColorScheme,
 } from "./tokens.js";
@@ -17,6 +19,7 @@ function emitSchemeVars(
   scheme: SemanticColorScheme,
   surface: typeof surfacePresets.light | typeof surfacePresets.dark,
   mist: LiquidMistScheme,
+  signals: IconSignalScheme,
 ): readonly string[] {
   return [
     `--bg-canvas: ${scheme.canvas.toLowerCase()};`,
@@ -53,7 +56,7 @@ function emitSchemeVars(
     `--status-danger-fg: ${scheme.danger.toLowerCase()};`,
     `--status-danger-bg: ${surface.statusDangerBg};`,
     `--status-danger-border: ${scheme.dangerBorder.toLowerCase()};`,
-    `--status-danger-solid: ${scheme.danger.toLowerCase()};`,
+    `--status-danger-solid: ${scheme.dangerSolid.toLowerCase()};`,
     `--status-danger-solid-hover: ${scheme.dangerHover.toLowerCase()};`,
     `--status-danger-on-solid: ${scheme.onDanger.toLowerCase()};`,
     `--status-info-fg: ${scheme.accent.toLowerCase()};`,
@@ -62,6 +65,17 @@ function emitSchemeVars(
     `--status-neutral-fg: ${scheme.neutral.toLowerCase()};`,
     `--status-neutral-bg: ${surface.statusNeutralBg};`,
     `--status-neutral-border: ${scheme.neutralBorder.toLowerCase()};`,
+    `--status-loyalty-fg: ${signals.loyaltyText.toLowerCase()};`,
+    `--status-loyalty-bg: ${signals.loyaltySoft.toLowerCase()};`,
+    `--status-loyalty-border: ${signals.loyaltyBorder.toLowerCase()};`,
+    `--icon-signal-success: ${signals.success.toLowerCase()};`,
+    `--icon-signal-warning: ${signals.warning.toLowerCase()};`,
+    `--icon-signal-danger: ${signals.danger.toLowerCase()};`,
+    `--icon-signal-info: ${signals.info.toLowerCase()};`,
+    `--icon-signal-teal: ${signals.teal.toLowerCase()};`,
+    `--icon-signal-purple: ${signals.purple.toLowerCase()};`,
+    `--pill-danger-bg: ${signals.pillDangerBg.toLowerCase()};`,
+    `--pill-danger-hover: ${signals.pillDangerHover.toLowerCase()};`,
     `--mist-chrome-bg: ${toCssRgbAlpha(mist.chrome.baseHex, mist.chrome.alpha)};`,
     `--mist-chrome-border: ${toCssRgbAlpha(mist.chrome.borderHex, mist.chrome.borderAlpha)};`,
     `--mist-chrome-specular: ${toCssRgbAlpha(mist.chrome.specularHex, mist.chrome.specularAlpha)};`,
@@ -85,6 +99,8 @@ function emitLightDarkPairs(): readonly string[] {
   const sd = surfacePresets.dark;
   const ml = materials.light;
   const md = materials.dark;
+  const il = iconSignals.light;
+  const id = iconSignals.dark;
 
   const pair = (name: string, lightVal: string, darkVal: string): string =>
     `${name}: light-dark(${lightVal}, ${darkVal});`;
@@ -124,7 +140,7 @@ function emitLightDarkPairs(): readonly string[] {
     pair("--status-danger-fg", l.danger.toLowerCase(), d.danger.toLowerCase()),
     pair("--status-danger-bg", sl.statusDangerBg, sd.statusDangerBg),
     pair("--status-danger-border", l.dangerBorder.toLowerCase(), d.dangerBorder.toLowerCase()),
-    pair("--status-danger-solid", l.danger.toLowerCase(), d.danger.toLowerCase()),
+    pair("--status-danger-solid", l.dangerSolid.toLowerCase(), d.dangerSolid.toLowerCase()),
     pair("--status-danger-solid-hover", l.dangerHover.toLowerCase(), d.dangerHover.toLowerCase()),
     pair("--status-danger-on-solid", l.onDanger.toLowerCase(), d.onDanger.toLowerCase()),
     pair("--status-info-fg", l.accent.toLowerCase(), d.accent.toLowerCase()),
@@ -137,6 +153,17 @@ function emitLightDarkPairs(): readonly string[] {
     pair("--status-neutral-fg", l.neutral.toLowerCase(), d.neutral.toLowerCase()),
     pair("--status-neutral-bg", sl.statusNeutralBg, sd.statusNeutralBg),
     pair("--status-neutral-border", l.neutralBorder.toLowerCase(), d.neutralBorder.toLowerCase()),
+    pair("--status-loyalty-fg", il.loyaltyText.toLowerCase(), id.loyaltyText.toLowerCase()),
+    pair("--status-loyalty-bg", il.loyaltySoft.toLowerCase(), id.loyaltySoft.toLowerCase()),
+    pair("--status-loyalty-border", il.loyaltyBorder.toLowerCase(), id.loyaltyBorder.toLowerCase()),
+    pair("--icon-signal-success", il.success.toLowerCase(), id.success.toLowerCase()),
+    pair("--icon-signal-warning", il.warning.toLowerCase(), id.warning.toLowerCase()),
+    pair("--icon-signal-danger", il.danger.toLowerCase(), id.danger.toLowerCase()),
+    pair("--icon-signal-info", il.info.toLowerCase(), id.info.toLowerCase()),
+    pair("--icon-signal-teal", il.teal.toLowerCase(), id.teal.toLowerCase()),
+    pair("--icon-signal-purple", il.purple.toLowerCase(), id.purple.toLowerCase()),
+    pair("--pill-danger-bg", il.pillDangerBg.toLowerCase(), id.pillDangerBg.toLowerCase()),
+    pair("--pill-danger-hover", il.pillDangerHover.toLowerCase(), id.pillDangerHover.toLowerCase()),
     pair(
       "--mist-chrome-bg",
       toCssRgbAlpha(ml.chrome.baseHex, ml.chrome.alpha),
@@ -239,6 +266,10 @@ function toPascalCase(value: string): string {
   return value.slice(0, 1).toUpperCase() + value.slice(1);
 }
 
+function pxToRem(px: number): string {
+  return `${Number((px / 16).toFixed(5))}rem`;
+}
+
 /**
  * Generates Web CSS custom properties (`packages/design-tokens/generated/tokens.css`)
  * in a Prettier-consistent format ready for direct `@import` inside `apps/web`.
@@ -247,8 +278,8 @@ export function generateWebTokensCss(): string {
   const typographyVars = Object.entries(typography.scale).flatMap(([roleKey, token]) => {
     const kebab = toKebabCase(roleKey);
     return [
-      `--type-${kebab}-size: ${token.fontSizePx}px;`,
-      `--type-${kebab}-line: ${token.lineHeightPx}px;`,
+      `--type-${kebab}-size: ${pxToRem(token.fontSizePx)};`,
+      `--type-${kebab}-line: ${pxToRem(token.lineHeightPx)};`,
       `--type-${kebab}-my-line: ${token.myanmarLineHeight};`,
       `--type-${kebab}-weight: ${token.fontWeight};`,
       `--type-${kebab}-tracking: ${token.letterSpacingPx}px;`,
@@ -312,8 +343,18 @@ export function generateWebTokensCss(): string {
     ...typographyVars,
   ];
 
-  const lightVars = emitSchemeVars(semanticColors.light, surfacePresets.light, materials.light);
-  const darkVars = emitSchemeVars(semanticColors.dark, surfacePresets.dark, materials.dark);
+  const lightVars = emitSchemeVars(
+    semanticColors.light,
+    surfacePresets.light,
+    materials.light,
+    iconSignals.light,
+  );
+  const darkVars = emitSchemeVars(
+    semanticColors.dark,
+    surfacePresets.dark,
+    materials.dark,
+    iconSignals.dark,
+  );
   const lightDarkPairs = emitLightDarkPairs();
 
   const rootBody = [...foundationVars, ...lightVars]
@@ -371,6 +412,10 @@ export function generateFlutterTokensDart(): string {
   const sd = surfacePresets.dark;
   const ml = materials.light;
   const md = materials.dark;
+  const il = iconSignals.light;
+  const id = iconSignals.dark;
+  const hcl = iconSignals.highContrastLight;
+  const hcd = iconSignals.highContrastDark;
 
   const typographyDartLines = Object.entries(typography.scale).flatMap(([roleKey, token]) => {
     const pascal = toPascalCase(roleKey);
@@ -465,13 +510,17 @@ export function generateFlutterTokensDart(): string {
     `  static const Color lightAccentTeal = ${dartHex(sl.accentTeal)};`,
     `  static const Color lightAccentSoft = ${dartHex(l.accentSoft)};`,
     `  static const Color lightAccentSoftBorder = ${dartHex(l.accentSoftBorder)};`,
-    `  static const Color lightLoyalty = ${dartHex(l.warning)};`,
-    `  static const Color lightLoyaltySoft = ${dartHex(l.warningSoft)};`,
-    `  static const Color lightLoyaltyBorder = ${dartHex(l.warningBorder)};`,
+    `  static const Color lightLoyalty = ${dartHex(il.loyaltyText)};`,
+    `  static const Color lightLoyaltySoft = ${dartHex(il.loyaltySoft)};`,
+    `  static const Color lightLoyaltyBorder = ${dartHex(il.loyaltyBorder)};`,
+    `  static const Color lightWarning = ${dartHex(l.warning)};`,
+    `  static const Color lightWarningSoft = ${dartHex(l.warningSoft)};`,
+    `  static const Color lightWarningBorder = ${dartHex(l.warningBorder)};`,
     `  static const Color lightSuccess = ${dartHex(l.success)};`,
     `  static const Color lightSuccessSoft = ${dartHex(l.successSoft)};`,
     `  static const Color lightSuccessBorder = ${dartHex(l.successBorder)};`,
     `  static const Color lightDanger = ${dartHex(l.danger)};`,
+    `  static const Color lightDangerSolid = ${dartHex(l.dangerSolid)};`,
     `  static const Color lightOnDanger = ${dartHex(l.onDanger)};`,
     `  static const Color lightDangerSoft = ${dartHex(l.dangerSoft)};`,
     `  static const Color lightDangerBorder = ${dartHex(l.dangerBorder)};`,
@@ -479,6 +528,18 @@ export function generateFlutterTokensDart(): string {
     `  static const Color lightTextPrimary = ${dartHex(l.textPrimary)};`,
     `  static const Color lightTextSecondary = ${dartHex(l.textSecondary)};`,
     `  static const Color lightTextMuted = ${dartHex(l.textMuted)};`,
+    `  static const Color lightIconSuccess = ${dartHex(il.success)};`,
+    `  static const Color lightIconWarning = ${dartHex(il.warning)};`,
+    `  static const Color lightIconDanger = ${dartHex(il.danger)};`,
+    `  static const Color lightIconInfo = ${dartHex(il.info)};`,
+    `  static const Color lightIconTeal = ${dartHex(il.teal)};`,
+    `  static const Color lightIconPurple = ${dartHex(il.purple)};`,
+    `  static const Color hcLightIconSuccess = ${dartHex(hcl.success)};`,
+    `  static const Color hcLightIconWarning = ${dartHex(hcl.warning)};`,
+    `  static const Color hcLightIconDanger = ${dartHex(hcl.danger)};`,
+    `  static const Color hcLightIconInfo = ${dartHex(hcl.info)};`,
+    `  static const Color hcLightIconTeal = ${dartHex(hcl.teal)};`,
+    `  static const Color hcLightIconPurple = ${dartHex(hcl.purple)};`,
     `  static const Color lightMistChromeBg = ${toDartColorWithAlphaLiteral(ml.chrome.baseHex, ml.chrome.alpha)};`,
     `  static const Color lightMistChromeBorder = ${toDartColorWithAlphaLiteral(ml.chrome.borderHex, ml.chrome.borderAlpha)};`,
     `  static const Color lightMistChromeSpecular = ${toDartColorWithAlphaLiteral(ml.chrome.specularHex, ml.chrome.specularAlpha)};`,
@@ -503,13 +564,17 @@ export function generateFlutterTokensDart(): string {
     `  static const Color darkAccentTeal = ${dartHex(sd.accentTeal)};`,
     `  static const Color darkAccentSoft = ${dartHex(d.accentSoft)};`,
     `  static const Color darkAccentSoftBorder = ${dartHex(d.accentSoftBorder)};`,
-    `  static const Color darkLoyalty = ${dartHex(d.warning)};`,
-    `  static const Color darkLoyaltySoft = ${dartHex(d.warningSoft)};`,
-    `  static const Color darkLoyaltyBorder = ${dartHex(d.warningBorder)};`,
+    `  static const Color darkLoyalty = ${dartHex(id.loyaltyText)};`,
+    `  static const Color darkLoyaltySoft = ${dartHex(id.loyaltySoft)};`,
+    `  static const Color darkLoyaltyBorder = ${dartHex(id.loyaltyBorder)};`,
+    `  static const Color darkWarning = ${dartHex(d.warning)};`,
+    `  static const Color darkWarningSoft = ${dartHex(d.warningSoft)};`,
+    `  static const Color darkWarningBorder = ${dartHex(d.warningBorder)};`,
     `  static const Color darkSuccess = ${dartHex(d.success)};`,
     `  static const Color darkSuccessSoft = ${dartHex(d.successSoft)};`,
     `  static const Color darkSuccessBorder = ${dartHex(d.successBorder)};`,
     `  static const Color darkDanger = ${dartHex(d.danger)};`,
+    `  static const Color darkDangerSolid = ${dartHex(d.dangerSolid)};`,
     `  static const Color darkOnDanger = ${dartHex(d.onDanger)};`,
     `  static const Color darkDangerSoft = ${dartHex(d.dangerSoft)};`,
     `  static const Color darkDangerBorder = ${dartHex(d.dangerBorder)};`,
@@ -517,6 +582,18 @@ export function generateFlutterTokensDart(): string {
     `  static const Color darkTextPrimary = ${dartHex(d.textPrimary)};`,
     `  static const Color darkTextSecondary = ${dartHex(d.textSecondary)};`,
     `  static const Color darkTextMuted = ${dartHex(d.textMuted)};`,
+    `  static const Color darkIconSuccess = ${dartHex(id.success)};`,
+    `  static const Color darkIconWarning = ${dartHex(id.warning)};`,
+    `  static const Color darkIconDanger = ${dartHex(id.danger)};`,
+    `  static const Color darkIconInfo = ${dartHex(id.info)};`,
+    `  static const Color darkIconTeal = ${dartHex(id.teal)};`,
+    `  static const Color darkIconPurple = ${dartHex(id.purple)};`,
+    `  static const Color hcDarkIconSuccess = ${dartHex(hcd.success)};`,
+    `  static const Color hcDarkIconWarning = ${dartHex(hcd.warning)};`,
+    `  static const Color hcDarkIconDanger = ${dartHex(hcd.danger)};`,
+    `  static const Color hcDarkIconInfo = ${dartHex(hcd.info)};`,
+    `  static const Color hcDarkIconTeal = ${dartHex(hcd.teal)};`,
+    `  static const Color hcDarkIconPurple = ${dartHex(hcd.purple)};`,
     `  static const Color darkMistChromeBg = ${toDartColorWithAlphaLiteral(md.chrome.baseHex, md.chrome.alpha)};`,
     `  static const Color darkMistChromeBorder = ${toDartColorWithAlphaLiteral(md.chrome.borderHex, md.chrome.borderAlpha)};`,
     `  static const Color darkMistChromeSpecular = ${toDartColorWithAlphaLiteral(md.chrome.specularHex, md.chrome.specularAlpha)};`,

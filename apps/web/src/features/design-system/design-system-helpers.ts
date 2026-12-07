@@ -214,9 +214,9 @@ export function buildContrastAudit(mode: PaletteSchemeMode): readonly ContrastAu
       id: "danger-cta",
       label: "Destructive CTA Text / Fill",
       fgName: "onDanger",
-      bgName: "danger",
+      bgName: "dangerSolid",
       fg: scheme.onDanger,
-      bg: scheme.danger,
+      bg: scheme.dangerSolid,
       min: 4.5,
     },
     {

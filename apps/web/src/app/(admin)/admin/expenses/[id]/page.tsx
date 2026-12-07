@@ -27,6 +27,7 @@ import { API_BASE_URL, apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDateTime } from "@/lib/date-format";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
 import { resolveSafeReturnTo } from "@/lib/navigation-context";
+import { useTenantPaymentMethods } from "@/lib/use-tenant-payment-methods";
 import { useAuth } from "@/providers/auth-provider";
 import { isSafeDownloadUrl } from "@/providers/auth-session-helpers";
 import { useToast } from "@/providers/toast-provider";
@@ -49,7 +50,8 @@ function ExpenseDetailContent() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
-  const { locale, t, localizeStatus } = useI18n();
+  const { locale, t } = useI18n();
+  const { getMethodLabel } = useTenantPaymentMethods();
   const { pushToast } = useToast();
 
   const rawId = params?.id;
@@ -252,7 +254,7 @@ function ExpenseDetailContent() {
             <CardHeader className="pb-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle>{t("detailNav.overview")}</CardTitle>
-                <span className="erp-type-financial-amount text-lg">
+                <span className="erp-type-financial-amount">
                   {formatMoneyDisplay(expense.amount, currencyScale, currency)}
                 </span>
               </div>
@@ -271,7 +273,7 @@ function ExpenseDetailContent() {
                 <DetailField label={t("table.category")} value={expense.categoryName} />
                 <DetailField
                   label={t("table.method")}
-                  value={localizeStatus(expense.paymentMethod ?? "CASH")}
+                  value={getMethodLabel(expense.paymentMethod ?? "CASH")}
                 />
                 <DetailField
                   label={t("expenses.colIncurredAt")}

@@ -28,6 +28,7 @@ import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
 import { previewOldestFirstAllocations } from "@/features/purchases/credit-helpers";
+import { myanmarScriptClassName } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage, toApiClientError } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
@@ -38,6 +39,7 @@ import { appendReturnTo, buildReturnTo } from "@/lib/navigation-context";
 import { queryKeys } from "@/lib/query-keys";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { triggerLockedMutation, useSubmitLock } from "@/lib/use-submit-lock";
+import { useTenantPaymentMethods } from "@/lib/use-tenant-payment-methods";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
@@ -102,6 +104,17 @@ function PaymentsPageContent() {
   const canReadInvoices = hasPermission("invoices.read");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? DEFAULT_MONEY_DISPLAY_SCALE;
+  const { filterMethods: filterPaymentMethods, getMethodLabel } = useTenantPaymentMethods();
+  const availablePayMethods = filterPaymentMethods([
+    "CASH",
+    "MMQR",
+    "KPAY",
+    "BANK_TRANSFER",
+    "CARD",
+    "CREDIT_NOTE",
+    "LOYALTY",
+    "OTHER",
+  ] as const);
 
   const activeTab = parseTabMode(searchParams.get("tab"));
   const statusFilter = parsePaymentStatus(searchParams.get("status"));
@@ -318,7 +331,7 @@ function PaymentsPageContent() {
       const body = {
         branchId: effectiveBranchId,
         customerId: effectiveCustomerId,
-        paymentMethod: payMethod,
+        paymentMethod: availablePayMethods.includes(payMethod) ? payMethod : "CASH",
         amount: payAmount.trim(),
         referenceNo: payReference.trim() || null,
         notes: payNotes.trim() || null,
@@ -632,7 +645,7 @@ function PaymentsPageContent() {
                             <td
                               data-label={t("table.paymentNumber")}
                               data-stack-primary
-                              className="font-mono font-semibold whitespace-nowrap text-[var(--accent-interactive)]"
+                              className="font-mono font-medium whitespace-nowrap text-[var(--accent-interactive)]"
                             >
                               {p.paymentNumber}
                             </td>
@@ -640,7 +653,12 @@ function PaymentsPageContent() {
                               data-label={t("table.customer")}
                               className="min-w-[130px] max-w-[220px]"
                             >
-                              <span className="erp-cell-clamp" title={p.customerName}>
+                              <span
+                                className={`erp-type-body-strong erp-cell-clamp ${
+                                  myanmarScriptClassName(p.customerName) ?? ""
+                                }`.trim()}
+                                title={p.customerName}
+                              >
                                 {p.customerName}
                               </span>
                             </td>
@@ -649,15 +667,15 @@ function PaymentsPageContent() {
                             </td>
                             <td
                               data-label={t("table.amount")}
-                              className="text-end font-medium whitespace-nowrap tabular-nums"
+                              className="erp-type-body-strong text-end whitespace-nowrap tabular-nums"
                             >
                               {formatMoneyDisplay(p.amount, currencyScale, currency)}
                             </td>
                             <td
                               data-label={t("payments.colUnallocated")}
-                              className={`text-end font-semibold whitespace-nowrap tabular-nums ${
+                              className={`text-end whitespace-nowrap tabular-nums ${
                                 hasUnallocated
-                                  ? "text-[var(--status-warning-fg)]"
+                                  ? "font-semibold text-[var(--status-warning-fg)]"
                                   : "text-[var(--text-muted)]"
                               }`}
                             >
@@ -877,25 +895,20 @@ function PaymentsPageContent() {
                 <Label htmlFor="pay-method">{t("payments.paymentMethodLabel")}</Label>
                 <Select
                   id="pay-method"
-                  value={payMethod}
+                  value={availablePayMethods.includes(payMethod) ? payMethod : "CASH"}
                   onChange={(event) => setPayMethod(event.target.value as PayMethod)}
                   className="min-h-[max(2rem,var(--target-size))]"
                 >
-                  <option value="CASH">{localizeStatus("CASH")}</option>
-                  <option value="MMQR">{localizeStatus("MMQR")}</option>
-                  <option value="KPAY">{localizeStatus("KPAY")}</option>
-                  <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
-                  <option value="CARD">{localizeStatus("CARD")}</option>
-                  <option value="CREDIT_NOTE">{localizeStatus("CREDIT_NOTE")}</option>
-                  <option value="LOYALTY">{localizeStatus("LOYALTY")}</option>
-                  <option value="OTHER">{localizeStatus("OTHER")}</option>
+                  {availablePayMethods.map((method) => (
+                    <option key={method} value={method}>
+                      {getMethodLabel(method)}
+                    </option>
+                  ))}
                 </Select>
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="pay-amount">
-                  {t("common.paymentAmountLabel", { currency })}
-                </Label>
+                <Label htmlFor="pay-amount">{t("common.paymentAmountLabel", { currency })}</Label>
                 <Input
                   id="pay-amount"
                   inputMode="decimal"

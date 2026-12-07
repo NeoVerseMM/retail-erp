@@ -6,14 +6,17 @@ import '../theme/app_tokens.dart';
 import 'app_glass_surface.dart';
 import 'app_layout_primitives.dart';
 
-/// Opens a modal bottom sheet framed with Liquid Mist (`ADR-0011` Wave 3A)
-/// and transparent sheet corners so blur/rim render seamlessly.
+/// Opens a modal bottom sheet framed with Liquid Mist (`ADR-0011` / `ADR-0021`)
+/// on the root navigator so underlying route blurs automatically suppress to opaque
+/// surfaces while the sheet's overlay glass is active (`<= 2` active blur budget).
 Future<T?> showAppGlassModalBottomSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
+  bool useRootNavigator = true,
 }) {
   return showModalBottomSheet<T>(
     context: context,
+    useRootNavigator: useRootNavigator,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,

@@ -123,10 +123,14 @@ abstract final class AppPalette {
   static const Color lightLoyalty = GeneratedDesignTokens.lightLoyalty;
   static const Color lightLoyaltySoft = GeneratedDesignTokens.lightLoyaltySoft;
   static const Color lightLoyaltyBorder = GeneratedDesignTokens.lightLoyaltyBorder;
+  static const Color lightWarning = GeneratedDesignTokens.lightWarning;
+  static const Color lightWarningSoft = GeneratedDesignTokens.lightWarningSoft;
+  static const Color lightWarningBorder = GeneratedDesignTokens.lightWarningBorder;
   static const Color lightSuccess = GeneratedDesignTokens.lightSuccess;
   static const Color lightSuccessSoft = GeneratedDesignTokens.lightSuccessSoft;
   static const Color lightSuccessBorder = GeneratedDesignTokens.lightSuccessBorder;
   static const Color lightDanger = GeneratedDesignTokens.lightDanger;
+  static const Color lightDangerSolid = GeneratedDesignTokens.lightDangerSolid;
   static const Color lightOnDanger = GeneratedDesignTokens.lightOnDanger;
   static const Color lightDangerSoft = GeneratedDesignTokens.lightDangerSoft;
   static const Color lightDangerBorder = GeneratedDesignTokens.lightDangerBorder;
@@ -134,6 +138,18 @@ abstract final class AppPalette {
   static const Color lightTextPrimary = GeneratedDesignTokens.lightTextPrimary;
   static const Color lightTextSecondary = GeneratedDesignTokens.lightTextSecondary;
   static const Color lightTextMuted = GeneratedDesignTokens.lightTextMuted;
+  static const Color lightIconSuccess = GeneratedDesignTokens.lightIconSuccess;
+  static const Color lightIconWarning = GeneratedDesignTokens.lightIconWarning;
+  static const Color lightIconDanger = GeneratedDesignTokens.lightIconDanger;
+  static const Color lightIconInfo = GeneratedDesignTokens.lightIconInfo;
+  static const Color lightIconTeal = GeneratedDesignTokens.lightIconTeal;
+  static const Color lightIconPurple = GeneratedDesignTokens.lightIconPurple;
+  static const Color hcLightIconSuccess = GeneratedDesignTokens.hcLightIconSuccess;
+  static const Color hcLightIconWarning = GeneratedDesignTokens.hcLightIconWarning;
+  static const Color hcLightIconDanger = GeneratedDesignTokens.hcLightIconDanger;
+  static const Color hcLightIconInfo = GeneratedDesignTokens.hcLightIconInfo;
+  static const Color hcLightIconTeal = GeneratedDesignTokens.hcLightIconTeal;
+  static const Color hcLightIconPurple = GeneratedDesignTokens.hcLightIconPurple;
 
   // Dark tokens — Neutral True Dark elevation + Periwinkle Sky accent
   static const Color darkCanvas = GeneratedDesignTokens.darkCanvas;
@@ -152,10 +168,14 @@ abstract final class AppPalette {
   static const Color darkLoyalty = GeneratedDesignTokens.darkLoyalty;
   static const Color darkLoyaltySoft = GeneratedDesignTokens.darkLoyaltySoft;
   static const Color darkLoyaltyBorder = GeneratedDesignTokens.darkLoyaltyBorder;
+  static const Color darkWarning = GeneratedDesignTokens.darkWarning;
+  static const Color darkWarningSoft = GeneratedDesignTokens.darkWarningSoft;
+  static const Color darkWarningBorder = GeneratedDesignTokens.darkWarningBorder;
   static const Color darkSuccess = GeneratedDesignTokens.darkSuccess;
   static const Color darkSuccessSoft = GeneratedDesignTokens.darkSuccessSoft;
   static const Color darkSuccessBorder = GeneratedDesignTokens.darkSuccessBorder;
   static const Color darkDanger = GeneratedDesignTokens.darkDanger;
+  static const Color darkDangerSolid = GeneratedDesignTokens.darkDangerSolid;
   static const Color darkOnDanger = GeneratedDesignTokens.darkOnDanger;
   static const Color darkDangerSoft = GeneratedDesignTokens.darkDangerSoft;
   static const Color darkDangerBorder = GeneratedDesignTokens.darkDangerBorder;
@@ -163,6 +183,18 @@ abstract final class AppPalette {
   static const Color darkTextPrimary = GeneratedDesignTokens.darkTextPrimary;
   static const Color darkTextSecondary = GeneratedDesignTokens.darkTextSecondary;
   static const Color darkTextMuted = GeneratedDesignTokens.darkTextMuted;
+  static const Color darkIconSuccess = GeneratedDesignTokens.darkIconSuccess;
+  static const Color darkIconWarning = GeneratedDesignTokens.darkIconWarning;
+  static const Color darkIconDanger = GeneratedDesignTokens.darkIconDanger;
+  static const Color darkIconInfo = GeneratedDesignTokens.darkIconInfo;
+  static const Color darkIconTeal = GeneratedDesignTokens.darkIconTeal;
+  static const Color darkIconPurple = GeneratedDesignTokens.darkIconPurple;
+  static const Color hcDarkIconSuccess = GeneratedDesignTokens.hcDarkIconSuccess;
+  static const Color hcDarkIconWarning = GeneratedDesignTokens.hcDarkIconWarning;
+  static const Color hcDarkIconDanger = GeneratedDesignTokens.hcDarkIconDanger;
+  static const Color hcDarkIconInfo = GeneratedDesignTokens.hcDarkIconInfo;
+  static const Color hcDarkIconTeal = GeneratedDesignTokens.hcDarkIconTeal;
+  static const Color hcDarkIconPurple = GeneratedDesignTokens.hcDarkIconPurple;
 }
 
 @immutable
@@ -183,10 +215,14 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     required this.loyalty,
     required this.loyaltySoft,
     required this.loyaltyBorder,
+    required this.warning,
+    required this.warningSoft,
+    required this.warningBorder,
     required this.success,
     required this.successSoft,
     required this.successBorder,
     required this.danger,
+    required this.dangerSolid,
     required this.onDanger,
     required this.dangerSoft,
     required this.dangerBorder,
@@ -194,6 +230,12 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     required this.textPrimary,
     required this.textSecondary,
     required this.textMuted,
+    required this.iconSuccess,
+    required this.iconWarning,
+    required this.iconDanger,
+    required this.iconInfo,
+    required this.iconTeal,
+    required this.iconPurple,
   });
 
   final Color canvas;
@@ -211,10 +253,14 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   final Color loyalty;
   final Color loyaltySoft;
   final Color loyaltyBorder;
+  final Color warning;
+  final Color warningSoft;
+  final Color warningBorder;
   final Color success;
   final Color successSoft;
   final Color successBorder;
   final Color danger;
+  final Color dangerSolid;
   final Color onDanger;
   final Color dangerSoft;
   final Color dangerBorder;
@@ -222,6 +268,12 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   final Color textPrimary;
   final Color textSecondary;
   final Color textMuted;
+  final Color iconSuccess;
+  final Color iconWarning;
+  final Color iconDanger;
+  final Color iconInfo;
+  final Color iconTeal;
+  final Color iconPurple;
 
   static const AppSemanticColors light = AppSemanticColors(
     canvas: AppPalette.lightCanvas,
@@ -239,10 +291,14 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     loyalty: AppPalette.lightLoyalty,
     loyaltySoft: AppPalette.lightLoyaltySoft,
     loyaltyBorder: AppPalette.lightLoyaltyBorder,
+    warning: AppPalette.lightWarning,
+    warningSoft: AppPalette.lightWarningSoft,
+    warningBorder: AppPalette.lightWarningBorder,
     success: AppPalette.lightSuccess,
     successSoft: AppPalette.lightSuccessSoft,
     successBorder: AppPalette.lightSuccessBorder,
     danger: AppPalette.lightDanger,
+    dangerSolid: AppPalette.lightDangerSolid,
     onDanger: AppPalette.lightOnDanger,
     dangerSoft: AppPalette.lightDangerSoft,
     dangerBorder: AppPalette.lightDangerBorder,
@@ -250,6 +306,12 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     textPrimary: AppPalette.lightTextPrimary,
     textSecondary: AppPalette.lightTextSecondary,
     textMuted: AppPalette.lightTextMuted,
+    iconSuccess: AppPalette.lightIconSuccess,
+    iconWarning: AppPalette.lightIconWarning,
+    iconDanger: AppPalette.lightIconDanger,
+    iconInfo: AppPalette.lightIconInfo,
+    iconTeal: AppPalette.lightIconTeal,
+    iconPurple: AppPalette.lightIconPurple,
   );
 
   static const AppSemanticColors dark = AppSemanticColors(
@@ -268,10 +330,14 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     loyalty: AppPalette.darkLoyalty,
     loyaltySoft: AppPalette.darkLoyaltySoft,
     loyaltyBorder: AppPalette.darkLoyaltyBorder,
+    warning: AppPalette.darkWarning,
+    warningSoft: AppPalette.darkWarningSoft,
+    warningBorder: AppPalette.darkWarningBorder,
     success: AppPalette.darkSuccess,
     successSoft: AppPalette.darkSuccessSoft,
     successBorder: AppPalette.darkSuccessBorder,
     danger: AppPalette.darkDanger,
+    dangerSolid: AppPalette.darkDangerSolid,
     onDanger: AppPalette.darkOnDanger,
     dangerSoft: AppPalette.darkDangerSoft,
     dangerBorder: AppPalette.darkDangerBorder,
@@ -279,6 +345,12 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     textPrimary: AppPalette.darkTextPrimary,
     textSecondary: AppPalette.darkTextSecondary,
     textMuted: AppPalette.darkTextMuted,
+    iconSuccess: AppPalette.darkIconSuccess,
+    iconWarning: AppPalette.darkIconWarning,
+    iconDanger: AppPalette.darkIconDanger,
+    iconInfo: AppPalette.darkIconInfo,
+    iconTeal: AppPalette.darkIconTeal,
+    iconPurple: AppPalette.darkIconPurple,
   );
 
   static const AppSemanticColors highContrastLight = AppSemanticColors(
@@ -297,10 +369,14 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     loyalty: AppPalette.lightLoyalty,
     loyaltySoft: AppPalette.lightLoyaltySoft,
     loyaltyBorder: AppPalette.lightLoyalty,
+    warning: AppPalette.lightWarning,
+    warningSoft: AppPalette.lightWarningSoft,
+    warningBorder: AppPalette.lightWarning,
     success: AppPalette.lightSuccess,
     successSoft: AppPalette.lightSuccessSoft,
     successBorder: AppPalette.lightSuccess,
     danger: AppPalette.lightDanger,
+    dangerSolid: AppPalette.lightDangerSolid,
     onDanger: AppPalette.lightOnDanger,
     dangerSoft: AppPalette.lightDangerSoft,
     dangerBorder: AppPalette.lightDanger,
@@ -308,6 +384,12 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     textPrimary: AppPalette.lightTextPrimary,
     textSecondary: AppPalette.lightTextPrimary,
     textMuted: AppPalette.lightTextSecondary,
+    iconSuccess: AppPalette.hcLightIconSuccess,
+    iconWarning: AppPalette.hcLightIconWarning,
+    iconDanger: AppPalette.hcLightIconDanger,
+    iconInfo: AppPalette.hcLightIconInfo,
+    iconTeal: AppPalette.hcLightIconTeal,
+    iconPurple: AppPalette.hcLightIconPurple,
   );
 
   static const AppSemanticColors highContrastDark = AppSemanticColors(
@@ -326,10 +408,14 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     loyalty: AppPalette.darkLoyalty,
     loyaltySoft: AppPalette.darkLoyaltySoft,
     loyaltyBorder: AppPalette.darkLoyalty,
+    warning: AppPalette.darkWarning,
+    warningSoft: AppPalette.darkWarningSoft,
+    warningBorder: AppPalette.darkWarning,
     success: AppPalette.darkSuccess,
     successSoft: AppPalette.darkSuccessSoft,
     successBorder: AppPalette.darkSuccess,
     danger: AppPalette.darkDanger,
+    dangerSolid: AppPalette.darkDangerSolid,
     onDanger: AppPalette.darkOnDanger,
     dangerSoft: AppPalette.darkDangerSoft,
     dangerBorder: AppPalette.darkDanger,
@@ -337,6 +423,12 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     textPrimary: AppPalette.darkTextPrimary,
     textSecondary: AppPalette.darkTextPrimary,
     textMuted: AppPalette.darkTextSecondary,
+    iconSuccess: AppPalette.hcDarkIconSuccess,
+    iconWarning: AppPalette.hcDarkIconWarning,
+    iconDanger: AppPalette.hcDarkIconDanger,
+    iconInfo: AppPalette.hcDarkIconInfo,
+    iconTeal: AppPalette.hcDarkIconTeal,
+    iconPurple: AppPalette.hcDarkIconPurple,
   );
 
   @override
@@ -356,10 +448,14 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     Color? loyalty,
     Color? loyaltySoft,
     Color? loyaltyBorder,
+    Color? warning,
+    Color? warningSoft,
+    Color? warningBorder,
     Color? success,
     Color? successSoft,
     Color? successBorder,
     Color? danger,
+    Color? dangerSolid,
     Color? onDanger,
     Color? dangerSoft,
     Color? dangerBorder,
@@ -367,6 +463,12 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     Color? textPrimary,
     Color? textSecondary,
     Color? textMuted,
+    Color? iconSuccess,
+    Color? iconWarning,
+    Color? iconDanger,
+    Color? iconInfo,
+    Color? iconTeal,
+    Color? iconPurple,
   }) {
     return AppSemanticColors(
       canvas: canvas ?? this.canvas,
@@ -384,10 +486,14 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       loyalty: loyalty ?? this.loyalty,
       loyaltySoft: loyaltySoft ?? this.loyaltySoft,
       loyaltyBorder: loyaltyBorder ?? this.loyaltyBorder,
+      warning: warning ?? this.warning,
+      warningSoft: warningSoft ?? this.warningSoft,
+      warningBorder: warningBorder ?? this.warningBorder,
       success: success ?? this.success,
       successSoft: successSoft ?? this.successSoft,
       successBorder: successBorder ?? this.successBorder,
       danger: danger ?? this.danger,
+      dangerSolid: dangerSolid ?? this.dangerSolid,
       onDanger: onDanger ?? this.onDanger,
       dangerSoft: dangerSoft ?? this.dangerSoft,
       dangerBorder: dangerBorder ?? this.dangerBorder,
@@ -395,6 +501,12 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       textPrimary: textPrimary ?? this.textPrimary,
       textSecondary: textSecondary ?? this.textSecondary,
       textMuted: textMuted ?? this.textMuted,
+      iconSuccess: iconSuccess ?? this.iconSuccess,
+      iconWarning: iconWarning ?? this.iconWarning,
+      iconDanger: iconDanger ?? this.iconDanger,
+      iconInfo: iconInfo ?? this.iconInfo,
+      iconTeal: iconTeal ?? this.iconTeal,
+      iconPurple: iconPurple ?? this.iconPurple,
     );
   }
 
@@ -417,10 +529,14 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       loyalty: Color.lerp(loyalty, other.loyalty, t)!,
       loyaltySoft: Color.lerp(loyaltySoft, other.loyaltySoft, t)!,
       loyaltyBorder: Color.lerp(loyaltyBorder, other.loyaltyBorder, t)!,
+      warning: Color.lerp(warning, other.warning, t)!,
+      warningSoft: Color.lerp(warningSoft, other.warningSoft, t)!,
+      warningBorder: Color.lerp(warningBorder, other.warningBorder, t)!,
       success: Color.lerp(success, other.success, t)!,
       successSoft: Color.lerp(successSoft, other.successSoft, t)!,
       successBorder: Color.lerp(successBorder, other.successBorder, t)!,
       danger: Color.lerp(danger, other.danger, t)!,
+      dangerSolid: Color.lerp(dangerSolid, other.dangerSolid, t)!,
       onDanger: Color.lerp(onDanger, other.onDanger, t)!,
       dangerSoft: Color.lerp(dangerSoft, other.dangerSoft, t)!,
       dangerBorder: Color.lerp(dangerBorder, other.dangerBorder, t)!,
@@ -428,6 +544,12 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
       textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
       textMuted: Color.lerp(textMuted, other.textMuted, t)!,
+      iconSuccess: Color.lerp(iconSuccess, other.iconSuccess, t)!,
+      iconWarning: Color.lerp(iconWarning, other.iconWarning, t)!,
+      iconDanger: Color.lerp(iconDanger, other.iconDanger, t)!,
+      iconInfo: Color.lerp(iconInfo, other.iconInfo, t)!,
+      iconTeal: Color.lerp(iconTeal, other.iconTeal, t)!,
+      iconPurple: Color.lerp(iconPurple, other.iconPurple, t)!,
     );
   }
 }
@@ -602,8 +724,8 @@ abstract final class AppTypography {
   ];
   static const double myanmarLineHeight = GeneratedDesignTokens.myanmarLineHeight;
 
-  /// Enforces relaxed Myanmar line height (`>= 1.6`) and Myanmar Unicode font fallback
-  /// so stacked Burmese consonants and diacritics never clip vertically.
+  /// Enforces relaxed Myanmar line height (`>= 1.6`), zero letter-spacing, and Myanmar Unicode
+  /// font fallback so stacked Burmese consonants, pre-base vowels, and diacritics never clip.
   static TextStyle withMyanmarSafety(TextStyle style, {bool forceLineHeight = true}) {
     final double? currentHeight = style.height;
     final double? safeHeight =
@@ -613,6 +735,7 @@ abstract final class AppTypography {
     return style.copyWith(
       fontFamily: style.fontFamily ?? latinFontFamily,
       height: safeHeight,
+      letterSpacing: forceLineHeight ? 0 : style.letterSpacing,
       fontFamilyFallback: myanmarFontFallback,
     );
   }
@@ -636,7 +759,7 @@ abstract final class AppTypography {
       fontSize: fontSize,
       height: myanmar ? safeMyHeight : lineHeight / fontSize,
       fontWeight: fontWeight,
-      letterSpacing: letterSpacing,
+      letterSpacing: myanmar ? 0 : letterSpacing,
       color: color,
       fontFeatures: tabular ? tabularFeatures : null,
     );

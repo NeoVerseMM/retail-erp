@@ -22,11 +22,13 @@ class PortalOverviewScreen extends ConsumerWidget {
     final invoicesAsync = ref.watch(portalRecentInvoicesProvider);
     final colors = context.appColors;
     final l10n = context.l10n;
+    final mediaPadding = MediaQuery.paddingOf(context);
     final horizontalPadding = AppBreakpoints.isTabletOrWider(MediaQuery.sizeOf(context).width)
         ? AppSpacing.lg
         : AppSpacing.md;
 
     return RefreshIndicator(
+      edgeOffset: mediaPadding.top,
       onRefresh: () async {
         try {
           final results = await Future.wait(<Future<AppFailure?>>[
@@ -52,8 +54,13 @@ class PortalOverviewScreen extends ConsumerWidget {
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(horizontalPadding, 10, horizontalPadding, AppSpacing.md),
-        children: [
+        padding: EdgeInsets.fromLTRB(
+          horizontalPadding,
+          mediaPadding.top + AppSpacing.md,
+          horizontalPadding,
+          mediaPadding.bottom + AppSpacing.lg,
+        ),
+        children: <Widget>[
           profileAsync.when(
             loading: () => AppLoadingState(message: l10n.loadingOverview),
             error: (err, _) => AppErrorBanner(
@@ -87,12 +94,12 @@ class PortalOverviewScreen extends ConsumerWidget {
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+                children: <Widget>[
                   AppCard(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(AppSpacing.lg),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+                      children: <Widget>[
                         AppResponsiveHeader(
                           rowCrossAxisAlignment: CrossAxisAlignment.center,
                           leading: Text(
@@ -126,8 +133,8 @@ class PortalOverviewScreen extends ConsumerWidget {
                             forceLineHeight: isMyanmar,
                           ),
                         ),
-                        if (clampedUtilization != null && utilizationPercent != null) ...[
-                          const SizedBox(height: 10),
+                        if (clampedUtilization != null && utilizationPercent != null) ...<Widget>[
+                          const SizedBox(height: AppSpacing.md),
                           AppResponsiveHeader(
                             rowCrossAxisAlignment: CrossAxisAlignment.center,
                             leading: Text(
@@ -145,7 +152,7 @@ class PortalOverviewScreen extends ConsumerWidget {
                               ).copyWith(fontFeatures: AppTypography.tabularFeatures),
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: AppSpacing.xs),
                           ExcludeSemantics(
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -160,11 +167,13 @@ class PortalOverviewScreen extends ConsumerWidget {
                             ),
                           ),
                         ],
-                        const SizedBox(height: 10),
+                        const SizedBox(height: AppSpacing.md),
                         AppButton(
                           label: hasBalance ? l10n.reviewInvoicesAction : l10n.viewInvoicesAction,
-                          icon: Icons.receipt_long_outlined,
-                          variant: AppButtonVariant.primary,
+                          icon: Icons.arrow_forward_rounded,
+                          variant: hasBalance
+                              ? AppButtonVariant.primary
+                              : AppButtonVariant.tertiary,
                           compact: !isLargeText,
                           onPressed: () {
                             ref
@@ -178,7 +187,7 @@ class PortalOverviewScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final textScale = MediaQuery.textScalerOf(context).scale(1);
@@ -191,6 +200,8 @@ class PortalOverviewScreen extends ConsumerWidget {
                           unitLabel: l10n.pointsUnitLabel,
                         ),
                         icon: Icons.stars_outlined,
+                        accentColor: colors.iconPurple,
+                        softBackgroundColor: colors.iconPurple.withValues(alpha: 0.14),
                         hint: l10n.viewPointsLedgerHint,
                         onTap: () => context.go('/portal/loyalty'),
                       );
@@ -207,33 +218,41 @@ class PortalOverviewScreen extends ConsumerWidget {
                           currency: profile.defaultCurrency,
                         ),
                         icon: Icons.credit_score_outlined,
+                        accentColor: colors.iconInfo,
+                        softBackgroundColor: colors.iconInfo.withValues(alpha: 0.13),
                       );
 
                       if (stackMetrics) {
                         return Column(
-                          children: [loyaltyTile, const SizedBox(height: 8), creditTile],
+                          children: <Widget>[
+                            loyaltyTile,
+                            const SizedBox(height: AppSpacing.sm),
+                            creditTile,
+                          ],
                         );
                       }
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
+                        children: <Widget>[
                           Expanded(child: loyaltyTile),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppSpacing.sm),
                           Expanded(child: creditTile),
                         ],
                       );
                     },
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
                   AppCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    backgroundColor: colors.surfaceSubtle,
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+                      children: <Widget>[
                         AppResponsiveHeader(
+                          rowCrossAxisAlignment: CrossAxisAlignment.center,
                           leading: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
+                            children: <Widget>[
                               AppBilingualName(
                                 primary: profile.name,
                                 secondary: profile.nameSecondary,
@@ -259,7 +278,8 @@ class PortalOverviewScreen extends ConsumerWidget {
                         ),
                         if (profile.tenantNameSecondary != null &&
                             profile.tenantNameSecondary!.trim().isNotEmpty &&
-                            profile.tenantNameSecondary!.trim() != profile.tenantName.trim()) ...[
+                            profile.tenantNameSecondary!.trim() !=
+                                profile.tenantName.trim()) ...<Widget>[
                           const Divider(height: 14),
                           AppBilingualName(
                             primary: profile.tenantName,
@@ -275,7 +295,7 @@ class PortalOverviewScreen extends ConsumerWidget {
               );
             },
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.md),
           AppSectionHeader(
             title: l10n.recentInvoicesTitle,
             actionLabel: l10n.viewAllLabel,
@@ -304,8 +324,8 @@ class PortalOverviewScreen extends ConsumerWidget {
               final isMyanmar = context.isMyanmarLocale;
 
               return Column(
-                children: [
-                  for (final invoice in recent) ...[
+                children: <Widget>[
+                  for (final invoice in recent) ...<Widget>[
                     _PortalRecentInvoiceCard(
                       invoice: invoice,
                       currency: currency,
@@ -342,39 +362,49 @@ class _PortalRecentInvoiceCard extends StatelessWidget {
     final colors = context.appColors;
     final l10n = context.l10n;
     final hasDue = MoneyFormatter.isGreaterThanZero(invoice.outstandingAmount);
+    final isLargeText = MediaQuery.textScalerOf(context).scale(1) > 1.35;
 
     return AppCard(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      accentStripeColor: hasDue ? colors.danger : null,
-      semanticLabel: '${l10n.portalNavInvoices} ${invoice.displayNumber}',
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       onTap: () => context.push('/portal/invoices/${invoice.id}'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+        children: <Widget>[
           AppResponsiveHeader(
             rowCrossAxisAlignment: CrossAxisAlignment.center,
             leading: Text(
               invoice.displayNumber,
               style: AppTypography.bodyStrong(colors.textPrimary, myanmar: isMyanmar),
             ),
-            trailing: AppMoneyText(
-              amount: invoice.grandTotal,
-              currency: currency,
-              scale: scale,
-              style: AppTypography.financialAmount(colors.textPrimary, myanmar: isMyanmar),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Flexible(
+                  child: AppMoneyText(
+                    amount: invoice.grandTotal,
+                    currency: currency,
+                    scale: scale,
+                    style: AppTypography.financialAmount(colors.textPrimary, myanmar: isMyanmar),
+                  ),
+                ),
+                if (!isLargeText) ...<Widget>[
+                  const SizedBox(width: AppSpacing.xs),
+                  Icon(Icons.chevron_right_rounded, size: 18, color: colors.textMuted),
+                ],
+              ],
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
           AppResponsiveHeader(
             rowCrossAxisAlignment: CrossAxisAlignment.end,
             leading: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+              children: <Widget>[
                 Text(
                   DateFormatter.formatDate(invoice.issuedAt),
                   style: AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
                 ),
-                if (hasDue) ...[
+                if (hasDue) ...<Widget>[
                   const SizedBox(height: 1),
                   Text(
                     '${l10n.remainingDueLabel}: ${MoneyFormatter.formatMoney(invoice.outstandingAmount, scale: scale, currency: currency)}',

@@ -3,7 +3,7 @@
 import type { components } from "@retail-erp/api-client";
 import { compareDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Printer, Smartphone } from "lucide-react";
+import { CheckCircle2, Printer, Smartphone, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { formatMoneyDisplay } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -18,6 +18,7 @@ import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/date-format";
 import { formatQuantityDisplay } from "@/lib/money";
 import { extractPrimaryPrintItemName, triggerBrowserPrintWithCallback } from "@/lib/print-helpers";
+import { useTenantPaymentMethods } from "@/lib/use-tenant-payment-methods";
 import { useAuth } from "@/providers/auth-provider";
 
 type PaperWidth = "80" | "58" | "210";
@@ -37,7 +38,8 @@ interface InvoicePrintDialogProps {
 export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDialogProps) {
   const queryClient = useQueryClient();
   const { hasPermission } = useAuth();
-  const { locale, t, localizeStatus } = useI18n();
+  const { locale, t } = useI18n();
+  const { getMethodLabel } = useTenantPaymentMethods();
 
   const canReadInvoices = hasPermission("invoices.read");
   const canReadReceipts = hasPermission("receipts.read");
@@ -262,7 +264,7 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
               className="thermal-receipt-sheet erp-type-table-cell mx-auto space-y-2.5 rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-[var(--text-primary)] print:border-0 print:p-0 print:text-black"
             >
               {showReprintBanner ? (
-                <div className="erp-type-label border border-dashed border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] py-1 text-center font-mono font-bold text-[var(--status-warning-fg)] print:border-black print:bg-white print:text-black">
+                <div className="erp-type-label border border-dashed border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] py-1 text-center font-semibold text-[var(--status-warning-fg)] print:border-black print:bg-white print:text-black">
                   {t("documents.reprintBanner", { printNumber: bannerPrintNumber })}
                 </div>
               ) : null}
@@ -431,7 +433,7 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
                   data.payments.map((pay) => (
                     <div key={pay.paymentId} className="flex justify-between gap-2">
                       <span>
-                        {localizeStatus(pay.paymentMethod)}
+                        {getMethodLabel(pay.paymentMethod)}
                         {pay.referenceNo ? ` (${pay.referenceNo})` : ""}
                       </span>
                       <span className="font-sans tabular-nums">
@@ -505,11 +507,14 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
               ) : null}
             </div>
 
-            <div className="print-hidden sticky -bottom-4 z-10 -mx-4 space-y-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-4 pt-2.5 pb-4">
+            <div
+              data-testid="invoice-print-floating-toolbar"
+              className="print-hidden sticky -bottom-4 z-10 -mx-4 space-y-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-4 pt-2.5 pb-4"
+            >
               {pendingPrintConfirm ? (
                 <div
                   data-testid="print-physical-confirm-panel"
-                  className="erp-type-body space-y-2 rounded-[var(--radius-md)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3 py-2"
+                  className="erp-type-body space-y-2.5 rounded-[var(--radius-md)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3 py-2.5"
                 >
                   <div className="space-y-0.5">
                     <p className="erp-type-body-strong text-[var(--text-primary)]">
@@ -522,23 +527,29 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
                   <div className="flex flex-wrap justify-end gap-2">
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="floatingDanger"
                       size="sm"
                       data-testid="print-confirm-no-btn"
                       disabled={logPrintMutation.isPending}
                       onClick={handleConfirmPrintedNo}
+                      className="gap-1.5"
                     >
-                      {t("documents.confirmPrintedNoButton")}
+                      <X className="size-3.5" aria-hidden="true" />
+                      <span>{t("documents.confirmPrintedNoButton")}</span>
                     </Button>
                     <Button
                       type="button"
+                      variant="floating"
                       size="sm"
                       data-testid="print-confirm-yes-btn"
                       disabled={logPrintMutation.isPending}
                       onClick={handleConfirmPrintedYes}
                       className="gap-1.5"
                     >
-                      <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                      <CheckCircle2
+                        className="size-3.5 text-[var(--icon-signal-success)]"
+                        aria-hidden="true"
+                      />
                       <span>
                         {logPrintMutation.isPending
                           ? t("documents.recordingPrintButton")
@@ -558,12 +569,20 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
                     ? t("documents.printedCount", { count: effectivePrintCount })
                     : t("documents.originalPrintInvoice")}
                 </span>
-                <div className="flex gap-2">
-                  <Button type="button" variant="outline" size="sm" onClick={handleClose}>
-                    {t("actions.done")}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="floatingGlass"
+                    size="sm"
+                    onClick={handleClose}
+                    className="gap-1.5"
+                  >
+                    <X className="size-3.5" aria-hidden="true" />
+                    <span>{t("actions.done")}</span>
                   </Button>
                   <Button
                     type="button"
+                    variant="floating"
                     size="sm"
                     data-testid="invoice-print-action-btn"
                     disabled={
@@ -574,7 +593,14 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
                     onClick={handlePrintClick}
                     className="gap-1.5"
                   >
-                    <Printer className="size-3.5" aria-hidden="true" />
+                    <Printer
+                      className={`size-3.5 ${
+                        isReprintAttempt
+                          ? "text-[var(--icon-signal-warning)]"
+                          : "text-[var(--icon-signal-success)]"
+                      }`}
+                      aria-hidden="true"
+                    />
                     <span>
                       {logPrintMutation.isPending
                         ? t("documents.recordingPrintButton")

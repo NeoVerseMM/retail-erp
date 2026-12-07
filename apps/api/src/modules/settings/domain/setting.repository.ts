@@ -1,3 +1,7 @@
+import type {
+  ConfigurablePaymentMethodCode,
+  PaymentMethodConfigItem,
+} from "./payment-methods-config.js";
 import type { ShopProfileFields } from "./shop-profile.js";
 
 export const DEFAULT_QUANTITY_DISPLAY_SCALE = 2;
@@ -13,6 +17,13 @@ export interface ShopProfileRecord extends ShopProfileFields {
   readonly quantityScale: number;
   readonly timezone: string;
   readonly receiptFooterNote: string;
+  readonly paymentMethods: readonly PaymentMethodConfigItem[];
+}
+
+export interface UpdatePaymentMethodPatchItem {
+  readonly method: ConfigurablePaymentMethodCode;
+  readonly enabled?: boolean;
+  readonly label?: string;
 }
 
 export interface UpdateShopProfileCommand {
@@ -32,6 +43,7 @@ export interface UpdateShopProfileCommand {
   readonly receiptHeaderNote?: string;
   readonly receiptFooterNote?: string;
   readonly logoUrl?: string;
+  readonly paymentMethods?: readonly UpdatePaymentMethodPatchItem[];
 }
 
 export interface SettingRecord {
@@ -109,6 +121,7 @@ export interface SettingRepositoryPort {
     };
     readonly shopProfileValue?: ShopProfileFields;
     readonly receiptFooterNote?: string;
+    readonly paymentMethods?: readonly PaymentMethodConfigItem[];
   }): Promise<ShopProfileRecord>;
 
   compensatePlatformTenant?(input: {

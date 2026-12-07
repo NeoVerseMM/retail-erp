@@ -187,6 +187,7 @@ export function aggregateTrendPoints(
 export function buildPaymentMixSlices(
   paymentMix: readonly PaymentMixInput[],
   resolveMethodLabel: (method: string) => string,
+  isMethodEnabled?: (method: string) => boolean,
 ): {
   readonly totalAmount: string;
   readonly totalCount: number;
@@ -225,6 +226,9 @@ export function buildPaymentMixSlices(
   for (const canonical of CANONICAL_PAYMENT_METHOD_COLORS) {
     seen.add(canonical.method);
     const entry = aggregatedByMethod.get(canonical.method) ?? { amount: "0.00", count: 0 };
+    if (isMethodEnabled && !isMethodEnabled(canonical.method) && !safeDecimal(entry.amount).gt(0)) {
+      continue;
+    }
     const percent = safeDecimal(entry.amount).div(totalDec).mul(100).toDecimalPlaces(1).toFixed(1);
     slices.push({
       method: canonical.method,

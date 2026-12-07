@@ -227,7 +227,7 @@ export function AdminUtilityBar({
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-hidden sm:gap-2">
               <h1
                 data-testid="header-page-title"
-                className="erp-type-section-title min-w-0 py-1 break-words sm:truncate text-[var(--text-primary)]"
+                className="erp-type-workspace-title min-w-0 py-1 break-words sm:truncate text-[var(--text-primary)]"
               >
                 {t(`pages.${activeModuleKey}.title`)}
               </h1>

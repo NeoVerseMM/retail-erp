@@ -27,6 +27,7 @@ import {
   type PurchasesTab,
 } from "@/features/purchases/purchases-page-states";
 import { PurchasesRouteSuspenseFallback } from "@/features/purchases/purchases-route-fallback";
+import { myanmarScriptClassName } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, toApiClientError } from "@/lib/api";
 import { formatDisplayDate } from "@/lib/date-format";
@@ -290,12 +291,8 @@ function PurchasesPageContent() {
   const hasSupplierDues = Boolean(
     canReadReports && duesSummary && compareDecimal(duesSummary.totalOutstanding, "0") > 0,
   );
-  const hasOverdueDues = Boolean(
-    duesSummary && compareDecimal(duesSummary.overdueTotal, "0") > 0,
-  );
-  const has7DayDues = Boolean(
-    duesSummary && compareDecimal(duesSummary.dueIn7DaysTotal, "0") > 0,
-  );
+  const hasOverdueDues = Boolean(duesSummary && compareDecimal(duesSummary.overdueTotal, "0") > 0);
+  const has7DayDues = Boolean(duesSummary && compareDecimal(duesSummary.dueIn7DaysTotal, "0") > 0);
 
   return (
     <div className="space-y-3">
@@ -306,10 +303,7 @@ function PurchasesPageContent() {
           <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5">
             {activeTab !== "payments" && canPaySupplier ? (
               <Button asChild size="sm" variant="outline" className="gap-1.5">
-                <Link
-                  href={newPaymentHref}
-                  data-testid="purchases-record-supplier-payment-button"
-                >
+                <Link href={newPaymentHref} data-testid="purchases-record-supplier-payment-button">
                   <Wallet className="size-3.5" aria-hidden="true" />
                   <span>{t("purchases.paySupplierButton")}</span>
                 </Link>
@@ -603,7 +597,9 @@ function PurchasesPageContent() {
                             >
                               <span className="erp-cell-clamp">
                                 {spay.allocations
-                                  .map((alloc) => alloc.supplierInvoiceNumber ?? alloc.purchaseNumber)
+                                  .map(
+                                    (alloc) => alloc.supplierInvoiceNumber ?? alloc.purchaseNumber,
+                                  )
                                   .join(", ") || "—"}
                               </span>
                             </td>
@@ -687,7 +683,12 @@ function PurchasesPageContent() {
                   />
                 </div>
               ) : (
-                <ResponsiveTableWrapper headingId="suppliers-heading" mode="stack" flush stickyHeader>
+                <ResponsiveTableWrapper
+                  headingId="suppliers-heading"
+                  mode="stack"
+                  flush
+                  stickyHeader
+                >
                   <table className="responsive-table">
                     <thead>
                       <tr>
@@ -734,7 +735,7 @@ function PurchasesPageContent() {
                           >
                             <td
                               data-label={t("table.code")}
-                              className="erp-type-table-cell font-mono font-semibold whitespace-nowrap"
+                              className="erp-type-table-cell font-mono font-medium whitespace-nowrap"
                             >
                               <Link
                                 href={supplierHref}
@@ -750,7 +751,9 @@ function PurchasesPageContent() {
                             >
                               <div className="min-w-0">
                                 <div
-                                  className="erp-cell-clamp font-medium text-[var(--text-primary)]"
+                                  className={`erp-type-body-strong erp-cell-clamp text-[var(--text-primary)] ${
+                                    myanmarScriptClassName(supLabel.primary) ?? ""
+                                  }`.trim()}
                                   title={supLabel.primary}
                                 >
                                   {supLabel.primary}
@@ -780,11 +783,17 @@ function PurchasesPageContent() {
                             <td
                               data-label={t("table.outstandingAp")}
                               className={`erp-type-table-cell text-end font-semibold whitespace-nowrap ${
-                                hasAp ? "text-[var(--status-warning-fg)]" : "text-[var(--text-muted)]"
+                                hasAp
+                                  ? "text-[var(--status-warning-fg)]"
+                                  : "text-[var(--text-muted)]"
                               }`}
                             >
                               {hasAp
-                                ? formatMoneyDisplay(sup.outstandingApBalance, currencyScale, currency)
+                                ? formatMoneyDisplay(
+                                    sup.outstandingApBalance,
+                                    currencyScale,
+                                    currency,
+                                  )
                                 : "—"}
                             </td>
                             <td
@@ -923,7 +932,7 @@ function PurchasesPageContent() {
                             <td
                               data-label={t("table.poNumber")}
                               data-stack-primary
-                              className="erp-type-table-cell font-mono font-semibold whitespace-nowrap"
+                              className="erp-type-table-cell font-mono font-medium whitespace-nowrap"
                             >
                               <Link
                                 href={poHref}
@@ -981,7 +990,9 @@ function PurchasesPageContent() {
                             <td
                               data-label={t("table.balance")}
                               className={`erp-type-table-cell text-end font-semibold whitespace-nowrap ${
-                                hasAp ? "text-[var(--status-warning-fg)]" : "text-[var(--text-muted)]"
+                                hasAp
+                                  ? "text-[var(--status-warning-fg)]"
+                                  : "text-[var(--text-muted)]"
                               }`}
                             >
                               {hasAp
@@ -996,9 +1007,7 @@ function PurchasesPageContent() {
                                 <Button
                                   asChild
                                   size="sm"
-                                  variant={
-                                    needsApproval || needsReceiving ? "default" : "outline"
-                                  }
+                                  variant={needsApproval || needsReceiving ? "default" : "outline"}
                                 >
                                   <Link href={poHref}>{rowActionLabel}</Link>
                                 </Button>

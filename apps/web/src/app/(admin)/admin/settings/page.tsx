@@ -2,7 +2,18 @@
 
 import type { components } from "@retail-erp/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Hash, ImagePlus, Plus, ShieldCheck, Sliders, Store, Trash2, Users } from "lucide-react";
+import {
+  CreditCard,
+  Hash,
+  ImagePlus,
+  Plus,
+  RotateCcw,
+  ShieldCheck,
+  Sliders,
+  Store,
+  Trash2,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
@@ -25,6 +36,15 @@ import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import {
+  type ConfigurablePaymentMethodCode,
+  DEFAULT_PAYMENT_METHODS,
+  hasCustomPaymentMethodChanges,
+  normalizePaymentMethodsList,
+  PAYMENT_METHOD_LABEL_MAX_LENGTH,
+  type PaymentMethodSettingDto,
+} from "@/features/settings/payment-methods-helpers";
 import {
   isValidShopLogoDataUrl,
   resizeImageFileToLogoDataUrl,
@@ -32,7 +52,7 @@ import {
 } from "@/features/settings/shop-logo-helpers";
 import { isProtectedOwnerRole } from "@/features/users/permission-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
-import { areEquivalentBilingualLabels } from "@/i18n/helpers";
+import { areEquivalentBilingualLabels, myanmarScriptClassName } from "@/i18n/helpers";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { appendReturnTo } from "@/lib/navigation-context";
 import { DEFAULT_MONEY_DISPLAY_SCALE, DEFAULT_QUANTITY_DISPLAY_SCALE } from "@/lib/money";
@@ -101,7 +121,7 @@ export default function AdminSettingsPage() {
     isSaving,
     updatePreferences,
   } = usePreferences();
-  const { t } = useI18n();
+  const { t, localizeStatus } = useI18n();
   const { pushToast } = useToast();
 
   const canReadSettings = hasPermission("settings.read");
@@ -115,6 +135,9 @@ export default function AdminSettingsPage() {
 
   // Shop profile branding draft overrides over server values
   const [shopDraft, setShopDraft] = useState<UpdateShopProfileDto>({});
+  const [paymentMethodsDraft, setPaymentMethodsDraft] = useState<
+    readonly PaymentMethodSettingDto[] | null
+  >(null);
   const [logoError, setLogoError] = useState<string | null>(null);
   const [isProcessingLogo, setIsProcessingLogo] = useState(false);
   const logoFileInputRef = useRef<HTMLInputElement>(null);
@@ -175,6 +198,47 @@ export default function AdminSettingsPage() {
   const shopReceiptFooterNote = shopDraft.receiptFooterNote ?? serverShop?.receiptFooterNote ?? "";
   const shopLogoUrl = shopDraft.logoUrl ?? serverShop?.logoUrl ?? "";
   const hasShopLogo = isValidShopLogoDataUrl(shopLogoUrl);
+  const effectivePaymentMethods =
+    paymentMethodsDraft ?? normalizePaymentMethodsList(serverShop?.paymentMethods);
+  const canResetPaymentMethods = hasCustomPaymentMethodChanges(effectivePaymentMethods);
+
+  function getDefaultPaymentMethodDisplayName(method: ConfigurablePaymentMethodCode): string {
+    if (method === "KPAY") {
+      return t("pos.quickPayChips.KPAY");
+    }
+    if (method === "BANK_TRANSFER") {
+      return t("pos.quickPayChips.BANK_TRANSFER");
+    }
+    if (method === "CREDIT_NOTE") {
+      return t("pos.quickPayChips.CREDIT_NOTE");
+    }
+    return localizeStatus(method);
+  }
+
+  function handleTogglePaymentMethod(
+    method: ConfigurablePaymentMethodCode,
+    nextEnabled: boolean,
+  ): void {
+    if (method === "CASH") {
+      return;
+    }
+    setPaymentMethodsDraft(
+      effectivePaymentMethods.map((item) =>
+        item.method === method ? { ...item, enabled: nextEnabled } : item,
+      ),
+    );
+  }
+
+  function handleChangePaymentMethodLabel(
+    method: ConfigurablePaymentMethodCode,
+    nextLabel: string,
+  ): void {
+    setPaymentMethodsDraft(
+      effectivePaymentMethods.map((item) =>
+        item.method === method ? { ...item, label: nextLabel } : item,
+      ),
+    );
+  }
 
   async function handleLogoFileChange(event: ChangeEvent<HTMLInputElement>): Promise<void> {
     const file = event.target.files?.[0];
@@ -247,6 +311,9 @@ export default function AdminSettingsPage() {
       setShopDraft({});
       setSettingsDraft((prev) => ({ ...prev, receiptFooterNote: undefined }));
       queryClient.setQueryData(["shop-profile"], updated);
+      if (session?.tenant?.id) {
+        queryClient.setQueryData(queryKeys.shopProfile(session.tenant.id), updated);
+      }
       applyTenantProfile({
         tenantId: updated.tenantId,
         name: updated.name,
@@ -268,6 +335,47 @@ export default function AdminSettingsPage() {
     setFeedbackError(null);
     setFeedbackSuccess(null);
     updateShopProfileMutation.mutate();
+  }
+
+  const updatePaymentMethodsMutation = useMutation({
+    mutationFn: async (items: readonly PaymentMethodSettingDto[]) => {
+      const { data, error } = await apiClient.PATCH("/api/v1/settings/shop-profile", {
+        body: {
+          paymentMethods: items.map((item) => ({
+            method: item.method,
+            enabled: item.method === "CASH" ? true : item.enabled,
+            label: item.label.trim(),
+          })),
+        },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, t("settings.paymentMethodsSaveError")));
+      }
+      return data;
+    },
+    onSuccess: (updated) => {
+      setFeedbackError(null);
+      setFeedbackSuccess(t("settings.paymentMethodsSavedNotice"));
+      setPaymentMethodsDraft(null);
+      queryClient.setQueryData(["shop-profile"], updated);
+      if (session?.tenant?.id) {
+        queryClient.setQueryData(queryKeys.shopProfile(session.tenant.id), updated);
+      }
+      void queryClient.invalidateQueries({ queryKey: ["shop-profile"] });
+      void queryClient.invalidateQueries({ queryKey: ["tenant-settings"] });
+      pushToast({ title: t("settings.paymentMethodsSavedNotice"), variant: "success" });
+    },
+    onError: (err) => {
+      setFeedbackSuccess(null);
+      setFeedbackError(err instanceof Error ? err.message : t("settings.paymentMethodsSaveError"));
+    },
+  });
+
+  function handleSavePaymentMethodsSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    setFeedbackError(null);
+    setFeedbackSuccess(null);
+    updatePaymentMethodsMutation.mutate(effectivePaymentMethods);
   }
 
   const settingsQuery = useQuery({
@@ -531,6 +639,11 @@ export default function AdminSettingsPage() {
 
   const anchorItems = [
     { href: "#settings-shop-profile", label: t("shopProfile.jumpLabel"), icon: Store },
+    {
+      href: "#settings-payment-methods",
+      label: t("settings.paymentMethodsCardTitle"),
+      icon: CreditCard,
+    },
     { href: "#settings-preferences", label: t("settings.personalPreferencesTitle"), icon: Sliders },
     ...(canReadSettings
       ? [
@@ -1028,6 +1141,153 @@ export default function AdminSettingsPage() {
                   </div>
                 </div>
               </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* 0B. Dynamic Payment Methods & Custom Labels */}
+        <Card id="settings-payment-methods" data-testid="payment-methods-card">
+          <CardHeader className="flex flex-col gap-2 border-b border-[var(--border-subtle)] sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <CardTitle className="flex items-center gap-2">
+                <CreditCard
+                  className="size-4 shrink-0 text-[var(--text-muted)]"
+                  aria-hidden="true"
+                />
+                <span>{t("settings.paymentMethodsCardTitle")}</span>
+              </CardTitle>
+              <CardDescription>{t("settings.paymentMethodsCardDesc")}</CardDescription>
+            </div>
+            {canWriteSettings ? (
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5 self-start sm:self-center">
+                {canResetPaymentMethods ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-testid="reset-payment-methods-button"
+                    disabled={updatePaymentMethodsMutation.isPending}
+                    onClick={() =>
+                      setPaymentMethodsDraft(DEFAULT_PAYMENT_METHODS.map((item) => ({ ...item })))
+                    }
+                  >
+                    <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>{t("settings.paymentMethodsResetButton")}</span>
+                  </Button>
+                ) : null}
+                <Button
+                  type="submit"
+                  form="payment-methods-form"
+                  size="sm"
+                  data-testid="save-payment-methods-button"
+                  disabled={updatePaymentMethodsMutation.isPending}
+                >
+                  {updatePaymentMethodsMutation.isPending
+                    ? t("actions.saving")
+                    : t("settings.paymentMethodsSaveButton")}
+                </Button>
+              </div>
+            ) : null}
+          </CardHeader>
+          <CardContent className="space-y-2.5 pt-3">
+            {shopProfileQuery.isLoading && !serverShop ? (
+              <FormCardSkeleton rows={3} columns={2} label={t("actions.loading")} />
+            ) : shopProfileQuery.isError ? (
+              <Alert variant="destructive">
+                <AlertTitle>{t("settings.shopProfileUnavailableTitle")}</AlertTitle>
+                <AlertDescription>{shopProfileQuery.error.message}</AlertDescription>
+              </Alert>
+            ) : (
+              <form
+                id="payment-methods-form"
+                data-testid="payment-methods-form"
+                onSubmit={handleSavePaymentMethodsSubmit}
+                className="space-y-2.5"
+              >
+                <div className="grid gap-2 md:grid-cols-2">
+                  {effectivePaymentMethods.map((item) => {
+                    const isCash = item.method === "CASH";
+                    const defaultDisplayName = getDefaultPaymentMethodDisplayName(item.method);
+                    const toggleId = `pm-toggle-${item.method}`;
+                    const labelInputId = `pm-label-${item.method}`;
+                    return (
+                      <div
+                        key={item.method}
+                        data-testid={`payment-method-row-${item.method}`}
+                        className={`flex flex-col gap-2 rounded-[var(--radius-md)] border px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between ${
+                          item.enabled
+                            ? "border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+                            : "border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/60 opacity-80"
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <Switch
+                            id={toggleId}
+                            data-testid={toggleId}
+                            checked={item.enabled}
+                            disabled={!canWriteSettings || isCash}
+                            aria-label={t("settings.paymentMethodToggleAria", {
+                              method: defaultDisplayName,
+                            })}
+                            onCheckedChange={(checked) =>
+                              handleTogglePaymentMethod(item.method, checked)
+                            }
+                          />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="erp-type-body font-semibold text-[var(--text-primary)]">
+                                {item.label.trim() || defaultDisplayName}
+                              </span>
+                              <span className="erp-surface-subtle erp-type-caption rounded-[var(--radius-pill)] px-2 py-0.5 font-mono text-[var(--text-muted)]">
+                                {item.method}
+                              </span>
+                              <span
+                                className={`erp-type-caption rounded-[var(--radius-pill)] px-2 py-0.5 font-medium ${
+                                  isCash || item.enabled
+                                    ? "bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)]"
+                                    : "bg-[var(--bg-surface-muted)] text-[var(--text-muted)]"
+                                }`}
+                              >
+                                {isCash
+                                  ? t("settings.paymentMethodAlwaysActiveBadge")
+                                  : item.enabled
+                                    ? t("status.ACTIVE")
+                                    : t("settings.paymentMethodHiddenBadge")}
+                              </span>
+                            </div>
+                            <p className="erp-type-helper-text truncate">
+                              {t("settings.paymentMethodDefaultPrefix", {
+                                label: defaultDisplayName,
+                              })}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="w-full shrink-0 sm:w-48">
+                          <Label htmlFor={labelInputId} className="sr-only">
+                            {t("settings.paymentMethodCustomLabelAria", {
+                              method: defaultDisplayName,
+                            })}
+                          </Label>
+                          <Input
+                            id={labelInputId}
+                            data-testid={labelInputId}
+                            maxLength={PAYMENT_METHOD_LABEL_MAX_LENGTH}
+                            disabled={!canWriteSettings}
+                            placeholder={defaultDisplayName}
+                            value={item.label}
+                            className={myanmarScriptClassName(item.label)}
+                            onChange={(event) =>
+                              handleChangePaymentMethodLabel(item.method, event.target.value)
+                            }
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="erp-type-helper-text">{t("settings.paymentMethodsHelperNote")}</p>
+              </form>
             )}
           </CardContent>
         </Card>

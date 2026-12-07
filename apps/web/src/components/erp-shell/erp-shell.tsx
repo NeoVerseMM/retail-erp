@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
+import { TenantPaymentMethodsProvider } from "@/lib/use-tenant-payment-methods";
 import { useAuth } from "@/providers/auth-provider";
 import { isPosPinSession } from "@/providers/auth-session-helpers";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -161,28 +162,291 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
 
   if (layout === "TOP_MENU") {
     return (
+      <TenantPaymentMethodsProvider paymentMethods={verifiedShopProfile?.paymentMethods}>
+        <PageHeaderSlotProvider>
+          <div
+            data-testid="erp-shell"
+            data-layout="TOP_MENU"
+            className="flex min-h-dvh flex-col bg-transparent text-[var(--text-primary)]"
+          >
+            <AdminUtilityBar
+              activeModuleKey={currentModule.key}
+              onOpenCommandPalette={() => setPaletteOpen(true)}
+              onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
+            />
+            <TopMenuBar
+              domainGroups={domainGroups}
+              activeModuleKey={currentModule.key}
+              tenantName={tenantName}
+              tenantLogoUrl={shopLogoUrl}
+            />
+
+            <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-2.5 py-2 sm:px-3.5 lg:px-4">
+              {prefErrorAlert}
+              <RouteTransitionShell>{children}</RouteTransitionShell>
+            </main>
+
+            <MobileNavDrawer
+              open={mobileDrawerOpen}
+              onClose={() => setMobileDrawerOpen(false)}
+              domainGroups={domainGroups}
+              activeModuleKey={currentModule.key}
+              tenantName={tenantName}
+              tenantLogoUrl={shopLogoUrl}
+              roleName={roleLabel}
+              userName={session.user.fullName}
+              userEmail={session.user.email}
+            />
+            <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+          </div>
+        </PageHeaderSlotProvider>
+      </TenantPaymentMethodsProvider>
+    );
+  }
+
+  // Default: DRAWER layout with collapsible desktop sidebar + mobile swipe drawer
+  const isCollapsed = preferences.sidebarCollapsed;
+
+  return (
+    <TenantPaymentMethodsProvider paymentMethods={verifiedShopProfile?.paymentMethods}>
       <PageHeaderSlotProvider>
         <div
           data-testid="erp-shell"
-          data-layout="TOP_MENU"
+          data-layout="DRAWER"
           className="flex min-h-dvh flex-col bg-transparent text-[var(--text-primary)]"
         >
-          <AdminUtilityBar
-            activeModuleKey={currentModule.key}
-            onOpenCommandPalette={() => setPaletteOpen(true)}
-            onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
-          />
-          <TopMenuBar
-            domainGroups={domainGroups}
-            activeModuleKey={currentModule.key}
-            tenantName={tenantName}
-            tenantLogoUrl={shopLogoUrl}
-          />
+          <div className="flex min-w-0 flex-1">
+            <aside
+              data-testid="erp-drawer-sidebar"
+              data-collapsed={isCollapsed ? "true" : "false"}
+              className={`erp-surface-sidebar hidden shrink-0 flex-col border-r print-hidden lg:sticky lg:top-0 lg:flex lg:h-dvh ${
+                isCollapsed ? "w-13" : "w-48 xl:w-52"
+              }`}
+            >
+              <div className="flex min-h-10 items-center border-b border-[var(--border-subtle)] px-2 py-1">
+                <Link
+                  href="/admin"
+                  className={`erp-type-navigation-label flex min-w-0 items-center gap-2 rounded-[var(--radius-control-web)] px-1 py-0.5 font-semibold text-[var(--text-primary)] ${
+                    isCollapsed ? "mx-auto justify-center" : ""
+                  }`}
+                  title={tenantName}
+                >
+                  <ShopBrandMark name={tenantName} logoUrl={shopLogoUrl} size="sm" />
+                  {!isCollapsed ? <span className="truncate">{tenantName}</span> : null}
+                </Link>
+              </div>
 
-          <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-2.5 py-2 sm:px-3.5 lg:px-4">
-            {prefErrorAlert}
-            <RouteTransitionShell>{children}</RouteTransitionShell>
-          </main>
+              <nav
+                aria-label={t("shell.primaryNavLabel")}
+                className="flex flex-1 flex-col overflow-y-auto px-1.5 py-2"
+              >
+                <div className="space-y-3">
+                  {sidebarNav.pinnedTop.length > 0 ? (
+                    <ul className="space-y-0.5">
+                      {sidebarNav.pinnedTop.map((mod) => {
+                        const Icon = mod.icon;
+                        const active = mod.key === currentModule.key;
+                        const isPos = mod.key === "pos";
+                        return (
+                          <li key={mod.key}>
+                            <Link
+                              href={mod.href}
+                              title={t(`nav.${mod.key}`)}
+                              aria-label={isCollapsed ? t(`nav.${mod.key}`) : undefined}
+                              aria-current={active ? "page" : undefined}
+                              className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                                isCollapsed ? "justify-center" : ""
+                              } ${
+                                active
+                                  ? "erp-nav-active font-semibold"
+                                  : isPos
+                                    ? "font-semibold text-[var(--accent-interactive)] hover:bg-[var(--bg-surface-muted)]"
+                                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                              }`}
+                            >
+                              <Icon
+                                className={`size-3.5 shrink-0 ${
+                                  active || isPos ? "text-[var(--accent-interactive)]" : ""
+                                }`}
+                                aria-hidden="true"
+                              />
+                              <span className={isCollapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>
+                                {t(`nav.${mod.key}`)}
+                              </span>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : null}
+
+                  {sidebarNav.clusters.map((cluster) => (
+                    <div key={cluster.key} className="space-y-0.5">
+                      {!isCollapsed ? (
+                        <p className="erp-type-label px-2 pb-0.5 font-medium text-[var(--text-muted)]">
+                          {t(`shell.clusters.${cluster.key}`)}
+                        </p>
+                      ) : null}
+                      <ul className="space-y-0.5">
+                        {cluster.modules.map((mod) => {
+                          const Icon = mod.icon;
+                          const active = mod.key === currentModule.key;
+                          return (
+                            <li key={mod.key}>
+                              <Link
+                                href={mod.href}
+                                title={t(`nav.${mod.key}`)}
+                                aria-label={isCollapsed ? t(`nav.${mod.key}`) : undefined}
+                                aria-current={active ? "page" : undefined}
+                                className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                                  isCollapsed ? "justify-center" : ""
+                                } ${
+                                  active
+                                    ? "erp-nav-active font-semibold"
+                                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                                }`}
+                              >
+                                <Icon
+                                  className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
+                                  aria-hidden="true"
+                                />
+                                <span className={isCollapsed ? "sr-only" : "truncate"}>
+                                  {t(`nav.${mod.key}`)}
+                                </span>
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+
+                {sidebarNav.adminModules.length > 0 ? (
+                  <div className="mt-3 border-t border-[var(--border-subtle)] pt-2">
+                    {isCollapsed ? (
+                      <ul className="space-y-0.5">
+                        {sidebarNav.adminModules.map((mod) => {
+                          const Icon = mod.icon;
+                          const active = mod.key === currentModule.key;
+                          return (
+                            <li key={mod.key}>
+                              <Link
+                                href={mod.href}
+                                title={t(`nav.${mod.key}`)}
+                                aria-label={t(`nav.${mod.key}`)}
+                                aria-current={active ? "page" : undefined}
+                                className={`erp-type-navigation-label relative flex items-center justify-center rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                                  active
+                                    ? "erp-nav-active font-semibold"
+                                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                                }`}
+                              >
+                                <Icon
+                                  className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
+                                  aria-hidden="true"
+                                />
+                                <span className="sr-only">{t(`nav.${mod.key}`)}</span>
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : (
+                      <div className="space-y-0.5">
+                        <button
+                          type="button"
+                          data-testid="sidebar-settings-toggle"
+                          aria-expanded={adminMenuOpen}
+                          onClick={() =>
+                            setAdminMenuOverride({
+                              routeIsAdmin: isAdminRoute,
+                              open: !adminMenuOpen,
+                            })
+                          }
+                          className={`erp-type-navigation-label flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control-web)] px-2 py-1.5 font-medium transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                            isAdminRoute && !adminMenuOpen
+                              ? "erp-nav-active font-semibold"
+                              : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                          }`}
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <Settings className="size-3.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{t("shell.settingsAndStaff")}</span>
+                          </span>
+                          {adminMenuOpen ? (
+                            <ChevronDown
+                              className="size-3.5 shrink-0 opacity-75"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <ChevronRight
+                              className="size-3.5 shrink-0 opacity-75"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+
+                        {adminMenuOpen ? (
+                          <ul className="space-y-0.5 pt-0.5 pl-1">
+                            {sidebarNav.adminModules.map((mod) => {
+                              const Icon = mod.icon;
+                              const active = mod.key === currentModule.key;
+                              return (
+                                <li key={mod.key}>
+                                  <Link
+                                    href={mod.href}
+                                    title={t(`nav.${mod.key}`)}
+                                    aria-current={active ? "page" : undefined}
+                                    className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                                      active
+                                        ? "erp-nav-active font-semibold"
+                                        : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                                    }`}
+                                  >
+                                    <Icon
+                                      className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
+                                      aria-hidden="true"
+                                    />
+                                    <span className="truncate">{t(`nav.${mod.key}`)}</span>
+                                  </Link>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+              </nav>
+
+              {!isCollapsed && activeMembership && posPinActive ? (
+                <div className="border-t border-[var(--border-subtle)] p-1.5">
+                  <div className="rounded-[var(--radius-sm)] px-2 py-1 text-[var(--text-muted)]">
+                    <p className="erp-type-navigation-label truncate font-semibold text-[var(--text-primary)]">
+                      {session.user.fullName}
+                    </p>
+                    <p className="erp-type-caption truncate text-[var(--text-muted)]">
+                      {roleLabel} · {session.user.email}
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+            </aside>
+
+            <div className="flex min-w-0 flex-1 flex-col">
+              <AdminUtilityBar
+                activeModuleKey={currentModule.key}
+                onOpenCommandPalette={() => setPaletteOpen(true)}
+                onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
+              />
+              <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-2.5 py-2 sm:px-3.5 lg:px-4">
+                {prefErrorAlert}
+                <RouteTransitionShell>{children}</RouteTransitionShell>
+              </main>
+            </div>
+          </div>
 
           <MobileNavDrawer
             open={mobileDrawerOpen}
@@ -198,259 +462,6 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
           <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
         </div>
       </PageHeaderSlotProvider>
-    );
-  }
-
-  // Default: DRAWER layout with collapsible desktop sidebar + mobile swipe drawer
-  const isCollapsed = preferences.sidebarCollapsed;
-
-  return (
-    <PageHeaderSlotProvider>
-      <div
-        data-testid="erp-shell"
-        data-layout="DRAWER"
-        className="flex min-h-dvh flex-col bg-transparent text-[var(--text-primary)]"
-      >
-        <div className="flex min-w-0 flex-1">
-          <aside
-            data-testid="erp-drawer-sidebar"
-            data-collapsed={isCollapsed ? "true" : "false"}
-            className={`erp-surface-sidebar hidden shrink-0 flex-col border-r print-hidden lg:sticky lg:top-0 lg:flex lg:h-dvh ${
-              isCollapsed ? "w-13" : "w-48 xl:w-52"
-            }`}
-          >
-            <div className="flex min-h-10 items-center border-b border-[var(--border-subtle)] px-2 py-1">
-              <Link
-                href="/admin"
-                className={`erp-type-navigation-label flex min-w-0 items-center gap-2 rounded-[var(--radius-control-web)] px-1 py-0.5 font-semibold text-[var(--text-primary)] ${
-                  isCollapsed ? "mx-auto justify-center" : ""
-                }`}
-                title={tenantName}
-              >
-                <ShopBrandMark name={tenantName} logoUrl={shopLogoUrl} size="sm" />
-                {!isCollapsed ? <span className="truncate">{tenantName}</span> : null}
-              </Link>
-            </div>
-
-            <nav
-              aria-label={t("shell.primaryNavLabel")}
-              className="flex flex-1 flex-col overflow-y-auto px-1.5 py-2"
-            >
-              <div className="space-y-3">
-                {sidebarNav.pinnedTop.length > 0 ? (
-                  <ul className="space-y-0.5">
-                    {sidebarNav.pinnedTop.map((mod) => {
-                      const Icon = mod.icon;
-                      const active = mod.key === currentModule.key;
-                      const isPos = mod.key === "pos";
-                      return (
-                        <li key={mod.key}>
-                          <Link
-                            href={mod.href}
-                            title={t(`nav.${mod.key}`)}
-                            aria-label={isCollapsed ? t(`nav.${mod.key}`) : undefined}
-                            aria-current={active ? "page" : undefined}
-                            className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
-                              isCollapsed ? "justify-center" : ""
-                            } ${
-                              active
-                                ? "erp-nav-active font-semibold"
-                                : isPos
-                                  ? "font-semibold text-[var(--accent-interactive)] hover:bg-[var(--bg-surface-muted)]"
-                                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
-                            }`}
-                          >
-                            <Icon
-                              className={`size-3.5 shrink-0 ${
-                                active || isPos ? "text-[var(--accent-interactive)]" : ""
-                              }`}
-                              aria-hidden="true"
-                            />
-                            <span className={isCollapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>
-                              {t(`nav.${mod.key}`)}
-                            </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : null}
-
-                {sidebarNav.clusters.map((cluster) => (
-                  <div key={cluster.key} className="space-y-0.5">
-                    {!isCollapsed ? (
-                      <p className="erp-type-label px-2 pb-0.5 font-medium text-[var(--text-muted)]">
-                        {t(`shell.clusters.${cluster.key}`)}
-                      </p>
-                    ) : null}
-                    <ul className="space-y-0.5">
-                      {cluster.modules.map((mod) => {
-                        const Icon = mod.icon;
-                        const active = mod.key === currentModule.key;
-                        return (
-                          <li key={mod.key}>
-                            <Link
-                              href={mod.href}
-                              title={t(`nav.${mod.key}`)}
-                              aria-label={isCollapsed ? t(`nav.${mod.key}`) : undefined}
-                              aria-current={active ? "page" : undefined}
-                              className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
-                                isCollapsed ? "justify-center" : ""
-                              } ${
-                                active
-                                  ? "erp-nav-active font-semibold"
-                                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
-                              }`}
-                            >
-                              <Icon
-                                className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
-                                aria-hidden="true"
-                              />
-                              <span className={isCollapsed ? "sr-only" : "truncate"}>
-                                {t(`nav.${mod.key}`)}
-                              </span>
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-
-              {sidebarNav.adminModules.length > 0 ? (
-                <div className="mt-3 border-t border-[var(--border-subtle)] pt-2">
-                  {isCollapsed ? (
-                    <ul className="space-y-0.5">
-                      {sidebarNav.adminModules.map((mod) => {
-                        const Icon = mod.icon;
-                        const active = mod.key === currentModule.key;
-                        return (
-                          <li key={mod.key}>
-                            <Link
-                              href={mod.href}
-                              title={t(`nav.${mod.key}`)}
-                              aria-label={t(`nav.${mod.key}`)}
-                              aria-current={active ? "page" : undefined}
-                              className={`erp-type-navigation-label relative flex items-center justify-center rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
-                                active
-                                  ? "erp-nav-active font-semibold"
-                                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
-                              }`}
-                            >
-                              <Icon
-                                className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
-                                aria-hidden="true"
-                              />
-                              <span className="sr-only">{t(`nav.${mod.key}`)}</span>
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  ) : (
-                    <div className="space-y-0.5">
-                      <button
-                        type="button"
-                        data-testid="sidebar-settings-toggle"
-                        aria-expanded={adminMenuOpen}
-                        onClick={() =>
-                          setAdminMenuOverride({
-                            routeIsAdmin: isAdminRoute,
-                            open: !adminMenuOpen,
-                          })
-                        }
-                        className={`erp-type-navigation-label flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control-web)] px-2 py-1.5 font-medium transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
-                          isAdminRoute && !adminMenuOpen
-                            ? "erp-nav-active font-semibold"
-                            : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
-                        }`}
-                      >
-                        <span className="flex min-w-0 items-center gap-2">
-                          <Settings className="size-3.5 shrink-0" aria-hidden="true" />
-                          <span className="truncate">{t("shell.settingsAndStaff")}</span>
-                        </span>
-                        {adminMenuOpen ? (
-                          <ChevronDown className="size-3.5 shrink-0 opacity-75" aria-hidden="true" />
-                        ) : (
-                          <ChevronRight className="size-3.5 shrink-0 opacity-75" aria-hidden="true" />
-                        )}
-                      </button>
-
-                      {adminMenuOpen ? (
-                        <ul className="space-y-0.5 pt-0.5 pl-1">
-                          {sidebarNav.adminModules.map((mod) => {
-                            const Icon = mod.icon;
-                            const active = mod.key === currentModule.key;
-                            return (
-                              <li key={mod.key}>
-                                <Link
-                                  href={mod.href}
-                                  title={t(`nav.${mod.key}`)}
-                                  aria-current={active ? "page" : undefined}
-                                  className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
-                                    active
-                                      ? "erp-nav-active font-semibold"
-                                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
-                                  }`}
-                                >
-                                  <Icon
-                                    className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
-                                    aria-hidden="true"
-                                  />
-                                  <span className="truncate">{t(`nav.${mod.key}`)}</span>
-                                </Link>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      ) : null}
-                    </div>
-                  )}
-                </div>
-              ) : null}
-            </nav>
-
-            {!isCollapsed && activeMembership && posPinActive ? (
-              <div className="border-t border-[var(--border-subtle)] p-1.5">
-                <div className="rounded-[var(--radius-sm)] px-2 py-1 text-[var(--text-muted)]">
-                  <p className="erp-type-navigation-label truncate font-semibold text-[var(--text-primary)]">
-                    {session.user.fullName}
-                  </p>
-                  <p className="erp-type-caption truncate text-[var(--text-muted)]">
-                    {roleLabel} · {session.user.email}
-                  </p>
-                </div>
-              </div>
-            ) : null}
-          </aside>
-
-          <div className="flex min-w-0 flex-1 flex-col">
-            <AdminUtilityBar
-              activeModuleKey={currentModule.key}
-              onOpenCommandPalette={() => setPaletteOpen(true)}
-              onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
-            />
-            <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-2.5 py-2 sm:px-3.5 lg:px-4">
-              {prefErrorAlert}
-              <RouteTransitionShell>{children}</RouteTransitionShell>
-            </main>
-          </div>
-        </div>
-
-        <MobileNavDrawer
-          open={mobileDrawerOpen}
-          onClose={() => setMobileDrawerOpen(false)}
-          domainGroups={domainGroups}
-          activeModuleKey={currentModule.key}
-          tenantName={tenantName}
-          tenantLogoUrl={shopLogoUrl}
-          roleName={roleLabel}
-          userName={session.user.fullName}
-          userEmail={session.user.email}
-        />
-        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
-      </div>
-    </PageHeaderSlotProvider>
+    </TenantPaymentMethodsProvider>
   );
 }

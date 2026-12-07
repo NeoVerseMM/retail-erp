@@ -699,7 +699,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
               <dd className="erp-type-page-title text-[var(--text-secondary)] tabular-nums">
                 {formatMoneyDisplay(detail.averageCost, currencyScale, currency)}
               </dd>
-              <p className="erp-type-caption font-mono text-[var(--text-muted)] tabular-nums">
+              <p className="erp-type-caption text-[var(--text-muted)] tabular-nums">
                 {formatMoneyDisplay(detail.averageCost, 4, currency)}
               </p>
             </div>
@@ -1440,7 +1440,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
               <dl className="space-y-2.5">
                 <DetailField
                   label={t("detailNav.recordId")}
-                  value={<span className="break-all text-xs">{detail.id}</span>}
+                  value={<span className="erp-type-caption break-all">{detail.id}</span>}
                   mono
                 />
                 <DetailField

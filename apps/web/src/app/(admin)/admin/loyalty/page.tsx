@@ -422,6 +422,7 @@ export default function AdminLoyaltyPage() {
             detail: balanceRedemptionValue
               ? t("loyalty.worthValue", { value: balanceRedemptionValue })
               : t("loyalty.selectMemberHint"),
+            tone: "loyalty",
             icon: <Sparkles className="size-4" />,
           },
           {
@@ -431,6 +432,7 @@ export default function AdminLoyaltyPage() {
               count: rules.filter((r) => r.isActive).length,
             }),
             detail: t("loyalty.totalRulesCount", { count: rules.length }),
+            tone: "loyalty",
             icon: <Gift className="size-4" />,
           },
         ]}

@@ -231,6 +231,13 @@ class AppL10n {
     required this.shopAddressLabel,
     required this.walletInfoTitle,
     required this.creditUtilizationLabel,
+    required this.searchInvoicesLabel,
+    required this.searchInvoicesHint,
+    required this.searchReceiptsLabel,
+    required this.searchReceiptsHint,
+    required this.clearFiltersAction,
+    required this.signOutLabel,
+    required this.accountSectionLabel,
   });
 
   final AppLocaleCode localeCode;
@@ -437,6 +444,13 @@ class AppL10n {
   final String shopAddressLabel;
   final String walletInfoTitle;
   final String creditUtilizationLabel;
+  final String searchInvoicesLabel;
+  final String searchInvoicesHint;
+  final String searchReceiptsLabel;
+  final String searchReceiptsHint;
+  final String clearFiltersAction;
+  final String signOutLabel;
+  final String accountSectionLabel;
 
   static const LocalizationsDelegate<AppL10n> delegate = _AppL10nDelegate();
 
@@ -733,6 +747,13 @@ class AppL10n {
     shopAddressLabel: 'Shop Address',
     walletInfoTitle: 'Accepted E-Wallets',
     creditUtilizationLabel: 'Credit Used',
+    searchInvoicesLabel: 'Search invoices',
+    searchInvoicesHint: 'Search by invoice # or type...',
+    searchReceiptsLabel: 'Search receipts',
+    searchReceiptsHint: 'Search by receipt #, ref, or method...',
+    clearFiltersAction: 'Clear Search',
+    signOutLabel: 'Sign Out',
+    accountSectionLabel: 'Signed-In Account',
   );
 
   static const AppL10n my = AppL10n._(
@@ -941,5 +962,12 @@ class AppL10n {
     shopAddressLabel: 'ဆိုင်လိပ်စာ',
     walletInfoTitle: 'လက်ခံသော အီးပိုက်ဆံအိတ်များ',
     creditUtilizationLabel: 'အကြွေးသုံးစွဲမှု',
+    searchInvoicesLabel: 'ဘောင်ချာ ရှာရန်',
+    searchInvoicesHint: 'ဘောင်ချာနံပါတ် သို့မဟုတ် အမျိုးအစားဖြင့် ရှာပါ...',
+    searchReceiptsLabel: 'ဖြတ်ပိုင်း ရှာရန်',
+    searchReceiptsHint: 'ဖြတ်ပိုင်းနံပါတ် သို့မဟုတ် နည်းလမ်းဖြင့် ရှာပါ...',
+    clearFiltersAction: 'ရှာဖွေမှု ရှင်းမည်',
+    signOutLabel: 'အကောင့်မှ ထွက်မည်',
+    accountSectionLabel: 'ဝင်ရောက်ထားသော အကောင့်',
   );
 }

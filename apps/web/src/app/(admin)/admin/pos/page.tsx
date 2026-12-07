@@ -61,6 +61,7 @@ import {
 import type { ProductLookupItem } from "@/features/pos/pos-barcode-picker-modal";
 import { PosCatalogGrid } from "@/features/pos/pos-catalog-grid";
 import { PosChangePad } from "@/features/pos/pos-change-pad";
+import { myanmarScriptClassName } from "@/i18n/helpers";
 import { PosCustomerPicker, type PosCustomerItem } from "@/features/pos/pos-customer-picker";
 import {
   computeNegotiatedDiscountPercent,
@@ -81,6 +82,12 @@ import {
   extractCreditLimitExceededDetails,
   type CreditLimitExceededDetails,
 } from "@/features/purchases/credit-helpers";
+import {
+  filterEnabledPaymentMethods,
+  isTenantPaymentMethodEnabled,
+  normalizePaymentMethodsList,
+  resolveTenantPaymentMethodLabel,
+} from "@/features/settings/payment-methods-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import {
   apiClient,
@@ -906,6 +913,10 @@ export default function PosPage() {
         }
       }
 
+      const livePaymentMethods =
+        shopProfileQuery.data && shopProfileQuery.data.tenantId === session?.tenant?.id
+          ? normalizePaymentMethodsList(shopProfileQuery.data.paymentMethods)
+          : normalizePaymentMethodsList(null);
       const activeTenders = tenders
         .filter((item) => {
           const trimmed = item.amount.trim();
@@ -919,7 +930,9 @@ export default function PosPage() {
           }
         })
         .map((item) => ({
-          paymentMethod: item.paymentMethod,
+          paymentMethod: isTenantPaymentMethodEnabled(livePaymentMethods, item.paymentMethod)
+            ? item.paymentMethod
+            : ("CASH" as PayMethod),
           amount: item.amount.trim(),
           referenceNo: item.referenceNo.trim() || null,
         }));
@@ -1057,6 +1070,15 @@ export default function PosPage() {
   }
 
   const shopProfile = shopProfileQuery.data;
+  const configuredPaymentMethods = useMemo(
+    () =>
+      shopProfile && shopProfile.tenantId === session?.tenant?.id
+        ? normalizePaymentMethodsList(shopProfile.paymentMethods)
+        : normalizePaymentMethodsList(null),
+    [session?.tenant?.id, shopProfile],
+  );
+  const resolveEffectiveTenderMethod = (method: PayMethod): PayMethod =>
+    isTenantPaymentMethodEnabled(configuredPaymentMethods, method) ? method : "CASH";
   const quantityScale =
     shopProfile &&
     shopProfile.tenantId === session?.tenant?.id &&
@@ -1561,18 +1583,17 @@ export default function PosPage() {
   if (!canCreateSale) {
     return <PermissionDeniedAlert permission="sales.create" />;
   }
-  const hasWalletTender = tenders.some(
-    (row) =>
-      row.paymentMethod === "BANK_TRANSFER" ||
-      row.paymentMethod === "MMQR" ||
-      row.paymentMethod === "KPAY",
-  );
+  const hasWalletTender = tenders.some((row) => {
+    const effMethod = resolveEffectiveTenderMethod(row.paymentMethod);
+    return effMethod === "BANK_TRANSFER" || effMethod === "MMQR" || effMethod === "KPAY";
+  });
   const activeTargetTenderKey =
     tenders.find((row) => row.key === activeTenderKey)?.key ??
     tenders[tenders.length - 1]?.key ??
     "";
-  const activeTargetMethod =
-    tenders.find((row) => row.key === activeTargetTenderKey)?.paymentMethod ?? "CASH";
+  const activeTargetMethod = resolveEffectiveTenderMethod(
+    tenders.find((row) => row.key === activeTargetTenderKey)?.paymentMethod ?? "CASH",
+  );
   const effectivePreview = normalizedLines.length > 0 ? preview : null;
   const isTotalsFresh =
     normalizedLines.length > 0 &&
@@ -1656,7 +1677,7 @@ export default function PosPage() {
   const renderGrandTotalAmount = (withStatus: boolean) =>
     totalsState === "calculated" && effectivePreview ? (
       <span className="inline-flex items-baseline font-sans whitespace-nowrap tabular-nums">
-        <span className="erp-type-financial-amount leading-none text-[var(--text-primary)]">
+        <span className="erp-type-financial-amount leading-tight text-[var(--text-primary)]">
           {formatMoneyDisplay(effectivePreview.grandTotal, currencyScale, "")}
         </span>{" "}
         <span className="erp-type-caption ml-1 font-medium text-[var(--text-muted)]">
@@ -1665,7 +1686,7 @@ export default function PosPage() {
       </span>
     ) : totalsState === "empty" ? (
       <span className="inline-flex items-baseline font-sans whitespace-nowrap tabular-nums">
-        <span className="erp-type-financial-amount leading-none text-[var(--text-muted)]">
+        <span className="erp-type-financial-amount leading-tight text-[var(--text-muted)]">
           {formatMoneyDisplay("0", currencyScale, "")}
         </span>{" "}
         <span className="erp-type-caption ml-1 font-medium text-[var(--text-muted)]">
@@ -1674,16 +1695,16 @@ export default function PosPage() {
       </span>
     ) : (
       <span className="flex items-center gap-1.5">
-        <span className="inline-flex items-baseline font-sans whitespace-nowrap text-[var(--text-muted)] tabular-nums opacity-70">
+        <span className="inline-flex items-baseline font-sans whitespace-nowrap text-[var(--text-muted)] tabular-nums">
           {effectivePreview ? (
             <>
-              <span className="erp-type-financial-amount leading-none text-inherit">
+              <span className="erp-type-financial-amount leading-tight text-inherit">
                 {formatMoneyDisplay(effectivePreview.grandTotal, currencyScale, "")}
               </span>{" "}
               <span className="erp-type-caption ml-1 font-medium text-inherit">{currency}</span>
             </>
           ) : (
-            <span className="erp-type-financial-amount leading-none text-inherit">—</span>
+            <span className="erp-type-financial-amount leading-tight text-inherit">—</span>
           )}
         </span>
         {withStatus ? (
@@ -1753,7 +1774,10 @@ export default function PosPage() {
                     setFeedbackSuccess(null);
                   }}
                 >
-                  <Trash2 className="size-3.5 shrink-0" aria-hidden="true" />
+                  <Trash2
+                    className="size-3.5 shrink-0 text-[var(--icon-signal-danger)]"
+                    aria-hidden="true"
+                  />
                   <span
                     className={
                       isTwoPane
@@ -2286,23 +2310,31 @@ export default function PosPage() {
                 data-testid="pos-payment-method-chips"
                 className="flex flex-wrap gap-1.5"
               >
-                {(posLoyaltyQuery.data?.programActive
-                  ? ([
-                      "CASH",
-                      "MMQR",
-                      "KPAY",
-                      "BANK_TRANSFER",
-                      "CARD",
-                      "CREDIT_NOTE",
-                      "LOYALTY",
-                    ] as const)
-                  : (["CASH", "MMQR", "KPAY", "BANK_TRANSFER", "CARD", "CREDIT_NOTE"] as const)
+                {filterEnabledPaymentMethods(
+                  posLoyaltyQuery.data?.programActive
+                    ? ([
+                        "CASH",
+                        "MMQR",
+                        "KPAY",
+                        "BANK_TRANSFER",
+                        "CARD",
+                        "CREDIT_NOTE",
+                        "LOYALTY",
+                      ] as const)
+                    : (["CASH", "MMQR", "KPAY", "BANK_TRANSFER", "CARD", "CREDIT_NOTE"] as const),
+                  configuredPaymentMethods,
                 ).map((method) => {
                   const active = activeTargetMethod === method;
-                  const chipLabel =
+                  const defaultChipLabel =
                     method === "LOYALTY"
                       ? localizeStatus("LOYALTY")
                       : t(QUICK_PAY_CHIP_KEYS[method]);
+                  const chipLabel = resolveTenantPaymentMethodLabel(
+                    configuredPaymentMethods,
+                    method,
+                    defaultChipLabel,
+                  );
+                  const myanmarClass = myanmarScriptClassName(chipLabel);
                   return (
                     <button
                       key={method}
@@ -2311,7 +2343,7 @@ export default function PosPage() {
                       aria-pressed={active}
                       title={chipLabel}
                       onClick={() => handleSelectQuickPayChip(method)}
-                      className="erp-chip justify-center px-2 py-0.5 whitespace-nowrap sm:px-2.5"
+                      className={`erp-chip justify-center px-2 py-0.5 whitespace-nowrap sm:px-2.5 ${myanmarClass ?? ""}`}
                     >
                       {chipLabel}
                     </button>
@@ -2349,8 +2381,9 @@ export default function PosPage() {
             {/* 2. Unified Capsule Soft-Pill Payment Tender Line(s) */}
             <div className="space-y-1.5">
               {tenders.map((tender, idx) => {
+                const effectiveTenderMethod = resolveEffectiveTenderMethod(tender.paymentMethod);
                 const showTenderRef =
-                  tender.paymentMethod !== "CASH" ||
+                  effectiveTenderMethod !== "CASH" ||
                   Boolean(tender.referenceNo.trim()) ||
                   Boolean(expandedTenderRefs[tender.key]);
                 const isSplitMode = tenders.length > 1;
@@ -2387,7 +2420,7 @@ export default function PosPage() {
                             <select
                               id={`tender-method-${tender.key}`}
                               aria-label={`${t("table.method")} #${idx + 1}`}
-                              value={tender.paymentMethod}
+                              value={effectiveTenderMethod}
                               onChange={(event) => {
                                 setActiveTenderKey(tender.key);
                                 setTenders((prev) =>
@@ -2400,16 +2433,37 @@ export default function PosPage() {
                               }}
                               className="erp-type-label h-7 min-h-[var(--target-size)] w-full cursor-pointer appearance-none truncate rounded-[var(--radius-pill)] border-0 bg-transparent py-0 pr-5 pl-1.5 font-medium text-[var(--text-secondary)] focus:text-[var(--text-primary)] focus:outline-none @[376px]/cart:w-[6.25rem] @[376px]/cart:pl-2"
                             >
-                              <option value="CASH">{localizeStatus("CASH")}</option>
-                              <option value="MMQR">{localizeStatus("MMQR")}</option>
-                              <option value="KPAY">{localizeStatus("KPAY")}</option>
-                              <option value="BANK_TRANSFER">
-                                {localizeStatus("BANK_TRANSFER")}
-                              </option>
-                              <option value="CARD">{localizeStatus("CARD")}</option>
-                              <option value="CREDIT_NOTE">{localizeStatus("CREDIT_NOTE")}</option>
-                              <option value="LOYALTY">{localizeStatus("LOYALTY")}</option>
-                              <option value="OTHER">{localizeStatus("OTHER")}</option>
+                              {filterEnabledPaymentMethods(
+                                posLoyaltyQuery.data?.programActive
+                                  ? ([
+                                      "CASH",
+                                      "MMQR",
+                                      "KPAY",
+                                      "BANK_TRANSFER",
+                                      "CARD",
+                                      "CREDIT_NOTE",
+                                      "LOYALTY",
+                                      "OTHER",
+                                    ] as const)
+                                  : ([
+                                      "CASH",
+                                      "MMQR",
+                                      "KPAY",
+                                      "BANK_TRANSFER",
+                                      "CARD",
+                                      "CREDIT_NOTE",
+                                      "OTHER",
+                                    ] as const),
+                                configuredPaymentMethods,
+                              ).map((method) => (
+                                <option key={method} value={method}>
+                                  {resolveTenantPaymentMethodLabel(
+                                    configuredPaymentMethods,
+                                    method,
+                                    localizeStatus(method),
+                                  )}
+                                </option>
+                              ))}
                             </select>
                             <ChevronDown
                               className="pointer-events-none absolute top-1/2 right-1.5 size-3 -translate-y-1/2 text-[var(--text-muted)]"
@@ -2773,15 +2827,17 @@ export default function PosPage() {
                           )}
                     </span>
                     {normalizedDiscount.reason ? (
-                      <span className="opacity-80">{normalizedDiscount.reason}</span>
+                      <span className="text-[var(--text-secondary)]">
+                        {normalizedDiscount.reason}
+                      </span>
                     ) : null}
                   </div>
                 ) : null}
 
                 {effectivePreview ? (
                   <div
-                    className={`erp-type-helper-text space-y-1 border-t border-[var(--border-subtle)] pt-1.5 text-[var(--text-secondary)] ${
-                      isTotalsFresh ? "" : "opacity-70"
+                    className={`erp-type-helper-text space-y-1 border-t border-[var(--border-subtle)] pt-1.5 ${
+                      isTotalsFresh ? "text-[var(--text-secondary)]" : "text-[var(--text-muted)]"
                     }`}
                   >
                     <p className="font-medium">
@@ -3261,7 +3317,7 @@ export default function PosPage() {
                   </span>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="floating"
                     size="sm"
                     aria-label={t("pos.scanBarcodeButton")}
                     title={t("pos.scanBarcodeButton")}
@@ -3269,10 +3325,13 @@ export default function PosPage() {
                       setScannerTargetCartKey(null);
                       setBarcodeScannerOpen(true);
                     }}
-                    className="h-8 min-h-[max(2rem,var(--target-size))] shrink-0 gap-1 px-2.5"
+                    className="h-8 min-h-[max(2rem,var(--target-size))] shrink-0 gap-1.5 px-3"
                     data-testid="pos-scan-barcode-btn"
                   >
-                    <ScanBarcode className="size-3.5" aria-hidden="true" />
+                    <ScanBarcode
+                      className="size-3.5 text-[var(--icon-signal-success)]"
+                      aria-hidden="true"
+                    />
                     <span>{t("actions.scan")}</span>
                   </Button>
                 </search>
@@ -3297,7 +3356,9 @@ export default function PosPage() {
                         type="button"
                         aria-pressed={selectedCategoryId === cat.id}
                         onClick={() => setSelectedCategoryId(cat.id)}
-                        className="erp-chip shrink-0 px-2.5 py-0.5 whitespace-nowrap"
+                        className={`erp-chip shrink-0 px-2.5 py-0.5 whitespace-nowrap ${
+                          myanmarScriptClassName(cat.name) ?? ""
+                        }`.trim()}
                       >
                         {cat.name}
                       </button>

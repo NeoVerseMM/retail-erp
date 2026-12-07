@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { toDecimal } from "@retail-erp/shared-utils";
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { myanmarScriptClassName } from "@/i18n/helpers";
 import { formatMoneyDisplay, formatQuantityDisplay } from "@/lib/money";
 import {
   sortTopProducts,
@@ -145,14 +146,30 @@ export function DashboardTopProductsChart({
                 quantityScale,
                 prod.baseUnitName,
               );
+              const primaryMetricDisplay = metric === "revenue" ? revenueDisplay : qtyDisplay;
+              const secondaryMetricDisplay = metric === "revenue" ? qtyDisplay : revenueDisplay;
 
               return (
                 <tr key={prod.productId}>
                   <td data-label={productLabel} className="min-w-[160px]">
-                    <div className="font-medium text-[var(--text-primary)]">{label.primary}</div>
+                    <div
+                      className={`font-medium text-[var(--text-primary)] ${
+                        myanmarScriptClassName(label.primary) ?? ""
+                      }`.trim()}
+                    >
+                      {label.primary}
+                    </div>
                     <div className="erp-type-caption mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[var(--text-muted)]">
                       <span className="font-mono">{prod.sku}</span>
-                      {label.secondary ? <span className="truncate">{label.secondary}</span> : null}
+                      {label.secondary ? (
+                        <span
+                          className={`truncate ${
+                            myanmarScriptClassName(label.secondary) ?? ""
+                          }`.trim()}
+                        >
+                          {label.secondary}
+                        </span>
+                      ) : null}
                     </div>
                   </td>
 
@@ -176,11 +193,19 @@ export function DashboardTopProductsChart({
                     data-label={metricColumnLabel}
                     className="text-right font-sans whitespace-nowrap tabular-nums"
                   >
-                    <div className="erp-type-body-strong text-[var(--text-primary)]">
-                      {metric === "revenue" ? revenueDisplay : qtyDisplay}
+                    <div
+                      className={`erp-type-body-strong text-[var(--text-primary)] ${
+                        myanmarScriptClassName(primaryMetricDisplay) ?? ""
+                      }`.trim()}
+                    >
+                      {primaryMetricDisplay}
                     </div>
-                    <div className="erp-type-caption text-[var(--text-muted)] tabular-nums">
-                      {metric === "revenue" ? qtyDisplay : revenueDisplay}
+                    <div
+                      className={`erp-type-caption text-[var(--text-muted)] tabular-nums ${
+                        myanmarScriptClassName(secondaryMetricDisplay) ?? ""
+                      }`.trim()}
+                    >
+                      {secondaryMetricDisplay}
                     </div>
                   </td>
                 </tr>

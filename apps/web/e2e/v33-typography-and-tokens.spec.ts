@@ -93,6 +93,14 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Typography, Dual-Script Fonts & 
 
     for (const route of ["/admin", "/admin/pos", "/admin/invoices", "/admin/inventory"] as const) {
       await navigateAdminRoute(page, route);
+      await expect(
+        page
+          .locator(
+            ".tabular-nums, .erp-metric-value, [data-testid^='kpi-card-'] .font-mono, [data-testid='pos-grand-total-display']",
+          )
+          .first(),
+        `Expected >= 1 visible tabular-nums candidate on ${route} so check is non-vacuous`,
+      ).toBeVisible({ timeout: 15_000 });
 
       const tabularAudit = await page.evaluate(() => {
         const candidates = document.querySelectorAll(
@@ -291,11 +299,28 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Typography, Dual-Script Fonts & 
       probe.textContent = "ဘဏ္ဍာရေးအစီရင်ခံစာ";
       document.body.appendChild(probe);
       const cs = getComputedStyle(probe);
+
+      const roleProbe = document.createElement("span");
+      roleProbe.className = "erp-type-label";
+      roleProbe.textContent = "ငွေပေးချေနည်း";
+      document.body.appendChild(roleProbe);
+      const roleTracking = getComputedStyle(roleProbe).letterSpacing;
+
+      const rootEl = document.documentElement;
+      const baseRoleSize = Number.parseFloat(getComputedStyle(roleProbe).fontSize);
+      rootEl.style.fontSize = "32px";
+      const scaledRoleSize = Number.parseFloat(getComputedStyle(roleProbe).fontSize);
+      rootEl.style.fontSize = "";
+
       const result = {
         textTransform: cs.textTransform,
         letterSpacing: cs.letterSpacing,
+        roleTracking,
+        baseRoleSize,
+        scaledRoleSize,
       };
       probe.remove();
+      roleProbe.remove();
 
       const liveUppercaseViolations: string[] = [];
       for (const el of document.querySelectorAll(".uppercase")) {
@@ -312,6 +337,9 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Typography, Dual-Script Fonts & 
 
     expect(uppercaseAudit.textTransform).toBe("none");
     expect(uppercaseAudit.letterSpacing).toBe("normal");
+    expect(uppercaseAudit.roleTracking).toBe("normal");
+    expect(uppercaseAudit.baseRoleSize).toBe(12);
+    expect(uppercaseAudit.scaledRoleSize).toBe(24);
     expect(uppercaseAudit.liveUppercaseViolations).toEqual([]);
   });
 

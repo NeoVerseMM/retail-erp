@@ -8,7 +8,6 @@ import '../../../core/money/money_formatter.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_widgets.dart';
-import '../../auth/presentation/auth_controller.dart';
 import '../domain/portal_models.dart';
 import 'portal_providers.dart';
 
@@ -52,41 +51,28 @@ class PortalLoyaltyScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final loyaltyAsync = ref.watch(portalLoyaltyProvider);
-    final tenant = ref.watch(authControllerProvider).asData?.value?.tenant;
     final colors = context.appColors;
     final l10n = context.l10n;
+    final mediaPadding = MediaQuery.paddingOf(context);
     final isMyanmar = context.isMyanmarLocale;
     final horizontalPadding = AppBreakpoints.isTabletOrWider(MediaQuery.sizeOf(context).width)
         ? AppSpacing.lg
         : AppSpacing.md;
 
-    final hasBilingualShop =
-        tenant != null &&
-        tenant.nameSecondary != null &&
-        tenant.nameSecondary!.trim().isNotEmpty &&
-        tenant.nameSecondary!.trim() != tenant.name.trim();
-
     final summary = loyaltyAsync.asData?.value;
     if (summary == null) {
       return RefreshIndicator(
+        edgeOffset: mediaPadding.top,
         onRefresh: () => _handleRefresh(context, ref, l10n),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
             horizontalPadding,
-            AppSpacing.sm,
+            mediaPadding.top + AppSpacing.sm,
             horizontalPadding,
-            AppSpacing.md,
+            mediaPadding.bottom + AppSpacing.lg,
           ),
           children: <Widget>[
-            if (hasBilingualShop) ...<Widget>[
-              AppBilingualName(
-                primary: tenant.name,
-                secondary: tenant.nameSecondary,
-                primaryStyle: AppTypography.subsectionTitle(colors.textPrimary, myanmar: true),
-              ),
-              const SizedBox(height: 6),
-            ],
             if (loyaltyAsync.isLoading)
               AppLoadingState(message: l10n.loadingLoyaltyLedger)
             else if (loyaltyAsync.hasError)
@@ -105,14 +91,15 @@ class PortalLoyaltyScreen extends ConsumerWidget {
     final itemCount = 1 + txs.length + (showLoadMore ? 1 : 0);
 
     return RefreshIndicator(
+      edgeOffset: mediaPadding.top,
       onRefresh: () => _handleRefresh(context, ref, l10n),
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(
           horizontalPadding,
-          AppSpacing.sm,
+          mediaPadding.top + AppSpacing.sm,
           horizontalPadding,
-          AppSpacing.md,
+          mediaPadding.bottom + AppSpacing.lg,
         ),
         itemCount: itemCount,
         itemBuilder: (context, index) {
@@ -120,23 +107,25 @@ class PortalLoyaltyScreen extends ConsumerWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                if (hasBilingualShop) ...<Widget>[
-                  AppBilingualName(
-                    primary: tenant.name,
-                    secondary: tenant.nameSecondary,
-                    primaryStyle: AppTypography.subsectionTitle(colors.textPrimary, myanmar: true),
-                  ),
-                  const SizedBox(height: 6),
-                ],
                 AppCard(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(AppSpacing.lg),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Row(
                         children: <Widget>[
-                          Icon(Icons.stars_outlined, color: colors.textSecondary, size: 18),
-                          const SizedBox(width: 6),
+                          ExcludeSemantics(
+                            child: Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: colors.iconPurple.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(AppRadius.metricIcon),
+                              ),
+                              child: Icon(Icons.stars_outlined, color: colors.iconPurple, size: 18),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
                           Expanded(
                             child: Text(
                               l10n.availableLoyaltyBalanceLabel,
@@ -145,7 +134,7 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: AppSpacing.sm),
                       Text(
                         MoneyFormatter.formatPoints(
                           summary.currentBalance,
@@ -156,7 +145,7 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final textScale = MediaQuery.textScalerOf(context).scale(1);
@@ -179,20 +168,24 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                     );
                     if (stack) {
                       return Column(
-                        children: <Widget>[earned, const SizedBox(height: 8), redeemed],
+                        children: <Widget>[
+                          earned,
+                          const SizedBox(height: AppSpacing.sm),
+                          redeemed,
+                        ],
                       );
                     }
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Expanded(child: earned),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.sm),
                         Expanded(child: redeemed),
                       ],
                     );
                   },
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpacing.md),
                 AppSectionHeader(title: l10n.pointsLedgerTitle),
                 const SizedBox(height: 6),
                 if (txs.isEmpty)
@@ -247,7 +240,7 @@ class _LoyaltyTransactionCard extends StatelessWidget {
 
     final detailsColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+      children: <Widget>[
         AppResponsiveHeader(
           rowCrossAxisAlignment: CrossAxisAlignment.center,
           leading: Text(
@@ -263,7 +256,7 @@ class _LoyaltyTransactionCard extends StatelessWidget {
             style: AppTypography.bodyStrong(
               isNeg ? colors.danger : colors.success,
               myanmar: isMyanmar,
-            ),
+            ).copyWith(fontFeatures: AppTypography.tabularFeatures),
           ),
         ),
         const SizedBox(height: 3),
@@ -278,7 +271,7 @@ class _LoyaltyTransactionCard extends StatelessWidget {
             style: AppTypography.caption(colors.textMuted, myanmar: isMyanmar),
           ),
         ),
-        if (tx.notes != null && tx.notes!.trim().isNotEmpty) ...[
+        if (tx.notes != null && tx.notes!.trim().isNotEmpty) ...<Widget>[
           const SizedBox(height: 2),
           Text(
             tx.notes!,
@@ -290,33 +283,34 @@ class _LoyaltyTransactionCard extends StatelessWidget {
       ],
     );
 
-    return AppCard(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      accentStripeColor: isNeg ? colors.danger : colors.success,
-      child: isLargeText
-          ? detailsColumn
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: <Widget>[
-                ExcludeSemantics(
-                  child: Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: isNeg ? colors.dangerSoft : colors.successSoft,
-                      borderRadius: BorderRadius.circular(AppRadius.metricIcon),
-                    ),
-                    child: Icon(
-                      isNeg ? Icons.north_east_rounded : Icons.south_west_rounded,
-                      size: 18,
-                      color: isNeg ? colors.danger : colors.success,
+    return MergeSemantics(
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: isLargeText
+            ? detailsColumn
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: <Widget>[
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: colors.surfaceSubtle,
+                        borderRadius: BorderRadius.circular(AppRadius.metricIcon),
+                      ),
+                      child: Icon(
+                        isNeg ? Icons.north_east_rounded : Icons.south_west_rounded,
+                        size: 18,
+                        color: colors.textSecondary,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(child: detailsColumn),
-              ],
-            ),
+                  const SizedBox(width: 10),
+                  Expanded(child: detailsColumn),
+                ],
+              ),
+      ),
     );
   }
 }

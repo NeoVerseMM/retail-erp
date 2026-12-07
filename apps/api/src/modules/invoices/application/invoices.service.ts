@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import {
   addMoney,
   compareDecimal,
@@ -48,6 +48,7 @@ import type {
   InvoiceDiscountInput,
   DiscountTypeValue,
 } from "../../sales/domain/sales-calculator.js";
+import { SettingsFacade } from "../../settings/application/settings.facade.js";
 import {
   INVOICE_REPOSITORY_PORT,
   type InvoiceDetailRecord,
@@ -220,6 +221,7 @@ export class InvoicesService {
     private readonly auditLogsFacade: AuditLogsFacade,
     private readonly cashFacade: CashManagementFacade,
     private readonly approvalsFacade: ApprovalsFacade,
+    @Optional() private readonly settingsFacade?: SettingsFacade,
   ) {}
 
   async listInvoices(
@@ -1083,6 +1085,9 @@ export class InvoicesService {
     const itemsHash = computeSalesReturnItemsHash(input.items);
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      if (effectiveRefundMethod !== null) {
+        await this.settingsFacade?.assertPaymentMethodEnabledInCurrentTx(effectiveRefundMethod);
+      }
       const targetBranchId = await this.invoiceRepo.findBranchIdById(input.invoiceId);
       if (!targetBranchId) {
         throw new NotFoundDomainError(

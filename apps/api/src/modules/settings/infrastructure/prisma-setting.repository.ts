@@ -4,6 +4,11 @@ import { TenantCalendarService } from "../../../common/infrastructure/database/t
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import type { Prisma } from "../../../generated/prisma-business/client.js";
 import {
+  PAYMENT_METHODS_SETTING_KEY,
+  parsePaymentMethodsConfig,
+  type PaymentMethodConfigItem,
+} from "../domain/payment-methods-config.js";
+import {
   DEFAULT_QUANTITY_DISPLAY_SCALE,
   type NumberSequenceRecord,
   type SettingRecord,
@@ -354,13 +359,23 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
         },
       }),
       tx.setting.findMany({
-        where: { key: { in: ["shop.profile", "receipt.footer_note", "inventory.quantity_scale"] } },
+        where: {
+          key: {
+            in: [
+              "shop.profile",
+              "receipt.footer_note",
+              "inventory.quantity_scale",
+              PAYMENT_METHODS_SETTING_KEY,
+            ],
+          },
+        },
         select: { key: true, value: true },
       }),
     ]);
 
     const profileSetting = settings.find((s) => s.key === "shop.profile");
     const footerSetting = settings.find((s) => s.key === "receipt.footer_note");
+    const paymentMethodsSetting = settings.find((s) => s.key === PAYMENT_METHODS_SETTING_KEY);
     const profileFields = parseShopProfileRecord(profileSetting?.value ?? null);
     const footerRecord = footerSetting ? toRecordValue(footerSetting.value) : {};
     const receiptFooterNote =
@@ -378,6 +393,7 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
       timezone: tenant.timezone,
       ...profileFields,
       receiptFooterNote,
+      paymentMethods: parsePaymentMethodsConfig(paymentMethodsSetting?.value ?? null),
     };
   }
 
@@ -391,6 +407,7 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
     };
     readonly shopProfileValue?: ShopProfileFields;
     readonly receiptFooterNote?: string;
+    readonly paymentMethods?: readonly PaymentMethodConfigItem[];
   }): Promise<ShopProfileRecord> {
     const tx = this.unitOfWork.getActiveTransaction();
     const tenantPatch = input.tenantPatch;
@@ -474,6 +491,31 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
             tenantId: input.tenantId,
             key: "receipt.footer_note",
             value: footerVal,
+            updatedById: input.updatedById,
+          },
+        });
+      }
+
+      if (input.paymentMethods !== undefined) {
+        const methodsVal = {
+          methods: input.paymentMethods,
+        } as unknown as Prisma.InputJsonValue;
+        await tx.setting.upsert({
+          where: {
+            tenantId_key: {
+              tenantId: input.tenantId,
+              key: PAYMENT_METHODS_SETTING_KEY,
+            },
+          },
+          update: {
+            value: methodsVal,
+            updatedById: input.updatedById,
+          },
+          create: {
+            id: uuidv7(),
+            tenantId: input.tenantId,
+            key: PAYMENT_METHODS_SETTING_KEY,
+            value: methodsVal,
             updatedById: input.updatedById,
           },
         });

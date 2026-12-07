@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { addMoney, compareDecimal, subtractMoney, sumMoney } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
@@ -29,6 +29,7 @@ import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.
 import { ApprovalsFacade } from "../../cash-management/application/approvals.facade.js";
 import { CashManagementFacade } from "../../cash-management/application/cash-management.facade.js";
 import { LoyaltyFacade } from "../../loyalty/application/loyalty.facade.js";
+import { SettingsFacade } from "../../settings/application/settings.facade.js";
 import {
   type CustomerPaymentMethodValue,
   type PaymentStatusValue,
@@ -129,6 +130,7 @@ export class PaymentsService {
     private readonly loyaltyFacade: LoyaltyFacade,
     private readonly cashFacade: CashManagementFacade,
     private readonly approvalsFacade: ApprovalsFacade,
+    @Optional() private readonly settingsFacade?: SettingsFacade,
   ) {}
 
   async listPayments(
@@ -240,6 +242,7 @@ export class PaymentsService {
       readonly cashierSessionId?: string | null;
     },
   ): Promise<SerializedPaymentRecord> {
+    await this.settingsFacade?.assertPaymentMethodEnabledInCurrentTx(input.paymentMethod);
     const source: PaymentSourceValue = input.source ?? "COLLECTION";
     const paidAt = input.paidAt ? new Date(input.paidAt) : new Date();
     if (source !== "CHECKOUT") {

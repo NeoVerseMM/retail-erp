@@ -44,6 +44,9 @@ test.describe("Liquid Mist v3.3 — Neutral-First, Indigo-Led Color Usage Optimi
     await expect(page.locator("html")).toHaveAttribute("data-theme", "DARK");
 
     // 1. Selected category chip in True Dark uses restrained dark-indigo (#161d31) + Periwinkle (#8ab4ff), NOT bright white
+    await expect(page.locator('.erp-chip[aria-pressed="true"]').first()).toBeVisible({
+      timeout: 15_000,
+    });
     const activeCatChipColors = await page.evaluate(() => {
       const chip = document.querySelector<HTMLElement>('.erp-chip[aria-pressed="true"]');
       if (!chip) return null;
@@ -136,7 +139,7 @@ test.describe("Liquid Mist v3.3 — Neutral-First, Indigo-Led Color Usage Optimi
       expect(inventoryCheck.iconColor).toBe("rgb(154, 154, 164)");
     }
     if (inventoryCheck.lowGlyphColor) {
-      expect(inventoryCheck.lowGlyphColor).toBe("rgb(251, 191, 36)");
+      expect(inventoryCheck.lowGlyphColor).toBe("rgb(255, 159, 10)");
       expect(inventoryCheck.lowBadgeTextColor).toBe("rgb(250, 250, 250)");
     }
 
@@ -203,6 +206,7 @@ test.describe("Liquid Mist v3.3 — Neutral-First, Indigo-Led Color Usage Optimi
     await expect(page.getByTestId("ds-color-usage-chart-rules")).toBeVisible();
     await expect(page.getByTestId("ds-color-usage-preview-light")).toBeVisible();
     await expect(page.getByTestId("ds-color-usage-preview-dark")).toBeVisible();
+    await expect(page.getByTestId("ds-apple-signal-floating-controls")).toBeVisible();
 
     // Verify dual Light & True Dark previews preserve their exact selected-chip styling simultaneously
     const dualChips = await page.evaluate(() => {
@@ -232,8 +236,17 @@ test.describe("Liquid Mist v3.3 — Neutral-First, Indigo-Led Color Usage Optimi
     await page.waitForTimeout(150);
     expect((await measureHorizontalOverflow(page)).overflowPx).toBeLessThanOrEqual(1);
 
-    // Restore clean Light/EN state
+    // Verify Live Components Destructive button renders crisp white ink in Dark Mode alongside Floating Pill hierarchy
     await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByTestId("ds-tab-components").click();
+    await expect(page.getByTestId("ds-floating-pill-hierarchy")).toBeVisible();
+    const darkDestructiveTextColor = await page
+      .locator(".erp-btn-destructive")
+      .first()
+      .evaluate((el) => getComputedStyle(el).color);
+    expect(darkDestructiveTextColor).toBe("rgb(255, 255, 255)");
+
+    // Restore clean Light/EN state
     await switchAdminPreferencesUi(page, { themeMode: "LIGHT", locale: "EN" });
   });
 });

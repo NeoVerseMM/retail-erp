@@ -130,15 +130,15 @@ class AppErrorBanner extends StatelessWidget {
     final hasRequestId = trimmedRequestId != null && trimmedRequestId.isNotEmpty;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bannerBg = Color.alphaBlend(
-      colors.danger.withValues(alpha: isDark ? 0.07 : 0.045),
+      colors.iconDanger.withValues(alpha: isDark ? 0.08 : 0.045),
       colors.surface,
     );
     final bannerBorder = Color.alphaBlend(
-      colors.danger.withValues(alpha: isDark ? 0.24 : 0.20),
+      colors.iconDanger.withValues(alpha: isDark ? 0.28 : 0.22),
       colors.border,
     );
-    final iconWellBg = colors.danger.withValues(alpha: isDark ? 0.15 : 0.11);
-    final iconWellBorder = colors.danger.withValues(alpha: isDark ? 0.24 : 0.18);
+    final iconWellBg = colors.iconDanger.withValues(alpha: isDark ? 0.18 : 0.14);
+    final iconWellBorder = colors.iconDanger.withValues(alpha: isDark ? 0.28 : 0.22);
 
     final messageText = Text(
       message,
@@ -167,7 +167,7 @@ class AppErrorBanner extends StatelessWidget {
                   border: Border.all(color: iconWellBorder, width: 1),
                 ),
                 alignment: Alignment.center,
-                child: Icon(Icons.error_rounded, color: colors.danger, size: 16),
+                child: Icon(Icons.error_rounded, color: colors.iconDanger, size: 16),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
@@ -239,8 +239,8 @@ class AppOfflineBanner extends StatelessWidget {
     final hasMyanmar = isMyanmar || _myanmarScriptPattern.hasMatch(message);
 
     return AppCard(
-      backgroundColor: colors.loyaltySoft,
-      borderColor: colors.loyaltyBorder,
+      backgroundColor: colors.warningSoft,
+      borderColor: colors.warningBorder,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
       child: AppResponsiveHeader(
         rowCrossAxisAlignment: CrossAxisAlignment.center,
@@ -251,7 +251,7 @@ class AppOfflineBanner extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
-              Icon(Icons.cloud_off_outlined, size: 18, color: colors.loyalty),
+              Icon(Icons.cloud_off_outlined, size: 18, color: colors.iconWarning),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(

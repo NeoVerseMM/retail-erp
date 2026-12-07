@@ -467,10 +467,10 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
 
   const guideBorderClass =
     frameFlash === "success"
-      ? "border-[var(--status-success-border)] bg-[color-mix(in_oklab,var(--status-success-fg)_20%,transparent)] scale-[1.02] motion-reduce:scale-100"
+      ? "border-[var(--icon-signal-success)] bg-[color-mix(in_oklab,var(--icon-signal-success)_22%,transparent)] scale-[1.02] motion-reduce:scale-100"
       : frameFlash === "warning"
-        ? "border-[var(--status-warning-border)] bg-[color-mix(in_oklab,var(--status-warning-fg)_20%,transparent)]"
-        : "border-[var(--status-success-fg)]";
+        ? "border-[var(--icon-signal-warning)] bg-[color-mix(in_oklab,var(--icon-signal-warning)_22%,transparent)]"
+        : "border-[var(--icon-signal-success)]";
 
   return (
     <div className="space-y-3.5">
@@ -479,7 +479,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="erp-type-body-strong flex items-center gap-1.5 text-[var(--text-primary)]">
-              <Camera className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+              <Camera className="size-4 text-[var(--icon-signal-info)]" aria-hidden="true" />
               {t("pos.scannerCameraTitle")}
             </span>
             {mode === "pos" && addedCount > 0 ? (
@@ -491,44 +491,6 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
               </span>
             ) : null}
           </div>
-          {canStreamLiveVideo ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {cameraState === "active" ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleSwitchCamera}
-                  data-testid="barcode-scanner-switch-camera-btn"
-                >
-                  <RefreshCw className="mr-1.5 size-3.5" aria-hidden="true" />
-                  {t("pos.scannerSwitchCamera")}
-                </Button>
-              ) : null}
-              <Button
-                type="button"
-                size="sm"
-                variant={cameraState === "active" ? "secondary" : "default"}
-                onClick={handleToggleCamera}
-                disabled={cameraState === "starting"}
-                data-testid="barcode-scanner-toggle-camera-btn"
-              >
-                {cameraState === "active" ? (
-                  <>
-                    <CameraOff className="mr-1.5 size-3.5" aria-hidden="true" />
-                    {t("pos.scannerStopCamera")}
-                  </>
-                ) : (
-                  <>
-                    <Camera className="mr-1.5 size-3.5" aria-hidden="true" />
-                    {cameraState === "starting"
-                      ? t("pos.scannerCameraStarting")
-                      : t("pos.scannerStartCamera")}
-                  </>
-                )}
-              </Button>
-            </div>
-          ) : null}
         </div>
 
         {isInsecureHttpOrigin && !canStreamLiveVideo ? (
@@ -542,6 +504,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
             <Button
               type="button"
               size="sm"
+              variant="floating"
               onClick={() => {
                 if (httpsScannerUrl) {
                   window.location.assign(httpsScannerUrl);
@@ -549,7 +512,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
               }}
               data-testid="barcode-scanner-open-https-btn"
             >
-              <Lock className="mr-1.5 size-3.5" aria-hidden="true" />
+              <Lock className="mr-1.5 size-3.5 text-[var(--icon-signal-info)]" aria-hidden="true" />
               {t("pos.scannerOpenHttpsButton")}
             </Button>
           </div>
@@ -565,32 +528,114 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
           </Alert>
         ) : null}
 
-        <div
-          className={
-            cameraState === "active" || cameraState === "starting"
-              ? "relative aspect-video w-full overflow-hidden rounded-[var(--radius-control)] bg-black"
-              : "hidden"
-          }
-        >
-          <video
-            ref={videoRef}
-            muted
-            playsInline
-            autoPlay
-            className="h-full w-full object-cover"
-            data-testid="barcode-scanner-video"
-          />
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-4">
+        {canStreamLiveVideo ? (
+          <div
+            data-testid="barcode-scanner-hud"
+            className="relative aspect-video w-full overflow-hidden rounded-[var(--radius-control)] bg-[#09090B]"
+          >
+            <video
+              ref={videoRef}
+              muted
+              playsInline
+              autoPlay
+              className={`h-full w-full object-cover transition-opacity duration-[var(--motion-fast)] motion-reduce:transition-none ${
+                cameraState === "active" || cameraState === "starting" ? "opacity-100" : "opacity-0"
+              }`}
+              data-testid="barcode-scanner-video"
+            />
+
+            {cameraState === "active" || cameraState === "starting" ? (
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-between p-3">
+                <span className="erp-type-caption inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-white/20 bg-black/65 px-3 py-1 text-white">
+                  <span
+                    className={`size-2 rounded-full ${
+                      cameraState === "active"
+                        ? "bg-[var(--icon-signal-success)]"
+                        : "bg-[var(--icon-signal-warning)]"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>{t("pos.scannerCameraGuide")}</span>
+                </span>
+
+                <div
+                  className={`relative my-auto h-24 w-4/5 max-w-xs rounded-[var(--radius-sm)] border-2 shadow-[0_0_0_9999px_rgba(0,0,0,0.34)] transition-[border-color,background-color,transform] duration-[var(--motion-feedback)] ease-[var(--ease-standard)] motion-reduce:transition-none sm:h-28 ${guideBorderClass}`}
+                >
+                  <div className="absolute inset-x-2 top-1/2 h-0.5 -translate-y-1/2 bg-[var(--icon-signal-success)] opacity-90 shadow-[0_0_10px_var(--icon-signal-success)]" />
+                </div>
+
+                <span aria-hidden="true" className="h-7" />
+              </div>
+            ) : (
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 pb-14 text-center">
+                <span className="inline-flex size-11 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/80">
+                  <CameraOff className="size-5" aria-hidden="true" />
+                </span>
+              </div>
+            )}
+
+            {/* Apple-Style Floating Control Pill HUD */}
             <div
-              className={`relative h-28 w-4/5 max-w-xs rounded-[var(--radius-sm)] border-2 shadow-[0_0_0_9999px_rgba(0,0,0,0.38)] transition-[border-color,background-color,transform] duration-[var(--motion-feedback)] ease-[var(--ease-standard)] motion-reduce:transition-none ${guideBorderClass}`}
+              data-testid="barcode-scanner-hud-controls"
+              className="absolute inset-x-2.5 bottom-2.5 z-10 flex flex-wrap items-center justify-center gap-2"
             >
-              <div className="absolute inset-x-2 top-1/2 h-0.5 -translate-y-1/2 bg-[var(--status-success-fg)] opacity-85 shadow-[0_0_8px_var(--status-success-fg)]" />
+              <Button
+                type="button"
+                size="sm"
+                variant="floating"
+                onClick={() => inputRef.current?.focus()}
+                data-testid="barcode-scanner-hud-manual-btn"
+              >
+                <ScanBarcode
+                  className="size-3.5 text-[var(--icon-signal-info)]"
+                  aria-hidden="true"
+                />
+                <span>{t("pos.scannerInputLabel")}</span>
+              </Button>
+
+              {cameraState === "active" ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="floatingGlass"
+                  onClick={handleSwitchCamera}
+                  data-testid="barcode-scanner-switch-camera-btn"
+                >
+                  <RefreshCw className="size-3.5" aria-hidden="true" />
+                  <span>{t("pos.scannerSwitchCamera")}</span>
+                </Button>
+              ) : null}
+
+              <Button
+                type="button"
+                size="sm"
+                variant={cameraState === "active" ? "floatingDanger" : "floating"}
+                onClick={handleToggleCamera}
+                disabled={cameraState === "starting"}
+                data-testid="barcode-scanner-toggle-camera-btn"
+              >
+                {cameraState === "active" ? (
+                  <>
+                    <CameraOff className="size-3.5" aria-hidden="true" />
+                    <span>{t("pos.scannerStopCamera")}</span>
+                  </>
+                ) : (
+                  <>
+                    <Camera
+                      className="size-3.5 text-[var(--icon-signal-success)]"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {cameraState === "starting"
+                        ? t("pos.scannerCameraStarting")
+                        : t("pos.scannerStartCamera")}
+                    </span>
+                  </>
+                )}
+              </Button>
             </div>
-            <span className="erp-type-caption mt-2 rounded-[var(--radius-pill)] bg-black/70 px-2.5 py-0.5 text-white">
-              {t("pos.scannerCameraGuide")}
-            </span>
           </div>
-        </div>
+        ) : null}
       </div>
 
       {/* Live Scan Action Status Banner (Always Visible in POS Mode) */}
@@ -612,7 +657,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
               data-testid="barcode-scanner-last-scanned"
             >
               <CheckCircle2
-                className="mt-0.5 size-4 shrink-0 text-[var(--status-success-fg)]"
+                className="mt-0.5 size-4 shrink-0 text-[var(--icon-signal-success)]"
                 aria-hidden="true"
               />
               <div className="min-w-0 flex-1 space-y-0.5">
@@ -632,7 +677,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
               data-testid="barcode-scanner-not-found"
             >
               <AlertTriangle
-                className="mt-0.5 size-4 shrink-0 text-[var(--status-warning-fg)]"
+                className="mt-0.5 size-4 shrink-0 text-[var(--icon-signal-warning)]"
                 aria-hidden="true"
               />
               <div className="min-w-0 flex-1 space-y-0.5">

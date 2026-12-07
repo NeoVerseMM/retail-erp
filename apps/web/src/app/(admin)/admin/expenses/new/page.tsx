@@ -24,6 +24,7 @@ import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { DEFAULT_MONEY_DISPLAY_SCALE, formatMoneyDisplay } from "@/lib/money";
 import { resolveSafeReturnTo } from "@/lib/navigation-context";
 import { triggerLockedMutation, useSubmitLock } from "@/lib/use-submit-lock";
+import { useTenantPaymentMethods } from "@/lib/use-tenant-payment-methods";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
@@ -47,7 +48,7 @@ function NewExpensePageContent() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
-  const { t, formatBilingualName, localizeStatus } = useI18n();
+  const { t, formatBilingualName } = useI18n();
   const { pushToast } = useToast();
 
   const returnTo = resolveSafeReturnTo(searchParams.get("returnTo"), "/admin/expenses");
@@ -56,6 +57,14 @@ function NewExpensePageContent() {
 
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? DEFAULT_MONEY_DISPLAY_SCALE;
+  const { filterMethods: filterPaymentMethods, getMethodLabel } = useTenantPaymentMethods();
+  const availablePayMethods = filterPaymentMethods([
+    "CASH",
+    "MMQR",
+    "KPAY",
+    "BANK_TRANSFER",
+    "OTHER",
+  ] as const);
 
   const [branchId, setBranchId] = useState("");
   const [categoryId, setCategoryId] = useState("");
@@ -147,10 +156,13 @@ function NewExpensePageContent() {
       if (Number.isNaN(parsedDate.getTime())) {
         throw new Error(t("expenses.invalidIncurredAtError"));
       }
+      const effectivePayMethod = availablePayMethods.includes(paymentMethod)
+        ? paymentMethod
+        : "CASH";
       const body = {
         branchId: effectiveBranchId,
         categoryId: effectiveCategoryId,
-        paymentMethod,
+        paymentMethod: effectivePayMethod,
         amount: amount.trim(),
         incurredAt: parsedDate.toISOString(),
         description: description.trim() || undefined,
@@ -292,16 +304,16 @@ function NewExpensePageContent() {
               <Select
                 id="exp-payment-method"
                 name="paymentMethod"
-                value={paymentMethod}
+                value={availablePayMethods.includes(paymentMethod) ? paymentMethod : "CASH"}
                 onChange={(event) => setPaymentMethod(event.target.value as ExpensePayMethod)}
               >
-                <option value="CASH">{localizeStatus("CASH")}</option>
-                <option value="MMQR">{localizeStatus("MMQR")}</option>
-                <option value="KPAY">{localizeStatus("KPAY")}</option>
-                <option value="BANK_TRANSFER">{localizeStatus("BANK_TRANSFER")}</option>
-                <option value="OTHER">{localizeStatus("OTHER")}</option>
+                {availablePayMethods.map((method) => (
+                  <option key={method} value={method}>
+                    {getMethodLabel(method)}
+                  </option>
+                ))}
               </Select>
-              {paymentMethod === "CASH" ? (
+              {(availablePayMethods.includes(paymentMethod) ? paymentMethod : "CASH") === "CASH" ? (
                 <p className="erp-type-helper-text">{t("expenses.cashDrawerDeductHint")}</p>
               ) : null}
             </div>

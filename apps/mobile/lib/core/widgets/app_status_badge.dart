@@ -4,7 +4,7 @@ import '../l10n/app_l10n.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
-enum AppStatusTone { neutral, info, success, warning, danger }
+enum AppStatusTone { neutral, info, success, warning, danger, loyalty }
 
 enum AppStatusBadgeSize { sm, md }
 
@@ -245,10 +245,11 @@ class AppStatusBadge extends StatelessWidget {
     // high-contrast primary text while the filled micro-glyph carries the semantic tone.
     final Color iconColor = switch (tone) {
       AppStatusTone.neutral => colors.textMuted,
-      AppStatusTone.info => colors.accent,
-      AppStatusTone.success => colors.success,
-      AppStatusTone.warning => colors.loyalty,
-      AppStatusTone.danger => colors.danger,
+      AppStatusTone.info => colors.iconInfo,
+      AppStatusTone.success => colors.iconSuccess,
+      AppStatusTone.warning => colors.iconWarning,
+      AppStatusTone.danger => colors.iconDanger,
+      AppStatusTone.loyalty => colors.iconPurple,
     };
     final EdgeInsets padding = switch (size) {
       AppStatusBadgeSize.sm => EdgeInsets.symmetric(horizontal: 8, vertical: hasMyanmar ? 3 : 2.5),
