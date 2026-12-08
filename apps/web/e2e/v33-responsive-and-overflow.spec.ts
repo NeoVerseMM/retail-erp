@@ -151,7 +151,7 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: 5-Tier Breakpoints, PageHeader/B
     }
   });
 
-  test("Tier 2: Zero horizontal overflow across all 4 public routes & 1 counter route (390x844, 768x1024, 1440x900)", async ({
+  test("Tier 2: Zero horizontal overflow across all 2 public routes & 1 counter route (360x800, 390x844, 412x924, 768x1024, 1440x900)", async ({
     browser,
   }) => {
     const publicContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -160,7 +160,9 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: 5-Tier Breakpoints, PageHeader/B
     publicPage.on("pageerror", (err) => pageErrors.push(err.message));
 
     const viewports = [
+      { width: 360, height: 800 },
       { width: 390, height: 844 },
+      { width: 412, height: 924 },
       { width: 768, height: 1024 },
       { width: 1440, height: 900 },
     ] as const;
@@ -362,6 +364,153 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: 5-Tier Breakpoints, PageHeader/B
             overflow.overflowPx,
             `Horizontal overflow on ${route} MY ${vp.width}x${vp.height}: ${overflow.culprits.join(", ")}`,
           ).toBe(0);
+        }
+      }
+    } finally {
+      await adminPage.setViewportSize({ width: 1440, height: 900 });
+      await switchAdminPreferencesUi(adminPage, { locale: "EN" }).catch(async () =>
+        ensureReadonlyLightEnPreferences(adminPage, apiRequest, V33_ACCOUNTS.readonlyManager),
+      );
+    }
+  });
+
+  test("Tier 3: Zero crushed text columns, single-line POS mobile checkout pill, and viewport-fit buttons across 360x800 & Pixel 9 412x924 (EN & MY)", async () => {
+    test.setTimeout(180_000);
+
+    const mobileViewports = [
+      { label: "compact-360", width: 360, height: 800 },
+      { label: "pixel9-412", width: 412, height: 924 },
+    ] as const;
+
+    // 1. Audit all 19 /admin* routes + Design System Live Components tab for crushed alerts/banners or overflowing buttons at 412x924 & 360x800
+    for (const route of ADMIN_ROUTES) {
+      await adminPage.setViewportSize({ width: 1440, height: 900 });
+      await navigateAdminRoute(adminPage, route);
+      if (route === "/admin/design-system") {
+        await adminPage.getByTestId("ds-tab-components").click();
+      }
+
+      for (const vp of mobileViewports) {
+        await adminPage.setViewportSize({ width: vp.width, height: vp.height });
+
+        const overflow = await measureHorizontalOverflow(adminPage);
+        expect(
+          overflow.overflowPx,
+          `Horizontal overflow on ${route} at ${vp.label}: ${overflow.culprits.join(", ")}`,
+        ).toBe(0);
+
+        const squishIssues = await adminPage.evaluate((vw) => {
+          const issues: string[] = [];
+
+          // Check every visible Alert & ExceptionBanner text block is never crushed into a narrow vertical column
+          for (const alertEl of document.querySelectorAll<HTMLElement>(".erp-alert")) {
+            const rect = alertEl.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) continue;
+            if (rect.right > vw + 1 || rect.left < -1) {
+              issues.push(
+                `alert out of viewport (${Math.round(rect.left)}..${Math.round(rect.right)})`,
+              );
+            }
+            for (const textEl of alertEl.querySelectorAll<HTMLElement>(
+              'h3, h4, p, div[class*="erp-type-"]',
+            )) {
+              if (textEl.closest("button, a")) continue;
+              const tr = textEl.getBoundingClientRect();
+              const txt = (textEl.textContent ?? "").trim();
+              if (tr.width > 0 && txt.length >= 20 && tr.width < 170) {
+                issues.push(
+                  `crushed alert text (${Math.round(tr.width)}px wide x ${Math.round(tr.height)}px tall): "${txt.slice(0, 36)}"`,
+                );
+              }
+            }
+          }
+
+          // Check every visible non-carousel button stays inside viewport bounds
+          const hasHorizontalScrollAncestor = (node: HTMLElement): boolean => {
+            let cur: HTMLElement | null = node.parentElement;
+            while (cur && cur !== document.body) {
+              const ox = getComputedStyle(cur).overflowX;
+              if (ox === "auto" || ox === "scroll") {
+                const cr = cur.getBoundingClientRect();
+                return cr.left >= -1.5 && cr.right <= vw + 1.5;
+              }
+              cur = cur.parentElement;
+            }
+            return false;
+          };
+
+          for (const btn of document.querySelectorAll<HTMLElement>("main button")) {
+            const br = btn.getBoundingClientRect();
+            if (br.width === 0 || br.height === 0) continue;
+            if (hasHorizontalScrollAncestor(btn)) continue;
+            if (br.right > vw + 1.5 || br.left < -1.5) {
+              const label = (btn.textContent ?? "").trim().slice(0, 28);
+              issues.push(
+                `button exceeds viewport (${Math.round(br.left)}..${Math.round(br.right)} vs ${vw}): "${label}"`,
+              );
+            }
+          }
+
+          return issues;
+        }, vp.width);
+
+        expect(
+          squishIssues,
+          `Responsive squish/bounds issues on ${route} at ${vp.label}: ${squishIssues.join("; ")}`,
+        ).toEqual([]);
+      }
+    }
+
+    // 2. Specifically audit POS mobile floating checkout pill & drawer-closed alert at 360x800 & Pixel 9 412x924 in both EN and MY
+    try {
+      for (const locale of ["EN", "MY"] as const) {
+        await adminPage.setViewportSize({ width: 1440, height: 900 });
+        await switchAdminPreferencesUi(adminPage, { locale });
+        await navigateAdminRoute(adminPage, "/admin/pos");
+
+        for (const vp of mobileViewports) {
+          await adminPage.setViewportSize({ width: vp.width, height: vp.height });
+          const pill = adminPage.getByTestId("pos-mobile-checkout-pill");
+          await expect(pill, `POS checkout pill missing at ${vp.label} (${locale})`).toBeVisible();
+
+          const pillMetrics = await pill.evaluate((el, vw) => {
+            const pillRect = el.getBoundingClientRect();
+            const leafSpans = Array.from(el.querySelectorAll<HTMLElement>("span")).filter(
+              (s) => s.children.length === 0 && (s.textContent ?? "").trim().length > 0,
+            );
+            const wrappedSpans = leafSpans
+              .map((s) => {
+                const cs = getComputedStyle(s);
+                const lh = Number.parseFloat(cs.lineHeight) || 20;
+                const padAndBorderY =
+                  (Number.parseFloat(cs.paddingTop) || 0) +
+                  (Number.parseFloat(cs.paddingBottom) || 0) +
+                  (Number.parseFloat(cs.borderTopWidth) || 0) +
+                  (Number.parseFloat(cs.borderBottomWidth) || 0);
+                const sr = s.getBoundingClientRect();
+                const contentHeight = Math.max(0, sr.height - padAndBorderY);
+                return {
+                  text: (s.textContent ?? "").trim(),
+                  contentHeight: Math.round(contentHeight * 10) / 10,
+                  lineHeight: lh,
+                  multiline: contentHeight > lh * 1.45,
+                };
+              })
+              .filter((x) => x.multiline);
+
+            return {
+              withinViewport: pillRect.left >= -1 && pillRect.right <= vw + 1,
+              pillHeight: Math.round(pillRect.height),
+              wrappedSpans,
+            };
+          }, vp.width);
+
+          expect(pillMetrics.withinViewport).toBe(true);
+          expect(
+            pillMetrics.wrappedSpans,
+            `POS mobile checkout pill wrapped onto multiple lines at ${vp.label} (${locale}): ${JSON.stringify(pillMetrics.wrappedSpans)}`,
+          ).toEqual([]);
+          expect(pillMetrics.pillHeight).toBeLessThanOrEqual(76);
         }
       }
     } finally {

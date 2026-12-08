@@ -1080,7 +1080,7 @@ function AdminImportsPageContent() {
 
                   <div className="erp-surface-subtle space-y-2 rounded-[var(--radius-md)] p-3">
                     <div className="flex flex-wrap items-end gap-2.5">
-                      <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="min-w-[min(100%,14rem)] basis-56 flex-1 space-y-1.5">
                         <Label htmlFor="hist-receipt">{t("imports.scannedReceiptLabel")}</Label>
                         <Input
                           id="hist-receipt"

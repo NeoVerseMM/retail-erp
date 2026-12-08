@@ -40,9 +40,12 @@ export function FilterToolbar({
         className,
       )}
     >
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+      <div className="flex min-w-[min(100%,16rem)] sm:basis-64 flex-1 flex-wrap items-center gap-1.5">
         {onSearchChange !== undefined ? (
-          <search aria-label={searchLabel} className="min-w-[160px] flex-1 sm:max-w-xs">
+          <search
+            aria-label={searchLabel}
+            className="w-full min-w-0 sm:w-auto sm:min-w-[180px] sm:max-w-xs sm:flex-1"
+          >
             <label htmlFor={inputId} className="sr-only">
               {searchLabel}
             </label>

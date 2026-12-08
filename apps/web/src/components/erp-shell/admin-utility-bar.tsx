@@ -254,7 +254,7 @@ export function AdminUtilityBar({
             <div
               ref={headerSlot?.setActionsHost}
               data-testid="header-actions-slot"
-              className="flex min-w-0 items-center gap-1.5 empty:hidden [&:not(:empty)]:border-e [&:not(:empty)]:border-[var(--border-subtle)] [&:not(:empty)]:pe-2"
+              className="hidden min-w-0 items-center gap-1.5 empty:hidden md:flex [&:not(:empty)]:border-e [&:not(:empty)]:border-[var(--border-subtle)] [&:not(:empty)]:pe-2"
             />
             {posPinActive || hasTenantBoundTerminal ? (
               <Button

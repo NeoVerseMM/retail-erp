@@ -181,7 +181,7 @@ export function PageHeader({
           {hasTopRow ? (
             <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-3 sm:gap-y-1.5">
               {hasInlineHeaderMeta ? (
-                <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="min-w-[min(100%,15rem)] sm:basis-60 flex-1 space-y-0.5">
                   {eyebrow ? (
                     <p className="erp-type-label text-[var(--text-muted)]">{eyebrow}</p>
                   ) : null}

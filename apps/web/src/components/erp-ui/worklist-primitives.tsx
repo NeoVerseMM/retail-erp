@@ -298,7 +298,7 @@ export function ContextRail({ items, trailing, ariaLabel, testId, className }: C
       </div>
 
       {trailing ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2">{trailing}</div>
+        <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{trailing}</div>
       ) : null}
     </section>
   );
@@ -405,14 +405,16 @@ export function ExceptionBanner({
         className,
       )}
     >
-      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+      <div className="flex min-w-[min(100%,15rem)] basis-60 flex-1 items-center gap-2.5">
         <ExceptionGlyph tone={tone} />
         <p className="erp-type-body min-w-0 text-[var(--text-primary)]">
           <strong className="font-semibold">{title}</strong>
           {detail ? <span className="text-[var(--text-secondary)]"> · {detail}</span> : null}
         </p>
       </div>
-      {action ? <div className="flex shrink-0 items-center gap-1.5">{action}</div> : null}
+      {action ? (
+        <div className="flex max-w-full shrink-0 flex-wrap items-center gap-1.5">{action}</div>
+      ) : null}
     </div>
   );
 }

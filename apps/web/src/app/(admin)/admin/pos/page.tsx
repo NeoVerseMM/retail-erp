@@ -3577,36 +3577,38 @@ export default function PosPage() {
                 type="button"
                 data-testid="pos-mobile-checkout-pill"
                 onClick={() => setCartSheetOpen(true)}
-                className="erp-enter-subtle erp-mist-floating erp-type-table-cell pointer-events-auto flex min-h-[48px] w-full max-w-md items-center justify-between gap-3 rounded-[var(--radius-pill)] px-4 py-2.5 transition-[transform,scale,opacity] duration-[var(--motion-micro)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)]"
+                className="erp-enter-subtle erp-mist-floating erp-type-table-cell pointer-events-auto flex min-h-[52px] w-full max-w-md items-center justify-between gap-2.5 rounded-[var(--radius-pill)] px-3.5 py-2 transition-[transform,scale,opacity] duration-[var(--motion-micro)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] sm:px-4"
               >
-                <span className="flex items-center gap-2 font-semibold text-[var(--text-primary)] tabular-nums">
+                <span className="flex min-w-0 flex-1 items-center gap-2.5 text-left tabular-nums">
                   <ShoppingCart
-                    className="size-4 text-[var(--text-secondary)]"
+                    className="size-4.5 shrink-0 text-[var(--accent-interactive)]"
                     aria-hidden="true"
                   />
-                  <span>{cartItemCountLabel}</span>
+                  <span className="flex min-w-0 flex-col items-start leading-tight">
+                    <span className="erp-type-caption max-w-full truncate whitespace-nowrap font-medium text-[var(--text-secondary)]">
+                      {cartItemCountLabel}
+                    </span>
+                    <span className="erp-type-body-strong max-w-full truncate whitespace-nowrap font-bold text-[var(--text-primary)]">
+                      {totalsState === "calculated" && effectivePreview
+                        ? formatMoneyDisplay(effectivePreview.grandTotal, currencyScale, currency)
+                        : totalsState === "empty"
+                          ? formatMoneyDisplay("0", currencyScale, currency)
+                          : totalsState === "calculating"
+                            ? effectivePreview
+                              ? formatMoneyDisplay(
+                                  effectivePreview.grandTotal,
+                                  currencyScale,
+                                  currency,
+                                )
+                              : t("pos.calculating")
+                            : totalsState === "stale"
+                              ? t("pos.totalsOutdated")
+                              : t("pos.totalsNotCalculated")}
+                    </span>
+                  </span>
                 </span>
-                <span className="erp-type-body-strong flex items-center gap-2 font-bold text-[var(--text-primary)] tabular-nums">
-                  <span>
-                    {totalsState === "calculated" && effectivePreview
-                      ? formatMoneyDisplay(effectivePreview.grandTotal, currencyScale, currency)
-                      : totalsState === "empty"
-                        ? formatMoneyDisplay("0", currencyScale, currency)
-                        : totalsState === "calculating"
-                          ? effectivePreview
-                            ? formatMoneyDisplay(
-                                effectivePreview.grandTotal,
-                                currencyScale,
-                                currency,
-                              )
-                            : t("pos.calculating")
-                          : totalsState === "stale"
-                            ? t("pos.totalsOutdated")
-                            : t("pos.totalsNotCalculated")}
-                  </span>
-                  <span className="erp-btn-primary erp-type-label rounded-[var(--radius-pill)] border px-3 py-1 font-semibold text-[var(--accent-primary-ink)]">
-                    {t("pos.openCartAction")}
-                  </span>
+                <span className="erp-btn-primary erp-type-button-label shrink-0 whitespace-nowrap rounded-[var(--radius-pill)] border px-3.5 py-1.5 font-semibold text-[var(--accent-primary-ink)]">
+                  {t("pos.openCartAction")}
                 </span>
               </button>
             </div>
@@ -3884,7 +3886,7 @@ export default function PosPage() {
                   data-testid={`pos-held-cart-item-${index}`}
                   className="erp-surface-subtle flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] p-3"
                 >
-                  <div className="min-w-0 flex-1 space-y-1">
+                  <div className="min-w-[min(100%,13rem)] basis-52 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <StatusBadge status="PARKED" label={held.label} />
                       <span className="erp-type-body-strong truncate text-[var(--text-primary)]">

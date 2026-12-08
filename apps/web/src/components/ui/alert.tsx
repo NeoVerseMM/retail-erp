@@ -55,7 +55,7 @@ export function Alert({
       data-alert-variant={resolvedVariant}
       className={cn(
         alertVariants({ variant: resolvedVariant }),
-        hideIcon ? "ps-3.5" : "ps-[3.875rem]",
+        hideIcon ? "ps-3.5" : "ps-[3.5rem] sm:ps-[3.875rem]",
         className,
       )}
       {...props}
@@ -63,18 +63,18 @@ export function Alert({
       {!hideIcon ? (
         <span
           aria-hidden="true"
-          className="erp-alert-icon-well pointer-events-none absolute start-3.5 top-1/2 inline-flex size-[34px] -translate-y-1/2 items-center justify-center rounded-full"
+          className="erp-alert-icon-well pointer-events-none absolute start-3 top-1/2 inline-flex size-[34px] -translate-y-1/2 items-center justify-center rounded-full sm:start-3.5"
         >
           <AppleSemanticFillGlyph kind={ALERT_FILL_KIND[resolvedVariant]} />
         </span>
       ) : null}
       {action ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 flex-1">{children}</div>
-          <div className="shrink-0">{action}</div>
+        <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
+          <div className="min-w-[min(100%,15rem)] basis-60 flex-1">{children}</div>
+          <div className="max-w-full shrink-0">{action}</div>
         </div>
       ) : (
-        children
+        <div className="w-full min-w-0">{children}</div>
       )}
     </div>
   );
