@@ -240,7 +240,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                   data-testid={`command-item-${item.id}`}
                   onClick={() => void item.run()}
                   onMouseEnter={() => setActiveIndex(idx)}
-                  className={`erp-type-body flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                  className={`erp-type-body flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
                     isSelected
                       ? "bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)] [box-shadow:inset_0_1px_0_rgb(255_255_255_/_0.08)]"
                       : "bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"

@@ -18,14 +18,14 @@ export default function CounterRouteLoading() {
       <div className="erp-surface-card w-full max-w-xl space-y-4 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--elevation-card)]">
         <div className="flex items-center justify-between gap-3">
           <div className="space-y-1.5">
-            <div className="erp-skeleton-pulse h-4 w-32 rounded-[var(--radius-xs)] bg-[var(--border-subtle)] motion-reduce:animate-none" />
-            <div className="erp-skeleton-pulse h-5 w-48 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+            <div className="erp-skeleton-pulse h-4 w-32 rounded-[var(--radius-xs)] bg-[var(--border-subtle)]" />
+            <div className="erp-skeleton-pulse h-5 w-48 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)]" />
           </div>
-          <div className="erp-skeleton-pulse h-7 w-24 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+          <div className="erp-skeleton-pulse h-7 w-24 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]" />
         </div>
         <div className="grid gap-2.5 sm:grid-cols-2">
-          <div className="erp-skeleton-pulse h-24 rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
-          <div className="erp-skeleton-pulse h-24 rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+          <div className="erp-skeleton-pulse h-24 rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)]" />
+          <div className="erp-skeleton-pulse h-24 rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)]" />
         </div>
         <span className="sr-only">{label}</span>
       </div>

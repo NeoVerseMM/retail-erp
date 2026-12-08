@@ -86,23 +86,15 @@ abstract final class AppMotion {
   static const double scalePress = GeneratedDesignTokens.motionScalePress;
   static const double scaleEnter = GeneratedDesignTokens.motionScaleEnter;
 
-  /// Returns `true` when the platform Reduce Motion preference is active
-  /// (`UIAccessibility.isReduceMotionEnabled` on iOS, animator scale `0` on Android).
-  static bool shouldReduceMotion(BuildContext context) => MediaQuery.disableAnimationsOf(context);
+  /// Returns [base] duration directly so Liquid Mist transitions remain active.
+  static Duration duration(BuildContext context, Duration base) => base;
 
-  /// Resolves [base] duration to [instant] (`Duration.zero`) under reduced motion.
-  static Duration duration(BuildContext context, Duration base) =>
-      shouldReduceMotion(context) ? instant : base;
+  /// Returns [base] easing curve directly so Liquid Mist transitions remain active.
+  static Curve curve(BuildContext context, [Curve base = curveStandard]) => base;
 
-  /// Resolves [base] curve to [curveLinear] under reduced motion.
-  static Curve curve(BuildContext context, [Curve base = curveStandard]) =>
-      shouldReduceMotion(context) ? curveLinear : base;
-
-  /// Resolves Liquid Mist modal bottom-sheet animation timing (`moderate` enter / `fast` exit),
-  /// collapsing to `AnimationStyle.noAnimation` when reduced motion is enabled.
-  static AnimationStyle sheetAnimationStyle(BuildContext context) => shouldReduceMotion(context)
-      ? AnimationStyle.noAnimation
-      : const AnimationStyle(duration: moderate, reverseDuration: fast);
+  /// Resolves Liquid Mist modal bottom-sheet animation timing (`moderate` enter / `fast` exit).
+  static AnimationStyle sheetAnimationStyle(BuildContext context) =>
+      const AnimationStyle(duration: moderate, reverseDuration: fast);
 }
 
 abstract final class AppPalette {

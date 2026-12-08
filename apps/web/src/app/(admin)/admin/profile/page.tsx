@@ -53,15 +53,7 @@ export default function MyProfilePage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { session, applyUserProfile, logout } = useAuth();
-  const {
-    preferences,
-    motionPreference,
-    systemPrefersReducedMotion,
-    isReducedMotion,
-    setMotionPreference,
-    isSaving: isSavingPreferences,
-    updatePreferences,
-  } = usePreferences();
+  const { preferences, isSaving: isSavingPreferences, updatePreferences } = usePreferences();
   const { t, locale } = useI18n();
   const { pushToast } = useToast();
   const posPinActive = isPosPinSession(session);
@@ -652,7 +644,7 @@ export default function MyProfilePage() {
                         aria-pressed={active}
                         disabled={isSavingPreferences}
                         onClick={() => void updatePreferences({ navigationLayout: opt.value })}
-                        className="erp-type-label inline-flex min-h-[max(1.75rem,var(--chip-target-size))] cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
+                        className="erp-type-label inline-flex min-h-[max(1.75rem,var(--chip-target-size))] cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
                       >
                         <Icon
                           className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
@@ -681,7 +673,7 @@ export default function MyProfilePage() {
                         aria-pressed={active}
                         disabled={isSavingPreferences}
                         onClick={() => void updatePreferences({ themeMode: opt.value })}
-                        className="erp-type-label inline-flex min-h-[max(1.75rem,var(--chip-target-size))] cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
+                        className="erp-type-label inline-flex min-h-[max(1.75rem,var(--chip-target-size))] cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
                       >
                         <Icon
                           className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
@@ -705,7 +697,7 @@ export default function MyProfilePage() {
                     aria-pressed={preferences.locale === "EN"}
                     disabled={isSavingPreferences}
                     onClick={() => void updatePreferences({ locale: "EN" })}
-                    className="erp-type-label inline-flex min-h-[max(1.75rem,var(--chip-target-size))] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
+                    className="erp-type-label inline-flex min-h-[max(1.75rem,var(--chip-target-size))] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
                   >
                     {t("auth.localeOptionEn")}
                   </button>
@@ -715,47 +707,9 @@ export default function MyProfilePage() {
                     aria-pressed={preferences.locale === "MY"}
                     disabled={isSavingPreferences}
                     onClick={() => void updatePreferences({ locale: "MY" })}
-                    className="erp-type-label font-myanmar inline-flex min-h-[max(1.75rem,var(--chip-target-size))] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
+                    className="erp-type-label font-myanmar inline-flex min-h-[max(1.75rem,var(--chip-target-size))] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
                   >
                     {t("auth.localeOptionMy")}
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 pb-0">
-                <div className="min-w-0">
-                  <span className="erp-type-label text-[var(--text-primary)]">
-                    {t("settings.motionPreferenceLabel")}
-                  </span>
-                  {systemPrefersReducedMotion ? (
-                    <p className="erp-type-helper-text text-[var(--text-muted)]">
-                      {t("settings.motionSystemEnforcedHint")}
-                    </p>
-                  ) : null}
-                </div>
-                <div
-                  className="erp-segmented"
-                  role="group"
-                  aria-label={t("settings.motionPreferenceLabel")}
-                >
-                  <button
-                    type="button"
-                    data-testid="profile-motion-option-SYSTEM"
-                    aria-pressed={!isReducedMotion && motionPreference === "SYSTEM"}
-                    disabled={systemPrefersReducedMotion}
-                    onClick={() => setMotionPreference("SYSTEM")}
-                    className="erp-type-label inline-flex min-h-[max(1.75rem,var(--chip-target-size))] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {t("settings.motionOptionSystem")}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="profile-motion-option-REDUCE"
-                    aria-pressed={isReducedMotion}
-                    onClick={() => setMotionPreference("REDUCE")}
-                    className="erp-type-label inline-flex min-h-[max(1.75rem,var(--chip-target-size))] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:opacity-50"
-                  >
-                    {t("settings.motionOptionReduce")}
                   </button>
                 </div>
               </div>

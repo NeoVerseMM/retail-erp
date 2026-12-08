@@ -45,7 +45,7 @@ function normalizeCubicBezier(raw: string): string {
 
 test.describe.configure({ mode: "default" });
 
-test.describe("Liquid Mist v3.3 — Motion System, Explorer Showcase & Reduced Motion", () => {
+test.describe("Liquid Mist v3.3 — Motion System & Explorer Showcase", () => {
   let context: BrowserContext;
   let page: Page;
   let apiRequest: APIRequestContext;
@@ -64,7 +64,6 @@ test.describe("Liquid Mist v3.3 — Motion System, Explorer Showcase & Reduced M
   });
 
   test("exposes canonical Liquid Mist motion tokens on :root with zero redundant easings", async () => {
-    await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.setViewportSize({ width: 1440, height: 900 });
     await navigateAdminRoute(page, "/admin/design-system");
     await expect(page.getByTestId("design-system-page")).toBeVisible();
@@ -112,8 +111,7 @@ test.describe("Liquid Mist v3.3 — Motion System, Explorer Showcase & Reduced M
     expect(Number.parseFloat(tokens.scaleEnter)).toBeCloseTo(0.98, 3);
   });
 
-  test("Explorer Motion tab renders all user-triggered demos, scoped reduced preview, focus restore & zero overflow", async () => {
-    await page.emulateMedia({ reducedMotion: "no-preference" });
+  test("Explorer Motion tab renders all user-triggered demos, focus restore & zero overflow", async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await navigateAdminRoute(page, "/admin/design-system");
     await page.getByTestId("ds-tab-motion").click();
@@ -177,29 +175,6 @@ test.describe("Liquid Mist v3.3 — Motion System, Explorer Showcase & Reduced M
     await page.getByTestId("ds-motion-route-invoice").click();
     await expect(page.getByTestId("ds-motion-route-stage")).toContainText("Invoice #INV-0412");
 
-    // Scoped Reduced Motion preview collapses showcase tokens without affecting :root
-    const reducedPreviewToggle = page.getByTestId("ds-motion-reduced-preview-toggle");
-    await reducedPreviewToggle.click();
-    await expect(page.getByTestId("ds-motion-showcase")).toHaveAttribute(
-      "data-reduced-motion",
-      "true",
-    );
-    await expect(page.getByTestId("ds-motion-reduced-banner")).toBeVisible();
-    const scopedDurations = await page.evaluate(() => {
-      const showcase = document.querySelector("[data-testid='ds-motion-showcase']");
-      const rootNormal = getComputedStyle(document.documentElement)
-        .getPropertyValue("--motion-normal")
-        .trim();
-      const showcaseNormal = showcase
-        ? getComputedStyle(showcase).getPropertyValue("--motion-normal").trim()
-        : "";
-      return { rootNormal, showcaseNormal };
-    });
-    expect(parseCssDurationMs(scopedDurations.rootNormal)).toBe(200);
-    expect(parseCssDurationMs(scopedDurations.showcaseNormal)).toBe(0);
-    await reducedPreviewToggle.click();
-    await expect(page.getByTestId("ds-motion-reduced-banner")).toHaveCount(0);
-
     // Zero horizontal overflow at Desktop (1440x900) and Mobile (390x844)
     const desktopOverflow = await measureHorizontalOverflow(page);
     expect(desktopOverflow.overflowPx).toBeLessThanOrEqual(1);
@@ -211,74 +186,7 @@ test.describe("Liquid Mist v3.3 — Motion System, Explorer Showcase & Reduced M
     await page.setViewportSize({ width: 1440, height: 900 });
   });
 
-  test("Reduced Motion Settings preference persists locally and OS prefers-reduced-motion always wins", async () => {
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await navigateAdminRoute(page, "/admin/settings");
-
-    const reducedCheckbox = page.getByTestId("pref-reduced-motion");
-    await expect(reducedCheckbox).toBeVisible();
-    await expect(reducedCheckbox).toBeEnabled();
-    await expect(reducedCheckbox).not.toBeChecked();
-
-    // 1. Enable app-level Reduce Motion preference
-    await reducedCheckbox.check();
-    await expect(reducedCheckbox).toBeChecked();
-    await expect(page.locator("html")).toHaveAttribute("data-reduced-motion", "true");
-
-    const appReducedTokens = await page.evaluate(() => {
-      const cs = getComputedStyle(document.documentElement);
-      return {
-        fast: cs.getPropertyValue("--motion-fast").trim(),
-        normal: cs.getPropertyValue("--motion-normal").trim(),
-        page: cs.getPropertyValue("--motion-page").trim(),
-        distMicro: cs.getPropertyValue("--motion-distance-micro").trim(),
-        scalePress: cs.getPropertyValue("--motion-scale-press").trim(),
-      };
-    });
-    expect(parseCssDurationMs(appReducedTokens.fast)).toBe(0);
-    expect(parseCssDurationMs(appReducedTokens.normal)).toBe(0);
-    expect(parseCssDurationMs(appReducedTokens.page)).toBe(0);
-    expect(parseCssPx(appReducedTokens.distMicro)).toBe(0);
-    expect(Number.parseFloat(appReducedTokens.scalePress)).toBe(1);
-
-    // Verify persistence across full reload
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId("pref-reduced-motion")).toBeVisible();
-    await expect(page.getByTestId("pref-reduced-motion")).toBeChecked();
-    await expect(page.locator("html")).toHaveAttribute("data-reduced-motion", "true");
-
-    // Reset app-level preference back to SYSTEM
-    await page.getByTestId("pref-reduced-motion").uncheck();
-    await expect(page.getByTestId("pref-reduced-motion")).not.toBeChecked();
-    await expect(page.locator("html")).toHaveAttribute("data-reduced-motion", "false");
-
-    // 2. OS prefers-reduced-motion: reduce must ALWAYS win and lock the toggle
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await expect(page.locator("html")).toHaveAttribute("data-reduced-motion", "true");
-    await expect(page.getByTestId("pref-reduced-motion")).toBeDisabled();
-    await expect(page.getByTestId("pref-reduced-motion")).toBeChecked();
-    await expect(page.getByTestId("pref-reduced-motion-os-hint")).toBeVisible();
-
-    const osReducedTokens = await page.evaluate(() => {
-      const cs = getComputedStyle(document.documentElement);
-      return {
-        micro: cs.getPropertyValue("--motion-micro").trim(),
-        page: cs.getPropertyValue("--motion-page").trim(),
-        distSm: cs.getPropertyValue("--motion-distance-sm").trim(),
-      };
-    });
-    expect(parseCssDurationMs(osReducedTokens.micro)).toBe(0);
-    expect(parseCssDurationMs(osReducedTokens.page)).toBe(0);
-    expect(parseCssPx(osReducedTokens.distSm)).toBe(0);
-
-    // Cleanly restore media emulation
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await expect(page.locator("html")).toHaveAttribute("data-reduced-motion", "false");
-  });
-
   test("SPA navigation settles RouteTransitionShell cleanly and leaves zero persistent transform", async () => {
-    await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.setViewportSize({ width: 1440, height: 900 });
     await navigateAdminRoute(page, "/admin");
     await expect(page.getByTestId("erp-route-transition")).toBeVisible();

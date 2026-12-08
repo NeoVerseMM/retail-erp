@@ -464,7 +464,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
 
   const guideBorderClass =
     frameFlash === "success"
-      ? "border-[var(--icon-signal-success)] bg-[color-mix(in_oklab,var(--icon-signal-success)_22%,transparent)] scale-[1.02] motion-reduce:scale-100"
+      ? "border-[var(--icon-signal-success)] bg-[color-mix(in_oklab,var(--icon-signal-success)_22%,transparent)] scale-[1.02]"
       : frameFlash === "warning"
         ? "border-[var(--icon-signal-warning)] bg-[color-mix(in_oklab,var(--icon-signal-warning)_22%,transparent)]"
         : "border-[var(--icon-signal-success)]";
@@ -535,7 +535,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
               muted
               playsInline
               autoPlay
-              className={`h-full w-full object-cover transition-opacity duration-[var(--motion-fast)] motion-reduce:transition-none ${
+              className={`h-full w-full object-cover transition-opacity duration-[var(--motion-fast)] ${
                 cameraState === "active" || cameraState === "starting" ? "opacity-100" : "opacity-0"
               }`}
               data-testid="barcode-scanner-video"
@@ -556,7 +556,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
                 </span>
 
                 <div
-                  className={`relative my-auto h-24 w-4/5 max-w-xs rounded-[var(--radius-sm)] border-2 shadow-[0_0_0_9999px_rgba(0,0,0,0.34)] transition-[border-color,background-color,transform,scale] duration-[var(--motion-feedback)] ease-[var(--ease-standard)] motion-reduce:transition-none sm:h-28 ${guideBorderClass}`}
+                  className={`relative my-auto h-24 w-4/5 max-w-xs rounded-[var(--radius-sm)] border-2 shadow-[0_0_0_9999px_rgba(0,0,0,0.34)] transition-[border-color,background-color,transform,scale] duration-[var(--motion-feedback)] ease-[var(--ease-standard)] sm:h-28 ${guideBorderClass}`}
                 >
                   <div className="absolute inset-x-2 top-1/2 h-0.5 -translate-y-1/2 bg-[var(--icon-signal-success)] opacity-90 shadow-[0_0_10px_var(--icon-signal-success)]" />
                 </div>
@@ -635,7 +635,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
           {feedback.kind === "looking_up" ? (
             <div className="erp-type-body flex items-center gap-2.5 rounded-[var(--radius-control)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3 py-2.5 text-[var(--text-primary)]">
               <Loader2
-                className="size-4 shrink-0 animate-spin motion-reduce:animate-none text-[var(--accent-interactive)]"
+                className="size-4 shrink-0 animate-spin text-[var(--accent-interactive)]"
                 aria-hidden="true"
               />
               <span className="font-medium">

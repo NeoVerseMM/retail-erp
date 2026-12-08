@@ -374,7 +374,7 @@ function PurchasesPageContent() {
             <button
               type="button"
               onClick={() => replaceUrlParams({ tab: "suppliers" })}
-              className="erp-surface-subtle space-y-1 rounded-[var(--radius-sm)] p-2.5 text-start transition-colors duration-[var(--motion-fast)] hover:border-[var(--accent-soft-border)] hover:bg-[var(--accent-soft-bg)] motion-reduce:transition-none"
+              className="erp-surface-subtle space-y-1 rounded-[var(--radius-sm)] p-2.5 text-start transition-colors duration-[var(--motion-fast)] hover:border-[var(--accent-soft-border)] hover:bg-[var(--accent-soft-bg)]"
             >
               <p className="erp-type-body-strong text-[var(--accent-interactive)]">
                 {t("purchases.step4Title")}

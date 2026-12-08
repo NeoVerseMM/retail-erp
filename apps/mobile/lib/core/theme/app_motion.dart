@@ -8,8 +8,6 @@ import 'app_tokens.dart';
 ///   with `AppMotion.curveEnter`.
 /// - Reverse: crisp opacity exit over `AppMotion.fast` (160 ms) with `AppMotion.curveExit`.
 /// - Interactive iOS swipe-back gestures follow the finger horizontally 1:1.
-/// - Collapses immediately to zero transition under platform Reduce Motion
-///   (`MediaQuery.disableAnimationsOf(context)`).
 class LiquidMistPageTransitionsBuilder extends PageTransitionsBuilder {
   const LiquidMistPageTransitionsBuilder();
 
@@ -21,9 +19,6 @@ class LiquidMistPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (AppMotion.shouldReduceMotion(context)) {
-      return child;
-    }
     if (route.popGestureInProgress) {
       final slideAnimation = Tween<Offset>(
         begin: const Offset(1.0, 0.0),
@@ -42,7 +37,7 @@ Widget buildLiquidMistRouteTransition({
   required Animation<double> animation,
   required Widget child,
 }) {
-  if (AppMotion.shouldReduceMotion(context) || animation.status == AnimationStatus.completed) {
+  if (animation.status == AnimationStatus.completed) {
     return child;
   }
 
@@ -69,7 +64,6 @@ Widget buildLiquidMistRouteTransition({
 
 /// Passive tactile press-scale wrapper (`AppMotion.scalePress` over `AppMotion.micro`)
 /// that observes raw pointer events via [Listener] without competing in the gesture arena.
-/// Collapses to a zero-overhead pass-through when disabled or under platform Reduce Motion.
 class AppPressScale extends StatefulWidget {
   const AppPressScale({super.key, required this.enabled, required this.child});
 
@@ -99,7 +93,7 @@ class _AppPressScaleState extends State<AppPressScale> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled || AppMotion.shouldReduceMotion(context)) {
+    if (!widget.enabled) {
       return widget.child;
     }
     return Listener(
@@ -118,19 +112,17 @@ class _AppPressScaleState extends State<AppPressScale> {
 }
 
 /// Creates a `go_router` [CustomTransitionPage] aligned to Liquid Mist motion
-/// durations (`AppMotion.page` enter / `AppMotion.fast` exit) that collapses
-/// immediately to `Duration.zero` under platform Reduce Motion.
+/// durations (`AppMotion.page` enter / `AppMotion.fast` exit).
 Page<T> buildLiquidMistPage<T>({
   required BuildContext context,
   required LocalKey key,
   required Widget child,
 }) {
-  final reduced = AppMotion.shouldReduceMotion(context);
   return CustomTransitionPage<T>(
     key: key,
     child: child,
-    transitionDuration: reduced ? AppMotion.instant : AppMotion.page,
-    reverseTransitionDuration: reduced ? AppMotion.instant : AppMotion.fast,
+    transitionDuration: AppMotion.page,
+    reverseTransitionDuration: AppMotion.fast,
     transitionsBuilder:
         (
           BuildContext ctx,

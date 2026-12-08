@@ -2,7 +2,6 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
-import { usePreferences } from "@/providers/preferences-provider";
 
 interface RouteTransitionShellProps {
   readonly children: ReactNode;
@@ -17,11 +16,9 @@ interface RouteTransitionShellProps {
  * - Never unmounts or delays destination content, preserving Back/Forward UX.
  * - Cleans up the animation class on `animationend` so no persistent `transform`
  *   containing block ever traps `position: fixed` descendants (e.g., POS bar).
- * - Disabled completely when OS or app reduced-motion is active.
  */
 export function RouteTransitionShell({ children }: RouteTransitionShellProps) {
   const pathname = usePathname();
-  const { isReducedMotion } = usePreferences();
   const containerRef = useRef<HTMLDivElement>(null);
   const previousPathnameRef = useRef<string | null>(null);
 
@@ -29,7 +26,7 @@ export function RouteTransitionShell({ children }: RouteTransitionShellProps) {
     const prev = previousPathnameRef.current;
     previousPathnameRef.current = pathname;
 
-    if (prev === null || prev === pathname || isReducedMotion) {
+    if (prev === null || prev === pathname) {
       return;
     }
 
@@ -52,7 +49,7 @@ export function RouteTransitionShell({ children }: RouteTransitionShellProps) {
     return () => {
       node.removeEventListener("animationend", handleAnimationEnd);
     };
-  }, [isReducedMotion, pathname]);
+  }, [pathname]);
 
   return (
     <div ref={containerRef} data-testid="erp-route-transition" className="min-w-0">

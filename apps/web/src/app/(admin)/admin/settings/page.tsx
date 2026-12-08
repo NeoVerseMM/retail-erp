@@ -111,16 +111,7 @@ export default function AdminSettingsPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { session, hasPermission, applyTenantProfile } = useAuth();
-  const {
-    preferences,
-    systemTheme,
-    motionPreference,
-    systemPrefersReducedMotion,
-    isReducedMotion,
-    setMotionPreference,
-    isSaving,
-    updatePreferences,
-  } = usePreferences();
+  const { preferences, systemTheme, isSaving, updatePreferences } = usePreferences();
   const { t, localizeStatus } = useI18n();
   const { pushToast } = useToast();
 
@@ -1423,37 +1414,6 @@ export default function AdminSettingsPage() {
                   />
                   <span>{t("settings.sidebarCollapsedLabel")}</span>
                 </label>
-
-                <div className="space-y-0.5">
-                  <label
-                    htmlFor="pref-reduced-motion"
-                    className={`erp-type-body flex items-center gap-2 text-[var(--text-secondary)] ${
-                      systemPrefersReducedMotion
-                        ? "cursor-not-allowed opacity-75"
-                        : "cursor-pointer"
-                    }`}
-                  >
-                    <Checkbox
-                      id="pref-reduced-motion"
-                      data-testid="pref-reduced-motion"
-                      checked={isReducedMotion}
-                      disabled={systemPrefersReducedMotion}
-                      onChange={(e) => setMotionPreference(e.target.checked ? "REDUCE" : "SYSTEM")}
-                    />
-                    <span>{t("settings.motionReduceDeviceLabel")}</span>
-                  </label>
-                  {systemPrefersReducedMotion ? (
-                    <p
-                      data-testid="pref-reduced-motion-os-hint"
-                      className="erp-type-helper-text ps-6 text-[var(--text-muted)]"
-                    >
-                      {t("settings.motionSystemEnforcedHint")}
-                    </p>
-                  ) : null}
-                  <span className="sr-only" data-testid="pref-motion-mode-value">
-                    {motionPreference}
-                  </span>
-                </div>
               </div>
             </CardContent>
           </Card>

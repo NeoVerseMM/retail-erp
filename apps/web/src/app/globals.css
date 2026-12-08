@@ -2066,68 +2066,66 @@ dialog:modal:not(.nav-drawer-dialog)::backdrop {
   overscroll-behavior: contain;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-reduced-motion="true"]) dialog:not(.nav-drawer-dialog) {
-    transition:
-      opacity var(--motion-fast) var(--ease-exit),
-      transform var(--motion-fast) var(--ease-exit),
-      overlay var(--motion-fast) var(--ease-exit) allow-discrete,
-      display var(--motion-fast) var(--ease-exit) allow-discrete;
+dialog:not(.nav-drawer-dialog) {
+  transition:
+    opacity var(--motion-fast) var(--ease-exit),
+    transform var(--motion-fast) var(--ease-exit),
+    overlay var(--motion-fast) var(--ease-exit) allow-discrete,
+    display var(--motion-fast) var(--ease-exit) allow-discrete;
+  opacity: 0;
+  transform: translateY(var(--motion-distance-md)) scale(var(--motion-scale-enter));
+}
+
+dialog[open]:not(.nav-drawer-dialog) {
+  transition:
+    opacity var(--motion-normal) var(--ease-enter),
+    transform var(--motion-normal) var(--ease-enter),
+    overlay var(--motion-normal) var(--ease-enter) allow-discrete,
+    display var(--motion-normal) var(--ease-enter) allow-discrete;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+dialog:not(.nav-drawer-dialog)::backdrop {
+  transition:
+    opacity var(--motion-fast) var(--ease-exit),
+    overlay var(--motion-fast) var(--ease-exit) allow-discrete,
+    display var(--motion-fast) var(--ease-exit) allow-discrete;
+  opacity: 0;
+}
+
+dialog[open]:not(.nav-drawer-dialog)::backdrop {
+  transition:
+    opacity var(--motion-normal) var(--ease-enter),
+    overlay var(--motion-normal) var(--ease-enter) allow-discrete,
+    display var(--motion-normal) var(--ease-enter) allow-discrete;
+  opacity: 1;
+}
+
+dialog.pos-cart-sheet-dialog {
+  transform: translateY(var(--motion-distance-md));
+}
+
+dialog.pos-cart-sheet-dialog[open] {
+  transition:
+    opacity var(--motion-moderate) var(--ease-enter),
+    transform var(--motion-moderate) var(--ease-enter),
+    overlay var(--motion-moderate) var(--ease-enter) allow-discrete,
+    display var(--motion-moderate) var(--ease-enter) allow-discrete;
+  transform: translateY(0);
+}
+
+@starting-style {
+  dialog[open]:not(.nav-drawer-dialog) {
     opacity: 0;
     transform: translateY(var(--motion-distance-md)) scale(var(--motion-scale-enter));
   }
-
-  :root:not([data-reduced-motion="true"]) dialog[open]:not(.nav-drawer-dialog) {
-    transition:
-      opacity var(--motion-normal) var(--ease-enter),
-      transform var(--motion-normal) var(--ease-enter),
-      overlay var(--motion-normal) var(--ease-enter) allow-discrete,
-      display var(--motion-normal) var(--ease-enter) allow-discrete;
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-
-  :root:not([data-reduced-motion="true"]) dialog:not(.nav-drawer-dialog)::backdrop {
-    transition:
-      opacity var(--motion-fast) var(--ease-exit),
-      overlay var(--motion-fast) var(--ease-exit) allow-discrete,
-      display var(--motion-fast) var(--ease-exit) allow-discrete;
+  dialog[open]:not(.nav-drawer-dialog)::backdrop {
     opacity: 0;
   }
-
-  :root:not([data-reduced-motion="true"]) dialog[open]:not(.nav-drawer-dialog)::backdrop {
-    transition:
-      opacity var(--motion-normal) var(--ease-enter),
-      overlay var(--motion-normal) var(--ease-enter) allow-discrete,
-      display var(--motion-normal) var(--ease-enter) allow-discrete;
-    opacity: 1;
-  }
-
-  :root:not([data-reduced-motion="true"]) dialog.pos-cart-sheet-dialog {
+  dialog.pos-cart-sheet-dialog[open] {
+    opacity: 0;
     transform: translateY(var(--motion-distance-md));
-  }
-
-  :root:not([data-reduced-motion="true"]) dialog.pos-cart-sheet-dialog[open] {
-    transition:
-      opacity var(--motion-moderate) var(--ease-enter),
-      transform var(--motion-moderate) var(--ease-enter),
-      overlay var(--motion-moderate) var(--ease-enter) allow-discrete,
-      display var(--motion-moderate) var(--ease-enter) allow-discrete;
-    transform: translateY(0);
-  }
-
-  @starting-style {
-    :root:not([data-reduced-motion="true"]) dialog[open]:not(.nav-drawer-dialog) {
-      opacity: 0;
-      transform: translateY(var(--motion-distance-md)) scale(var(--motion-scale-enter));
-    }
-    :root:not([data-reduced-motion="true"]) dialog[open]:not(.nav-drawer-dialog)::backdrop {
-      opacity: 0;
-    }
-    :root:not([data-reduced-motion="true"]) dialog.pos-cart-sheet-dialog[open] {
-      opacity: 0;
-      transform: translateY(var(--motion-distance-md));
-    }
   }
 }
 
@@ -2228,38 +2226,35 @@ dialog.nav-drawer-dialog::backdrop {
   padding: 0.5rem;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-reduced-motion="true"]) [data-erp-popover][popover="auto"] {
-    transform-origin: top center;
-    transition:
-      opacity var(--motion-fast) var(--ease-exit),
-      transform var(--motion-fast) var(--ease-exit),
-      overlay var(--motion-fast) var(--ease-exit) allow-discrete,
-      display var(--motion-fast) var(--ease-exit) allow-discrete;
+[data-erp-popover][popover="auto"] {
+  transform-origin: top center;
+  transition:
+    opacity var(--motion-fast) var(--ease-exit),
+    transform var(--motion-fast) var(--ease-exit),
+    overlay var(--motion-fast) var(--ease-exit) allow-discrete,
+    display var(--motion-fast) var(--ease-exit) allow-discrete;
+  opacity: 0;
+  transform: translateY(calc(-1 * var(--motion-distance-sm))) scale(var(--motion-scale-enter));
+}
+
+[data-erp-popover][data-erp-popover-align="end"][popover="auto"] {
+  transform-origin: top right;
+}
+
+[data-erp-popover][popover="auto"]:popover-open {
+  transition:
+    opacity var(--motion-moderate) var(--ease-enter),
+    transform var(--motion-moderate) var(--ease-enter),
+    overlay var(--motion-moderate) var(--ease-enter) allow-discrete,
+    display var(--motion-moderate) var(--ease-enter) allow-discrete;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  [data-erp-popover][popover="auto"]:popover-open {
     opacity: 0;
     transform: translateY(calc(-1 * var(--motion-distance-sm))) scale(var(--motion-scale-enter));
-  }
-
-  :root:not([data-reduced-motion="true"])
-    [data-erp-popover][data-erp-popover-align="end"][popover="auto"] {
-    transform-origin: top right;
-  }
-
-  :root:not([data-reduced-motion="true"]) [data-erp-popover][popover="auto"]:popover-open {
-    transition:
-      opacity var(--motion-moderate) var(--ease-enter),
-      transform var(--motion-moderate) var(--ease-enter),
-      overlay var(--motion-moderate) var(--ease-enter) allow-discrete,
-      display var(--motion-moderate) var(--ease-enter) allow-discrete;
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-
-  @starting-style {
-    :root:not([data-reduced-motion="true"]) [data-erp-popover][popover="auto"]:popover-open {
-      opacity: 0;
-      transform: translateY(calc(-1 * var(--motion-distance-sm))) scale(var(--motion-scale-enter));
-    }
   }
 }
 
@@ -2333,7 +2328,7 @@ dialog.nav-drawer-dialog::backdrop {
   inset: 0;
   pointer-events: none;
   background-image: radial-gradient(
-    145px 108px at 27px 27px,
+    145px 108px at 27px 50%,
     color-mix(in oklab, var(--toast-accent) 26%, transparent),
     transparent 76%
   );
@@ -2366,27 +2361,27 @@ html.dark .erp-disc-porcelain,
     0 0 0 3px color-mix(in oklab, var(--toast-accent, var(--icon-signal-info)) 16%, transparent);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-reduced-motion="true"]) .erp-toast-card {
-    transition:
-      opacity var(--motion-feedback) var(--ease-enter),
-      transform var(--motion-feedback) var(--ease-enter);
-    opacity: 1;
-    transform: none;
-  }
-  :root:not([data-reduced-motion="true"]) .erp-toast-card[data-closing="true"] {
+.erp-toast-card {
+  transition:
+    opacity var(--motion-feedback) var(--ease-enter),
+    transform var(--motion-feedback) var(--ease-enter);
+  opacity: 1;
+  transform: none;
+}
+
+.erp-toast-card[data-closing="true"] {
+  opacity: 0;
+  transform: translateY(var(--motion-distance-sm)) scale(var(--motion-scale-enter));
+  pointer-events: none;
+  transition:
+    opacity var(--motion-fast) var(--ease-exit),
+    transform var(--motion-fast) var(--ease-exit);
+}
+
+@starting-style {
+  .erp-toast-card {
     opacity: 0;
-    transform: translateY(var(--motion-distance-sm)) scale(var(--motion-scale-enter));
-    pointer-events: none;
-    transition:
-      opacity var(--motion-fast) var(--ease-exit),
-      transform var(--motion-fast) var(--ease-exit);
-  }
-  @starting-style {
-    :root:not([data-reduced-motion="true"]) .erp-toast-card {
-      opacity: 0;
-      transform: translateY(var(--motion-distance-md)) scale(var(--motion-scale-enter));
-    }
+    transform: translateY(var(--motion-distance-md)) scale(var(--motion-scale-enter));
   }
 }
 
@@ -2953,7 +2948,7 @@ html.dark .erp-radio:checked,
   border-color: color-mix(in oklab, var(--alert-accent) 28%, var(--border-subtle));
   background-color: var(--bg-surface);
   background-image: radial-gradient(
-    160px 118px at 27px 27px,
+    160px 118px at 27px 50%,
     color-mix(in oklab, var(--alert-accent) 12%, transparent),
     transparent 78%
   );
@@ -2993,7 +2988,7 @@ html.dark .erp-alert,
   border-color: color-mix(in oklab, var(--alert-accent) 28%, var(--border-subtle));
   background-color: var(--bg-surface);
   background-image: radial-gradient(
-    160px 118px at 27px 27px,
+    160px 118px at 27px 50%,
     color-mix(in oklab, var(--alert-accent) 16%, transparent),
     transparent 78%
   );
@@ -3005,7 +3000,7 @@ html.dark .erp-alert,
     border-color: color-mix(in oklab, var(--alert-accent) 28%, var(--border-subtle));
     background-color: var(--bg-surface);
     background-image: radial-gradient(
-      160px 118px at 27px 27px,
+      160px 118px at 27px 50%,
       color-mix(in oklab, var(--alert-accent) 16%, transparent),
       transparent 78%
     );
@@ -3018,7 +3013,7 @@ html.dark [data-theme-preview="light"] .erp-alert,
   border-color: color-mix(in oklab, var(--alert-accent) 28%, var(--border-subtle));
   background-color: var(--bg-surface);
   background-image: radial-gradient(
-    160px 118px at 27px 27px,
+    160px 118px at 27px 50%,
     color-mix(in oklab, var(--alert-accent) 12%, transparent),
     transparent 78%
   );
@@ -3195,173 +3190,62 @@ html.dark [data-theme-preview="light"] .erp-alert-icon-well,
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-reduced-motion="true"]) .erp-route-enter {
-    animation: erp-route-enter var(--motion-page) var(--ease-enter);
-  }
-
-  :root:not([data-reduced-motion="true"]) .erp-skeleton-pulse {
-    animation: erp-skeleton-pulse 1.6s var(--ease-linear) infinite;
-  }
-
-  :root:not([data-reduced-motion="true"]) .erp-badge-pop {
-    animation: erp-badge-pop var(--motion-feedback) var(--ease-standard);
-  }
-
-  :root:not([data-reduced-motion="true"]) .erp-step-forward {
-    animation: erp-step-forward var(--motion-fast) var(--ease-enter);
-  }
-
-  :root:not([data-reduced-motion="true"]) .erp-step-back {
-    animation: erp-step-back var(--motion-fast) var(--ease-enter);
-  }
-
-  :root:not([data-reduced-motion="true"]) .erp-alert,
-  :root:not([data-reduced-motion="true"]) .erp-enter-subtle,
-  :root:not([data-reduced-motion="true"]) .erp-disclosure[open] > :not(summary) {
-    transition:
-      opacity var(--motion-feedback) var(--ease-enter),
-      transform var(--motion-feedback) var(--ease-enter);
-  }
-
-  :root:not([data-reduced-motion="true"]) .erp-cart-line-enter {
-    transition:
-      background-color var(--motion-fast) var(--ease-standard),
-      opacity var(--motion-fast) var(--ease-enter),
-      transform var(--motion-fast) var(--ease-enter);
-  }
-
-  :root:not([data-reduced-motion="true"]) .erp-pin-dot {
-    transition:
-      opacity var(--motion-micro) var(--ease-standard),
-      transform var(--motion-micro) var(--ease-standard);
-  }
-
-  @starting-style {
-    :root:not([data-reduced-motion="true"]) .erp-alert,
-    :root:not([data-reduced-motion="true"]) .erp-enter-subtle,
-    :root:not([data-reduced-motion="true"]) .erp-disclosure[open] > :not(summary) {
-      opacity: 0;
-      transform: translateY(calc(-1 * var(--motion-distance-sm)));
-    }
-
-    :root:not([data-reduced-motion="true"]) .erp-cart-line-enter {
-      opacity: 0;
-      transform: translateY(calc(-1 * var(--motion-distance-sm)));
-    }
-
-    :root:not([data-reduced-motion="true"]) .erp-pin-dot {
-      opacity: 0;
-      transform: scale(0.45);
-    }
-  }
+.erp-route-enter {
+  animation: erp-route-enter var(--motion-page) var(--ease-enter);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --motion-micro: var(--motion-instant);
-    --motion-fast: var(--motion-instant);
-    --motion-feedback: var(--motion-instant);
-    --motion-normal: var(--motion-instant);
-    --motion-moderate: var(--motion-instant);
-    --motion-page: var(--motion-instant);
-    --motion-slow: var(--motion-instant);
-    --motion-distance-micro: 0px;
-    --motion-distance-sm: 0px;
-    --motion-distance-md: 0px;
-    --motion-scale-press: 1;
-    --motion-scale-enter: 1;
-    scroll-behavior: auto;
+.erp-skeleton-pulse {
+  animation: erp-skeleton-pulse 1.6s var(--ease-linear) infinite;
+}
+
+.erp-badge-pop {
+  animation: erp-badge-pop var(--motion-feedback) var(--ease-standard);
+}
+
+.erp-step-forward {
+  animation: erp-step-forward var(--motion-fast) var(--ease-enter);
+}
+
+.erp-step-back {
+  animation: erp-step-back var(--motion-fast) var(--ease-enter);
+}
+
+.erp-alert,
+.erp-enter-subtle,
+.erp-disclosure[open] > :not(summary) {
+  transition:
+    opacity var(--motion-feedback) var(--ease-enter),
+    transform var(--motion-feedback) var(--ease-enter);
+}
+
+.erp-cart-line-enter {
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    opacity var(--motion-fast) var(--ease-enter),
+    transform var(--motion-fast) var(--ease-enter);
+}
+
+.erp-pin-dot {
+  transition:
+    opacity var(--motion-micro) var(--ease-standard),
+    transform var(--motion-micro) var(--ease-standard);
+}
+
+@starting-style {
+  .erp-alert,
+  .erp-enter-subtle,
+  .erp-disclosure[open] > :not(summary) {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--motion-distance-sm)));
   }
 
-  .responsive-table tbody tr,
-  .erp-row-chevron,
-  .erp-status-badge,
-  .erp-card-interactive,
-  .erp-tab,
-  .erp-chip,
-  .erp-checkbox,
-  .erp-radio,
-  .erp-segmented-thumb,
-  .erp-disclosure > summary svg:last-child {
-    transition: none;
+  .erp-cart-line-enter {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--motion-distance-sm)));
   }
 
-  .erp-chip:enabled:active,
-  .erp-tab:enabled:active,
-  .erp-checkbox:enabled:active,
-  .erp-radio:enabled:active,
-  .responsive-table tbody tr.erp-row-clickable:hover .erp-row-chevron,
-  .responsive-table tbody tr.erp-row-clickable[data-selected="true"] .erp-row-chevron,
-  .erp-btn-primary:enabled:hover,
-  a.erp-btn-primary:hover,
-  .erp-btn-outline:enabled:hover,
-  a.erp-btn-outline:hover,
-  .erp-btn-destructive:enabled:hover,
-  a.erp-btn-destructive:hover,
-  .erp-btn-floating:enabled:hover,
-  a.erp-btn-floating:hover,
-  .erp-btn-floating-glass:enabled:hover,
-  a.erp-btn-floating-glass:hover,
-  .erp-btn-floating-danger:enabled:hover,
-  a.erp-btn-floating-danger:hover {
-    transform: none;
+  .erp-pin-dot {
+    opacity: 0;
+    transform: scale(0.45);
   }
-}
-
-[data-reduced-motion="true"] {
-  --motion-micro: var(--motion-instant);
-  --motion-fast: var(--motion-instant);
-  --motion-feedback: var(--motion-instant);
-  --motion-normal: var(--motion-instant);
-  --motion-moderate: var(--motion-instant);
-  --motion-page: var(--motion-instant);
-  --motion-slow: var(--motion-instant);
-  --motion-distance-micro: 0px;
-  --motion-distance-sm: 0px;
-  --motion-distance-md: 0px;
-  --motion-scale-press: 1;
-  --motion-scale-enter: 1;
-  scroll-behavior: auto;
-}
-
-[data-reduced-motion="true"] .erp-route-enter,
-[data-reduced-motion="true"] .erp-skeleton-pulse,
-[data-reduced-motion="true"] .erp-badge-pop,
-[data-reduced-motion="true"] .erp-step-forward,
-[data-reduced-motion="true"] .erp-step-back,
-[data-reduced-motion="true"] .animate-pulse,
-[data-reduced-motion="true"] .animate-spin {
-  animation: none !important;
-}
-
-[data-reduced-motion="true"] *,
-[data-reduced-motion="true"] *::before,
-[data-reduced-motion="true"] *::after {
-  transition-duration: 0ms !important;
-}
-
-[data-reduced-motion="true"] .erp-chip:enabled:active,
-[data-reduced-motion="true"] .erp-tab:enabled:active,
-[data-reduced-motion="true"] .erp-checkbox:enabled:active,
-[data-reduced-motion="true"] .erp-radio:enabled:active,
-[data-reduced-motion="true"] .responsive-table tbody tr.erp-row-clickable:hover .erp-row-chevron,
-[data-reduced-motion="true"]
-  .responsive-table
-  tbody
-  tr.erp-row-clickable[data-selected="true"]
-  .erp-row-chevron,
-[data-reduced-motion="true"] .erp-btn-primary:enabled:hover,
-[data-reduced-motion="true"] a.erp-btn-primary:hover,
-[data-reduced-motion="true"] .erp-btn-outline:enabled:hover,
-[data-reduced-motion="true"] a.erp-btn-outline:hover,
-[data-reduced-motion="true"] .erp-btn-destructive:enabled:hover,
-[data-reduced-motion="true"] a.erp-btn-destructive:hover,
-[data-reduced-motion="true"] .erp-btn-floating:enabled:hover,
-[data-reduced-motion="true"] a.erp-btn-floating:hover,
-[data-reduced-motion="true"] .erp-btn-floating-glass:enabled:hover,
-[data-reduced-motion="true"] a.erp-btn-floating-glass:hover,
-[data-reduced-motion="true"] .erp-btn-floating-danger:enabled:hover,
-[data-reduced-motion="true"] a.erp-btn-floating-danger:hover {
-  transform: none;
 }

@@ -14,10 +14,6 @@ class RetailErpApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
     final prefs = ref.watch(preferencesControllerProvider);
-    final reduceMotion =
-        MediaQuery.maybeDisableAnimationsOf(context) ??
-        View.maybeOf(context)?.platformDispatcher.accessibilityFeatures.disableAnimations ??
-        false;
 
     return MaterialApp.router(
       onGenerateTitle: (ctx) => ctx.l10n.appTitle,
@@ -27,7 +23,7 @@ class RetailErpApp extends ConsumerWidget {
       highContrastTheme: AppTheme.highContrastLight(locale: prefs.locale),
       highContrastDarkTheme: AppTheme.highContrastDark(locale: prefs.locale),
       themeMode: prefs.themeMode.toThemeMode(),
-      themeAnimationDuration: reduceMotion ? Duration.zero : AppMotion.normal,
+      themeAnimationDuration: AppMotion.normal,
       themeAnimationCurve: AppMotion.curveStandard,
       locale: prefs.locale.toLocale(),
       supportedLocales: const <Locale>[Locale('en'), Locale('my')],

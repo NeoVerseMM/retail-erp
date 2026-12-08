@@ -25,13 +25,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Radio } from "@/components/ui/radio";
 import { SearchInput } from "@/components/ui/search-input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
-import { usePreferences } from "@/providers/preferences-provider";
 import { useToast } from "@/providers/toast-provider";
 
 interface MotionShowcaseProps {
@@ -71,8 +69,7 @@ const MOTION_PRINCIPLES = [
     id: "status",
     titleEn: "Status",
     titleMy: "အခြေအနေ",
-    summary:
-      "Signals lifecycle progress and saving states clearly under both full and reduced motion.",
+    summary: "Signals lifecycle progress and saving states clearly with non-blocking feedback.",
   },
 ] as const;
 
@@ -112,10 +109,10 @@ const MINI_ROUTES = [
 
 const CROSS_PLATFORM_PARITY_ROWS = [
   {
-    category: "Instant / Reduced",
+    category: "Instant",
     webToken: "--motion-instant (0ms)",
     flutterToken: "AppMotion.instant (0ms)",
-    role: "Reduced motion & immediate state updates",
+    role: "Immediate non-animated state updates",
   },
   {
     category: "Micro",
@@ -164,12 +161,6 @@ const CROSS_PLATFORM_PARITY_ROWS = [
     webToken: "--motion-distance-{micro,sm,md} (2/4/8px) · --motion-scale-{press,enter}",
     flutterToken: "AppMotion.distance{Micro,Sm,Md} · AppMotion.scale{Press,Enter}",
     role: "Subtle compositor-only offsets; no bounce or large zoom",
-  },
-  {
-    category: "Reduced Motion API",
-    webToken: "prefers-reduced-motion: reduce + [data-reduced-motion='true']",
-    flutterToken: "MediaQuery.disableAnimationsOf(context) + AppMotion.duration/curve",
-    role: "OS preference always wins; WCAG 2.2 AA & SC 2.3.3 AAA",
   },
 ] as const;
 
@@ -221,12 +212,7 @@ function EasingCurveSvg({ spec }: { readonly spec: MotionEasingTokenSpec }) {
 }
 
 export function MotionShowcase({ isMy }: MotionShowcaseProps) {
-  const { isReducedMotion, systemPrefersReducedMotion, motionPreference } = usePreferences();
   const { pushToast } = useToast();
-
-  // Item 10: Local reduced-motion preview (never overrides OS reduced motion)
-  const [previewReduced, setPreviewReduced] = useState(false);
-  const effectiveReducedPreview = isReducedMotion || previewReduced;
 
   // Item 1: Duration scale user-triggered track toggles (never auto-plays)
   const [durationToggled, setDurationToggled] = useState<Record<string, boolean>>({});
@@ -326,7 +312,6 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
       return;
     }
     setSaveState("saving");
-    const delayMs = effectiveReducedPreview ? 180 : 600;
     saveTimerRef.current = window.setTimeout(() => {
       setSaveState("saved");
       pushToast({
@@ -336,19 +321,15 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
           : "Ledger updated with calm 180ms feedback transition.",
         variant: "success",
       });
-    }, delayMs);
+    }, 600);
   }
 
   const activeStatus = STATUS_CYCLE[statusIndex] ?? STATUS_CYCLE[0];
   const activeRoute = MINI_ROUTES.find((item) => item.id === activeRouteId) ?? MINI_ROUTES[0];
 
   return (
-    <div
-      className="space-y-3.5"
-      data-testid="ds-motion-showcase"
-      data-reduced-motion={effectiveReducedPreview ? "true" : undefined}
-    >
-      {/* 0 & 10. Principles, Guardrails & Reduced Motion Preview Mode */}
+    <div className="space-y-3.5" data-testid="ds-motion-showcase">
+      {/* 0. Principles & Guardrails */}
       <Card variant="surface" data-testid="ds-motion-overview-card">
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
@@ -366,56 +347,9 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
                 : "Every demonstration below is strictly user-triggered (nothing auto-plays on load) and uses compositor-only properties (transform & opacity) without animating blur."}
             </CardDescription>
           </div>
-
-          <div
-            className="erp-surface-subtle flex shrink-0 flex-wrap items-center gap-2.5 rounded-[var(--radius-control)] border border-[var(--border-subtle)] px-3 py-2"
-            data-testid="ds-motion-reduced-preview-box"
-          >
-            <div className="space-y-0.5">
-              <Label
-                htmlFor="ds-motion-reduced-preview-toggle"
-                className="erp-type-body-strong text-[var(--text-primary)]"
-              >
-                {isMy ? "Reduced Motion နမူနာကြည့်ရန်" : "Reduced Motion Preview"}
-              </Label>
-              <p className="erp-type-caption font-mono text-[var(--text-secondary)]">
-                OS: {systemPrefersReducedMotion ? "reduce" : "no-preference"} · App:{" "}
-                {motionPreference.toLowerCase()}
-              </p>
-            </div>
-            <Switch
-              id="ds-motion-reduced-preview-toggle"
-              data-testid="ds-motion-reduced-preview-toggle"
-              checked={effectiveReducedPreview}
-              disabled={isReducedMotion}
-              onCheckedChange={setPreviewReduced}
-              aria-label={isMy ? "Reduced Motion နမူနာဖွင့်/ပိတ်" : "Toggle Reduced Motion preview mode"}
-            />
-          </div>
         </CardHeader>
 
         <CardContent className="space-y-3">
-          {effectiveReducedPreview ? (
-            <Alert variant="default" data-testid="ds-motion-reduced-banner">
-              <AlertTitle>
-                {isReducedMotion
-                  ? isMy
-                    ? "Reduced Motion စနစ် ဖွင့်ထားပါသည်"
-                    : "Reduced Motion Active (OS or User Preference)"
-                  : isMy
-                    ? "Reduced Motion နမူနာမုဒ် ဖွင့်ထားပါသည်"
-                    : "Reduced Motion Preview Active"}
-              </AlertTitle>
-              <AlertDescription>
-                All <code className="font-mono">--motion-*</code> durations collapse to{" "}
-                <code className="font-mono">0ms</code>, distances to{" "}
-                <code className="font-mono">0px</code>, scales to{" "}
-                <code className="font-mono">1</code>, and pulsing/route keyframes are disabled (WCAG
-                2.2 AA &amp; SC 2.3.3 AAA).
-              </AlertDescription>
-            </Alert>
-          ) : null}
-
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
             {MOTION_PRINCIPLES.map((principle) => (
               <div
@@ -480,7 +414,7 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
                         {token.name}
                       </span>
                       <code className="erp-type-caption font-mono text-[var(--accent-interactive)] tabular-nums">
-                        {effectiveReducedPreview ? "0ms (reduced)" : `${token.ms}ms`}
+                        {`${token.ms}ms`}
                       </code>
                       <code className="erp-type-caption hidden font-mono text-[var(--text-muted)] sm:inline">
                         {token.cssVar}
@@ -570,7 +504,7 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
                       style={{
                         transform: easingToggled ? "translateX(300%)" : "translateX(0%)",
                         transitionProperty: "transform",
-                        transitionDuration: effectiveReducedPreview ? "0ms" : "480ms",
+                        transitionDuration: "480ms",
                         transitionTimingFunction: `var(${spec.cssVar})`,
                       }}
                     />
@@ -899,16 +833,12 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
                   Static App Chrome · {activeRoute.code}
                 </span>
                 <span className="erp-type-caption text-[var(--text-muted)]">
-                  {effectiveReducedPreview ? "Instant (0ms)" : "260ms --ease-enter"}
+                  260ms --ease-enter
                 </span>
               </div>
               <div
                 key={`${activeRoute.id}-${routeTransitionTick}`}
-                className={
-                  routeTransitionTick > 0 && !effectiveReducedPreview
-                    ? "erp-route-enter p-3.5"
-                    : "p-3.5"
-                }
+                className={routeTransitionTick > 0 ? "erp-route-enter p-3.5" : "p-3.5"}
                 data-testid="ds-motion-route-stage"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -972,9 +902,8 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
               </span>
             </CardTitle>
             <CardDescription>
-              Skeleton pulse is on-demand (off on initial render) and collapses to static neutral
-              bars under Reduced Motion. Save actions pair non-blocking spinners with calm 180ms
-              inline alerts and toasts.
+              Skeleton pulse is on-demand (off on initial render). Save actions pair non-blocking
+              spinners with calm 180ms inline alerts and toasts.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -1079,9 +1008,8 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
       >
         <div className="space-y-4">
           <p className="erp-type-body text-[var(--text-secondary)]">
-            Under Reduced Motion (<code className="font-mono">prefers-reduced-motion: reduce</code>{" "}
-            or Settings preference), this dialog opens and closes instantly without translation or
-            scaling.
+            Modal dialogs animate strictly with compositor-only opacity and transform while leaving
+            backdrop blur static and preserving keyboard focus restoration.
           </p>
           <div className="flex justify-end gap-2">
             <Button

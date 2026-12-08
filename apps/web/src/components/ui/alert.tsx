@@ -63,13 +63,13 @@ export function Alert({
       {!hideIcon ? (
         <span
           aria-hidden="true"
-          className="erp-alert-icon-well pointer-events-none absolute start-3.5 top-3 inline-flex size-[34px] items-center justify-center rounded-full"
+          className="erp-alert-icon-well pointer-events-none absolute start-3.5 top-1/2 inline-flex size-[34px] -translate-y-1/2 items-center justify-center rounded-full"
         >
           <AppleSemanticFillGlyph kind={ALERT_FILL_KIND[resolvedVariant]} />
         </span>
       ) : null}
       {action ? (
-        <div className="flex flex-wrap items-start justify-between gap-3 sm:items-center">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">{children}</div>
           <div className="shrink-0">{action}</div>
         </div>

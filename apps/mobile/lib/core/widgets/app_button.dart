@@ -41,7 +41,6 @@ class AppButton extends StatelessWidget {
     final effectivePressed = isLoading ? null : onPressed;
     final iconSize = compact ? 16.0 : 18.0;
     final iconGap = compact ? 6.0 : AppSpacing.sm;
-    final reducedMotion = AppMotion.shouldReduceMotion(context);
     final microDuration = AppMotion.duration(context, AppMotion.micro);
 
     TextStyle buttonTextStyle(Color fg) => AppTypography.withMyanmarSafety(
@@ -56,7 +55,6 @@ class AppButton extends StatelessWidget {
             height: iconSize,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              value: reducedMotion ? 0.72 : null,
               valueColor: AlwaysStoppedAnimation<Color>(_foregroundFor(colors)),
             ),
           )

@@ -349,7 +349,7 @@ export function DailyClosingTab({ branches }: DailyClosingTabProps) {
                 className="min-h-[max(1.75rem,var(--target-size))] gap-1.5"
               >
                 <RefreshCw
-                  className={`size-3.5 ${previewQuery.isFetching ? "animate-spin motion-reduce:animate-none" : ""}`}
+                  className={`size-3.5 ${previewQuery.isFetching ? "animate-spin" : ""}`}
                   aria-hidden="true"
                 />
                 <span>{t("cash.dailyClosing.refreshButton")}</span>

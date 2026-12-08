@@ -244,7 +244,6 @@ Widget _buildPortalApp(
   Key? scopeKey,
   double textScale = 1.0,
   bool highContrast = false,
-  bool disableAnimations = false,
 }) {
   return ProviderScope(
     key: scopeKey,
@@ -261,11 +260,8 @@ Widget _buildPortalApp(
           child: Builder(
             builder: (BuildContext innerContext) {
               return MediaQuery(
-                data: MediaQuery.of(innerContext).copyWith(
-                  textScaler: TextScaler.linear(textScale),
-                  highContrast: highContrast,
-                  disableAnimations: disableAnimations,
-                ),
+                data: MediaQuery.of(innerContext)
+                    .copyWith(textScaler: TextScaler.linear(textScale), highContrast: highContrast),
                 child: const RetailErpApp(),
               );
             },
@@ -633,7 +629,7 @@ void main() {
     );
 
     testWidgets(
-      'Wave 3B bounds BackdropFilter to <= 2 shell regions, keeps AppCard/Login opaque, and suppresses underlying blurs under stacked modals or highContrast/disableAnimations',
+      'Wave 3B bounds BackdropFilter to <= 2 shell regions, keeps AppCard/Login opaque, and suppresses underlying blurs under stacked modals or highContrast',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1.0;
@@ -710,7 +706,7 @@ void main() {
         expect(find.byType(AppFloatingNavCapsule), findsNothing);
         expect(find.byType(BackdropFilter), findsOneWidget);
 
-        // High Contrast & Reduce Motion degrade all glass surfaces to opaque (0 BackdropFilters).
+        // High Contrast degrades all glass surfaces to opaque (0 BackdropFilters).
         tester.view.physicalSize = const Size(390, 844);
         await tester.pumpWidget(
           _buildPortalApp(
@@ -719,18 +715,6 @@ void main() {
             prefsRepo,
             scopeKey: const ValueKey<String>('hc'),
             highContrast: true,
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(find.byType(BackdropFilter), findsNothing);
-
-        await tester.pumpWidget(
-          _buildPortalApp(
-            authRepo,
-            portalRepo,
-            prefsRepo,
-            scopeKey: const ValueKey<String>('rm'),
-            disableAnimations: true,
           ),
         );
         await tester.pumpAndSettle();
@@ -773,22 +757,15 @@ void main() {
 
   group('Liquid Mist v3.3 — Tier 2: Boundaries, High Contrast, 2.0x Scale, DiagnosticsSheet & Myanmar Safety', () {
     testWidgets(
-      'AppGlassSurface uses bounded sigma <= 14 and drops BackdropFilter on highContrast/disableAnimations',
+      'AppGlassSurface uses bounded sigma <= 14 and drops BackdropFilter on highContrast',
       (WidgetTester tester) async {
-        Future<void> pumpGlass({
-          ThemeData? theme,
-          bool highContrast = false,
-          bool disableAnimations = false,
-        }) async {
+        Future<void> pumpGlass({ThemeData? theme, bool highContrast = false}) async {
           await tester.pumpWidget(
             MaterialApp(
               themeAnimationDuration: Duration.zero,
               theme: theme ?? AppTheme.light(),
               home: MediaQuery(
-                data: MediaQueryData(
-                  highContrast: highContrast,
-                  disableAnimations: disableAnimations,
-                ),
+                data: MediaQueryData(highContrast: highContrast),
                 child: const Scaffold(
                   body: Center(
                     child: AppGlassSurface(
@@ -806,9 +783,6 @@ void main() {
         expect(find.byType(BackdropFilter), findsOneWidget);
 
         await pumpGlass(highContrast: true);
-        expect(find.byType(BackdropFilter), findsNothing);
-
-        await pumpGlass(disableAnimations: true);
         expect(find.byType(BackdropFilter), findsNothing);
 
         await pumpGlass(theme: AppTheme.highContrastLight());

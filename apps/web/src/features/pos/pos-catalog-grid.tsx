@@ -74,12 +74,12 @@ export const PosProductTile = memo(function PosProductTile({
           : `${product.sku} — ${label.combined}`
       }
       onClick={() => onPick(product)}
-      className={`erp-pos-tile @container/tile group flex min-h-[78px] max-w-full min-w-0 flex-col justify-between rounded-[var(--radius-md)] border px-2.5 py-2 text-start transition-[border-color,background-color,transform,scale] duration-[var(--motion-micro)] ease-[var(--ease-standard)] motion-reduce:transition-none @[185px]/tile:min-h-[84px] @[185px]/tile:px-3 @[185px]/tile:py-2.5 ${
+      className={`erp-pos-tile @container/tile group flex min-h-[78px] max-w-full min-w-0 flex-col justify-between rounded-[var(--radius-md)] border px-2.5 py-2 text-start transition-[border-color,background-color,transform,scale] duration-[var(--motion-micro)] ease-[var(--ease-standard)] @[185px]/tile:min-h-[84px] @[185px]/tile:px-3 @[185px]/tile:py-2.5 ${
         isOutOfStock
           ? "cursor-not-allowed border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/60"
           : isInCart
-            ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)]/65 active:scale-[var(--motion-scale-press)] motion-reduce:active:scale-100"
-            : "border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xs hover:border-[var(--border-default)] active:scale-[var(--motion-scale-press)] motion-reduce:active:scale-100"
+            ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)]/65 active:scale-[var(--motion-scale-press)]"
+            : "border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xs hover:border-[var(--border-default)] active:scale-[var(--motion-scale-press)]"
       }`}
     >
       <div className="flex min-w-0 items-start justify-between gap-1.5 @[185px]/tile:gap-2">

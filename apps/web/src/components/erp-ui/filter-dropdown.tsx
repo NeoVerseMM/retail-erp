@@ -89,7 +89,7 @@ export function FilterDropdown<T extends string = string>({
           value={value}
           onChange={(event) => onChange(event.target.value as T)}
           className={cn(
-            "erp-select erp-select-native erp-input-tactile erp-type-label col-start-1 row-start-1 h-8 min-h-[max(2rem,var(--target-size))] w-full max-w-full min-w-[8.25rem] cursor-pointer truncate rounded-[var(--radius-control-web)] border py-1 pe-7 transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+            "erp-select erp-select-native erp-input-tactile erp-type-label col-start-1 row-start-1 h-8 min-h-[max(2rem,var(--target-size))] w-full max-w-full min-w-[8.25rem] cursor-pointer truncate rounded-[var(--radius-control-web)] border py-1 pe-7 transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50",
             hasLeadingIcon ? "ps-7" : "ps-2.5",
             active
               ? "border-[var(--accent-interactive)]/50 bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"

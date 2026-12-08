@@ -353,7 +353,7 @@ export function NeedsAttentionCard({
               <li key={row.id}>
                 <Link
                   href={row.href}
-                  className="group flex items-start gap-2.5 px-3 py-2.5 transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]/60 sm:px-4 sm:py-3"
+                  className="group flex items-start gap-2.5 px-3 py-2.5 transition-colors hover:bg-[var(--bg-surface-muted)]/60 sm:px-4 sm:py-3"
                 >
                   <span
                     aria-hidden="true"
@@ -364,7 +364,7 @@ export function NeedsAttentionCard({
                     <span className="erp-type-label inline-flex shrink-0 items-center gap-0.5 font-medium text-[var(--accent-interactive)] group-hover:underline">
                       <span>{row.actionLabel}</span>
                       <ChevronRight
-                        className="size-3.5 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+                        className="size-3.5 transition-transform group-hover:translate-x-0.5"
                         aria-hidden="true"
                       />
                     </span>

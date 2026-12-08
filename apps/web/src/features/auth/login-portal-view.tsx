@@ -398,7 +398,7 @@ export function LoginPortalView() {
                 <Link
                   href="/counter"
                   data-testid="login-counter-lock-link"
-                  className="erp-type-button-label erp-touch-primary inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[var(--radius-pill)] border border-[var(--border-default)] bg-[var(--bg-surface-muted)] px-4 py-2 text-[var(--text-primary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                  className="erp-type-button-label erp-touch-primary inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[var(--radius-pill)] border border-[var(--border-default)] bg-[var(--bg-surface-muted)] px-4 py-2 text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                 >
                   <Tablet
                     className="size-3.5 shrink-0 text-[var(--accent-interactive)]"

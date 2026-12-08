@@ -253,17 +253,14 @@ void main() {
   );
 
   testWidgets(
-    'AppGlassSurface renders bounded BackdropFilter and falls back opaque on highContrast/disableAnimations',
+    'AppGlassSurface renders bounded BackdropFilter and falls back opaque on highContrast',
     (tester) async {
-      Future<void> pumpGlass({bool highContrast = false, bool disableAnimations = false}) {
+      Future<void> pumpGlass({bool highContrast = false}) {
         return tester.pumpWidget(
           MaterialApp(
             theme: AppTheme.light(),
             home: MediaQuery(
-              data: MediaQueryData(
-                highContrast: highContrast,
-                disableAnimations: disableAnimations,
-              ),
+              data: MediaQueryData(highContrast: highContrast),
               child: const Scaffold(
                 body: Center(
                   child: AppGlassSurface(
@@ -281,9 +278,6 @@ void main() {
       expect(find.byType(BackdropFilter), findsOneWidget);
 
       await pumpGlass(highContrast: true);
-      expect(find.byType(BackdropFilter), findsNothing);
-
-      await pumpGlass(disableAnimations: true);
       expect(find.byType(BackdropFilter), findsNothing);
     },
   );

@@ -1358,11 +1358,7 @@ void main() {
             MaterialApp(
               theme: darkTheme,
               home: MediaQuery(
-                data: const MediaQueryData(
-                  textScaler: TextScaler.linear(2.0),
-                  highContrast: true,
-                  disableAnimations: true,
-                ),
+                data: const MediaQueryData(textScaler: TextScaler.linear(2.0), highContrast: true),
                 child: Scaffold(
                   appBar: const AppGlassAppBar(title: Text('Invoice Detail')),
                   body: SingleChildScrollView(

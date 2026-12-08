@@ -57,7 +57,7 @@ const DashboardTrendChart = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="erp-skeleton-pulse h-56 rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+      <div className="erp-skeleton-pulse h-56 rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)]" />
     ),
   },
 );
@@ -70,7 +70,7 @@ const DashboardTopProductsChart = dynamic(
     ssr: false,
     loading: () => (
       <div className="p-4">
-        <div className="erp-skeleton-pulse h-44 rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+        <div className="erp-skeleton-pulse h-44 rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)]" />
       </div>
     ),
   },
@@ -80,7 +80,7 @@ const DashboardDonutChart = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="erp-skeleton-pulse h-36 rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+      <div className="erp-skeleton-pulse h-36 rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)]" />
     ),
   },
 );
@@ -1066,10 +1066,10 @@ export default function AdminDashboardPage() {
                           className="flex min-h-[3.25rem] items-center justify-between gap-3 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3.5 py-2.5"
                         >
                           <div className="space-y-1.5">
-                            <div className="erp-skeleton-pulse h-3.5 w-44 rounded-[var(--radius-xs)] bg-[var(--bg-surface)] motion-reduce:animate-none" />
-                            <div className="erp-skeleton-pulse h-2.5 w-60 rounded-[var(--radius-xs)] bg-[var(--bg-surface)] motion-reduce:animate-none" />
+                            <div className="erp-skeleton-pulse h-3.5 w-44 rounded-[var(--radius-xs)] bg-[var(--bg-surface)]" />
+                            <div className="erp-skeleton-pulse h-2.5 w-60 rounded-[var(--radius-xs)] bg-[var(--bg-surface)]" />
                           </div>
-                          <div className="erp-skeleton-pulse h-7 w-24 shrink-0 rounded-[var(--radius-xs)] bg-[var(--bg-surface)] motion-reduce:animate-none" />
+                          <div className="erp-skeleton-pulse h-7 w-24 shrink-0 rounded-[var(--radius-xs)] bg-[var(--bg-surface)]" />
                           <span className="sr-only">{t("actions.loading")}</span>
                         </div>
                       );
@@ -1106,7 +1106,7 @@ export default function AdminDashboardPage() {
                             <Link
                               data-erp-control
                               href="/admin/cash?tab=my-session"
-                              className="erp-type-button-label inline-flex min-h-[max(2rem,var(--target-size))] items-center rounded-[var(--radius-control-web)] border border-[var(--status-success-border)] bg-[var(--bg-surface)] px-2.5 py-1.5 transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
+                              className="erp-type-button-label inline-flex min-h-[max(2rem,var(--target-size))] items-center rounded-[var(--radius-control-web)] border border-[var(--status-success-border)] bg-[var(--bg-surface)] px-2.5 py-1.5 transition-colors hover:bg-[var(--bg-surface-muted)]"
                             >
                               {t("cash.closeHandoverButton")}
                             </Link>
@@ -1139,7 +1139,7 @@ export default function AdminDashboardPage() {
                             <Link
                               data-erp-control
                               href={canInspectSessions ? "/admin/cash?tab=sessions" : "/admin/cash"}
-                              className="erp-type-button-label inline-flex min-h-[max(2rem,var(--target-size))] items-center rounded-[var(--radius-control-web)] border border-[var(--status-danger-border)] bg-[var(--bg-surface)] px-2.5 py-1.5 transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
+                              className="erp-type-button-label inline-flex min-h-[max(2rem,var(--target-size))] items-center rounded-[var(--radius-control-web)] border border-[var(--status-danger-border)] bg-[var(--bg-surface)] px-2.5 py-1.5 transition-colors hover:bg-[var(--bg-surface-muted)]"
                             >
                               {canInspectSessions
                                 ? t("cash.manageOpenSessionsButton")
@@ -1173,7 +1173,7 @@ export default function AdminDashboardPage() {
                             <Link
                               data-erp-control
                               href="/admin/cash"
-                              className="erp-type-button-label inline-flex min-h-[max(2rem,var(--target-size))] items-center rounded-[var(--radius-control-web)] border border-[var(--status-info-border)] bg-[var(--bg-surface)] px-2.5 py-1.5 transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
+                              className="erp-type-button-label inline-flex min-h-[max(2rem,var(--target-size))] items-center rounded-[var(--radius-control-web)] border border-[var(--status-info-border)] bg-[var(--bg-surface)] px-2.5 py-1.5 transition-colors hover:bg-[var(--bg-surface-muted)]"
                             >
                               {t("cash.openSessionButton")}
                             </Link>
@@ -1206,7 +1206,7 @@ export default function AdminDashboardPage() {
                           <Link
                             data-erp-control
                             href="/admin/cash"
-                            className="erp-type-button-label inline-flex min-h-[max(2rem,var(--target-size))] items-center rounded-[var(--radius-control-web)] border border-[var(--status-warning-border)] bg-[var(--bg-surface)] px-2.5 py-1.5 transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
+                            className="erp-type-button-label inline-flex min-h-[max(2rem,var(--target-size))] items-center rounded-[var(--radius-control-web)] border border-[var(--status-warning-border)] bg-[var(--bg-surface)] px-2.5 py-1.5 transition-colors hover:bg-[var(--bg-surface-muted)]"
                           >
                             {t("cash.openSessionButton")}
                           </Link>
@@ -1220,7 +1220,7 @@ export default function AdminDashboardPage() {
                 {hasPermission("sales.create") ? (
                   <Link
                     href="/admin/pos"
-                    className="erp-surface-subtle group flex flex-col justify-between rounded-[var(--radius-card)] p-3.5 transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface-elevated)] md:col-span-6"
+                    className="erp-surface-subtle group flex flex-col justify-between rounded-[var(--radius-card)] p-3.5 transition-colors hover:bg-[var(--bg-surface-elevated)] md:col-span-6"
                   >
                     <div className="space-y-2">
                       <span
@@ -1253,7 +1253,7 @@ export default function AdminDashboardPage() {
                   {hasPermission("customers.read") ? (
                     <Link
                       href="/admin/customers"
-                      className="erp-surface-subtle group flex items-start justify-between gap-2.5 rounded-[var(--radius-card)] p-3 transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface)]"
+                      className="erp-surface-subtle group flex items-start justify-between gap-2.5 rounded-[var(--radius-card)] p-3 transition-colors hover:bg-[var(--bg-surface)]"
                     >
                       <div className="flex min-w-0 items-start gap-2.5">
                         <span
@@ -1272,7 +1272,7 @@ export default function AdminDashboardPage() {
                         </div>
                       </div>
                       <ArrowUpRight
-                        className="mt-0.5 size-4 shrink-0 text-[var(--text-muted)] transition-colors motion-reduce:transition-none group-hover:text-[var(--accent-interactive)]"
+                        className="mt-0.5 size-4 shrink-0 text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent-interactive)]"
                         aria-hidden="true"
                       />
                     </Link>
@@ -1280,7 +1280,7 @@ export default function AdminDashboardPage() {
 
                   <Link
                     href="/admin/profile"
-                    className="erp-surface-subtle group flex items-start justify-between gap-2.5 rounded-[var(--radius-card)] p-3 transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface)]"
+                    className="erp-surface-subtle group flex items-start justify-between gap-2.5 rounded-[var(--radius-card)] p-3 transition-colors hover:bg-[var(--bg-surface)]"
                   >
                     <div className="flex min-w-0 items-start gap-2.5">
                       <span
@@ -1297,7 +1297,7 @@ export default function AdminDashboardPage() {
                       </div>
                     </div>
                     <ArrowUpRight
-                      className="mt-0.5 size-4 shrink-0 text-[var(--text-muted)] transition-colors motion-reduce:transition-none group-hover:text-[var(--accent-interactive)]"
+                      className="mt-0.5 size-4 shrink-0 text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent-interactive)]"
                       aria-hidden="true"
                     />
                   </Link>
@@ -1326,10 +1326,10 @@ export default function AdminDashboardPage() {
                         <Link
                           key={mod.key}
                           href={mod.href}
-                          className="erp-surface-subtle group flex items-start gap-2.5 rounded-[var(--radius-control-web)] p-2.5 transition-colors motion-reduce:transition-none hover:border-[var(--border-default)] hover:bg-[var(--bg-surface)]"
+                          className="erp-surface-subtle group flex items-start gap-2.5 rounded-[var(--radius-control-web)] p-2.5 transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-surface)]"
                         >
                           <Icon
-                            className="mt-0.5 size-4 shrink-0 text-[var(--text-secondary)] transition-colors motion-reduce:transition-none group-hover:text-[var(--accent-interactive)]"
+                            className="mt-0.5 size-4 shrink-0 text-[var(--text-secondary)] transition-colors group-hover:text-[var(--accent-interactive)]"
                             aria-hidden="true"
                           />
                           <div className="min-w-0">

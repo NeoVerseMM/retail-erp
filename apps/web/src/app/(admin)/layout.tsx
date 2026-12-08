@@ -56,7 +56,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       >
         <div className="erp-surface-card flex items-center gap-3 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5 shadow-[var(--elevation-card)]">
           <Loader2
-            className="size-4 shrink-0 animate-spin text-[var(--accent-interactive)] motion-reduce:animate-none"
+            className="size-4 shrink-0 animate-spin text-[var(--accent-interactive)]"
             aria-hidden="true"
           />
           <span className="erp-type-body font-medium text-[var(--text-secondary)]">

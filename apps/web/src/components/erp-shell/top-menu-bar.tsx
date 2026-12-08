@@ -147,7 +147,7 @@ export function TopMenuBar({
         <Link
           href="/admin"
           title={tenantName}
-          className="erp-type-navigation-label mr-1.5 flex max-w-44 min-w-0 items-center gap-1.5 rounded-[var(--radius-control-web)] px-1.5 py-0.5 font-semibold text-[var(--text-primary)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)]"
+          className="erp-type-navigation-label mr-1.5 flex max-w-44 min-w-0 items-center gap-1.5 rounded-[var(--radius-control-web)] px-1.5 py-0.5 font-semibold text-[var(--text-primary)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-[var(--bg-surface-muted)]"
         >
           <ShopBrandMark name={tenantName} logoUrl={tenantLogoUrl} size="sm" />
           <span className="truncate">{tenantName}</span>
@@ -160,7 +160,7 @@ export function TopMenuBar({
               key={mod.key}
               href={mod.href}
               aria-current={active ? "page" : undefined}
-              className={`erp-type-navigation-label inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+              className={`erp-type-navigation-label inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
                 active
                   ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)] ring-1 ring-inset ring-[var(--accent-soft-border)] [box-shadow:var(--t1-chip-active-shadow)]"
                   : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -213,7 +213,7 @@ export function TopMenuBar({
                   }
                   pinnedRef.current = pinnedRef.current === group.domain ? null : group.domain;
                 }}
-                className={`erp-type-navigation-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] motion-reduce:transition-none motion-reduce:active:scale-100 ${
+                className={`erp-type-navigation-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] ${
                   containsActive
                     ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)] ring-1 ring-inset ring-[var(--accent-soft-border)] [box-shadow:var(--t1-chip-active-shadow)]"
                     : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -221,7 +221,7 @@ export function TopMenuBar({
               >
                 <span>{t(`domains.${group.domain}`)}</span>
                 <ChevronDown
-                  className="size-3.5 opacity-75 transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)] group-has-[:popover-open]/topmenu:rotate-180 motion-reduce:transition-none"
+                  className="size-3.5 opacity-75 transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)] group-has-[:popover-open]/topmenu:rotate-180"
                   aria-hidden="true"
                 />
               </button>
@@ -255,7 +255,7 @@ export function TopMenuBar({
                             // Ignore if already closed.
                           }
                         }}
-                        className={`erp-popover-row erp-type-body flex items-center gap-2 px-2.5 py-1.5 font-medium motion-reduce:transition-none ${
+                        className={`erp-popover-row erp-type-body flex items-center gap-2 px-2.5 py-1.5 font-medium ${
                           active
                             ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)] ring-1 ring-inset ring-[var(--accent-soft-border)]"
                             : "text-[var(--text-secondary)]"

@@ -109,30 +109,14 @@ Movement is intentionally restrained so dense retail screens never feel jumpy:
 ### Flutter (`apps/mobile`)
 
 - **Theme-Level Page Transitions (`AppMotion` / `LiquidMistPageTransitionsBuilder`)**: Wired in `AppTheme` for both `TargetPlatform.iOS` and `TargetPlatform.android`, and applied on `go_router` detail routes (`PortalInvoiceDetailScreen`, `PortalReceiptDetailScreen`) via `buildLiquidMistPage(...)`.
-- **Subtle Continuity + Native Back Gesture**: Pushes gently combine a `260ms` (`AppMotion.page`) opacity fade (`0.4 -> 1`) and `4%` directional settle (`--ease-enter`), pop faster in `160ms` (`AppMotion.fast`, `--ease-exit`), preserve native iOS swipe-back (`route.popGestureInProgress`), and snap cleanly (`Duration.zero`) under `MediaQuery.disableAnimationsOf(context)`.
+- **Subtle Continuity + Native Back Gesture**: Pushes gently combine a `260ms` (`AppMotion.page`) opacity fade (`0.4 -> 1`) and `4%` directional settle (`--ease-enter`), pop faster in `160ms` (`AppMotion.fast`, `--ease-exit`), and preserve native iOS swipe-back (`route.popGestureInProgress`).
 - **Theme Mode Switch**: `MaterialApp.router` uses `themeAnimationDuration: AppMotion.normal` (`200ms`) and `themeAnimationCurve: AppMotion.curveStandard`.
 
 ---
 
-## 7. Reduced Motion & Accessibility Behavior
+## 7. Motion Consistency Policy
 
-Duwun Star targets **WCAG 2.2 AA** and **WCAG 2.2 SC 2.3.3 (Animation from Interactions — AAA)**.
-
-### Web (`apps/web`)
-
-1. **OS Precedence**: `@media (prefers-reduced-motion: reduce)` unconditionally collapses `--motion-micro` through `--motion-page` (and `--motion-slow`) to `0ms`, `--motion-distance-*` to `0px`, `--motion-scale-*` to `1`, sets `scroll-behavior: auto`, and disables keyframe animations and chevron transforms.
-2. **Client-Local App Preference**: Staff users can also enable **Reduce Motion** in `/admin/settings` and `/admin/profile` (stored locally in `localStorage` under `retail_erp_motion_pref` as `"SYSTEM" | "REDUCE"` so API/DB schemas remain untouched). `PreferencesProvider` computes `isReducedMotion = systemPrefersReducedMotion || motionPreference === "REDUCE"` and sets `document.documentElement.dataset.reducedMotion`.
-   - **Non-Override Rule**: When the OS reports `prefers-reduced-motion: reduce`, the app preference **never** re-enables motion; the Settings/Profile control locks into Reduced Motion with an explicit explanation.
-3. **Scoped Explorer Preview**: Toggling Reduced Motion inside `/admin/design-system → Motion` applies `data-reduced-motion="true"` strictly to the showcase container so reviewers can verify collapsed timings safely.
-
-### Flutter (`apps/mobile`)
-
-- All motion helpers read `MediaQuery.disableAnimationsOf(context)` via `AppMotion.shouldReduceMotion(context)`:
-  - `AppMotion.duration(context, normal)` → `Duration.zero`
-  - `AppMotion.curve(context, curve)` → `AppMotion.curveLinear`
-  - `AppMotion.sheetAnimationStyle(context)` → `AnimationStyle.noAnimation`
-- `AppGlassSurface` already falls back to opaque surfaces when `disableAnimations` is active.
-- `AppLoadingState` and `AppButton` render a static accessible progress indicator (`value: 0.72`) rather than a continuously spinning ring when reduced motion is enabled.
+Liquid Mist keeps smooth, compositor-first animations enabled consistently across Web (`apps/web`) and Flutter (`apps/mobile`) without an in-app or OS reduced-motion suppression mode. High-contrast, reduced-transparency, and forced-colors surface fallbacks remain active for legibility.
 
 ---
 

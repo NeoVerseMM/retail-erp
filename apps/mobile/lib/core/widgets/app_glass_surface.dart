@@ -11,7 +11,7 @@ enum AppGlassTier { chrome, floating, overlay }
 /// top bars (`chrome`), floating navigation capsules (`floating`), and modal sheets (`overlay`).
 /// Automatically suppresses underlying route blurs (`<= 2` active `BackdropFilter`s budget)
 /// when covered by a modal route, and degrades cleanly to solid opaque surfaces when
-/// `reduceTransparency`, `MediaQuery.highContrastOf`, or `MediaQuery.disableAnimationsOf` is active.
+/// `reduceTransparency` or `MediaQuery.highContrastOf` is active.
 class AppGlassSurface extends StatelessWidget {
   const AppGlassSurface({
     super.key,
@@ -44,8 +44,7 @@ class AppGlassSurface extends StatelessWidget {
     final materials = context.appMaterials;
     final highContrast = materials.reduceTransparency || MediaQuery.highContrastOf(context);
     final isCoveredByModal = suppressWhenCovered && !(ModalRoute.isCurrentOf(context) ?? true);
-    final shouldUseOpaqueFallback =
-        forceOpaque || highContrast || isCoveredByModal || MediaQuery.disableAnimationsOf(context);
+    final shouldUseOpaqueFallback = forceOpaque || highContrast || isCoveredByModal;
 
     final bool isZeroRadius = borderRadius == BorderRadius.zero;
     final BorderRadius? effectiveDecorationRadius = isZeroRadius ? null : borderRadius;

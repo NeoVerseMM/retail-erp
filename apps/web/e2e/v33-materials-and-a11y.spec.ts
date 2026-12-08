@@ -513,7 +513,7 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Liquid Mist Materials, Fallbacks
     await page.getByTestId("tab-staff-members").click();
   });
 
-  test("Tier 2: Standalone prefers-reduced-transparency, prefers-reduced-motion, prefers-contrast: more, and forced-colors", async () => {
+  test("Tier 2: Standalone prefers-reduced-transparency, prefers-contrast: more, and forced-colors", async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await navigateAdminRoute(page, "/admin/pos");
     await expect(page.locator(".erp-pos-grid button").first()).toBeVisible();
@@ -532,8 +532,8 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Liquid Mist Materials, Fallbacks
 
     const cdp = await context.newCDPSession(page);
     try {
-      // 1. Standalone prefers-reduced-transparency: reduce (contrast & motion unset)
-      await page.emulateMedia({ reducedMotion: null, contrast: null, forcedColors: null });
+      // 1. Standalone prefers-reduced-transparency: reduce (contrast unset)
+      await page.emulateMedia({ contrast: null, forcedColors: null });
       await cdp.send("Emulation.setEmulatedMedia", {
         features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
       });
@@ -557,36 +557,9 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Liquid Mist Materials, Fallbacks
       expect(rtAudit.headerBlur).toBe("none");
       expect(rtAudit.headerBeforeBlur).toBe("none");
 
-      // 2. Standalone prefers-reduced-motion: reduce (on real visible transition elements)
+      // 2. Standalone prefers-contrast: more
       await cdp.send("Emulation.setEmulatedMedia", { features: [] });
-      await page.emulateMedia({ reducedMotion: "reduce", contrast: null });
-
-      const motionAudit = await page.evaluate(() => {
-        const targets = Array.from(
-          document.querySelectorAll(".erp-pos-grid button, .erp-chip, .erp-tab"),
-        ).filter((el) => {
-          const r = el.getBoundingClientRect();
-          return r.width > 0 && r.height > 0;
-        });
-        const violations = targets
-          .filter((el) => {
-            const cs = getComputedStyle(el);
-            const durMs = Number.parseFloat(cs.transitionDuration) * 1000;
-            return cs.transitionProperty !== "none" && (!Number.isFinite(durMs) || durMs > 20);
-          })
-          .map((el) => el.tagName.toLowerCase());
-        return {
-          reducedMotionMatch: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-          targetCount: targets.length,
-          violations,
-        };
-      });
-      expect(motionAudit.reducedMotionMatch).toBe(true);
-      expect(motionAudit.targetCount).toBeGreaterThan(0);
-      expect(motionAudit.violations).toEqual([]);
-
-      // 3. Standalone prefers-contrast: more
-      await page.emulateMedia({ reducedMotion: null, contrast: "more" });
+      await page.emulateMedia({ contrast: "more" });
       const contrastAudit = await page.evaluate(() => {
         const header = document.querySelector("header");
         const headerBlur = header ? getComputedStyle(header).backdropFilter : "none";
@@ -603,8 +576,8 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Liquid Mist Materials, Fallbacks
       expect(contrastAudit.headerBlur).toBe("none");
       expect(contrastAudit.headerBeforeBlur).toBe("none");
 
-      // 4. Standalone forced-colors: active
-      await page.emulateMedia({ reducedMotion: null, contrast: null, forcedColors: "active" });
+      // 3. Standalone forced-colors: active
+      await page.emulateMedia({ contrast: null, forcedColors: "active" });
       const forcedColorsAudit = await page.evaluate(() => {
         const header = document.querySelector("header");
         const headerBlur = header ? getComputedStyle(header).backdropFilter : "none";
@@ -623,7 +596,7 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Liquid Mist Materials, Fallbacks
     } finally {
       await cdp.send("Emulation.setEmulatedMedia", { features: [] }).catch(() => undefined);
       await cdp.detach().catch(() => undefined);
-      await page.emulateMedia({ reducedMotion: null, contrast: null, forcedColors: null });
+      await page.emulateMedia({ contrast: null, forcedColors: null });
     }
   });
 

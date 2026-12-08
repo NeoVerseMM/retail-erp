@@ -241,7 +241,7 @@ export default function CounterLockScreenPage() {
                   className="min-h-9 gap-1.5"
                 >
                   <RefreshCw
-                    className={`size-3.5 ${rosterQuery.isFetching ? "animate-spin motion-reduce:animate-none" : ""}`}
+                    className={`size-3.5 ${rosterQuery.isFetching ? "animate-spin" : ""}`}
                     aria-hidden="true"
                   />
                   <span className="hidden sm:inline">{t("counter.refreshRoster")}</span>
@@ -280,7 +280,7 @@ export default function CounterLockScreenPage() {
                 <Link
                   href="/login?redirect=/admin/cash"
                   data-testid="counter-go-admin-bind"
-                  className="erp-type-button-label erp-touch-primary inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-pill)] bg-[var(--accent-primary)] px-5 py-2 text-[var(--accent-primary-ink)] transition-colors motion-reduce:transition-none hover:bg-[var(--accent-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                  className="erp-type-button-label erp-touch-primary inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-pill)] bg-[var(--accent-primary)] px-5 py-2 text-[var(--accent-primary-ink)] transition-colors hover:bg-[var(--accent-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                 >
                   <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
                   <span>{t("counter.goAdminBindButton")}</span>
@@ -429,7 +429,7 @@ export default function CounterLockScreenPage() {
                               setPin("");
                               setLoginError(null);
                             }}
-                            className={`flex min-h-[68px] cursor-pointer items-center gap-3 rounded-[var(--radius-lg)] border px-3.5 py-2.5 text-left transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
+                            className={`flex min-h-[68px] cursor-pointer items-center gap-3 rounded-[var(--radius-lg)] border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
                               selected
                                 ? "border-[var(--accent-primary)] bg-[var(--accent-soft-bg)]"
                                 : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-muted)]"

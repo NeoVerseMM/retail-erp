@@ -64,7 +64,7 @@ export default function HomePage() {
             data-testid="home-workspace-login-card"
             className="group block rounded-[var(--radius-card)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
           >
-            <Card className="border-[var(--border-default)] [box-shadow:var(--elevation-card)] transition-colors motion-reduce:transition-none group-hover:border-[var(--accent-soft-border)]">
+            <Card className="border-[var(--border-default)] [box-shadow:var(--elevation-card)] transition-colors group-hover:border-[var(--accent-soft-border)]">
               <CardHeader className="flex flex-row items-center justify-between gap-4 p-4 sm:p-5">
                 <div className="flex min-w-0 items-center gap-3.5">
                   <span
@@ -80,7 +80,7 @@ export default function HomePage() {
                 </div>
                 <ArrowRight
                   aria-hidden="true"
-                  className="size-4.5 shrink-0 text-[var(--text-muted)] transition-transform motion-reduce:transition-none group-hover:translate-x-0.5 motion-reduce:group-hover:translate-x-0 group-hover:text-[var(--accent-interactive)]"
+                  className="size-4.5 shrink-0 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--accent-interactive)]"
                 />
               </CardHeader>
             </Card>

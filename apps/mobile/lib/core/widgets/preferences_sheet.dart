@@ -79,11 +79,7 @@ class PreferencesSheet extends ConsumerWidget {
         children: <Widget>[
           if (prefs.isUpdating) ...<Widget>[
             const SizedBox(height: AppSpacing.sm),
-            ExcludeSemantics(
-              child: LinearProgressIndicator(
-                value: AppMotion.shouldReduceMotion(context) ? 0.72 : null,
-              ),
-            ),
+            const ExcludeSemantics(child: LinearProgressIndicator()),
             const SizedBox(height: AppSpacing.xs),
             Semantics(
               container: true,

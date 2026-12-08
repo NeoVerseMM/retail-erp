@@ -23,7 +23,7 @@ export interface RowChevronCellProps {
 }
 
 const CHEVRON_CONTROL_CLASS =
-  "inline-flex size-6.5 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-colors duration-[var(--motion-fast)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--accent-interactive)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] motion-reduce:transition-none";
+  "inline-flex size-6.5 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-colors duration-[var(--motion-fast)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--accent-interactive)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]";
 
 /**
  * Compact right-edge accessible link/button cell providing keyboard & screen-reader

@@ -69,15 +69,6 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
   }, []);
 
   const dismissToast = useCallback((id: string) => {
-    const reducedMotion =
-      typeof document !== "undefined" &&
-      (document.documentElement.dataset.reducedMotion === "true" ||
-        Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches));
-    if (reducedMotion) {
-      setToasts((prev) => prev.filter((item) => item.id !== id));
-      return;
-    }
-
     setToasts((prev) =>
       prev.map((item) => (item.id === id && !item.closing ? { ...item, closing: true } : item)),
     );
@@ -215,15 +206,15 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
             }
           >
             <span aria-hidden="true" className="erp-toast-glow" />
-            <div className="relative flex items-start justify-between gap-2.5">
-              <div className="flex min-w-0 items-start gap-3">
+            <div className="relative flex items-center justify-between gap-2.5">
+              <div className="flex min-w-0 items-center gap-3">
                 <span
                   aria-hidden="true"
                   className="erp-toast-icon-well inline-flex size-[34px] shrink-0 items-center justify-center rounded-full"
                 >
                   <AppleSemanticFillGlyph kind={TOAST_FILL_KIND[item.variant]} />
                 </span>
-                <div className="min-w-0 pt-0.5">
+                <div className="min-w-0">
                   <p className="erp-type-body-strong text-[var(--text-primary)]">{item.title}</p>
                   {item.description ? (
                     <p className="erp-type-helper-text mt-0.5 text-[var(--text-secondary)]">
@@ -237,7 +228,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
                 disabled={item.closing}
                 onClick={() => dismissToast(item.id)}
                 aria-label={t("settings.toastDismissNotification", { title: item.title })}
-                className="inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-[background-color,color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-90 motion-reduce:transition-none motion-reduce:active:scale-100 hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                className="inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-[background-color,color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-90 hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
               >
                 <X className="size-4" aria-hidden="true" />
               </button>

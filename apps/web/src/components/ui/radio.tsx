@@ -13,7 +13,7 @@ export const Radio = React.forwardRef<HTMLInputElement, RadioProps>(
         type="radio"
         data-invalid={invalid ? "true" : undefined}
         className={cn(
-          "erp-radio hover:border-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] data-[invalid=true]:border-[var(--status-danger-fg)] motion-reduce:transition-none",
+          "erp-radio hover:border-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] data-[invalid=true]:border-[var(--status-danger-fg)]",
           className,
         )}
         {...props}

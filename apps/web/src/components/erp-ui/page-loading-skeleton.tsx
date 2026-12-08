@@ -17,9 +17,9 @@ export function DashboardPageSkeleton({ label = "Loading..." }: SkeletonLabelPro
         <div className="grid grid-cols-2 gap-px bg-[var(--border-subtle)] md:grid-cols-3 wide:grid-cols-6">
           {Array.from({ length: 6 }, (_, idx) => (
             <div key={`dash-kpi-${idx}`} className="space-y-2 bg-[var(--bg-surface)] px-3.5 py-3">
-              <div className="erp-skeleton-pulse h-3 w-20 rounded-[var(--radius-xs)] bg-[var(--border-subtle)] motion-reduce:animate-none" />
-              <div className="erp-skeleton-pulse h-5 w-28 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
-              <div className="erp-skeleton-pulse h-3 w-16 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+              <div className="erp-skeleton-pulse h-3 w-20 rounded-[var(--radius-xs)] bg-[var(--border-subtle)]" />
+              <div className="erp-skeleton-pulse h-5 w-28 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)]" />
+              <div className="erp-skeleton-pulse h-3 w-16 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)]" />
             </div>
           ))}
         </div>
@@ -27,14 +27,14 @@ export function DashboardPageSkeleton({ label = "Loading..." }: SkeletonLabelPro
 
       <div className="grid gap-3 xl:grid-cols-12">
         <div className="erp-surface-card space-y-3 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 xl:col-span-8">
-          <div className="erp-skeleton-pulse h-4 w-44 rounded-[var(--radius-xs)] bg-[var(--border-subtle)] motion-reduce:animate-none" />
-          <div className="erp-skeleton-pulse h-44 w-full rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+          <div className="erp-skeleton-pulse h-4 w-44 rounded-[var(--radius-xs)] bg-[var(--border-subtle)]" />
+          <div className="erp-skeleton-pulse h-44 w-full rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)]" />
         </div>
         <div className="erp-surface-card space-y-2.5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 xl:col-span-4">
-          <div className="erp-skeleton-pulse h-4 w-36 rounded-[var(--radius-xs)] bg-[var(--border-subtle)] motion-reduce:animate-none" />
-          <div className="erp-skeleton-pulse h-12 w-full rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
-          <div className="erp-skeleton-pulse h-12 w-full rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
-          <div className="erp-skeleton-pulse h-12 w-full rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+          <div className="erp-skeleton-pulse h-4 w-36 rounded-[var(--radius-xs)] bg-[var(--border-subtle)]" />
+          <div className="erp-skeleton-pulse h-12 w-full rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)]" />
+          <div className="erp-skeleton-pulse h-12 w-full rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)]" />
+          <div className="erp-skeleton-pulse h-12 w-full rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)]" />
         </div>
       </div>
 
@@ -55,18 +55,18 @@ export function WorkspacePageSkeleton({ label = "Loading..." }: SkeletonLabelPro
     >
       <div className="flex flex-wrap items-center justify-between gap-2 py-1">
         <div className="space-y-1.5">
-          <div className="erp-skeleton-pulse h-3 w-24 rounded-[var(--radius-xs)] bg-[var(--border-subtle)] motion-reduce:animate-none" />
-          <div className="erp-skeleton-pulse h-5 w-52 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+          <div className="erp-skeleton-pulse h-3 w-24 rounded-[var(--radius-xs)] bg-[var(--border-subtle)]" />
+          <div className="erp-skeleton-pulse h-5 w-52 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)]" />
         </div>
-        <div className="erp-skeleton-pulse h-8 w-28 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+        <div className="erp-skeleton-pulse h-8 w-28 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]" />
       </div>
 
       <div className="erp-surface-card overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-2.5">
-          <div className="erp-skeleton-pulse h-8 w-60 max-w-full rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+          <div className="erp-skeleton-pulse h-8 w-60 max-w-full rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]" />
           <div className="flex items-center gap-1.5">
-            <div className="erp-skeleton-pulse h-7 w-16 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
-            <div className="erp-skeleton-pulse h-7 w-20 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+            <div className="erp-skeleton-pulse h-7 w-16 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]" />
+            <div className="erp-skeleton-pulse h-7 w-20 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]" />
           </div>
         </div>
         <div className="p-3">
@@ -98,8 +98,8 @@ export function FormCardSkeleton({
     >
       {Array.from({ length: rows }, (_, idx) => (
         <div key={`form-skel-${idx}`} className="space-y-1.5">
-          <div className="erp-skeleton-pulse h-3 w-24 rounded-[var(--radius-xs)] bg-[var(--border-subtle)] motion-reduce:animate-none" />
-          <div className="erp-skeleton-pulse h-8 w-full rounded-[var(--radius-control-web)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+          <div className="erp-skeleton-pulse h-3 w-24 rounded-[var(--radius-xs)] bg-[var(--border-subtle)]" />
+          <div className="erp-skeleton-pulse h-8 w-full rounded-[var(--radius-control-web)] bg-[var(--bg-surface-muted)]" />
         </div>
       ))}
       <span className="sr-only">{label}</span>
@@ -126,12 +126,12 @@ export function PosCatalogSkeleton({ tiles = 8, label = "Loading..." }: PosCatal
           className="erp-surface-card flex min-h-[5.5rem] flex-col justify-between gap-2 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5"
         >
           <div className="space-y-1.5">
-            <div className="erp-skeleton-pulse h-3 w-16 rounded-[var(--radius-xs)] bg-[var(--border-subtle)] motion-reduce:animate-none" />
-            <div className="erp-skeleton-pulse h-4 w-3/4 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+            <div className="erp-skeleton-pulse h-3 w-16 rounded-[var(--radius-xs)] bg-[var(--border-subtle)]" />
+            <div className="erp-skeleton-pulse h-4 w-3/4 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)]" />
           </div>
           <div className="flex items-center justify-between gap-2 pt-1">
-            <div className="erp-skeleton-pulse h-3.5 w-20 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
-            <div className="erp-skeleton-pulse h-5 w-12 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none" />
+            <div className="erp-skeleton-pulse h-3.5 w-20 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)]" />
+            <div className="erp-skeleton-pulse h-5 w-12 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]" />
           </div>
         </div>
       ))}
@@ -169,7 +169,7 @@ export function UploadProgressBar({
       >
         <div
           style={{ width: `${clamped}%` }}
-          className="h-full rounded-[var(--radius-pill)] bg-[var(--accent-interactive)] transition-[width] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none"
+          className="h-full rounded-[var(--radius-pill)] bg-[var(--accent-interactive)] transition-[width] duration-[var(--motion-fast)] ease-[var(--ease-standard)]"
         />
       </div>
     </div>

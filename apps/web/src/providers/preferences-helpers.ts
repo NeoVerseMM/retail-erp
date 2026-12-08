@@ -6,24 +6,6 @@ export type ThemePreference = UserPreferencesDto["themeMode"];
 export type NavigationLayout = UserPreferencesDto["navigationLayout"];
 export type AppLocale = UserPreferencesDto["locale"];
 export type TableDensity = UserPreferencesDto["tableDensity"];
-export type MotionPreference = "SYSTEM" | "REDUCE";
-
-export const MOTION_PREFERENCE_STORAGE_KEY = "retail_erp_motion_pref";
-
-export function parseMotionPreference(raw: string | null | undefined): MotionPreference {
-  return raw === "REDUCE" ? "REDUCE" : "SYSTEM";
-}
-
-/**
- * Resolves effective reduced-motion state. An OS `prefers-reduced-motion: reduce`
- * request always takes precedence and can never be overridden by an app preference.
- */
-export function resolveIsReducedMotion(
-  motionPreference: MotionPreference,
-  systemPrefersReducedMotion: boolean,
-): boolean {
-  return systemPrefersReducedMotion || motionPreference === "REDUCE";
-}
 
 export const DEFAULT_USER_PREFERENCES: UserPreferencesDto = {
   navigationLayout: "DRAWER",

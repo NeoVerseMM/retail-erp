@@ -1001,12 +1001,12 @@ export function DesignSystemExplorer() {
             <CardHeader>
               <CardTitle>
                 {isMy
-                  ? "Accessibility စံနှုန်း နမူနာများ (Focus, Touch Targets, Reduced Motion & Myanmar)"
+                  ? "Accessibility စံနှုန်း နမူနာများ (Focus, Touch Targets, Fallbacks & Myanmar)"
                   : "Accessibility Specimens: Focus Rings, Touch Floors, Fallbacks & Myanmar Clearance"}
               </CardTitle>
               <CardDescription>
                 Interactive verification for keyboard focus visibility, coarse/fine touch targets,
-                reduced-motion/transparency fallbacks, and Myanmar stacked diacritic clearance.
+                transparency/contrast fallbacks, and Myanmar stacked diacritic clearance.
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-3 md:grid-cols-2">
@@ -1071,15 +1071,13 @@ export function DesignSystemExplorer() {
                 className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-control)] p-3"
               >
                 <p className="erp-type-subsection-title text-[var(--text-primary)]">
-                  Reduced Motion, Reduced Transparency &amp; Forced Colors
+                  Reduced Transparency, High Contrast &amp; Forced Colors
                 </p>
                 <p className="erp-type-helper-text text-[var(--text-secondary)]">
-                  Calm motion tokens ({motion.microMs}ms–{motion.pageMs}ms) collapse to{" "}
-                  <code className="font-mono">{motion.instantMs}ms</code> under{" "}
-                  <code className="font-mono">prefers-reduced-motion</code> or{" "}
-                  <code className="font-mono">data-reduced-motion=&quot;true&quot;</code>; mist
-                  surfaces switch to solid <code className="font-mono">--bg-surface-solid</code>{" "}
-                  under <code className="font-mono">prefers-reduced-transparency</code>,{" "}
+                  Smooth motion tokens ({motion.microMs}ms–{motion.pageMs}ms) stay active across
+                  controls and overlays; mist surfaces switch to solid{" "}
+                  <code className="font-mono">--bg-surface-solid</code> under{" "}
+                  <code className="font-mono">prefers-reduced-transparency</code>,{" "}
                   <code className="font-mono">prefers-contrast: more</code>, and{" "}
                   <code className="font-mono">forced-colors: active</code>.
                 </p>

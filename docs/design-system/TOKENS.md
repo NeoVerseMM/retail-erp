@@ -91,7 +91,7 @@ Operational cards, financial tables, POS product cards, inputs, and `SlideOverDr
 
 ### 4.1 Motion Tokens (`motion`, `motionDurationCatalog`, `motionEasingCatalog`, `motionDistanceCatalog`)
 
-Full specification and usage guardrails live in [`MOTION.md`](./MOTION.md). All durations collapse to `0ms`, distances to `0px`, and scales to `1` under `prefers-reduced-motion: reduce`, Web `[data-reduced-motion="true"]`, and Flutter `MediaQuery.disableAnimationsOf(context)`.
+Full specification and usage guardrails live in [`MOTION.md`](./MOTION.md). Animations stay active consistently across Web and Flutter using compositor-only transforms and opacity.
 
 | Category | Token         | Value                        | Web CSS Variable          | Flutter `AppMotion` / `GeneratedDesignTokens`       |
 | :------- | :------------ | :--------------------------- | :------------------------ | :-------------------------------------------------- |

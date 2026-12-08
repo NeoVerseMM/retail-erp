@@ -270,6 +270,11 @@ test.describe("Liquid Mist v3.3 — Neutral-First, Indigo-Led Color Usage Optimi
       const wellCs = getComputedStyle(destructiveWell);
       const alertCs = getComputedStyle(alertBox);
       const beforeCs = getComputedStyle(alertBox, "::before");
+      const wellRect = destructiveWell.getBoundingClientRect();
+      const alertRect = alertBox.getBoundingClientRect();
+      const alertCenterDeltaPx = Math.abs(
+        wellRect.top + wellRect.height / 2 - (alertRect.top + alertRect.height / 2),
+      );
       return {
         discBgColor: wellCs.backgroundColor,
         discRadius: wellCs.borderRadius,
@@ -280,6 +285,7 @@ test.describe("Liquid Mist v3.3 — Neutral-First, Indigo-Led Color Usage Optimi
           alertCs.borderRightColor === alertCs.borderBottomColor &&
           alertCs.borderBottomColor === alertCs.borderLeftColor,
         beforeContent: beforeCs.content,
+        verticallyCentered: alertCenterDeltaPx <= 1,
       };
     });
     expect(darkAlertDiscAudit).toEqual({
@@ -289,7 +295,20 @@ test.describe("Liquid Mist v3.3 — Neutral-First, Indigo-Led Color Usage Optimi
       borderLeftWidth: "1px",
       uniformPerimeterBorder: true,
       beforeContent: "none",
+      verticallyCentered: true,
     });
+
+    await page.getByRole("button", { name: "Error Toast" }).click();
+    const errorToast = page.getByTestId("erp-toast-error").first();
+    await expect(errorToast).toBeVisible();
+    const toastCenterDeltaPx = await errorToast.evaluate((toastEl) => {
+      const wellEl = toastEl.querySelector<HTMLElement>(".erp-toast-icon-well");
+      if (!wellEl) return 999;
+      const toastRect = toastEl.getBoundingClientRect();
+      const wellRect = wellEl.getBoundingClientRect();
+      return Math.abs(wellRect.top + wellRect.height / 2 - (toastRect.top + toastRect.height / 2));
+    });
+    expect(toastCenterDeltaPx).toBeLessThanOrEqual(1);
 
     const recoveryBtn = page.getByTestId("ds-alert-recovery-demo-btn");
     await expect(recoveryBtn).toBeVisible();

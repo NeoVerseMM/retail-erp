@@ -222,7 +222,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
             <aside
               data-testid="erp-drawer-sidebar"
               data-collapsed={isCollapsed ? "true" : "false"}
-              className={`erp-surface-sidebar hidden shrink-0 flex-col overflow-x-hidden border-r transition-[width] duration-[var(--motion-normal)] ease-[var(--ease-standard)] motion-reduce:transition-none print-hidden lg:sticky lg:top-0 lg:flex lg:h-dvh ${
+              className={`erp-surface-sidebar hidden shrink-0 flex-col overflow-x-hidden border-r transition-[width] duration-[var(--motion-normal)] ease-[var(--ease-standard)] print-hidden lg:sticky lg:top-0 lg:flex lg:h-dvh ${
                 isCollapsed ? "w-13" : "w-48 xl:w-52"
               }`}
             >
@@ -257,7 +257,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                               title={t(`nav.${mod.key}`)}
                               aria-label={isCollapsed ? t(`nav.${mod.key}`) : undefined}
                               aria-current={active ? "page" : undefined}
-                              className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                              className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
                                 isCollapsed ? "justify-center" : ""
                               } ${
                                 active
@@ -301,7 +301,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                                 title={t(`nav.${mod.key}`)}
                                 aria-label={isCollapsed ? t(`nav.${mod.key}`) : undefined}
                                 aria-current={active ? "page" : undefined}
-                                className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                                className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
                                   isCollapsed ? "justify-center" : ""
                                 } ${
                                   active
@@ -339,7 +339,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                                 title={t(`nav.${mod.key}`)}
                                 aria-label={t(`nav.${mod.key}`)}
                                 aria-current={active ? "page" : undefined}
-                                className={`erp-type-navigation-label relative flex items-center justify-center rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                                className={`erp-type-navigation-label relative flex items-center justify-center rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
                                   active
                                     ? "erp-nav-active font-semibold"
                                     : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -367,7 +367,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                               open: !adminMenuOpen,
                             })
                           }
-                          className={`erp-type-navigation-label flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control-web)] px-2 py-1.5 font-medium transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                          className={`erp-type-navigation-label flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control-web)] px-2 py-1.5 font-medium transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
                             isAdminRoute && !adminMenuOpen
                               ? "erp-nav-active font-semibold"
                               : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -378,7 +378,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                             <span className="truncate">{t("shell.settingsAndStaff")}</span>
                           </span>
                           <ChevronRight
-                            className={`size-3.5 shrink-0 opacity-75 transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                            className={`size-3.5 shrink-0 opacity-75 transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
                               adminMenuOpen ? "rotate-90" : ""
                             }`}
                             aria-hidden="true"
@@ -396,7 +396,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                                     href={mod.href}
                                     title={t(`nav.${mod.key}`)}
                                     aria-current={active ? "page" : undefined}
-                                    className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                                    className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
                                       active
                                         ? "erp-nav-active font-semibold"
                                         : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"

@@ -19,7 +19,6 @@ class AppLoadingState extends StatelessWidget {
     final colors = context.appColors;
     final resolvedMessage = message ?? context.l10n.loadingLabel;
     final hasMyanmar = context.isMyanmarLocale || _myanmarScriptPattern.hasMatch(resolvedMessage);
-    final reducedMotion = AppMotion.shouldReduceMotion(context);
     return Center(
       child: Semantics(
         container: true,
@@ -29,7 +28,7 @@ class AppLoadingState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              CircularProgressIndicator(color: colors.accent, value: reducedMotion ? 0.75 : null),
+              CircularProgressIndicator(color: colors.accent),
               const SizedBox(height: AppSpacing.md),
               Text(
                 resolvedMessage,
@@ -273,7 +272,7 @@ class AppErrorBanner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               _PorcelainFloatingDisc(
                 icon: Icons.dangerous_rounded,
@@ -284,29 +283,26 @@ class AppErrorBanner extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 5),
-                  child: Semantics(
-                    container: true,
-                    liveRegion: true,
-                    child: hasRequestId
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              messageText,
-                              const SizedBox(height: AppSpacing.xs),
-                              Text(
-                                '${l10n.requestIdLabel}: $trimmedRequestId',
-                                style: AppTypography.withMyanmarSafety(
-                                  AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
-                                  forceLineHeight: isMyanmar,
-                                ),
+                child: Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: hasRequestId
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            messageText,
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              '${l10n.requestIdLabel}: $trimmedRequestId',
+                              style: AppTypography.withMyanmarSafety(
+                                AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
+                                forceLineHeight: isMyanmar,
                               ),
-                            ],
-                          )
-                        : messageText,
-                  ),
+                            ),
+                          ],
+                        )
+                      : messageText,
                 ),
               ),
               if (onDismiss != null)

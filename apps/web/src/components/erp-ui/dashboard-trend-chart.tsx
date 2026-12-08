@@ -190,7 +190,7 @@ export function DashboardTrendChart({
             type="button"
             aria-pressed={showSales}
             onClick={() => setShowSales((prev) => !prev)}
-            className={`erp-type-label inline-flex h-6.5 items-center gap-1.5 rounded-[var(--radius-button)] px-2 transition-colors duration-[var(--motion-fast)] motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] sm:h-7 sm:px-2.5 ${
+            className={`erp-type-label inline-flex h-6.5 items-center gap-1.5 rounded-[var(--radius-button)] px-2 transition-colors duration-[var(--motion-fast)] hover:bg-[var(--bg-surface-muted)] sm:h-7 sm:px-2.5 ${
               showSales ? "text-[var(--text-primary)]" : "text-[var(--text-muted)] opacity-55"
             }`}
           >
@@ -206,7 +206,7 @@ export function DashboardTrendChart({
               type="button"
               aria-pressed={showCollections}
               onClick={() => setShowCollections((prev) => !prev)}
-              className={`erp-type-label inline-flex h-6.5 items-center gap-1.5 rounded-[var(--radius-button)] px-2 transition-colors duration-[var(--motion-fast)] motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] sm:h-7 sm:px-2.5 ${
+              className={`erp-type-label inline-flex h-6.5 items-center gap-1.5 rounded-[var(--radius-button)] px-2 transition-colors duration-[var(--motion-fast)] hover:bg-[var(--bg-surface-muted)] sm:h-7 sm:px-2.5 ${
                 showCollections
                   ? "text-[var(--text-primary)]"
                   : "text-[var(--text-muted)] opacity-55"
@@ -224,7 +224,7 @@ export function DashboardTrendChart({
             type="button"
             aria-pressed={showExpenses}
             onClick={() => setShowExpenses((prev) => !prev)}
-            className={`erp-type-label inline-flex h-6.5 items-center gap-1.5 rounded-[var(--radius-button)] px-2 transition-colors duration-[var(--motion-fast)] motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] sm:h-7 sm:px-2.5 ${
+            className={`erp-type-label inline-flex h-6.5 items-center gap-1.5 rounded-[var(--radius-button)] px-2 transition-colors duration-[var(--motion-fast)] hover:bg-[var(--bg-surface-muted)] sm:h-7 sm:px-2.5 ${
               showExpenses ? "text-[var(--text-primary)]" : "text-[var(--text-muted)] opacity-55"
             }`}
           >
@@ -405,7 +405,7 @@ export function DashboardTrendChart({
           {showExpenses && expensesCoords[resolvedIndex] ? (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-circle)] border-2 border-[var(--text-muted)] bg-[var(--bg-surface)] transition-[left,top,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] motion-reduce:transition-none"
+              className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-circle)] border-2 border-[var(--text-muted)] bg-[var(--bg-surface)] transition-[left,top,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)]"
               style={{
                 left: `${(expensesCoords[resolvedIndex]!.x / CHART_WIDTH) * 100}%`,
                 top: `${(expensesCoords[resolvedIndex]!.y / CHART_HEIGHT) * 100}%`,
@@ -416,7 +416,7 @@ export function DashboardTrendChart({
           {showCollections && collectionsLabel && collectionsCoords[resolvedIndex] ? (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-circle)] border-2 border-[var(--accent-teal)] bg-[var(--bg-surface)] transition-[left,top,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] motion-reduce:transition-none"
+              className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-circle)] border-2 border-[var(--accent-teal)] bg-[var(--bg-surface)] transition-[left,top,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)]"
               style={{
                 left: `${(collectionsCoords[resolvedIndex]!.x / CHART_WIDTH) * 100}%`,
                 top: `${(collectionsCoords[resolvedIndex]!.y / CHART_HEIGHT) * 100}%`,
@@ -427,7 +427,7 @@ export function DashboardTrendChart({
           {showSales && salesCoords[resolvedIndex] ? (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-circle)] border-2 border-[var(--bg-surface)] bg-[var(--accent-interactive)] transition-[left,top,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] motion-reduce:transition-none"
+              className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-circle)] border-2 border-[var(--bg-surface)] bg-[var(--accent-interactive)] transition-[left,top,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)]"
               style={{
                 left: `${(salesCoords[resolvedIndex]!.x / CHART_WIDTH) * 100}%`,
                 top: `${(salesCoords[resolvedIndex]!.y / CHART_HEIGHT) * 100}%`,

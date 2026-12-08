@@ -71,7 +71,7 @@ export function QuantityDisplay({
           event.stopPropagation();
           setOpen((prev) => !prev);
         }}
-        className="erp-type-label inline-flex h-4 min-w-4 items-center justify-center rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-surface-muted)] px-1 leading-none text-[var(--accent-interactive)] transition-colors duration-[var(--motion-fast)] hover:border-[var(--accent-interactive)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] motion-reduce:transition-none"
+        className="erp-type-label inline-flex h-4 min-w-4 items-center justify-center rounded-[var(--radius-xs)] border border-[var(--border-default)] bg-[var(--bg-surface-muted)] px-1 leading-none text-[var(--accent-interactive)] transition-colors duration-[var(--motion-fast)] hover:border-[var(--accent-interactive)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
       >
         ≈
       </button>

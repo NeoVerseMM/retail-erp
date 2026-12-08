@@ -98,7 +98,7 @@ function MetricCellBody({
           </span>
         ) : interactive ? (
           <ArrowUpRight
-            className="size-3.5 shrink-0 text-[var(--text-muted)] opacity-0 transition-opacity duration-[var(--motion-fast)] group-hover:opacity-100 motion-reduce:transition-none"
+            className="size-3.5 shrink-0 text-[var(--text-muted)] opacity-0 transition-opacity duration-[var(--motion-fast)] group-hover:opacity-100"
             aria-hidden="true"
           />
         ) : null}
@@ -150,7 +150,7 @@ export function MetricStrip({
         {items.map((item, idx) => {
           const interactive = Boolean(item.href || item.onClick);
           const cellClass = cn(
-            "erp-metric-cell @container/metric group min-w-0 px-2.5 py-2 text-left transition-colors duration-[var(--motion-fast)] motion-reduce:transition-none sm:px-3.5 sm:py-2.5",
+            "erp-metric-cell @container/metric group min-w-0 px-2.5 py-2 text-left transition-colors duration-[var(--motion-fast)] sm:px-3.5 sm:py-2.5",
             item.active
               ? "bg-[var(--bg-surface-muted)]"
               : interactive

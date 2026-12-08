@@ -1330,7 +1330,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                       aria-busy="true"
                       aria-label={t("actions.loading")}
                       data-testid="product-attachment-preview-skeleton"
-                      className="erp-skeleton-pulse h-44 w-full rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] motion-reduce:animate-none"
+                      className="erp-skeleton-pulse h-44 w-full rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]"
                     />
                   ) : (
                     <div className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-3 py-4 text-[var(--text-muted)]">
