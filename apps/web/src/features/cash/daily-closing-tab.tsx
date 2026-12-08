@@ -19,6 +19,7 @@ import {
   DetailField,
   DetailSummaryGrid,
   EmptyState,
+  FilterDropdown,
   FilterToolbar,
   isInteractiveRowTarget,
   MetricStrip,
@@ -34,7 +35,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
-import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { getCustomPaymentMethodLabel } from "@/features/settings/payment-methods-helpers";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -294,18 +294,20 @@ export function DailyClosingTab({ branches }: DailyClosingTabProps) {
               {activeBranches.length > 1 ? (
                 <div className="space-y-1">
                   <Label htmlFor="dc-branch-select">{t("table.branch")}</Label>
-                  <Select
-                    id="dc-branch-select"
-                    value={effectiveBranchId}
-                    onChange={(event) => setSelectedBranchId(event.target.value)}
-                    className="h-9 w-48"
-                  >
-                    {activeBranches.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.code} — {b.name}
-                      </option>
-                    ))}
-                  </Select>
+                  <div>
+                    <FilterDropdown
+                      id="dc-branch-select"
+                      ariaLabel={t("table.branch")}
+                      testId="dc-branch-filter"
+                      defaultValue={effectiveBranchId}
+                      value={effectiveBranchId}
+                      options={activeBranches.map((b) => ({
+                        value: b.id,
+                        label: `${b.code} — ${b.name}`,
+                      }))}
+                      onChange={setSelectedBranchId}
+                    />
+                  </div>
                 </div>
               ) : null}
 
@@ -1044,28 +1046,20 @@ export function DailyClosingTab({ branches }: DailyClosingTabProps) {
               count: historyMeta?.totalItems ?? historyRows.length,
             })}
             filters={
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    { value: "", label: t("filters.all") },
-                    { value: "CONFIRMED", label: localizeStatus("CONFIRMED") },
-                    { value: "REOPENED", label: localizeStatus("REOPENED") },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.label}
-                    type="button"
-                    aria-pressed={historyStatus === opt.value}
-                    onClick={() => {
-                      setHistoryStatus(opt.value);
-                      setHistoryPage(1);
-                    }}
-                    className="erp-chip"
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
+              <FilterDropdown<"" | "CONFIRMED" | "REOPENED">
+                ariaLabel={t("table.status")}
+                testId="dc-history-status-filter"
+                value={historyStatus}
+                options={[
+                  { value: "", label: t("filters.allStatuses") },
+                  { value: "CONFIRMED", label: localizeStatus("CONFIRMED") },
+                  { value: "REOPENED", label: localizeStatus("REOPENED") },
+                ]}
+                onChange={(nextStatus) => {
+                  setHistoryStatus(nextStatus);
+                  setHistoryPage(1);
+                }}
+              />
             }
           />
           <CardContent className="p-0">

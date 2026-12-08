@@ -1,17 +1,14 @@
 "use client";
 
-import {
-  AlertTriangle,
-  Camera,
-  CameraOff,
-  CheckCircle2,
-  Loader2,
-  Lock,
-  RefreshCw,
-  ScanBarcode,
-} from "lucide-react";
+import { CameraOff, Loader2, Lock, RefreshCw, ScanBarcode } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AppleBarcodeFillIcon,
+  AppleCameraFillIcon,
+  AppleSuccessShieldFillIcon,
+  AppleWarningTriangleFillIcon,
+} from "@/components/ui/apple-fill-icons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -479,7 +476,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="erp-type-body-strong flex items-center gap-1.5 text-[var(--text-primary)]">
-              <Camera className="size-4 text-[var(--icon-signal-info)]" aria-hidden="true" />
+              <AppleCameraFillIcon className="size-4 text-[var(--icon-signal-info)]" />
               {t("pos.scannerCameraTitle")}
             </span>
             {mode === "pos" && addedCount > 0 ? (
@@ -586,10 +583,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
                 onClick={() => inputRef.current?.focus()}
                 data-testid="barcode-scanner-hud-manual-btn"
               >
-                <ScanBarcode
-                  className="size-3.5 text-[var(--icon-signal-info)]"
-                  aria-hidden="true"
-                />
+                <AppleBarcodeFillIcon className="size-3.5 text-[var(--icon-signal-info)]" />
                 <span>{t("pos.scannerInputLabel")}</span>
               </Button>
 
@@ -621,10 +615,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
                   </>
                 ) : (
                   <>
-                    <Camera
-                      className="size-3.5 text-[var(--icon-signal-success)]"
-                      aria-hidden="true"
-                    />
+                    <AppleCameraFillIcon className="size-3.5 text-[var(--icon-signal-success)]" />
                     <span>
                       {cameraState === "starting"
                         ? t("pos.scannerCameraStarting")
@@ -656,10 +647,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
               className="erp-type-body flex items-start gap-2.5 rounded-[var(--radius-control)] border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3 py-2.5"
               data-testid="barcode-scanner-last-scanned"
             >
-              <CheckCircle2
-                className="mt-0.5 size-4 shrink-0 text-[var(--icon-signal-success)]"
-                aria-hidden="true"
-              />
+              <AppleSuccessShieldFillIcon className="mt-0.5 size-4 shrink-0 text-[var(--icon-signal-success)]" />
               <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="erp-type-body-strong break-words text-[var(--status-success-fg)]">
                   {feedback.title}
@@ -676,10 +664,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
               className="erp-type-body flex items-start gap-2.5 rounded-[var(--radius-control)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-2.5"
               data-testid="barcode-scanner-not-found"
             >
-              <AlertTriangle
-                className="mt-0.5 size-4 shrink-0 text-[var(--icon-signal-warning)]"
-                aria-hidden="true"
-              />
+              <AppleWarningTriangleFillIcon className="mt-0.5 size-4 shrink-0 text-[var(--icon-signal-warning)]" />
               <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="erp-type-body-strong break-words text-[var(--status-warning-fg)]">
                   {feedback.title}

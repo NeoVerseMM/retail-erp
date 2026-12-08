@@ -71,6 +71,52 @@ export function validatePosPinInput(pin: string): boolean {
   return POS_PIN_PATTERN.test(pin);
 }
 
+export function sanitizeIntegerCashTyping(raw: string): string {
+  const integerPart = raw.split(".")[0] ?? "";
+  const digitsOnly = integerPart.replace(/[^\d]/g, "");
+  return digitsOnly.replace(/^0+(\d)/, "$1");
+}
+
+export function formatSuggestedIntegerFloat(raw: string): string {
+  try {
+    const dec = toDecimal(raw);
+    if (!dec.isFinite() || dec.isNegative()) {
+      return "0";
+    }
+    return dec.toDecimalPlaces(0).toFixed(0);
+  } catch {
+    return "0";
+  }
+}
+
+export function parseIntegerCashInput(
+  raw: string,
+  currencyScale: number,
+  fieldLabel = "Cash amount",
+): SimpleCashParseResult {
+  const trimmed = raw.trim().replace(/[\s,]/g, "");
+  if (!trimmed) {
+    return { valid: false, normalized: null, error: `${fieldLabel} is required.` };
+  }
+  if (!/^\d+$/.test(trimmed)) {
+    return {
+      valid: false,
+      normalized: null,
+      error: `${fieldLabel} must be a whole integer amount (e.g. 50000).`,
+    };
+  }
+  let dec;
+  try {
+    dec = toDecimal(trimmed);
+  } catch {
+    return { valid: false, normalized: null, error: `${fieldLabel} must be a valid integer.` };
+  }
+  if (!dec.isFinite() || dec.isNegative()) {
+    return { valid: false, normalized: null, error: `${fieldLabel} must be non-negative.` };
+  }
+  return { valid: true, normalized: roundMoney(dec, currencyScale), error: null };
+}
+
 export function parseSimpleCashInput(
   raw: string,
   currencyScale: number,
@@ -115,10 +161,15 @@ export function needsFloatOverrideReason(
   hasPendingHandover: boolean,
   currencyScale: number,
 ): boolean {
-  if (hasPendingHandover || !suggestion || suggestion.source === "NONE") {
+  if (
+    hasPendingHandover ||
+    !suggestion ||
+    suggestion.source !== "PREVIOUS_DESIGNATED_FLOAT" ||
+    suggestion.requiresOverrideApproval === false
+  ) {
     return false;
   }
-  const parsed = parseSimpleCashInput(openingFloatRaw, currencyScale);
+  const parsed = parseSimpleCashInput(openingFloatRaw.replace(/[\s,]/g, ""), currencyScale);
   if (!parsed.valid || parsed.normalized === null) {
     return false;
   }

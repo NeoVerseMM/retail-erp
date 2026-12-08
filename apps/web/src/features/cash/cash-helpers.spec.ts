@@ -12,11 +12,14 @@ import {
   computeSalesReturnItemsHashBrowser,
   computeSimpleCashVariance,
   extractPendingHandoverFromConflictError,
+  formatSuggestedIntegerFloat,
   getCurrentBusinessDateInTimezone,
   needsFloatOverrideReason,
   needsHandoverNote,
+  parseIntegerCashInput,
   parseSimpleCashInput,
   resolveCounterDrawerOccupancy,
+  sanitizeIntegerCashTyping,
   sha256HexSync,
   validatePosPinInput,
 } from "./cash-helpers";
@@ -43,6 +46,23 @@ describe("cash management helpers and terminal storage", () => {
 
     expect(computeSimpleCashVariance("728000", "730000", 0)).toBe("-2000");
     expect(computeSimpleCashVariance("bad", "730000", 0)).toBeNull();
+
+    expect(sanitizeIntegerCashTyping("50,000")).toBe("50000");
+    expect(sanitizeIntegerCashTyping("50,000.00")).toBe("50000");
+    expect(sanitizeIntegerCashTyping("050000")).toBe("50000");
+    expect(sanitizeIntegerCashTyping("0")).toBe("0");
+    expect(formatSuggestedIntegerFloat("50000.00")).toBe("50000");
+    expect(parseIntegerCashInput("50000", 2, "Opening Float")).toEqual({
+      valid: true,
+      normalized: "50000.00",
+      error: null,
+    });
+    expect(parseIntegerCashInput("50,000", 2, "Opening Float")).toEqual({
+      valid: true,
+      normalized: "50000.00",
+      error: null,
+    });
+    expect(parseIntegerCashInput("50000.50", 2, "Opening Float").valid).toBe(false);
   });
 
   it("detects opening float override and handover variance note requirements", () => {
@@ -61,6 +81,14 @@ describe("cash management helpers and terminal storage", () => {
     expect(needsFloatOverrideReason("60000", { ...suggestion, source: "NONE" }, false, 0)).toBe(
       false,
     );
+    expect(
+      needsFloatOverrideReason(
+        "60000",
+        { ...suggestion, source: "DRAWER_DEFAULT", requiresOverrideApproval: false },
+        false,
+        2,
+      ),
+    ).toBe(false);
 
     expect(needsHandoverNote("450000", "450000", 0)).toBe(false);
     expect(needsHandoverNote("448000", "450000", 0)).toBe(true);

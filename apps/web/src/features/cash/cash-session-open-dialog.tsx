@@ -21,9 +21,11 @@ import { formatMoneyDisplay } from "@/lib/money";
 import { useAuth } from "@/providers/auth-provider";
 import {
   extractPendingHandoverFromConflictError,
+  formatSuggestedIntegerFloat,
   isApiErrorCode,
   needsFloatOverrideReason,
-  parseSimpleCashInput,
+  parseIntegerCashInput,
+  sanitizeIntegerCashTyping,
 } from "./cash-helpers";
 import { ManagerApprovalModal } from "./manager-approval-modal";
 
@@ -178,7 +180,7 @@ export function CashSessionOpenDialog({
       ? null
       : (resolvedDrawerData?.openingFloatSuggestion ?? null);
 
-  const parsedOpening = parseSimpleCashInput(
+  const parsedOpening = parseIntegerCashInput(
     openingFloatInput,
     currencyScale,
     t("table.openingFloat"),
@@ -503,7 +505,9 @@ export function CashSessionOpenDialog({
                   variant="outline"
                   data-testid="use-suggested-float-button"
                   onClick={() => {
-                    setOpeningFloatInput(floatSuggestion.suggestedOpeningFloat);
+                    setOpeningFloatInput(
+                      formatSuggestedIntegerFloat(floatSuggestion.suggestedOpeningFloat),
+                    );
                     setFloatOverrideReason("");
                     setOverrideApprovalToken(null);
                   }}
@@ -521,17 +525,15 @@ export function CashSessionOpenDialog({
               <Input
                 id="open-float-amount"
                 data-testid="open-float-amount-input"
-                inputMode="decimal"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="off"
                 value={openingFloatInput}
                 onChange={(event) => {
-                  setOpeningFloatInput(event.target.value);
+                  setOpeningFloatInput(sanitizeIntegerCashTyping(event.target.value));
                   setOverrideApprovalToken(null);
                 }}
-                placeholder={
-                  currencyScale === 0
-                    ? t("cash.openDialog.floatPlaceholderInt")
-                    : t("cash.openDialog.floatPlaceholderDec")
-                }
+                placeholder={t("cash.openDialog.floatPlaceholderInt")}
                 className="erp-type-financial-amount h-11"
                 required
               />
@@ -618,6 +620,7 @@ export function CashSessionOpenDialog({
                   openMutation.isPending ||
                   !effectiveDrawerId ||
                   !parsedOpening.valid ||
+                  (isFloatOverridden && floatOverrideReason.trim().length < 3) ||
                   Boolean(occupiedSessionOnSelectedDrawer)
                 }
                 className="min-h-[max(2rem,var(--target-size))]"

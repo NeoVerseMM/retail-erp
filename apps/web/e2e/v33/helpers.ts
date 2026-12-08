@@ -57,12 +57,7 @@ export const MATRIX_6_VIEWPORTS: ReadonlyArray<ViewportSpec> = [
   { tier: "wide", width: 1920, height: 1080 },
 ] as const;
 
-export const PUBLIC_ROUTES: ReadonlyArray<string> = [
-  "/",
-  "/login",
-  "/login/admin",
-  "/login/staff",
-] as const;
+export const PUBLIC_ROUTES: ReadonlyArray<string> = ["/", "/login"] as const;
 
 export const COUNTER_ROUTES: ReadonlyArray<string> = ["/counter"] as const;
 
@@ -257,7 +252,7 @@ export async function ensureReadonlyLightEnPreferences(
 
 export async function loginAsAdminUi(page: Page, creds: StaffLoginCredentials): Promise<void> {
   const password = creds.password ?? process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
-  await page.goto("/login/admin");
+  await page.goto("/login");
   await expect(page.getByTestId("login-submit-button")).toBeVisible({ timeout: 20_000 });
   await page.getByLabel("Domain code").fill(creds.domainCode);
   await page.getByLabel("Work email").fill(creds.email);

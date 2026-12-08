@@ -395,11 +395,12 @@ test.describe("Liquid Mist v3.3 — Tier 4: Real-World Operational Flows & POS v
     await page.setViewportSize({ width: 1280, height: 800 });
     await navigateAdminRoute(page, "/admin/inventory");
 
-    const lowChip = page.getByTestId("inv-filter-low");
-    await lowChip.click();
-    await expect(lowChip).toHaveAttribute("aria-pressed", "true");
-    await lowChip.click();
-    await expect(lowChip).toHaveAttribute("aria-pressed", "false");
+    const stockBandFilter = page.getByTestId("inv-stock-band-filter");
+    await expect(stockBandFilter).toBeVisible();
+    await stockBandFilter.selectOption("low");
+    await expect(stockBandFilter).toHaveAttribute("data-active", "true");
+    await stockBandFilter.selectOption("all");
+    await expect(stockBandFilter).toHaveAttribute("data-active", "false");
 
     await page.locator("#inv-search").fill("NonExistentProbeSku");
     await page.locator("#inv-search").fill("");
@@ -416,10 +417,16 @@ test.describe("Liquid Mist v3.3 — Tier 4: Real-World Operational Flows & POS v
     // Invoices workflow (guaranteed seeded finalized invoices in DUWUNSTAR — zero silent skips)
     await navigateAdminRoute(page, "/admin/invoices");
 
-    const finalizedTab = page.getByRole("tab", { name: /FINALIZED|Finalized/i }).first();
-    await expect(finalizedTab).toBeVisible({ timeout: 10_000 });
-    await finalizedTab.click();
-    await expect(finalizedTab).toHaveAttribute("aria-selected", "true");
+    const statusDropdown = page.getByTestId("invoices-status-filter");
+    await expect(statusDropdown).toBeVisible({ timeout: 10_000 });
+    await statusDropdown.selectOption("FINALIZED");
+    await expect(statusDropdown).toHaveAttribute("data-active", "true");
+
+    const sourceTypeDropdown = page.getByTestId("invoices-source-type-filter");
+    await expect(sourceTypeDropdown).toBeVisible();
+    await sourceTypeDropdown.selectOption("LIVE_SALE");
+    await expect(sourceTypeDropdown).toHaveAttribute("data-active", "true");
+    await sourceTypeDropdown.selectOption("");
 
     await page.getByTestId("invoices-new-draft-button").click();
     await page.waitForURL("**/admin/invoices/new*");
@@ -436,7 +443,7 @@ test.describe("Liquid Mist v3.3 — Tier 4: Real-World Operational Flows & POS v
     await page.waitForURL(/\/admin\/invoices(?:\?.*)?$/);
   });
 
-  test("Scenario 5: Public / -> /login/admin EN/MY switching & responsive portal continuity", async ({
+  test("Scenario 5: Public / -> /login EN/MY switching & responsive portal continuity", async ({
     browser,
   }) => {
     const publicContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -452,8 +459,8 @@ test.describe("Liquid Mist v3.3 — Tier 4: Real-World Operational Flows & POS v
       await expect(mainEl).toHaveAttribute("data-locale", "MY");
       await expect(mainEl).toHaveAttribute("lang", "my");
 
-      await publicPage.getByTestId("home-admin-login-card").click();
-      await publicPage.waitForURL("**/login/admin?lang=my");
+      await publicPage.getByTestId("home-workspace-login-card").click();
+      await publicPage.waitForURL("**/login?lang=my");
       await waitForRouteSettled(publicPage);
 
       await expect(publicPage.locator("main")).toHaveAttribute("data-locale", "MY");

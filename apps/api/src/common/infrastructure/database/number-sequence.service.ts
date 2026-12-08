@@ -51,7 +51,12 @@ export class NumberSequenceService implements NumberSequencePort {
               FOR UPDATE
             )
             UPDATE "business"."number_sequences" ns
-            SET "next_value" = ns."next_value" + 1,
+            SET "prefix" = CASE
+                  WHEN ns."entity_type" = 'RETURN'::"business"."SequenceEntityType" AND ns."prefix" LIKE 'RET-%'
+                  THEN regexp_replace(ns."prefix", '^RET-', 'SR-')
+                  ELSE ns."prefix"
+                END,
+                "next_value" = ns."next_value" + 1,
                 "updated_at" = now()
             FROM target
             WHERE ns."id" = target."id"
@@ -75,7 +80,12 @@ export class NumberSequenceService implements NumberSequencePort {
               FOR UPDATE
             )
             UPDATE "business"."number_sequences" ns
-            SET "next_value" = ns."next_value" + 1,
+            SET "prefix" = CASE
+                  WHEN ns."entity_type" = 'RETURN'::"business"."SequenceEntityType" AND ns."prefix" LIKE 'RET-%'
+                  THEN regexp_replace(ns."prefix", '^RET-', 'SR-')
+                  ELSE ns."prefix"
+                END,
+                "next_value" = ns."next_value" + 1,
                 "updated_at" = now()
             FROM target
             WHERE ns."id" = target."id"
@@ -87,35 +97,74 @@ export class NumberSequenceService implements NumberSequencePort {
     let allocated = await allocateOnce();
 
     if (!allocated) {
-      const tpl = DEFAULT_SEQUENCE_TEMPLATES.find((item) => item.entityType === entityType);
-      const basePrefix = tpl ? tpl.prefix : `${entityType.slice(0, 3)}-`;
-      const periodPrefix = `${basePrefix}${yearKey}-`;
+      if (entityType === "CUSTOMER") {
+        const maxRows = await tx.$queryRaw<Array<{ readonly max_num: bigint | number | string }>>`
+          SELECT COALESCE(
+            MAX((substring("code" FROM '^CUST-([0-9]+)$'))::bigint),
+            0
+          ) AS max_num
+          FROM "business"."customers"
+          WHERE "tenant_id" = ${tenantId}::uuid
+            AND "code" ~ '^CUST-[0-9]+$'
+        `;
+        const initialNext = BigInt(maxRows[0]?.max_num ?? 0) + 1n;
 
-      await tx.$executeRaw`
-        INSERT INTO "business"."number_sequences" (
-          "id",
-          "tenant_id",
-          "branch_id",
-          "entity_type",
-          "prefix",
-          "next_value",
-          "reset_period",
-          "current_period_key",
-          "updated_at"
-        )
-        VALUES (
-          ${uuidv7()}::uuid,
-          ${tenantId}::uuid,
-          NULL,
-          ${entityType}::"business"."SequenceEntityType",
-          ${periodPrefix},
-          1,
-          'YEARLY'::"business"."SequenceResetPeriod",
-          ${yearKey},
-          now()
-        )
-        ON CONFLICT ("tenant_id", "branch_id", "entity_type", "current_period_key") DO NOTHING
-      `;
+        await tx.$executeRaw`
+          INSERT INTO "business"."number_sequences" (
+            "id",
+            "tenant_id",
+            "branch_id",
+            "entity_type",
+            "prefix",
+            "next_value",
+            "reset_period",
+            "current_period_key",
+            "updated_at"
+          )
+          VALUES (
+            ${uuidv7()}::uuid,
+            ${tenantId}::uuid,
+            NULL,
+            'CUSTOMER'::"business"."SequenceEntityType",
+            'CUST-',
+            ${initialNext},
+            'NONE'::"business"."SequenceResetPeriod",
+            'GLOBAL',
+            now()
+          )
+          ON CONFLICT ("tenant_id", "branch_id", "entity_type", "current_period_key") DO NOTHING
+        `;
+      } else {
+        const tpl = DEFAULT_SEQUENCE_TEMPLATES.find((item) => item.entityType === entityType);
+        const basePrefix = tpl ? tpl.prefix : `${entityType.slice(0, 3)}-`;
+        const periodPrefix = `${basePrefix}${yearKey}-`;
+
+        await tx.$executeRaw`
+          INSERT INTO "business"."number_sequences" (
+            "id",
+            "tenant_id",
+            "branch_id",
+            "entity_type",
+            "prefix",
+            "next_value",
+            "reset_period",
+            "current_period_key",
+            "updated_at"
+          )
+          VALUES (
+            ${uuidv7()}::uuid,
+            ${tenantId}::uuid,
+            NULL,
+            ${entityType}::"business"."SequenceEntityType",
+            ${periodPrefix},
+            1,
+            'YEARLY'::"business"."SequenceResetPeriod",
+            ${yearKey},
+            now()
+          )
+          ON CONFLICT ("tenant_id", "branch_id", "entity_type", "current_period_key") DO NOTHING
+        `;
+      }
 
       allocated = await allocateOnce();
     }

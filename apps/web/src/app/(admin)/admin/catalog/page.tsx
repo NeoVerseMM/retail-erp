@@ -11,6 +11,7 @@ import {
   DetailField,
   DetailSummaryGrid,
   EmptyState,
+  FilterDropdown,
   FilterToolbar,
   isInteractiveRowTarget,
   PageHeader,
@@ -28,7 +29,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
-import { Select } from "@/components/ui/select";
 import { computeGrossMarginPercent } from "@/features/catalog/product-helpers";
 import { myanmarScriptClassName } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -472,23 +472,20 @@ function CatalogPageContent({
               })}
               filters={
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <Label htmlFor="product-category-filter" className="sr-only">
-                    {t("catalog.products.filterByCategory")}
-                  </Label>
-                  <Select
+                  <FilterDropdown
                     id="product-category-filter"
-                    aria-label={t("catalog.products.filterByCategory")}
-                    className="w-full sm:w-52"
+                    ariaLabel={t("catalog.products.filterByCategory")}
+                    testId="catalog-category-filter"
                     value={categoryFilter}
-                    onChange={(event) => updateCategory(event.target.value)}
-                  >
-                    <option value="">{t("filters.allCategories")}</option>
-                    {categories.map((catItem) => (
-                      <option key={catItem.id} value={catItem.id}>
-                        {formatBilingualName(catItem.name, catItem.nameSecondary).combined}
-                      </option>
-                    ))}
-                  </Select>
+                    options={[
+                      { value: "", label: t("filters.allCategories") },
+                      ...categories.map((catItem) => ({
+                        value: catItem.id,
+                        label: formatBilingualName(catItem.name, catItem.nameSecondary).combined,
+                      })),
+                    ]}
+                    onChange={updateCategory}
+                  />
                   {hasActiveProductFilters ? (
                     <Button
                       type="button"

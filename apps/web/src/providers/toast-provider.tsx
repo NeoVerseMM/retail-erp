@@ -11,7 +11,10 @@ import {
   type ReactNode,
 } from "react";
 import { X } from "lucide-react";
-import { StatusMicroIcon, type StatusIconKind } from "@/components/erp-ui/status-badge";
+import {
+  AppleSemanticFillGlyph,
+  type AppleSemanticFillKind,
+} from "@/components/ui/apple-fill-icons";
 import { useI18n } from "@/i18n/i18n-provider";
 
 export type ToastVariant = "success" | "info" | "warning" | "error";
@@ -38,11 +41,11 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
-const TOAST_ICON_KIND: Record<ToastVariant, StatusIconKind> = {
-  success: "check",
+const TOAST_FILL_KIND: Record<ToastVariant, AppleSemanticFillKind> = {
+  success: "success",
   info: "info",
-  warning: "alert",
-  error: "x",
+  warning: "warning",
+  error: "danger",
 };
 
 export function ToastProvider({ children }: { readonly children: ReactNode }) {
@@ -174,15 +177,12 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
           >
             <span aria-hidden="true" className="erp-toast-glow" />
             <div className="relative flex items-start justify-between gap-2.5">
-              <div className="flex min-w-0 items-start gap-2.5">
+              <div className="flex min-w-0 items-start gap-3">
                 <span
                   aria-hidden="true"
-                  className="erp-toast-icon-well inline-flex size-7 shrink-0 items-center justify-center rounded-[9px]"
+                  className="erp-toast-icon-well inline-flex size-[34px] shrink-0 items-center justify-center rounded-full"
                 >
-                  <StatusMicroIcon
-                    kind={TOAST_ICON_KIND[item.variant]}
-                    className="size-4 shrink-0"
-                  />
+                  <AppleSemanticFillGlyph kind={TOAST_FILL_KIND[item.variant]} />
                 </span>
                 <div className="min-w-0 pt-0.5">
                   <p className="erp-type-body-strong text-[var(--text-primary)]">{item.title}</p>
@@ -202,7 +202,6 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
                 <X className="size-4" aria-hidden="true" />
               </button>
             </div>
-            <span aria-hidden="true" className="erp-toast-accent-bar" />
           </div>
         ))}
       </div>

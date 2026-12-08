@@ -8,6 +8,7 @@ import {
   DetailField,
   DetailSummaryGrid,
   EmptyState,
+  FilterDropdown,
   isInteractiveRowTarget,
   PageHeader,
   QueryErrorState,
@@ -195,20 +196,22 @@ export default function AdminAuditLogsPage() {
       <Card>
         <CardContent className="space-y-3 pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {ENTITY_PRESETS.map((preset) => (
-                <button
-                  key={preset || "all"}
-                  type="button"
-                  onClick={() => handlePresetSelect(preset)}
-                  aria-pressed={appliedFilters.entityType === preset}
-                  data-active={appliedFilters.entityType === preset ? "true" : "false"}
-                  className="erp-chip"
-                >
-                  {preset || t("auditLogs.allEventsChip")}
-                </button>
-              ))}
-            </div>
+            <FilterDropdown
+              ariaLabel={t("auditLogs.entityTypeLabel")}
+              testId="audit-logs-entity-preset-filter"
+              value={
+                ENTITY_PRESETS.includes(
+                  appliedFilters.entityType as (typeof ENTITY_PRESETS)[number],
+                )
+                  ? appliedFilters.entityType
+                  : ""
+              }
+              options={ENTITY_PRESETS.map((preset) => ({
+                value: preset,
+                label: preset || t("auditLogs.allEventsChip"),
+              }))}
+              onChange={handlePresetSelect}
+            />
             {meta ? (
               <span className="erp-type-caption">
                 {t(

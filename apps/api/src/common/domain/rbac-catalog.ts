@@ -339,7 +339,7 @@ export const DEFAULT_SEQUENCE_TEMPLATES = [
   { entityType: "GOODS_RECEIPT", prefix: "GRN-" },
   { entityType: "SUPPLIER_INVOICE", prefix: "SINV-" },
   { entityType: "PURCHASE_RETURN", prefix: "PRET-" },
-  { entityType: "RETURN", prefix: "RET-" },
+  { entityType: "RETURN", prefix: "SR-" },
   { entityType: "ADJUSTMENT", prefix: "ADJ-" },
   { entityType: "EXPENSE", prefix: "EXP-" },
   { entityType: "CASHIER_SESSION", prefix: "CS-" },

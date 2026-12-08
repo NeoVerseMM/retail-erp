@@ -17,18 +17,7 @@ import {
   typography,
   type TypographyRoleKey,
 } from "@retail-erp/design-tokens";
-import {
-  CheckCircle2,
-  Compass,
-  Layers,
-  MoreHorizontal,
-  Palette,
-  Printer,
-  ScanBarcode,
-  ShieldCheck,
-  Smartphone,
-  X,
-} from "lucide-react";
+import { CheckCircle2, Compass, Layers, Palette, ShieldCheck, Smartphone, X } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, type CSSProperties } from "react";
 import {
@@ -42,6 +31,11 @@ import {
 } from "@/components/erp-ui";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AppleBarcodeFillIcon,
+  AppleDotsFillIcon,
+  ApplePrinterFillIcon,
+} from "@/components/ui/apple-fill-icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -240,6 +234,7 @@ export function DesignSystemExplorer() {
   const [previewAutoPrint, setPreviewAutoPrint] = useState(true);
   const [previewToolbarQuery, setPreviewToolbarQuery] = useState("");
   const [previewButtonLoading, setPreviewButtonLoading] = useState(false);
+  const [previewAlertApproved, setPreviewAlertApproved] = useState(false);
   const [previewSegmentedScope, setPreviewSegmentedScope] = useState<"7d" | "30d" | "90d">("30d");
   const [previewLiveTab, setPreviewLiveTab] = useState<"overview" | "ledger" | "audit">("overview");
   const [previewFilterChips, setPreviewFilterChips] = useState<readonly string[]>(["low-stock"]);
@@ -1208,21 +1203,15 @@ export function DesignSystemExplorer() {
                   className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-2.5"
                 >
                   <Button type="button" variant="floating" size="sm" className="gap-1.5">
-                    <ScanBarcode
-                      className="size-3.5 text-[var(--icon-signal-success)]"
-                      aria-hidden="true"
-                    />
+                    <AppleBarcodeFillIcon className="size-3.5 text-[var(--icon-signal-success)]" />
                     <span>Floating (Scan)</span>
                   </Button>
                   <Button type="button" variant="floating" size="sm" className="gap-1.5">
-                    <Printer
-                      className="size-3.5 text-[var(--icon-signal-info)]"
-                      aria-hidden="true"
-                    />
+                    <ApplePrinterFillIcon className="size-3.5 text-[var(--icon-signal-info)]" />
                     <span>Floating (Print)</span>
                   </Button>
                   <Button type="button" variant="floatingGlass" size="sm" className="gap-1.5">
-                    <MoreHorizontal className="size-3.5" aria-hidden="true" />
+                    <AppleDotsFillIcon className="size-3.5" />
                     <span>Floating Glass</span>
                   </Button>
                   <Button type="button" variant="floatingDanger" size="sm" className="gap-1.5">
@@ -1926,15 +1915,16 @@ export function DesignSystemExplorer() {
               <CardHeader>
                 <CardTitle>Inline Alerts &amp; Recovery Feedback</CardTitle>
                 <CardDescription>
-                  Whisper-tinted semantic surface with quiet hairline border, soft squircle icon
-                  well, and high-contrast primary/secondary copy across{" "}
+                  Signature sculpted opaque chamber with uniform perimeter hairline, localized
+                  corner aura, and a crisp porcelain white circular floating disc holding solid{" "}
+                  <code className="erp-type-caption font-mono">.fill</code> Apple glyphs across{" "}
                   <code className="erp-type-caption font-mono">info</code>,{" "}
                   <code className="erp-type-caption font-mono">success</code>,{" "}
                   <code className="erp-type-caption font-mono">warning</code>, and{" "}
                   <code className="erp-type-caption font-mono">destructive</code>.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-2">
+              <CardContent className="space-y-2.5">
                 <Alert>
                   <AlertTitle>Info</AlertTitle>
                   <AlertDescription>
@@ -1947,10 +1937,25 @@ export function DesignSystemExplorer() {
                     Invoice finalized and branch stock updated in base units.
                   </AlertDescription>
                 </Alert>
-                <Alert variant="warning">
-                  <AlertTitle>Warning</AlertTitle>
+                <Alert
+                  variant={previewAlertApproved ? "success" : "warning"}
+                  action={
+                    <Button
+                      type="button"
+                      variant="floating"
+                      size="xs"
+                      data-testid="ds-alert-recovery-demo-btn"
+                      onClick={() => setPreviewAlertApproved((prev) => !prev)}
+                    >
+                      {previewAlertApproved ? "Approved ✓ (Reset)" : "Request Approval"}
+                    </Button>
+                  }
+                >
+                  <AlertTitle>{previewAlertApproved ? "Override Approved" : "Warning"}</AlertTitle>
                   <AlertDescription>
-                    Cashier discount exceeds 5.00% role cap. Manager approval required.
+                    {previewAlertApproved
+                      ? "Manager PIN verified. 8.00% cashier discount authorized for draft invoice."
+                      : "Cashier discount exceeds 5.00% role cap. Manager approval required."}
                   </AlertDescription>
                 </Alert>
                 <Alert variant="destructive">

@@ -2365,7 +2365,7 @@ async function seedSalesInvoicesReturnsAndLoyalty(
     ],
   });
 
-  // INV-2026-00006: Paid CASH + SalesReturn RET-2026-00001 (CREDIT_NOTE -> CustomerCredit)
+  // INV-2026-00006: Paid CASH + SalesReturn SR-2026-00001 (CREDIT_NOTE -> CustomerCredit)
   const inv6Total = roundMoney(String(4 * 9800 + 4 * 12700), 2);
   const inv6Res = await createInvoiceFlow({
     saleNumber: formatDocNumber("SAL-", ctx.yearKey, 6),
@@ -2392,7 +2392,7 @@ async function seedSalesInvoicesReturnsAndLoyalty(
     ],
   });
 
-  const ret1Num = formatDocNumber("RET-", ctx.yearKey, 1);
+  const ret1Num = formatDocNumber("SR-", ctx.yearKey, 1);
   if (
     !(await tx.salesReturn.findUnique({
       where: { tenantId_returnNumber: { tenantId: ctx.tenantId, returnNumber: ret1Num } },
@@ -2486,7 +2486,7 @@ async function seedSalesInvoicesReturnsAndLoyalty(
     });
   }
 
-  // INV-2026-00007: Walk-in POS CASH + RET-2026-00002 (CASH_REFUND)
+  // INV-2026-00007: Walk-in POS CASH + SR-2026-00002 (CASH_REFUND)
   const inv7Total = roundMoney(String(3 * 11300 + 2 * 11600), 2);
   const inv7Res = await createInvoiceFlow({
     saleNumber: formatDocNumber("SAL-", ctx.yearKey, 7),
@@ -2513,7 +2513,7 @@ async function seedSalesInvoicesReturnsAndLoyalty(
     ],
   });
 
-  const ret2Num = formatDocNumber("RET-", ctx.yearKey, 2);
+  const ret2Num = formatDocNumber("SR-", ctx.yearKey, 2);
   if (
     !(await tx.salesReturn.findUnique({
       where: { tenantId_returnNumber: { tenantId: ctx.tenantId, returnNumber: ret2Num } },

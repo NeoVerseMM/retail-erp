@@ -242,7 +242,7 @@ export function resolveOpeningFloatSuggestion(input: {
       previousSessionId: null,
       previousSessionNumber: null,
       drawerDefaultOpeningFloat: drawerDefault,
-      requiresOverrideApproval: true,
+      requiresOverrideApproval: false,
     };
   }
 

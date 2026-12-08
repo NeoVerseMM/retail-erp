@@ -13,6 +13,7 @@ import {
   DetailField,
   DetailSummaryGrid,
   EmptyState,
+  FilterDropdown,
   FilterToolbar,
   isInteractiveRowTarget,
   PageHeader,
@@ -30,7 +31,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
-import { Select } from "@/components/ui/select";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage, toApiClientError } from "@/lib/api";
 import { filterActiveBranches } from "@/lib/branch-helpers";
@@ -383,39 +383,7 @@ function AdminExpensesPageContent() {
             },
           ]}
           trailing={
-            activeTab === "expenses" ? (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    { value: "", label: t("filters.allStatuses") },
-                    { value: "POSTED", label: localizeStatus("POSTED") },
-                    { value: "VOIDED", label: localizeStatus("VOIDED") },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.value || "ALL"}
-                    type="button"
-                    aria-pressed={!missingReceiptOnly && filterStatus === opt.value}
-                    onClick={() => {
-                      setMissingReceiptOnly(false);
-                      setFilterStatus(opt.value);
-                      setPage(1);
-                    }}
-                    className="erp-chip"
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  aria-pressed={missingReceiptOnly}
-                  onClick={() => setMissingReceiptOnly((prev) => !prev)}
-                  className="erp-chip"
-                >
-                  {t("expenses.filterMissingReceipt", { count: missingReceiptCount })}
-                </button>
-              </div>
-            ) : (
+            activeTab === "expenses" ? undefined : (
               <label className="erp-type-label flex cursor-pointer items-center gap-2">
                 <Checkbox
                   checked={includeArchivedCats}
@@ -444,51 +412,68 @@ function AdminExpensesPageContent() {
               })}
               filters={
                 <div className="flex flex-wrap items-center gap-2">
-                  {showBranchSelector ? (
-                    <>
-                      <Label htmlFor="filter-exp-branch" className="sr-only">
-                        {t("table.branch")}
-                      </Label>
-                      <Select
-                        id="filter-exp-branch"
-                        aria-label={t("table.branch")}
-                        className="w-36"
-                        value={filterBranchId}
-                        onChange={(event) => {
-                          setFilterBranchId(event.target.value);
-                          setPage(1);
-                        }}
-                      >
-                        <option value="">{t("common.allBranches")}</option>
-                        {branches.map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {b.code} — {b.name}
-                          </option>
-                        ))}
-                      </Select>
-                    </>
-                  ) : null}
-
-                  <Label htmlFor="filter-exp-category" className="sr-only">
-                    {t("table.category")}
-                  </Label>
-                  <Select
-                    id="filter-exp-category"
-                    aria-label={t("table.category")}
-                    className="w-40"
-                    value={filterCategoryId}
-                    onChange={(event) => {
-                      setFilterCategoryId(event.target.value);
+                  <FilterDropdown<"" | "POSTED" | "VOIDED" | "MISSING_RECEIPT">
+                    ariaLabel={t("table.status")}
+                    testId="expenses-status-filter"
+                    value={missingReceiptOnly ? "MISSING_RECEIPT" : filterStatus}
+                    options={[
+                      { value: "", label: t("filters.allStatuses") },
+                      { value: "POSTED", label: localizeStatus("POSTED") },
+                      { value: "VOIDED", label: localizeStatus("VOIDED") },
+                      {
+                        value: "MISSING_RECEIPT",
+                        label: t("expenses.filterMissingReceipt", { count: missingReceiptCount }),
+                      },
+                    ]}
+                    onChange={(nextVal) => {
+                      if (nextVal === "MISSING_RECEIPT") {
+                        setMissingReceiptOnly(true);
+                        setFilterStatus("");
+                      } else {
+                        setMissingReceiptOnly(false);
+                        setFilterStatus(nextVal);
+                      }
                       setPage(1);
                     }}
-                  >
-                    <option value="">{t("filters.allCategories")}</option>
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {formatBilingualName(c.name, c.nameSecondary).combined}
-                      </option>
-                    ))}
-                  </Select>
+                  />
+
+                  {showBranchSelector ? (
+                    <FilterDropdown
+                      id="filter-exp-branch"
+                      ariaLabel={t("table.branch")}
+                      testId="expenses-branch-filter"
+                      value={filterBranchId}
+                      options={[
+                        { value: "", label: t("common.allBranches") },
+                        ...branches.map((b) => ({
+                          value: b.id,
+                          label: `${b.code} — ${b.name}`,
+                        })),
+                      ]}
+                      onChange={(nextBranchId) => {
+                        setFilterBranchId(nextBranchId);
+                        setPage(1);
+                      }}
+                    />
+                  ) : null}
+
+                  <FilterDropdown
+                    id="filter-exp-category"
+                    ariaLabel={t("table.category")}
+                    testId="expenses-category-filter"
+                    value={filterCategoryId}
+                    options={[
+                      { value: "", label: t("filters.allCategories") },
+                      ...categories.map((c) => ({
+                        value: c.id,
+                        label: formatBilingualName(c.name, c.nameSecondary).combined,
+                      })),
+                    ]}
+                    onChange={(nextCatId) => {
+                      setFilterCategoryId(nextCatId);
+                      setPage(1);
+                    }}
+                  />
 
                   <Label htmlFor="filter-exp-from" className="sr-only">
                     {t("filters.fromDate")}

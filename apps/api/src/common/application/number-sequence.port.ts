@@ -13,7 +13,8 @@ export type NumberSequenceEntityType =
   | "CASHIER_SESSION"
   | "DAILY_CLOSING"
   | "STOCK_COUNT"
-  | "SUPPLIER_PAYMENT";
+  | "SUPPLIER_PAYMENT"
+  | "CUSTOMER";
 
 export interface NumberSequencePort {
   nextSequenceNumber(

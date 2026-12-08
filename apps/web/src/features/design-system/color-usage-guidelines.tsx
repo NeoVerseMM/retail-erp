@@ -1,19 +1,13 @@
 "use client";
 
-import {
-  AlertTriangle,
-  Check,
-  CheckCircle2,
-  MoreHorizontal,
-  Pause,
-  Printer,
-  ScanBarcode,
-  Sparkles,
-  Wallet,
-  X,
-  XCircle,
-} from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Sparkles, Wallet, X, XCircle } from "lucide-react";
 import { StatusBadge } from "@/components/erp-ui";
+import {
+  AppleBarcodeFillIcon,
+  AppleDotsFillIcon,
+  ApplePauseFillIcon,
+  ApplePrinterFillIcon,
+} from "@/components/ui/apple-fill-icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -612,18 +606,15 @@ export function ColorUsageGuidelines({ isMy }: ColorUsageGuidelinesProps) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="floating" size="sm" className="gap-1.5">
-              <ScanBarcode
-                className="size-3.5 text-[var(--icon-signal-success)]"
-                aria-hidden="true"
-              />
+              <AppleBarcodeFillIcon className="size-3.5 text-[var(--icon-signal-success)]" />
               <span>Scan Barcode</span>
             </Button>
             <Button type="button" variant="floating" size="sm" className="gap-1.5">
-              <Pause className="size-3.5 text-[var(--icon-signal-warning)]" aria-hidden="true" />
+              <ApplePauseFillIcon className="size-3.5 text-[var(--icon-signal-warning)]" />
               <span>Hold Cart</span>
             </Button>
             <Button type="button" variant="floating" size="sm" className="gap-1.5">
-              <Printer className="size-3.5 text-[var(--icon-signal-info)]" aria-hidden="true" />
+              <ApplePrinterFillIcon className="size-3.5 text-[var(--icon-signal-info)]" />
               <span>Print Receipt</span>
             </Button>
             <Button type="button" variant="floating" size="sm" className="gap-1.5">
@@ -637,7 +628,7 @@ export function ColorUsageGuidelines({ isMy }: ColorUsageGuidelinesProps) {
               aria-label="More actions"
               title="More actions"
             >
-              <MoreHorizontal className="size-4" aria-hidden="true" />
+              <AppleDotsFillIcon className="size-4" />
             </Button>
             <Button
               type="button"

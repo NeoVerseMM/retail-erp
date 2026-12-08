@@ -211,11 +211,16 @@ export interface SalesReturnItemRecord {
   readonly id: string;
   readonly invoiceItemId: string;
   readonly productId: string | null;
+  readonly sku: string | null;
+  readonly descriptionSnapshot: string;
   readonly unitId: string;
   readonly unitCode: string;
+  readonly baseUnitCode: string | null;
+  readonly soldQuantity: string;
   readonly quantity: string;
   readonly conversionFactor: string;
   readonly baseQuantity: string;
+  readonly currentBranchStockOnHand: string | null;
   readonly unitPrice: string;
   readonly discountRefundAmount: string;
   readonly taxRefundAmount: string;
@@ -242,7 +247,9 @@ export interface SalesReturnRecord {
   readonly settlementType: ReturnSettlementTypeValue;
   readonly refundPaymentMethod: CustomerPaymentMethodValue | null;
   readonly cashierSessionId: string | null;
+  readonly cashierSessionNumber: string | null;
   readonly createdById: string;
+  readonly createdByName: string | null;
   readonly createdAt: Date;
   readonly items: readonly SalesReturnItemRecord[];
 }
@@ -255,7 +262,10 @@ export interface ListInvoicesFilter {
   readonly allowedBranchIds?: readonly string[];
   readonly customerId?: string;
   readonly status?: InvoiceStatusValue;
+  readonly sourceType?: InvoiceSourceTypeValue;
   readonly unpaidOnly?: boolean;
+  readonly from?: Date | null;
+  readonly to?: Date | null;
   readonly search?: string;
 }
 

@@ -7,7 +7,6 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
 }) => {
   test.setTimeout(90_000);
   const uniqueSuffix = Date.now().toString().slice(-6);
-  const custCode = `E2E-CUST-${uniqueSuffix}`;
   const custName = `E2E Contractor ${uniqueSuffix}`;
   const custPhone = `099${uniqueSuffix}12`;
   const sku = `E2E-M3-${uniqueSuffix}`;
@@ -24,7 +23,7 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   await page.getByLabel("Domain code").fill("PILOT");
   await page.getByLabel("Work email").fill("owner@pilot-electronics.local");
   await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");
-  await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/admin");
 
   // 2. Seed a fresh product + opening stock quickly via Catalog + Inventory so stock never hits 0 across repeated runs
@@ -82,15 +81,21 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   const createCustPage = page.getByTestId("customer-create-form-page");
   await expect(createCustPage).toBeVisible();
 
-  await createCustPage.getByLabel("Customer code", { exact: true }).fill(custCode);
+  const custCodeInput = createCustPage.getByTestId("customer-code-input");
+  await expect(custCodeInput).toBeDisabled();
   await createCustPage.getByLabel("Customer name", { exact: true }).fill(custName);
   await createCustPage.getByLabel("Customer phone", { exact: true }).fill(custPhone);
   await createCustPage.getByLabel(/Credit limit/i).fill("500000");
   await createCustPage.getByRole("button", { name: "Create Customer", exact: true }).click();
   await page.waitForURL(/\/admin\/customers(?:\?.*)?$/);
-  await expect(page.getByText(`Created customer ${custCode} — ${custName}.`).first()).toBeVisible();
+  await expect(
+    page.getByText(new RegExp(`Created customer CUST-\\d+ — ${custName}\\.`)).first(),
+  ).toBeVisible();
 
-  const custRow = page.locator("tr", { hasText: custCode });
+  const custRow = page.locator("tr", { hasText: custName }).first();
+  await expect(custRow).toBeVisible();
+  const custCode = (await custRow.locator("td").first().innerText()).trim();
+  expect(custCode).toMatch(/^CUST-\d{5,}$/);
   await custRow.click();
   await page.waitForURL(/\/admin\/customers\/(?!new)[^/?#]+/);
   const custDetailPage = page.getByTestId("customer-detail-page");
@@ -119,12 +124,36 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
     .first()
     .click();
 
-  const posProdSelect = page.getByLabel("Cart item #1", { exact: true });
-  await expect(posProdSelect.locator("option", { hasText: sku })).toBeAttached();
-  await posProdSelect.selectOption(targetProdVal);
+  // Active Cart starts empty without any "Select product..." placeholder dropdown
+  await expect(page.getByTestId("pos-empty-cart-state")).toBeVisible();
+  await expect(page.getByLabel("Cart item #1", { exact: true })).toHaveCount(0);
+
+  const posSearch = page.locator("#pos-catalog-search");
+  await posSearch.fill(sku);
+  const prodTile = page.locator(`button[data-sku="${sku}"]`).first();
+  await expect(prodTile).toBeVisible();
+  await prodTile.click();
+  await posSearch.fill("");
 
   await page.getByLabel("Qty #1", { exact: true }).fill("3");
   await page.getByLabel("Selling price #1", { exact: true }).fill("9500");
+  await expect(page.getByText("28,500.00 MMK").first()).toBeVisible();
+
+  // Verify screen-change persistence (navigate to Products & Prices and return to POS Counter)
+  await page.getByRole("link", { name: "Products & Prices", exact: true }).click();
+  await page.waitForURL("**/admin/catalog");
+  await page.getByRole("link", { name: "POS Counter", exact: true }).click();
+  await page.waitForURL("**/admin/pos");
+  await expect(page.getByLabel("Qty #1", { exact: true })).toHaveValue("3");
+  await expect(page.getByText("28,500.00 MMK").first()).toBeVisible();
+
+  // Verify explicit Hold Cart & Held Carts -> Resume workflow
+  await page.getByTestId("pos-hold-cart-button").click();
+  await expect(page.getByTestId("pos-empty-cart-state")).toBeVisible();
+  await page.getByTestId("pos-held-carts-button").click();
+  await expect(page.getByTestId("pos-held-carts-dialog")).toBeVisible();
+  await page.getByTestId("pos-held-cart-resume-0").click();
+  await expect(page.getByLabel("Qty #1", { exact: true })).toHaveValue("3");
   await expect(page.getByText("28,500.00 MMK").first()).toBeVisible();
 
   await page.getByTestId("pos-continue-checkout").click();
@@ -151,11 +180,39 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   await expect(invoiceDetailPage.getByText(/Open AR: 18,500\.00 MMK/)).toBeVisible();
 
   await invoiceDetailPage.getByRole("button", { name: "Issue Sales Return" }).click();
-  await page.getByLabel(/Return qty/i).fill("1");
+  // Verify <= 2-decimal friendly error message with item name (no .0000 or raw UUID)
+  await page.getByLabel(/Return qty/i).fill("9");
   await page.getByLabel("Return reason", { exact: true }).fill("1 floodlight damaged in transit");
   await page.getByRole("button", { name: "Submit Sales Return" }).click();
-  await expect(page.getByText(/Issued sales return RET-/).first()).toBeVisible();
+  await expect(
+    page
+      .getByText(
+        new RegExp(
+          `Return quantity \\(9\\) exceeds remaining returnable quantity \\(3\\) for item "LED Floodlight ${uniqueSuffix}"\\.`,
+        ),
+      )
+      .first(),
+  ).toBeVisible();
+
+  await page.getByLabel(/Return qty/i).fill("1");
+  await page.getByRole("button", { name: "Submit Sales Return" }).click();
+  await expect(page.getByText(/Issued sales return SR-/).first()).toBeVisible();
   await expect(invoiceDetailPage.getByText(/Open AR: 9,000\.00 MMK/)).toBeVisible();
+
+  // Click SR-2026-XXXXX under Sales Returns to open Sales Return Detail Inspector
+  const returnLink = invoiceDetailPage
+    .locator('[data-testid^="invoice-sales-return-link-SR-"]')
+    .first();
+  await expect(returnLink).toBeVisible();
+  await returnLink.click();
+  await page.waitForURL(/\/admin\/invoices\/returns\/[^/?#]+/);
+  const srDetailPage = page.getByTestId("sales-return-detail-page");
+  await expect(srDetailPage).toBeVisible();
+  await expect(srDetailPage.getByText(`LED Floodlight ${uniqueSuffix}`).first()).toBeVisible();
+  await expect(srDetailPage.getByText(/\+1(?:\.0+)?\s+PCS/).first()).toBeVisible();
+  await expect(srDetailPage.getByText(/18(?:\.0+)?\s+PCS/).first()).toBeVisible();
+  await srDetailPage.getByTestId("page-header-back-link").click();
+  await page.waitForURL(/\/admin\/invoices\/(?!new|returns)[^/?#]+/);
 
   await invoiceDetailPage.getByTestId("page-header-back-link").click();
   await page.waitForURL(/\/admin\/invoices(?:\?.*)?$/);

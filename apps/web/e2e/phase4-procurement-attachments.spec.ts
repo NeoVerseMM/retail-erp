@@ -23,7 +23,7 @@ test("Phase 4 (ADR-0015) Staff Admin ERP workflow: Product Attachments, M:N Supp
   await page.getByLabel("Domain code").fill("PILOT");
   await page.getByLabel("Work email").fill("owner@pilot-electronics.local");
   await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");
-  await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/admin");
 
   // 2. Catalog: Create product with PRODUCT attachment, inspect & link SUP-0001 (M:N)

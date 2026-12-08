@@ -4720,8 +4720,11 @@ export interface components {
       meta: components["schemas"]["PaginationMetaDto"];
     };
     CreateCustomerDto: {
-      /** @example CUST-0002 */
-      code: string;
+      /**
+       * @description Server auto-generated customer code; any client-supplied value is ignored.
+       * @example CUST-00001
+       */
+      code?: string;
       /** @example Aung Electrical Contractor */
       name: string;
       nameSecondary?: string | null;
@@ -4743,7 +4746,10 @@ export interface components {
       creditDays: number;
     };
     UpdateCustomerDto: {
-      /** @example CUST-0002 */
+      /**
+       * @description Immutable customer code (ignored if provided).
+       * @example CUST-00001
+       */
       code?: string;
       /** @example Aung Electrical Contractor Co. */
       name?: string;
@@ -7088,7 +7094,7 @@ export interface components {
     InvoiceReturnSummaryDto: {
       /** Format: uuid */
       id: string;
-      /** @example RET-2026-00001 */
+      /** @example SR-2026-00001 */
       returnNumber: string;
       /** @example 1500.00 */
       totalRefundAmount: string;
@@ -7324,16 +7330,26 @@ export interface components {
       invoiceItemId: string;
       /** Format: uuid */
       productId?: string | null;
+      /** @example DW-LED-12W */
+      sku?: string | null;
+      /** @example 12W Lotus LED Bulb (Multi-Color) */
+      descriptionSnapshot: string;
       /** Format: uuid */
       unitId: string;
       /** @example PCS */
       unitCode: string;
+      /** @example PCS */
+      baseUnitCode?: string | null;
+      /** @example 2.0 */
+      soldQuantity: string;
       /** @example 1.0 */
       quantity: string;
       /** @example 1.0 */
       conversionFactor: string;
       /** @example 1.0 */
       baseQuantity: string;
+      /** @example 45.0 */
+      currentBranchStockOnHand?: string | null;
       /** @example 4500.00 */
       unitPrice: string;
       /** @example 0.00 */
@@ -7364,7 +7380,7 @@ export interface components {
       customerCode: string;
       /** @example U Kyaw Contractor */
       customerName: string;
-      /** @example RET-2026-00001 */
+      /** @example SR-2026-00001 */
       returnNumber: string;
       reason: string;
       /** @example 4500.00 */
@@ -7390,8 +7406,12 @@ export interface components {
         | null;
       /** Format: uuid */
       cashierSessionId?: string | null;
+      /** @example CS-2026-00001 */
+      cashierSessionNumber?: string | null;
       /** Format: uuid */
       createdById: string;
+      /** @example Aung Hein Htet */
+      createdByName?: string | null;
       /** Format: date-time */
       createdAt: string;
       items: components["schemas"]["SalesReturnItemDto"][];
@@ -14776,7 +14796,10 @@ export interface operations {
         branchId?: string;
         customerId?: string;
         status?: "DRAFT" | "FINALIZED" | "MIGRATED" | "VOIDED";
+        sourceType?: "LIVE_SALE" | "HISTORICAL_MANUAL" | "HISTORICAL_IMPORT";
         unpaidOnly?: boolean;
+        fromDate?: string;
+        toDate?: string;
         search?: string;
       };
       header?: never;

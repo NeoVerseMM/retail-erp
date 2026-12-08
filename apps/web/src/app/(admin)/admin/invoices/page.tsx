@@ -9,6 +9,7 @@ import { Suspense, useEffect, useState } from "react";
 import {
   ContextRail,
   EmptyState,
+  FilterDropdown,
   FilterToolbar,
   isInteractiveRowTarget,
   PageHeader,
@@ -16,12 +17,11 @@ import {
   RowChevronCell,
   StatusBadge,
   TableSkeleton,
-  WorklistTabs,
 } from "@/components/erp-ui";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Select } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import { myanmarScriptClassName } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage, toApiClientError } from "@/lib/api";
@@ -34,12 +34,28 @@ import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useAuth } from "@/providers/auth-provider";
 
 type InvoiceStatusFilter = "" | "DRAFT" | "FINALIZED" | "MIGRATED" | "VOIDED";
+type InvoiceSourceTypeFilter = "" | "LIVE_SALE" | "HISTORICAL_MANUAL" | "HISTORICAL_IMPORT";
+type InvoiceBalanceFilter = "" | "UNPAID";
 
 function parseStatusFilter(raw: string | null): InvoiceStatusFilter {
   if (raw === "DRAFT" || raw === "FINALIZED" || raw === "MIGRATED" || raw === "VOIDED") {
     return raw;
   }
   return "";
+}
+
+function parseSourceTypeFilter(raw: string | null): InvoiceSourceTypeFilter {
+  if (raw === "LIVE_SALE" || raw === "HISTORICAL_MANUAL" || raw === "HISTORICAL_IMPORT") {
+    return raw;
+  }
+  return "";
+}
+
+function parseIsoDateParam(raw: string | null): string {
+  if (!raw) {
+    return "";
+  }
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw.trim()) ? raw.trim() : "";
 }
 
 function parsePositivePage(raw: string | null): number {
@@ -66,7 +82,7 @@ function InvoicesPageContent() {
   const { session, hasPermission } = useAuth();
   const { locale, t, formatBilingualName, localizeStatus } = useI18n();
 
-  const statusChipOptions: readonly {
+  const statusOptions: readonly {
     readonly value: InvoiceStatusFilter;
     readonly label: string;
   }[] = [
@@ -75,6 +91,24 @@ function InvoicesPageContent() {
     { value: "FINALIZED", label: localizeStatus("FINALIZED") },
     { value: "MIGRATED", label: t("invoices.statusMigrated") },
     { value: "VOIDED", label: localizeStatus("VOIDED") },
+  ];
+
+  const sourceTypeOptions: readonly {
+    readonly value: InvoiceSourceTypeFilter;
+    readonly label: string;
+  }[] = [
+    { value: "", label: t("filters.allInvoiceTypes") },
+    { value: "LIVE_SALE", label: localizeStatus("LIVE_SALE") },
+    { value: "HISTORICAL_MANUAL", label: localizeStatus("HISTORICAL_MANUAL") },
+    { value: "HISTORICAL_IMPORT", label: localizeStatus("HISTORICAL_IMPORT") },
+  ];
+
+  const balanceOptions: readonly {
+    readonly value: InvoiceBalanceFilter;
+    readonly label: string;
+  }[] = [
+    { value: "", label: t("filters.allBalances") },
+    { value: "UNPAID", label: t("invoices.filterUnpaidArOnly") },
   ];
 
   const canRead = hasPermission("invoices.read");
@@ -86,8 +120,11 @@ function InvoicesPageContent() {
 
   const urlSearch = searchParams.get("search") ?? "";
   const statusFilter = parseStatusFilter(searchParams.get("status"));
+  const sourceTypeFilter = parseSourceTypeFilter(searchParams.get("type"));
   const branchFilter = searchParams.get("branchId") ?? "";
   const unpaidOnly = searchParams.get("unpaid") === "1";
+  const fromDate = parseIsoDateParam(searchParams.get("fromDate"));
+  const toDate = parseIsoDateParam(searchParams.get("toDate"));
   const page = parsePositivePage(searchParams.get("page"));
 
   const [searchOverride, setSearchOverride] = useState<{
@@ -102,14 +139,20 @@ function InvoicesPageContent() {
   function buildUrlParams(overrides: {
     readonly search?: string;
     readonly status?: InvoiceStatusFilter;
+    readonly type?: InvoiceSourceTypeFilter;
     readonly branchId?: string;
     readonly unpaid?: boolean;
+    readonly fromDate?: string;
+    readonly toDate?: string;
     readonly page?: number;
   }): URLSearchParams {
     const nextSearch = overrides.search !== undefined ? overrides.search : debouncedSearchTerm;
     const nextStatus = overrides.status !== undefined ? overrides.status : statusFilter;
+    const nextType = overrides.type !== undefined ? overrides.type : sourceTypeFilter;
     const nextBranchId = overrides.branchId !== undefined ? overrides.branchId : branchFilter;
     const nextUnpaid = overrides.unpaid !== undefined ? overrides.unpaid : unpaidOnly;
+    const nextFromDate = overrides.fromDate !== undefined ? overrides.fromDate : fromDate;
+    const nextToDate = overrides.toDate !== undefined ? overrides.toDate : toDate;
     const nextPage = overrides.page !== undefined ? overrides.page : effectivePage;
 
     const params = new URLSearchParams();
@@ -119,11 +162,20 @@ function InvoicesPageContent() {
     if (nextStatus) {
       params.set("status", nextStatus);
     }
+    if (nextType) {
+      params.set("type", nextType);
+    }
     if (nextBranchId) {
       params.set("branchId", nextBranchId);
     }
     if (nextUnpaid) {
       params.set("unpaid", "1");
+    }
+    if (nextFromDate) {
+      params.set("fromDate", nextFromDate);
+    }
+    if (nextToDate) {
+      params.set("toDate", nextToDate);
     }
     if (nextPage > 1) {
       params.set("page", String(nextPage));
@@ -134,8 +186,11 @@ function InvoicesPageContent() {
   function syncUrl(overrides: {
     readonly search?: string;
     readonly status?: InvoiceStatusFilter;
+    readonly type?: InvoiceSourceTypeFilter;
     readonly branchId?: string;
     readonly unpaid?: boolean;
+    readonly fromDate?: string;
+    readonly toDate?: string;
     readonly page?: number;
   }): void {
     const next = buildReturnTo("/admin/invoices", buildUrlParams(overrides));
@@ -153,14 +208,33 @@ function InvoicesPageContent() {
     if (statusFilter) {
       params.set("status", statusFilter);
     }
+    if (sourceTypeFilter) {
+      params.set("type", sourceTypeFilter);
+    }
     if (branchFilter) {
       params.set("branchId", branchFilter);
     }
     if (unpaidOnly) {
       params.set("unpaid", "1");
     }
+    if (fromDate) {
+      params.set("fromDate", fromDate);
+    }
+    if (toDate) {
+      params.set("toDate", toDate);
+    }
     router.replace(buildReturnTo("/admin/invoices", params), { scroll: false });
-  }, [branchFilter, debouncedSearchTerm, router, statusFilter, unpaidOnly, urlSearch]);
+  }, [
+    branchFilter,
+    debouncedSearchTerm,
+    fromDate,
+    router,
+    sourceTypeFilter,
+    statusFilter,
+    toDate,
+    unpaidOnly,
+    urlSearch,
+  ]);
 
   const currentReturnTo = buildReturnTo("/admin/invoices", buildUrlParams({}));
   const newInvoiceHref = appendReturnTo("/admin/invoices/new", currentReturnTo);
@@ -198,8 +272,11 @@ function InvoicesPageContent() {
       "invoices",
       debouncedSearchTerm,
       statusFilter,
+      sourceTypeFilter,
       branchFilter,
       unpaidOnly,
+      fromDate,
+      toDate,
       effectivePage,
     ],
     enabled: canRead,
@@ -213,7 +290,10 @@ function InvoicesPageContent() {
             unpaidOnly,
             ...(debouncedSearchTerm.trim() ? { search: debouncedSearchTerm.trim() } : {}),
             ...(statusFilter ? { status: statusFilter } : {}),
+            ...(sourceTypeFilter ? { sourceType: sourceTypeFilter } : {}),
             ...(branchFilter ? { branchId: branchFilter } : {}),
+            ...(fromDate ? { fromDate } : {}),
+            ...(toDate ? { toDate } : {}),
           },
         },
       });
@@ -315,32 +395,6 @@ function InvoicesPageContent() {
       />
 
       <Card variant="worklist">
-        <WorklistTabs<InvoiceStatusFilter>
-          ariaLabel={t("invoices.ledgerHeading")}
-          activeId={statusFilter}
-          onChange={(nextStatus) => syncUrl({ status: nextStatus, page: 1 })}
-          tabs={statusChipOptions.map((opt) => ({
-            id: opt.value,
-            label: opt.label,
-            count:
-              opt.value === ""
-                ? (invoicesMeta?.totalItems ?? invoices.length)
-                : opt.value === "DRAFT"
-                  ? draftCount
-                  : undefined,
-          }))}
-          trailing={
-            <button
-              type="button"
-              aria-pressed={unpaidOnly}
-              onClick={() => syncUrl({ unpaid: !unpaidOnly, page: 1 })}
-              className="erp-chip"
-            >
-              {t("invoices.filterUnpaidArOnly")}
-            </button>
-          }
-        />
-
         <FilterToolbar
           embedded
           searchValue={searchTerm}
@@ -354,21 +408,88 @@ function InvoicesPageContent() {
             count: invoicesMeta?.totalItems ?? invoices.length,
           })}
           filters={
-            showBranchFilter ? (
-              <Select
-                aria-label={t("table.branch")}
-                value={branchFilter}
-                onChange={(event) => syncUrl({ branchId: event.target.value, page: 1 })}
-                className="h-8 w-auto min-w-[140px]"
-              >
-                <option value="">{t("filters.allBranches")}</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.code} — {b.name}
-                  </option>
-                ))}
-              </Select>
-            ) : undefined
+            <div className="flex flex-wrap items-center gap-1.5">
+              <FilterDropdown<InvoiceSourceTypeFilter>
+                ariaLabel={t("filters.invoiceType")}
+                testId="invoices-source-type-filter"
+                value={sourceTypeFilter}
+                options={sourceTypeOptions}
+                onChange={(nextType) => syncUrl({ type: nextType, page: 1 })}
+              />
+
+              <FilterDropdown<InvoiceStatusFilter>
+                ariaLabel={t("table.status")}
+                testId="invoices-status-filter"
+                value={statusFilter}
+                options={statusOptions}
+                onChange={(nextStatus) => syncUrl({ status: nextStatus, page: 1 })}
+              />
+
+              <FilterDropdown<InvoiceBalanceFilter>
+                ariaLabel={t("table.balance")}
+                testId="invoices-balance-filter"
+                value={unpaidOnly ? "UNPAID" : ""}
+                options={balanceOptions}
+                onChange={(nextBalance) => syncUrl({ unpaid: nextBalance === "UNPAID", page: 1 })}
+              />
+
+              {showBranchFilter ? (
+                <FilterDropdown
+                  ariaLabel={t("table.branch")}
+                  testId="invoices-branch-filter"
+                  value={branchFilter}
+                  options={[
+                    { value: "", label: t("filters.allBranches") },
+                    ...branches.map((b) => ({
+                      value: b.id,
+                      label: `${b.code} — ${b.name}`,
+                    })),
+                  ]}
+                  onChange={(nextBranchId) => syncUrl({ branchId: nextBranchId, page: 1 })}
+                />
+              ) : null}
+
+              <Input
+                type="date"
+                aria-label={t("filters.fromDate")}
+                title={t("filters.fromDate")}
+                data-testid="invoices-from-date"
+                value={fromDate}
+                onChange={(event) => syncUrl({ fromDate: event.target.value, page: 1 })}
+                className="h-8 min-h-[max(2rem,var(--target-size))] w-36 tabular-nums"
+              />
+
+              <Input
+                type="date"
+                aria-label={t("filters.toDate")}
+                title={t("filters.toDate")}
+                data-testid="invoices-to-date"
+                value={toDate}
+                onChange={(event) => syncUrl({ toDate: event.target.value, page: 1 })}
+                className="h-8 min-h-[max(2rem,var(--target-size))] w-36 tabular-nums"
+              />
+
+              {statusFilter ||
+              sourceTypeFilter ||
+              unpaidOnly ||
+              branchFilter ||
+              fromDate ||
+              toDate ||
+              searchTerm.trim() ? (
+                <Button
+                  type="button"
+                  variant="tertiary"
+                  size="sm"
+                  data-testid="invoices-reset-filters"
+                  onClick={() => {
+                    setSearchOverride(null);
+                    router.replace("/admin/invoices", { scroll: false });
+                  }}
+                >
+                  {t("actions.reset")}
+                </Button>
+              ) : null}
+            </div>
           }
         />
 
@@ -414,6 +535,7 @@ function InvoicesPageContent() {
                       <th>{t("table.invoiceNumber")}</th>
                       <th className="min-w-[100px]">{t("table.customer")}</th>
                       <th>{t("table.date")}</th>
+                      <th>{t("filters.invoiceType")}</th>
                       <th>{t("table.status")}</th>
                       <th className="text-end">{t("table.total")}</th>
                       <th className="text-end">{t("table.balance")}</th>
@@ -492,6 +614,9 @@ function InvoicesPageContent() {
                             {inv.issuedAt
                               ? formatDisplayDate(inv.issuedAt, locale)
                               : localizeStatus("DRAFT")}
+                          </td>
+                          <td data-label={t("filters.invoiceType")}>
+                            <StatusBadge status={inv.sourceType} />
                           </td>
                           <td data-label={t("table.status")}>
                             <StatusBadge status={inv.status} />

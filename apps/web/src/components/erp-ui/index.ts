@@ -21,6 +21,13 @@ export {
   type RowChevronCellProps,
 } from "./detail-drawer-primitives";
 export { EmptyState } from "./empty-state";
+export {
+  FilterDropdown,
+  formatFilterDropdownOptionLabel,
+  isFilterDropdownActive,
+  type FilterDropdownOption,
+  type FilterDropdownProps,
+} from "./filter-dropdown";
 export { FilterToolbar } from "./filter-toolbar";
 export { MetricStrip, type MetricStripItem, type MetricStripTone } from "./metric-strip";
 export { PageHeader, type PageBreadcrumbItem, type PageHeaderProps } from "./page-header";

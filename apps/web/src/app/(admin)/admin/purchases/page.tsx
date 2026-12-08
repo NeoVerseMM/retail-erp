@@ -9,6 +9,7 @@ import { Suspense, useEffect, useState } from "react";
 import {
   EmptyState,
   ExceptionBanner,
+  FilterDropdown,
   FilterToolbar,
   isInteractiveRowTarget,
   PageHeader,
@@ -647,14 +648,16 @@ function PurchasesPageContent() {
                 total: suppliers.length,
               })}
               filters={
-                <button
-                  type="button"
-                  aria-pressed={suppliersApOnly}
-                  onClick={() => replaceUrlParams({ apOnly: !suppliersApOnly })}
-                  className="erp-chip"
-                >
-                  {t("purchases.openApOnlyChip")}
-                </button>
+                <FilterDropdown<"" | "OPEN_AP">
+                  ariaLabel={t("table.balance")}
+                  testId="suppliers-ap-filter"
+                  value={suppliersApOnly ? "OPEN_AP" : ""}
+                  options={[
+                    { value: "", label: t("filters.allBalances") },
+                    { value: "OPEN_AP", label: t("purchases.openApOnlyChip") },
+                  ]}
+                  onChange={(nextVal) => replaceUrlParams({ apOnly: nextVal === "OPEN_AP" })}
+                />
               }
             />
 
@@ -839,19 +842,13 @@ function PurchasesPageContent() {
               searchPlaceholder={t("purchases.poSearchPlaceholder")}
               summaryText={t("purchases.poSummaryCount", { count: purchases.length })}
               filters={
-                <div className="flex flex-wrap items-center gap-1">
-                  {poStatusChips.map((opt) => (
-                    <button
-                      key={opt.value || "all"}
-                      type="button"
-                      aria-pressed={statusFilter === opt.value}
-                      onClick={() => replaceUrlParams({ status: opt.value })}
-                      className="erp-chip"
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
+                <FilterDropdown<PoStatusFilter>
+                  ariaLabel={t("table.status")}
+                  testId="purchases-status-filter"
+                  value={statusFilter}
+                  options={poStatusChips}
+                  onChange={(nextStatus) => replaceUrlParams({ status: nextStatus })}
+                />
               }
             />
 

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   EmptyState,
+  FilterDropdown,
   isInteractiveRowTarget,
   QuantityDisplay,
   QueryErrorState,
@@ -81,20 +82,16 @@ export function StockAdjustmentsTab({
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
-          {statusFilters.map((opt) => (
-            <button
-              key={opt.value || "all"}
-              type="button"
-              aria-pressed={statusFilter === opt.value}
-              onClick={() => {
-                setStatusFilter(opt.value);
-                setPage(1);
-              }}
-              className="erp-chip"
-            >
-              {opt.label}
-            </button>
-          ))}
+          <FilterDropdown
+            ariaLabel={t("table.reason")}
+            testId="inv-adjustments-reason-filter"
+            value={statusFilter}
+            options={statusFilters}
+            onChange={(nextVal) => {
+              setStatusFilter(nextVal);
+              setPage(1);
+            }}
+          />
         </div>
         <p className="erp-type-caption text-[var(--text-secondary)] tabular-nums">
           {t("inventory.adjustmentsTab.recordsCount", { count: meta?.totalItems ?? rows.length })}

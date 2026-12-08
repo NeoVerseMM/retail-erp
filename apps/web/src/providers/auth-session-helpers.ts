@@ -1,7 +1,6 @@
 import type { components } from "@retail-erp/api-client";
 
 export type AuthSession = components["schemas"]["AuthSessionResponseDto"];
-export type LoginPortalMode = "admin" | "staff";
 
 export interface TenantProfilePatch {
   readonly tenantId: string;
@@ -211,14 +210,16 @@ export function isSafeDownloadUrl(rawUrl?: string | null): boolean {
 
 export function resolvePostLoginDestination(
   session: Pick<AuthSession, "permissions">,
-  mode: LoginPortalMode,
   explicitRedirect?: string | null,
 ): string {
   const safeRedirect = resolveSafeAdminRedirect(explicitRedirect);
   if (safeRedirect) {
     return safeRedirect;
   }
-  if (mode === "staff" && session.permissions.includes("sales.create")) {
+  if (
+    !hasAdminManagementAccess(session.permissions) &&
+    session.permissions.includes("sales.create")
+  ) {
     return "/admin/pos";
   }
   return "/admin";

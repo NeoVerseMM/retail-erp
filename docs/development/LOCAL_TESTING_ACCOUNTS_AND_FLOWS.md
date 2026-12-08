@@ -15,10 +15,10 @@ Enter **`Domain Code: DUWUNSTAR`** together with your email and password:
 
 | Role                             | Name                             | Email                      | Password         | Where to Sign In                                               |
 | :------------------------------- | :------------------------------- | :------------------------- | :--------------- | :------------------------------------------------------------- |
-| **Shop Admin** (`Owner`)         | `Duwun Star Admin`               | `admin@duwunstar.com`      | `DevAdmin#2026!` | Web `/login` or `/login/admin` (`DEV`, `UAT`, `PROD`)          |
-| **Owner** (`Admin`)              | `U Aung Kyaw (Duwun Star Owner)` | `owner@duwun-star.local`   | `DevAdmin#2026!` | Web `/login` or `/login/admin` (`DEV`, `UAT`, `PROD`)          |
-| **Manager** (`Admin + POS`)      | `Daw Thandar (Shop Manager)`     | `manager@duwun-star.local` | `DevAdmin#2026!` | Web `/login/admin` or `/login/staff` (`DEV`, `UAT`)            |
-| **Cashier** (`POS Counter Only`) | `Ko Min Htet (Cashier)`          | `cashier@duwun-star.local` | `DevAdmin#2026!` | Web `/login/staff` _(blocked on `/login/admin`; `DEV`, `UAT`)_ |
+| **Shop Admin** (`Owner`)         | `Duwun Star Admin`               | `admin@duwunstar.com`      | `DevAdmin#2026!` | Web `/login` -> auto-routes to `/admin` (`DEV`, `UAT`, `PROD`) |
+| **Owner** (`Admin`)              | `U Aung Kyaw (Duwun Star Owner)` | `owner@duwun-star.local`   | `DevAdmin#2026!` | Web `/login` -> auto-routes to `/admin` (`DEV`, `UAT`, `PROD`) |
+| **Manager** (`Admin + POS`)      | `Daw Thandar (Shop Manager)`     | `manager@duwun-star.local` | `DevAdmin#2026!` | Web `/login` -> auto-routes to `/admin` (`DEV`, `UAT`)         |
+| **Cashier** (`POS Counter Only`) | `Ko Min Htet (Cashier)`          | `cashier@duwun-star.local` | `DevAdmin#2026!` | Web `/login` -> auto-routes to `/admin/pos` (`DEV`, `UAT`)     |
 
 > [!NOTE]
 > Per `ADR-0013`, there is **no in-app domain/workspace switcher**. Each environment (`DEV`, `UAT`, `PROD`) runs its own physically isolated database pair, and staff members accessing a different shop sign out and log back in with the other shop's `Domain Code`.
@@ -55,16 +55,10 @@ Per `ADR-0008` and `ADR-0013`, the Flutter mobile app is **strictly customer-onl
 flowchart TD
     Start["User Opens Duwun Star ERP"] --> Surface{"Platform Surface"}
 
-    Surface -->|"Next.js Web Portal (:3000)"| WebTabs{"Select Web Login Mode"}
-    WebTabs -->|"Admin / Owner (/login/admin)"| WebAdminAuth["Domain Code (DUWUNSTAR) + Email + Password -> /api/v1/auth/staff/login"]
-    WebAdminAuth --> CheckAdmin{"Has Management Permissions?"}
-    CheckAdmin -->|"Yes (Admin / Owner / Manager)"| WebDash["Web Shop Overview (/admin)"]
-    CheckAdmin -->|"No (Cashier Only)"| CashierReject["Auto Logout + Preserve Domain & Email -> Switch to Staff Login"]
-
-    WebTabs -->|"Staff / Cashier (/login/staff)"| WebStaffAuth["Domain Code (DUWUNSTAR) + Email + Password -> /api/v1/auth/staff/login"]
-    WebStaffAuth --> CheckPOS{"Has sales.create?"}
-    CheckPOS -->|"Yes (Cashier / Counter Staff)"| WebPOS["Web POS Counter (/admin/pos)"]
-    CheckPOS -->|"View Only"| WebDash
+    Surface -->|"Next.js Web Portal (:3000/login)"| WebAuth["Domain Code (DUWUNSTAR) + Email + Password -> /api/v1/auth/staff/login"]
+    WebAuth --> CheckRole{"Server-Resolved RBAC Permissions"}
+    CheckRole -->|"Has Management Permissions (Owner / Admin / Manager)"| WebDash["Web Shop Overview (/admin)"]
+    CheckRole -->|"Counter Staff / Cashier (sales.create only)"| WebPOS["Web POS Counter (/admin/pos)"]
 
     Surface -->|"Flutter Mobile App (iOS / Android — Customer Only)"| MobCustAuth["Phone (09400000001) + Passcode (246810) + build TENANT_CODE=DUWUNSTAR"]
     MobCustAuth -->|"Token Audience: retail-erp:portal"| MobCustPortal["Customer Portal (Profile, Invoices, Receipts, Loyalty)"]
@@ -74,10 +68,10 @@ flowchart TD
 
 ## 4. Recommended End-to-End Verification Checklist
 
-1. **Web Admin (`/login/admin` -> `DUWUNSTAR` / `admin@duwunstar.com`)**:
+1. **Web Admin (`/login` -> `DUWUNSTAR` / `admin@duwunstar.com`)**:
    - Inspect **Dashboard** (`Shop Overview`), **Catalog** (`DW-CBL-25` product attachment & `M:N` suppliers), **Purchases** (`PO-2026-00001`, `GRN-2026-00001`, `SINV-2026-00001`), and **Settings -> Shop Profile**.
    - Test top-right user menu (`Sidebar` / `Top Menu` / `Tiles`, `Light` / `Dark`, `EN` / `မြန်မာ`) and verify PostgreSQL preference persistence across reload.
-2. **Web Cashier Guard (`/login/admin` -> `DUWUNSTAR` / `cashier@duwun-star.local`)**:
-   - Confirm `/login/admin` declines Admin login, preserves `Domain Code` and `Email`, and **`Switch to Staff / Cashier Login`** navigates to `/login/staff`, landing straight on `/admin/pos`.
+2. **Web Cashier Auto-Routing (`/login` -> `DUWUNSTAR` / `cashier@duwun-star.local`)**:
+   - Confirm unified `/login` authenticates credentials against the backend and lands cashier accounts directly on `/admin/pos`.
 3. **Customer-Only Mobile (`apps/mobile`, `--dart-define=TENANT_CODE=DUWUNSTAR`)**:
    - Verify only customer login (`Phone + Passcode`, zero domain input, zero staff screens) and inspect personal invoices, receipts, and loyalty balance (`09400000001` / `246810`).

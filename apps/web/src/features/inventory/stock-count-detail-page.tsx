@@ -9,6 +9,7 @@ import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import {
   EmptyState,
+  FilterDropdown,
   FilterToolbar,
   PageHeader,
   QuantityDisplay,
@@ -675,34 +676,37 @@ export function StockCountDetailPage({ stockCountId }: StockCountDetailPageProps
           })}
           filters={
             <div className="flex flex-wrap items-center gap-2">
-              <Select
-                aria-label={t("inventory.countDrawer.filterLineStatusAria")}
+              <FilterDropdown<LineStatusFilter>
+                ariaLabel={t("inventory.countDrawer.filterLineStatusAria")}
+                testId="stock-count-line-status-filter"
                 value={lineStatusFilter}
-                onChange={(event) => {
-                  setLineStatusFilter(event.target.value as LineStatusFilter);
+                options={[
+                  { value: "", label: t("inventory.countDrawer.lineStatuses.all") },
+                  { value: "PENDING", label: t("inventory.countDrawer.lineStatuses.pending") },
+                  { value: "COUNTED", label: t("status.COUNTED") },
+                  { value: "RECOUNT_REQUIRED", label: t("status.RECOUNT_REQUIRED") },
+                  { value: "ADJUSTED", label: t("status.ADJUSTED") },
+                  { value: "SKIPPED", label: t("status.SKIPPED") },
+                ]}
+                onChange={(nextStatus) => {
+                  setLineStatusFilter(nextStatus);
                   setLinesPage(1);
                 }}
-                className="w-44"
-              >
-                <option value="">{t("inventory.countDrawer.lineStatuses.all")}</option>
-                <option value="PENDING">{t("inventory.countDrawer.lineStatuses.pending")}</option>
-                <option value="COUNTED">{t("status.COUNTED")}</option>
-                <option value="RECOUNT_REQUIRED">{t("status.RECOUNT_REQUIRED")}</option>
-                <option value="ADJUSTED">{t("status.ADJUSTED")}</option>
-                <option value="SKIPPED">{t("status.SKIPPED")}</option>
-              </Select>
+              />
               {!summary.blindMasked ? (
-                <button
-                  type="button"
-                  aria-pressed={onlyVariance}
-                  onClick={() => {
-                    setOnlyVariance((prev) => !prev);
+                <FilterDropdown<"" | "VARIANCE">
+                  ariaLabel={t("inventory.countDrawer.varianceOnlyChip")}
+                  testId="stock-count-variance-filter"
+                  value={onlyVariance ? "VARIANCE" : ""}
+                  options={[
+                    { value: "", label: t("filters.all") },
+                    { value: "VARIANCE", label: t("inventory.countDrawer.varianceOnlyChip") },
+                  ]}
+                  onChange={(nextVal) => {
+                    setOnlyVariance(nextVal === "VARIANCE");
                     setLinesPage(1);
                   }}
-                  className="erp-chip"
-                >
-                  {t("inventory.countDrawer.varianceOnlyChip")}
-                </button>
+                />
               ) : null}
             </div>
           }

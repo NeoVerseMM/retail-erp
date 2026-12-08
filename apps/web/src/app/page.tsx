@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Layers, ShieldCheck, ShoppingCart } from "lucide-react";
+import { ArrowRight, KeyRound, Layers } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,8 +24,7 @@ export default function HomePage() {
         homeLocale === "MY" ? "font-myanmar" : ""
       }`}
     >
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
-        {/* Minimal SaaS Top Bar */}
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span
@@ -51,7 +50,6 @@ export default function HomePage() {
           />
         </header>
 
-        {/* Neutral Multi-Tenant Hero */}
         <section className="space-y-2">
           <p className="erp-type-label text-[var(--accent-interactive)]">{t("auth.homeKicker")}</p>
           <h1 className="erp-type-display-hero">{t("auth.homeHeadline")}</h1>
@@ -60,71 +58,36 @@ export default function HomePage() {
           </p>
         </section>
 
-        {/* Two-Column Portal Selector */}
-        <section aria-label={t("auth.homePortalTitle")} className="space-y-3">
-          <div className="space-y-0.5">
-            <h2 className="erp-type-section-title">{t("auth.homePortalTitle")}</h2>
-            <p className="erp-type-helper-text text-[var(--text-secondary)]">
-              {t("auth.homePortalDesc")}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Link
-              href={`/login/admin${langSuffix}`}
-              data-testid="home-admin-login-card"
-              className="group block rounded-[var(--radius-card)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
-            >
-              <Card className="h-full transition-colors motion-reduce:transition-none group-hover:border-[var(--accent-soft-border)]">
-                <CardHeader className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="inline-flex size-8 items-center justify-center rounded-[var(--radius-control-web)] bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)]"
-                    >
-                      <ShieldCheck className="size-4" />
-                    </span>
-                    <ArrowRight
-                      aria-hidden="true"
-                      className="size-4 text-[var(--text-muted)] transition-transform motion-reduce:transition-none group-hover:translate-x-0.5 motion-reduce:group-hover:translate-x-0 group-hover:text-[var(--accent-interactive)]"
-                    />
+        <section aria-label={t("auth.homePortalTitle")}>
+          <Link
+            href={`/login${langSuffix}`}
+            data-testid="home-workspace-login-card"
+            className="group block rounded-[var(--radius-card)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+          >
+            <Card className="border-[var(--border-default)] [box-shadow:var(--elevation-card)] transition-colors motion-reduce:transition-none group-hover:border-[var(--accent-soft-border)]">
+              <CardHeader className="flex flex-row items-center justify-between gap-4 p-4 sm:p-5">
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-control-web)] bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)]"
+                  >
+                    <KeyRound className="size-4.5" />
+                  </span>
+                  <div className="min-w-0 space-y-0.5">
+                    <CardTitle>{t("auth.homePortalTitle")}</CardTitle>
+                    <CardDescription>{t("auth.homePortalDesc")}</CardDescription>
                   </div>
-                  <CardTitle>{t("auth.adminModeTitle")}</CardTitle>
-                  <CardDescription>{t("auth.adminModeDesc")}</CardDescription>
-                </CardHeader>
-              </Card>
-            </Link>
-
-            <Link
-              href={`/login/staff${langSuffix}`}
-              data-testid="home-staff-login-card"
-              className="group block rounded-[var(--radius-card)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
-            >
-              <Card className="h-full transition-colors motion-reduce:transition-none group-hover:border-[var(--status-success-border)]">
-                <CardHeader className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="inline-flex size-8 items-center justify-center rounded-[var(--radius-control-web)] bg-[var(--status-success-bg)] text-[var(--status-success-fg)]"
-                    >
-                      <ShoppingCart className="size-4" />
-                    </span>
-                    <ArrowRight
-                      aria-hidden="true"
-                      className="size-4 text-[var(--text-muted)] transition-transform motion-reduce:transition-none group-hover:translate-x-0.5 motion-reduce:group-hover:translate-x-0 group-hover:text-[var(--status-success-fg)]"
-                    />
-                  </div>
-                  <CardTitle>{t("auth.staffModeTitle")}</CardTitle>
-                  <CardDescription>{t("auth.staffModeDesc")}</CardDescription>
-                </CardHeader>
-              </Card>
-            </Link>
-          </div>
+                </div>
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-4.5 shrink-0 text-[var(--text-muted)] transition-transform motion-reduce:transition-none group-hover:translate-x-0.5 motion-reduce:group-hover:translate-x-0 group-hover:text-[var(--accent-interactive)]"
+                />
+              </CardHeader>
+            </Card>
+          </Link>
         </section>
 
-        {/* Quiet Workspace Link */}
-        <div className="erp-type-caption flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
-          <span>{t("auth.loginBrandingHint")}</span>
+        <div className="flex justify-end">
           <Link
             href="/admin"
             className="erp-type-navigation-label inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-xs)] font-semibold text-[var(--accent-interactive)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"

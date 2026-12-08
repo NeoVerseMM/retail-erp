@@ -6780,12 +6780,35 @@ paths:
               - FINALIZED
               - MIGRATED
               - VOIDED
+        - name: sourceType
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - LIVE_SALE
+              - HISTORICAL_MANUAL
+              - HISTORICAL_IMPORT
         - name: unpaidOnly
           required: false
           in: query
           schema:
             default: false
             type: boolean
+        - name: fromDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-12-01
+            type: string
+        - name: toDate
+          required: false
+          in: query
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            example: 2026-12-31
+            type: string
         - name: search
           required: false
           in: query
@@ -12931,10 +12954,10 @@ components:
       properties:
         code:
           type: string
-          minLength: 1
           maxLength: 64
-          pattern: ^[A-Za-z0-9_-]+$
-          example: CUST-0002
+          example: CUST-00001
+          description: Server auto-generated customer code; any client-supplied value is
+            ignored.
         name:
           type: string
           minLength: 2
@@ -12976,17 +12999,15 @@ components:
           example: 15
           default: 0
       required:
-        - code
         - name
     UpdateCustomerDto:
       type: object
       properties:
         code:
           type: string
-          minLength: 1
           maxLength: 64
-          pattern: ^[A-Za-z0-9_-]+$
-          example: CUST-0002
+          example: CUST-00001
+          description: Immutable customer code (ignored if provided).
         name:
           type: string
           minLength: 2
@@ -18509,7 +18530,7 @@ components:
           format: uuid
         returnNumber:
           type: string
-          example: RET-2026-00001
+          example: SR-2026-00001
         totalRefundAmount:
           type: string
           example: "1500.00"
@@ -19119,12 +19140,28 @@ components:
             - string
             - "null"
           format: uuid
+        sku:
+          type:
+            - string
+            - "null"
+          example: DW-LED-12W
+        descriptionSnapshot:
+          type: string
+          example: 12W Lotus LED Bulb (Multi-Color)
         unitId:
           type: string
           format: uuid
         unitCode:
           type: string
           example: PCS
+        baseUnitCode:
+          type:
+            - string
+            - "null"
+          example: PCS
+        soldQuantity:
+          type: string
+          example: "2.0"
         quantity:
           type: string
           example: "1.0"
@@ -19134,6 +19171,11 @@ components:
         baseQuantity:
           type: string
           example: "1.0"
+        currentBranchStockOnHand:
+          type:
+            - string
+            - "null"
+          example: "45.0"
         unitPrice:
           type: string
           example: "4500.00"
@@ -19149,8 +19191,10 @@ components:
       required:
         - id
         - invoiceItemId
+        - descriptionSnapshot
         - unitId
         - unitCode
+        - soldQuantity
         - quantity
         - conversionFactor
         - baseQuantity
@@ -19195,7 +19239,7 @@ components:
           example: U Kyaw Contractor
         returnNumber:
           type: string
-          example: RET-2026-00001
+          example: SR-2026-00001
         reason:
           type: string
         totalRefundAmount:
@@ -19232,9 +19276,19 @@ components:
             - string
             - "null"
           format: uuid
+        cashierSessionNumber:
+          type:
+            - string
+            - "null"
+          example: CS-2026-00001
         createdById:
           type: string
           format: uuid
+        createdByName:
+          type:
+            - string
+            - "null"
+          example: Aung Hein Htet
         createdAt:
           type: string
           format: date-time

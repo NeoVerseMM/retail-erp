@@ -186,7 +186,7 @@ test("POS Active Cart 2-step register and mobile sheet stay unclipped across vie
     await page.getByLabel("Domain code").fill("DUWUNSTAR");
     await page.getByLabel("Work email").fill("manager@duwun-star.local");
     await page.locator("#staff-password").fill("DevAdmin#2026!");
-    await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
+    await page.getByRole("button", { name: "Sign in" }).click();
     await page.waitForURL("**/admin");
 
     await page.getByRole("link", { name: "POS Counter", exact: true }).click();

@@ -140,11 +140,26 @@ export class ListInvoicesQueryDto extends PaginationQueryDto {
   @IsIn(INVOICE_STATUSES)
   readonly status?: InvoiceStatusValue;
 
+  @ApiPropertyOptional({ enum: INVOICE_SOURCE_TYPES })
+  @IsOptional()
+  @IsIn(INVOICE_SOURCE_TYPES)
+  readonly sourceType?: InvoiceSourceTypeValue;
+
   @ApiPropertyOptional({ type: Boolean, default: false })
   @IsOptional()
   @Transform(({ value }) => value === true || value === "true")
   @IsBoolean()
   readonly unpaidOnly: boolean = false;
+
+  @ApiPropertyOptional({ example: "2026-12-01" })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "fromDate must be YYYY-MM-DD." })
+  readonly fromDate?: string;
+
+  @ApiPropertyOptional({ example: "2026-12-31" })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "toDate must be YYYY-MM-DD." })
+  readonly toDate?: string;
 
   @ApiPropertyOptional({ example: "INV-2026" })
   @IsOptional()
@@ -511,7 +526,7 @@ export class InvoiceReturnSummaryDto {
   @ApiProperty({ format: "uuid" })
   readonly id!: string;
 
-  @ApiProperty({ example: "RET-2026-00001" })
+  @ApiProperty({ example: "SR-2026-00001" })
   readonly returnNumber!: string;
 
   @ApiProperty({ example: "1500.00" })
@@ -660,11 +675,23 @@ export class SalesReturnItemDto {
   @ApiPropertyOptional({ format: "uuid", nullable: true })
   readonly productId!: string | null;
 
+  @ApiPropertyOptional({ example: "DW-LED-12W", nullable: true })
+  readonly sku!: string | null;
+
+  @ApiProperty({ example: "12W Lotus LED Bulb (Multi-Color)" })
+  readonly descriptionSnapshot!: string;
+
   @ApiProperty({ format: "uuid" })
   readonly unitId!: string;
 
   @ApiProperty({ example: "PCS" })
   readonly unitCode!: string;
+
+  @ApiPropertyOptional({ example: "PCS", nullable: true })
+  readonly baseUnitCode!: string | null;
+
+  @ApiProperty({ example: "2.0" })
+  readonly soldQuantity!: string;
 
   @ApiProperty({ example: "1.0" })
   readonly quantity!: string;
@@ -674,6 +701,9 @@ export class SalesReturnItemDto {
 
   @ApiProperty({ example: "1.0" })
   readonly baseQuantity!: string;
+
+  @ApiPropertyOptional({ example: "45.0", nullable: true })
+  readonly currentBranchStockOnHand!: string | null;
 
   @ApiProperty({ example: "4500.00" })
   readonly unitPrice!: string;
@@ -719,7 +749,7 @@ export class SalesReturnDto {
   @ApiProperty({ example: "U Kyaw Contractor" })
   readonly customerName!: string;
 
-  @ApiProperty({ example: "RET-2026-00001" })
+  @ApiProperty({ example: "SR-2026-00001" })
   readonly returnNumber!: string;
 
   @ApiProperty()
@@ -746,8 +776,14 @@ export class SalesReturnDto {
   @ApiPropertyOptional({ format: "uuid", nullable: true })
   readonly cashierSessionId!: string | null;
 
+  @ApiPropertyOptional({ example: "CS-2026-00001", nullable: true })
+  readonly cashierSessionNumber!: string | null;
+
   @ApiProperty({ format: "uuid" })
   readonly createdById!: string;
+
+  @ApiPropertyOptional({ example: "Aung Hein Htet", nullable: true })
+  readonly createdByName!: string | null;
 
   @ApiProperty({ format: "date-time" })
   readonly createdAt!: string;

@@ -279,7 +279,6 @@ function CustomerFormBody({
   const { t } = useI18n();
   const isEdit = Boolean(existingCustomer);
 
-  const [code, setCode] = useState(existingCustomer?.code ?? "");
   const [name, setName] = useState(existingCustomer?.name ?? "");
   const [nameSecondary, setNameSecondary] = useState(existingCustomer?.nameSecondary ?? "");
   const [phone, setPhone] = useState(existingCustomer?.phone ?? "");
@@ -316,7 +315,6 @@ function CustomerFormBody({
 
       const { data, error } = await apiClient.POST("/api/v1/customers", {
         body: {
-          code: code.trim().toUpperCase(),
           name: name.trim(),
           nameSecondary: nameSecondary.trim() || null,
           phone: phone.trim() || null,
@@ -351,7 +349,7 @@ function CustomerFormBody({
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setFeedbackError(null);
-    if ((!isEdit && !code.trim()) || !name.trim()) {
+    if (!name.trim()) {
       setFeedbackError(t("customers.codeNameRequired"));
       return;
     }
@@ -378,23 +376,19 @@ function CustomerFormBody({
           ) : null}
 
           <div className="grid gap-3 sm:grid-cols-2">
-            {isEdit ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-cust-code">{t("customers.codeLabel")}</Label>
-                <Input id="edit-cust-code" value={code} disabled className="font-mono" />
-              </div>
-            ) : (
-              <div className="space-y-1.5">
-                <Label htmlFor="cust-code">{t("customers.codeLabel")}</Label>
-                <Input
-                  id="cust-code"
-                  value={code}
-                  onChange={(event) => setCode(event.target.value)}
-                  placeholder={t("customers.codePlaceholder")}
-                  required
-                />
-              </div>
-            )}
+            <div className="space-y-1.5">
+              <Label htmlFor={isEdit ? "edit-cust-code" : "cust-code"}>
+                {t("customers.codeLabel")}
+              </Label>
+              <Input
+                id={isEdit ? "edit-cust-code" : "cust-code"}
+                data-testid="customer-code-input"
+                value={existingCustomer ? existingCustomer.code : t("customers.codePlaceholder")}
+                disabled
+                readOnly
+                className={existingCustomer ? "font-mono" : "text-[var(--text-muted)]"}
+              />
+            </div>
 
             <div className="space-y-1.5">
               <Label htmlFor={isEdit ? "edit-cust-name" : "cust-name"}>

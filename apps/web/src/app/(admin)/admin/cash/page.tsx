@@ -22,6 +22,7 @@ import {
   DetailField,
   DetailSummaryGrid,
   EmptyState,
+  FilterDropdown,
   FilterToolbar,
   isInteractiveRowTarget,
   MetricStrip,
@@ -35,9 +36,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
-import { Select } from "@/components/ui/select";
 import { CashMovementDialog } from "@/features/cash/cash-movement-dialog";
 import { CashSessionCloseDialog } from "@/features/cash/cash-session-close-dialog";
 import { CashSessionOpenDialog } from "@/features/cash/cash-session-open-dialog";
@@ -318,18 +317,17 @@ function CashManagementPageContent() {
           showCashBranchFilter || showPosCounterLink ? (
             <div className="flex flex-wrap items-center gap-1.5">
               {showCashBranchFilter ? (
-                <Select
-                  aria-label={t("table.branch")}
+                <FilterDropdown
+                  ariaLabel={t("table.branch")}
+                  testId="cash-active-branch-filter"
+                  defaultValue={effectiveBranchId}
                   value={effectiveBranchId}
-                  onChange={(event) => setSelectedBranchId(event.target.value)}
-                  className="min-h-[max(1.75rem,var(--target-size))] w-40"
-                >
-                  {branches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.code} — {b.name}
-                    </option>
-                  ))}
-                </Select>
+                  options={branches.map((b) => ({
+                    value: b.id,
+                    label: `${b.code} — ${b.name}`,
+                  }))}
+                  onChange={setSelectedBranchId}
+                />
               ) : null}
 
               {showPosCounterLink ? (
@@ -701,33 +699,6 @@ function CashManagementPageContent() {
       {/* Tab 2: Sessions & Review */}
       {activeTab === "sessions" ? (
         <Card variant="worklist">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 pt-3 pb-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { value: "", label: t("filters.allStatuses") },
-                  { value: "OPEN", label: localizeStatus("OPEN") },
-                  { value: "CLOSED", label: localizeStatus("CLOSED") },
-                  { value: "REVIEWED", label: localizeStatus("REVIEWED") },
-                  { value: "REJECTED", label: localizeStatus("REJECTED") },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.label}
-                  type="button"
-                  aria-pressed={statusFilter === opt.value}
-                  onClick={() => {
-                    setStatusFilter(opt.value);
-                    setPage(1);
-                  }}
-                  className="erp-chip"
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
           <FilterToolbar
             embedded
             summaryText={t("common.sessionsCount", {
@@ -735,28 +706,41 @@ function CashManagementPageContent() {
             })}
             filters={
               <div className="flex flex-wrap items-center gap-2">
+                <FilterDropdown<"" | "OPEN" | "CLOSED" | "REVIEWED" | "REJECTED">
+                  ariaLabel={t("table.status")}
+                  testId="cash-sessions-status-filter"
+                  value={statusFilter}
+                  options={[
+                    { value: "", label: t("filters.allStatuses") },
+                    { value: "OPEN", label: localizeStatus("OPEN") },
+                    { value: "CLOSED", label: localizeStatus("CLOSED") },
+                    { value: "REVIEWED", label: localizeStatus("REVIEWED") },
+                    { value: "REJECTED", label: localizeStatus("REJECTED") },
+                  ]}
+                  onChange={(nextStatus) => {
+                    setStatusFilter(nextStatus);
+                    setPage(1);
+                  }}
+                />
+
                 {branches.length > 1 ? (
-                  <>
-                    <Label htmlFor="filter-sess-branch" className="sr-only">
-                      {t("table.branch")}
-                    </Label>
-                    <Select
-                      id="filter-sess-branch"
-                      value={listBranchId}
-                      className="min-h-[max(2rem,var(--target-size))] w-40"
-                      onChange={(event) => {
-                        setListBranchId(event.target.value);
-                        setPage(1);
-                      }}
-                    >
-                      <option value="">{t("common.allBranches")}</option>
-                      {branches.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.code} — {b.name}
-                        </option>
-                      ))}
-                    </Select>
-                  </>
+                  <FilterDropdown
+                    id="filter-sess-branch"
+                    ariaLabel={t("table.branch")}
+                    testId="cash-sessions-branch-filter"
+                    value={listBranchId}
+                    options={[
+                      { value: "", label: t("common.allBranches") },
+                      ...branches.map((b) => ({
+                        value: b.id,
+                        label: `${b.code} — ${b.name}`,
+                      })),
+                    ]}
+                    onChange={(nextBranchId) => {
+                      setListBranchId(nextBranchId);
+                      setPage(1);
+                    }}
+                  />
                 ) : null}
 
                 <Input

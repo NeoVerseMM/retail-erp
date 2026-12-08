@@ -28,7 +28,7 @@ test("Staff & Role Permissions customization across /admin/users and /admin/sett
     await page.getByLabel("Domain code").fill("PILOT");
     await page.getByLabel("Work email").fill("owner@pilot-electronics.local");
     await page.getByLabel("Password", { exact: true }).fill(ownerPassword);
-    await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
+    await page.getByRole("button", { name: "Sign in" }).click();
     await page.waitForURL("**/admin");
 
     // 2. Navigate to /admin/users via sidebar

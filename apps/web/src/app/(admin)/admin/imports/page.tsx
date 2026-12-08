@@ -8,6 +8,7 @@ import { CheckCircle2, FileSpreadsheet, History, Info, ShieldCheck, Upload } fro
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import {
+  FilterDropdown,
   isInteractiveRowTarget,
   PageHeader,
   QueryErrorState,
@@ -247,6 +248,10 @@ function AdminImportsPageContent() {
   const products = productsQuery.data ?? [];
   const units = unitsQuery.data ?? [];
   const batches = batchesQuery.data?.data ?? [];
+  const [batchTypeFilter, setBatchTypeFilter] = useState<"" | ImportBatchType>("");
+  const visibleBatches = batchTypeFilter
+    ? batches.filter((b) => b.importType === batchTypeFilter)
+    : batches;
 
   const effectiveBranchId =
     histBranchId ||
@@ -762,8 +767,24 @@ function AdminImportsPageContent() {
 
         {canReadSettings ? (
           <Card variant="worklist">
-            <CardHeader>
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <CardTitle id="import-batches-heading">{t("imports.recentBatchesTitle")}</CardTitle>
+              <FilterDropdown<"" | ImportBatchType>
+                ariaLabel={t("imports.colDataset")}
+                testId="import-batches-dataset-filter"
+                value={batchTypeFilter}
+                options={[
+                  { value: "", label: t("filters.allTypes") },
+                  { value: "CUSTOMERS", label: t("imports.guides.customersLabel") },
+                  { value: "PRODUCTS", label: t("common.products") },
+                  { value: "OPENING_STOCK", label: t("imports.guides.openingStockLabel") },
+                  {
+                    value: "HISTORICAL_INVOICES",
+                    label: t("imports.guides.historicalInvoicesLabel"),
+                  },
+                ]}
+                onChange={setBatchTypeFilter}
+              />
             </CardHeader>
             <CardContent className="p-0">
               {batchesQuery.isLoading ? (
@@ -800,7 +821,7 @@ function AdminImportsPageContent() {
                       </tr>
                     </thead>
                     <tbody>
-                      {batches.length === 0 ? (
+                      {visibleBatches.length === 0 ? (
                         <tr>
                           <td
                             colSpan={6}
@@ -811,7 +832,7 @@ function AdminImportsPageContent() {
                           </td>
                         </tr>
                       ) : (
-                        batches.map((b) => {
+                        visibleBatches.map((b) => {
                           const batchDetailHref = appendReturnTo(
                             `/admin/imports/${b.id}`,
                             currentReturnTo,

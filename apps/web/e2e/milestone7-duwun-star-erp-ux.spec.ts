@@ -64,7 +64,7 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await page.getByLabel("Domain code").fill("DUWUNSTAR");
     await page.getByLabel("Work email").fill("owner@duwun-star.local");
     await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");
-    await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
+    await page.getByRole("button", { name: "Sign in" }).click();
     await page.waitForURL("**/admin");
 
     await expect(page.getByRole("heading", { name: "Shop Overview", level: 1 })).toBeVisible();
@@ -205,6 +205,7 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await page
       .getByRole("searchbox", { name: "Search products", exact: true })
       .fill(alternateWaQuery);
+    await page.waitForURL(/\/admin\/catalog\?.*search=/);
     await expect(page.getByRole("cell", { name: sku }).first()).toBeVisible();
     await expect(page.getByText(secondaryEnglishName).first()).toBeVisible();
 
@@ -233,6 +234,7 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await page
       .getByRole("searchbox", { name: "Search SKU or product", exact: true })
       .fill(alternateWaQuery);
+    await page.waitForURL(/\/admin\/inventory\?.*search=/);
     await expect(page.getByRole("cell", { name: sku, exact: true })).toBeVisible();
 
     // POS Checkout for the new bilingual product (ensure today's cash drawer session is open)
@@ -244,9 +246,12 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await page.waitForURL("**/admin/pos");
     await expect(page.getByRole("heading", { name: "POS Counter" })).toBeVisible();
 
-    const posProdSelect = page.getByLabel("Cart item #1", { exact: true });
-    await expect(posProdSelect.locator("option", { hasText: sku })).toBeAttached();
-    await posProdSelect.selectOption(targetProdVal);
+    const posSearch = page.locator("#pos-catalog-search");
+    await posSearch.fill(sku);
+    const prodTile = page.locator(`button[data-sku="${sku}"]`).first();
+    await expect(prodTile).toBeVisible();
+    await prodTile.click();
+    await posSearch.fill("");
 
     await page.getByLabel("Qty #1", { exact: true }).fill("2");
     await expect(page.getByText("30,000.00 MMK").first()).toBeVisible();

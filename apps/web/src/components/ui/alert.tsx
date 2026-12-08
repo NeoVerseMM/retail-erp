@@ -1,10 +1,13 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { StatusMicroIcon, type StatusIconKind } from "@/components/erp-ui/status-badge";
+import {
+  AppleSemanticFillGlyph,
+  type AppleSemanticFillKind,
+} from "@/components/ui/apple-fill-icons";
 import { cn } from "@/lib/utils";
 
 const alertVariants = cva(
-  "erp-alert relative w-full rounded-[var(--radius-md)] border py-3 pe-3.5 text-[var(--text-primary)]",
+  "erp-alert relative w-full rounded-[var(--radius-card)] border py-3 pe-3.5 text-[var(--text-primary)]",
   {
     variants: {
       variant: {
@@ -22,19 +25,28 @@ const alertVariants = cva(
 
 type AlertVariantKey = NonNullable<VariantProps<typeof alertVariants>["variant"]>;
 
-const ALERT_ICON_KIND: Record<AlertVariantKey, StatusIconKind> = {
+const ALERT_FILL_KIND: Record<AlertVariantKey, AppleSemanticFillKind> = {
   default: "info",
-  success: "check",
-  warning: "alert",
-  destructive: "x",
+  success: "success",
+  warning: "warning",
+  destructive: "danger",
 };
 
 export interface AlertProps
   extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof alertVariants> {
   readonly hideIcon?: boolean;
+  /** Optional tappable recovery action pill rendered on the trailing side of the alert. */
+  readonly action?: React.ReactNode;
 }
 
-export function Alert({ className, variant, hideIcon = false, children, ...props }: AlertProps) {
+export function Alert({
+  className,
+  variant,
+  hideIcon = false,
+  action,
+  children,
+  ...props
+}: AlertProps) {
   const resolvedVariant: AlertVariantKey = variant ?? "default";
 
   return (
@@ -43,7 +55,7 @@ export function Alert({ className, variant, hideIcon = false, children, ...props
       data-alert-variant={resolvedVariant}
       className={cn(
         alertVariants({ variant: resolvedVariant }),
-        hideIcon ? "ps-3.5" : "ps-[3.25rem]",
+        hideIcon ? "ps-3.5" : "ps-[3.875rem]",
         className,
       )}
       {...props}
@@ -51,12 +63,19 @@ export function Alert({ className, variant, hideIcon = false, children, ...props
       {!hideIcon ? (
         <span
           aria-hidden="true"
-          className="erp-alert-icon-well pointer-events-none absolute start-3 top-2.5 inline-flex size-7 items-center justify-center rounded-[9px]"
+          className="erp-alert-icon-well pointer-events-none absolute start-3.5 top-3 inline-flex size-[34px] items-center justify-center rounded-full"
         >
-          <StatusMicroIcon kind={ALERT_ICON_KIND[resolvedVariant]} className="size-4 shrink-0" />
+          <AppleSemanticFillGlyph kind={ALERT_FILL_KIND[resolvedVariant]} />
         </span>
       ) : null}
-      {children}
+      {action ? (
+        <div className="flex flex-wrap items-start justify-between gap-3 sm:items-center">
+          <div className="min-w-0 flex-1">{children}</div>
+          <div className="shrink-0">{action}</div>
+        </div>
+      ) : (
+        children
+      )}
     </div>
   );
 }

@@ -720,12 +720,12 @@ export class CashManagementService {
               currencyScale: calendar.currencyScale,
             });
             if (
-              suggestion.source !== "NONE" &&
+              suggestion.requiresOverrideApproval &&
               compareDecimal(openingFloat, suggestion.suggestedOpeningFloat) !== 0
             ) {
               if (!floatOverrideReason || floatOverrideReason.length < 3) {
                 throw new ValidationDomainError(
-                  "A float override reason (at least 3 characters) is required when opening float differs from the suggested carry-forward or drawer default float.",
+                  "A float override reason (at least 3 characters) is required when opening float differs from the suggested carry-forward float.",
                   "FLOAT_OVERRIDE_REASON_REQUIRED",
                 );
               }

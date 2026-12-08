@@ -236,7 +236,7 @@ test.describe("Liquid Mist v3.3 — Neutral-First, Indigo-Led Color Usage Optimi
     await page.waitForTimeout(150);
     expect((await measureHorizontalOverflow(page)).overflowPx).toBeLessThanOrEqual(1);
 
-    // Verify Live Components Destructive button renders crisp white ink in Dark Mode alongside Floating Pill hierarchy
+    // Verify Live Components Destructive button renders crisp white ink in Dark Mode alongside Floating Pill hierarchy & Crisp White Alert Discs
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByTestId("ds-tab-components").click();
     await expect(page.getByTestId("ds-floating-pill-hierarchy")).toBeVisible();
@@ -245,6 +245,44 @@ test.describe("Liquid Mist v3.3 — Neutral-First, Indigo-Led Color Usage Optimi
       .first()
       .evaluate((el) => getComputedStyle(el).color);
     expect(darkDestructiveTextColor).toBe("rgb(255, 255, 255)");
+
+    const darkAlertDiscAudit = await page.evaluate(() => {
+      const destructiveWell = document.querySelector<HTMLElement>(
+        '.erp-alert[data-alert-variant="destructive"] .erp-alert-icon-well',
+      );
+      const alertBox = document.querySelector<HTMLElement>(
+        '.erp-alert[data-alert-variant="destructive"]',
+      );
+      if (!destructiveWell || !alertBox) return null;
+      const wellCs = getComputedStyle(destructiveWell);
+      const alertCs = getComputedStyle(alertBox);
+      const beforeCs = getComputedStyle(alertBox, "::before");
+      return {
+        discBgColor: wellCs.backgroundColor,
+        discRadius: wellCs.borderRadius,
+        glyphColor: wellCs.color,
+        borderLeftWidth: alertCs.borderInlineStartWidth,
+        uniformPerimeterBorder:
+          alertCs.borderTopColor === alertCs.borderRightColor &&
+          alertCs.borderRightColor === alertCs.borderBottomColor &&
+          alertCs.borderBottomColor === alertCs.borderLeftColor,
+        beforeContent: beforeCs.content,
+      };
+    });
+    expect(darkAlertDiscAudit).toEqual({
+      discBgColor: "rgb(255, 255, 255)",
+      discRadius: "9999px",
+      glyphColor: "rgb(255, 59, 48)",
+      borderLeftWidth: "1px",
+      uniformPerimeterBorder: true,
+      beforeContent: "none",
+    });
+
+    const recoveryBtn = page.getByTestId("ds-alert-recovery-demo-btn");
+    await expect(recoveryBtn).toBeVisible();
+    await recoveryBtn.click();
+    await expect(recoveryBtn).toContainText("Approved");
+    await recoveryBtn.click();
 
     // Restore clean Light/EN state
     await switchAdminPreferencesUi(page, { themeMode: "LIGHT", locale: "EN" });

@@ -7,6 +7,7 @@ import { Download, Printer } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import {
+  FilterDropdown,
   MetricStrip,
   PageHeader,
   QuantityDisplay,
@@ -27,7 +28,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchInput } from "@/components/ui/search-input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { Select } from "@/components/ui/select";
 import {
   type CsvCellValue,
   downloadCsv,
@@ -1094,22 +1094,23 @@ export default function AdminReportsPage() {
           {showBranch ? (
             <div className="flex min-w-0 flex-col gap-1">
               <Label htmlFor="rep-shared-branch">{t("table.branch")}</Label>
-              <Select
+              <FilterDropdown
                 id="rep-shared-branch"
-                className="w-52"
+                ariaLabel={t("table.branch")}
+                testId="rep-shared-branch-filter"
                 value={branchId}
-                onChange={(e) => {
-                  setBranchId(e.target.value);
+                options={[
+                  { value: "", label: t("filters.allBranches") },
+                  ...branches.map((b) => ({
+                    value: b.id,
+                    label: `${b.code} — ${b.name}`,
+                  })),
+                ]}
+                onChange={(nextBranchId) => {
+                  setBranchId(nextBranchId);
                   setInvPage(1);
                 }}
-              >
-                <option value="">{t("filters.allBranches")}</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.code} — {b.name}
-                  </option>
-                ))}
-              </Select>
+              />
             </div>
           ) : null}
 
@@ -1160,22 +1161,23 @@ export default function AdminReportsPage() {
           {showProductCategory ? (
             <div className="flex min-w-0 flex-col gap-1">
               <Label htmlFor="rep-inv-category">{t("reports.productCategoryLabel")}</Label>
-              <Select
+              <FilterDropdown
                 id="rep-inv-category"
-                className="w-48"
+                ariaLabel={t("reports.productCategoryLabel")}
+                testId="rep-inv-category-filter"
                 value={invCategoryId}
-                onChange={(e) => {
-                  setInvCategoryId(e.target.value);
+                options={[
+                  { value: "", label: t("filters.allCategories") },
+                  ...(productCategoriesQuery.data ?? []).map((c) => ({
+                    value: c.id,
+                    label: c.name,
+                  })),
+                ]}
+                onChange={(nextCatId) => {
+                  setInvCategoryId(nextCatId);
                   setInvPage(1);
                 }}
-              >
-                <option value="">{t("filters.allCategories")}</option>
-                {(productCategoriesQuery.data ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
+              />
             </div>
           ) : null}
 
@@ -1232,19 +1234,20 @@ export default function AdminReportsPage() {
           {activeTab === "expenses" ? (
             <div className="flex min-w-0 flex-col gap-1">
               <Label htmlFor="rep-exp-cat">{t("table.category")}</Label>
-              <Select
+              <FilterDropdown
                 id="rep-exp-cat"
-                className="w-48"
+                ariaLabel={t("table.category")}
+                testId="rep-exp-category-filter"
                 value={expCategoryId}
-                onChange={(e) => setExpCategoryId(e.target.value)}
-              >
-                <option value="">{t("filters.allCategories")}</option>
-                {(expenseCategoriesQuery.data ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
+                options={[
+                  { value: "", label: t("filters.allCategories") },
+                  ...(expenseCategoriesQuery.data ?? []).map((c) => ({
+                    value: c.id,
+                    label: c.name,
+                  })),
+                ]}
+                onChange={setExpCategoryId}
+              />
             </div>
           ) : null}
         </div>

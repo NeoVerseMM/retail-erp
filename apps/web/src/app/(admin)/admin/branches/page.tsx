@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import {
   EmptyState,
+  FilterDropdown,
   FilterToolbar,
   isInteractiveRowTarget,
   PageHeader,
@@ -14,7 +15,6 @@ import {
   RowChevronCell,
   StatusBadge,
   TableSkeleton,
-  WorklistTabs,
 } from "@/components/erp-ui";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Button } from "@/components/ui/button";
@@ -139,28 +139,39 @@ function AdminBranchesPageContent() {
           {t("branches.directoryHeading", { count: totalCount })}
         </h2>
 
-        <WorklistTabs<BranchStatusFilter>
-          ariaLabel={t("branches.metricStripAria")}
-          activeId={statusFilter}
-          onChange={setStatusFilter}
-          tabs={[
-            {
-              id: "",
-              label: t("filters.allStatuses"),
-              count: totalCount,
-            },
-            {
-              id: "active",
-              label: t("branches.filterActive"),
-              count: activeCount,
-            },
-            {
-              id: "inactive",
-              label: t("branches.filterInactive"),
-              count: inactiveCount,
-            },
-          ]}
-          trailing={
+        <FilterToolbar
+          embedded
+          searchValue={searchTerm}
+          onSearchChange={setSearchTerm}
+          searchPlaceholder={t("branches.searchPlaceholder")}
+          searchLabel={t("branches.searchLabel")}
+          summaryText={t("branches.summaryCount", { count: totalCount })}
+          filters={
+            <FilterDropdown<BranchStatusFilter>
+              ariaLabel={t("table.status")}
+              testId="branches-status-filter"
+              value={statusFilter}
+              options={[
+                {
+                  value: "",
+                  label: t("filters.allStatuses"),
+                  count: totalCount,
+                },
+                {
+                  value: "active",
+                  label: t("branches.filterActive"),
+                  count: activeCount,
+                },
+                {
+                  value: "inactive",
+                  label: t("branches.filterInactive"),
+                  count: inactiveCount,
+                },
+              ]}
+              onChange={setStatusFilter}
+            />
+          }
+          actions={
             defaultBranch ? (
               <span className="erp-type-caption text-[var(--text-muted)]">
                 {t("branches.metricDefaultLabel")}:{" "}
@@ -170,15 +181,6 @@ function AdminBranchesPageContent() {
               </span>
             ) : undefined
           }
-        />
-
-        <FilterToolbar
-          embedded
-          searchValue={searchTerm}
-          onSearchChange={setSearchTerm}
-          searchPlaceholder={t("branches.searchPlaceholder")}
-          searchLabel={t("branches.searchLabel")}
-          summaryText={t("branches.summaryCount", { count: totalCount })}
         />
 
         <CardContent className="p-0">

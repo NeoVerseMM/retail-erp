@@ -38,15 +38,15 @@ export class ListCustomersQueryDto extends PaginationQueryDto {
 }
 
 export class CreateCustomerDto {
-  @ApiProperty({ example: "CUST-0002" })
+  @ApiPropertyOptional({
+    example: "CUST-00001",
+    description: "Server auto-generated customer code; any client-supplied value is ignored.",
+  })
+  @IsOptional()
   @TrimString()
   @IsString()
-  @MinLength(1)
   @MaxLength(64)
-  @Matches(/^[A-Za-z0-9_-]+$/, {
-    message: "Customer code may only contain letters, digits, underscores, and hyphens.",
-  })
-  readonly code!: string;
+  readonly code?: string;
 
   @ApiProperty({ example: "Aung Electrical Contractor" })
   @TrimString()
@@ -99,15 +99,14 @@ export class CreateCustomerDto {
 }
 
 export class UpdateCustomerDto {
-  @ApiPropertyOptional({ example: "CUST-0002" })
+  @ApiPropertyOptional({
+    example: "CUST-00001",
+    description: "Immutable customer code (ignored if provided).",
+  })
   @IsOptional()
   @TrimString()
   @IsString()
-  @MinLength(1)
   @MaxLength(64)
-  @Matches(/^[A-Za-z0-9_-]+$/, {
-    message: "Customer code may only contain letters, digits, underscores, and hyphens.",
-  })
   readonly code?: string;
 
   @ApiPropertyOptional({ example: "Aung Electrical Contractor Co." })

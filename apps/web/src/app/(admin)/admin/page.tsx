@@ -20,6 +20,7 @@ import {
   computeInventoryHealth,
   ContextRail,
   EmptyState,
+  FilterDropdown,
   MetricStrip,
   PageHeader,
   QuantityDisplay,
@@ -33,7 +34,6 @@ import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { Select } from "@/components/ui/select";
 import { resolveCounterDrawerOccupancy } from "@/features/cash/cash-helpers";
 import {
   DashboardMoneyFigure,
@@ -416,22 +416,19 @@ export default function AdminDashboardPage() {
                 />
 
                 {canReadBranches && hasMultipleBranches(branchesQuery.data) ? (
-                  <label className="erp-type-label flex min-w-0 items-center gap-1.5">
-                    <span className="sr-only">{t("dashboard.branchFilter")}</span>
-                    <Select
-                      aria-label={t("dashboard.branchFilter")}
-                      value={branchId}
-                      onChange={(event) => setBranchId(event.target.value)}
-                      className="w-36 sm:w-40"
-                    >
-                      <option value="">{t("common.allBranches")}</option>
-                      {(branchesQuery.data ?? []).map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {formatBilingualName(b.name, b.nameSecondary).primary} ({b.code})
-                        </option>
-                      ))}
-                    </Select>
-                  </label>
+                  <FilterDropdown
+                    ariaLabel={t("dashboard.branchFilter")}
+                    testId="dashboard-branch-filter"
+                    value={branchId}
+                    options={[
+                      { value: "", label: t("common.allBranches") },
+                      ...(branchesQuery.data ?? []).map((b) => ({
+                        value: b.id,
+                        label: `${formatBilingualName(b.name, b.nameSecondary).primary} (${b.code})`,
+                      })),
+                    ]}
+                    onChange={setBranchId}
+                  />
                 ) : null}
               </>
             ) : null}

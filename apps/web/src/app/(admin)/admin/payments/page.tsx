@@ -9,6 +9,7 @@ import { Suspense, useEffect, useState, type FormEvent } from "react";
 import {
   ContextRail,
   EmptyState,
+  FilterDropdown,
   FilterToolbar,
   isInteractiveRowTarget,
   PageHeader,
@@ -553,25 +554,17 @@ function PaymentsPageContent() {
               searchPlaceholder={t("payments.searchPaymentsPlaceholder")}
               summaryText={t("common.paymentsCount", { count: payments.length })}
               filters={
-                <div className="flex flex-wrap items-center gap-1">
-                  {(
-                    [
-                      { value: "", label: t("filters.allStatuses") },
-                      { value: "POSTED", label: localizeStatus("POSTED") },
-                      { value: "REVERSED", label: localizeStatus("REVERSED") },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.value || "ALL"}
-                      type="button"
-                      aria-pressed={statusFilter === opt.value}
-                      onClick={() => syncUrl({ status: opt.value })}
-                      className="erp-chip"
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
+                <FilterDropdown<"" | "POSTED" | "REVERSED">
+                  ariaLabel={t("table.status")}
+                  testId="payments-status-filter"
+                  value={statusFilter}
+                  options={[
+                    { value: "", label: t("filters.allStatuses") },
+                    { value: "POSTED", label: localizeStatus("POSTED") },
+                    { value: "REVERSED", label: localizeStatus("REVERSED") },
+                  ]}
+                  onChange={(nextStatus) => syncUrl({ status: nextStatus })}
+                />
               }
             />
 

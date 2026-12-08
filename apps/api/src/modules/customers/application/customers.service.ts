@@ -11,6 +11,10 @@ import {
   AUTH_SESSION_VERIFIER_PORT,
   type AuthSessionVerifierPort,
 } from "../../../common/application/auth-session-verifier.port.js";
+import {
+  NUMBER_SEQUENCE_PORT,
+  type NumberSequencePort,
+} from "../../../common/application/number-sequence.port.js";
 import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
 import {
   TENANT_CALENDAR_PORT,
@@ -82,6 +86,9 @@ export class CustomersService {
     private readonly auditLogsFacade: AuditLogsFacade,
     @Optional() private readonly moduleRef?: ModuleRef,
     @Optional() private readonly settingsFacade?: SettingsFacade,
+    @Optional()
+    @Inject(NUMBER_SEQUENCE_PORT)
+    private readonly numberSequences?: NumberSequencePort,
   ) {}
 
   private invalidatePortalSessionCache(tenantId: string, customerId: string): void {
@@ -129,7 +136,7 @@ export class CustomersService {
   async createCustomer(
     principal: StaffTenantContext,
     input: {
-      readonly code: string;
+      readonly code?: string;
       readonly name: string;
       readonly nameSecondary?: string | null;
       readonly phone?: string | null;
@@ -139,7 +146,6 @@ export class CustomersService {
       readonly creditDays?: number;
     },
   ): Promise<CustomerRecord> {
-    const code = input.code.trim().toUpperCase();
     const phoneRaw = normalizeNullableString(input.phone);
     const phone = phoneRaw ? normalizePhone(phoneRaw) : null;
     const email = normalizeNullableEmail(input.email) ?? null;
@@ -154,6 +160,10 @@ export class CustomersService {
     }
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const code = this.numberSequences
+        ? await this.numberSequences.nextSequenceNumber(principal.tenantId, "CUSTOMER")
+        : `CUST-${uuidv7().slice(-5).toUpperCase()}`;
+
       const created = await this.customerRepo.create({
         id: uuidv7(),
         tenantId: principal.tenantId,
@@ -245,7 +255,6 @@ export class CustomersService {
       }
 
       const patch = {
-        ...(input.code !== undefined ? { code: input.code.trim().toUpperCase() } : {}),
         ...(input.name !== undefined ? { name: normalizeBilingualText(input.name) } : {}),
         ...(input.nameSecondary !== undefined
           ? { nameSecondary: normalizeOptionalBilingualText(input.nameSecondary) ?? null }

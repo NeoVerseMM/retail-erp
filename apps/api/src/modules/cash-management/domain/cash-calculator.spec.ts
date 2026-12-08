@@ -91,7 +91,7 @@ describe("cash-calculator (Simple Cash Count Only)", () => {
       previousSessionId: null,
       previousSessionNumber: null,
       drawerDefaultOpeningFloat: "30000",
-      requiresOverrideApproval: true,
+      requiresOverrideApproval: false,
     });
 
     const none = resolveOpeningFloatSuggestion({

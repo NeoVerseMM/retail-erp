@@ -127,4 +127,26 @@ describe("sales-return-calculator domain rules", () => {
       computeSalesReturnItemsHash([{ invoiceItemId: "item-1", quantity: "3.2500" }]),
     );
   });
+
+  it("formats over-return validation errors up to 2 decimal places with the item descriptionSnapshot", () => {
+    expect(() =>
+      calculateSalesReturn({
+        invoice: makeInvoice({
+          items: [
+            {
+              ...makeInvoice().items[0]!,
+              descriptionSnapshot: "12mm Phclip / 12mm Phclip Cable Clip",
+              unitAllowsDecimal: true,
+              quantity: "1.2500",
+              alreadyReturnedQuantity: "0.0000",
+            },
+          ],
+        }),
+        requestedItems: [{ invoiceItemId: "item-1", quantity: "5" }],
+        settlementType: "CREDIT_NOTE",
+      }),
+    ).toThrow(
+      'Return quantity (5) exceeds remaining returnable quantity (1.25) for item "12mm Phclip / 12mm Phclip Cable Clip".',
+    );
+  });
 });

@@ -11,7 +11,7 @@ test("Staff Admin ERP login, workspace verification, branches view, and sign-out
   await page.getByLabel("Domain code").fill("PILOT");
   await page.getByLabel("Work email").fill("owner@pilot-electronics.local");
   await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");
-  await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
 
   await page.waitForURL("**/admin");
   await expect(page.getByRole("heading", { name: "Shop Overview" })).toBeVisible();

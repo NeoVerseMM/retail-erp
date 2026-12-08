@@ -237,7 +237,7 @@ export default function MyProfilePage() {
       setRevokeAllError(null);
       pushToast({ title: t("profile.revokeAllSuccessToast"), variant: "info" });
       await logout().catch(() => undefined);
-      router.replace("/login/admin");
+      router.replace("/login");
     },
     onError: (err) => {
       setRevokeAllError(err instanceof Error ? err.message : t("profile.revokeAllError"));

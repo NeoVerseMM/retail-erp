@@ -80,9 +80,18 @@ function minMoney(left: string, right: string): string {
   return compareDecimal(left, right) <= 0 ? left : right;
 }
 
+export function formatReturnErrorQuantity(raw: DecimalInput): string {
+  const dec = toDecimal(raw).toDecimalPlaces(2);
+  if (dec.isInteger()) {
+    return dec.toFixed(0);
+  }
+  return dec.toFixed(2).replace(/0$/, "");
+}
+
 export interface ReturnableInvoiceItemSnapshot {
   readonly id: string;
   readonly productId: string | null;
+  readonly descriptionSnapshot?: string;
   readonly unitId: string;
   readonly unitAllowsDecimal: boolean;
   readonly quantity: string;
@@ -200,8 +209,9 @@ export function calculateSalesReturn(input: {
       QUANTITY_SCALE,
     );
     if (compareDecimal(reqQty, remainingQtyStr) > 0) {
+      const itemLabel = item.descriptionSnapshot?.trim() || item.id;
       throw new ValidationDomainError(
-        `Return quantity (${reqQty.toFixed(QUANTITY_SCALE)}) exceeds remaining returnable quantity (${remainingQtyStr}) for item "${item.id}".`,
+        `Return quantity (${formatReturnErrorQuantity(reqQty)}) exceeds remaining returnable quantity (${formatReturnErrorQuantity(remainingQtyStr)}) for item "${itemLabel}".`,
         "RETURN_QUANTITY_EXCEEDS_SOLD",
       );
     }

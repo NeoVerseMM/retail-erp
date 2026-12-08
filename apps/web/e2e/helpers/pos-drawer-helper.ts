@@ -181,16 +181,24 @@ export async function ensureOpenCashDrawerForTodayApi(
       `${apiBaseUrl}/api/v1/cashier-sessions/${currentBody.session.id}/summary`,
       { headers: authHeaders },
     );
-    const expectedCash = summaryRes.ok()
-      ? (((await summaryRes.json()) as { expectedCash?: string }).expectedCash ?? "0")
-      : "0";
+    const summaryJson = summaryRes.ok()
+      ? ((await summaryRes.json()) as {
+          expectedClosingCash?: string;
+          expectedCash?: string;
+        })
+      : null;
+    const rawExpected = summaryJson?.expectedClosingCash ?? summaryJson?.expectedCash ?? "0";
+    const parsedExpected = Number(rawExpected);
+    const safeClosingCash =
+      Number.isFinite(parsedExpected) && parsedExpected >= 0 ? parsedExpected.toFixed(2) : "0";
     const closeRes = await apiRequest.post(
       `${apiBaseUrl}/api/v1/cashier-sessions/${currentBody.session.id}/close`,
       {
         headers: { ...authHeaders, "Idempotency-Key": randomUUID() },
         data: {
           closeReason: "END_OF_DAY",
-          actualClosingCash: expectedCash,
+          actualClosingCash: safeClosingCash,
+          varianceReason: "Closed stale session prior to E2E test run",
           closingNote: "Closed stale session prior to E2E test run",
         },
       },

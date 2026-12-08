@@ -39,7 +39,7 @@ async function signInAsManager(page: Page): Promise<void> {
   await page
     .getByLabel("Password", { exact: true })
     .fill(process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!");
-  await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/admin");
   await expect(page.getByRole("heading", { name: "Shop Overview", level: 1 })).toBeVisible();
 }

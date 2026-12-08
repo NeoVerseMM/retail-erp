@@ -120,7 +120,7 @@ test("POS Counter E2E guards: blocks 0-stock & stock overflow, alerts on closed 
     await page.getByLabel("Domain code").fill("PILOT");
     await page.getByLabel("Work email").fill(tempEmail);
     await page.getByLabel("Password", { exact: true }).fill(tempPassword);
-    await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
+    await page.getByRole("button", { name: "Sign in" }).click();
     await page.waitForURL("**/admin");
 
     await page.getByRole("link", { name: "POS Counter", exact: true }).click();
@@ -146,12 +146,9 @@ test("POS Counter E2E guards: blocks 0-stock & stock overflow, alerts on closed 
     await zeroTile.click({ force: true });
     await expect(page.getByText(new RegExp(`Out of stock.*${zeroSku}`)).first()).toBeVisible();
 
-    // Verify Select product dropdown marks the 0-stock item disabled with [Out of stock]
-    const cartItemSelect = page.getByLabel("Cart item #1", { exact: true });
-    const zeroOption = cartItemSelect.locator("option", { hasText: zeroSku });
-    await expect(zeroOption).toBeAttached();
-    await expect(zeroOption).toBeDisabled();
-    await expect(zeroOption).toContainText("[Out of stock]");
+    // Verify Active Cart starts empty (no "Select product" dropdown line) and 0-stock click did not add a line
+    await expect(page.getByLabel("Cart item #1", { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("pos-empty-cart-state")).toBeVisible();
 
     // 5. Verify scanning the 0-stock barcode displays Out of Stock feedback and does NOT add to cart
     await page.getByTestId("pos-scan-barcode-btn").click();
@@ -164,7 +161,7 @@ test("POS Counter E2E guards: blocks 0-stock & stock overflow, alerts on closed 
     );
     await scannerModal.getByTestId("barcode-scanner-close-btn").click();
     await expect(scannerModal).not.toBeVisible();
-    await expect(cartItemSelect).toHaveValue("");
+    await expect(page.getByTestId("pos-empty-cart-state")).toBeVisible();
 
     // 6. Add scarce product (2 on hand), overflow qty to 5 -> inline error & Complete Sale disabled
     await searchInput.fill(scarceSku);

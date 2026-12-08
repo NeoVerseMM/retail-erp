@@ -57,7 +57,7 @@ export function QueryErrorState({
       {onRetry ? (
         <Button
           type="button"
-          variant="outline"
+          variant="floating"
           size="sm"
           loading={isRetrying}
           onClick={() => {
@@ -66,7 +66,9 @@ export function QueryErrorState({
           data-testid="query-error-retry-button"
           className="shrink-0"
         >
-          {!isRetrying ? <RotateCw className="size-3.5" aria-hidden="true" /> : null}
+          {!isRetrying ? (
+            <RotateCw className="size-3.5 text-[var(--icon-signal-danger)]" aria-hidden="true" />
+          ) : null}
           <span>{t("actions.retry")}</span>
         </Button>
       ) : null}

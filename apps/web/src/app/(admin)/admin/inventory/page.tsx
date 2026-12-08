@@ -12,6 +12,7 @@ import {
   DetailField,
   DetailSummaryGrid,
   EmptyState,
+  FilterDropdown,
   FilterToolbar,
   isInteractiveRowTarget,
   PageHeader,
@@ -25,9 +26,7 @@ import {
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
-import { Select } from "@/components/ui/select";
 import { StockAdjustmentsTab } from "@/features/inventory/stock-adjustments-tab";
 import { StockCountsTab } from "@/features/inventory/stock-counts-tab";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -506,25 +505,20 @@ function AdminInventoryContent({
           ]}
           trailing={
             showBranchSelector ? (
-              <div className="flex items-center">
-                <Label htmlFor="inv-branch-filter" className="sr-only">
-                  {t("table.branch")}
-                </Label>
-                <Select
-                  id="inv-branch-filter"
-                  aria-label={t("table.branch")}
-                  className="h-8 w-44 sm:w-52"
-                  value={branchFilter}
-                  onChange={(event) => updateBranch(event.target.value)}
-                >
-                  <option value="">{t("common.allBranches")}</option>
-                  {activeBranches.map((branch) => (
-                    <option key={branch.id} value={branch.id}>
-                      {branch.code} — {branch.name}
-                    </option>
-                  ))}
-                </Select>
-              </div>
+              <FilterDropdown
+                id="inv-branch-filter"
+                ariaLabel={t("table.branch")}
+                testId="inv-branch-filter"
+                value={branchFilter}
+                options={[
+                  { value: "", label: t("common.allBranches") },
+                  ...activeBranches.map((branch) => ({
+                    value: branch.id,
+                    label: `${branch.code} — ${branch.name}`,
+                  })),
+                ]}
+                onChange={updateBranch}
+              />
             ) : undefined
           }
         />
@@ -542,54 +536,35 @@ function AdminInventoryContent({
               total: totalBranchSkus,
             })}
             filters={
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  data-testid="inv-filter-normal"
-                  aria-pressed={normalStockOnly}
-                  onClick={() => updateStockBand(stockBand === "normal" ? "all" : "normal")}
-                  className="erp-chip"
-                >
-                  {t("inventory.balances.normalStock")}
-                </button>
-                <button
-                  type="button"
-                  data-testid="inv-filter-low"
-                  aria-pressed={lowStockOnly}
-                  onClick={() => updateStockBand(stockBand === "low" ? "all" : "low")}
-                  className="erp-chip"
-                >
-                  {t("filters.lowStockOnly")}
-                </button>
-                <button
-                  type="button"
-                  data-testid="inv-filter-out"
-                  aria-pressed={outOfStockOnly}
-                  onClick={() => updateStockBand(stockBand === "out" ? "all" : "out")}
-                  className="erp-chip"
-                >
-                  {t("common.outOfStockLower")}
-                </button>
-              </div>
+              <FilterDropdown<StockBandFilter>
+                id="inv-stock-band-filter"
+                ariaLabel={t("table.status")}
+                testId="inv-stock-band-filter"
+                defaultValue="all"
+                value={stockBand}
+                options={[
+                  { value: "all", label: t("filters.allStockLevels") },
+                  { value: "normal", label: t("inventory.balances.normalStock") },
+                  { value: "low", label: t("filters.lowStockOnly") },
+                  { value: "out", label: t("common.outOfStockLower") },
+                ]}
+                onChange={updateStockBand}
+              />
             }
           />
         ) : activeTab === "movements" ? (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              {movementTypeFilters.map((opt) => (
-                <button
-                  key={opt.value || "all"}
-                  type="button"
-                  aria-pressed={movementTypeFilter === opt.value}
-                  onClick={() => {
-                    setMovementTypeFilter(opt.value);
-                    setMovementsPage(1);
-                  }}
-                  className="erp-chip"
-                >
-                  {opt.label}
-                </button>
-              ))}
+              <FilterDropdown<MovementTypeFilter>
+                ariaLabel={t("table.type")}
+                testId="inv-movement-type-filter"
+                value={movementTypeFilter}
+                options={movementTypeFilters}
+                onChange={(nextType) => {
+                  setMovementTypeFilter(nextType);
+                  setMovementsPage(1);
+                }}
+              />
               {ledgerProductFilter ? (
                 <button
                   type="button"

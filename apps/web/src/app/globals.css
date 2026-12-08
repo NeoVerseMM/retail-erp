@@ -1687,6 +1687,10 @@ dialog:modal {
   .erp-btn-outline,
   .erp-btn-secondary,
   .erp-btn-destructive,
+  .erp-alert,
+  .erp-alert-icon-well,
+  .erp-toast-icon-well,
+  .erp-disc-porcelain,
   .erp-nav-active,
   .responsive-table-container,
   dialog:not(.nav-drawer-dialog),
@@ -2259,24 +2263,28 @@ dialog.nav-drawer-dialog::backdrop {
   pointer-events: auto;
 }
 
-/* Tier 1 · Liquid Glass Toasts (Apple vibrant signal icon well + soft corner refraction + hairline accent) */
+/* Tier 1 · Liquid Glass Toasts (Crisp White Circular Floating Disc + solid .fill Apple glyph + corner refraction) */
 .erp-toast-card {
   --toast-accent: var(--icon-signal-info);
+  --toast-disc-glyph: #007aff;
   position: relative;
   overflow: hidden;
-  border-color: color-mix(in oklab, var(--toast-accent) 20%, var(--mist-overlay-border));
+  border-color: color-mix(in oklab, var(--toast-accent) 26%, var(--mist-overlay-border));
 }
 
 .erp-toast-card[data-toast-variant="success"] {
   --toast-accent: var(--icon-signal-success);
+  --toast-disc-glyph: #34c759;
 }
 
 .erp-toast-card[data-toast-variant="warning"] {
   --toast-accent: var(--icon-signal-warning);
+  --toast-disc-glyph: #ff9500;
 }
 
 .erp-toast-card[data-toast-variant="error"] {
   --toast-accent: var(--icon-signal-danger);
+  --toast-disc-glyph: #ff3b30;
 }
 
 .erp-toast-glow {
@@ -2284,32 +2292,37 @@ dialog.nav-drawer-dialog::backdrop {
   inset: 0;
   pointer-events: none;
   background-image: radial-gradient(
-    115px 90px at 26px 24px,
+    145px 108px at 27px 27px,
     color-mix(in oklab, var(--toast-accent) 26%, transparent),
-    transparent 74%
+    transparent 76%
   );
   opacity: calc(var(--t1-toast-glow-alpha) * 4.5);
 }
 
-.erp-toast-icon-well {
-  background-color: color-mix(in oklab, var(--toast-accent) var(--t1-toast-well-mix), transparent);
-  border: 1px solid
-    color-mix(in oklab, var(--toast-accent) var(--t1-toast-well-border-mix), transparent);
-  color: var(--toast-accent);
+.erp-toast-icon-well,
+.erp-disc-porcelain {
+  background-color: #ffffff;
+  background-image: linear-gradient(180deg, #ffffff 0%, #f3f5fa 100%);
+  border: 1px solid rgb(13 27 49 / 0.08);
+  border-radius: 9999px;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 7px 16px -3px rgb(13 27 49 / 0.16),
+    0 2px 5px -1px rgb(13 27 49 / 0.08),
+    0 0 0 3px color-mix(in oklab, var(--toast-accent, var(--icon-signal-info)) 13%, transparent);
+  color: var(--toast-disc-glyph, #007aff);
 }
 
-.erp-toast-accent-bar {
-  position: absolute;
-  inset-inline-start: 0;
-  inset-block-end: 0;
-  width: 62%;
-  height: 2px;
-  pointer-events: none;
-  background-image: linear-gradient(
-    90deg,
-    color-mix(in oklab, var(--toast-accent) 72%, transparent),
-    transparent
-  );
+html.dark .erp-toast-icon-well,
+[data-theme-preview="dark"] .erp-toast-icon-well,
+html.dark .erp-disc-porcelain,
+[data-theme-preview="dark"] .erp-disc-porcelain {
+  border-color: rgb(255 255 255 / 0.92);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 8px 18px -3px rgb(0 0 0 / 0.62),
+    0 2px 5px -1px rgb(0 0 0 / 0.45),
+    0 0 0 3px color-mix(in oklab, var(--toast-accent, var(--icon-signal-info)) 16%, transparent);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -2823,68 +2836,187 @@ html.dark .erp-radio:checked,
   color: var(--text-primary);
 }
 
-/* Liquid Mist Motion primitives: StatusBadge, interactive cards, route settle & calm skeletons */
+/* Signature Liquid Mist Alert: Sculpted Opaque Chamber + Uniform Perimeter Hairline + Corner Aura + Crisp White Floating Disc */
 .erp-alert {
   --alert-accent: var(--icon-signal-info);
-  border-color: var(--border-subtle);
-  border-inline-start: 3.5px solid var(--alert-accent);
+  --alert-disc-glyph: #007aff;
+  position: relative;
+  overflow: hidden;
+  min-height: 3.625rem;
+  border-color: color-mix(in oklab, var(--alert-accent) 28%, var(--border-subtle));
   background-color: var(--bg-surface);
-  box-shadow: 0 1px 2px rgb(13 27 49 / 0.04);
+  background-image: radial-gradient(
+    160px 118px at 27px 27px,
+    color-mix(in oklab, var(--alert-accent) 12%, transparent),
+    transparent 78%
+  );
+  box-shadow:
+    0 2px 6px rgb(13 27 49 / 0.04),
+    0 10px 24px -14px rgb(13 27 49 / 0.1);
+}
+
+.erp-alert:not(:has(h3, h4)) {
+  min-height: 3.375rem;
+  display: flex;
+  align-items: center;
+}
+
+.erp-alert:not(:has(h3, h4)) > .erp-alert-icon-well {
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 .erp-alert[data-alert-variant="success"] {
   --alert-accent: var(--icon-signal-success);
+  --alert-disc-glyph: #34c759;
 }
 
 .erp-alert[data-alert-variant="warning"] {
   --alert-accent: var(--icon-signal-warning);
+  --alert-disc-glyph: #ff9500;
 }
 
 .erp-alert[data-alert-variant="destructive"] {
   --alert-accent: var(--icon-signal-danger);
+  --alert-disc-glyph: #ff3b30;
 }
 
 html.dark .erp-alert,
 [data-theme-preview="dark"] .erp-alert {
-  border-color: var(--border-subtle);
-  border-inline-start: 3.5px solid var(--alert-accent);
+  border-color: color-mix(in oklab, var(--alert-accent) 28%, var(--border-subtle));
   background-color: var(--bg-surface);
-  box-shadow: none;
+  background-image: radial-gradient(
+    160px 118px at 27px 27px,
+    color-mix(in oklab, var(--alert-accent) 16%, transparent),
+    transparent 78%
+  );
+  box-shadow: 0 10px 26px -14px rgb(0 0 0 / 0.72);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="LIGHT"]) .erp-alert {
-    border-color: var(--border-subtle);
-    border-inline-start: 3.5px solid var(--alert-accent);
+    border-color: color-mix(in oklab, var(--alert-accent) 28%, var(--border-subtle));
     background-color: var(--bg-surface);
-    box-shadow: none;
+    background-image: radial-gradient(
+      160px 118px at 27px 27px,
+      color-mix(in oklab, var(--alert-accent) 16%, transparent),
+      transparent 78%
+    );
+    box-shadow: 0 10px 26px -14px rgb(0 0 0 / 0.72);
   }
 }
 
 html.dark [data-theme-preview="light"] .erp-alert,
 [data-theme-preview="light"] .erp-alert {
-  border-color: var(--border-subtle);
-  border-inline-start: 3.5px solid var(--alert-accent);
+  border-color: color-mix(in oklab, var(--alert-accent) 28%, var(--border-subtle));
   background-color: var(--bg-surface);
-  box-shadow: 0 1px 2px rgb(13 27 49 / 0.04);
+  background-image: radial-gradient(
+    160px 118px at 27px 27px,
+    color-mix(in oklab, var(--alert-accent) 12%, transparent),
+    transparent 78%
+  );
+  box-shadow:
+    0 2px 6px rgb(13 27 49 / 0.04),
+    0 10px 24px -14px rgb(13 27 49 / 0.1);
 }
 
 .erp-alert-icon-well {
-  background-color: color-mix(in oklab, var(--alert-accent) 14%, transparent);
-  border: 1px solid color-mix(in oklab, var(--alert-accent) 22%, transparent);
-  color: var(--alert-accent);
+  background-color: #ffffff;
+  background-image: linear-gradient(180deg, #ffffff 0%, #f3f5fa 100%);
+  border: 1px solid rgb(13 27 49 / 0.08);
+  border-radius: 9999px;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 7px 16px -3px rgb(13 27 49 / 0.16),
+    0 2px 5px -1px rgb(13 27 49 / 0.08),
+    0 0 0 3px color-mix(in oklab, var(--alert-accent) 12%, transparent);
+  color: var(--alert-disc-glyph);
 }
 
 html.dark .erp-alert-icon-well,
 [data-theme-preview="dark"] .erp-alert-icon-well {
-  background-color: color-mix(in oklab, var(--alert-accent) 18%, transparent);
-  border-color: color-mix(in oklab, var(--alert-accent) 28%, transparent);
+  border-color: rgb(255 255 255 / 0.92);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 8px 18px -3px rgb(0 0 0 / 0.62),
+    0 2px 5px -1px rgb(0 0 0 / 0.45),
+    0 0 0 3px color-mix(in oklab, var(--alert-accent) 16%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="LIGHT"]) .erp-alert-icon-well {
+    border-color: rgb(255 255 255 / 0.92);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 8px 18px -3px rgb(0 0 0 / 0.62),
+      0 2px 5px -1px rgb(0 0 0 / 0.45),
+      0 0 0 3px color-mix(in oklab, var(--alert-accent) 16%, transparent);
+  }
+}
+
+html.dark [data-theme-preview="light"] .erp-alert-icon-well,
+[data-theme-preview="light"] .erp-alert-icon-well {
+  border-color: rgb(13 27 49 / 0.08);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 7px 16px -3px rgb(13 27 49 / 0.16),
+    0 2px 5px -1px rgb(13 27 49 / 0.08),
+    0 0 0 3px color-mix(in oklab, var(--alert-accent) 12%, transparent);
+}
+
+[data-mist-fallback="high-contrast"] .erp-alert,
+[data-mist-fallback="high-contrast"] .erp-toast-card {
+  --alert-disc-glyph: #0040dd;
+  --toast-disc-glyph: #0040dd;
+  background-image: none;
+  border-color: var(--alert-accent, var(--toast-accent));
+}
+
+[data-mist-fallback="high-contrast"] .erp-alert[data-alert-variant="success"],
+[data-mist-fallback="high-contrast"] .erp-toast-card[data-toast-variant="success"] {
+  --alert-disc-glyph: #16793a;
+  --toast-disc-glyph: #16793a;
+}
+
+[data-mist-fallback="high-contrast"] .erp-alert[data-alert-variant="warning"],
+[data-mist-fallback="high-contrast"] .erp-toast-card[data-toast-variant="warning"] {
+  --alert-disc-glyph: #c93400;
+  --toast-disc-glyph: #c93400;
+}
+
+[data-mist-fallback="high-contrast"] .erp-alert[data-alert-variant="destructive"],
+[data-mist-fallback="high-contrast"] .erp-toast-card[data-toast-variant="error"] {
+  --alert-disc-glyph: #d70015;
+  --toast-disc-glyph: #d70015;
 }
 
 @media (prefers-contrast: more) {
   .erp-alert {
+    --alert-disc-glyph: #0040dd;
     background-color: var(--bg-surface);
+    background-image: none;
     border-color: var(--alert-accent);
+  }
+  .erp-alert[data-alert-variant="success"] {
+    --alert-disc-glyph: #16793a;
+  }
+  .erp-alert[data-alert-variant="warning"] {
+    --alert-disc-glyph: #c93400;
+  }
+  .erp-alert[data-alert-variant="destructive"] {
+    --alert-disc-glyph: #d70015;
+  }
+  .erp-toast-card {
+    --toast-disc-glyph: #0040dd;
+  }
+  .erp-toast-card[data-toast-variant="success"] {
+    --toast-disc-glyph: #16793a;
+  }
+  .erp-toast-card[data-toast-variant="warning"] {
+    --toast-disc-glyph: #c93400;
+  }
+  .erp-toast-card[data-toast-variant="error"] {
+    --toast-disc-glyph: #d70015;
   }
 }
 

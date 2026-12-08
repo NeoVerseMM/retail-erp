@@ -99,8 +99,17 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       ...(branchWhere ? { branchId: branchWhere } : {}),
       ...(filter.customerId ? { customerId: filter.customerId } : {}),
       ...(filter.status ? { status: filter.status } : {}),
+      ...(filter.sourceType ? { sourceType: filter.sourceType } : {}),
       ...(filter.unpaidOnly
         ? { status: { in: ["FINALIZED", "MIGRATED"] }, outstandingAmount: { gt: 0 } }
+        : {}),
+      ...(filter.from || filter.to
+        ? {
+            issuedAt: {
+              ...(filter.from ? { gte: filter.from } : {}),
+              ...(filter.to ? { lte: filter.to } : {}),
+            },
+          }
         : {}),
       ...(search
         ? {
@@ -1583,8 +1592,18 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         branch: { select: { code: true, name: true } },
         customer: { select: { code: true, name: true } },
         invoice: { select: { invoiceNumber: true } },
+        cashierSession: { select: { sessionNumber: true } },
         items: {
-          include: { unit: { select: { code: true } } },
+          include: {
+            unit: { select: { code: true } },
+            invoiceItem: { select: { descriptionSnapshot: true, quantity: true } },
+            product: {
+              select: {
+                sku: true,
+                baseUnit: { select: { code: true } },
+              },
+            },
+          },
           orderBy: { id: "asc" },
         },
       },
@@ -1607,13 +1626,54 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         branch: { select: { code: true, name: true } },
         customer: { select: { code: true, name: true } },
         invoice: { select: { invoiceNumber: true } },
+        cashierSession: { select: { sessionNumber: true } },
         items: {
-          include: { unit: { select: { code: true } } },
+          include: {
+            unit: { select: { code: true } },
+            invoiceItem: { select: { descriptionSnapshot: true, quantity: true } },
+            product: {
+              select: {
+                sku: true,
+                baseUnit: { select: { code: true } },
+              },
+            },
+          },
           orderBy: { id: "asc" },
         },
       },
     });
-    return row ? this.mapSalesReturn(row) : null;
+    if (!row) {
+      return null;
+    }
+
+    const productIds = [
+      ...new Set(
+        row.items.map((item) => item.productId).filter((pid): pid is string => Boolean(pid)),
+      ),
+    ];
+    const [stockRows, creatorUser] = await Promise.all([
+      productIds.length > 0
+        ? tx.inventory.findMany({
+            where: { branchId: row.branchId, productId: { in: productIds } },
+            select: { productId: true, quantityOnHand: true },
+          })
+        : Promise.resolve([]),
+      this.unitOfWork
+        .getPlatformClient()
+        .user.findUnique({
+          where: { id: row.createdById },
+          select: { fullName: true },
+        })
+        .catch(() => null),
+    ]);
+    const stockByProductId = new Map(
+      stockRows.map((sl) => [sl.productId, formatBaseQuantity(sl.quantityOnHand.toString())]),
+    );
+
+    return this.mapSalesReturn(row, {
+      createdByName: creatorUser?.fullName ?? null,
+      stockByProductId,
+    });
   }
 
   async lockInvoiceForReturn(
@@ -1700,6 +1760,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         return {
           id: item.id,
           productId: item.productId,
+          descriptionSnapshot: item.descriptionSnapshot,
           unitId: item.unitId,
           unitAllowsDecimal: item.unit.allowsDecimal,
           quantity: item.quantity.toFixed(4),
@@ -2177,41 +2238,50 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     };
   }
 
-  private mapSalesReturn(row: {
-    id: string;
-    tenantId: string;
-    branchId: string;
-    branch: { code: string; name: string };
-    invoiceId: string;
-    invoice: { invoiceNumber: string | null };
-    customerId: string;
-    customer: { code: string; name: string };
-    returnNumber: string;
-    reason: string;
-    totalRefundAmount: Prisma.Decimal;
-    arCreditApplied: Prisma.Decimal;
-    netSettlementAmount: Prisma.Decimal;
-    loyaltyRefundDeduction: Prisma.Decimal;
-    settlementType: ReturnSettlementTypeValue;
-    refundPaymentMethod: CustomerPaymentMethodValue | null;
-    cashierSessionId: string | null;
-    createdById: string;
-    createdAt: Date;
-    items: Array<{
+  private mapSalesReturn(
+    row: {
       id: string;
-      invoiceItemId: string;
-      productId: string | null;
-      unitId: string;
-      unit: { code: string };
-      quantity: Prisma.Decimal;
-      conversionFactor: Prisma.Decimal;
-      baseQuantity: Prisma.Decimal;
-      unitPrice: Prisma.Decimal;
-      discountRefundAmount: Prisma.Decimal;
-      taxRefundAmount: Prisma.Decimal;
-      lineTotal: Prisma.Decimal;
-    }>;
-  }): SalesReturnRecord {
+      tenantId: string;
+      branchId: string;
+      branch: { code: string; name: string };
+      invoiceId: string;
+      invoice: { invoiceNumber: string | null };
+      customerId: string;
+      customer: { code: string; name: string };
+      returnNumber: string;
+      reason: string;
+      totalRefundAmount: Prisma.Decimal;
+      arCreditApplied: Prisma.Decimal;
+      netSettlementAmount: Prisma.Decimal;
+      loyaltyRefundDeduction: Prisma.Decimal;
+      settlementType: ReturnSettlementTypeValue;
+      refundPaymentMethod: CustomerPaymentMethodValue | null;
+      cashierSessionId: string | null;
+      cashierSession?: { sessionNumber: string } | null;
+      createdById: string;
+      createdAt: Date;
+      items: Array<{
+        id: string;
+        invoiceItemId: string;
+        productId: string | null;
+        unitId: string;
+        unit: { code: string };
+        invoiceItem?: { descriptionSnapshot: string; quantity: Prisma.Decimal } | null;
+        product?: { sku: string; baseUnit: { code: string } } | null;
+        quantity: Prisma.Decimal;
+        conversionFactor: Prisma.Decimal;
+        baseQuantity: Prisma.Decimal;
+        unitPrice: Prisma.Decimal;
+        discountRefundAmount: Prisma.Decimal;
+        taxRefundAmount: Prisma.Decimal;
+        lineTotal: Prisma.Decimal;
+      }>;
+    },
+    extra?: {
+      readonly createdByName?: string | null;
+      readonly stockByProductId?: ReadonlyMap<string, string>;
+    },
+  ): SalesReturnRecord {
     return {
       id: row.id,
       tenantId: row.tenantId,
@@ -2232,17 +2302,28 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       settlementType: row.settlementType,
       refundPaymentMethod: row.refundPaymentMethod,
       cashierSessionId: row.cashierSessionId,
+      cashierSessionNumber: row.cashierSession?.sessionNumber ?? null,
       createdById: row.createdById,
+      createdByName: extra?.createdByName ?? null,
       createdAt: row.createdAt,
       items: row.items.map((item) => ({
         id: item.id,
         invoiceItemId: item.invoiceItemId,
         productId: item.productId,
+        sku: item.product?.sku ?? null,
+        descriptionSnapshot: item.invoiceItem?.descriptionSnapshot ?? "",
         unitId: item.unitId,
         unitCode: item.unit.code,
+        baseUnitCode: item.product?.baseUnit.code ?? null,
+        soldQuantity: item.invoiceItem
+          ? item.invoiceItem.quantity.toFixed(4)
+          : item.quantity.toFixed(4),
         quantity: item.quantity.toFixed(4),
         conversionFactor: item.conversionFactor.toFixed(6),
         baseQuantity: formatBaseQuantity(item.baseQuantity.toString()),
+        currentBranchStockOnHand: item.productId
+          ? (extra?.stockByProductId?.get(item.productId) ?? null)
+          : null,
         unitPrice: item.unitPrice.toFixed(2),
         discountRefundAmount: item.discountRefundAmount.toFixed(2),
         taxRefundAmount: item.taxRefundAmount.toFixed(2),

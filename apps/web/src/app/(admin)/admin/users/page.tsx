@@ -10,6 +10,7 @@ import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from "
 import {
   ContextRail,
   EmptyState,
+  FilterDropdown,
   FilterToolbar,
   isInteractiveRowTarget,
   PageHeader,
@@ -513,45 +514,19 @@ function UsersPageContent() {
                   count: usersQuery.data?.meta.totalItems ?? members.length,
                 })}
                 filters={
-                  <div className="flex flex-wrap items-center gap-2">
-                    {(
-                      [
-                        { value: "", label: t("filters.all") },
-                        { value: "ACTIVE", label: localizeStatus("ACTIVE") },
-                        { value: "INVITED", label: localizeStatus("INVITED") },
-                        { value: "SUSPENDED", label: localizeStatus("SUSPENDED") },
-                      ] as const
-                    ).map((chip) => (
-                      <button
-                        key={chip.value || "all"}
-                        type="button"
-                        onClick={() => setStatusFilter(chip.value)}
-                        aria-pressed={statusFilter === chip.value}
-                        className="erp-chip"
-                      >
-                        {chip.label}
-                      </button>
-                    ))}
-                    <div className="flex min-w-0 items-center">
-                      <Label htmlFor="staff-status-filter" className="sr-only">
-                        {t("table.status")}
-                      </Label>
-                      <Select
-                        id="staff-status-filter"
-                        aria-label={t("table.status")}
-                        className="w-36"
-                        value={statusFilter}
-                        onChange={(event) =>
-                          setStatusFilter(event.target.value as UserStatusFilter)
-                        }
-                      >
-                        <option value="">{t("filters.allStatuses")}</option>
-                        <option value="ACTIVE">{localizeStatus("ACTIVE")}</option>
-                        <option value="INVITED">{localizeStatus("INVITED")}</option>
-                        <option value="SUSPENDED">{localizeStatus("SUSPENDED")}</option>
-                      </Select>
-                    </div>
-                  </div>
+                  <FilterDropdown<UserStatusFilter>
+                    id="staff-status-filter"
+                    ariaLabel={t("table.status")}
+                    testId="staff-status-filter"
+                    value={statusFilter}
+                    options={[
+                      { value: "", label: t("filters.allStatuses") },
+                      { value: "ACTIVE", label: localizeStatus("ACTIVE") },
+                      { value: "INVITED", label: localizeStatus("INVITED") },
+                      { value: "SUSPENDED", label: localizeStatus("SUSPENDED") },
+                    ]}
+                    onChange={setStatusFilter}
+                  />
                 }
               />
 

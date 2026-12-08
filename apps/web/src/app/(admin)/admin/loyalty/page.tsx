@@ -11,6 +11,7 @@ import {
   DetailField,
   DetailSummaryGrid,
   EmptyState,
+  FilterDropdown,
   isInteractiveRowTarget,
   MetricStrip,
   PageHeader,
@@ -461,17 +462,21 @@ export default function AdminLoyaltyPage() {
             <div className="flex flex-col gap-2 border-b border-[var(--border-subtle)] px-3 py-2 sm:flex-row sm:items-end sm:justify-between sm:px-3.5">
               <div className="min-w-0 flex-1 space-y-1">
                 <Label htmlFor="loyalty-customer">{t("actions.selectCustomer")}</Label>
-                <Select
-                  id="loyalty-customer"
-                  value={effectiveCustomerId}
-                  onChange={(event) => setSelectedCustomerId(event.target.value)}
-                >
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.code} — {formatBilingualName(c.name, c.nameSecondary).combined}
-                    </option>
-                  ))}
-                </Select>
+                <div>
+                  <FilterDropdown
+                    id="loyalty-customer"
+                    ariaLabel={t("actions.selectCustomer")}
+                    testId="loyalty-customer-filter"
+                    defaultValue={effectiveCustomerId}
+                    value={effectiveCustomerId}
+                    className="w-full"
+                    options={customers.map((c) => ({
+                      value: c.id,
+                      label: `${c.code} — ${formatBilingualName(c.name, c.nameSecondary).combined}`,
+                    }))}
+                    onChange={setSelectedCustomerId}
+                  />
+                </div>
               </div>
               <div className="erp-surface-subtle flex shrink-0 items-center justify-between gap-2.5 rounded-[var(--radius-sm)] px-2.5 py-1.5 sm:flex-col sm:items-end sm:gap-0 sm:py-1">
                 <span className="erp-type-caption text-[var(--text-muted)]">

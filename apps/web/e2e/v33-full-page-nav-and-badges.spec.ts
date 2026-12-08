@@ -504,7 +504,7 @@ test.describe("Liquid Mist v3.3 — Phase 5: Full-Page Navigation & Premium Stat
       const cashierPage = await cashierContext.newPage();
       try {
         const seedPassword = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
-        await cashierPage.goto("/login/staff");
+        await cashierPage.goto("/login");
         await cashierPage.getByLabel("Domain code").fill("DUWUNSTAR");
         await cashierPage.getByLabel("Work email").fill("cashier@duwun-star.local");
         await cashierPage.getByLabel("Password", { exact: true }).fill(seedPassword);

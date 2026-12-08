@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { compareDecimal } from "@retail-erp/shared-utils";
 import type { components } from "@retail-erp/api-client";
-import { CheckCircle2, FileText, Printer, Receipt } from "lucide-react";
+import { CheckCircle2, ChevronRight, FileText, Printer, Receipt } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -230,7 +230,7 @@ export function InvoiceDetailPage({ invoiceId }: { readonly invoiceId: string })
             if (!qty) {
               return null;
             }
-            if (!isValidQuantityInput(qty)) {
+            if (!isValidQuantityInput(qty) || !/^\d+(?:\.\d{1,2})?$/.test(qty)) {
               throw new Error(t("invoices.invalidReturnQtyError"));
             }
             if (compareDecimal(qty, "0") <= 0) {
@@ -773,19 +773,37 @@ export function InvoiceDetailPage({ invoiceId }: { readonly invoiceId: string })
               </CardHeader>
               <CardContent className="pt-3">
                 <ul className="erp-surface-subtle erp-type-body divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)]">
-                  {detail.returns.map((ret) => (
-                    <li key={ret.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="erp-type-table-cell font-mono font-semibold">
-                          {ret.returnNumber}
-                        </span>
-                        <StatusBadge status={ret.settlementType} />
-                      </div>
-                      <span className="erp-type-body-strong shrink-0 tabular-nums">
-                        {formatMoneyDisplay(ret.totalRefundAmount, currencyScale, currency)}
-                      </span>
-                    </li>
-                  ))}
+                  {detail.returns.map((ret) => {
+                    const returnDetailHref = appendReturnTo(
+                      `/admin/invoices/returns/${ret.id}`,
+                      currentSelfUrl,
+                    );
+                    return (
+                      <li key={ret.id}>
+                        <Link
+                          href={returnDetailHref}
+                          data-testid={`invoice-sales-return-link-${ret.returnNumber}`}
+                          className="group flex items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-[var(--bg-surface-muted)]/60 focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+                        >
+                          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                            <span className="erp-type-table-cell font-mono font-semibold text-[var(--accent-interactive)] group-hover:underline">
+                              {ret.returnNumber}
+                            </span>
+                            <StatusBadge status={ret.settlementType} />
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <span className="erp-type-body-strong tabular-nums">
+                              {formatMoneyDisplay(ret.totalRefundAmount, currencyScale, currency)}
+                            </span>
+                            <ChevronRight
+                              className="size-4 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--accent-interactive)]"
+                              aria-hidden="true"
+                            />
+                          </div>
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ul>
               </CardContent>
             </Card>

@@ -278,7 +278,7 @@ export default function CounterLockScreenPage() {
             <CardContent className="space-y-4">
               <div className="flex flex-wrap items-center gap-3">
                 <Link
-                  href="/login/admin?redirect=/admin/cash"
+                  href="/login?redirect=/admin/cash"
                   data-testid="counter-go-admin-bind"
                   className="erp-type-button-label erp-touch-primary inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-pill)] bg-[var(--accent-primary)] px-5 py-2 text-[var(--accent-primary-ink)] transition-colors motion-reduce:transition-none hover:bg-[var(--accent-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                 >
@@ -514,7 +514,7 @@ export default function CounterLockScreenPage() {
           })}
         </span>
         <Link
-          href="/login/admin"
+          href="/login"
           className="erp-type-navigation-label rounded-[var(--radius-xs)] font-semibold text-[var(--accent-interactive)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
         >
           {t("counter.ownerPasswordSignIn")}

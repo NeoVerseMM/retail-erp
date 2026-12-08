@@ -541,24 +541,26 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
       })
       .expect(201);
     customerA1Id = cust1Res.body.id as string;
+    expect(cust1Res.body.code).toBe("CUST-00001");
     expect(cust1Res.body.creditLimit).toBe("100000.00");
 
     const cust2Res = await request(app.getHttpServer())
       .post("/api/v1/customers")
       .set("Authorization", `Bearer ${ownerAToken}`)
       .send({
-        code: "CUST-A2",
         name: "Hla Electrical",
         creditLimit: "200000.00",
       })
       .expect(201);
     customerA2Id = cust2Res.body.id as string;
+    expect(cust2Res.body.code).toBe("CUST-00002");
 
-    await request(app.getHttpServer())
+    const patchedCust1 = await request(app.getHttpServer())
       .patch(`/api/v1/customers/${customerA1Id}`)
       .set("Authorization", `Bearer ${ownerAToken}`)
       .send({ address: "Sanchaung, Yangon" })
       .expect(200);
+    expect(patchedCust1.body.code).toBe("CUST-00001");
 
     // Reject weak or short passcodes and walk-in enrollment
     await request(app.getHttpServer())
@@ -1416,6 +1418,43 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
       })
       .expect(201);
 
+    expect(ret1.body.returnNumber).toMatch(/^SR-\d{4}-\d{5}$/);
+
+    // Verify enriched GET /api/v1/sales-returns/:id stock fields & cross-tenant RLS isolation
+    const ret1Detail = await request(app.getHttpServer())
+      .get(`/api/v1/sales-returns/${ret1.body.id}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(ret1Detail.body.returnNumber).toBe(ret1.body.returnNumber);
+    expect(ret1Detail.body.items).toHaveLength(2);
+    expect(ret1Detail.body.items[0].descriptionSnapshot).toEqual(expect.any(String));
+    expect(ret1Detail.body.items[0].soldQuantity).toEqual(expect.any(String));
+    expect(ret1Detail.body.items[0].baseQuantity).toEqual(expect.any(String));
+    expect(ret1Detail.body.items[0].currentBranchStockOnHand).toEqual(expect.any(String));
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/sales-returns/${ret1.body.id}`)
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .expect(404);
+
+    // Verify GET /api/v1/invoices sourceType & date range filters
+    const liveSalesFiltered = await request(app.getHttpServer())
+      .get("/api/v1/invoices?sourceType=LIVE_SALE&fromDate=2020-01-01&toDate=2099-12-31")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(liveSalesFiltered.body.data.length).toBeGreaterThan(0);
+    expect(
+      liveSalesFiltered.body.data.every(
+        (inv: { readonly sourceType: string }) => inv.sourceType === "LIVE_SALE",
+      ),
+    ).toBe(true);
+
+    const futureDateFiltered = await request(app.getHttpServer())
+      .get("/api/v1/invoices?fromDate=2099-01-01&toDate=2099-12-31")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(futureDateFiltered.body.data).toHaveLength(0);
+
     // Return part 2 (remaining qty -> total 100% of invoice grandTotal 15,640 with zero rounding drift)
     const ret2 = await request(app.getHttpServer())
       .post("/api/v1/sales-returns")
@@ -1455,6 +1494,11 @@ describe("Milestone 3 — Sales, POS, Invoices, Payments, Receipts, Returns, Por
       })
       .expect(422);
     expect(overRet.body.code).toBe("RETURN_QUANTITY_EXCEEDS_SOLD");
+    expect(overRet.body.message).toContain(
+      "Return quantity (1) exceeds remaining returnable quantity (0) for item",
+    );
+    expect(overRet.body.message).not.toContain(".0000");
+    expect(overRet.body.message).not.toContain(discountedLedItemId);
 
     // Reversing payment whose funds back the refunded return fails -> 409 ALLOCATION_LOCKED_BY_RETURN
     const lockRev = await request(app.getHttpServer())

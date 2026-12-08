@@ -22,8 +22,8 @@ import {
   CreditCard,
   KeyRound,
   Minus,
+  PauseCircle,
   Plus,
-  ScanBarcode,
   ShoppingCart,
   Smartphone,
   Trash2,
@@ -45,6 +45,7 @@ import { EmptyState, PosCatalogSkeleton, QueryErrorState, StatusBadge } from "@/
 import type { BarcodeScanOutcome } from "@/components/barcode-scanner-modal";
 import { PermissionDeniedAlert } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AppleBarcodeFillIcon } from "@/components/ui/apple-fill-icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -63,6 +64,19 @@ import { PosCatalogGrid } from "@/features/pos/pos-catalog-grid";
 import { PosChangePad } from "@/features/pos/pos-change-pad";
 import { myanmarScriptClassName } from "@/i18n/helpers";
 import { PosCustomerPicker, type PosCustomerItem } from "@/features/pos/pos-customer-picker";
+import {
+  buildPosCartStorageKey,
+  computeMaxPosLineIndex,
+  discardHeldPosCart,
+  getPosCartStoreServerSnapshot,
+  holdPosCartDraft,
+  readPosCartStore,
+  resumeHeldPosCart,
+  saveActivePosDraft,
+  subscribePosCartStore,
+  type ActivePosDraftSnapshot,
+} from "@/features/pos/pos-held-carts";
+import { formatDisplayDateTime } from "@/lib/date-format";
 import {
   computeNegotiatedDiscountPercent,
   deriveCartTotalsState,
@@ -147,8 +161,6 @@ const PosBarcodePickerModal = dynamic(
   { ssr: false },
 );
 
-const MAX_SELECTABLE_CART_OPTIONS = 150;
-
 type CalculatePreview = components["schemas"]["CalculateSalesCartResponseDto"];
 type PayMethod =
   "CASH" | "MMQR" | "KPAY" | "BANK_TRANSFER" | "CARD" | "CREDIT_NOTE" | "LOYALTY" | "OTHER";
@@ -209,7 +221,7 @@ function getTwoPaneServerSnapshot(): boolean {
 export default function PosPage() {
   const router = useRouter();
   const { session, hasPermission, logout } = useAuth();
-  const { t, localizeStatus, formatBilingualName } = useI18n();
+  const { locale, t, localizeStatus, formatBilingualName } = useI18n();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
 
@@ -246,12 +258,28 @@ export default function PosPage() {
   const continueRef = useRef<HTMLButtonElement>(null);
   const tenderAutoFilledRef = useRef(false);
 
+  const initialCartScopeKey = buildPosCartStorageKey(
+    session?.tenant?.id,
+    session?.branchId,
+    session?.user?.id,
+  );
+  const initialDraft = readPosCartStore(initialCartScopeKey).activeDraft;
+
+  const [hydratedCartScopeKey, setHydratedCartScopeKey] = useState<string | null>(
+    () => initialCartScopeKey,
+  );
+  const [heldCartsOpen, setHeldCartsOpen] = useState(false);
+
   const [branchId, setBranchId] = useState("");
-  const [customerId, setCustomerId] = useState("");
-  const [pickedCustomer, setPickedCustomer] = useState<PosCustomerItem | null>(null);
+  const [customerId, setCustomerId] = useState(() => initialDraft?.customerId ?? "");
+  const [pickedCustomer, setPickedCustomer] = useState<PosCustomerItem | null>(
+    () => initialDraft?.pickedCustomer ?? null,
+  );
   const [catalogSearch, setCatalogSearch] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("ALL");
-  const [extraProductsById, setExtraProductsById] = useState<Record<string, ProductLookupItem>>({});
+  const [extraProductsById, setExtraProductsById] = useState<Record<string, ProductLookupItem>>(
+    () => (initialDraft?.extraProductsById ? { ...initialDraft.extraProductsById } : {}),
+  );
   const [barcodePickerState, setBarcodePickerState] = useState<{
     readonly code: string;
     readonly matches: readonly ProductLookupItem[];
@@ -259,7 +287,7 @@ export default function PosPage() {
   const [cartSheetOpen, setCartSheetOpen] = useState(false);
   const [mobileSheetTab, setMobileSheetTab] = useState<"cart" | "pay">("cart");
   const [expandedTenderRefs, setExpandedTenderRefs] = useState<Record<string, boolean>>({});
-  const [discountOpen, setDiscountOpen] = useState(false);
+  const [discountOpen, setDiscountOpen] = useState(() => Boolean(initialDraft?.discountType));
   const effectiveCartSheetOpen = !isTwoPane && cartSheetOpen;
   const mobileCheckoutPillRef = useRef<HTMLButtonElement>(null);
   const restoreMobilePillFocusRef = useRef(false);
@@ -271,17 +299,20 @@ export default function PosPage() {
     }
   }, [effectiveCartSheetOpen]);
 
-  const [cartLines, setCartLines] = useState<PosCartRow[]>([
-    { key: "pos-line-1", productId: "", unitId: "", quantity: "1", actualUnitPrice: "" },
-  ]);
+  const [cartLines, setCartLines] = useState<PosCartRow[]>(() =>
+    initialDraft ? [...initialDraft.cartLines] : [],
+  );
   const cartLinesRef = useRef<PosCartRow[]>(cartLines);
   useEffect(() => {
     cartLinesRef.current = cartLines;
+    lineCounterRef.current = Math.max(lineCounterRef.current, computeMaxPosLineIndex(cartLines));
   }, [cartLines]);
-  const [discountType, setDiscountType] = useState<"" | "FIXED" | "PERCENTAGE">("");
-  const [discountValue, setDiscountValue] = useState("");
-  const [discountReason, setDiscountReason] = useState("");
-  const [saleNotes, setSaleNotes] = useState("");
+  const [discountType, setDiscountType] = useState<"" | "FIXED" | "PERCENTAGE">(
+    () => initialDraft?.discountType ?? "",
+  );
+  const [discountValue, setDiscountValue] = useState(() => initialDraft?.discountValue ?? "");
+  const [discountReason, setDiscountReason] = useState(() => initialDraft?.discountReason ?? "");
+  const [saleNotes, setSaleNotes] = useState(() => initialDraft?.saleNotes ?? "");
   const [tenders, setTenders] = useState<TenderRow[]>([
     { key: "tender-1", paymentMethod: "CASH", amount: "", referenceNo: "" },
   ]);
@@ -311,7 +342,6 @@ export default function PosPage() {
 
   const [printInvoiceId, setPrintInvoiceId] = useState<string | null>(null);
   const [barcodeScannerOpen, setBarcodeScannerOpen] = useState(false);
-  const [scannerTargetCartKey, setScannerTargetCartKey] = useState<string | null>(null);
   const [creditLimitModal, setCreditLimitModal] = useState<
     | (CreditLimitExceededDetails & {
         readonly customerId: string;
@@ -426,6 +456,94 @@ export default function PosPage() {
   const defaultBranchId =
     session?.branchId ?? branches.find((b) => b.isDefault)?.id ?? branches[0]?.id ?? "";
   const effectiveBranchId = branchId || defaultBranchId;
+
+  const cartStorageKey = buildPosCartStorageKey(
+    session?.tenant?.id,
+    effectiveBranchId,
+    session?.user?.id,
+  );
+  const getCartStoreSnapshot = useCallback(
+    () => readPosCartStore(cartStorageKey),
+    [cartStorageKey],
+  );
+  const persistedCartStore = useSyncExternalStore(
+    subscribePosCartStore,
+    getCartStoreSnapshot,
+    getPosCartStoreServerSnapshot,
+  );
+  const heldCarts = persistedCartStore.heldCarts;
+
+  if (cartStorageKey && cartStorageKey !== hydratedCartScopeKey) {
+    const isInitialBranchResolution = hydratedCartScopeKey === null;
+    const nextDraft = readPosCartStore(cartStorageKey).activeDraft;
+    setHydratedCartScopeKey(cartStorageKey);
+    if (!isInitialBranchResolution || cartLines.length === 0) {
+      setCartLines(nextDraft ? [...nextDraft.cartLines] : []);
+      setCustomerId(nextDraft?.customerId ?? "");
+      setPickedCustomer(nextDraft?.pickedCustomer ?? null);
+      setDiscountType(nextDraft?.discountType ?? "");
+      setDiscountValue(nextDraft?.discountValue ?? "");
+      setDiscountReason(nextDraft?.discountReason ?? "");
+      setSaleNotes(nextDraft?.saleNotes ?? "");
+      setDiscountOpen(Boolean(nextDraft?.discountType));
+      if (nextDraft?.extraProductsById) {
+        setExtraProductsById((prev) => ({ ...prev, ...nextDraft.extraProductsById }));
+      }
+      setPreview(null);
+      setCalculatedInputKey(null);
+      setMobileSheetTab("cart");
+    }
+  }
+
+  useEffect(() => {
+    if (!cartStorageKey || hydratedCartScopeKey !== cartStorageKey) {
+      return;
+    }
+    const activeLines = cartLines.filter((row) => Boolean(row.productId.trim()));
+    const relevantExtras: Record<string, ProductLookupItem> = {};
+    let hasExtras = false;
+    for (const line of activeLines) {
+      const extra = extraProductsById[line.productId];
+      if (extra) {
+        relevantExtras[line.productId] = extra;
+        hasExtras = true;
+      }
+    }
+    const hasMeaningfulDraft =
+      activeLines.length > 0 ||
+      Boolean(discountType) ||
+      Boolean(discountValue.trim()) ||
+      Boolean(saleNotes.trim()) ||
+      Boolean(pickedCustomer && !pickedCustomer.isWalkIn);
+
+    saveActivePosDraft(
+      cartStorageKey,
+      hasMeaningfulDraft
+        ? {
+            cartLines: activeLines,
+            customerId,
+            pickedCustomer,
+            discountType,
+            discountValue,
+            discountReason,
+            saleNotes,
+            ...(hasExtras ? { extraProductsById: relevantExtras } : {}),
+            updatedAt: new Date().toISOString(),
+          }
+        : null,
+    );
+  }, [
+    cartLines,
+    cartStorageKey,
+    customerId,
+    discountReason,
+    discountType,
+    discountValue,
+    extraProductsById,
+    hydratedCartScopeKey,
+    pickedCustomer,
+    saleNotes,
+  ]);
 
   const currentCashSessionQuery = useQuery({
     queryKey: ["cashier-session-current", effectiveBranchId, session?.cashDrawerId ?? null],
@@ -1037,22 +1155,18 @@ export default function PosPage() {
     setOverrideApprovedBy(null);
     setPreview(null);
     setCalculatedInputKey(null);
+    setCustomerId("");
+    setPickedCustomer(null);
+    setDiscountOpen(false);
     setDiscountType("");
     setDiscountValue("");
     setDiscountReason("");
     setSaleNotes("");
     setExpandedTenderRefs({});
     setMobileSheetTab("cart");
-    lineCounterRef.current += 1;
-    setCartLines([
-      {
-        key: `pos-line-reset-${lineCounterRef.current}`,
-        productId: "",
-        unitId: "",
-        quantity: "1",
-        actualUnitPrice: "",
-      },
-    ]);
+    cartLinesRef.current = [];
+    setCartLines([]);
+    saveActivePosDraft(cartStorageKey, null);
     tenderCounterRef.current += 1;
     const resetTenderKey = `tender-reset-${tenderCounterRef.current}`;
     setTenders([
@@ -1067,6 +1181,131 @@ export default function PosPage() {
     if (cartScrollContainerRef.current) {
       cartScrollContainerRef.current.scrollTop = 0;
     }
+  }
+
+  function buildCurrentDraftHoldPayload(): {
+    readonly id: string;
+    readonly customerNameSnapshot: string;
+    readonly previewSkus: readonly string[];
+    readonly heldAt: string;
+    readonly draft: ActivePosDraftSnapshot;
+  } {
+    const activeLines = cartLines.filter((row) => Boolean(row.productId.trim()));
+    const relevantExtras: Record<string, ProductLookupItem> = {};
+    let hasExtras = false;
+    const previewSkus: string[] = [];
+    for (const line of activeLines) {
+      const prod = productMap.get(line.productId);
+      if (prod && previewSkus.length < 5) {
+        previewSkus.push(`${prod.sku} ×${line.quantity}`);
+      }
+      const extra = extraProductsById[line.productId];
+      if (extra) {
+        relevantExtras[line.productId] = extra;
+        hasExtras = true;
+      }
+    }
+    const customerNameSnapshot =
+      selectedCustomer && !selectedCustomer.isWalkIn
+        ? selectedCustomer.name
+        : t("pos.walkInCustomer");
+    const nowIso = new Date().toISOString();
+
+    return {
+      id: generateSafeUuid(),
+      customerNameSnapshot,
+      previewSkus,
+      heldAt: nowIso,
+      draft: {
+        cartLines: activeLines,
+        customerId,
+        pickedCustomer,
+        discountType,
+        discountValue,
+        discountReason,
+        saleNotes,
+        ...(hasExtras ? { extraProductsById: relevantExtras } : {}),
+        updatedAt: nowIso,
+      },
+    };
+  }
+
+  function handleHoldCurrentCart(): void {
+    if (!cartStorageKey || cartLines.every((row) => !row.productId.trim())) {
+      return;
+    }
+    const held = holdPosCartDraft(cartStorageKey, buildCurrentDraftHoldPayload());
+    if (!held) {
+      return;
+    }
+    resetCartState();
+    setFeedbackError(null);
+    setFeedbackSuccess(null);
+    pushToast({
+      title: t("pos.parkedSaleSuccess", { saleNumber: held.label }),
+      variant: "info",
+    });
+  }
+
+  function handleResumeHeldCart(heldId: string): void {
+    if (!cartStorageKey) {
+      return;
+    }
+    const hasCurrentActiveItems = cartLines.some((row) => Boolean(row.productId.trim()));
+    const { resumed } = resumeHeldPosCart(
+      cartStorageKey,
+      heldId,
+      hasCurrentActiveItems ? buildCurrentDraftHoldPayload() : null,
+    );
+    if (!resumed) {
+      return;
+    }
+    checkoutIdempotencyRef.current = null;
+    tenderAutoFilledRef.current = false;
+    setOverrideToken(null);
+    setOverrideHash(null);
+    setOverrideApprovedBy(null);
+    setPreview(null);
+    setCalculatedInputKey(null);
+    setExpandedTenderRefs({});
+    setMobileSheetTab("cart");
+
+    const restoredLines = [...resumed.draft.cartLines];
+    cartLinesRef.current = restoredLines;
+    lineCounterRef.current = Math.max(
+      lineCounterRef.current,
+      computeMaxPosLineIndex(restoredLines),
+    );
+    setCartLines(restoredLines);
+    setCustomerId(resumed.draft.customerId);
+    setPickedCustomer(resumed.draft.pickedCustomer);
+    setDiscountType(resumed.draft.discountType);
+    setDiscountValue(resumed.draft.discountValue);
+    setDiscountReason(resumed.draft.discountReason);
+    setSaleNotes(resumed.draft.saleNotes);
+    setDiscountOpen(Boolean(resumed.draft.discountType));
+    if (resumed.draft.extraProductsById) {
+      setExtraProductsById((prev) => ({ ...prev, ...resumed.draft.extraProductsById }));
+    }
+
+    tenderCounterRef.current += 1;
+    const resetTenderKey = `tender-resume-${tenderCounterRef.current}`;
+    setTenders([
+      {
+        key: resetTenderKey,
+        paymentMethod: "CASH",
+        amount: "",
+        referenceNo: "",
+      },
+    ]);
+    setActiveTenderKey(resetTenderKey);
+    setHeldCartsOpen(false);
+    setFeedbackError(null);
+    setFeedbackSuccess(null);
+    pushToast({
+      title: t("pos.loadedParkedSuccess", { saleNumber: resumed.label }),
+      variant: "success",
+    });
   }
 
   const shopProfile = shopProfileQuery.data;
@@ -1363,41 +1602,6 @@ export default function PosPage() {
 
   const catalogFilterSignature = `${selectedCategoryId}::${catalogSearch.trim()}`;
 
-  const selectableCartProductOptions = useMemo(() => {
-    const source = filteredCatalog.length > 0 ? filteredCatalog : products;
-    const capped =
-      source.length > MAX_SELECTABLE_CART_OPTIONS
-        ? source.slice(0, MAX_SELECTABLE_CART_OPTIONS)
-        : source;
-    const outOfStockSuffix = ` [${t("common.outOfStockLower")}]`;
-
-    return capped.map((p) => {
-      const defaultSale = resolveDefaultSaleUnit(p, currencyScale);
-      const stockRow = branchStockMap.get(p.id);
-      const lookupQty = extraProductsById[p.id]?.branchQuantityOnHand ?? null;
-      const optionAvailable = resolveProductAvailableStock({
-        branchStock: stockRow,
-        lookupQuantityOnHand: lookupQty,
-        stockReady,
-      });
-      const optionOutOfStock = isStockZeroOrLess(optionAvailable);
-      return {
-        id: p.id,
-        disabled: optionOutOfStock,
-        label: `${p.sku} — ${formatBilingualName(p.name, p.nameSecondary).combined} (${defaultSale.unitPrice} / ${defaultSale.unitCode})${optionOutOfStock ? outOfStockSuffix : ""}`,
-      };
-    });
-  }, [
-    branchStockMap,
-    currencyScale,
-    extraProductsById,
-    filteredCatalog,
-    formatBilingualName,
-    products,
-    stockReady,
-    t,
-  ]);
-
   function rememberLookupProduct(match: ProductLookupItem): void {
     setExtraProductsById((prev) => ({ ...prev, [match.id]: match }));
   }
@@ -1490,7 +1694,6 @@ export default function PosPage() {
           }),
         };
       }
-      setScannerTargetCartKey(null);
       setCatalogSearch("");
       pushToast({
         title: t("pos.barcodeAddedToast", {
@@ -1519,7 +1722,6 @@ export default function PosPage() {
     }
 
     setBarcodeScannerOpen(false);
-    setScannerTargetCartKey(null);
     setBarcodePickerState({ code, matches: data.matches });
     return {
       status: "multiple",
@@ -1532,6 +1734,7 @@ export default function PosPage() {
     enabled:
       canCreateSale &&
       canReadProducts &&
+      !heldCartsOpen &&
       !overrideModalOpen &&
       !openCashDialog &&
       !closeCashDialog &&
@@ -1758,18 +1961,70 @@ export default function PosPage() {
                 </div>
               ) : null}
               <div className="flex shrink-0 items-center gap-1">
+                {heldCarts.length > 0 ? (
+                  <button
+                    type="button"
+                    data-testid="pos-held-carts-button"
+                    aria-label={`${t("pos.parkedCarts")} (${heldCarts.length})`}
+                    title={`${t("pos.parkedCarts")} (${heldCarts.length})`}
+                    onClick={() => setHeldCartsOpen(true)}
+                    className="erp-compact-hit erp-type-label inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-[var(--radius-button)] border border-[var(--accent-interactive)]/35 bg-[var(--accent-soft-bg)] px-2 font-medium text-[var(--accent-interactive)] transition-colors motion-reduce:transition-none hover:bg-[var(--accent-soft-bg)]/80 focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] [@media(pointer:coarse)]:h-[30px]"
+                  >
+                    <Clock className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span
+                      className={
+                        isTwoPane
+                          ? "hidden @[420px]/cart:inline [html[data-locale=MY]_&]:hidden @[540px]/cart:[html[data-locale=MY]_&]:inline"
+                          : undefined
+                      }
+                    >
+                      {t("pos.parkedCarts")}
+                    </span>
+                    <span className="rounded-[var(--radius-pill)] bg-[var(--accent-interactive)] px-1.5 py-0.5 text-[11px] leading-none font-semibold text-white tabular-nums">
+                      {heldCarts.length}
+                    </span>
+                  </button>
+                ) : null}
                 <button
                   type="button"
+                  data-testid="pos-hold-cart-button"
+                  disabled={activeCartItemCount === 0}
+                  aria-label={t("actions.parkCart")}
+                  title={t("actions.parkCart")}
+                  className={`erp-compact-hit erp-type-label inline-flex h-7 max-w-full shrink-0 items-center justify-center gap-1 rounded-[var(--radius-button)] bg-[var(--bg-surface-muted)] font-medium text-[var(--text-primary)] transition-colors motion-reduce:transition-none hover:bg-[var(--border-subtle)]/70 focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-45 [@media(pointer:coarse)]:h-[30px] ${
+                    isTwoPane
+                      ? "w-7 px-0 @[380px]/cart:w-auto @[380px]/cart:px-2.5 [@media(pointer:coarse)]:w-[30px] @[380px]/cart:[@media(pointer:coarse)]:w-auto [html[data-locale=MY]_&]:w-7 [html[data-locale=MY]_&]:px-0 @[500px]/cart:[html[data-locale=MY]_&]:w-auto @[500px]/cart:[html[data-locale=MY]_&]:px-2.5"
+                      : "px-2.5"
+                  }`}
+                  onClick={handleHoldCurrentCart}
+                >
+                  <PauseCircle
+                    className="size-3.5 shrink-0 text-[var(--text-secondary)]"
+                    aria-hidden="true"
+                  />
+                  <span
+                    className={
+                      isTwoPane
+                        ? "hidden @[380px]/cart:inline [html[data-locale=MY]_&]:hidden @[500px]/cart:[html[data-locale=MY]_&]:inline"
+                        : undefined
+                    }
+                  >
+                    {t("actions.parkCart")}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="pos-clear-cart-button"
+                  disabled={activeCartItemCount === 0 && !hasDiscountOrNotes && !pickedCustomer}
                   aria-label={t("actions.clearCart")}
                   title={t("actions.clearCart")}
-                  className={`erp-compact-hit erp-type-label inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-[var(--radius-button)] font-medium text-[var(--text-muted)] transition-colors motion-reduce:transition-none hover:bg-[var(--status-danger-bg)]/70 hover:text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] [@media(pointer:coarse)]:h-[30px] ${
+                  className={`erp-compact-hit erp-type-label inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-[var(--radius-button)] font-medium text-[var(--text-muted)] transition-colors motion-reduce:transition-none hover:bg-[var(--status-danger-bg)]/70 hover:text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-45 [@media(pointer:coarse)]:h-[30px] ${
                     isTwoPane
                       ? "w-7 px-0 @[380px]/cart:w-auto @[380px]/cart:px-2.5 [@media(pointer:coarse)]:w-[30px] @[380px]/cart:[@media(pointer:coarse)]:w-auto [html[data-locale=MY]_&]:w-7 [html[data-locale=MY]_&]:px-0 @[500px]/cart:[html[data-locale=MY]_&]:w-auto @[500px]/cart:[html[data-locale=MY]_&]:px-2.5"
                       : "px-2.5"
                   }`}
                   onClick={() => {
                     resetCartState();
-                    setDiscountOpen(false);
                     setFeedbackError(null);
                     setFeedbackSuccess(null);
                   }}
@@ -1786,44 +2041,6 @@ export default function PosPage() {
                     }
                   >
                     {t("actions.clearCart")}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  aria-label={t("actions.addLine")}
-                  title={t("actions.addLine")}
-                  className={`erp-compact-hit erp-type-label inline-flex h-7 max-w-full shrink-0 items-center justify-center gap-1 rounded-[var(--radius-button)] bg-[var(--bg-surface-muted)] font-medium text-[var(--text-primary)] transition-colors motion-reduce:transition-none hover:bg-[var(--border-subtle)]/70 focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] [@media(pointer:coarse)]:h-[30px] ${
-                    isTwoPane
-                      ? "w-7 px-0 @[380px]/cart:w-auto @[380px]/cart:px-3 [@media(pointer:coarse)]:w-[30px] @[380px]/cart:[@media(pointer:coarse)]:w-auto [html[data-locale=MY]_&]:w-7 [html[data-locale=MY]_&]:px-0 @[500px]/cart:[html[data-locale=MY]_&]:w-auto @[500px]/cart:[html[data-locale=MY]_&]:px-3"
-                      : "px-3"
-                  }`}
-                  onClick={() => {
-                    lineCounterRef.current += 1;
-                    const addedKey = `pos-line-${lineCounterRef.current}`;
-                    setCartLines((prev) => [
-                      ...prev,
-                      {
-                        key: addedKey,
-                        productId: "",
-                        unitId: "",
-                        quantity: "1",
-                        actualUnitPrice: "",
-                      },
-                    ]);
-                  }}
-                >
-                  <Plus
-                    className="size-3.5 shrink-0 text-[var(--text-secondary)]"
-                    aria-hidden="true"
-                  />
-                  <span
-                    className={
-                      isTwoPane
-                        ? "hidden @[380px]/cart:inline [html[data-locale=MY]_&]:hidden @[500px]/cart:[html[data-locale=MY]_&]:inline"
-                        : undefined
-                    }
-                  >
-                    {t("actions.addLine")}
                   </span>
                 </button>
               </div>
@@ -1860,277 +2077,74 @@ export default function PosPage() {
           hidden={mobileSheetTab !== "cart"}
           className="@container/cart-body min-h-[160px] min-w-0 flex-1 divide-y divide-[var(--border-subtle)]/80 overflow-x-hidden overflow-y-auto overscroll-contain"
         >
-          {cartLines.map((row, index) => {
-            const prodId = row.productId;
-            const prod = prodId ? productMap.get(prodId) : undefined;
-            const isSelected = Boolean(prodId && prod);
-            const baseUnitOption = prod ? unitMap.get(prod.baseUnitId) : undefined;
-            const effectiveUnitId = row.unitId || prod?.baseUnitId || "";
-            const matchedPreviewLine =
-              isTotalsFresh && effectivePreview
-                ? effectivePreview.lines.find(
-                    (line) => line.productId === prodId && line.unitId === effectiveUnitId,
-                  )
+          {cartLines.length === 0 ? (
+            <div
+              data-testid="pos-empty-cart-state"
+              className="flex h-full min-h-[160px] flex-col items-center justify-center gap-1.5 px-4 py-6 text-center"
+            >
+              <div className="inline-flex size-9 items-center justify-center rounded-[var(--radius-circle)] bg-[var(--bg-surface-muted)] text-[var(--text-muted)]">
+                <ShoppingCart className="size-4" aria-hidden="true" />
+              </div>
+              <p className="erp-type-body-strong text-[var(--text-primary)]">
+                {t("pos.emptyCartTitle")}
+              </p>
+              <p className="erp-type-helper-text max-w-[240px] text-[var(--text-muted)]">
+                {t("pos.emptyCartDesc")}
+              </p>
+            </div>
+          ) : (
+            cartLines.map((row, index) => {
+              const prodId = row.productId;
+              const prod = prodId ? productMap.get(prodId) : undefined;
+              const isSelected = Boolean(prodId && prod);
+              const baseUnitOption = prod ? unitMap.get(prod.baseUnitId) : undefined;
+              const effectiveUnitId = row.unitId || prod?.baseUnitId || "";
+              const matchedPreviewLine =
+                isTotalsFresh && effectivePreview
+                  ? effectivePreview.lines.find(
+                      (line) => line.productId === prodId && line.unitId === effectiveUnitId,
+                    )
+                  : undefined;
+              const catalogPriceForUnit = prod
+                ? resolveProductUnitPrice(prod, effectiveUnitId, currencyScale)
+                : "0";
+              const negotiatedPct = computeNegotiatedDiscountPercent(
+                catalogPriceForUnit,
+                row.actualUnitPrice,
+              );
+              const bilingual = prod ? formatBilingualName(prod.name, prod.nameSecondary) : null;
+              const lineStockIssue = prodId
+                ? cartStockEvaluation.issuesByProductId.get(prodId)
                 : undefined;
-            const catalogPriceForUnit = prod
-              ? resolveProductUnitPrice(prod, effectiveUnitId, currencyScale)
-              : "0";
-            const negotiatedPct = computeNegotiatedDiscountPercent(
-              catalogPriceForUnit,
-              row.actualUnitPrice,
-            );
-            const bilingual = prod ? formatBilingualName(prod.name, prod.nameSecondary) : null;
-            const lineStockIssue = prodId
-              ? cartStockEvaluation.issuesByProductId.get(prodId)
-              : undefined;
 
-            return (
-              <div
-                key={row.key}
-                data-testid={`pos-cart-line-${index}`}
-                className={`group/line min-w-0 scroll-my-1 px-2.5 py-2 transition-colors motion-reduce:transition-none @[365px]/cart:px-3.5 @[365px]/cart:py-2.5 ${
-                  lineStockIssue
-                    ? "bg-[var(--status-danger-bg)]/35"
-                    : "hover:bg-[var(--bg-surface-muted)]/35"
-                }`}
-              >
-                {isSelected && prod && bilingual ? (
-                  <>
-                    {/* Row 1: Product Name + Crisp Sans Line Total + Quiet Dismiss */}
-                    <div className="flex min-w-0 items-center gap-1.5 @[365px]/cart:gap-2">
-                      <p
-                        title={`${prod.sku} — ${bilingual.combined}`}
-                        className="erp-type-table-cell min-w-0 flex-1 truncate font-medium text-[var(--text-primary)]"
-                      >
-                        {bilingual.primary}
-                      </p>
-                      {matchedPreviewLine ? (
-                        <span className="erp-type-table-cell shrink-0 font-semibold whitespace-nowrap text-[var(--text-primary)] tabular-nums">
-                          {formatMoneyDisplay(matchedPreviewLine.lineTotal, currencyScale, "")}{" "}
-                          <span className="erp-type-caption font-medium text-[var(--text-muted)]">
-                            {currency}
-                          </span>
-                        </span>
-                      ) : null}
-                      <button
-                        type="button"
-                        aria-label={t("pos.removeLineLabel", {
-                          n: index + 1,
-                        })}
-                        title={t("pos.removeLineLabel", {
-                          n: index + 1,
-                        })}
-                        onClick={() =>
-                          setCartLines((prev) =>
-                            prev.length > 1
-                              ? prev.filter((item) => item.key !== row.key)
-                              : [
-                                  {
-                                    key: row.key,
-                                    productId: "",
-                                    unitId: "",
-                                    quantity: "1",
-                                    actualUnitPrice: "",
-                                  },
-                                ],
-                          )
-                        }
-                        className="erp-compact-hit inline-flex size-6 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)]/70 transition-colors motion-reduce:transition-none hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] [@media(pointer:coarse)]:size-7"
-                      >
-                        <X className="size-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-
-                    {/* Row 2: Unified Capsule Unit+Price Pill & Capsule Segmented Qty Stepper */}
-                    <div className="mt-1.5 flex min-w-0 flex-wrap items-center justify-between gap-1.5 @[365px]/cart:gap-2">
-                      <div className="flex min-w-0 items-center gap-1 @[365px]/cart:gap-1.5">
-                        <div className="inline-flex h-7 items-center rounded-[var(--radius-pill)] border border-transparent bg-[var(--bg-surface-muted)]/75 transition-colors focus-within:border-[var(--accent-interactive)] focus-within:bg-[var(--bg-surface)] hover:border-[var(--border-subtle)] [@media(pointer:coarse)]:h-9">
-                          <div className="relative flex h-full items-center">
-                            <select
-                              id={`pos-unit-${row.key}`}
-                              aria-label={`${t("table.unit")} #${index + 1}`}
-                              value={effectiveUnitId}
-                              onChange={(event) => {
-                                const nextUnitId = event.target.value;
-                                const nextPrice = resolveProductUnitPrice(
-                                  prod,
-                                  nextUnitId,
-                                  currencyScale,
-                                );
-                                updateCartLine(row.key, {
-                                  unitId: nextUnitId,
-                                  actualUnitPrice: nextPrice,
-                                });
-                              }}
-                              className="erp-type-label h-full min-h-[var(--target-size)] w-[4.25rem] cursor-pointer appearance-none rounded-[var(--radius-pill)] border-0 bg-transparent py-0 pr-4 pl-2 font-medium text-[var(--text-secondary)] focus:text-[var(--text-primary)] focus:outline-none @[365px]/cart:w-[4.75rem] @[365px]/cart:pr-5 @[365px]/cart:pl-2.5"
-                            >
-                              <option value={prod.baseUnitId}>
-                                {baseUnitOption?.code ?? prod.baseUnitCode}
-                              </option>
-                              {(prod.unitConversions ?? []).map((conv) => (
-                                <option key={conv.unitId} value={conv.unitId}>
-                                  {conv.unitCode} ×
-                                  {formatConversionFactorDisplay(conv.factorToBase)}
-                                </option>
-                              ))}
-                            </select>
-                            <ChevronDown
-                              className="pointer-events-none absolute top-1/2 right-1.5 size-3 -translate-y-1/2 text-[var(--text-muted)]"
-                              aria-hidden="true"
-                            />
-                          </div>
-
-                          <span
-                            aria-hidden="true"
-                            className="h-3.5 w-px shrink-0 bg-[var(--border-subtle)]"
-                          />
-
-                          <input
-                            id={`pos-price-${row.key}`}
-                            aria-label={`${t("pos.unitPrice")} #${index + 1}`}
-                            inputMode="decimal"
-                            value={row.actualUnitPrice}
-                            onChange={(event) =>
-                              updateCartLine(row.key, { actualUnitPrice: event.target.value })
-                            }
-                            placeholder={catalogPriceForUnit || "0"}
-                            className="erp-type-label h-full min-h-[var(--target-size)] w-[4.5rem] rounded-[var(--radius-pill)] border-0 bg-transparent pr-2 pl-1.5 text-right font-medium text-[var(--text-primary)] tabular-nums placeholder:text-[var(--text-muted)] focus:outline-none @[365px]/cart:w-[5.25rem] @[365px]/cart:pr-2.5 @[365px]/cart:pl-2"
-                          />
-                        </div>
-
-                        {negotiatedPct ? (
-                          <span
-                            title={`${t("pos.catalogPriceLabel")}: ${formatMoneyDisplay(catalogPriceForUnit, currencyScale, currency)}`}
-                            className="erp-type-label shrink-0 rounded-[var(--radius-pill)] bg-[var(--accent-soft-bg)] px-1.5 py-0.5 text-[var(--accent-interactive)] tabular-nums"
-                          >
-                            -{negotiatedPct}%
+              return (
+                <div
+                  key={row.key}
+                  data-testid={`pos-cart-line-${index}`}
+                  className={`group/line min-w-0 scroll-my-1 px-2.5 py-2 transition-colors motion-reduce:transition-none @[365px]/cart:px-3.5 @[365px]/cart:py-2.5 ${
+                    lineStockIssue
+                      ? "bg-[var(--status-danger-bg)]/35"
+                      : "hover:bg-[var(--bg-surface-muted)]/35"
+                  }`}
+                >
+                  {isSelected && prod && bilingual ? (
+                    <>
+                      {/* Row 1: Product Name + Crisp Sans Line Total + Quiet Dismiss */}
+                      <div className="flex min-w-0 items-center gap-1.5 @[365px]/cart:gap-2">
+                        <p
+                          title={`${prod.sku} — ${bilingual.combined}`}
+                          className="erp-type-table-cell min-w-0 flex-1 truncate font-medium text-[var(--text-primary)]"
+                        >
+                          {bilingual.primary}
+                        </p>
+                        {matchedPreviewLine ? (
+                          <span className="erp-type-table-cell shrink-0 font-semibold whitespace-nowrap text-[var(--text-primary)] tabular-nums">
+                            {formatMoneyDisplay(matchedPreviewLine.lineTotal, currencyScale, "")}{" "}
+                            <span className="erp-type-caption font-medium text-[var(--text-muted)]">
+                              {currency}
+                            </span>
                           </span>
                         ) : null}
-                      </div>
-
-                      <div className="ml-auto inline-flex h-7 shrink-0 items-center rounded-[var(--radius-pill)] border border-transparent bg-[var(--bg-surface-muted)]/75 p-0.5 transition-colors focus-within:border-[var(--accent-interactive)] focus-within:bg-[var(--bg-surface)] hover:border-[var(--border-subtle)] [@media(pointer:coarse)]:h-9">
-                        <Label htmlFor={`pos-qty-${row.key}`} className="sr-only">
-                          {t("table.quantity")} #{index + 1}
-                        </Label>
-                        <button
-                          type="button"
-                          className="erp-compact-hit inline-flex size-5.5 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-secondary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] [@media(pointer:coarse)]:size-7"
-                          aria-label={t("pos.decreaseQtyLabel", {
-                            n: index + 1,
-                          })}
-                          onClick={() =>
-                            updateCartLine(row.key, { quantity: stepQuantity(row.quantity, -1) })
-                          }
-                        >
-                          <Minus className="size-3" aria-hidden="true" />
-                        </button>
-                        <input
-                          id={`pos-qty-${row.key}`}
-                          aria-label={`${t("table.quantity")} #${index + 1}`}
-                          inputMode="decimal"
-                          value={row.quantity}
-                          onChange={(event) =>
-                            updateCartLine(row.key, { quantity: event.target.value })
-                          }
-                          className="erp-type-table-cell h-full min-h-[var(--target-size)] w-7 rounded-[var(--radius-pill)] border-0 bg-transparent px-0.5 text-center font-semibold text-[var(--text-primary)] tabular-nums focus:outline-none @[365px]/cart:w-8"
-                          required
-                        />
-                        <button
-                          type="button"
-                          className="erp-compact-hit inline-flex size-5.5 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-secondary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] [@media(pointer:coarse)]:size-7"
-                          aria-label={t("pos.increaseQtyLabel", {
-                            n: index + 1,
-                          })}
-                          onClick={() =>
-                            updateCartLine(row.key, { quantity: stepQuantity(row.quantity, 1) })
-                          }
-                        >
-                          <Plus className="size-3" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {lineStockIssue ? (
-                      <p
-                        data-testid={`pos-cart-line-stock-error-${index}`}
-                        role="alert"
-                        className="erp-type-helper-text mt-1.5 flex items-center gap-1.5 font-medium text-[var(--status-danger-fg)]"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="size-1.5 shrink-0 rounded-full bg-[var(--status-danger-fg)]"
-                        />
-                        <span className="min-w-0 truncate">
-                          {lineStockIssue.kind === "OUT_OF_STOCK"
-                            ? t("pos.cartLineOutOfStockCue", {
-                                unit: lineStockIssue.baseUnitCode,
-                              })
-                            : t("pos.cartLineInsufficientStockCue", {
-                                available: formatQuantityDisplay(
-                                  lineStockIssue.availableBaseQty,
-                                  quantityScale,
-                                ),
-                                requested: formatQuantityDisplay(
-                                  lineStockIssue.requestedBaseQty,
-                                  quantityScale,
-                                ),
-                                unit: lineStockIssue.baseUnitCode,
-                              })}
-                        </span>
-                      </p>
-                    ) : null}
-                  </>
-                ) : (
-                  <div className="space-y-1.5">
-                    {/* Unselected Line Row: Direct Product Dropdown + Barcode + Unified Stepper */}
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <Label htmlFor={`pos-prod-${row.key}`} className="sr-only">
-                        {t("pos.cartItemLabel")} #{index + 1}
-                      </Label>
-                      <Select
-                        id={`pos-prod-${row.key}`}
-                        value=""
-                        containerClassName="min-w-0 flex-1"
-                        className="erp-type-table-cell h-8 min-h-[max(2rem,var(--target-size))] py-1"
-                        onChange={(event) => {
-                          const nextProd = productMap.get(event.target.value);
-                          if (!nextProd) {
-                            return;
-                          }
-                          if (isStockZeroOrLess(getAvailableStockForProduct(nextProd))) {
-                            notifyOutOfStock(nextProd);
-                            return;
-                          }
-                          const { unitId: defaultUnitId, unitPrice: defaultPrice } =
-                            resolveDefaultSaleUnit(nextProd, currencyScale);
-                          updateCartLine(row.key, {
-                            productId: event.target.value,
-                            unitId: defaultUnitId,
-                            actualUnitPrice: defaultPrice,
-                          });
-                        }}
-                      >
-                        <option value="">{t("actions.selectProduct")}</option>
-                        {selectableCartProductOptions.map((opt) => (
-                          <option key={opt.id} value={opt.id} disabled={opt.disabled}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </Select>
-                      <button
-                        type="button"
-                        aria-label={t("pos.scanBarcodeButton")}
-                        title={t("pos.scanBarcodeButton")}
-                        onClick={() => {
-                          setScannerTargetCartKey(row.key);
-                          setBarcodeScannerOpen(true);
-                        }}
-                        className="erp-compact-hit inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-circle)] bg-[var(--bg-surface-muted)] text-[var(--accent-interactive)] transition-colors motion-reduce:transition-none hover:bg-[var(--border-subtle)]/70 focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
-                        data-testid={`pos-cart-line-scan-btn-${index}`}
-                      >
-                        <ScanBarcode className="size-4" aria-hidden="true" />
-                      </button>
-                      {cartLines.length > 1 ? (
                         <button
                           type="button"
                           aria-label={t("pos.removeLineLabel", {
@@ -2142,63 +2156,173 @@ export default function PosPage() {
                           onClick={() =>
                             setCartLines((prev) => prev.filter((item) => item.key !== row.key))
                           }
-                          className="erp-compact-hit inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)]/70 transition-colors motion-reduce:transition-none hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+                          className="erp-compact-hit inline-flex size-6 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)]/70 transition-colors motion-reduce:transition-none hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] [@media(pointer:coarse)]:size-7"
                         >
                           <X className="size-3.5" aria-hidden="true" />
                         </button>
-                      ) : null}
-                    </div>
-
-                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-1.5">
-                      <span className="erp-type-helper-text min-w-0">
-                        {t("pos.selectProductHint")}
-                      </span>
-                      <div className="ml-auto inline-flex h-7 shrink-0 items-center rounded-[var(--radius-pill)] border border-transparent bg-[var(--bg-surface-muted)]/75 p-0.5 transition-colors focus-within:border-[var(--accent-interactive)] focus-within:bg-[var(--bg-surface)] hover:border-[var(--border-subtle)] [@media(pointer:coarse)]:h-9">
-                        <Label htmlFor={`pos-qty-${row.key}`} className="sr-only">
-                          {t("table.quantity")} #{index + 1}
-                        </Label>
-                        <button
-                          type="button"
-                          className="erp-compact-hit inline-flex size-5.5 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-secondary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] [@media(pointer:coarse)]:size-7"
-                          aria-label={t("pos.decreaseQtyLabel", {
-                            n: index + 1,
-                          })}
-                          onClick={() =>
-                            updateCartLine(row.key, { quantity: stepQuantity(row.quantity, -1) })
-                          }
-                        >
-                          <Minus className="size-3" aria-hidden="true" />
-                        </button>
-                        <input
-                          id={`pos-qty-${row.key}`}
-                          aria-label={`${t("table.quantity")} #${index + 1}`}
-                          inputMode="decimal"
-                          value={row.quantity}
-                          onChange={(event) =>
-                            updateCartLine(row.key, { quantity: event.target.value })
-                          }
-                          className="erp-type-table-cell h-full min-h-[var(--target-size)] w-8 rounded-[var(--radius-pill)] border-0 bg-transparent px-1 text-center font-semibold text-[var(--text-primary)] tabular-nums focus:outline-none"
-                          required
-                        />
-                        <button
-                          type="button"
-                          className="erp-compact-hit inline-flex size-5.5 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-secondary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] [@media(pointer:coarse)]:size-7"
-                          aria-label={t("pos.increaseQtyLabel", {
-                            n: index + 1,
-                          })}
-                          onClick={() =>
-                            updateCartLine(row.key, { quantity: stepQuantity(row.quantity, 1) })
-                          }
-                        >
-                          <Plus className="size-3" aria-hidden="true" />
-                        </button>
                       </div>
+
+                      {/* Row 2: Unified Capsule Unit+Price Pill & Capsule Segmented Qty Stepper */}
+                      <div className="mt-1.5 flex min-w-0 flex-wrap items-center justify-between gap-1.5 @[365px]/cart:gap-2">
+                        <div className="flex min-w-0 items-center gap-1 @[365px]/cart:gap-1.5">
+                          <div className="inline-flex h-7 items-center rounded-[var(--radius-pill)] border border-transparent bg-[var(--bg-surface-muted)]/75 transition-colors focus-within:border-[var(--accent-interactive)] focus-within:bg-[var(--bg-surface)] hover:border-[var(--border-subtle)] [@media(pointer:coarse)]:h-9">
+                            <div className="relative flex h-full items-center">
+                              <select
+                                id={`pos-unit-${row.key}`}
+                                aria-label={`${t("table.unit")} #${index + 1}`}
+                                value={effectiveUnitId}
+                                onChange={(event) => {
+                                  const nextUnitId = event.target.value;
+                                  const nextPrice = resolveProductUnitPrice(
+                                    prod,
+                                    nextUnitId,
+                                    currencyScale,
+                                  );
+                                  updateCartLine(row.key, {
+                                    unitId: nextUnitId,
+                                    actualUnitPrice: nextPrice,
+                                  });
+                                }}
+                                className="erp-type-label h-full min-h-[var(--target-size)] w-[4.25rem] cursor-pointer appearance-none rounded-[var(--radius-pill)] border-0 bg-transparent py-0 pr-4 pl-2 font-medium text-[var(--text-secondary)] focus:text-[var(--text-primary)] focus:outline-none @[365px]/cart:w-[4.75rem] @[365px]/cart:pr-5 @[365px]/cart:pl-2.5"
+                              >
+                                <option value={prod.baseUnitId}>
+                                  {baseUnitOption?.code ?? prod.baseUnitCode}
+                                </option>
+                                {(prod.unitConversions ?? []).map((conv) => (
+                                  <option key={conv.unitId} value={conv.unitId}>
+                                    {conv.unitCode} ×
+                                    {formatConversionFactorDisplay(conv.factorToBase)}
+                                  </option>
+                                ))}
+                              </select>
+                              <ChevronDown
+                                className="pointer-events-none absolute top-1/2 right-1.5 size-3 -translate-y-1/2 text-[var(--text-muted)]"
+                                aria-hidden="true"
+                              />
+                            </div>
+
+                            <span
+                              aria-hidden="true"
+                              className="h-3.5 w-px shrink-0 bg-[var(--border-subtle)]"
+                            />
+
+                            <input
+                              id={`pos-price-${row.key}`}
+                              aria-label={`${t("pos.unitPrice")} #${index + 1}`}
+                              inputMode="decimal"
+                              value={row.actualUnitPrice}
+                              onChange={(event) =>
+                                updateCartLine(row.key, { actualUnitPrice: event.target.value })
+                              }
+                              placeholder={catalogPriceForUnit || "0"}
+                              className="erp-type-label h-full min-h-[var(--target-size)] w-[4.5rem] rounded-[var(--radius-pill)] border-0 bg-transparent pr-2 pl-1.5 text-right font-medium text-[var(--text-primary)] tabular-nums placeholder:text-[var(--text-muted)] focus:outline-none @[365px]/cart:w-[5.25rem] @[365px]/cart:pr-2.5 @[365px]/cart:pl-2"
+                            />
+                          </div>
+
+                          {negotiatedPct ? (
+                            <span
+                              title={`${t("pos.catalogPriceLabel")}: ${formatMoneyDisplay(catalogPriceForUnit, currencyScale, currency)}`}
+                              className="erp-type-label shrink-0 rounded-[var(--radius-pill)] bg-[var(--accent-soft-bg)] px-1.5 py-0.5 text-[var(--accent-interactive)] tabular-nums"
+                            >
+                              -{negotiatedPct}%
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <div className="ml-auto inline-flex h-7 shrink-0 items-center rounded-[var(--radius-pill)] border border-transparent bg-[var(--bg-surface-muted)]/75 p-0.5 transition-colors focus-within:border-[var(--accent-interactive)] focus-within:bg-[var(--bg-surface)] hover:border-[var(--border-subtle)] [@media(pointer:coarse)]:h-9">
+                          <Label htmlFor={`pos-qty-${row.key}`} className="sr-only">
+                            {t("table.quantity")} #{index + 1}
+                          </Label>
+                          <button
+                            type="button"
+                            className="erp-compact-hit inline-flex size-5.5 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-secondary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] [@media(pointer:coarse)]:size-7"
+                            aria-label={t("pos.decreaseQtyLabel", {
+                              n: index + 1,
+                            })}
+                            onClick={() =>
+                              updateCartLine(row.key, { quantity: stepQuantity(row.quantity, -1) })
+                            }
+                          >
+                            <Minus className="size-3" aria-hidden="true" />
+                          </button>
+                          <input
+                            id={`pos-qty-${row.key}`}
+                            aria-label={`${t("table.quantity")} #${index + 1}`}
+                            inputMode="decimal"
+                            value={row.quantity}
+                            onChange={(event) =>
+                              updateCartLine(row.key, { quantity: event.target.value })
+                            }
+                            className="erp-type-table-cell h-full min-h-[var(--target-size)] w-7 rounded-[var(--radius-pill)] border-0 bg-transparent px-0.5 text-center font-semibold text-[var(--text-primary)] tabular-nums focus:outline-none @[365px]/cart:w-8"
+                            required
+                          />
+                          <button
+                            type="button"
+                            className="erp-compact-hit inline-flex size-5.5 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-secondary)] transition-colors motion-reduce:transition-none hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] [@media(pointer:coarse)]:size-7"
+                            aria-label={t("pos.increaseQtyLabel", {
+                              n: index + 1,
+                            })}
+                            onClick={() =>
+                              updateCartLine(row.key, { quantity: stepQuantity(row.quantity, 1) })
+                            }
+                          >
+                            <Plus className="size-3" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {lineStockIssue ? (
+                        <p
+                          data-testid={`pos-cart-line-stock-error-${index}`}
+                          role="alert"
+                          className="erp-type-helper-text mt-1.5 flex items-center gap-1.5 font-medium text-[var(--status-danger-fg)]"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="size-1.5 shrink-0 rounded-full bg-[var(--status-danger-fg)]"
+                          />
+                          <span className="min-w-0 truncate">
+                            {lineStockIssue.kind === "OUT_OF_STOCK"
+                              ? t("pos.cartLineOutOfStockCue", {
+                                  unit: lineStockIssue.baseUnitCode,
+                                })
+                              : t("pos.cartLineInsufficientStockCue", {
+                                  available: formatQuantityDisplay(
+                                    lineStockIssue.availableBaseQty,
+                                    quantityScale,
+                                  ),
+                                  requested: formatQuantityDisplay(
+                                    lineStockIssue.requestedBaseQty,
+                                    quantityScale,
+                                  ),
+                                  unit: lineStockIssue.baseUnitCode,
+                                })}
+                          </span>
+                        </p>
+                      ) : null}
+                    </>
+                  ) : (
+                    <div className="flex min-w-0 items-center justify-between gap-2 py-0.5">
+                      <span className="erp-type-helper-text truncate text-[var(--text-muted)]">
+                        {t("actions.loading")}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={t("pos.removeLineLabel", { n: index + 1 })}
+                        title={t("pos.removeLineLabel", { n: index + 1 })}
+                        onClick={() =>
+                          setCartLines((prev) => prev.filter((item) => item.key !== row.key))
+                        }
+                        className="erp-compact-hit inline-flex size-6 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)]/70 transition-colors hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+                      >
+                        <X className="size-3.5" aria-hidden="true" />
+                      </button>
                     </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+                  )}
+                </div>
+              );
+            })
+          )}
         </div>
 
         {/* Two-Step Cart Step Footer: Grand Total + Continue to Checkout */}
@@ -3322,16 +3446,12 @@ export default function PosPage() {
                     aria-label={t("pos.scanBarcodeButton")}
                     title={t("pos.scanBarcodeButton")}
                     onClick={() => {
-                      setScannerTargetCartKey(null);
                       setBarcodeScannerOpen(true);
                     }}
                     className="h-8 min-h-[max(2rem,var(--target-size))] shrink-0 gap-1.5 px-3"
                     data-testid="pos-scan-barcode-btn"
                   >
-                    <ScanBarcode
-                      className="size-3.5 text-[var(--icon-signal-success)]"
-                      aria-hidden="true"
-                    />
+                    <AppleBarcodeFillIcon className="size-3.5 text-[var(--icon-signal-success)]" />
                     <span>{t("actions.scan")}</span>
                   </Button>
                 </search>
@@ -3710,15 +3830,96 @@ export default function PosPage() {
         />
       ) : null}
 
+      {/* Held Carts Modal */}
+      <ModalDialog
+        open={heldCartsOpen}
+        onClose={() => setHeldCartsOpen(false)}
+        title={t("pos.parkedCarts")}
+        description={t("pos.parkedDrawerDesc")}
+        testId="pos-held-carts-dialog"
+      >
+        {heldCarts.length === 0 ? (
+          <EmptyState title={t("pos.parkedCarts")} description={t("pos.parkedDrawerEmptyDesc")} />
+        ) : (
+          <div className="max-h-[60vh] space-y-2 overflow-y-auto pr-1">
+            {heldCarts.map((held, index) => {
+              const itemCountText = formatCartItemCountLabel(
+                held.itemCount,
+                t("pos.cartItemSingular"),
+                t("pos.cartItemsSuffix"),
+              );
+              return (
+                <div
+                  key={held.id}
+                  data-testid={`pos-held-cart-item-${index}`}
+                  className="erp-surface-subtle flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] p-3"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge status="PARKED" label={held.label} />
+                      <span className="erp-type-body-strong truncate text-[var(--text-primary)]">
+                        {held.customerNameSnapshot}
+                      </span>
+                      <span className="erp-type-caption text-[var(--text-muted)] tabular-nums">
+                        · {itemCountText}
+                      </span>
+                    </div>
+                    {held.previewSkus.length > 0 ? (
+                      <p className="erp-type-helper-text truncate text-[var(--text-secondary)]">
+                        {held.previewSkus.join(" · ")}
+                      </p>
+                    ) : null}
+                    {held.draft.saleNotes.trim() ? (
+                      <p className="erp-type-helper-text truncate text-[var(--text-muted)]">
+                        {held.draft.saleNotes}
+                      </p>
+                    ) : null}
+                    <p className="erp-type-caption text-[var(--text-muted)] tabular-nums">
+                      {formatDisplayDateTime(held.heldAt, locale, tenantTimezone)}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      data-testid={`pos-held-cart-discard-${index}`}
+                      onClick={() => {
+                        discardHeldPosCart(cartStorageKey, held.id);
+                        pushToast({
+                          title: t("pos.discardedParkedSuccess", { saleNumber: held.label }),
+                          variant: "info",
+                        });
+                      }}
+                      className="min-h-[max(1.75rem,var(--target-size))] text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
+                    >
+                      {t("actions.remove")}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="xs"
+                      data-testid={`pos-held-cart-resume-${index}`}
+                      onClick={() => handleResumeHeldCart(held.id)}
+                      className="min-h-[max(1.75rem,var(--target-size))]"
+                    >
+                      {t("pos.resumeParked")}
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </ModalDialog>
+
       {barcodeScannerOpen ? (
         <BarcodeScannerModal
           open={barcodeScannerOpen}
           onClose={() => {
             setBarcodeScannerOpen(false);
-            setScannerTargetCartKey(null);
           }}
           mode="pos"
-          onScan={(code) => handleBarcodeLookup(code, scannerTargetCartKey)}
+          onScan={(code) => handleBarcodeLookup(code)}
         />
       ) : null}
 

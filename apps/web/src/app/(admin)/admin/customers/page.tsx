@@ -9,6 +9,7 @@ import { Suspense, useEffect, useState } from "react";
 import {
   ContextRail,
   EmptyState,
+  FilterDropdown,
   FilterToolbar,
   isInteractiveRowTarget,
   PageHeader,
@@ -16,7 +17,6 @@ import {
   RowChevronCell,
   StatusBadge,
   TableSkeleton,
-  WorklistTabs,
 } from "@/components/erp-ui";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Button } from "@/components/ui/button";
@@ -298,38 +298,6 @@ function CustomersPageContent() {
           {t("customers.accountsTitle")}
         </h2>
 
-        <WorklistTabs<CustomerQuickFilter>
-          ariaLabel={t("customers.accountsTitle")}
-          activeId={quickFilter}
-          onChange={(nextFilter) => syncUrl({ filter: nextFilter })}
-          tabs={[
-            {
-              id: "ALL",
-              label: t("customers.filterAll"),
-              count: customers.length,
-              testId: "customers-tab-all",
-            },
-            {
-              id: "OPEN_AR",
-              label: t("table.openAr"),
-              count: openArCount,
-              testId: "customers-tab-open-ar",
-            },
-            {
-              id: "STORE_CREDIT",
-              label: t("table.storeCredit"),
-              count: storeCreditCount,
-              testId: "customers-tab-store-credit",
-            },
-            {
-              id: "PORTAL_ACTIVE",
-              label: t("customers.filterPortalActive"),
-              count: portalEnabledCount,
-              testId: "customers-tab-portal-active",
-            },
-          ]}
-        />
-
         <FilterToolbar
           embedded
           searchValue={searchTerm}
@@ -344,13 +312,44 @@ function CustomersPageContent() {
             total: customers.length,
           })}
           filters={
-            <label className="erp-surface-subtle erp-type-label flex cursor-pointer items-center gap-2 rounded-[var(--radius-pill)] px-3 py-1">
-              <Checkbox
-                checked={includeArchived}
-                onChange={(event) => syncUrl({ archived: event.target.checked, page: 1 })}
+            <div className="flex flex-wrap items-center gap-2">
+              <FilterDropdown<CustomerQuickFilter>
+                ariaLabel={t("customers.accountsTitle")}
+                testId="customers-quick-filter"
+                defaultValue="ALL"
+                value={quickFilter}
+                options={[
+                  {
+                    value: "ALL",
+                    label: t("customers.filterAll"),
+                    count: customers.length,
+                  },
+                  {
+                    value: "OPEN_AR",
+                    label: t("table.openAr"),
+                    count: openArCount,
+                  },
+                  {
+                    value: "STORE_CREDIT",
+                    label: t("table.storeCredit"),
+                    count: storeCreditCount,
+                  },
+                  {
+                    value: "PORTAL_ACTIVE",
+                    label: t("customers.filterPortalActive"),
+                    count: portalEnabledCount,
+                  },
+                ]}
+                onChange={(nextFilter) => syncUrl({ filter: nextFilter })}
               />
-              <span>{t("filters.includeArchived")}</span>
-            </label>
+              <label className="erp-surface-subtle erp-type-label flex cursor-pointer items-center gap-2 rounded-[var(--radius-pill)] px-3 py-1">
+                <Checkbox
+                  checked={includeArchived}
+                  onChange={(event) => syncUrl({ archived: event.target.checked, page: 1 })}
+                />
+                <span>{t("filters.includeArchived")}</span>
+              </label>
+            </div>
           }
         />
 

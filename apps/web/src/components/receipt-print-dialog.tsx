@@ -2,11 +2,12 @@
 
 import type { components } from "@retail-erp/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Printer, Smartphone, X } from "lucide-react";
+import { Smartphone, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { StatusBadge } from "@/components/erp-ui";
 import { formatMoneyDisplay } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { ApplePrinterFillIcon, AppleSuccessShieldFillIcon } from "@/components/ui/apple-fill-icons";
 import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -480,10 +481,7 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
                       onClick={handleConfirmPrintedYes}
                       className="gap-1.5"
                     >
-                      <CheckCircle2
-                        className="size-3.5 text-[var(--icon-signal-success)]"
-                        aria-hidden="true"
-                      />
+                      <AppleSuccessShieldFillIcon className="size-3.5 text-[var(--icon-signal-success)]" />
                       <span>
                         {logPrintMutation.isPending
                           ? t("documents.recordingPrintButton")
@@ -504,14 +502,7 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
                     : t("documents.originalPrintReceipt")}
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="floatingGlass"
-                    size="sm"
-                    onClick={handleClose}
-                    className="gap-1.5"
-                  >
-                    <X className="size-3.5" aria-hidden="true" />
+                  <Button type="button" variant="floatingGlass" size="sm" onClick={handleClose}>
                     <span>{t("actions.done")}</span>
                   </Button>
                   <Button
@@ -527,13 +518,12 @@ export function ReceiptPrintDialog({ receiptId, open, onClose }: ReceiptPrintDia
                     onClick={handlePrintClick}
                     className="gap-1.5"
                   >
-                    <Printer
+                    <ApplePrinterFillIcon
                       className={`size-3.5 ${
                         isReprintAttempt
                           ? "text-[var(--icon-signal-warning)]"
                           : "text-[var(--icon-signal-success)]"
                       }`}
-                      aria-hidden="true"
                     />
                     <span>
                       {logPrintMutation.isPending

@@ -117,22 +117,21 @@ describe("auth-session-helpers", () => {
     expect(base.user.fullName).toBe("U Aung Kyaw");
   });
 
-  it("enforces admin management access vs cashier counter redirect rules", () => {
+  it("routes post-login destination purely from server-verified RBAC permissions", () => {
     const cashierPerms = ["sales.create", "invoices.read", "receipts.read", "customers.read"];
     expect(hasAdminManagementAccess(cashierPerms)).toBe(false);
     expect(hasAdminManagementAccess(["settings.read"])).toBe(true);
     expect(hasAdminManagementAccess(["reports.read"])).toBe(true);
 
-    expect(resolvePostLoginDestination({ permissions: cashierPerms }, "staff", null)).toBe(
-      "/admin/pos",
-    );
-    expect(resolvePostLoginDestination({ permissions: ["reports.read"] }, "admin", null)).toBe(
-      "/admin",
-    );
+    expect(resolvePostLoginDestination({ permissions: cashierPerms }, null)).toBe("/admin/pos");
+    expect(resolvePostLoginDestination({ permissions: ["reports.read"] }, null)).toBe("/admin");
     expect(
-      resolvePostLoginDestination({ permissions: cashierPerms }, "staff", "/admin/customers"),
-    ).toBe("/admin/customers");
-    expect(resolvePostLoginDestination({ permissions: cashierPerms }, "staff", "//evil.com")).toBe(
+      resolvePostLoginDestination({ permissions: ["sales.create", "reports.read"] }, null),
+    ).toBe("/admin");
+    expect(resolvePostLoginDestination({ permissions: cashierPerms }, "/admin/customers")).toBe(
+      "/admin/customers",
+    );
+    expect(resolvePostLoginDestination({ permissions: cashierPerms }, "//evil.com")).toBe(
       "/admin/pos",
     );
   });
@@ -151,15 +150,11 @@ describe("auth-session-helpers", () => {
     expect(resolveSafeAdminRedirect("/admin/../login")).toBeNull();
     expect(resolveSafeAdminRedirect("/admin/%2e%2e/counter")).toBeNull();
     expect(
-      resolvePostLoginDestination(
-        { permissions: ["reports.read"] },
-        "admin",
-        "/admin/../../counter",
-      ),
+      resolvePostLoginDestination({ permissions: ["reports.read"] }, "/admin/../../counter"),
     ).toBe("/admin");
-    expect(
-      resolvePostLoginDestination({ permissions: ["reports.read"] }, "admin", "//evil.com"),
-    ).toBe("/admin");
+    expect(resolvePostLoginDestination({ permissions: ["reports.read"] }, "//evil.com")).toBe(
+      "/admin",
+    );
 
     expect(resolveSafeAdminRedirect("/admin-foo")).toBeNull();
     expect(resolveSafeAdminRedirect("/admin\\evil")).toBeNull();

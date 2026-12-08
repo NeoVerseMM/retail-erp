@@ -77,7 +77,7 @@ test("Responsive UX Audit: Multi-Viewport Zero Overflow, Mobile Drawer & View Po
     await page.getByLabel("Domain code").fill("DUWUNSTAR");
     await page.getByLabel("Work email").fill("manager@duwun-star.local");
     await page.getByLabel("Password", { exact: true }).fill("DevAdmin#2026!");
-    await page.getByRole("button", { name: "Sign in as Admin / Owner" }).click();
+    await page.getByRole("button", { name: "Sign in" }).click();
     await page.waitForURL("**/admin");
     await expect(page.getByRole("heading", { name: "Shop Overview" })).toBeVisible();
 

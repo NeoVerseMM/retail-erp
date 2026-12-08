@@ -20,6 +20,10 @@ import {
 } from "../../../common/application/number-sequence.port.js";
 import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
 import {
+  TENANT_CALENDAR_PORT,
+  type TenantCalendarPort,
+} from "../../../common/application/tenant-calendar.port.js";
+import {
   UNIT_OF_WORK_PORT,
   type UnitOfWorkPort,
 } from "../../../common/application/unit-of-work.port.js";
@@ -35,6 +39,7 @@ import {
 } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { parseStatementDateBounds } from "../../suppliers/domain/supplier-statement.calculator.js";
 import { ApprovalsFacade } from "../../cash-management/application/approvals.facade.js";
 import { CashManagementFacade } from "../../cash-management/application/cash-management.facade.js";
 import { InventoryFacade } from "../../inventory/application/inventory.facade.js";
@@ -155,7 +160,9 @@ export interface SerializedSalesReturn {
   readonly settlementType: ReturnSettlementTypeValue;
   readonly refundPaymentMethod: CustomerPaymentMethodValue | null;
   readonly cashierSessionId: string | null;
+  readonly cashierSessionNumber: string | null;
   readonly createdById: string;
+  readonly createdByName: string | null;
   readonly createdAt: string;
   readonly items: readonly SalesReturnItemRecord[];
 }
@@ -222,6 +229,7 @@ export class InvoicesService {
     private readonly cashFacade: CashManagementFacade,
     private readonly approvalsFacade: ApprovalsFacade,
     @Optional() private readonly settingsFacade?: SettingsFacade,
+    @Optional() @Inject(TENANT_CALENDAR_PORT) private readonly calendarPort?: TenantCalendarPort,
   ) {}
 
   async listInvoices(
@@ -233,7 +241,10 @@ export class InvoicesService {
       readonly branchId?: string;
       readonly customerId?: string;
       readonly status?: InvoiceStatusValue;
+      readonly sourceType?: InvoiceSourceTypeValue;
       readonly unpaidOnly?: boolean;
+      readonly fromDate?: string;
+      readonly toDate?: string;
       readonly search?: string;
     },
   ): Promise<{
@@ -242,6 +253,16 @@ export class InvoicesService {
   }> {
     const branchScope = resolveScopedBranchFilter(principal, query.branchId);
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      let from: Date | null = null;
+      let to: Date | null = null;
+      if (query.fromDate || query.toDate) {
+        const timezone = this.calendarPort
+          ? (await this.calendarPort.getTenantCalendar(principal.tenantId)).timezone
+          : "Asia/Yangon";
+        const bounds = parseStatementDateBounds(query.fromDate, query.toDate, timezone);
+        from = bounds.from;
+        to = bounds.to;
+      }
       const result = await this.invoiceRepo.list({
         page: query.page,
         limit: query.limit,
@@ -249,7 +270,10 @@ export class InvoicesService {
         ...branchScope,
         customerId: query.customerId,
         status: query.status,
+        sourceType: query.sourceType,
         unpaidOnly: query.unpaidOnly,
+        from,
+        to,
         search: query.search,
       });
       return {

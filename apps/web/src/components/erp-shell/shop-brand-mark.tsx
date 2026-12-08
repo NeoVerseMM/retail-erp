@@ -44,7 +44,7 @@ export function ShopBrandMark({ name, logoUrl, size = "sm", className }: ShopBra
     return (
       <span
         className={cn(
-          "inline-flex shrink-0 items-center justify-center overflow-hidden border border-[var(--border-subtle)] bg-white p-0.5",
+          "inline-flex shrink-0 items-center justify-center overflow-hidden bg-transparent",
           sizeClass,
           className,
         )}
@@ -54,7 +54,7 @@ export function ShopBrandMark({ name, logoUrl, size = "sm", className }: ShopBra
           data-testid="shop-brand-logo"
           src={validUrl}
           alt={name}
-          className="size-full object-contain"
+          className="block size-full object-contain"
           onError={() => setFailedSrc(validUrl)}
         />
       </span>
