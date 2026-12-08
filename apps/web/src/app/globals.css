@@ -817,6 +817,12 @@ html.dark [data-theme-preview="light"] .erp-nav-active,
     transform: translateY(-0.5px);
   }
 
+  .erp-btn-primary:enabled:active,
+  a.erp-btn-primary:active {
+    box-shadow: var(--t1-btn-primary-shadow);
+    transform: translateY(0);
+  }
+
   .erp-btn-outline {
     background-color: var(--bg-input);
     background-image: var(--t1-btn-surface-bg);
@@ -830,6 +836,11 @@ html.dark [data-theme-preview="light"] .erp-nav-active,
     background-image: var(--t1-btn-surface-bg-hover);
     border-color: color-mix(in oklab, var(--border-default) 55%, var(--border-subtle));
     transform: translateY(-0.5px);
+  }
+
+  .erp-btn-outline:enabled:active,
+  a.erp-btn-outline:active {
+    transform: translateY(0);
   }
 
   .erp-btn-secondary {
@@ -851,6 +862,12 @@ html.dark [data-theme-preview="light"] .erp-nav-active,
     transform: translateY(-0.5px);
   }
 
+  .erp-btn-destructive:enabled:active,
+  a.erp-btn-destructive:active {
+    box-shadow: var(--t1-btn-danger-shadow);
+    transform: translateY(0);
+  }
+
   /* Apple Control Layer Floating Tactile Pills (White/Elevated, Smoked Glass, Vibrant Red) */
   .erp-btn-floating {
     background-color: var(--bg-surface-elevated);
@@ -864,6 +881,12 @@ html.dark [data-theme-preview="light"] .erp-nav-active,
     background-color: var(--bg-surface-elevated);
     box-shadow: var(--t1-pill-floating-shadow-hover);
     transform: translateY(-0.5px);
+  }
+
+  .erp-btn-floating:enabled:active,
+  a.erp-btn-floating:active {
+    box-shadow: var(--t1-pill-floating-shadow);
+    transform: translateY(0);
   }
 
   .erp-btn-floating-glass {
@@ -881,6 +904,11 @@ html.dark [data-theme-preview="light"] .erp-nav-active,
     transform: translateY(-0.5px);
   }
 
+  .erp-btn-floating-glass:enabled:active,
+  a.erp-btn-floating-glass:active {
+    transform: translateY(0);
+  }
+
   .erp-btn-floating-danger {
     background-color: var(--pill-danger-bg);
     border-color: rgb(255 255 255 / 0.24);
@@ -893,6 +921,12 @@ html.dark [data-theme-preview="light"] .erp-nav-active,
     background-color: var(--pill-danger-hover);
     box-shadow: var(--t1-pill-danger-shadow-hover);
     transform: translateY(-0.5px);
+  }
+
+  .erp-btn-floating-danger:enabled:active,
+  a.erp-btn-floating-danger:active {
+    box-shadow: var(--t1-pill-danger-shadow);
+    transform: translateY(0);
   }
 
   .erp-input-tactile {
@@ -1297,6 +1331,7 @@ html.dark [data-mist-fallback="high-contrast"],
   .erp-btn-floating-glass,
   .erp-btn-floating-danger,
   .erp-switch-checked,
+  .erp-segmented-thumb,
   .erp-segmented > [aria-pressed="true"],
   .erp-popover-seg-btn[aria-pressed="true"],
   .erp-tab[aria-selected="true"] {
@@ -2195,13 +2230,19 @@ dialog.nav-drawer-dialog::backdrop {
 
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-reduced-motion="true"]) [data-erp-popover][popover="auto"] {
+    transform-origin: top center;
     transition:
       opacity var(--motion-fast) var(--ease-exit),
       transform var(--motion-fast) var(--ease-exit),
       overlay var(--motion-fast) var(--ease-exit) allow-discrete,
       display var(--motion-fast) var(--ease-exit) allow-discrete;
     opacity: 0;
-    transform: translateY(calc(-1 * var(--motion-distance-sm)));
+    transform: translateY(calc(-1 * var(--motion-distance-sm))) scale(var(--motion-scale-enter));
+  }
+
+  :root:not([data-reduced-motion="true"])
+    [data-erp-popover][data-erp-popover-align="end"][popover="auto"] {
+    transform-origin: top right;
   }
 
   :root:not([data-reduced-motion="true"]) [data-erp-popover][popover="auto"]:popover-open {
@@ -2211,13 +2252,13 @@ dialog.nav-drawer-dialog::backdrop {
       overlay var(--motion-moderate) var(--ease-enter) allow-discrete,
       display var(--motion-moderate) var(--ease-enter) allow-discrete;
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 
   @starting-style {
     :root:not([data-reduced-motion="true"]) [data-erp-popover][popover="auto"]:popover-open {
       opacity: 0;
-      transform: translateY(calc(-1 * var(--motion-distance-sm)));
+      transform: translateY(calc(-1 * var(--motion-distance-sm))) scale(var(--motion-scale-enter));
     }
   }
 }
@@ -2330,11 +2371,21 @@ html.dark .erp-disc-porcelain,
     transition:
       opacity var(--motion-feedback) var(--ease-enter),
       transform var(--motion-feedback) var(--ease-enter);
+    opacity: 1;
+    transform: none;
+  }
+  :root:not([data-reduced-motion="true"]) .erp-toast-card[data-closing="true"] {
+    opacity: 0;
+    transform: translateY(var(--motion-distance-sm)) scale(var(--motion-scale-enter));
+    pointer-events: none;
+    transition:
+      opacity var(--motion-fast) var(--ease-exit),
+      transform var(--motion-fast) var(--ease-exit);
   }
   @starting-style {
     :root:not([data-reduced-motion="true"]) .erp-toast-card {
       opacity: 0;
-      transform: translateY(var(--motion-distance-md));
+      transform: translateY(var(--motion-distance-md)) scale(var(--motion-scale-enter));
     }
   }
 }
@@ -2441,6 +2492,7 @@ html.dark .erp-disc-porcelain,
 /* Segmented controls, filter chips & capsule tablists (Liquid Mist v3.3 @layer components so utilities win) */
 @layer components {
   .erp-segmented {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 0.125rem;
@@ -2457,17 +2509,44 @@ html.dark .erp-disc-porcelain,
     display: none;
   }
 
+  .erp-segmented-thumb {
+    position: absolute;
+    inset-block: 0.1875rem;
+    left: 0;
+    z-index: 0;
+    pointer-events: none;
+    border-radius: var(--radius-pill);
+    background-color: var(--bg-segment-selected);
+    background-image: var(--t1-seg-thumb-bg);
+    box-shadow: var(--t1-seg-thumb-shadow);
+    width: var(--seg-w, 0px);
+    transform: translate3d(var(--seg-x, 0px), 0, 0);
+  }
+
+  .erp-segmented[data-animate="true"] > .erp-segmented-thumb {
+    transition:
+      transform var(--motion-normal) var(--ease-standard),
+      width var(--motion-normal) var(--ease-standard);
+  }
+
   .erp-segmented > button {
+    position: relative;
+    z-index: 1;
     flex-shrink: 0;
     white-space: nowrap;
   }
 
-  .erp-segmented > [aria-pressed="true"] {
+  .erp-segmented:not([data-gliding="true"]) > [aria-pressed="true"] {
     background-color: var(--bg-segment-selected);
     background-image: var(--t1-seg-thumb-bg);
     color: var(--text-primary);
     font-weight: 600;
     box-shadow: var(--t1-seg-thumb-shadow);
+  }
+
+  .erp-segmented[data-gliding="true"] > [aria-pressed="true"] {
+    color: var(--text-primary);
+    font-weight: 600;
   }
 
   .erp-segmented > [aria-pressed="false"] {
@@ -2498,7 +2577,14 @@ html.dark .erp-disc-porcelain,
     transition:
       color var(--motion-fast) var(--ease-standard),
       background-color var(--motion-fast) var(--ease-standard),
-      border-color var(--motion-fast) var(--ease-standard);
+      border-color var(--motion-fast) var(--ease-standard),
+      box-shadow var(--motion-fast) var(--ease-standard),
+      transform var(--motion-micro) var(--ease-standard),
+      scale var(--motion-micro) var(--ease-standard);
+  }
+
+  .erp-chip:enabled:active {
+    transform: scale(var(--motion-scale-press));
   }
 
   :is([data-locale="MY"], [lang="my"]) .erp-chip,
@@ -2591,7 +2677,14 @@ html.dark .erp-disc-porcelain,
     transition:
       color var(--motion-fast) var(--ease-standard),
       background-color var(--motion-fast) var(--ease-standard),
-      border-color var(--motion-fast) var(--ease-standard);
+      border-color var(--motion-fast) var(--ease-standard),
+      box-shadow var(--motion-fast) var(--ease-standard),
+      transform var(--motion-micro) var(--ease-standard),
+      scale var(--motion-micro) var(--ease-standard);
+  }
+
+  .erp-tab:enabled:active {
+    transform: scale(var(--motion-scale-press));
   }
 
   @media (min-width: 640px) {
@@ -2643,11 +2736,21 @@ html.dark .erp-disc-porcelain,
   transition:
     background-color var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
-    box-shadow var(--motion-fast) var(--ease-standard);
+    box-shadow var(--motion-fast) var(--ease-standard),
+    background-size var(--motion-fast) var(--ease-standard),
+    transform var(--motion-micro) var(--ease-standard);
+}
+
+.erp-checkbox:enabled:active,
+.erp-radio:enabled:active {
+  transform: scale(0.92);
 }
 
 .erp-checkbox {
   border-radius: var(--radius-checkbox);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 0rem 0rem;
 }
 
 .erp-checkbox:checked {
@@ -2664,10 +2767,6 @@ html.dark .erp-disc-porcelain,
 
 .erp-radio {
   border-radius: var(--radius-circle);
-  transition:
-    background-color var(--motion-fast) var(--ease-standard),
-    border-color var(--motion-fast) var(--ease-standard),
-    box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .erp-radio:checked {
@@ -2834,6 +2933,14 @@ html.dark .erp-radio:checked,
   border-end-start-radius: 0;
   border-end-end-radius: 0;
   color: var(--text-primary);
+}
+
+.erp-disclosure > summary svg:last-child {
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.erp-disclosure[open] > summary svg:last-child {
+  transform: rotate(180deg);
 }
 
 /* Signature Liquid Mist Alert: Sculpted Opaque Chamber + Uniform Perimeter Hairline + Corner Aura + Crisp White Floating Disc */
@@ -3044,6 +3151,40 @@ html.dark [data-theme-preview="light"] .erp-alert-icon-well,
   }
 }
 
+@keyframes erp-badge-pop {
+  0% {
+    transform: scale(0.84);
+  }
+  55% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes erp-step-forward {
+  from {
+    opacity: 0.55;
+    transform: translateX(var(--motion-distance-sm));
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes erp-step-back {
+  from {
+    opacity: 0.55;
+    transform: translateX(calc(-1 * var(--motion-distance-sm)));
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 @keyframes erp-skeleton-pulse {
   0%,
   100% {
@@ -3061,6 +3202,58 @@ html.dark [data-theme-preview="light"] .erp-alert-icon-well,
 
   :root:not([data-reduced-motion="true"]) .erp-skeleton-pulse {
     animation: erp-skeleton-pulse 1.6s var(--ease-linear) infinite;
+  }
+
+  :root:not([data-reduced-motion="true"]) .erp-badge-pop {
+    animation: erp-badge-pop var(--motion-feedback) var(--ease-standard);
+  }
+
+  :root:not([data-reduced-motion="true"]) .erp-step-forward {
+    animation: erp-step-forward var(--motion-fast) var(--ease-enter);
+  }
+
+  :root:not([data-reduced-motion="true"]) .erp-step-back {
+    animation: erp-step-back var(--motion-fast) var(--ease-enter);
+  }
+
+  :root:not([data-reduced-motion="true"]) .erp-alert,
+  :root:not([data-reduced-motion="true"]) .erp-enter-subtle,
+  :root:not([data-reduced-motion="true"]) .erp-disclosure[open] > :not(summary) {
+    transition:
+      opacity var(--motion-feedback) var(--ease-enter),
+      transform var(--motion-feedback) var(--ease-enter);
+  }
+
+  :root:not([data-reduced-motion="true"]) .erp-cart-line-enter {
+    transition:
+      background-color var(--motion-fast) var(--ease-standard),
+      opacity var(--motion-fast) var(--ease-enter),
+      transform var(--motion-fast) var(--ease-enter);
+  }
+
+  :root:not([data-reduced-motion="true"]) .erp-pin-dot {
+    transition:
+      opacity var(--motion-micro) var(--ease-standard),
+      transform var(--motion-micro) var(--ease-standard);
+  }
+
+  @starting-style {
+    :root:not([data-reduced-motion="true"]) .erp-alert,
+    :root:not([data-reduced-motion="true"]) .erp-enter-subtle,
+    :root:not([data-reduced-motion="true"]) .erp-disclosure[open] > :not(summary) {
+      opacity: 0;
+      transform: translateY(calc(-1 * var(--motion-distance-sm)));
+    }
+
+    :root:not([data-reduced-motion="true"]) .erp-cart-line-enter {
+      opacity: 0;
+      transform: translateY(calc(-1 * var(--motion-distance-sm)));
+    }
+
+    :root:not([data-reduced-motion="true"]) .erp-pin-dot {
+      opacity: 0;
+      transform: scale(0.45);
+    }
   }
 }
 
@@ -3088,10 +3281,16 @@ html.dark [data-theme-preview="light"] .erp-alert-icon-well,
   .erp-tab,
   .erp-chip,
   .erp-checkbox,
-  .erp-radio {
+  .erp-radio,
+  .erp-segmented-thumb,
+  .erp-disclosure > summary svg:last-child {
     transition: none;
   }
 
+  .erp-chip:enabled:active,
+  .erp-tab:enabled:active,
+  .erp-checkbox:enabled:active,
+  .erp-radio:enabled:active,
   .responsive-table tbody tr.erp-row-clickable:hover .erp-row-chevron,
   .responsive-table tbody tr.erp-row-clickable[data-selected="true"] .erp-row-chevron,
   .erp-btn-primary:enabled:hover,
@@ -3128,6 +3327,9 @@ html.dark [data-theme-preview="light"] .erp-alert-icon-well,
 
 [data-reduced-motion="true"] .erp-route-enter,
 [data-reduced-motion="true"] .erp-skeleton-pulse,
+[data-reduced-motion="true"] .erp-badge-pop,
+[data-reduced-motion="true"] .erp-step-forward,
+[data-reduced-motion="true"] .erp-step-back,
 [data-reduced-motion="true"] .animate-pulse,
 [data-reduced-motion="true"] .animate-spin {
   animation: none !important;
@@ -3139,6 +3341,10 @@ html.dark [data-theme-preview="light"] .erp-alert-icon-well,
   transition-duration: 0ms !important;
 }
 
+[data-reduced-motion="true"] .erp-chip:enabled:active,
+[data-reduced-motion="true"] .erp-tab:enabled:active,
+[data-reduced-motion="true"] .erp-checkbox:enabled:active,
+[data-reduced-motion="true"] .erp-radio:enabled:active,
 [data-reduced-motion="true"] .responsive-table tbody tr.erp-row-clickable:hover .erp-row-chevron,
 [data-reduced-motion="true"]
   .responsive-table

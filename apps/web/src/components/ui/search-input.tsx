@@ -27,9 +27,9 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
     const hasValue = typeof value === "string" ? value.length > 0 : Boolean(value);
 
     return (
-      <div className={cn("relative flex items-center", containerClassName)}>
+      <div className={cn("group relative flex items-center", containerClassName)}>
         <Search
-          className="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
+          className="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-[var(--text-muted)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] group-focus-within:text-[var(--accent-interactive)] motion-reduce:transition-none"
           aria-hidden="true"
         />
         <input
@@ -48,7 +48,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
             type="button"
             onClick={onClear}
             aria-label={clearLabel}
-            className="absolute top-1/2 right-1.5 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-colors duration-[var(--motion-micro)] ease-[var(--ease-standard)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] motion-reduce:transition-none"
+            className="erp-pin-dot absolute top-1/2 right-1.5 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-[background-color,color,transform,scale,opacity] duration-[var(--motion-micro)] ease-[var(--ease-standard)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] motion-reduce:transition-none motion-reduce:active:scale-100"
           >
             <X className="size-3.5" aria-hidden="true" />
           </button>

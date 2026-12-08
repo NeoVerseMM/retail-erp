@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Settings } from "lucide-react";
+import { ChevronRight, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -149,14 +149,17 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
     : t("profile.staffRoleLabel");
 
   const prefErrorAlert = errorMessage ? (
-    <Alert variant="destructive" className="mb-2.5 flex items-center justify-between gap-3">
-      <div>
-        <AlertTitle>{t("common.preferencesSyncError")}</AlertTitle>
-        <AlertDescription>{errorMessage}</AlertDescription>
-      </div>
-      <Button type="button" variant="outline" size="sm" onClick={clearError}>
-        {t("common.dismiss")}
-      </Button>
+    <Alert
+      variant="destructive"
+      className="mb-2.5"
+      action={
+        <Button type="button" variant="floating" size="xs" onClick={clearError}>
+          {t("common.dismiss")}
+        </Button>
+      }
+    >
+      <AlertTitle>{t("common.preferencesSyncError")}</AlertTitle>
+      <AlertDescription>{errorMessage}</AlertDescription>
     </Alert>
   ) : null;
 
@@ -219,7 +222,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
             <aside
               data-testid="erp-drawer-sidebar"
               data-collapsed={isCollapsed ? "true" : "false"}
-              className={`erp-surface-sidebar hidden shrink-0 flex-col border-r print-hidden lg:sticky lg:top-0 lg:flex lg:h-dvh ${
+              className={`erp-surface-sidebar hidden shrink-0 flex-col overflow-x-hidden border-r transition-[width] duration-[var(--motion-normal)] ease-[var(--ease-standard)] motion-reduce:transition-none print-hidden lg:sticky lg:top-0 lg:flex lg:h-dvh ${
                 isCollapsed ? "w-13" : "w-48 xl:w-52"
               }`}
             >
@@ -374,21 +377,16 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                             <Settings className="size-3.5 shrink-0" aria-hidden="true" />
                             <span className="truncate">{t("shell.settingsAndStaff")}</span>
                           </span>
-                          {adminMenuOpen ? (
-                            <ChevronDown
-                              className="size-3.5 shrink-0 opacity-75"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <ChevronRight
-                              className="size-3.5 shrink-0 opacity-75"
-                              aria-hidden="true"
-                            />
-                          )}
+                          <ChevronRight
+                            className={`size-3.5 shrink-0 opacity-75 transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                              adminMenuOpen ? "rotate-90" : ""
+                            }`}
+                            aria-hidden="true"
+                          />
                         </button>
 
                         {adminMenuOpen ? (
-                          <ul className="space-y-0.5 pt-0.5 pl-1">
+                          <ul className="erp-enter-subtle space-y-0.5 pt-0.5 pl-1">
                             {sidebarNav.adminModules.map((mod) => {
                               const Icon = mod.icon;
                               const active = mod.key === currentModule.key;

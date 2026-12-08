@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 export interface SegmentedOption<T extends string> {
@@ -25,15 +26,62 @@ export function SegmentedControl<T extends string>({
   size = "md",
   className,
 }: SegmentedControlProps<T>) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const hasMeasuredRef = useRef(false);
+  const [gliding, setGliding] = useState(false);
+  const [animateThumb, setAnimateThumb] = useState(false);
+
+  const syncThumb = useCallback((shouldAnimate: boolean) => {
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+    const activeButton = container.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+    if (!activeButton || activeButton.offsetWidth <= 0) {
+      setGliding(false);
+      return;
+    }
+    container.style.setProperty("--seg-x", `${activeButton.offsetLeft}px`);
+    container.style.setProperty("--seg-w", `${activeButton.offsetWidth}px`);
+    setGliding(true);
+    if (shouldAnimate) {
+      setAnimateThumb(true);
+    }
+    hasMeasuredRef.current = true;
+  }, []);
+
+  useLayoutEffect(() => {
+    syncThumb(hasMeasuredRef.current);
+  }, [options, size, syncThumb, value]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      syncThumb(false);
+    });
+    observer.observe(container);
+    for (const child of Array.from(container.querySelectorAll("button"))) {
+      observer.observe(child);
+    }
+    return () => observer.disconnect();
+  }, [options, syncThumb]);
+
   const sizeClass =
     size === "sm" ? "erp-type-caption px-2.5 py-0.5" : "erp-type-navigation-label px-3 py-1";
 
   return (
     <div
+      ref={containerRef}
       role="group"
       aria-label={ariaLabel}
+      data-gliding={gliding ? "true" : undefined}
+      data-animate={animateThumb ? "true" : undefined}
       className={cn("erp-segmented max-w-full shrink-0", className)}
     >
+      {gliding ? <span aria-hidden="true" className="erp-segmented-thumb" /> : null}
       {options.map((option) => {
         const active = value === option.value;
         return (
@@ -44,7 +92,7 @@ export function SegmentedControl<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "rounded-[var(--radius-pill)] transition-[background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
+              "rounded-[var(--radius-pill)] transition-[background-color,color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
               sizeClass,
             )}
           >

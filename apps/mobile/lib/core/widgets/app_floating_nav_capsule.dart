@@ -162,10 +162,21 @@ class _FloatingNavItem extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Icon(
-                    isSelected ? destination.selectedIcon : destination.icon,
-                    size: 21,
-                    color: foreground,
+                  AnimatedSwitcher(
+                    duration: AppMotion.duration(context, AppMotion.fast),
+                    switchInCurve: AppMotion.curve(context, AppMotion.curveStandard),
+                    switchOutCurve: AppMotion.curve(context, AppMotion.curveExit),
+                    transitionBuilder: (Widget child, Animation<double> animation) =>
+                        ScaleTransition(
+                          scale: Tween<double>(begin: 0.9, end: 1.0).animate(animation),
+                          child: FadeTransition(opacity: animation, child: child),
+                        ),
+                    child: Icon(
+                      isSelected ? destination.selectedIcon : destination.icon,
+                      key: ValueKey<bool>(isSelected),
+                      size: 21,
+                      color: foreground,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(

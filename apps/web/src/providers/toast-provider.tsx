@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "@retail-erp/design-tokens";
 import {
   createContext,
   useCallback,
@@ -31,6 +32,7 @@ interface ToastItem extends Required<Pick<ToastInput, "title" | "variant">> {
   readonly id: string;
   readonly description?: string;
   readonly durationMs: number;
+  readonly closing?: boolean;
 }
 
 interface ToastContextValue {
@@ -54,12 +56,46 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
   const [paused, setPaused] = useState(false);
   const regionRef = useRef<HTMLDivElement>(null);
   const seqRef = useRef(0);
+  const exitTimersRef = useRef<Map<string, number>>(new Map());
+
+  useEffect(() => {
+    const timers = exitTimersRef.current;
+    return () => {
+      for (const timerId of timers.values()) {
+        window.clearTimeout(timerId);
+      }
+      timers.clear();
+    };
+  }, []);
 
   const dismissToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((item) => item.id !== id));
+    const reducedMotion =
+      typeof document !== "undefined" &&
+      (document.documentElement.dataset.reducedMotion === "true" ||
+        Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches));
+    if (reducedMotion) {
+      setToasts((prev) => prev.filter((item) => item.id !== id));
+      return;
+    }
+
+    setToasts((prev) =>
+      prev.map((item) => (item.id === id && !item.closing ? { ...item, closing: true } : item)),
+    );
+
+    if (!exitTimersRef.current.has(id)) {
+      const timerId = window.setTimeout(() => {
+        exitTimersRef.current.delete(id);
+        setToasts((prev) => prev.filter((item) => item.id !== id));
+      }, motion.fastMs);
+      exitTimersRef.current.set(id, timerId);
+    }
   }, []);
 
   const clearToasts = useCallback(() => {
+    for (const timerId of exitTimersRef.current.values()) {
+      window.clearTimeout(timerId);
+    }
+    exitTimersRef.current.clear();
     setToasts([]);
   }, []);
 
@@ -125,7 +161,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
     }
     const timers: number[] = [];
     for (const item of toasts) {
-      if (item.durationMs > 0) {
+      if (item.durationMs > 0 && !item.closing) {
         const timerId = window.setTimeout(() => {
           dismissToast(item.id);
         }, item.durationMs);
@@ -172,8 +208,11 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
           <div
             key={item.id}
             data-toast-variant={item.variant}
+            data-closing={item.closing ? "true" : undefined}
             className="erp-toast-card erp-mist-overlay rounded-[var(--radius-card)] border p-3 text-[var(--text-primary)]"
-            data-testid={`erp-toast-${item.variant}`}
+            data-testid={
+              item.closing ? `erp-toast-${item.variant}-closing` : `erp-toast-${item.variant}`
+            }
           >
             <span aria-hidden="true" className="erp-toast-glow" />
             <div className="relative flex items-start justify-between gap-2.5">
@@ -195,9 +234,10 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
               </div>
               <button
                 type="button"
+                disabled={item.closing}
                 onClick={() => dismissToast(item.id)}
                 aria-label={t("settings.toastDismissNotification", { title: item.title })}
-                className="inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                className="inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-[background-color,color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-90 motion-reduce:transition-none motion-reduce:active:scale-100 hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
               >
                 <X className="size-4" aria-hidden="true" />
               </button>

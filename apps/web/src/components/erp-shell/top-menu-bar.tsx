@@ -183,7 +183,7 @@ export function TopMenuBar({
           return (
             <div
               key={group.domain}
-              className="relative"
+              className="group/topmenu relative"
               onMouseEnter={() => handleMouseEnterGroup(group.domain)}
               onMouseLeave={() => scheduleClosePreview(group.domain)}
               onBlur={(event) => {
@@ -213,14 +213,17 @@ export function TopMenuBar({
                   }
                   pinnedRef.current = pinnedRef.current === group.domain ? null : group.domain;
                 }}
-                className={`erp-type-navigation-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
+                className={`erp-type-navigation-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] motion-reduce:transition-none motion-reduce:active:scale-100 ${
                   containsActive
                     ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)] ring-1 ring-inset ring-[var(--accent-soft-border)] [box-shadow:var(--t1-chip-active-shadow)]"
                     : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 <span>{t(`domains.${group.domain}`)}</span>
-                <ChevronDown className="size-3.5 opacity-75" aria-hidden="true" />
+                <ChevronDown
+                  className="size-3.5 opacity-75 transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)] group-has-[:popover-open]/topmenu:rotate-180 motion-reduce:transition-none"
+                  aria-hidden="true"
+                />
               </button>
 
               <ul

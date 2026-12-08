@@ -180,7 +180,7 @@ export function DashboardTopProductsChart({
                     <div className="h-1.5 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]">
                       <div
                         style={{ width: `${widthPct}%` }}
-                        className={`h-full rounded-[var(--radius-pill)] ${
+                        className={`h-full rounded-[var(--radius-pill)] transition-[width,background-color] duration-[var(--motion-moderate)] ease-[var(--ease-standard)] motion-reduce:transition-none ${
                           metric === "revenue"
                             ? "bg-[var(--accent-interactive)]"
                             : "bg-[var(--accent-teal)]"

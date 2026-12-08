@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
@@ -72,8 +73,11 @@ class AppCard extends StatelessWidget {
     );
 
     if (onTap != null) {
-      content = MergeSemantics(
-        child: Semantics(button: true, enabled: true, label: semanticLabel, child: content),
+      content = AppPressScale(
+        enabled: true,
+        child: MergeSemantics(
+          child: Semantics(button: true, enabled: true, label: semanticLabel, child: content),
+        ),
       );
     } else if (semanticLabel != null) {
       content = Semantics(label: semanticLabel, child: content);

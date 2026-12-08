@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_l10n.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
@@ -106,7 +107,7 @@ class AppButton extends StatelessWidget {
         ? const EdgeInsets.symmetric(horizontal: 14, vertical: 6)
         : const EdgeInsets.symmetric(horizontal: 18, vertical: 10);
 
-    return switch (variant) {
+    final Widget button = switch (variant) {
       AppButtonVariant.primary => FilledButton(
         onPressed: effectivePressed,
         style: FilledButton.styleFrom(
@@ -189,6 +190,8 @@ class AppButton extends StatelessWidget {
         child: buttonChild,
       ),
     };
+
+    return AppPressScale(enabled: effectivePressed != null, child: button);
   }
 
   Color _foregroundFor(AppSemanticColors colors) => switch (variant) {

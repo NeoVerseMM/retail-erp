@@ -405,7 +405,7 @@ export function DashboardTrendChart({
           {showExpenses && expensesCoords[resolvedIndex] ? (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-circle)] border-2 border-[var(--text-muted)] bg-[var(--bg-surface)]"
+              className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-circle)] border-2 border-[var(--text-muted)] bg-[var(--bg-surface)] transition-[left,top,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] motion-reduce:transition-none"
               style={{
                 left: `${(expensesCoords[resolvedIndex]!.x / CHART_WIDTH) * 100}%`,
                 top: `${(expensesCoords[resolvedIndex]!.y / CHART_HEIGHT) * 100}%`,
@@ -416,7 +416,7 @@ export function DashboardTrendChart({
           {showCollections && collectionsLabel && collectionsCoords[resolvedIndex] ? (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-circle)] border-2 border-[var(--accent-teal)] bg-[var(--bg-surface)]"
+              className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-circle)] border-2 border-[var(--accent-teal)] bg-[var(--bg-surface)] transition-[left,top,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] motion-reduce:transition-none"
               style={{
                 left: `${(collectionsCoords[resolvedIndex]!.x / CHART_WIDTH) * 100}%`,
                 top: `${(collectionsCoords[resolvedIndex]!.y / CHART_HEIGHT) * 100}%`,
@@ -427,7 +427,7 @@ export function DashboardTrendChart({
           {showSales && salesCoords[resolvedIndex] ? (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-circle)] border-2 border-[var(--bg-surface)] bg-[var(--accent-interactive)]"
+              className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-circle)] border-2 border-[var(--bg-surface)] bg-[var(--accent-interactive)] transition-[left,top,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] motion-reduce:transition-none"
               style={{
                 left: `${(salesCoords[resolvedIndex]!.x / CHART_WIDTH) * 100}%`,
                 top: `${(salesCoords[resolvedIndex]!.y / CHART_HEIGHT) * 100}%`,

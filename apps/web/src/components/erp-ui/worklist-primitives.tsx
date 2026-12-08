@@ -1,6 +1,15 @@
 "use client";
 
-import type { KeyboardEvent, ReactNode, Ref } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { cn } from "@/lib/utils";
 
 /* ============================================================================
@@ -35,6 +44,55 @@ export function WorklistTabs<T extends string = string>({
   trailing,
   className,
 }: WorklistTabsProps<T>) {
+  const tablistRef = useRef<HTMLDivElement>(null);
+  const hasMeasuredRef = useRef(false);
+  const [indicator, setIndicator] = useState<{
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly animate: boolean;
+  } | null>(null);
+
+  const syncIndicator = useCallback((shouldAnimate: boolean) => {
+    const tablist = tablistRef.current;
+    if (!tablist) {
+      return;
+    }
+    const activeTab = tablist.querySelector<HTMLButtonElement>(
+      'button[role="tab"][aria-selected="true"]',
+    );
+    if (!activeTab || activeTab.offsetWidth <= 0) {
+      setIndicator(null);
+      return;
+    }
+    setIndicator({
+      x: activeTab.offsetLeft,
+      y: activeTab.offsetTop + activeTab.offsetHeight - 2,
+      w: activeTab.offsetWidth,
+      animate: shouldAnimate,
+    });
+    hasMeasuredRef.current = true;
+  }, []);
+
+  useLayoutEffect(() => {
+    syncIndicator(hasMeasuredRef.current);
+  }, [activeId, syncIndicator, tabs]);
+
+  useEffect(() => {
+    const tablist = tablistRef.current;
+    if (!tablist || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      syncIndicator(false);
+    });
+    observer.observe(tablist);
+    for (const btn of Array.from(tablist.querySelectorAll('button[role="tab"]'))) {
+      observer.observe(btn);
+    }
+    return () => observer.disconnect();
+  }, [syncIndicator, tabs]);
+
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number): void {
     if (tabs.length === 0) {
       return;
@@ -66,10 +124,25 @@ export function WorklistTabs<T extends string = string>({
       )}
     >
       <div
+        ref={tablistRef}
         role="tablist"
         aria-label={ariaLabel}
-        className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-0.5"
+        className="relative flex min-w-0 flex-wrap items-center gap-x-4 gap-y-0.5"
       >
+        {indicator ? (
+          <span
+            aria-hidden="true"
+            style={{
+              width: `${indicator.w}px`,
+              transform: `translate3d(${indicator.x}px, ${indicator.y}px, 0)`,
+            }}
+            className={cn(
+              "pointer-events-none absolute top-0 left-0 h-[2px] rounded-[var(--radius-pill)] bg-[var(--accent-interactive)]",
+              indicator.animate &&
+                "transition-[transform,width] duration-[var(--motion-normal)] ease-[var(--ease-standard)] motion-reduce:transition-none",
+            )}
+          />
+        ) : null}
         {tabs.map((tab, index) => {
           const isActive = tab.id === activeId;
           return (
@@ -86,9 +159,13 @@ export function WorklistTabs<T extends string = string>({
               onClick={() => onChange(tab.id)}
               onKeyDown={(event) => handleKeyDown(event, index)}
               className={cn(
-                "erp-type-navigation-label relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 py-2.5 whitespace-nowrap transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)] motion-reduce:transition-none",
+                "erp-type-navigation-label relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 py-2.5 whitespace-nowrap transition-[color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)] motion-reduce:transition-none motion-reduce:active:scale-100",
                 isActive
-                  ? "font-semibold text-[var(--text-primary)] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:rounded-[var(--radius-pill)] after:bg-[var(--accent-interactive)]"
+                  ? cn(
+                      "font-semibold text-[var(--text-primary)]",
+                      !indicator &&
+                        "after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:rounded-[var(--radius-pill)] after:bg-[var(--accent-interactive)]",
+                    )
                   : "font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
               )}
             >
@@ -206,7 +283,7 @@ export function ContextRail({ items, trailing, ariaLabel, testId, className }: C
                   aria-pressed={item.active}
                   data-testid={item.testId}
                   className={cn(
-                    "cursor-pointer rounded-[var(--radius-control-web)] px-1.5 py-0.5 text-left transition-colors duration-[var(--motion-fast)] hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] motion-reduce:transition-none",
+                    "cursor-pointer rounded-[var(--radius-control-web)] px-1.5 py-0.5 text-left transition-[background-color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-[var(--bg-surface-muted)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] motion-reduce:transition-none motion-reduce:active:scale-100",
                     item.active ? "bg-[var(--bg-surface-muted)]" : "",
                   )}
                 >
@@ -323,7 +400,7 @@ export function ExceptionBanner({
       role="status"
       data-testid={testId}
       className={cn(
-        "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[var(--radius-card)] border px-3.5 py-2",
+        "erp-enter-subtle flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[var(--radius-card)] border px-3.5 py-2",
         BANNER_SURFACE_CLASSES[tone],
         className,
       )}

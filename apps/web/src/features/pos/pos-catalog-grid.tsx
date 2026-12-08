@@ -74,7 +74,7 @@ export const PosProductTile = memo(function PosProductTile({
           : `${product.sku} — ${label.combined}`
       }
       onClick={() => onPick(product)}
-      className={`erp-pos-tile @container/tile group flex min-h-[78px] max-w-full min-w-0 flex-col justify-between rounded-[var(--radius-md)] border px-2.5 py-2 text-start transition-[border-color,background-color,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] motion-reduce:transition-none @[185px]/tile:min-h-[84px] @[185px]/tile:px-3 @[185px]/tile:py-2.5 ${
+      className={`erp-pos-tile @container/tile group flex min-h-[78px] max-w-full min-w-0 flex-col justify-between rounded-[var(--radius-md)] border px-2.5 py-2 text-start transition-[border-color,background-color,transform,scale] duration-[var(--motion-micro)] ease-[var(--ease-standard)] motion-reduce:transition-none @[185px]/tile:min-h-[84px] @[185px]/tile:px-3 @[185px]/tile:py-2.5 ${
         isOutOfStock
           ? "cursor-not-allowed border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/60"
           : isInCart
@@ -92,9 +92,10 @@ export const PosProductTile = memo(function PosProductTile({
         </p>
         {isInCart ? (
           <span
+            key={inCartQtyDisplay}
             data-testid={`pos-incart-pill-${product.id}`}
             title={`${inCartBadgeLabel} (${inCartQtyDisplay})`}
-            className="erp-type-label inline-flex h-[18px] min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] px-1.5 leading-none text-[var(--accent-primary-ink)] tabular-nums"
+            className="erp-badge-pop erp-type-label inline-flex h-[18px] min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] px-1.5 leading-none text-[var(--accent-primary-ink)] tabular-nums"
           >
             ×{inCartQtyDisplay}
           </span>

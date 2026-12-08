@@ -143,21 +143,24 @@ test.describe("Liquid Mist v3.3 — Neutral-First, Indigo-Led Color Usage Optimi
       expect(inventoryCheck.lowBadgeTextColor).toBe("rgb(250, 250, 250)");
     }
 
-    // Invoices: invoice number renders as Periwinkle interactive link in True Dark, and selected filter chip is dark-indigo
+    // Invoices: invoice number renders as Periwinkle interactive link in True Dark, and active FilterDropdown uses dark-indigo soft surface
     await navigateAdminRoute(page, "/admin/invoices");
     await expect(page.locator("td[data-stack-primary] a").first()).toBeVisible();
     const darkLinkColor = await page.evaluate(() => {
       const invLink = document.querySelector<HTMLAnchorElement>("td[data-stack-primary] a");
       return invLink ? getComputedStyle(invLink).color : null;
     });
-    const darkUnpaidChip = page.locator("button.erp-chip").first();
-    await darkUnpaidChip.click();
-    await expect(darkUnpaidChip).toHaveAttribute("aria-pressed", "true");
+    const darkBalanceFilter = page.getByTestId("invoices-balance-filter");
+    await darkBalanceFilter.selectOption("UNPAID");
+    await expect(darkBalanceFilter).toHaveAttribute("data-active", "true");
     await expect
-      .poll(() => darkUnpaidChip.evaluate((el) => getComputedStyle(el).backgroundColor))
+      .poll(() => darkBalanceFilter.evaluate((el) => getComputedStyle(el).backgroundColor))
       .toBe("rgb(22, 29, 49)");
+    await expect
+      .poll(() => darkBalanceFilter.evaluate((el) => getComputedStyle(el).color))
+      .toBe("rgb(138, 180, 255)");
     expect(darkLinkColor).toBe("rgb(138, 180, 255)");
-    await darkUnpaidChip.click();
+    await darkBalanceFilter.selectOption("");
   });
 
   test("preserves Light Mode selected chip styling & invoice link contrast across EN and MY", async () => {
@@ -170,18 +173,28 @@ test.describe("Liquid Mist v3.3 — Neutral-First, Indigo-Led Color Usage Optimi
       const invLink = document.querySelector<HTMLAnchorElement>("td[data-stack-primary] a");
       return invLink ? getComputedStyle(invLink).color : null;
     });
-    const lightUnpaidChip = page.locator("button.erp-chip").first();
-    await lightUnpaidChip.click();
-    await expect(lightUnpaidChip).toHaveAttribute("aria-pressed", "true");
-
+    const lightBalanceFilter = page.getByTestId("invoices-balance-filter");
+    await lightBalanceFilter.selectOption("UNPAID");
+    await expect(lightBalanceFilter).toHaveAttribute("data-active", "true");
     await expect
-      .poll(() => lightUnpaidChip.evaluate((el) => getComputedStyle(el).backgroundColor))
+      .poll(() => lightBalanceFilter.evaluate((el) => getComputedStyle(el).backgroundColor))
+      .toBe("rgb(238, 241, 255)");
+    await expect
+      .poll(() => lightBalanceFilter.evaluate((el) => getComputedStyle(el).color))
+      .toBe("rgb(45, 67, 214)");
+    expect(lightLinkColor).toBe("rgb(45, 67, 214)");
+    await lightBalanceFilter.selectOption("");
+
+    // POS category chips preserve crisp dark-slate selected pill styling in Light Mode
+    await navigateAdminRoute(page, "/admin/pos");
+    const lightActivePosChip = page.locator('.erp-chip[aria-pressed="true"]').first();
+    await expect(lightActivePosChip).toBeVisible();
+    await expect
+      .poll(() => lightActivePosChip.evaluate((el) => getComputedStyle(el).backgroundColor))
       .toBe("rgb(13, 27, 49)");
     await expect
-      .poll(() => lightUnpaidChip.evaluate((el) => getComputedStyle(el).color))
+      .poll(() => lightActivePosChip.evaluate((el) => getComputedStyle(el).color))
       .toBe("rgb(255, 255, 255)");
-    expect(lightLinkColor).toBe("rgb(45, 67, 214)");
-    await lightUnpaidChip.click();
 
     // Light + MY & Dark + MY zero horizontal overflow check
     await switchAdminPreferencesUi(page, { themeMode: "LIGHT", locale: "MY" });

@@ -67,6 +67,56 @@ Widget buildLiquidMistRouteTransition({
   );
 }
 
+/// Passive tactile press-scale wrapper (`AppMotion.scalePress` over `AppMotion.micro`)
+/// that observes raw pointer events via [Listener] without competing in the gesture arena.
+/// Collapses to a zero-overhead pass-through when disabled or under platform Reduce Motion.
+class AppPressScale extends StatefulWidget {
+  const AppPressScale({super.key, required this.enabled, required this.child});
+
+  final bool enabled;
+  final Widget child;
+
+  @override
+  State<AppPressScale> createState() => _AppPressScaleState();
+}
+
+class _AppPressScaleState extends State<AppPressScale> {
+  bool _pressed = false;
+
+  void _setPressed(bool next) {
+    if (_pressed != next && mounted) {
+      setState(() => _pressed = next);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant AppPressScale oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.enabled && _pressed) {
+      _pressed = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled || AppMotion.shouldReduceMotion(context)) {
+      return widget.child;
+    }
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => _setPressed(true),
+      onPointerUp: (_) => _setPressed(false),
+      onPointerCancel: (_) => _setPressed(false),
+      child: AnimatedScale(
+        scale: _pressed ? AppMotion.scalePress : 1.0,
+        duration: AppMotion.micro,
+        curve: AppMotion.curveStandard,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
 /// Creates a `go_router` [CustomTransitionPage] aligned to Liquid Mist motion
 /// durations (`AppMotion.page` enter / `AppMotion.fast` exit) that collapses
 /// immediately to `Duration.zero` under platform Reduce Motion.

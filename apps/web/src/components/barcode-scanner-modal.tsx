@@ -556,7 +556,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
                 </span>
 
                 <div
-                  className={`relative my-auto h-24 w-4/5 max-w-xs rounded-[var(--radius-sm)] border-2 shadow-[0_0_0_9999px_rgba(0,0,0,0.34)] transition-[border-color,background-color,transform] duration-[var(--motion-feedback)] ease-[var(--ease-standard)] motion-reduce:transition-none sm:h-28 ${guideBorderClass}`}
+                  className={`relative my-auto h-24 w-4/5 max-w-xs rounded-[var(--radius-sm)] border-2 shadow-[0_0_0_9999px_rgba(0,0,0,0.34)] transition-[border-color,background-color,transform,scale] duration-[var(--motion-feedback)] ease-[var(--ease-standard)] motion-reduce:transition-none sm:h-28 ${guideBorderClass}`}
                 >
                   <div className="absolute inset-x-2 top-1/2 h-0.5 -translate-y-1/2 bg-[var(--icon-signal-success)] opacity-90 shadow-[0_0_10px_var(--icon-signal-success)]" />
                 </div>
