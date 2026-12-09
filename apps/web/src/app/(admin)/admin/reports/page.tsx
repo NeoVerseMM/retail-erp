@@ -15,6 +15,7 @@ import {
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
+import { GlassDatePicker, GlassDateRangePicker } from "@/components/liquid-glass";
 import {
   PermissionDeniedAlert,
   ResponsiveTableWrapper,
@@ -24,7 +25,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchInput } from "@/components/ui/search-input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -1115,45 +1115,31 @@ export default function AdminReportsPage() {
           ) : null}
 
           {showDateRange ? (
-            <>
-              <div className="flex min-w-0 flex-col gap-1">
-                <Label htmlFor="rep-shared-from">{t("filters.fromDate")}</Label>
-                <Input
-                  id="rep-shared-from"
-                  type="date"
-                  className="w-36"
-                  value={fromDate}
-                  onChange={(e) => {
-                    setRangePreset("CUSTOM");
-                    setFromDate(e.target.value);
-                  }}
-                />
-              </div>
-              <div className="flex min-w-0 flex-col gap-1">
-                <Label htmlFor="rep-shared-to">{t("filters.toDate")}</Label>
-                <Input
-                  id="rep-shared-to"
-                  type="date"
-                  className="w-36"
-                  value={toDate}
-                  onChange={(e) => {
-                    setRangePreset("CUSTOM");
-                    setToDate(e.target.value);
-                  }}
-                />
-              </div>
-            </>
+            <div className="flex min-w-0 flex-col gap-1">
+              <Label htmlFor="rep-shared-range">{t("dashboard.dateRangeAriaLabel")}</Label>
+              <GlassDateRangePicker
+                id="rep-shared-range"
+                ariaLabel={t("dashboard.dateRangeAriaLabel")}
+                fromDate={fromDate}
+                toDate={toDate}
+                onChange={({ fromDate: nextFrom, toDate: nextTo }) => {
+                  setRangePreset("CUSTOM");
+                  setFromDate(nextFrom);
+                  setToDate(nextTo);
+                }}
+              />
+            </div>
           ) : null}
 
           {showAsOfDate ? (
             <div className="flex min-w-0 flex-col gap-1">
               <Label htmlFor="rep-shared-asof">{t("reports.asOfDateLabel")}</Label>
-              <Input
+              <GlassDatePicker
                 id="rep-shared-asof"
-                type="date"
-                className="w-36"
+                variant="pill"
+                ariaLabel={t("reports.asOfDateLabel")}
                 value={asOfDate}
-                onChange={(e) => setAsOfDate(e.target.value)}
+                onChange={setAsOfDate}
               />
             </div>
           ) : null}

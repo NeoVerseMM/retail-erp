@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { X } from "lucide-react";
+import { GlassSurface } from "@/components/liquid-glass";
 import {
   AppleSemanticFillGlyph,
   type AppleSemanticFillKind,
@@ -200,11 +201,12 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
             key={item.id}
             data-toast-variant={item.variant}
             data-closing={item.closing ? "true" : undefined}
-            className="erp-toast-card erp-mist-overlay rounded-[var(--radius-card)] border p-3 text-[var(--text-primary)]"
+            className="erp-toast-card erp-mist-overlay erp-lg-host rounded-[var(--radius-card)] border p-3 text-[var(--text-primary)]"
             data-testid={
               item.closing ? `erp-toast-${item.variant}-closing` : `erp-toast-${item.variant}`
             }
           >
+            <GlassSurface kind="frosted" radius={18} />
             <span aria-hidden="true" className="erp-toast-glow" />
             <div className="relative flex items-center justify-between gap-2.5">
               <div className="flex min-w-0 items-center gap-3">

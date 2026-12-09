@@ -65,7 +65,7 @@ describe("design system explorer helpers", () => {
 
   it("verifies complete component governance specs, 4px grid, and Myanmar typography floor", () => {
     const integrity = evaluateDesignSystemIntegrity();
-    expect(DESIGN_SYSTEM_VERSION).toBe("3.3.0");
+    expect(DESIGN_SYSTEM_VERSION).toBe("3.4.0");
     expect(integrity.allSpecsComplete).toBe(true);
     expect(integrity.incompleteIds).toEqual([]);
     expect(integrity.componentCount).toBeGreaterThanOrEqual(10);

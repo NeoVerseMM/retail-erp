@@ -27,12 +27,12 @@ import {
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
+import { GlassDatePicker } from "@/components/liquid-glass";
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { PayloadIdempotencyTracker } from "@/lib/idempotency";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -313,12 +313,13 @@ export function DailyClosingTab({ branches }: DailyClosingTabProps) {
 
               <div className="space-y-1">
                 <Label htmlFor="dc-business-date">{t("table.businessDate")}</Label>
-                <Input
+                <GlassDatePicker
                   id="dc-business-date"
-                  type="date"
+                  variant="pill"
+                  ariaLabel={t("table.businessDate")}
+                  clearable={false}
                   value={businessDate}
-                  onChange={(event) => setBusinessDate(event.target.value)}
-                  className="min-h-9 h-9 w-40 tabular-nums"
+                  onChange={setBusinessDate}
                 />
               </div>
 

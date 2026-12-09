@@ -1,7 +1,8 @@
 import * as React from "react";
+import { GlassSurface } from "@/components/liquid-glass";
 import { cn } from "@/lib/utils";
 
-type CardVariant = "surface" | "metric" | "worklist" | "form" | "inspector" | "warning";
+type CardVariant = "surface" | "metric" | "worklist" | "form" | "inspector" | "warning" | "glass";
 
 interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly variant?: CardVariant;
@@ -18,23 +19,35 @@ const cardVariantClasses: Record<CardVariant, string> = {
   inspector: "erp-surface-subtle rounded-[var(--radius-card)] text-[var(--text-primary)]",
   warning:
     "rounded-[var(--radius-card)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--text-primary)]",
+  glass:
+    "erp-lg-host erp-glass-card relative overflow-hidden rounded-[var(--radius-card-lg,1.5rem)] text-[var(--text-primary)]",
 };
 
-/** Semantic ERP surfaces distinguish worklists, KPI summaries, forms, and warnings cleanly. */
-export function Card({ className, variant = "surface", interactive = false, ...props }: CardProps) {
+/** Semantic ERP surfaces distinguish worklists, KPI summaries, forms, warnings, and optical glass spotlights cleanly. */
+export function Card({
+  className,
+  variant = "surface",
+  interactive = false,
+  children,
+  ...props
+}: CardProps) {
   return (
     <div
       className={cn(
-        "min-w-0",
+        "max-w-full min-w-0",
         cardVariantClasses[variant],
         interactive &&
-          "erp-card-interactive hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-elevated)]",
+          variant !== "glass" &&
+          "erp-card-interactive hover:border-[var(--border-default)]/80 hover:bg-[var(--bg-surface-elevated)]",
         className,
       )}
       data-variant={variant}
-      data-interactive={interactive ? "true" : undefined}
+      data-interactive={interactive && variant !== "glass" ? "true" : undefined}
       {...props}
-    />
+    >
+      {variant === "glass" ? <GlassSurface kind="card" radius={24} /> : null}
+      {children}
+    </div>
   );
 }
 

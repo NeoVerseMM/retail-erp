@@ -35,13 +35,13 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: /admin/design-system Explorer v3
     await apiRequest?.dispose();
   });
 
-  test("Tier 1: Explorer declares v3.3.0 and showcases all 15 distinct semantic typography roles + live EN/MY comparison", async () => {
+  test("Tier 1: Explorer declares v3.4.0 and showcases all 15 distinct semantic typography roles + live EN/MY comparison", async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await navigateAdminRoute(page, "/admin/design-system");
     await expect(page.getByTestId("design-system-page")).toBeVisible();
     await page.getByTestId("ds-tab-foundations").click();
 
-    await expect(page.getByText("v3.3.0 · WCAG AA")).toBeVisible();
+    await expect(page.getByText("v3.4.0 · WCAG AA")).toBeVisible();
 
     // Verify EN + MY + mixed-script typography documentation with exact word-boundary Inter
     const mainText = await page.locator("main").innerText();

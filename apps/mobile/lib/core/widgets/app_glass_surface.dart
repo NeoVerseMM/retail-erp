@@ -113,21 +113,21 @@ class AppGlassSurface extends StatelessWidget {
             : (isDark
                   ? const <BoxShadow>[
                       BoxShadow(
-                        color: Color(0x99000000),
-                        blurRadius: 28,
-                        spreadRadius: -8,
-                        offset: Offset(0, 12),
+                        color: Color(0x33000000),
+                        blurRadius: 12,
+                        spreadRadius: -4,
+                        offset: Offset(0, 4),
                       ),
-                      BoxShadow(color: Color(0x59000000), blurRadius: 8, offset: Offset(0, 2)),
+                      BoxShadow(color: Color(0x24000000), blurRadius: 3, offset: Offset(0, 1)),
                     ]
                   : const <BoxShadow>[
                       BoxShadow(
-                        color: Color(0x240D1B31),
-                        blurRadius: 26,
-                        spreadRadius: -8,
-                        offset: Offset(0, 10),
+                        color: Color(0x120D1B31),
+                        blurRadius: 10,
+                        spreadRadius: -3,
+                        offset: Offset(0, 3),
                       ),
-                      BoxShadow(color: Color(0x100D1B31), blurRadius: 6, offset: Offset(0, 2)),
+                      BoxShadow(color: Color(0x0A0D1B31), blurRadius: 3, offset: Offset(0, 1)),
                     ]));
 
     final Widget blurredBox = BackdropFilter(

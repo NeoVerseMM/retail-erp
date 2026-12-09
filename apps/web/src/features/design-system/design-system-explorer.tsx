@@ -17,11 +17,30 @@ import {
   typography,
   type TypographyRoleKey,
 } from "@retail-erp/design-tokens";
-import { CheckCircle2, Compass, Layers, Palette, ShieldCheck, Smartphone, X } from "lucide-react";
+import {
+  Building2,
+  CheckCircle2,
+  ChevronDown,
+  Compass,
+  Copy,
+  Download,
+  Ellipsis,
+  Layers,
+  Palette,
+  Pencil,
+  Printer,
+  Share2,
+  ShieldCheck,
+  SlidersHorizontal,
+  Smartphone,
+  Trash2,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, type CSSProperties } from "react";
 import {
   EmptyState,
+  FilterDropdown,
   FilterToolbar,
   MetricStrip,
   PageHeader,
@@ -29,6 +48,34 @@ import {
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
+import {
+  GlassActionButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+  GlassCard,
+  GlassDatePicker,
+  GlassDateRangePicker,
+  GlassDropdownMenu,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuSeparator,
+  GlassDropdownMenuTrigger,
+  GlassMenu,
+  GlassMenuCheckboxItem,
+  GlassMenuContent,
+  GlassMenuGroup,
+  GlassMenuItem,
+  GlassMenuLabel,
+  GlassMenuRadioGroup,
+  GlassMenuRadioItem,
+  GlassMenuSeparator,
+  GlassMenuSub,
+  GlassMenuSubContent,
+  GlassMenuSubTrigger,
+  GlassMenuTrigger,
+  GlassSurface,
+} from "@/components/liquid-glass";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -243,6 +290,14 @@ export function DesignSystemExplorer() {
   const [modalOpen, setModalOpen] = useState(false);
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
   const [previewNavMode, setPreviewNavMode] = useState<"detail" | "edit">("detail");
+  const [previewStatusFilter, setPreviewStatusFilter] = useState<
+    "ALL" | "PAID" | "UNPAID" | "OVERDUE"
+  >("ALL");
+  const [previewMenuSort, setPreviewMenuSort] = useState<"newest" | "amount">("newest");
+  const [previewShowMyanmarSub, setPreviewShowMyanmarSub] = useState(true);
+  const [previewDateFrom, setPreviewDateFrom] = useState("2026-12-01");
+  const [previewDateTo, setPreviewDateTo] = useState("2026-12-10");
+  const [previewPaymentDate, setPreviewPaymentDate] = useState("2026-12-10");
   const mistPopoverTriggerRef = useRef<HTMLButtonElement>(null);
   const mistPopoverRef = useRef<HTMLDivElement>(null);
   const mistPopoverAnchorName = "--ds-preview-mist-trigger";
@@ -1168,6 +1223,9 @@ export function DesignSystemExplorer() {
               <CardContent className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="button">Primary</Button>
+                  <Button type="button" variant="glass" data-testid="ds-preview-glass-btn">
+                    Clear Glass
+                  </Button>
                   <Button type="button" variant="outline">
                     Secondary
                   </Button>
@@ -1183,6 +1241,16 @@ export function DesignSystemExplorer() {
                   <Button type="button" variant="destructive">
                     Destructive
                   </Button>
+                  <GlassActionButton
+                    label="Post Invoice"
+                    pendingLabel="Posting..."
+                    doneLabel="Posted"
+                    resetAfter={2600}
+                    testId="ds-preview-glass-action-btn"
+                    onAction={async () => {
+                      await new Promise((resolve) => window.setTimeout(resolve, 650));
+                    }}
+                  />
                   <Button
                     type="button"
                     variant="outline"
@@ -1321,8 +1389,9 @@ export function DesignSystemExplorer() {
                   data-erp-popover="true"
                   style={mistPopoverStyle}
                   data-testid="ds-mist-popover"
-                  className="erp-mist-overlay w-64 max-w-[calc(100vw-2rem)] space-y-1.5 p-3"
+                  className="erp-mist-overlay erp-lg-host w-64 max-w-[calc(100vw-2rem)] space-y-1.5 overflow-hidden p-3"
                 >
+                  <GlassSurface kind="frosted" radius={18} />
                   <p className="erp-type-body-strong text-[var(--text-primary)]">
                     Native HTML Mist Popover
                   </p>
@@ -2038,6 +2107,17 @@ export function DesignSystemExplorer() {
                   </div>
                 </div>
                 <div className="space-y-1.5">
+                  <Label htmlFor="ds-preview-payment-date">Payment Date (GlassDatePicker)</Label>
+                  <GlassDatePicker
+                    id="ds-preview-payment-date"
+                    testId="ds-preview-payment-date"
+                    ariaLabel="Payment Date"
+                    value={previewPaymentDate}
+                    onChange={setPreviewPaymentDate}
+                    helperText="Quick-tempo frosted calendar popover submitting strict ISO YYYY-MM-DD."
+                  />
+                </div>
+                <div className="space-y-1.5">
                   <Label htmlFor="ds-preview-textarea">Textarea Notes (14px)</Label>
                   <Textarea
                     id="ds-preview-textarea"
@@ -2119,8 +2199,9 @@ export function DesignSystemExplorer() {
             <CardHeader>
               <CardTitle>FilterToolbar Primitive</CardTitle>
               <CardDescription>
-                Shared search, branch scope, and tabular count bar used across POS, Stock, Invoices,
-                and Payments worklists.
+                Shared search, Liquid Glass FilterDropdown pills, structured View GlassMenu, and
+                overflow actions with uniform row height and Quick tempo across POS, Stock,
+                Invoices, and Payments worklists.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -2132,29 +2213,327 @@ export function DesignSystemExplorer() {
                 searchLabel="Filter preview records"
                 summaryText={`${previewLowStockOnly ? "14 low-stock" : "128 total"} · ${previewBranch}`}
                 filters={
-                  <Select
-                    aria-label="Toolbar status filter"
-                    value={previewBranch}
-                    onChange={(event) =>
-                      setPreviewBranch(event.target.value as "YGN-MAIN" | "MDY-01" | "NPT-02")
-                    }
-                  >
-                    <option value="YGN-MAIN">Yangon Main</option>
-                    <option value="MDY-01">Mandalay</option>
-                    <option value="NPT-02">Naypyidaw</option>
-                  </Select>
+                  <>
+                    <FilterDropdown<"YGN-MAIN" | "MDY-01" | "NPT-02">
+                      ariaLabel="Toolbar branch filter"
+                      value={previewBranch}
+                      defaultValue="YGN-MAIN"
+                      icon={<Building2 />}
+                      onChange={setPreviewBranch}
+                      options={[
+                        { value: "YGN-MAIN", label: "Yangon Main" },
+                        { value: "MDY-01", label: "Mandalay" },
+                        { value: "NPT-02", label: "Naypyidaw" },
+                      ]}
+                    />
+                    <FilterDropdown<"ALL" | "PAID" | "UNPAID" | "OVERDUE">
+                      ariaLabel="Toolbar payment status filter"
+                      value={previewStatusFilter}
+                      defaultValue="ALL"
+                      onChange={setPreviewStatusFilter}
+                      options={[
+                        { value: "ALL", label: "All Statuses" },
+                        { value: "PAID", label: "Paid" },
+                        { value: "UNPAID", label: "Unpaid" },
+                        { value: "OVERDUE", label: "Overdue" },
+                      ]}
+                    />
+                    <GlassDateRangePicker
+                      ariaLabel="Toolbar date range filter"
+                      testId="ds-toolbar-date-range"
+                      fromDate={previewDateFrom}
+                      toDate={previewDateTo}
+                      onChange={({ fromDate: nextFrom, toDate: nextTo }) => {
+                        setPreviewDateFrom(nextFrom);
+                        setPreviewDateTo(nextTo);
+                      }}
+                    />
+                    <GlassMenu>
+                      <GlassMenuTrigger data-testid="ds-toolbar-view-menu-trigger">
+                        <SlidersHorizontal aria-hidden="true" />
+                        <span>View</span>
+                      </GlassMenuTrigger>
+                      <GlassMenuContent align="start">
+                        <GlassMenuGroup>
+                          <GlassMenuLabel>Display</GlassMenuLabel>
+                          <GlassMenuCheckboxItem
+                            checked={previewLowStockOnly}
+                            onCheckedChange={setPreviewLowStockOnly}
+                            index={0}
+                          >
+                            Low-stock only
+                          </GlassMenuCheckboxItem>
+                          <GlassMenuCheckboxItem
+                            checked={previewShowMyanmarSub}
+                            onCheckedChange={setPreviewShowMyanmarSub}
+                            index={1}
+                          >
+                            Myanmar subtitles
+                          </GlassMenuCheckboxItem>
+                        </GlassMenuGroup>
+                        <GlassMenuSeparator />
+                        <GlassMenuGroup>
+                          <GlassMenuLabel>Sort By</GlassMenuLabel>
+                          <GlassMenuRadioGroup
+                            value={previewMenuSort}
+                            onValueChange={(next) =>
+                              setPreviewMenuSort(next as "newest" | "amount")
+                            }
+                          >
+                            <GlassMenuRadioItem value="newest" index={2}>
+                              Newest invoice #
+                            </GlassMenuRadioItem>
+                            <GlassMenuRadioItem value="amount" index={3}>
+                              Grand total (High → Low)
+                            </GlassMenuRadioItem>
+                          </GlassMenuRadioGroup>
+                        </GlassMenuGroup>
+                        <GlassMenuSeparator />
+                        <GlassMenuSub>
+                          <GlassMenuSubTrigger index={4}>Export Format</GlassMenuSubTrigger>
+                          <GlassMenuSubContent>
+                            <GlassMenuItem
+                              index={0}
+                              onSelect={() =>
+                                pushToast({
+                                  variant: "info",
+                                  title: "CSV Export Ready",
+                                  description: `Queued filtered ${previewBranch} ledger export.`,
+                                })
+                              }
+                            >
+                              CSV Spreadsheet
+                            </GlassMenuItem>
+                            <GlassMenuItem
+                              index={1}
+                              onSelect={() =>
+                                pushToast({
+                                  variant: "info",
+                                  title: "PDF Preview Ready",
+                                  description: "Prepared A4 ledger print layout.",
+                                })
+                              }
+                            >
+                              A4 Ledger PDF
+                            </GlassMenuItem>
+                          </GlassMenuSubContent>
+                        </GlassMenuSub>
+                      </GlassMenuContent>
+                    </GlassMenu>
+                  </>
                 }
                 actions={
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPreviewToolbarQuery("")}
-                  >
-                    Clear All
-                  </Button>
+                  <GlassDropdownMenu>
+                    <GlassDropdownMenuTrigger
+                      aria-label="Toolbar overflow actions"
+                      className="w-8 px-0"
+                    >
+                      <Ellipsis className="size-4" aria-hidden="true" />
+                    </GlassDropdownMenuTrigger>
+                    <GlassDropdownMenuContent align="end">
+                      <GlassDropdownMenuItem
+                        icon={<Download />}
+                        shortcut="⌘E"
+                        index={0}
+                        onSelect={() =>
+                          pushToast({
+                            variant: "info",
+                            title: "Exported CSV",
+                            description: `Exported ${previewBranch} worklist.`,
+                          })
+                        }
+                      >
+                        Export CSV
+                      </GlassDropdownMenuItem>
+                      <GlassDropdownMenuItem
+                        icon={<Printer />}
+                        index={1}
+                        onSelect={() =>
+                          pushToast({
+                            variant: "info",
+                            title: "Batch Print Ready",
+                            description: "Sent summary to receipt preview.",
+                          })
+                        }
+                      >
+                        Print Summary
+                      </GlassDropdownMenuItem>
+                      <GlassDropdownMenuSeparator />
+                      <GlassDropdownMenuItem
+                        index={2}
+                        onSelect={() => {
+                          setPreviewToolbarQuery("");
+                          setPreviewBranch("YGN-MAIN");
+                          setPreviewStatusFilter("ALL");
+                        }}
+                      >
+                        Reset All Filters
+                      </GlassDropdownMenuItem>
+                    </GlassDropdownMenuContent>
+                  </GlassDropdownMenu>
                 }
               />
+            </CardContent>
+          </Card>
+
+          <Card variant="surface" data-testid="ds-glass-menus-and-card-preview">
+            <CardHeader>
+              <CardTitle>Liquid Glass Menus &amp; Optical GlassCard (Quick Tempo)</CardTitle>
+              <CardDescription>
+                Quick-tempo GlassDropdownMenu (unfold &amp; Button Group overflow), structured
+                GlassMenu, and radial rim-pull GlassCard reserved for KPI spotlights over
+                atmospheric backdrops (operational ledgers stay 100% opaque Layer A).
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <GlassDropdownMenu over="center">
+                  <GlassDropdownMenuTrigger data-testid="ds-glass-dropdown-trigger">
+                    <span>Actions</span>
+                    <ChevronDown className="size-3.5 opacity-75" aria-hidden="true" />
+                  </GlassDropdownMenuTrigger>
+                  <GlassDropdownMenuContent align="center">
+                    <GlassDropdownMenuItem
+                      icon={<Pencil />}
+                      index={0}
+                      onSelect={() =>
+                        pushToast({
+                          variant: "info",
+                          title: "Editing Draft",
+                          description: "Opened invoice draft.",
+                        })
+                      }
+                    >
+                      Edit Draft
+                    </GlassDropdownMenuItem>
+                    <GlassDropdownMenuItem
+                      icon={<Copy />}
+                      index={1}
+                      onSelect={() =>
+                        pushToast({
+                          variant: "info",
+                          title: "Duplicated",
+                          description: "Cloned line items.",
+                        })
+                      }
+                    >
+                      Duplicate
+                    </GlassDropdownMenuItem>
+                    <GlassDropdownMenuItem
+                      icon={<Share2 />}
+                      index={2}
+                      onSelect={() =>
+                        pushToast({
+                          variant: "success",
+                          title: "Link Copied",
+                          description: "Customer receipt link ready.",
+                        })
+                      }
+                    >
+                      Share Receipt
+                    </GlassDropdownMenuItem>
+                    <GlassDropdownMenuSeparator />
+                    <GlassDropdownMenuItem
+                      icon={<Trash2 />}
+                      destructive
+                      index={3}
+                      onSelect={() =>
+                        pushToast({
+                          variant: "warning",
+                          title: "Void Guard",
+                          description: "Manager reversal required.",
+                        })
+                      }
+                    >
+                      Void Invoice
+                    </GlassDropdownMenuItem>
+                  </GlassDropdownMenuContent>
+                </GlassDropdownMenu>
+
+                <GlassButtonGroup aria-label="Invoice batch actions">
+                  <GlassButtonGroupItem
+                    onClick={() =>
+                      pushToast({
+                        variant: "info",
+                        title: "Print Preview",
+                        description: "80mm thermal layout ready.",
+                      })
+                    }
+                  >
+                    <Printer aria-hidden="true" />
+                    <span>Print</span>
+                  </GlassButtonGroupItem>
+                  <GlassButtonGroupSeparator />
+                  <GlassDropdownMenu>
+                    <GlassDropdownMenuTrigger asChild>
+                      <GlassButtonGroupItem aria-label="More invoice actions" className="w-8 px-0">
+                        <Ellipsis aria-hidden="true" />
+                      </GlassButtonGroupItem>
+                    </GlassDropdownMenuTrigger>
+                    <GlassDropdownMenuContent align="end">
+                      <GlassDropdownMenuItem icon={<Download />} index={0}>
+                        Download A4 PDF
+                      </GlassDropdownMenuItem>
+                      <GlassDropdownMenuItem icon={<Copy />} index={1}>
+                        Copy Reference #
+                      </GlassDropdownMenuItem>
+                      <GlassDropdownMenuSeparator />
+                      <GlassDropdownMenuItem icon={<Trash2 />} destructive index={2}>
+                        Issue Credit Note
+                      </GlassDropdownMenuItem>
+                    </GlassDropdownMenuContent>
+                  </GlassDropdownMenu>
+                </GlassButtonGroup>
+              </div>
+
+              <div className="erp-mist-stage-backdrop relative overflow-hidden rounded-[22px] border border-[var(--border-subtle)] p-4 sm:p-5">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <GlassCard className="flex flex-col justify-between gap-3 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="erp-type-caption font-semibold text-[var(--text-secondary)]">
+                        Today Net Sales
+                      </span>
+                      <StatusBadge label="+18.4%" tone="success" />
+                    </div>
+                    <p className="erp-type-kpi-value tabular-nums text-[var(--text-primary)]">
+                      12,480,500
+                    </p>
+                    <p className="erp-type-caption text-[var(--text-secondary)]">
+                      MMK · {previewBranch} · 84 receipts
+                    </p>
+                  </GlassCard>
+
+                  <GlassCard className="flex flex-col justify-between gap-3 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="erp-type-caption font-semibold text-[var(--text-secondary)]">
+                        Low-Stock Alerts
+                      </span>
+                      <StatusBadge label="Attention" tone="warning" />
+                    </div>
+                    <p className="erp-type-kpi-value tabular-nums text-[var(--text-primary)]">
+                      14 SKUs
+                    </p>
+                    <p className="erp-type-caption text-[var(--text-secondary)]">
+                      Below branch reorder level
+                    </p>
+                  </GlassCard>
+
+                  <GlassCard className="flex flex-col justify-between gap-3 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="erp-type-caption font-semibold text-[var(--text-secondary)]">
+                        Open Receivables
+                      </span>
+                      <StatusBadge label="3 Overdue" tone="danger" />
+                    </div>
+                    <p className="erp-type-kpi-value tabular-nums text-[var(--text-primary)]">
+                      3,552,500
+                    </p>
+                    <p className="erp-type-caption text-[var(--text-secondary)]">
+                      MMK · 96.2% collected this week
+                    </p>
+                  </GlassCard>
+                </div>
+              </div>
             </CardContent>
           </Card>
 

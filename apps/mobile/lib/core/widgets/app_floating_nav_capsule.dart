@@ -146,8 +146,8 @@ class _FloatingNavItem extends StatelessWidget {
             customBorder: AppRadius.pillShape,
             onTap: onTap,
             child: AnimatedContainer(
-              duration: AppMotion.duration(context, AppMotion.fast),
-              curve: AppMotion.curve(context, AppMotion.curveStandard),
+              duration: AppMotion.duration(context, const Duration(milliseconds: 420)),
+              curve: AppMotion.curve(context, Curves.easeOutCubic),
               constraints: const BoxConstraints(
                 minWidth: AppTouchTarget.minSize,
                 minHeight: AppTouchTarget.minSize,

@@ -31,11 +31,11 @@ import {
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
+import { GlassDateRangePicker } from "@/components/liquid-glass";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { CashMovementDialog } from "@/features/cash/cash-movement-dialog";
 import { CashSessionCloseDialog } from "@/features/cash/cash-session-close-dialog";
@@ -743,23 +743,13 @@ function CashManagementPageContent() {
                   />
                 ) : null}
 
-                <Input
-                  type="date"
-                  aria-label={t("filters.fromDate")}
-                  className="min-h-[max(2rem,var(--target-size))] w-36"
-                  value={fromDate}
-                  onChange={(event) => {
-                    setFromDate(event.target.value);
-                    setPage(1);
-                  }}
-                />
-                <Input
-                  type="date"
-                  aria-label={t("filters.toDate")}
-                  className="min-h-[max(2rem,var(--target-size))] w-36"
-                  value={toDate}
-                  onChange={(event) => {
-                    setToDate(event.target.value);
+                <GlassDateRangePicker
+                  ariaLabel={t("dashboard.dateRangeAriaLabel")}
+                  fromDate={fromDate}
+                  toDate={toDate}
+                  onChange={({ fromDate: nextFrom, toDate: nextTo }) => {
+                    setFromDate(nextFrom);
+                    setToDate(nextTo);
                     setPage(1);
                   }}
                 />

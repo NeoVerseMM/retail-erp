@@ -3,6 +3,7 @@
 import { ArrowRight, Globe, LayoutGrid, Moon, Search, Sun } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { GlassSurface } from "@/components/liquid-glass";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
 import { useNativeModalDialog } from "@/components/ui/use-native-modal-dialog";
@@ -171,9 +172,10 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       data-testid="command-palette-dialog"
-      className="erp-modal erp-mist-overlay max-w-xl"
+      className="erp-modal erp-mist-overlay erp-lg-host max-w-xl overflow-hidden"
       {...closedByProps}
     >
+      <GlassSurface kind="frosted" radius={24} />
       <div className="space-y-2.5 p-3">
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-2.5">
           <div className="flex items-center gap-2">

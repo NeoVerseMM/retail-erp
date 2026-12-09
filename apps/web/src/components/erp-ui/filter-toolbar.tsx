@@ -33,14 +33,14 @@ export function FilterToolbar({
   return (
     <div
       className={cn(
-        "flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
+        "flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
         embedded
-          ? "border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5"
-          : "erp-surface-card rounded-[var(--radius-card)] px-2.5 py-1.5",
+          ? "border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2"
+          : "erp-surface-card rounded-[20px] px-3 py-2",
         className,
       )}
     >
-      <div className="flex min-w-[min(100%,16rem)] sm:basis-64 flex-1 flex-wrap items-center gap-1.5">
+      <div className="flex min-w-[min(100%,16rem)] flex-1 flex-wrap items-center gap-2 sm:basis-64">
         {onSearchChange !== undefined ? (
           <search
             aria-label={searchLabel}
@@ -61,9 +61,9 @@ export function FilterToolbar({
         {filters}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
         {summaryText ? (
-          <span className="erp-surface-subtle erp-type-caption rounded-[var(--radius-pill)] px-2 py-0.5 whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
+          <span className="erp-surface-subtle erp-type-caption inline-flex h-7 items-center rounded-[var(--radius-pill)] px-2.5 leading-none font-semibold whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
             {summaryText}
           </span>
         ) : null}

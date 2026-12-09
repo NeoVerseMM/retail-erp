@@ -43,6 +43,7 @@ import {
   type FormEvent,
 } from "react";
 import { EmptyState, PosCatalogSkeleton, QueryErrorState, StatusBadge } from "@/components/erp-ui";
+import { GlassSurface } from "@/components/liquid-glass";
 import type { BarcodeScanOutcome } from "@/components/barcode-scanner-modal";
 import { PermissionDeniedAlert } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -3577,8 +3578,9 @@ export default function PosPage() {
                 type="button"
                 data-testid="pos-mobile-checkout-pill"
                 onClick={() => setCartSheetOpen(true)}
-                className="erp-enter-subtle erp-mist-floating erp-type-table-cell pointer-events-auto flex min-h-[52px] w-full max-w-md items-center justify-between gap-2.5 rounded-[var(--radius-pill)] px-3.5 py-2 transition-[transform,scale,opacity] duration-[var(--motion-micro)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] sm:px-4"
+                className="erp-enter-subtle erp-mist-floating erp-lg-host erp-type-table-cell pointer-events-auto relative flex min-h-[52px] w-full max-w-md items-center justify-between gap-2.5 overflow-hidden rounded-[var(--radius-pill)] px-3.5 py-2 transition-[transform,scale,opacity] duration-[var(--motion-micro)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] sm:px-4"
               >
+                <GlassSurface kind="frosted" trackScroll />
                 <span className="flex min-w-0 flex-1 items-center gap-2.5 text-left tabular-nums">
                   <ShoppingCart
                     className="size-4.5 shrink-0 text-[var(--accent-interactive)]"

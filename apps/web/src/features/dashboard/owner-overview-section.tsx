@@ -6,11 +6,11 @@ import { useQuery } from "@tanstack/react-query";
 import { compareDecimal } from "@retail-erp/shared-utils";
 import { CheckCircle2, ChevronRight } from "lucide-react";
 import { EmptyState, StatusBadge, TableSkeleton } from "@/components/erp-ui";
+import { GlassDatePicker } from "@/components/liquid-glass";
 import { formatMoneyDisplay, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDate } from "@/lib/date-format";
@@ -428,16 +428,13 @@ export function TodaysOperationsCard({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
-            <label className="flex items-center">
-              <span className="sr-only">{t("dashboard.businessDateLabel")}</span>
-              <Input
-                type="date"
-                aria-label={t("dashboard.businessDateLabel")}
-                value={businessDate || data?.businessDate || ""}
-                onChange={(event) => onBusinessDateChange(event.target.value)}
-                className="w-36 tabular-nums"
-              />
-            </label>
+            <GlassDatePicker
+              variant="pill"
+              ariaLabel={t("dashboard.businessDateLabel")}
+              value={businessDate || data?.businessDate || ""}
+              onChange={onBusinessDateChange}
+              align="end"
+            />
             {businessDate ? (
               <Button
                 type="button"

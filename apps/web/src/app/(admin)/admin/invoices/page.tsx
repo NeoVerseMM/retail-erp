@@ -18,10 +18,10 @@ import {
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
+import { GlassDateRangePicker } from "@/components/liquid-glass";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { myanmarScriptClassName } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage, toApiClientError } from "@/lib/api";
@@ -449,24 +449,14 @@ function InvoicesPageContent() {
                 />
               ) : null}
 
-              <Input
-                type="date"
-                aria-label={t("filters.fromDate")}
-                title={t("filters.fromDate")}
-                data-testid="invoices-from-date"
-                value={fromDate}
-                onChange={(event) => syncUrl({ fromDate: event.target.value, page: 1 })}
-                className="h-8 min-h-[max(2rem,var(--target-size))] w-36 tabular-nums"
-              />
-
-              <Input
-                type="date"
-                aria-label={t("filters.toDate")}
-                title={t("filters.toDate")}
-                data-testid="invoices-to-date"
-                value={toDate}
-                onChange={(event) => syncUrl({ toDate: event.target.value, page: 1 })}
-                className="h-8 min-h-[max(2rem,var(--target-size))] w-36 tabular-nums"
+              <GlassDateRangePicker
+                ariaLabel={t("dashboard.dateRangeAriaLabel")}
+                testId="invoices-date-range"
+                fromDate={fromDate}
+                toDate={toDate}
+                onChange={({ fromDate: nextFrom, toDate: nextTo }) =>
+                  syncUrl({ fromDate: nextFrom, toDate: nextTo, page: 1 })
+                }
               />
 
               {statusFilter ||

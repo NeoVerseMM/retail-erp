@@ -27,7 +27,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
     const hasValue = typeof value === "string" ? value.length > 0 : Boolean(value);
 
     return (
-      <div className={cn("group relative flex items-center", containerClassName)}>
+      <div className={cn("group relative flex w-full min-w-0 items-center", containerClassName)}>
         <Search
           className="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-[var(--text-muted)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] group-focus-within:text-[var(--accent-interactive)]"
           aria-hidden="true"
@@ -38,7 +38,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
           value={value}
           disabled={disabled}
           className={cn(
-            "erp-search-input erp-search-tactile erp-type-body flex min-h-[max(2rem,var(--target-size))] w-full rounded-[var(--radius-search)] border border-transparent bg-[var(--bg-surface-muted)] py-1 pr-9 pl-9 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-[color-mix(in_oklab,var(--bg-surface-muted)_70%,var(--border-subtle))] focus-visible:bg-[var(--bg-input)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50",
+            "erp-search-input erp-search-tactile erp-type-body flex min-h-[max(2rem,var(--target-size))] w-full min-w-0 rounded-[var(--radius-search)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] py-1 pr-9 pl-9 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--border-default)]/55 hover:bg-[color-mix(in_oklab,var(--bg-surface-muted)_76%,var(--bg-surface))] focus-visible:border-[var(--focus-ring)] focus-visible:bg-[var(--bg-input)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50",
             className,
           )}
           {...props}

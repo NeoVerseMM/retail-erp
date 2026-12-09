@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { GlassSurface } from "@/components/liquid-glass";
 import { cn } from "@/lib/utils";
 
 export interface SegmentedOption<T extends string> {
@@ -81,7 +82,11 @@ export function SegmentedControl<T extends string>({
       data-animate={animateThumb ? "true" : undefined}
       className={cn("erp-segmented max-w-full shrink-0", className)}
     >
-      {gliding ? <span aria-hidden="true" className="erp-segmented-thumb" /> : null}
+      {gliding ? (
+        <span aria-hidden="true" className="erp-segmented-thumb erp-lg-host">
+          <GlassSurface kind="lens" />
+        </span>
+      ) : null}
       {options.map((option) => {
         const active = value === option.value;
         return (

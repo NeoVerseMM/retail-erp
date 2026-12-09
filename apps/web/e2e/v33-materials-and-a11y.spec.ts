@@ -61,15 +61,6 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Liquid Mist Materials, Fallbacks
       ).toBeLessThanOrEqual(16);
     }
 
-    // Verify /admin/pos at 390x844 (.erp-mist-bar::before + .erp-mist-floating = 2), plus open popover & PosCartSheet
-    await page.setViewportSize({ width: 390, height: 844 });
-    await navigateAdminRoute(page, "/admin/pos");
-    await expect(page.getByTestId("pos-mobile-checkout-pill")).toBeVisible();
-    const posMobileBlurAudit = await auditBackdropBlurs(page);
-    expect(posMobileBlurAudit.count).toBe(2);
-    expect(posMobileBlurAudit.maxBlurPx).toBeGreaterThan(0);
-    expect(posMobileBlurAudit.maxBlurPx).toBeLessThanOrEqual(16);
-
     const waitForSettledOverlay = async (locator: Locator) => {
       await expect(locator).toBeVisible();
       await page.waitForTimeout(320);
@@ -77,6 +68,15 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Liquid Mist Materials, Fallbacks
         .poll(async () => locator.evaluate((el) => Number.parseFloat(getComputedStyle(el).opacity)))
         .toBe(1);
     };
+
+    // Verify /admin/pos at 390x844 (.erp-mist-bar::before + .erp-mist-floating = 2), plus open popover & PosCartSheet
+    await page.setViewportSize({ width: 390, height: 844 });
+    await navigateAdminRoute(page, "/admin/pos");
+    await waitForSettledOverlay(page.getByTestId("pos-mobile-checkout-pill"));
+    const posMobileBlurAudit = await auditBackdropBlurs(page);
+    expect(posMobileBlurAudit.count).toBe(2);
+    expect(posMobileBlurAudit.maxBlurPx).toBeGreaterThan(0);
+    expect(posMobileBlurAudit.maxBlurPx).toBeLessThanOrEqual(16);
 
     await page.getByTestId("header-user-menu-trigger").click();
     try {

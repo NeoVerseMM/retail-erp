@@ -253,12 +253,12 @@ abstract final class GeneratedDesignTokens {
   static const Color hcDarkIconPurple = Color(0xFFFFB340);
   static const Color darkMistChromeBg = Color(0xE6141417);
   static const Color darkMistChromeBorder = Color(0xF22E2E34);
-  static const Color darkMistChromeSpecular = Color(0x14FAFAFA);
+  static const Color darkMistChromeSpecular = Color(0x1FFAFAFA);
   static const Color darkMistFloatingBg = Color(0xEB18181B);
   static const Color darkMistFloatingBorder = Color(0xEB36363D);
-  static const Color darkMistFloatingSpecular = Color(0x1AFAFAFA);
+  static const Color darkMistFloatingSpecular = Color(0x24FAFAFA);
   static const Color darkMistOverlayBg = Color(0xF01F1F24);
   static const Color darkMistOverlayBorder = Color(0xF23A3A42);
-  static const Color darkMistOverlaySpecular = Color(0x1AFAFAFA);
+  static const Color darkMistOverlaySpecular = Color(0x24FAFAFA);
   static const Color darkMistScrimBg = Color(0xAD09090B);
 }

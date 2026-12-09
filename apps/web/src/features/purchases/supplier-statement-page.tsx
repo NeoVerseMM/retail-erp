@@ -6,10 +6,10 @@ import { Printer } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { EmptyState, PageHeader, StatusBadge, TableSkeleton } from "@/components/erp-ui";
+import { GlassDateRangePicker } from "@/components/liquid-glass";
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
@@ -163,23 +163,19 @@ export function SupplierStatementPage({ supplierId }: SupplierStatementPageProps
       />
 
       {/* Date Range Filters */}
-      <div className="erp-surface-subtle grid gap-3 rounded-[var(--radius-md)] p-3 sm:grid-cols-3 print:hidden">
-        <div className="space-y-1">
-          <Label htmlFor="sup-stmt-from">{t("filters.fromDate")}</Label>
-          <Input
-            id="sup-stmt-from"
-            type="date"
-            value={fromDate}
-            onChange={(event) => setFromDate(event.target.value)}
-          />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="sup-stmt-to">{t("filters.toDate")}</Label>
-          <Input
-            id="sup-stmt-to"
-            type="date"
-            value={toDate}
-            onChange={(event) => setToDate(event.target.value)}
+      <div className="erp-surface-subtle flex flex-wrap items-end gap-3 rounded-[var(--radius-md)] p-3 print:hidden">
+        <div className="min-w-[16rem] space-y-1">
+          <Label htmlFor="sup-stmt-range">{t("dashboard.dateRangeAriaLabel")}</Label>
+          <GlassDateRangePicker
+            id="sup-stmt-range"
+            variant="pill"
+            ariaLabel={t("dashboard.dateRangeAriaLabel")}
+            fromDate={fromDate}
+            toDate={toDate}
+            onChange={({ fromDate: nextFrom, toDate: nextTo }) => {
+              setFromDate(nextFrom);
+              setToDate(nextTo);
+            }}
           />
         </div>
         <div className="flex items-end">

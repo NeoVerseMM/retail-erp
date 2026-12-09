@@ -2,31 +2,39 @@ import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { Loader2 } from "lucide-react";
 import { cva, type VariantProps } from "class-variance-authority";
+import { GlassSurface, type GlassMaterialKind } from "@/components/liquid-glass";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex max-w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-button)] [&>svg]:shrink-0 transition-[background-color,border-color,color,box-shadow,transform,scale] duration-[var(--motion-micro)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex max-w-full items-center justify-center whitespace-nowrap rounded-[var(--radius-button)] [&>svg]:block [&>svg]:shrink-0 transition-[background-color,border-color,color,box-shadow,transform,scale] duration-[var(--motion-micro)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
-        default: "erp-btn-primary border text-[var(--accent-primary-ink)]",
+        default:
+          "erp-lg-host erp-btn-primary relative overflow-hidden border text-[var(--accent-primary-ink)]",
+        glass:
+          "erp-lg-host erp-btn-glass relative overflow-hidden border text-[var(--text-primary)]",
         outline: "erp-btn-outline border text-[var(--text-primary)]",
         secondary:
           "erp-btn-secondary border border-transparent bg-[var(--bg-surface-muted)] text-[var(--text-primary)] enabled:hover:bg-[var(--bg-surface-elevated)]",
         tertiary: "text-[var(--accent-interactive)] enabled:hover:bg-[var(--accent-soft-bg)]",
         ghost:
           "text-[var(--text-secondary)] enabled:hover:bg-[var(--bg-surface-muted)] enabled:hover:text-[var(--text-primary)]",
-        destructive: "erp-btn-destructive border text-[var(--status-danger-on-solid)]",
-        floating: "erp-btn-floating border text-[var(--text-primary)]",
-        floatingGlass: "erp-btn-floating-glass border text-white",
-        floatingDanger: "erp-btn-floating-danger border text-white",
+        destructive:
+          "erp-lg-host erp-btn-destructive relative overflow-hidden border text-[var(--status-danger-on-solid)]",
+        floating:
+          "erp-lg-host erp-btn-floating relative overflow-hidden border text-[var(--text-primary)]",
+        floatingGlass:
+          "erp-lg-host erp-btn-floating-glass relative overflow-hidden border text-white",
+        floatingDanger:
+          "erp-lg-host erp-btn-floating-danger relative overflow-hidden border text-white",
       },
       size: {
-        xs: "erp-type-label min-h-[max(1.5rem,var(--target-size))] rounded-[var(--radius-button)] px-2 py-0.5",
-        sm: "erp-type-button-label min-h-[max(1.75rem,var(--target-size))] rounded-[var(--radius-button)] px-2.5 py-0.5",
+        xs: "erp-type-label min-h-[max(1.5rem,var(--target-size))] gap-1.5 rounded-[var(--radius-button)] px-2.5 py-0.5",
+        sm: "erp-type-button-label min-h-[max(1.75rem,var(--target-size))] gap-1.5 rounded-[var(--radius-button)] px-3 py-0.5",
         default:
-          "erp-type-button-label min-h-[max(2rem,var(--target-size))] rounded-[var(--radius-button)] px-3 py-1",
-        lg: "erp-type-button-label min-h-[max(2.25rem,var(--target-size))] rounded-[var(--radius-button)] px-4 py-1.5",
+          "erp-type-button-label min-h-[max(2rem,var(--target-size))] gap-2 rounded-[var(--radius-button)] px-3.5 py-1",
+        lg: "erp-type-button-label min-h-[max(2.25rem,var(--target-size))] gap-2 rounded-[var(--radius-button)] px-4.5 py-1.5",
         icon: "erp-type-button-label size-7 min-h-[max(1.75rem,var(--target-size))] min-w-[max(1.75rem,var(--target-size))] rounded-[var(--radius-circle)] p-0",
       },
     },
@@ -36,6 +44,17 @@ const buttonVariants = cva(
     },
   },
 );
+
+const BUTTON_GLASS_KIND: Partial<
+  Record<NonNullable<VariantProps<typeof buttonVariants>["variant"]>, GlassMaterialKind>
+> = {
+  default: "primary",
+  glass: "clear",
+  destructive: "destructive",
+  floating: "floating",
+  floatingGlass: "floatingGlass",
+  floatingDanger: "destructive",
+};
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
@@ -59,6 +78,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     }
 
     const isDisabled = Boolean(props.disabled || loading);
+    const resolvedVariant = variant ?? "default";
+    const glassKind = BUTTON_GLASS_KIND[resolvedVariant];
+
     return (
       <button
         className={cn(buttonVariants({ variant, size, className }))}
@@ -67,6 +89,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         {...props}
         disabled={isDisabled}
       >
+        {glassKind ? <GlassSurface kind={glassKind} disabled={isDisabled} /> : null}
         {loading ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : null}
         {children}
       </button>

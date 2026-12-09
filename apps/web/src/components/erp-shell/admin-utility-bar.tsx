@@ -21,6 +21,7 @@ import {
 import { getUserInitials } from "@/components/erp-shell/user-initials";
 import { usePageHeaderSlot } from "@/components/erp-shell/page-header-context";
 import { StatusBadge } from "@/components/erp-ui";
+import { GlassSurface } from "@/components/liquid-glass";
 import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -322,8 +323,9 @@ export function AdminUtilityBar({
                 data-erp-popover-align="end"
                 style={popoverStyle}
                 data-testid="header-user-menu-popover"
-                className="erp-mist-overlay max-h-[calc(100dvh-4.5rem)] w-[17.5rem] max-w-[calc(100vw-1rem)] space-y-1.5 overflow-y-auto rounded-[var(--radius-card)] p-2"
+                className="erp-mist-overlay erp-lg-host max-h-[calc(100dvh-4.5rem)] w-[17.5rem] max-w-[calc(100vw-1rem)] space-y-1.5 overflow-y-auto rounded-[var(--radius-card)] p-2"
               >
+                <GlassSurface kind="frosted" radius={18} />
                 {/* 1. Compact User Identity */}
                 <div className="flex items-center gap-2.5 px-2 py-1.5">
                   <span

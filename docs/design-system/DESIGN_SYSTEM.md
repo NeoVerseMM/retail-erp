@@ -1,4 +1,4 @@
-# Retail ERP SaaS — Unified Cross-Platform Design System (`v3.3.0` · Liquid Mist)
+# Retail ERP SaaS — Unified Cross-Platform Design System (`v3.4.0` · Liquid Glass)
 
 > **"Crisp Cool Mist operational ledgers paired with bounded Liquid Mist floating chrome across Royal Indigo, Periwinkle Sky, Ocean Teal, Cool Mist, and Deep Slate—uniting daylight-legible retail workflows across Staff Admin Web ERP and the Customer-Only Flutter App."**
 
@@ -23,9 +23,9 @@ To uphold `ADR-0001` (Flutter builds independently of `pnpm` / Turborepo) withou
 
 ```mermaid
 flowchart LR
-    Src["packages/design-tokens/src/tokens.ts\n(Canonical v3.3.0 Source)"] -->|"pnpm generate\n(--check in CI)"| Css["packages/design-tokens/generated/tokens.css\n(Imported by apps/web/src/app/globals.css)"]
+    Src["packages/design-tokens/src/tokens.ts\n(Canonical v3.4.0 Source)"] -->|"pnpm generate\n(--check in CI)"| Css["packages/design-tokens/generated/tokens.css\n(Imported by apps/web/src/app/globals.css)"]
     Src -->|"pnpm generate\n(--check in CI)"| Dart["apps/mobile/lib/core/theme/app_tokens.g.dart\n(Committed part of app_tokens.dart)"]
-    Src -->|"Runtime TS import"| Explorer["/admin/design-system\n(Living Web Explorer v3.3.0 + WCAG Audit)"]
+    Src -->|"Runtime TS import"| Explorer["/admin/design-system\n(Living Web Explorer v3.4.0 + WCAG Audit)"]
 ```
 
 - **Web (`apps/web`)**: `tokens.css` emits CSS custom properties for Light, Dark, and `light-dark()` System themes (`--bg-*`, `--text-*`, `--border-*`, `--accent-*`, `--accent-teal`, `--status-*`, `--mist-*`, `--elevation-*`, `--space-*`, `--radius-*`, `--motion-*`, `--font-*`, `--type-<role>-*`, `--bp-*`). `apps/web/src/app/layout.tsx` self-hosts `Inter` (`--font-inter`) and `Noto_Sans_Myanmar` (`--font-noto-sans-myanmar`) via `next/font/google`, and `apps/web/src/app/globals.css` chains `--font-sans-ui` and `--font-myanmar-ui`, defines `@theme { --breakpoint-wide: 90rem; }`, maps all 15 `.erp-type-*` classes inside `@layer components`, and separates opaque ledger primitives (`.erp-surface-*`) from bounded Liquid Mist chrome (`.erp-mist-bar`, `.erp-mist-overlay`, `.erp-mist-floating`, `.erp-mist-canvas`) with automatic opaque fallbacks and stacked-modal/popover/toast `<= 2` blur suppression.
@@ -92,7 +92,7 @@ Operational data surfaces (`Card`, `.responsive-table`, POS tiles/totals, inputs
 
 - **Spacing (4 px Grid)**: `xs = 4`, `sm = 8`, `md = 12`, `lg = 16`, `xl = 20`, `xxl = 24`, `xxxl = 32`.
 - **Global Rounded Geometry Radii**: Zero sharp square corners; canonical 8-step scale `xs = 6px` (`--radius-xs`), `sm = 10px` (`--radius-sm` / Web controls), `md = 14px` (`--radius-md` / textarea & mobile inputs), `lg = 18px` (`--radius-lg` / cards, tables, menus, toasts), `xl = 24px` (`--radius-xl` / dialogs & exposed drawer edge), `2xl = 28px` (`--radius-2xl` / bottom sheet top corners), `pill = 9999px`, `circle = 50%`. See [`TOKENS.md`](./TOKENS.md) and [`COMPONENTS.md`](./COMPONENTS.md).
-- **Calm Motion ([`MOTION.md`](./MOTION.md))**: 7 canonical duration tokens (`instant = 0ms`, `micro = 120ms`, `fast = 160ms`, `feedback = 180ms`, `normal = 200ms`, `moderate = 240ms`, `page = 260ms`; compatibility alias `slow = 240ms`), 4 consolidated non-redundant easing curves (`--ease-standard` `cubic-bezier(0.2, 0, 0, 1)`, `--ease-enter` `cubic-bezier(0, 0, 0.2, 1)`, `--ease-exit` `cubic-bezier(0.4, 0, 1, 1)`, `--ease-linear`), restrained distances (`2px` / `4px` / `8px`), and subtle tactile scales (`--motion-scale-press: 0.985`, `--motion-scale-enter: 0.98`) — compositor-only transitions with zero animated blur.
+- **Calm & Quick Motion ([`MOTION.md`](./MOTION.md))**: 7 canonical duration tokens (`instant = 0ms`, `micro = 120ms`, `fast = 160ms`, `feedback = 180ms`, `normal = 200ms`, `moderate = 240ms`, `page = 260ms`; compatibility alias `slow = 240ms`), 4 consolidated easing curves (`--ease-standard`, `--ease-enter`, `--ease-exit`, `--ease-linear`), plus Liquid Glass v3.4 interaction timings: **Quick** popup tempo (`--lg-popup-open: 230ms`, `--lg-popup-close: 185ms`) for `GlassSelect`, `GlassDropdownMenu`, and `GlassMenu`, silky `420ms` segmented lens glide (`--lg-seg-duration`), and snappy `120ms` switches & button presses — all collapsing to `0ms` under `prefers-reduced-motion: reduce` with zero animated blur.
 - **5-Tier Responsive Breakpoints (`breakpoints` / `breakpointTiers`)**:
   - **Phone (`xs`)**: `< 640px` (`0–639px`) — single-column forms, bottom sheets, stacked worklist cards.
   - **Large Phone (`sm`)**: `640–767px` (`breakpoints.sm = 640`) — 2-column compact cards, inline toolbar filters, landscape phone views.
@@ -168,7 +168,9 @@ Before merging any UI PR across Web or Mobile:
 
 ---
 
-## 7. Completed `v3.3.0` Migration & ADR Validity
+## 7. Completed `v3.4.0` Liquid Glass & `v3.3.0` Migration Summary
+
+- **Liquid Glass `v3.4.0` Optical Upgrade**: Introduces a zero-dependency shared single-context WebGL2 refractive lens engine (`apps/web/src/components/liquid-glass/`) across Layer B glass controls (`Button` `default`/`glass`/`destructive`/`floating*`, `GlassActionButton`, `SegmentedControl` silky `420ms` traveling lens, `ToastProvider`, `TopMenuBar` & `AdminUtilityBar` popovers, `CommandPalette`, and POS floating bottom checkout capsule), snappy `120ms` `Switch` transitions, pill-harmonized `FilterDropdown` & `SearchInput`, minimal contact shadows (`<= 12px`) with razor-thin `1.3px` diamond specular rims across Web & Flutter `AppGlassSurface` / `AppFloatingNavCapsule`, and automatic opaque fallbacks (`prefers-reduced-transparency`, `prefers-contrast: more`, `forced-colors`, print, and non-WebGL2)—while keeping all Layer A operational cards, ledgers, inputs, and receipts 100% solid opaque (`ADR-0011`).
 
 - **Web (`apps/web`)**: All 24 Web routes (Landing `/`, Auth `/login*`, Counter `/counter`, and 19 `/admin/*` workspaces), shared primitives (`ui/*`, `erp-ui/*`, `erp-shell/*`), `BarcodeScannerModal` (semantic status tokens + shared `<Checkbox />`), print dialogs, and `/admin/design-system` Explorer are migrated to `v3.3.0`. Legacy hardcoded Tailwind color leaks (`emerald-*`, `amber-*`), raw drawer `<table>` markup (`audit-logs`), `<1280px` hidden `PageHeader` badges, and arbitrary font sizes (`498 -> 0`) are resolved.
 - **Customer-Only Flutter App (`apps/mobile`)**: Per `ADR-0013` and `ADR-0021`, `apps/mobile` serves Customers exclusively (`SplashScreen`, `LoginScreen`, `PortalShellScreen`, `PortalOverviewScreen`, `PortalInvoicesScreen`/`Detail`, `PortalReceiptsScreen`/`Detail`, `PortalLoyaltyScreen`, `PreferencesSheet`, `DiagnosticsSheet`). All 9 screens/views + 2 sheets and all shared widgets use `Inter` + `NotoSansMyanmar`, the 15 `AppTypography` roles, `AppBreakpoints`, flat hairline `100% opaque` `AppCard` ledgers, and Wave 3B bounded Liquid Glass functional chrome (`AppGlassAppBar` + `AppFloatingNavCapsule`, `<= 2` active blur regions with stacked-modal suppression).

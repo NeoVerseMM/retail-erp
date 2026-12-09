@@ -114,7 +114,7 @@ test("Liquid Mist v3.3.0 Design System Explorer, Typography, Responsive Tiers, A
 
   await page.goto("/admin/design-system");
   await expect(page.getByTestId("design-system-page")).toBeVisible();
-  await expect(page.getByText("v3.3.0 · WCAG AA")).toBeVisible();
+  await expect(page.getByText("v3.4.0 · WCAG AA")).toBeVisible();
 
   await expect(page.locator('[data-testid^="foundation-swatch-"]')).toHaveCount(5);
 
@@ -439,7 +439,7 @@ test("Liquid Mist v3.3.0 Design System Explorer, Typography, Responsive Tiers, A
     { width: 390, height: 844 },
   ]) {
     await page.setViewportSize(vp);
-    await expect(page.getByText("v3.3.0 · WCAG AA")).toBeVisible();
+    await expect(page.getByText("v3.4.0 · WCAG AA")).toBeVisible();
 
     const tabOverflow = await page.getByTestId("design-system-tablist").evaluate((tablist) => {
       const tabs = Array.from(tablist.querySelectorAll<HTMLElement>('[role="tab"]'));

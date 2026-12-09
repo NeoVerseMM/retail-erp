@@ -1,7 +1,8 @@
 "use client";
 
 import { ChevronDown, ListFilter } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { GlassListboxPortal, type GlassSelectOption } from "@/components/liquid-glass";
 import { myanmarScriptClassName } from "@/i18n/helpers";
 import { cn } from "@/lib/utils";
 import {
@@ -49,10 +50,37 @@ export function FilterDropdown<T extends string = string>({
 }: FilterDropdownProps<T>) {
   const generatedId = useId();
   const selectId = id ?? generatedId;
+  const selectRef = useRef<HTMLSelectElement | null>(null);
+  const [open, setOpen] = useState(false);
+
   const active = isFilterDropdownActive(value, defaultValue);
   const selectedOption = options.find((opt) => opt.value === value);
   const myanmarClass = selectedOption ? myanmarScriptClassName(selectedOption.label) : undefined;
   const hasLeadingIcon = showIcon;
+
+  const glassOptions = useMemo<GlassSelectOption[]>(
+    () =>
+      options.map((opt) => ({
+        value: opt.value,
+        label: formatFilterDropdownOptionLabel(opt),
+        disabled: opt.disabled,
+      })),
+    [options],
+  );
+
+  const handleClose = useCallback((restoreFocus = false) => {
+    setOpen(false);
+    if (restoreFocus) {
+      selectRef.current?.focus();
+    }
+  }, []);
+
+  const handleGlassSelect = useCallback(
+    (nextValue: string) => {
+      onChange(nextValue as T);
+    },
+    [onChange],
+  );
 
   return (
     <div className={cn("inline-flex max-w-full min-w-0 items-center gap-1.5", className)}>
@@ -70,30 +98,51 @@ export function FilterDropdown<T extends string = string>({
           <span
             aria-hidden="true"
             className={cn(
-              "pointer-events-none z-10 col-start-1 row-start-1 flex items-center justify-self-start ps-2.5",
+              "pointer-events-none z-10 col-start-1 row-start-1 flex items-center justify-self-start ps-3",
               active ? "text-[var(--accent-interactive)]" : "text-[var(--text-muted)]",
               disabled && "opacity-50",
             )}
           >
-            {icon ?? <ListFilter className="size-3.5 shrink-0" />}
+            <span className="inline-flex size-3.5 shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-3.5">
+              {icon ?? <ListFilter />}
+            </span>
           </span>
         ) : null}
 
         <select
+          ref={selectRef}
           id={selectId}
           aria-label={ariaLabel}
           data-testid={testId}
           data-erp-control="true"
           data-active={active ? "true" : "false"}
+          data-open={open ? "true" : "false"}
           disabled={disabled}
           value={value}
           onChange={(event) => onChange(event.target.value as T)}
+          onMouseDown={(event) => {
+            if (!disabled && event.button === 0) {
+              event.preventDefault();
+              selectRef.current?.focus();
+              setOpen((prev) => !prev);
+            }
+          }}
+          onKeyDown={(event) => {
+            if (
+              !disabled &&
+              (event.key === " " || event.key === "Enter" || event.key === "ArrowDown")
+            ) {
+              event.preventDefault();
+              setOpen(true);
+            }
+          }}
           className={cn(
-            "erp-select erp-select-native erp-input-tactile erp-type-label col-start-1 row-start-1 h-8 min-h-[max(2rem,var(--target-size))] w-full max-w-full min-w-[8.25rem] cursor-pointer truncate rounded-[var(--radius-control-web)] border py-1 pe-7 transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50",
-            hasLeadingIcon ? "ps-7" : "ps-2.5",
+            "erp-select erp-select-native erp-input-tactile erp-type-label col-start-1 row-start-1 h-8 min-h-[max(2rem,var(--target-size))] w-full max-w-full min-w-[8.25rem] cursor-pointer truncate rounded-[var(--radius-pill)] border py-1 pe-7 transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-micro)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50",
+            hasLeadingIcon ? "ps-8" : "ps-3",
             active
-              ? "border-[var(--accent-interactive)]/50 bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
-              : "border-[var(--border-default)] bg-[var(--bg-input)] font-medium text-[var(--text-primary)] hover:border-[var(--text-muted)]",
+              ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
+              : "border-[var(--border-subtle)] bg-[var(--bg-input)] font-medium text-[var(--text-primary)] hover:border-[var(--border-default)]/70",
+            open && "border-[var(--accent-interactive)]",
             myanmarClass,
             selectClassName,
           )}
@@ -108,13 +157,30 @@ export function FilterDropdown<T extends string = string>({
         <span
           aria-hidden="true"
           className={cn(
-            "pointer-events-none z-10 col-start-1 row-start-1 flex items-center justify-self-end pe-2",
+            "pointer-events-none z-10 col-start-1 row-start-1 flex items-center justify-self-end pe-2.5",
             active ? "text-[var(--accent-interactive)]" : "text-[var(--text-secondary)]",
             disabled && "opacity-50",
           )}
         >
-          <ChevronDown className="size-3.5 shrink-0" />
+          <ChevronDown
+            className={cn(
+              "size-3.5 shrink-0 transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)]",
+              open && "rotate-180",
+            )}
+          />
         </span>
+
+        <GlassListboxPortal
+          open={open}
+          anchorRef={selectRef}
+          options={glassOptions}
+          selectedValue={value}
+          onSelect={handleGlassSelect}
+          onClose={handleClose}
+          align="start"
+          tempo="quick"
+          ariaLabel={ariaLabel}
+        />
       </span>
     </div>
   );

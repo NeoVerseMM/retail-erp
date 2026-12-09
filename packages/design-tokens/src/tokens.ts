@@ -1,5 +1,5 @@
-/** Semantic version of the Retail ERP unified design system contract. */
-export const DESIGN_SYSTEM_VERSION = "3.3.0" as const;
+/** Semantic version of the Retail ERP unified design system contract (Liquid Glass v3.4). */
+export const DESIGN_SYSTEM_VERSION = "3.4.0" as const;
 
 export interface FoundationSwatch {
   readonly id: string;
@@ -449,9 +449,9 @@ export const materials = {
       webBlurPx: 4,
     },
     elevation: {
-      card: "0 1px 2px 0 rgb(13 27 49 / 0.04)",
-      floating: "0 8px 24px -6px rgb(13 27 49 / 0.12), 0 2px 6px -1px rgb(13 27 49 / 0.06)",
-      overlay: "0 16px 36px -8px rgb(13 27 49 / 0.16), 0 4px 12px -2px rgb(13 27 49 / 0.06)",
+      card: "0 1px 2px 0 rgb(13 27 49 / 0.03)",
+      floating: "0 3px 10px -3px rgb(13 27 49 / 0.07), 0 1px 3px 0 rgb(13 27 49 / 0.04)",
+      overlay: "0 8px 20px -6px rgb(13 27 49 / 0.10), 0 2px 6px -1px rgb(13 27 49 / 0.05)",
     },
   },
   dark: {
@@ -463,7 +463,7 @@ export const materials = {
       borderHex: "#2E2E34",
       borderAlpha: 0.95,
       specularHex: "#FAFAFA",
-      specularAlpha: 0.08,
+      specularAlpha: 0.12,
       fallbackHex: "#18181B",
     },
     floating: {
@@ -474,7 +474,7 @@ export const materials = {
       borderHex: "#36363D",
       borderAlpha: 0.92,
       specularHex: "#FAFAFA",
-      specularAlpha: 0.1,
+      specularAlpha: 0.14,
       fallbackHex: "#18181B",
     },
     overlay: {
@@ -485,7 +485,7 @@ export const materials = {
       borderHex: "#3A3A42",
       borderAlpha: 0.95,
       specularHex: "#FAFAFA",
-      specularAlpha: 0.1,
+      specularAlpha: 0.14,
       fallbackHex: "#252529",
     },
     scrim: {
@@ -495,8 +495,8 @@ export const materials = {
     },
     elevation: {
       card: "none",
-      floating: "0 10px 26px -6px rgb(0 0 0 / 0.5), 0 2px 8px -2px rgb(0 0 0 / 0.35)",
-      overlay: "0 18px 40px -8px rgb(0 0 0 / 0.65), 0 4px 12px -2px rgb(0 0 0 / 0.4)",
+      floating: "0 4px 12px -4px rgb(0 0 0 / 0.24), 0 1px 3px 0 rgb(0 0 0 / 0.18)",
+      overlay: "0 10px 24px -6px rgb(0 0 0 / 0.34), 0 2px 6px -1px rgb(0 0 0 / 0.22)",
     },
   },
 } as const satisfies {

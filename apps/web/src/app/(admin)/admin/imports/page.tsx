@@ -17,6 +17,7 @@ import {
   TableSkeleton,
   UploadProgressBar,
 } from "@/components/erp-ui";
+import { GlassDatePicker } from "@/components/liquid-glass";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -956,13 +957,13 @@ function AdminImportsPageContent() {
 
                     <div className="space-y-1.5">
                       <Label htmlFor="hist-issued">{t("imports.issuedDateLabel")}</Label>
-                      <Input
+                      <GlassDatePicker
                         id="hist-issued"
                         name="issuedAt"
-                        type="date"
+                        ariaLabel={t("imports.issuedDateLabel")}
                         required
                         value={issuedAt}
-                        onChange={(e) => setIssuedAt(e.target.value)}
+                        onChange={setIssuedAt}
                       />
                     </div>
 

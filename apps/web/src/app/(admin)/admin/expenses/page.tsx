@@ -23,6 +23,7 @@ import {
   TableSkeleton,
   WorklistTabs,
 } from "@/components/erp-ui";
+import { GlassDateRangePicker } from "@/components/liquid-glass";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -475,32 +476,14 @@ function AdminExpensesPageContent() {
                     }}
                   />
 
-                  <Label htmlFor="filter-exp-from" className="sr-only">
-                    {t("filters.fromDate")}
-                  </Label>
-                  <Input
-                    id="filter-exp-from"
-                    type="date"
-                    aria-label={t("filters.fromDate")}
-                    className="w-36"
-                    value={filterFromDate}
-                    onChange={(event) => {
-                      setFilterFromDate(event.target.value);
-                      setPage(1);
-                    }}
-                  />
-
-                  <Label htmlFor="filter-exp-to" className="sr-only">
-                    {t("filters.toDate")}
-                  </Label>
-                  <Input
-                    id="filter-exp-to"
-                    type="date"
-                    aria-label={t("filters.toDate")}
-                    className="w-36"
-                    value={filterToDate}
-                    onChange={(event) => {
-                      setFilterToDate(event.target.value);
+                  <GlassDateRangePicker
+                    id="filter-exp-range"
+                    ariaLabel={t("dashboard.dateRangeAriaLabel")}
+                    fromDate={filterFromDate}
+                    toDate={filterToDate}
+                    onChange={({ fromDate: nextFrom, toDate: nextTo }) => {
+                      setFilterFromDate(nextFrom);
+                      setFilterToDate(nextTo);
                       setPage(1);
                     }}
                   />

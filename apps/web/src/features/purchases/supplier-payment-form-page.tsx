@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
 import { EmptyState, PageHeader, StatusBadge, TableSkeleton } from "@/components/erp-ui";
+import { GlassDatePicker } from "@/components/liquid-glass";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -473,11 +474,11 @@ export function SupplierPaymentFormPage() {
 
               <div className="space-y-1.5">
                 <Label htmlFor="spay-date">{t("purchases.paidDateOptionalLabel")}</Label>
-                <Input
+                <GlassDatePicker
                   id="spay-date"
-                  type="date"
+                  ariaLabel={t("purchases.paidDateOptionalLabel")}
                   value={paidAt}
-                  onChange={(event) => setPaidAt(event.target.value)}
+                  onChange={setPaidAt}
                 />
               </div>
 

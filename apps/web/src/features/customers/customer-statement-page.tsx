@@ -7,11 +7,11 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { EmptyState, PageHeader, StatusBadge, TableSkeleton } from "@/components/erp-ui";
+import { GlassDateRangePicker } from "@/components/liquid-glass";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
@@ -129,23 +129,19 @@ export function CustomerStatementPage({ customerId }: { readonly customerId: str
       />
 
       <Card className="print:hidden">
-        <CardContent className="grid gap-3 pt-3 sm:grid-cols-3">
-          <div className="space-y-1">
-            <Label htmlFor="cust-stmt-from">{t("filters.fromDate")}</Label>
-            <Input
-              id="cust-stmt-from"
-              type="date"
-              value={fromDate}
-              onChange={(event) => setFromDate(event.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="cust-stmt-to">{t("filters.toDate")}</Label>
-            <Input
-              id="cust-stmt-to"
-              type="date"
-              value={toDate}
-              onChange={(event) => setToDate(event.target.value)}
+        <CardContent className="flex flex-wrap items-end gap-3 pt-3">
+          <div className="min-w-[16rem] space-y-1">
+            <Label htmlFor="cust-stmt-range">{t("dashboard.dateRangeAriaLabel")}</Label>
+            <GlassDateRangePicker
+              id="cust-stmt-range"
+              variant="pill"
+              ariaLabel={t("dashboard.dateRangeAriaLabel")}
+              fromDate={fromDate}
+              toDate={toDate}
+              onChange={({ fromDate: nextFrom, toDate: nextTo }) => {
+                setFromDate(nextFrom);
+                setToDate(nextTo);
+              }}
             />
           </div>
           <div className="flex items-end">

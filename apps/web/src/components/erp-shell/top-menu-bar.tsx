@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useRef, type CSSProperties } from "react
 import { ChevronDown } from "lucide-react";
 import type { ErpDomainGroup } from "@/components/erp-shell/erp-navigation";
 import { ShopBrandMark } from "@/components/erp-shell/shop-brand-mark";
+import { GlassSurface } from "@/components/liquid-glass";
 import { useI18n } from "@/i18n/i18n-provider";
 import type { DomainKey, ModuleKey } from "@/i18n/types";
 
@@ -30,7 +31,7 @@ export function TopMenuBar({
   const pinnedRef = useRef<DomainKey | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const triggerRefs = useRef<Partial<Record<DomainKey, HTMLButtonElement | null>>>({});
-  const popoverRefs = useRef<Partial<Record<DomainKey, HTMLUListElement | null>>>({});
+  const popoverRefs = useRef<Partial<Record<DomainKey, HTMLDivElement | null>>>({});
 
   useEffect(() => {
     return () => {
@@ -226,7 +227,7 @@ export function TopMenuBar({
                 />
               </button>
 
-              <ul
+              <div
                 ref={(el) => {
                   popoverRefs.current[group.domain] = el;
                 }}
@@ -236,38 +237,41 @@ export function TopMenuBar({
                 style={popoverStyle}
                 onMouseEnter={clearPendingClose}
                 onMouseLeave={() => scheduleClosePreview(group.domain)}
-                className="erp-mist-overlay min-w-52 space-y-0.5"
+                className="erp-mist-overlay erp-lg-host min-w-52 overflow-hidden"
               >
-                {group.modules.map((mod) => {
-                  const Icon = mod.icon;
-                  const active = mod.key === activeModuleKey;
-                  return (
-                    <li key={mod.key}>
-                      <Link
-                        href={mod.href}
-                        aria-current={active ? "page" : undefined}
-                        onClick={() => {
-                          pinnedRef.current = null;
-                          hoverOpenedRef.current = null;
-                          try {
-                            popoverRefs.current[group.domain]?.hidePopover?.();
-                          } catch {
-                            // Ignore if already closed.
-                          }
-                        }}
-                        className={`erp-popover-row erp-type-body flex items-center gap-2 px-2.5 py-1.5 font-medium ${
-                          active
-                            ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)] ring-1 ring-inset ring-[var(--accent-soft-border)]"
-                            : "text-[var(--text-secondary)]"
-                        }`}
-                      >
-                        <Icon className="size-4 shrink-0" aria-hidden="true" />
-                        <span>{t(`nav.${mod.key}`)}</span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
+                <GlassSurface kind="frosted" radius={18} />
+                <ul className="space-y-0.5">
+                  {group.modules.map((mod) => {
+                    const Icon = mod.icon;
+                    const active = mod.key === activeModuleKey;
+                    return (
+                      <li key={mod.key}>
+                        <Link
+                          href={mod.href}
+                          aria-current={active ? "page" : undefined}
+                          onClick={() => {
+                            pinnedRef.current = null;
+                            hoverOpenedRef.current = null;
+                            try {
+                              popoverRefs.current[group.domain]?.hidePopover?.();
+                            } catch {
+                              // Ignore if already closed.
+                            }
+                          }}
+                          className={`erp-popover-row erp-type-body flex items-center gap-2 px-2.5 py-1.5 font-medium ${
+                            active
+                              ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)] ring-1 ring-inset ring-[var(--accent-soft-border)]"
+                              : "text-[var(--text-secondary)]"
+                          }`}
+                        >
+                          <Icon className="size-4 shrink-0" aria-hidden="true" />
+                          <span>{t(`nav.${mod.key}`)}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             </div>
           );
         })}
