@@ -22,6 +22,8 @@ import { cn } from "@/lib/utils";
 import {
   computePopupPosition,
   handlePopupListKeyDown,
+  isCoarsePointer,
+  isKeyboardClick,
   type GlassPopupAlign,
   type GlassPopupSide,
   type GlassPopupTempo,
@@ -99,7 +101,7 @@ export function GlassMenu({
     (restoreFocus = false) => {
       setOpen(false);
       if (restoreFocus) {
-        triggerRef.current?.focus();
+        triggerRef.current?.focus({ preventScroll: true });
       }
     },
     [setOpen],
@@ -158,7 +160,7 @@ export function GlassMenuTrigger({
         asChild
           ? className
           : cn(
-              "erp-input-tactile erp-type-label inline-flex h-8 min-h-[max(2rem,var(--target-size))] cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-input)] ps-3 pe-3.5 leading-none font-medium whitespace-nowrap text-[var(--text-primary)] transition-[background-color,border-color,opacity,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] hover:border-[var(--border-default)] hover:bg-[var(--bg-hover)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] [&>svg]:block [&>svg]:size-3.5 [&>svg]:shrink-0",
+              "erp-input-tactile erp-type-label inline-flex h-8 min-h-[max(2rem,var(--target-size))] cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-input)] ps-3 pe-3.5 leading-none font-medium whitespace-nowrap text-[var(--text-primary)] transition-[background-color,border-color,opacity,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] hover:border-[var(--border-default)] hover:bg-[var(--bg-hover)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] [&>svg]:block [&>svg]:size-3.5 [&>svg]:shrink-0",
               open && "opacity-45 scale-[0.95]",
               className,
             )
@@ -217,11 +219,13 @@ export function GlassMenuContent({
     updatePos();
     const raf = window.requestAnimationFrame(() => {
       updatePos();
-      popupRef.current
-        ?.querySelector<HTMLElement>(
-          '[role="menuitem"]:not([disabled]), [role="menuitemcheckbox"]:not([disabled]), [role="menuitemradio"]:not([disabled])',
-        )
-        ?.focus({ preventScroll: true });
+      if (!isCoarsePointer()) {
+        popupRef.current
+          ?.querySelector<HTMLElement>(
+            '[role="menuitem"]:not([disabled]), [role="menuitemcheckbox"]:not([disabled]), [role="menuitemradio"]:not([disabled])',
+          )
+          ?.focus({ preventScroll: true });
+      }
     });
     window.addEventListener("resize", updatePos);
     window.addEventListener("scroll", updatePos, true);
@@ -242,8 +246,18 @@ export function GlassMenuContent({
       }
       close(false);
     };
+    const onDocumentKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close(true);
+      }
+    };
     document.addEventListener("pointerdown", onPointerDown, true);
-    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onDocumentKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onDocumentKeyDown);
+    };
   }, [close, open, triggerRef]);
 
   if (!rendered || typeof document === "undefined") {
@@ -351,11 +365,12 @@ export function GlassMenuItem({
       disabled={disabled}
       style={{ "--lg-i": index } as CSSProperties}
       onClick={(event) => {
+        event.stopPropagation();
         onClick?.(event);
         if (!event.defaultPrevented) {
           onSelect?.();
           if (closeOnSelect) {
-            close(true);
+            close(isKeyboardClick(event));
           }
         }
       }}
@@ -410,7 +425,10 @@ export function GlassMenuCheckboxItem({
       aria-checked={checked}
       disabled={disabled}
       style={{ "--lg-i": index } as CSSProperties}
-      onClick={() => onCheckedChange(!checked)}
+      onClick={(event) => {
+        event.stopPropagation();
+        onCheckedChange(!checked);
+      }}
       className={cn(
         "erp-lg-menu-item flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-3 rounded-[13px] px-2.5 py-1.5 text-left text-[13px] leading-[1.25] transition-colors duration-[var(--motion-micro)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40",
         checked
@@ -471,7 +489,10 @@ export function GlassMenuRadioItem({
       aria-checked={checked}
       disabled={disabled}
       style={{ "--lg-i": index } as CSSProperties}
-      onClick={() => ctx?.onValueChange(value)}
+      onClick={(event) => {
+        event.stopPropagation();
+        ctx?.onValueChange(value);
+      }}
       className={cn(
         "erp-lg-menu-item flex min-h-[34px] w-full cursor-pointer items-center gap-2 rounded-[13px] px-2.5 py-1.5 text-left text-[13px] leading-[1.25] transition-colors duration-[var(--motion-micro)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40",
         checked
@@ -502,8 +523,16 @@ export function GlassMenuSub({ children }: { readonly children: ReactNode }) {
     <SubMenuContext.Provider value={{ open, setOpen }}>
       <div
         className="relative"
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => setOpen(false)}
+        onPointerEnter={(event) => {
+          if (event.pointerType === "mouse") {
+            setOpen(true);
+          }
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType === "mouse") {
+            setOpen(false);
+          }
+        }}
       >
         {children}
       </div>

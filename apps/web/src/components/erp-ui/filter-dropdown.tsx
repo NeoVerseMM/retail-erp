@@ -2,7 +2,11 @@
 
 import { ChevronDown, ListFilter } from "lucide-react";
 import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { GlassListboxPortal, type GlassSelectOption } from "@/components/liquid-glass";
+import {
+  GlassListboxPortal,
+  isCoarsePointer,
+  type GlassSelectOption,
+} from "@/components/liquid-glass";
 import { myanmarScriptClassName } from "@/i18n/helpers";
 import { cn } from "@/lib/utils";
 import {
@@ -50,7 +54,9 @@ export function FilterDropdown<T extends string = string>({
 }: FilterDropdownProps<T>) {
   const generatedId = useId();
   const selectId = id ?? generatedId;
+  const listboxId = `${selectId}-listbox`;
   const selectRef = useRef<HTMLSelectElement | null>(null);
+  const triggerButtonRef = useRef<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
 
   const active = isFilterDropdownActive(value, defaultValue);
@@ -71,7 +77,7 @@ export function FilterDropdown<T extends string = string>({
   const handleClose = useCallback((restoreFocus = false) => {
     setOpen(false);
     if (restoreFocus) {
-      selectRef.current?.focus();
+      triggerButtonRef.current?.focus({ preventScroll: true });
     }
   }, []);
 
@@ -87,13 +93,19 @@ export function FilterDropdown<T extends string = string>({
       {label ? (
         <label
           htmlFor={selectId}
+          onClick={(event) => {
+            event.preventDefault();
+            if (!disabled) {
+              setOpen((prev) => !prev);
+            }
+          }}
           className="erp-type-caption shrink-0 font-medium whitespace-nowrap text-[var(--text-secondary)]"
         >
           {label}
         </label>
       ) : null}
 
-      <span className="relative inline-grid max-w-full min-w-0 flex-1 align-middle">
+      <span className="group relative inline-grid max-w-full min-w-0 flex-1 align-middle">
         {hasLeadingIcon ? (
           <span
             aria-hidden="true"
@@ -118,30 +130,34 @@ export function FilterDropdown<T extends string = string>({
           data-active={active ? "true" : "false"}
           data-open={open ? "true" : "false"}
           disabled={disabled}
+          tabIndex={-1}
           value={value}
           onChange={(event) => onChange(event.target.value as T)}
           onMouseDown={(event) => {
-            if (!disabled && event.button === 0) {
-              event.preventDefault();
-              selectRef.current?.focus();
+            event.preventDefault();
+          }}
+          onClick={(event) => {
+            event.preventDefault();
+            event.currentTarget.blur();
+            if (!disabled) {
               setOpen((prev) => !prev);
             }
           }}
-          onKeyDown={(event) => {
-            if (
-              !disabled &&
-              (event.key === " " || event.key === "Enter" || event.key === "ArrowDown")
-            ) {
-              event.preventDefault();
-              setOpen(true);
+          onFocus={(event) => {
+            event.currentTarget.blur();
+            if (!isCoarsePointer()) {
+              triggerButtonRef.current?.focus({ preventScroll: true });
             }
           }}
           className={cn(
-            "erp-select erp-select-native erp-input-tactile erp-type-label col-start-1 row-start-1 h-8 min-h-[max(2rem,var(--target-size))] w-full max-w-full min-w-[8.25rem] cursor-pointer truncate rounded-[var(--radius-pill)] border py-1 pe-7 transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-micro)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50",
+            "erp-select erp-select-native erp-input-tactile erp-type-label pointer-events-none col-start-1 row-start-1 h-8 min-h-[max(2rem,var(--target-size))] w-full max-w-full min-w-[8.25rem] truncate rounded-[var(--radius-pill)] border py-1 pe-7 transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-micro)] ease-[var(--ease-standard)] disabled:cursor-not-allowed disabled:opacity-50",
             hasLeadingIcon ? "ps-8" : "ps-3",
             active
               ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
-              : "border-[var(--border-subtle)] bg-[var(--bg-input)] font-medium text-[var(--text-primary)] hover:border-[var(--border-default)]/70",
+              : cn(
+                  "border-[var(--border-subtle)] bg-[var(--bg-input)] font-medium text-[var(--text-primary)]",
+                  !disabled && "group-hover:border-[var(--border-default)]/70",
+                ),
             open && "border-[var(--accent-interactive)]",
             myanmarClass,
             selectClassName,
@@ -170,9 +186,38 @@ export function FilterDropdown<T extends string = string>({
           />
         </span>
 
+        {/* Transparent interactive trigger above the native <select> prevents iOS/Android OS pickers */}
+        <button
+          ref={triggerButtonRef}
+          type="button"
+          disabled={disabled}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={listboxId}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (!disabled) {
+              setOpen((prev) => !prev);
+            }
+          }}
+          onKeyDown={(event) => {
+            if (
+              !disabled &&
+              (event.key === " " || event.key === "Enter" || event.key === "ArrowDown")
+            ) {
+              event.preventDefault();
+              setOpen(true);
+            }
+          }}
+          className="col-start-1 row-start-1 z-20 h-full w-full cursor-pointer appearance-none rounded-[var(--radius-pill)] border-0 bg-transparent p-0 touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:pointer-events-none disabled:cursor-not-allowed"
+        >
+          <span className="sr-only">{ariaLabel}</span>
+        </button>
+
         <GlassListboxPortal
           open={open}
-          anchorRef={selectRef}
+          anchorRef={triggerButtonRef}
           options={glassOptions}
           selectedValue={value}
           onSelect={handleGlassSelect}
@@ -180,6 +225,7 @@ export function FilterDropdown<T extends string = string>({
           align="start"
           tempo="quick"
           ariaLabel={ariaLabel}
+          listboxId={listboxId}
         />
       </span>
     </div>

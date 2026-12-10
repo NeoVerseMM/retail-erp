@@ -65,7 +65,6 @@ export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
   const [supLinkLeadDays, setSupLinkLeadDays] = useState("");
   const [supLinkPreferred, setSupLinkPreferred] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
-  const [catalogSuccess, setCatalogSuccess] = useState<string | null>(null);
 
   const supplierQuery = useQuery({
     queryKey: ["supplier-detail", supplierId],
@@ -150,12 +149,10 @@ export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
         sku: linked.sku,
         supplierCode: linked.supplierCode,
       });
-      setCatalogSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["supplier-products", supplierId] });
     },
     onError: (err) => {
-      setCatalogSuccess(null);
       setCatalogError(
         err instanceof Error ? err.message : t("purchases.errors.linkSupplierProduct"),
       );
@@ -181,12 +178,10 @@ export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
             sku: updated.sku,
           })
         : t("purchases.toasts.supplierProductUnpreferred", { sku: updated.sku });
-      setCatalogSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["supplier-products", supplierId] });
     },
     onError: (err) => {
-      setCatalogSuccess(null);
       setCatalogError(
         err instanceof Error ? err.message : t("purchases.errors.updateSupplierProduct"),
       );
@@ -205,12 +200,10 @@ export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
     onSuccess: () => {
       setCatalogError(null);
       const message = t("purchases.toasts.supplierProductUnlinked");
-      setCatalogSuccess(message);
       pushToast({ title: message, variant: "info" });
       void queryClient.invalidateQueries({ queryKey: ["supplier-products", supplierId] });
     },
     onError: (err) => {
-      setCatalogSuccess(null);
       setCatalogError(
         err instanceof Error ? err.message : t("purchases.errors.unlinkSupplierProduct"),
       );
@@ -430,12 +423,6 @@ export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
             <Alert variant="destructive" role="alert">
               <AlertTitle>{t("purchases.supplierCatalogErrorTitle")}</AlertTitle>
               <AlertDescription>{catalogError}</AlertDescription>
-            </Alert>
-          ) : null}
-          {catalogSuccess ? (
-            <Alert>
-              <AlertTitle>{t("purchases.feedbackSuccessTitle")}</AlertTitle>
-              <AlertDescription>{catalogSuccess}</AlertDescription>
             </Alert>
           ) : null}
 

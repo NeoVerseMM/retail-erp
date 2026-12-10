@@ -122,7 +122,6 @@ export default function AdminSettingsPage() {
   const canReadBranches = hasPermission("branches.read");
 
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
-  const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
 
   // Shop profile branding draft overrides over server values
   const [shopDraft, setShopDraft] = useState<UpdateShopProfileDto>({});
@@ -298,7 +297,6 @@ export default function AdminSettingsPage() {
     },
     onSuccess: (updated) => {
       setFeedbackError(null);
-      setFeedbackSuccess(t("shopProfile.savedNotice"));
       setShopDraft({});
       setSettingsDraft((prev) => ({ ...prev, receiptFooterNote: undefined }));
       queryClient.setQueryData(["shop-profile"], updated);
@@ -316,7 +314,6 @@ export default function AdminSettingsPage() {
       pushToast({ title: t("shopProfile.savedNotice"), variant: "success" });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("settings.saveShopProfileError"));
     },
   });
@@ -324,7 +321,6 @@ export default function AdminSettingsPage() {
   function handleSaveShopProfileSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setFeedbackError(null);
-    setFeedbackSuccess(null);
     updateShopProfileMutation.mutate();
   }
 
@@ -346,7 +342,6 @@ export default function AdminSettingsPage() {
     },
     onSuccess: (updated) => {
       setFeedbackError(null);
-      setFeedbackSuccess(t("settings.paymentMethodsSavedNotice"));
       setPaymentMethodsDraft(null);
       queryClient.setQueryData(["shop-profile"], updated);
       if (session?.tenant?.id) {
@@ -357,7 +352,6 @@ export default function AdminSettingsPage() {
       pushToast({ title: t("settings.paymentMethodsSavedNotice"), variant: "success" });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("settings.paymentMethodsSaveError"));
     },
   });
@@ -365,7 +359,6 @@ export default function AdminSettingsPage() {
   function handleSavePaymentMethodsSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setFeedbackError(null);
-    setFeedbackSuccess(null);
     updatePaymentMethodsMutation.mutate(effectivePaymentMethods);
   }
 
@@ -535,7 +528,6 @@ export default function AdminSettingsPage() {
     },
     onSuccess: (updated) => {
       setFeedbackError(null);
-      setFeedbackSuccess(t("settings.settingsSavedNotice"));
       setSettingsDraft({});
       queryClient.setQueryData(["tenant-settings"], updated);
       queryClient.setQueryData<ShopProfileResponseDto | undefined>(["shop-profile"], (prev) =>
@@ -550,9 +542,9 @@ export default function AdminSettingsPage() {
       );
       void queryClient.invalidateQueries({ queryKey: ["tenant-settings"] });
       void queryClient.invalidateQueries({ queryKey: ["shop-profile"] });
+      pushToast({ title: t("settings.settingsSavedNotice"), variant: "success" });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(
         err instanceof Error ? err.message : t("settings.saveSettingsFallbackError"),
       );
@@ -585,18 +577,18 @@ export default function AdminSettingsPage() {
     onSuccess: (updated) => {
       setEditingSeq(null);
       setFeedbackError(null);
-      setFeedbackSuccess(
-        t("settings.sequenceUpdatedNotice", {
+      pushToast({
+        title: t("settings.sequenceUpdatedNotice", {
           entityType: updated.entityType,
           prefix: updated.prefix,
           resetPeriod: updated.resetPeriod,
           nextValue: updated.nextValue,
         }),
-      );
+        variant: "success",
+      });
       void queryClient.invalidateQueries({ queryKey: ["tenant-number-sequences"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(
         err instanceof Error ? err.message : t("settings.updateSequenceFallbackError"),
       );
@@ -675,12 +667,6 @@ export default function AdminSettingsPage() {
         <Alert variant="destructive" role="status" aria-live="polite">
           <AlertTitle>{t("errors.operationFailed")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
-        </Alert>
-      ) : null}
-      {feedbackSuccess ? (
-        <Alert role="status" aria-live="polite">
-          <AlertTitle>{t("settings.savedTitle")}</AlertTitle>
-          <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 

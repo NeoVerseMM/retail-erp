@@ -1,0 +1,490 @@
+"use client";
+
+import type { components } from "@retail-erp/api-client";
+import { compareDecimal } from "@retail-erp/shared-utils";
+import { Minus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { memo, useCallback, useMemo, useRef, useState, type PointerEvent } from "react";
+import { GlassSelect, type GlassSelectOption } from "@/components/liquid-glass";
+import { Label } from "@/components/ui/label";
+import type { ProductLookupItem } from "@/features/pos/pos-barcode-picker-modal";
+import {
+  computeNegotiatedDiscountPercent,
+  resolveProductUnitPrice,
+  stepQuantity,
+  type CartProductStockIssue,
+} from "@/features/pos/pos-helpers";
+import { myanmarScriptClassName, type BilingualNameDisplay } from "@/i18n/helpers";
+import {
+  formatConversionFactorDisplay,
+  formatMoneyDisplay,
+  formatQuantityDisplay,
+} from "@/lib/money";
+
+export interface PosCartLineData {
+  readonly key: string;
+  readonly productId: string;
+  readonly unitId: string;
+  readonly quantity: string;
+  readonly actualUnitPrice: string;
+}
+
+type PosProductSummary = components["schemas"]["ProductSummaryDto"] | ProductLookupItem;
+type PosUnitItem = components["schemas"]["UnitItemDto"];
+type PosPreviewLine = components["schemas"]["CalculateSalesCartResponseDto"]["lines"][number];
+
+const SWIPE_SNAP_OFFSET = -96;
+const SWIPE_OPEN_THRESHOLD = -48;
+const SWIPE_FULL_DELETE_THRESHOLD = -160;
+const SWIPE_MAX_DRAG = -232;
+
+function isQtyAtOrBelowOne(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return false;
+  }
+  try {
+    return compareDecimal(trimmed, "1") <= 0;
+  } catch {
+    return false;
+  }
+}
+
+function formatCompactPrice(raw: string, scale: number): string {
+  return formatMoneyDisplay(raw, scale, "").replace(/\.00$/, "");
+}
+
+export interface PosCartLineItemProps {
+  readonly row: PosCartLineData;
+  readonly index: number;
+  readonly product: PosProductSummary | undefined;
+  readonly baseUnitOption: PosUnitItem | undefined;
+  readonly matchedPreviewLine: PosPreviewLine | undefined;
+  readonly lineStockIssue: CartProductStockIssue | undefined;
+  readonly currency: string;
+  readonly currencyScale: number;
+  readonly quantityScale: number;
+  readonly isEditing: boolean;
+  readonly isSwipedOpen: boolean;
+  readonly formatBilingualName: (
+    primary: string,
+    secondary?: string | null,
+  ) => BilingualNameDisplay;
+  readonly labels: {
+    readonly deleteAction: string;
+    readonly doneAction: string;
+    readonly loadingAction: string;
+    readonly quantityCol: string;
+    readonly unitCol: string;
+    readonly unitPriceLabel: string;
+    readonly catalogPriceLabel: string;
+    readonly editLineDetails: string;
+    readonly removeLineLabel: string;
+    readonly decreaseQtyLabel: string;
+    readonly increaseQtyLabel: string;
+    readonly outOfStockCue: string;
+    readonly insufficientStockCue: string;
+  };
+  readonly onToggleEdit: (key: string) => void;
+  readonly onSwipeOpenChange: (key: string | null) => void;
+  readonly onUpdateLine: (key: string, patch: Partial<PosCartLineData>) => void;
+  readonly onRemoveLine: (key: string) => void;
+}
+
+export const PosCartLineItem = memo(function PosCartLineItem({
+  row,
+  index,
+  product,
+  baseUnitOption,
+  matchedPreviewLine,
+  lineStockIssue,
+  currency,
+  currencyScale,
+  quantityScale,
+  isEditing,
+  isSwipedOpen,
+  formatBilingualName,
+  labels,
+  onToggleEdit,
+  onSwipeOpenChange,
+  onUpdateLine,
+  onRemoveLine,
+}: PosCartLineItemProps) {
+  const dragStateRef = useRef<{
+    active: boolean;
+    lockedHorizontal: boolean;
+    startX: number;
+    startY: number;
+    baseOffset: number;
+    currentOffset: number;
+  }>({
+    active: false,
+    lockedHorizontal: false,
+    startX: 0,
+    startY: 0,
+    baseOffset: 0,
+    currentOffset: 0,
+  });
+
+  const [dragOffset, setDragOffset] = useState<number | null>(null);
+  const isDragging = dragOffset !== null;
+  const effectiveOffset = dragOffset ?? (isSwipedOpen ? SWIPE_SNAP_OFFSET : 0);
+  const isFullCommit = effectiveOffset < SWIPE_FULL_DELETE_THRESHOLD;
+
+  const isSelected = Boolean(row.productId && product);
+  const effectiveUnitId = row.unitId || product?.baseUnitId || "";
+
+  const catalogPriceForUnit = product
+    ? resolveProductUnitPrice(product, effectiveUnitId, currencyScale)
+    : "0";
+
+  const negotiatedPct = computeNegotiatedDiscountPercent(catalogPriceForUnit, row.actualUnitPrice);
+
+  const bilingual = product ? formatBilingualName(product.name, product.nameSecondary) : null;
+
+  const activeUnitCode = useMemo(() => {
+    if (!product) {
+      return "";
+    }
+    if (effectiveUnitId === product.baseUnitId) {
+      return baseUnitOption?.code ?? product.baseUnitCode;
+    }
+    const conv = (product.unitConversions ?? []).find((c) => c.unitId === effectiveUnitId);
+    return conv?.unitCode ?? baseUnitOption?.code ?? product.baseUnitCode;
+  }, [baseUnitOption?.code, effectiveUnitId, product]);
+
+  const uomOptions = useMemo<readonly GlassSelectOption[]>(() => {
+    if (!product) {
+      return [];
+    }
+    const baseLabel = baseUnitOption?.code ?? product.baseUnitCode;
+    return [
+      { value: product.baseUnitId, label: baseLabel },
+      ...(product.unitConversions ?? []).map((conv) => ({
+        value: conv.unitId,
+        label: `${conv.unitCode} ×${formatConversionFactorDisplay(conv.factorToBase)}`,
+      })),
+    ];
+  }, [baseUnitOption?.code, product]);
+
+  const displayUnitPrice = formatCompactPrice(
+    row.actualUnitPrice.trim() || catalogPriceForUnit || "0",
+    currencyScale,
+  );
+  const isAtMinQty = isQtyAtOrBelowOne(row.quantity);
+
+  const handlePointerDown = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("button, input, select, [role='combobox']")) {
+        return;
+      }
+      if (event.pointerType === "mouse" && event.button !== 0) {
+        return;
+      }
+      dragStateRef.current = {
+        active: true,
+        lockedHorizontal: false,
+        startX: event.clientX,
+        startY: event.clientY,
+        baseOffset: isSwipedOpen ? SWIPE_SNAP_OFFSET : 0,
+        currentOffset: isSwipedOpen ? SWIPE_SNAP_OFFSET : 0,
+      };
+    },
+    [isSwipedOpen],
+  );
+
+  const handlePointerMove = useCallback((event: PointerEvent<HTMLDivElement>) => {
+    const state = dragStateRef.current;
+    if (!state.active) {
+      return;
+    }
+    const dx = event.clientX - state.startX;
+    const dy = event.clientY - state.startY;
+    if (!state.lockedHorizontal) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+        state.active = false;
+        return;
+      }
+      if (Math.abs(dx) > 8) {
+        state.lockedHorizontal = true;
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId);
+        } catch {
+          // Pointer capture unsupported in synthetic pointer environments.
+        }
+      } else {
+        return;
+      }
+    }
+    const next = Math.min(0, Math.max(SWIPE_MAX_DRAG, state.baseOffset + dx));
+    state.currentOffset = next;
+    setDragOffset(next);
+  }, []);
+
+  const finishDrag = useCallback(() => {
+    const state = dragStateRef.current;
+    if (!state.active) {
+      return;
+    }
+    state.active = false;
+    const wasHorizontal = state.lockedHorizontal;
+    const finalOffset = state.currentOffset;
+    setDragOffset(null);
+
+    if (!wasHorizontal) {
+      if (isSwipedOpen) {
+        onSwipeOpenChange(null);
+      }
+      return;
+    }
+
+    if (finalOffset < SWIPE_FULL_DELETE_THRESHOLD) {
+      onSwipeOpenChange(null);
+      onRemoveLine(row.key);
+    } else if (finalOffset < SWIPE_OPEN_THRESHOLD) {
+      onSwipeOpenChange(row.key);
+    } else {
+      if (isSwipedOpen) {
+        onSwipeOpenChange(null);
+      }
+    }
+  }, [isSwipedOpen, onRemoveLine, onSwipeOpenChange, row.key]);
+
+  if (!isSelected || !product || !bilingual) {
+    return (
+      <div
+        data-testid={`pos-cart-line-${index}`}
+        className="erp-cart-line-enter flex min-w-0 items-center justify-between gap-2 px-3 py-2.5"
+      >
+        <span className="erp-type-helper-text truncate text-[var(--text-muted)]">
+          {labels.loadingAction}
+        </span>
+        <button
+          type="button"
+          aria-label={labels.removeLineLabel}
+          title={labels.removeLineLabel}
+          onClick={() => onRemoveLine(row.key)}
+          className="erp-compact-hit inline-flex size-6 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)]/70 transition-colors hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+        >
+          <X className="size-3.5" aria-hidden="true" />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      data-testid={`pos-cart-line-${index}`}
+      data-swiped={isSwipedOpen ? "true" : undefined}
+      data-full-commit={isFullCommit ? "true" : undefined}
+      className="erp-cart-line-enter pos-swipe-wrapper min-w-0 scroll-my-1"
+    >
+      {/* Revealed Apple Red Liquid Glass Delete Rail */}
+      <div className="pos-swipe-delete-rail" aria-hidden={!isSwipedOpen && !isDragging}>
+        <button
+          type="button"
+          tabIndex={isSwipedOpen ? 0 : -1}
+          data-testid={`pos-line-swipe-delete-${index}`}
+          aria-label={labels.removeLineLabel}
+          onClick={() => onRemoveLine(row.key)}
+          className="pos-swipe-delete-pill"
+        >
+          <Trash2 className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>{labels.deleteAction}</span>
+        </button>
+      </div>
+
+      {/* Foreground Draggable Cart Line Surface */}
+      <div
+        data-dragging={isDragging ? "true" : undefined}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
+        style={{
+          transform: effectiveOffset !== 0 ? `translateX(${effectiveOffset}px)` : undefined,
+        }}
+        className={`pos-cart-line-surface min-w-0 px-2.5 py-2.5 @[365px]/cart:px-3.5 ${
+          lineStockIssue ? "bg-[var(--status-danger-bg)]/35" : ""
+        }`}
+      >
+        {/* Row 1: Product Name + Crisp Tabular Line Total */}
+        <div className="flex min-w-0 items-baseline justify-between gap-2.5">
+          <p
+            title={`${product.sku} — ${bilingual.combined}`}
+            className={`pos-cart-title min-w-0 flex-1 truncate font-semibold text-[var(--text-primary)] ${
+              myanmarScriptClassName(bilingual.primary) ?? ""
+            }`}
+          >
+            {bilingual.primary}
+          </p>
+          {matchedPreviewLine ? (
+            <span className="erp-type-table-cell shrink-0 font-bold whitespace-nowrap text-[var(--text-primary)] tabular-nums">
+              {formatMoneyDisplay(matchedPreviewLine.lineTotal, currencyScale, "")}{" "}
+              <span className="erp-type-caption font-medium text-[var(--text-muted)]">
+                {currency}
+              </span>
+            </span>
+          ) : null}
+        </div>
+
+        {/* Row 2: Progressive Price/UOM Trigger Pill + Liquid Glass Optical QTY Capsule */}
+        <div className="mt-2 flex min-w-0 items-center justify-between gap-2">
+          <button
+            type="button"
+            data-testid={`pos-line-edit-${index}`}
+            aria-expanded={isEditing}
+            aria-label={`${labels.editLineDetails} #${index + 1}`}
+            title={`${labels.catalogPriceLabel}: ${formatMoneyDisplay(catalogPriceForUnit, currencyScale, currency)}`}
+            onClick={() => onToggleEdit(row.key)}
+            className={`erp-compact-hit inline-flex h-7 min-w-0 items-center gap-1.5 rounded-[var(--radius-pill)] border px-2.5 text-[11.5px] leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus-ring)] ${
+              negotiatedPct
+                ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
+                : isEditing
+                  ? "border-[var(--accent-interactive)] bg-[var(--bg-surface-muted)] font-semibold text-[var(--text-primary)]"
+                  : "border-[var(--border-subtle)]/80 bg-[var(--bg-surface-muted)] font-medium text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]"
+            }`}
+          >
+            <span className="truncate tabular-nums">
+              {displayUnitPrice} / {activeUnitCode}
+            </span>
+            {negotiatedPct ? (
+              <span className="shrink-0 tabular-nums">-{negotiatedPct}%</span>
+            ) : (
+              <Pencil className="size-3 shrink-0 opacity-65" aria-hidden="true" />
+            )}
+          </button>
+
+          {/* Liquid Glass Optical QTY Controller */}
+          <div
+            className="pos-qty-capsule ml-auto shrink-0"
+            role="group"
+            aria-label={labels.quantityCol}
+          >
+            <Label htmlFor={`pos-qty-${row.key}`} className="sr-only">
+              {labels.quantityCol} #{index + 1}
+            </Label>
+            <button
+              type="button"
+              data-testid={`pos-qty-dec-${index}`}
+              aria-label={isAtMinQty ? labels.removeLineLabel : labels.decreaseQtyLabel}
+              title={isAtMinQty ? labels.removeLineLabel : labels.decreaseQtyLabel}
+              onClick={() => {
+                if (isAtMinQty) {
+                  onRemoveLine(row.key);
+                } else {
+                  onUpdateLine(row.key, { quantity: stepQuantity(row.quantity, -1) });
+                }
+              }}
+              className={`erp-compact-hit inline-flex size-[26px] shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-[var(--motion-micro)] active:scale-90 focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] ${
+                isAtMinQty
+                  ? "text-[var(--text-secondary)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
+                  : "text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]"
+              }`}
+            >
+              {isAtMinQty ? (
+                <Trash2 className="size-3.5" aria-hidden="true" />
+              ) : (
+                <Minus className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
+              )}
+            </button>
+            <span
+              aria-hidden="true"
+              className="mx-0.5 h-3.5 w-px shrink-0 bg-[var(--border-subtle)]"
+            />
+            <input
+              id={`pos-qty-${row.key}`}
+              aria-label={`${labels.quantityCol} #${index + 1}`}
+              inputMode="decimal"
+              value={row.quantity}
+              onFocus={(event) => event.currentTarget.select()}
+              onChange={(event) => onUpdateLine(row.key, { quantity: event.target.value })}
+              className="h-[26px] w-8 rounded-md border-0 bg-transparent px-0.5 text-center text-[13px] font-bold text-[var(--text-primary)] tabular-nums focus:bg-[var(--accent-soft-bg)] focus:text-[var(--accent-interactive)] focus:outline-none @[365px]/cart:w-9"
+              required
+            />
+            <span
+              aria-hidden="true"
+              className="mx-0.5 h-3.5 w-px shrink-0 bg-[var(--border-subtle)]"
+            />
+            <button
+              type="button"
+              data-testid={`pos-qty-inc-${index}`}
+              aria-label={labels.increaseQtyLabel}
+              title={labels.increaseQtyLabel}
+              onClick={() => onUpdateLine(row.key, { quantity: stepQuantity(row.quantity, 1) })}
+              className="erp-compact-hit inline-flex size-[26px] shrink-0 items-center justify-center rounded-full text-[var(--text-primary)] transition-[background-color,color,transform] duration-[var(--motion-micro)] active:scale-90 hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+            >
+              <Plus className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {/* Progressive Inline Liquid Glass UOM (GlassSelect) + Negotiated Price Editor */}
+        {isEditing ? (
+          <div
+            data-testid={`pos-line-editor-${index}`}
+            className="mt-2.5 flex flex-wrap items-center gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/85 p-2"
+          >
+            <GlassSelect
+              id={`pos-unit-${row.key}`}
+              testId={`pos-unit-select-${index}`}
+              ariaLabel={`${labels.unitCol} #${index + 1}`}
+              variant="pill"
+              value={effectiveUnitId}
+              options={uomOptions}
+              onValueChange={(nextUnitId) => {
+                const nextPrice = resolveProductUnitPrice(product, nextUnitId, currencyScale);
+                onUpdateLine(row.key, {
+                  unitId: nextUnitId,
+                  actualUnitPrice: nextPrice,
+                });
+              }}
+              className="min-w-[5.75rem] shrink-0"
+            />
+
+            <input
+              id={`pos-price-${row.key}`}
+              aria-label={`${labels.unitPriceLabel} #${index + 1}`}
+              inputMode="decimal"
+              value={row.actualUnitPrice}
+              onFocus={(event) => event.currentTarget.select()}
+              onChange={(event) => onUpdateLine(row.key, { actualUnitPrice: event.target.value })}
+              placeholder={catalogPriceForUnit || "0"}
+              className="h-8 min-h-[max(2rem,var(--target-size))] min-w-[5.25rem] flex-1 rounded-[var(--radius-pill)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-right text-[12.5px] font-semibold text-[var(--text-primary)] tabular-nums placeholder:text-[var(--text-muted)] focus:border-[var(--accent-interactive)] focus:outline-none"
+            />
+
+            <button
+              type="button"
+              data-testid={`pos-line-edit-done-${index}`}
+              onClick={() => onToggleEdit(row.key)}
+              className="erp-compact-hit erp-type-label inline-flex h-8 min-h-[max(2rem,var(--target-size))] shrink-0 items-center justify-center rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-default)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+            >
+              {labels.doneAction}
+            </button>
+          </div>
+        ) : null}
+
+        {lineStockIssue ? (
+          <p
+            data-testid={`pos-cart-line-stock-error-${index}`}
+            role="alert"
+            className="erp-type-helper-text mt-1.5 font-medium text-[var(--status-danger-fg)]"
+          >
+            {lineStockIssue.kind === "OUT_OF_STOCK"
+              ? labels.outOfStockCue
+              : labels.insufficientStockCue
+                  .replace(
+                    "{available}",
+                    formatQuantityDisplay(lineStockIssue.availableBaseQty, quantityScale),
+                  )
+                  .replace(
+                    "{requested}",
+                    formatQuantityDisplay(lineStockIssue.requestedBaseQty, quantityScale),
+                  )
+                  .replace("{unit}", lineStockIssue.baseUnitCode)}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+});

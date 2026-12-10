@@ -6,6 +6,20 @@ export type GlassPopupSide = "bottom" | "top" | "left" | "right";
 export type GlassPopupAlign = "start" | "center" | "end";
 export type GlassPopupTempo = "quick" | "default";
 
+/** Detects touch-primary / coarse-pointer devices (iOS/Android) to avoid synthetic focus jumps. */
+export function isCoarsePointer(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: coarse)").matches
+  );
+}
+
+/** True when a button `click` was triggered via keyboard (`Enter`/`Space`) rather than mouse/touch. */
+export function isKeyboardClick(event: { readonly detail: number }): boolean {
+  return event.detail === 0;
+}
+
 export interface PopupPosition {
   readonly top: number;
   readonly left: number;

@@ -21,6 +21,8 @@ import { cn } from "@/lib/utils";
 import {
   computePopupPosition,
   handlePopupListKeyDown,
+  isCoarsePointer,
+  isKeyboardClick,
   useLiquidNeckCanvas,
   type GlassPopupAlign,
   type GlassPopupSide,
@@ -91,7 +93,7 @@ export function GlassDropdownMenu({
     (restoreFocus = false) => {
       setOpen(false);
       if (restoreFocus) {
-        triggerRef.current?.focus();
+        triggerRef.current?.focus({ preventScroll: true });
       }
     },
     [setOpen],
@@ -150,7 +152,7 @@ export function GlassDropdownMenuTrigger({
         asChild
           ? className
           : cn(
-              "erp-input-tactile erp-type-label inline-flex h-8 min-h-[max(2rem,var(--target-size))] cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-input)] ps-3 pe-2.5 leading-none font-medium whitespace-nowrap text-[var(--text-primary)] transition-[background-color,border-color,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] hover:border-[var(--border-default)] hover:bg-[var(--bg-hover)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
+              "erp-input-tactile erp-type-label inline-flex h-8 min-h-[max(2rem,var(--target-size))] cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-input)] ps-3 pe-2.5 leading-none font-medium whitespace-nowrap text-[var(--text-primary)] transition-[background-color,border-color,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] hover:border-[var(--border-default)] hover:bg-[var(--bg-hover)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
               className,
             )
       }
@@ -210,9 +212,11 @@ export function GlassDropdownMenuContent({
     updatePos();
     const raf = window.requestAnimationFrame(() => {
       updatePos();
-      popupRef.current
-        ?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')
-        ?.focus({ preventScroll: true });
+      if (!isCoarsePointer()) {
+        popupRef.current
+          ?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')
+          ?.focus({ preventScroll: true });
+      }
     });
     window.addEventListener("resize", updatePos);
     window.addEventListener("scroll", updatePos, true);
@@ -233,8 +237,18 @@ export function GlassDropdownMenuContent({
       }
       close(false);
     };
+    const onDocumentKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close(true);
+      }
+    };
     document.addEventListener("pointerdown", onPointerDown, true);
-    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onDocumentKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onDocumentKeyDown);
+    };
   }, [close, open, triggerRef]);
 
   useLiquidNeckCanvas(neckRef, open && !over, pos?.anchorWidth ?? 120, tempo);
@@ -321,11 +335,12 @@ export function GlassDropdownMenuItem({
       disabled={disabled}
       style={{ "--lg-i": index } as CSSProperties}
       onClick={(event) => {
+        event.stopPropagation();
         onClick?.(event);
         if (!event.defaultPrevented) {
           onSelect?.();
           if (closeOnSelect) {
-            close(true);
+            close(isKeyboardClick(event));
           }
         }
       }}

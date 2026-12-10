@@ -31,6 +31,7 @@ import {
 } from "./glass-date-helpers";
 import {
   computePopupPosition,
+  isKeyboardClick,
   type GlassPopupAlign,
   type GlassPopupTempo,
   type PopupPosition,
@@ -203,10 +204,10 @@ function GlassCalendarPopover({
     }
   };
 
-  const handleDayClick = (iso: string) => {
+  const handleDayClick = (iso: string, restoreFocus: boolean) => {
     if (mode === "single") {
       onSelectSingle?.(iso);
-      onClose(true);
+      onClose(restoreFocus);
       return;
     }
     if (!fromDate || (fromDate && toDate)) {
@@ -215,7 +216,7 @@ function GlassCalendarPopover({
     }
     const [nextFrom, nextTo] = iso >= fromDate ? [fromDate, iso] : [iso, fromDate];
     onSelectRange?.({ fromDate: nextFrom, toDate: nextTo });
-    onClose(true);
+    onClose(restoreFocus);
   };
 
   const isoReadout =
@@ -256,9 +257,10 @@ function GlassCalendarPopover({
                 <button
                   key={preset.key}
                   type="button"
-                  onClick={() => {
+                  onClick={(event) => {
+                    event.stopPropagation();
                     onSelectRange?.({ fromDate: preset.fromDate, toDate: preset.toDate });
-                    onClose(true);
+                    onClose(isKeyboardClick(event));
                   }}
                   className={cn(
                     "cursor-pointer rounded-[var(--radius-pill)] border px-2.5 py-1 text-left text-[12px] leading-tight whitespace-nowrap transition-colors duration-[var(--motion-micro)] sm:rounded-[11px] sm:border-transparent sm:px-2.5 sm:py-1.5 sm:text-[12.5px]",
@@ -360,7 +362,10 @@ function GlassCalendarPopover({
                     >
                       <button
                         type="button"
-                        onClick={() => handleDayClick(cell.iso)}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          handleDayClick(cell.iso, isKeyboardClick(event));
+                        }}
                         onMouseEnter={() => {
                           if (mode === "range" && fromDate && !toDate) {
                             setHoverIso(cell.iso);
@@ -396,9 +401,10 @@ function GlassCalendarPopover({
               {mode === "single" ? (
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={(event) => {
+                    event.stopPropagation();
                     onSelectSingle?.(todayIso);
-                    onClose(true);
+                    onClose(isKeyboardClick(event));
                   }}
                   className="h-7 cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 text-[11.5px] font-semibold text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
                 >
@@ -408,13 +414,14 @@ function GlassCalendarPopover({
               {clearable ? (
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={(event) => {
+                    event.stopPropagation();
                     if (mode === "range") {
                       onSelectRange?.({ fromDate: "", toDate: "" });
                     } else {
                       onSelectSingle?.("");
                     }
-                    onClose(true);
+                    onClose(isKeyboardClick(event));
                   }}
                   className="h-7 cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 text-[11.5px] font-semibold text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
                 >
@@ -423,7 +430,10 @@ function GlassCalendarPopover({
               ) : null}
               <button
                 type="button"
-                onClick={() => onClose(true)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onClose(isKeyboardClick(event));
+                }}
                 className="h-7 cursor-pointer rounded-full bg-[var(--accent-primary)] px-2.5 text-[11.5px] font-semibold text-[var(--accent-primary-ink)] transition-colors hover:bg-[var(--accent-primary-hover)]"
               >
                 {t("actions.done")}
@@ -483,7 +493,7 @@ export function GlassDateRangePicker({
   const handleClose = useCallback((restoreFocus = false) => {
     setOpen(false);
     if (restoreFocus) {
-      triggerRef.current?.focus();
+      triggerRef.current?.focus({ preventScroll: true });
     }
   }, []);
 
@@ -655,7 +665,7 @@ export function GlassDatePicker({
   const handleClose = useCallback((restoreFocus = false) => {
     setOpen(false);
     if (restoreFocus) {
-      triggerRef.current?.focus();
+      triggerRef.current?.focus({ preventScroll: true });
     }
   }, []);
 

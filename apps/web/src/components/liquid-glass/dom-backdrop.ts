@@ -80,16 +80,15 @@ export function paintGlassBackdrop(
   ctx.fillStyle = baseBg;
   ctx.fillRect(0, 0, cssW, cssH);
 
-  // For GlassCard inside a stage container, map the card's true spatial position across the stage bloom
-  if (isCard && host) {
-    const stage =
-      host.closest<HTMLElement>(".erp-mist-stage-backdrop, .erp-mist-canvas") ?? host.parentElement;
+  // Only paint spatial gradient blooms when the glass element actually sits over an atmospheric stage
+  const stage = host?.closest<HTMLElement>(".erp-mist-stage-backdrop, .erp-mist-canvas") ?? null;
+  if (stage && host) {
     const hostRect = host.getBoundingClientRect();
-    const stageRect = stage?.getBoundingClientRect();
-    const sw = stageRect && stageRect.width > 10 ? stageRect.width : cssW;
-    const sh = stageRect && stageRect.height > 10 ? stageRect.height : cssH;
-    const ox = stageRect ? hostRect.left - stageRect.left : 0;
-    const oy = stageRect ? hostRect.top - stageRect.top : 0;
+    const stageRect = stage.getBoundingClientRect();
+    const sw = stageRect.width > 10 ? stageRect.width : cssW;
+    const sh = stageRect.height > 10 ? stageRect.height : cssH;
+    const ox = hostRect.left - stageRect.left;
+    const oy = hostRect.top - stageRect.top - (isCard ? 0 : scrollOffset * 0.15);
 
     const blooms: ReadonlyArray<readonly [number, number, number, string]> = isDark
       ? [
@@ -110,52 +109,5 @@ export function paintGlassBackdrop(
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, cssW, cssH);
     }
-    return;
-  }
-
-  // Subtle ambient Duwun Star Royal Indigo + Ocean Teal environmental reflections
-  const shiftY = ((scrollOffset * 0.35) % Math.max(cssH, 48)) - cssH * 0.2;
-  const g1 = ctx.createRadialGradient(
-    cssW * 0.18,
-    cssH * 0.25 + shiftY,
-    2,
-    cssW * 0.18,
-    cssH * 0.25 + shiftY,
-    Math.max(cssW, cssH) * 0.72,
-  );
-  g1.addColorStop(0, isDark ? "rgba(53, 82, 250, 0.24)" : "rgba(45, 67, 214, 0.13)");
-  g1.addColorStop(1, "rgba(45, 67, 214, 0)");
-  ctx.fillStyle = g1;
-  ctx.fillRect(0, 0, cssW, cssH);
-
-  const g2 = ctx.createRadialGradient(
-    cssW * 0.85,
-    cssH * 0.82 - shiftY * 0.5,
-    2,
-    cssW * 0.85,
-    cssH * 0.82 - shiftY * 0.5,
-    Math.max(cssW, cssH) * 0.65,
-  );
-  g2.addColorStop(0, isDark ? "rgba(60, 194, 204, 0.18)" : "rgba(42, 151, 166, 0.12)");
-  g2.addColorStop(1, "rgba(42, 151, 166, 0)");
-  ctx.fillStyle = g2;
-  ctx.fillRect(0, 0, cssW, cssH);
-
-  // Crisp sub-grid lines so rim refraction bends fine optical detail at the curved bevel
-  ctx.strokeStyle = isDark ? "rgba(255, 255, 255, 0.055)" : "rgba(13, 27, 49, 0.055)";
-  ctx.lineWidth = 1;
-  const step = 22;
-  const phaseY = ((scrollOffset % step) + step) % step;
-  for (let x = 0.5; x < cssW; x += step) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, cssH);
-    ctx.stroke();
-  }
-  for (let y = phaseY + 0.5; y < cssH; y += step) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(cssW, y);
-    ctx.stroke();
   }
 }

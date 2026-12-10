@@ -169,7 +169,6 @@ function CatalogPageContent({
   const [newUnitAllowsDecimal, setNewUnitAllowsDecimal] = useState(false);
 
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
-  const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
   const [idempotency] = useState(() => new PayloadIdempotencyTracker());
   const categorySubmitLock = useSubmitLock();
   const brandSubmitLock = useSubmitLock();
@@ -295,12 +294,10 @@ function CatalogPageContent({
       setNewCategoryNameSecondary("");
       setFeedbackError(null);
       const message = t("catalog.messages.createdCategory", { name: created.name });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["categories"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("catalog.errors.createCategory"));
     },
   });
@@ -328,12 +325,10 @@ function CatalogPageContent({
       setNewBrandNameSecondary("");
       setFeedbackError(null);
       const message = t("catalog.messages.createdBrand", { name: created.name });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["brands"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("catalog.errors.createBrand"));
     },
   });
@@ -368,12 +363,10 @@ function CatalogPageContent({
         code: created.code,
         name: created.name,
       });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["units"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("catalog.errors.createUnit"));
     },
   });
@@ -422,13 +415,6 @@ function CatalogPageContent({
         <Alert variant="destructive">
           <AlertTitle>{t("catalog.alerts.actionFailed")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {feedbackSuccess ? (
-        <Alert variant="success">
-          <AlertTitle>{t("common.success")}</AlertTitle>
-          <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 

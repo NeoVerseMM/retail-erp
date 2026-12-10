@@ -222,9 +222,11 @@ test("POS Counter E2E guards: blocks 0-stock & stock overflow, alerts on closed 
     await expect(page.getByTestId("pos-cash-close-trigger")).toBeVisible();
     await expect(page.getByTestId("pos-complete-checkout-btn")).toBeEnabled();
 
-    // 8. Complete the sale cleanly and verify printable invoice dialog appears
+    // 8. Complete the sale cleanly via confirmation dialog and verify printable invoice dialog appears
     await page.getByLabel("Tender amount #1", { exact: true }).fill("8000");
     await page.getByTestId("pos-complete-checkout-btn").click();
+    await expect(page.getByTestId("pos-confirm-sale-modal")).toBeVisible();
+    await page.getByTestId("pos-confirm-sale-submit-btn").click();
 
     await expect(page.getByTestId("invoice-print-sheet")).toBeVisible();
     await page.getByRole("button", { name: "Done" }).click();

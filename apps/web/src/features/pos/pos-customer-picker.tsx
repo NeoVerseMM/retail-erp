@@ -10,6 +10,7 @@ import { formatMoneyDisplay } from "@/components/responsive-table";
 import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SearchInput } from "@/components/ui/search-input";
+import { myanmarScriptClassName } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 
@@ -22,6 +23,7 @@ interface PosCustomerPickerProps {
   readonly currency: string;
   readonly currencyScale: number;
   readonly disabled?: boolean;
+  readonly metaLabel?: string | null;
   readonly onSelect: (customer: PosCustomerItem) => void;
 }
 
@@ -32,6 +34,7 @@ export function PosCustomerPicker({
   currency,
   currencyScale,
   disabled = false,
+  metaLabel = null,
   onSelect,
 }: PosCustomerPickerProps) {
   const { t, formatBilingualName } = useI18n();
@@ -105,6 +108,9 @@ export function PosCustomerPicker({
     ? `${selectedCustomer.code} — ${activeName}`
     : t("table.customer");
 
+  const isAssigned = Boolean(selectedCustomer && !selectedCustomer.isWalkIn);
+  const showAssignedMetaRow = isAssigned && (hasOpenAr || Boolean(metaLabel));
+
   return (
     <>
       <button
@@ -113,21 +119,59 @@ export function PosCustomerPicker({
         disabled={disabled}
         title={triggerTooltip}
         data-testid="pos-customer-picker-trigger"
+        data-assigned={isAssigned ? "true" : undefined}
         onClick={() => setOpen(true)}
-        className="erp-type-table-cell flex min-h-[max(1.75rem,var(--target-size))] w-full min-w-0 items-center justify-between gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2.5 py-0.5 text-left text-[var(--text-primary)] transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-60"
+        className={`erp-type-table-cell flex min-h-[max(2.125rem,var(--target-size))] w-full min-w-0 flex-col justify-center gap-1 rounded-[13px] border px-3 py-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-60 ${
+          isAssigned
+            ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--text-primary)] hover:border-[var(--accent-interactive)]/50"
+            : "border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/85 text-[var(--text-primary)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)]"
+        }`}
       >
-        <span className="flex min-w-0 items-center gap-1.5">
-          <UserRound className="size-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
-          <span className="truncate font-medium">{compactTriggerLabel}</span>
-          {hasOpenAr ? (
-            <span className="erp-type-label shrink-0 rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-1.5 py-0 text-[var(--status-warning-fg)] tabular-nums">
-              {t("pos.arBadge", {
-                amount: formatMoneyDisplay(activeAr, currencyScale, currency),
-              })}
+        <span className="flex w-full min-w-0 items-center justify-between gap-2">
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            <UserRound
+              className={`size-3.5 shrink-0 ${
+                isAssigned ? "text-[var(--accent-interactive)]" : "text-[var(--text-muted)]"
+              }`}
+              aria-hidden="true"
+            />
+            <span
+              className={`min-w-0 flex-1 truncate font-semibold ${myanmarScriptClassName(compactTriggerLabel) ?? ""}`}
+            >
+              {compactTriggerLabel}
             </span>
-          ) : null}
+          </span>
+          <span className="flex shrink-0 items-center gap-1.5">
+            {!isAssigned && metaLabel ? (
+              <span className="text-[11.5px] font-medium whitespace-nowrap text-[var(--text-muted)]">
+                {metaLabel}
+              </span>
+            ) : null}
+            <ChevronDown
+              className="size-3.5 shrink-0 text-[var(--text-muted)]"
+              aria-hidden="true"
+            />
+          </span>
         </span>
-        <ChevronDown className="size-3 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+
+        {showAssignedMetaRow ? (
+          <span className="flex w-full min-w-0 flex-wrap items-center gap-1.5 ps-5.5">
+            {hasOpenAr ? (
+              <span className="erp-type-label inline-flex shrink-0 items-center rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-warning-fg)] tabular-nums">
+                {t("pos.arBadge", {
+                  amount: formatMoneyDisplay(activeAr, currencyScale, currency),
+                })}
+              </span>
+            ) : null}
+            {metaLabel ? (
+              <span
+                className={`inline-flex min-w-0 max-w-full items-center truncate rounded-[var(--radius-pill)] bg-[var(--bg-surface)]/70 px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-interactive)] tabular-nums ${myanmarScriptClassName(metaLabel) ?? ""}`}
+              >
+                {metaLabel}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
       </button>
 
       <ModalDialog

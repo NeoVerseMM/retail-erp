@@ -193,6 +193,11 @@ test("POS Active Cart 2-step register and mobile sheet stay unclipped across vie
     await page.waitForURL("**/admin/pos");
     await expect(page.getByRole("heading", { name: "POS Counter" })).toBeVisible();
 
+    // Verify Grid <-> Fast List View lens toggle
+    await page.getByTestId("pos-view-list").click();
+    await expect(page.getByTestId("pos-catalog-list")).toBeVisible();
+    await page.getByTestId("pos-view-grid").click();
+
     const tiles = page.locator('.erp-pos-grid button:not([aria-disabled="true"])');
     await expect(tiles.first()).toBeVisible();
     for (let i = 0; i < 8; i += 1) {
@@ -201,6 +206,15 @@ test("POS Active Cart 2-step register and mobile sheet stay unclipped across vie
     await expect
       .poll(async () => page.locator('[data-testid^="pos-cart-line-"]').count())
       .toBeGreaterThanOrEqual(8);
+
+    // Verify accessible 1-tap remove at qty=1 + Undo toast restores cart line cleanly
+    const countBeforeRemove = await page.locator('[data-testid^="pos-cart-line-"]').count();
+    await page.getByTestId("pos-qty-dec-0").click();
+    await expect(page.locator('[data-testid^="pos-cart-line-"]')).toHaveCount(
+      countBeforeRemove - 1,
+    );
+    await page.getByTestId("erp-toast-action-btn").first().click();
+    await expect(page.locator('[data-testid^="pos-cart-line-"]')).toHaveCount(countBeforeRemove);
 
     // Add 2 split payment lines in Step 2 to stress-test checkout scrolling & footer pinning
     await page.getByTestId("pos-continue-checkout").click();

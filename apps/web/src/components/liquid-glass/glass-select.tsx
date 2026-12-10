@@ -13,10 +13,13 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
+import { myanmarScriptClassName } from "@/i18n/helpers";
 import { cn } from "@/lib/utils";
 import {
   computePopupPosition,
   handlePopupListKeyDown,
+  isCoarsePointer,
+  isKeyboardClick,
   useLiquidNeckCanvas,
   type GlassPopupAlign,
   type GlassPopupTempo,
@@ -67,6 +70,11 @@ export function GlassListboxPortal({
   const popupRef = useRef<HTMLDivElement>(null);
   const neckRef = useRef<HTMLCanvasElement>(null);
   const [pos, setPos] = useState<PopupPosition | null>(null);
+  const [portalTarget, setPortalTarget] = useState<{
+    readonly host: Element | null;
+    readonly offsetTop: number;
+    readonly offsetLeft: number;
+  }>({ host: null, offsetTop: 0, offsetLeft: 0 });
   const [keepMounted, setKeepMounted] = useState(false);
   const rendered = open || keepMounted;
 
@@ -84,6 +92,17 @@ export function GlassListboxPortal({
     const popup = popupRef.current;
     if (!anchor) {
       return;
+    }
+    const hostDialog = anchor.closest("dialog");
+    if (hostDialog && getComputedStyle(hostDialog).transform !== "none") {
+      const dialogRect = hostDialog.getBoundingClientRect();
+      setPortalTarget({
+        host: hostDialog,
+        offsetTop: dialogRect.top,
+        offsetLeft: dialogRect.left,
+      });
+    } else {
+      setPortalTarget({ host: hostDialog, offsetTop: 0, offsetLeft: 0 });
     }
     const menuW = popup?.offsetWidth ?? Math.max(anchor.offsetWidth, 200);
     const menuH = popup?.offsetHeight ?? Math.min(options.length * 36 + 16, 288);
@@ -104,11 +123,13 @@ export function GlassListboxPortal({
     updatePos();
     const raf = window.requestAnimationFrame(() => {
       updatePos();
-      const selected =
-        popupRef.current?.querySelector<HTMLElement>(
-          '[role="option"][aria-selected="true"]:not([disabled])',
-        ) ?? popupRef.current?.querySelector<HTMLElement>('[role="option"]:not([disabled])');
-      selected?.focus({ preventScroll: true });
+      if (!isCoarsePointer()) {
+        const selected =
+          popupRef.current?.querySelector<HTMLElement>(
+            '[role="option"][aria-selected="true"]:not([disabled])',
+          ) ?? popupRef.current?.querySelector<HTMLElement>('[role="option"]:not([disabled])');
+        selected?.focus({ preventScroll: true });
+      }
     });
     window.addEventListener("resize", updatePos);
     window.addEventListener("scroll", updatePos, true);
@@ -131,8 +152,18 @@ export function GlassListboxPortal({
       }
       onClose(false);
     };
+    const onDocumentKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose(true);
+      }
+    };
     document.addEventListener("pointerdown", onPointerDown, true);
-    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onDocumentKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onDocumentKeyDown);
+    };
   }, [anchorRef, onClose, open]);
 
   useLiquidNeckCanvas(neckRef, open, pos?.anchorWidth ?? 160, tempo);
@@ -140,6 +171,8 @@ export function GlassListboxPortal({
   if (!rendered || typeof document === "undefined") {
     return null;
   }
+
+  const portalHost = portalTarget.host ?? document.body;
 
   return createPortal(
     <>
@@ -149,8 +182,8 @@ export function GlassListboxPortal({
           aria-hidden="true"
           style={{
             position: "fixed",
-            top: `${pos.anchorBottom}px`,
-            left: `${pos.anchorLeft}px`,
+            top: `${pos.anchorBottom - portalTarget.offsetTop}px`,
+            left: `${pos.anchorLeft - portalTarget.offsetLeft}px`,
             width: `${Math.max(60, Math.min(pos.anchorWidth, 260))}px`,
             height: "10px",
             zIndex: 69,
@@ -171,8 +204,8 @@ export function GlassListboxPortal({
         onKeyDown={(event) => handlePopupListKeyDown(event, popupRef.current, () => onClose(true))}
         style={{
           position: "fixed",
-          top: pos ? `${pos.top}px` : "-9999px",
-          left: pos ? `${pos.left}px` : "-9999px",
+          top: pos ? `${pos.top - portalTarget.offsetTop}px` : "-9999px",
+          left: pos ? `${pos.left - portalTarget.offsetLeft}px` : "-9999px",
           minWidth: pos && pos.minWidth > 0 ? `${pos.minWidth}px` : "12.5rem",
           zIndex: 70,
         }}
@@ -197,10 +230,11 @@ export function GlassListboxPortal({
                   disabled={opt.disabled}
                   aria-selected={isSelected}
                   style={{ "--lg-i": idx } as CSSProperties}
-                  onClick={() => {
+                  onClick={(event) => {
+                    event.stopPropagation();
                     if (opt.disabled) return;
                     onSelect(opt.value);
-                    onClose(true);
+                    onClose(isKeyboardClick(event));
                   }}
                   className={cn(
                     "erp-lg-menu-item flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-3 rounded-[13px] px-2.5 py-1.5 text-left text-[13px] leading-[1.25] transition-colors duration-[var(--motion-micro)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40",
@@ -209,7 +243,11 @@ export function GlassListboxPortal({
                       : "font-medium text-[var(--text-primary)]",
                   )}
                 >
-                  <span className="min-w-0 flex-1 truncate">{opt.label}</span>
+                  <span
+                    className={cn("min-w-0 flex-1 truncate", myanmarScriptClassName(opt.label))}
+                  >
+                    {opt.label}
+                  </span>
                   <span
                     aria-hidden="true"
                     className="inline-flex size-4 shrink-0 items-center justify-center"
@@ -228,7 +266,7 @@ export function GlassListboxPortal({
         </div>
       </div>
     </>,
-    document.body,
+    portalHost,
   );
 }
 
@@ -289,7 +327,7 @@ export function GlassSelect({
   const handleClose = useCallback((restoreFocus = false) => {
     setOpen(false);
     if (restoreFocus) {
-      triggerRef.current?.focus();
+      triggerRef.current?.focus({ preventScroll: true });
     }
   }, []);
 
@@ -324,7 +362,12 @@ export function GlassSelect({
         disabled={disabled}
         data-testid={testId}
         data-active={active ? "true" : "false"}
-        onClick={() => !disabled && setOpen((prev) => !prev)}
+        onClick={(event) => {
+          event.stopPropagation();
+          if (!disabled) {
+            setOpen((prev) => !prev);
+          }
+        }}
         onKeyDown={(event) => {
           if (disabled) return;
           if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
@@ -333,10 +376,10 @@ export function GlassSelect({
           }
         }}
         className={cn(
-          "erp-input-tactile relative inline-flex max-w-full min-w-0 cursor-pointer items-center justify-between transition-[background-color,border-color,color,box-shadow,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50",
+          "erp-input-tactile relative inline-flex max-w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between transition-[background-color,border-color,color,box-shadow,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50",
           variant === "pill"
             ? cn(
-                "erp-type-label h-8 min-h-[max(2rem,var(--target-size))] gap-1.5 rounded-[var(--radius-pill)] border ps-3 pe-2.5 leading-none",
+                "erp-type-label min-h-[max(2.125rem,var(--target-size))] gap-1.5 rounded-[var(--radius-pill)] border ps-3 pe-2.5 py-1",
                 active
                   ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
                   : "border-[var(--border-subtle)] bg-[var(--bg-input)] font-medium text-[var(--text-primary)] hover:border-[var(--border-default)]",
@@ -354,7 +397,9 @@ export function GlassSelect({
               {icon}
             </span>
           ) : null}
-          <span className="truncate">{displayLabel}</span>
+          <span className={cn("truncate", myanmarScriptClassName(displayLabel))}>
+            {displayLabel}
+          </span>
         </span>
         <ChevronDown
           aria-hidden="true"

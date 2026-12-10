@@ -479,7 +479,6 @@ function StaffPosPinAdminSection({
   const { pushToast } = useToast();
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
-  const [pinNotice, setPinNotice] = useState<string | null>(null);
 
   const setPinMutation = useMutation({
     mutationFn: async (pin: string) => {
@@ -495,17 +494,15 @@ function StaffPosPinAdminSection({
     onSuccess: (res) => {
       setPinInput("");
       setPinError(null);
-      const msg = t("users.pinUpdatedNotice", {
-        dateTime: formatDisplayDateTime(res.pinSetAt, locale),
-      });
-      setPinNotice(msg);
       pushToast({
         title: t("users.pinUpdatedToast", { name: member.fullName }),
+        description: t("users.pinUpdatedNotice", {
+          dateTime: formatDisplayDateTime(res.pinSetAt, locale),
+        }),
         variant: "success",
       });
     },
     onError: (err) => {
-      setPinNotice(null);
       setPinError(err instanceof Error ? err.message : t("errors.unableUpdatePosPin"));
     },
   });
@@ -522,14 +519,13 @@ function StaffPosPinAdminSection({
     onSuccess: () => {
       setPinInput("");
       setPinError(null);
-      setPinNotice(t("users.pinDisabledNotice"));
       pushToast({
         title: t("users.pinDisabledToast", { name: member.fullName }),
+        description: t("users.pinDisabledNotice"),
         variant: "info",
       });
     },
     onError: (err) => {
-      setPinNotice(null);
       setPinError(err instanceof Error ? err.message : t("users.disablePinError"));
     },
   });
@@ -551,13 +547,6 @@ function StaffPosPinAdminSection({
               <Alert variant="destructive" role="alert">
                 <AlertTitle>{t("users.pinErrorTitle")}</AlertTitle>
                 <AlertDescription>{pinError}</AlertDescription>
-              </Alert>
-            ) : null}
-
-            {pinNotice ? (
-              <Alert role="status">
-                <AlertTitle>{t("users.pinUpdatedTitle")}</AlertTitle>
-                <AlertDescription>{pinNotice}</AlertDescription>
               </Alert>
             ) : null}
 

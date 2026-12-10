@@ -197,7 +197,6 @@ function PaymentsPageContent() {
   const [printReceiptId, setPrintReceiptId] = useState<string | null>(null);
 
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
-  const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
 
   const branchesQuery = useQuery({
     queryKey: queryKeys.branches.options(session?.tenant?.id),
@@ -361,7 +360,6 @@ function PaymentsPageContent() {
         paymentNumber: created.paymentNumber,
         receiptNumber: created.receiptNumber ?? t("payments.receiptIssuedFallback"),
       });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       if (created.receiptId) {
         setPrintReceiptId(created.receiptId);
@@ -378,7 +376,6 @@ function PaymentsPageContent() {
       void queryClient.invalidateQueries({ queryKey: ["daily-closing-preview"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("errors.recordPayment"));
     },
   });
@@ -386,7 +383,6 @@ function PaymentsPageContent() {
   function handleRecordPaymentSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setFeedbackError(null);
-    setFeedbackSuccess(null);
     if (!effectiveBranchId || !effectiveCustomerId || !payAmount.trim()) {
       setFeedbackError(t("payments.requiredFieldsError"));
       return;
@@ -488,13 +484,6 @@ function PaymentsPageContent() {
         <Alert variant="destructive">
           <AlertTitle>{t("payments.errorAlertTitle")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {feedbackSuccess ? (
-        <Alert variant="success">
-          <AlertTitle>{t("common.success")}</AlertTitle>
-          <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 

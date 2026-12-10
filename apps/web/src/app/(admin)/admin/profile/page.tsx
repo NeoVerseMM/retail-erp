@@ -63,7 +63,6 @@ export default function MyProfilePage() {
     phone?: string;
   }>({});
   const [profileError, setProfileError] = useState<string | null>(null);
-  const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -72,14 +71,12 @@ export default function MyProfilePage() {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
-  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
 
   const [pinCurrentPassword, setPinCurrentPassword] = useState("");
   const [posPin, setPosPin] = useState("");
   const [confirmPosPin, setConfirmPosPin] = useState("");
   const [showPosPin, setShowPosPin] = useState(false);
   const [posPinError, setPosPinError] = useState<string | null>(null);
-  const [posPinSuccess, setPosPinSuccess] = useState<string | null>(null);
   const [revokeAllError, setRevokeAllError] = useState<string | null>(null);
 
   const [mfaPassword, setMfaPassword] = useState("");
@@ -90,7 +87,6 @@ export default function MyProfilePage() {
   const [mfaDisablePassword, setMfaDisablePassword] = useState("");
   const [mfaDisableCode, setMfaDisableCode] = useState("");
   const [mfaError, setMfaError] = useState<string | null>(null);
-  const [mfaSuccess, setMfaSuccess] = useState<string | null>(null);
 
   const fullNameRef = useRef<HTMLInputElement>(null);
   const currentPwdRef = useRef<HTMLInputElement>(null);
@@ -138,7 +134,6 @@ export default function MyProfilePage() {
     },
     onSuccess: (updated) => {
       setProfileError(null);
-      setProfileSuccess(t("profile.profileSavedNotice"));
       setProfileDraft({});
       queryClient.setQueryData(["my-user-profile"], updated);
       applyUserProfile({
@@ -148,7 +143,6 @@ export default function MyProfilePage() {
       pushToast({ title: t("profile.profileSavedNotice"), variant: "success" });
     },
     onError: (err) => {
-      setProfileSuccess(null);
       setProfileError(err instanceof Error ? err.message : t("profile.updateProfileError"));
     },
   });
@@ -179,7 +173,6 @@ export default function MyProfilePage() {
             ? t("profile.revokedSessionsSingular")
             : t("profile.revokedSessionsPlural", { count: revokedCount });
       const summary = `${t("profile.passwordChangedBase")} ${revokedSummary}`;
-      setPasswordSuccess(summary);
       pushToast({
         title: t("profile.passwordChangedTitle"),
         description: summary,
@@ -187,7 +180,6 @@ export default function MyProfilePage() {
       });
     },
     onError: (err) => {
-      setPasswordSuccess(null);
       setPasswordError(err instanceof Error ? err.message : t("profile.unableUpdatePasswordError"));
     },
   });
@@ -207,12 +199,13 @@ export default function MyProfilePage() {
       setPosPin("");
       setConfirmPosPin("");
       setPosPinError(null);
-      const msg = `${t("profile.posPinSavedNotice")} (${formatDisplayDateTime(res.pinSetAt, locale)})`;
-      setPosPinSuccess(msg);
-      pushToast({ title: t("profile.posPinSavedNotice"), variant: "success" });
+      pushToast({
+        title: t("profile.posPinSavedNotice"),
+        description: formatDisplayDateTime(res.pinSetAt, locale),
+        variant: "success",
+      });
     },
     onError: (err) => {
-      setPosPinSuccess(null);
       setPosPinError(err instanceof Error ? err.message : t("errors.unableUpdatePosPin"));
     },
   });
@@ -252,10 +245,8 @@ export default function MyProfilePage() {
       setMfaConfirmCode("");
       setCopiedMfaSecret(false);
       setMfaError(null);
-      setMfaSuccess(null);
     },
     onError: (err) => {
-      setMfaSuccess(null);
       setMfaError(err instanceof Error ? err.message : t("profile.mfaEnrollError"));
     },
   });
@@ -275,7 +266,6 @@ export default function MyProfilePage() {
       setMfaConfirmCode("");
       setCopiedMfaSecret(false);
       setMfaError(null);
-      setMfaSuccess(t("profile.mfaEnabledToast"));
       queryClient.setQueryData<UserMfaStatusResponseDto>(["my-mfa-status"], (prev) => ({
         enabled: res.enabled,
         required: prev?.required ?? false,
@@ -284,7 +274,6 @@ export default function MyProfilePage() {
       pushToast({ title: t("profile.mfaEnabledToast"), variant: "success" });
     },
     onError: (err) => {
-      setMfaSuccess(null);
       setMfaError(err instanceof Error ? err.message : t("profile.mfaConfirmError"));
     },
   });
@@ -304,7 +293,6 @@ export default function MyProfilePage() {
       setMfaDisableCode("");
       setShowDisableMfaForm(false);
       setMfaError(null);
-      setMfaSuccess(t("profile.mfaDisabledToast"));
       queryClient.setQueryData<UserMfaStatusResponseDto>(["my-mfa-status"], (prev) => ({
         enabled: res.enabled,
         required: prev?.required ?? false,
@@ -313,7 +301,6 @@ export default function MyProfilePage() {
       pushToast({ title: t("profile.mfaDisabledToast"), variant: "info" });
     },
     onError: (err) => {
-      setMfaSuccess(null);
       setMfaError(err instanceof Error ? err.message : t("profile.mfaDisableError"));
     },
   });
@@ -321,7 +308,6 @@ export default function MyProfilePage() {
   function handleEnrollMfaSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setMfaError(null);
-    setMfaSuccess(null);
     if (!mfaPassword) {
       setMfaError(t("profile.currentPasswordRequiredError"));
       return;
@@ -332,7 +318,6 @@ export default function MyProfilePage() {
   function handleConfirmMfaSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setMfaError(null);
-    setMfaSuccess(null);
     if (!mfaEnrollment) {
       return;
     }
@@ -350,7 +335,6 @@ export default function MyProfilePage() {
   function handleDisableMfaSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setMfaError(null);
-    setMfaSuccess(null);
     if (!mfaDisablePassword) {
       setMfaError(t("profile.currentPasswordRequiredError"));
       return;
@@ -369,7 +353,6 @@ export default function MyProfilePage() {
   function handlePosPinSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setPosPinError(null);
-    setPosPinSuccess(null);
     if (!pinCurrentPassword) {
       setPosPinError(t("profile.currentPasswordRequiredError"));
       return;
@@ -388,7 +371,6 @@ export default function MyProfilePage() {
   function handleProfileSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setProfileError(null);
-    setProfileSuccess(null);
     const trimmedName = fullNameValue.trim();
     if (!trimmedName) {
       setProfileError(t("profile.fullNameRequiredError"));
@@ -404,7 +386,6 @@ export default function MyProfilePage() {
   function handlePasswordSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setPasswordError(null);
-    setPasswordSuccess(null);
 
     if (!currentPassword) {
       setPasswordError(t("profile.currentPasswordRequiredError"));
@@ -555,13 +536,6 @@ export default function MyProfilePage() {
                 <Alert variant="destructive" role="alert">
                   <AlertTitle>{t("errors.title")}</AlertTitle>
                   <AlertDescription>{profileError}</AlertDescription>
-                </Alert>
-              ) : null}
-
-              {profileSuccess ? (
-                <Alert role="status" aria-live="polite">
-                  <AlertTitle>{t("status.ACTIVE")}</AlertTitle>
-                  <AlertDescription>{profileSuccess}</AlertDescription>
                 </Alert>
               ) : null}
 
@@ -733,13 +707,6 @@ export default function MyProfilePage() {
                 <Alert variant="destructive" role="alert">
                   <AlertTitle>{t("errors.title")}</AlertTitle>
                   <AlertDescription>{passwordError}</AlertDescription>
-                </Alert>
-              ) : null}
-
-              {passwordSuccess ? (
-                <Alert role="status" aria-live="polite" data-testid="password-changed-status">
-                  <AlertTitle>{t("profile.passwordChangedTitle")}</AlertTitle>
-                  <AlertDescription>{passwordSuccess}</AlertDescription>
                 </Alert>
               ) : null}
 
@@ -988,13 +955,6 @@ export default function MyProfilePage() {
                     </Alert>
                   ) : null}
 
-                  {posPinSuccess ? (
-                    <Alert role="status" aria-live="polite" data-testid="pos-pin-saved-status">
-                      <AlertTitle>{t("profile.posPinSavedNotice")}</AlertTitle>
-                      <AlertDescription>{posPinSuccess}</AlertDescription>
-                    </Alert>
-                  ) : null}
-
                   <form
                     onSubmit={handlePosPinSubmit}
                     noValidate
@@ -1140,13 +1100,6 @@ export default function MyProfilePage() {
                     </Alert>
                   ) : null}
 
-                  {mfaSuccess ? (
-                    <Alert role="status" aria-live="polite" data-testid="mfa-success-alert">
-                      <AlertTitle>{t("profile.mfaCardTitle")}</AlertTitle>
-                      <AlertDescription>{mfaSuccess}</AlertDescription>
-                    </Alert>
-                  ) : null}
-
                   {mfaStatusQuery.isLoading ? (
                     <FormCardSkeleton rows={2} columns={1} label={t("actions.loading")} />
                   ) : mfaStatusQuery.data?.enabled ? (
@@ -1163,7 +1116,6 @@ export default function MyProfilePage() {
                             data-testid="mfa-disable-start-button"
                             onClick={() => {
                               setMfaError(null);
-                              setMfaSuccess(null);
                               setShowDisableMfaForm(true);
                             }}
                             className="min-h-[max(1.75rem,var(--target-size))] shrink-0 text-[var(--status-danger-fg)]"

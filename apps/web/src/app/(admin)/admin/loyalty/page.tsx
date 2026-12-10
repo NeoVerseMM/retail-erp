@@ -73,7 +73,6 @@ export default function AdminLoyaltyPage() {
   const [adjustNotes, setAdjustNotes] = useState("");
 
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
-  const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
   const [idempotency] = useState(() => new PayloadIdempotencyTracker());
   const programSubmitLock = useSubmitLock();
   const ruleSubmitLock = useSubmitLock();
@@ -152,12 +151,10 @@ export default function AdminLoyaltyPage() {
     onSuccess: (saved) => {
       setFeedbackError(null);
       const message = t("loyalty.savedProgramToast", { name: saved.name });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["loyalty-program"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("loyalty.saveProgramError"));
     },
   });
@@ -183,12 +180,10 @@ export default function AdminLoyaltyPage() {
       const message = t("loyalty.createdRuleToast", {
         ruleType: localizeStatus(created.ruleType),
       });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["loyalty-program"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("loyalty.createRuleError"));
     },
   });
@@ -210,12 +205,10 @@ export default function AdminLoyaltyPage() {
         ruleType: localizeStatus(updated.ruleType),
         status: updated.isActive ? t("status.ACTIVE") : t("status.INACTIVE"),
       });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "info" });
       void queryClient.invalidateQueries({ queryKey: ["loyalty-program"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("loyalty.updateRuleError"));
     },
   });
@@ -245,14 +238,12 @@ export default function AdminLoyaltyPage() {
         delta: tx.pointsDelta,
         balance: tx.balanceAfter,
       });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       setAdjustDelta("");
       setAdjustNotes("");
       void queryClient.invalidateQueries({ queryKey: ["loyalty-account", effectiveCustomerId] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("loyalty.adjustPointsError"));
     },
   });
@@ -271,12 +262,10 @@ export default function AdminLoyaltyPage() {
         accounts: result.accountsSwept,
         points: result.pointsExpired,
       });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "info" });
       void queryClient.invalidateQueries({ queryKey: ["loyalty-account"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("loyalty.expireSweepError"));
     },
   });
@@ -381,13 +370,6 @@ export default function AdminLoyaltyPage() {
         <Alert variant="destructive">
           <AlertTitle>{t("loyalty.errorTitle")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {feedbackSuccess ? (
-        <Alert>
-          <AlertTitle>{t("common.success")}</AlertTitle>
-          <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 

@@ -79,7 +79,6 @@ function AdminExpensesPageContent() {
     searchParams.get("tab") === "categories" ? "categories" : "expenses",
   );
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
-  const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
 
   // Filters (initialized from URL search params)
   const [page, setPage] = useState(() => {
@@ -231,12 +230,10 @@ function AdminExpensesPageContent() {
       setNewCategoryActive(true);
       setFeedbackError(null);
       const message = t("expenses.createdCategoryToast", { name: created.name });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["expense-categories"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("expenses.createCategoryApiError"));
     },
   });
@@ -266,12 +263,10 @@ function AdminExpensesPageContent() {
       setEditingCategoryName("");
       setFeedbackError(null);
       const message = t("expenses.updatedCategoryToast", { name: updated.name });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["expense-categories"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("expenses.updateCategoryError"));
     },
   });
@@ -327,13 +322,6 @@ function AdminExpensesPageContent() {
         <Alert variant="destructive">
           <AlertTitle>{t("expenses.errorAlertTitle")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {feedbackSuccess ? (
-        <Alert variant="success">
-          <AlertTitle>{t("expenses.successAlertTitle")}</AlertTitle>
-          <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 

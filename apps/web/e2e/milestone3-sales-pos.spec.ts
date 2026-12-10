@@ -136,7 +136,9 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   await posSearch.fill("");
 
   await page.getByLabel("Qty #1", { exact: true }).fill("3");
+  await page.getByTestId("pos-line-edit-0").click();
   await page.getByLabel("Selling price #1", { exact: true }).fill("9500");
+  await page.getByTestId("pos-line-edit-done-0").click();
   await expect(page.getByText("28,500.00 MMK").first()).toBeVisible();
 
   // Verify screen-change persistence (navigate to Products & Prices and return to POS Counter)
@@ -159,6 +161,8 @@ test("Milestone 3 Staff Admin ERP workflow: Customers, POS Checkout, Invoices & 
   await page.getByTestId("pos-continue-checkout").click();
   await page.getByLabel("Tender amount #1", { exact: true }).fill("10000");
   await page.getByTestId("pos-complete-checkout-btn").click();
+  await expect(page.getByTestId("pos-confirm-sale-modal")).toBeVisible();
+  await page.getByTestId("pos-confirm-sale-submit-btn").click();
 
   // Printable thermal invoice dialog opens automatically after POS checkout
   await expect(page.getByTestId("invoice-print-sheet")).toBeVisible();

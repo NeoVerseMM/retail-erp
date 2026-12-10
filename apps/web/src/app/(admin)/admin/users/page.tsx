@@ -103,7 +103,6 @@ function UsersPageContent() {
   const [inviteBranchId, setInviteBranchId] = useState("");
 
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
-  const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
   const [idempotency] = useState(() => new PayloadIdempotencyTracker());
   const inviteSubmitLock = useSubmitLock();
 
@@ -230,12 +229,10 @@ function UsersPageContent() {
       setInviteModalOpen(false);
       setFeedbackError(null);
       const message = t("users.inviteSentToast", { email: created.email });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["user-invitations"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("users.sendInviteError"));
     },
   });
@@ -243,7 +240,6 @@ function UsersPageContent() {
   function handleSendInvite(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setFeedbackError(null);
-    setFeedbackSuccess(null);
     if (!inviteEmail.trim() || !effectiveInviteRoleId) {
       setFeedbackError(t("users.inviteRequired"));
       return;
@@ -420,13 +416,6 @@ function UsersPageContent() {
         <Alert variant="destructive">
           <AlertTitle>{t("errors.operationFailed")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {feedbackSuccess ? (
-        <Alert variant="success">
-          <AlertTitle>{t("common.success")}</AlertTitle>
-          <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 

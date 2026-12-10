@@ -107,7 +107,6 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
   const [returnInvoiceId, setReturnInvoiceId] = useState("");
   const [returnInputs, setReturnInputs] = useState<Record<string, string>>({});
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
-  const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
 
   const purchaseDetailQuery = useQuery({
     queryKey: ["purchase-detail", purchaseId],
@@ -161,13 +160,11 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
       const message = t("purchases.toasts.poApproved", {
         purchaseNumber: approved.purchaseNumber,
       });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["purchases"] });
       void queryClient.invalidateQueries({ queryKey: ["purchase-detail", approved.id] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("purchases.errors.approvePurchase"));
     },
   });
@@ -218,7 +215,6 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
         purchaseNumber: updated.purchaseNumber,
         status: locale === "MY" ? localizeStatus(updated.status) : updated.status,
       });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["purchases"] });
       void queryClient.invalidateQueries({ queryKey: ["purchase-detail", updated.id] });
@@ -227,7 +223,6 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
       void queryClient.invalidateQueries({ queryKey: ["products"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("purchases.errors.receiveGoods"));
     },
   });
@@ -251,7 +246,6 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
       const message = t("purchases.toasts.poCancelled", {
         purchaseNumber: cancelled.purchaseNumber,
       });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "info" });
       void queryClient.invalidateQueries({ queryKey: ["purchases"] });
       void queryClient.invalidateQueries({ queryKey: ["purchase-detail", cancelled.id] });
@@ -259,7 +253,6 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
       void queryClient.invalidateQueries({ queryKey: ["supplier-detail", cancelled.supplierId] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("purchases.errors.cancelPurchase"));
     },
   });
@@ -310,7 +303,6 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
       const message = t("purchases.toasts.supplierInvoiceRecorded", {
         invoiceNumber: created.invoiceNumber,
       });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["purchase-detail", purchaseId] });
       void queryClient.invalidateQueries({ queryKey: ["purchases"] });
@@ -320,7 +312,6 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
       void queryClient.invalidateQueries({ queryKey: ["supplier-statement"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(
         err instanceof Error ? err.message : t("purchases.errors.createSupplierInvoice"),
       );
@@ -346,7 +337,6 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
       const message = t("purchases.toasts.supplierInvoiceVoided", {
         invoiceNumber: voided.invoiceNumber,
       });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "info" });
       void queryClient.invalidateQueries({ queryKey: ["purchase-detail", purchaseId] });
       void queryClient.invalidateQueries({ queryKey: ["purchases"] });
@@ -354,7 +344,6 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
       void queryClient.invalidateQueries({ queryKey: ["supplier-detail", voided.supplierId] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(
         err instanceof Error ? err.message : t("purchases.errors.voidSupplierInvoice"),
       );
@@ -394,7 +383,6 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
         purchaseNumber: updated.purchaseNumber,
         outstanding: formatMoneyDisplay(updated.outstandingAmount, currencyScale, currency),
       });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["purchases"] });
       void queryClient.invalidateQueries({ queryKey: ["purchase-detail", updated.id] });
@@ -408,7 +396,6 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
       void queryClient.invalidateQueries({ queryKey: ["daily-closing-preview"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("errors.recordPayment"));
     },
   });
@@ -470,7 +457,6 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
       const message = t("purchases.toasts.purchaseReturnRecorded", {
         returnNumber: created.returnNumber,
       });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void queryClient.invalidateQueries({ queryKey: ["purchases"] });
       void queryClient.invalidateQueries({ queryKey: ["purchase-detail", purchaseId] });
@@ -480,7 +466,6 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
       void queryClient.invalidateQueries({ queryKey: ["products"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(
         err instanceof Error ? err.message : t("purchases.errors.createPurchaseReturn"),
       );
@@ -668,13 +653,6 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
         <Alert variant="destructive" role="alert">
           <AlertTitle>{t("errors.actionFailed")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {feedbackSuccess ? (
-        <Alert>
-          <AlertTitle>{t("purchases.feedbackSuccessTitle")}</AlertTitle>
-          <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 

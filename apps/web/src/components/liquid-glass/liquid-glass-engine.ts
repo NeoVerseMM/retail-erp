@@ -165,6 +165,68 @@ void main() {
   float pressGlow = uState.x;
   float hoverAmt = uState.y;
 
+  // Crystal Clear Glass optical path (uTint.a <= 0.001): truly transparent body + pure specular rim
+  if (uTint.a <= 0.001) {
+    vec2 clearHalf = max(uRect.zw - vec2(0.55), vec2(1.0));
+    float clearR = min(max(uParam.x - 0.55, 0.0), min(clearHalf.x, clearHalf.y));
+    float cd = sdRoundBox(px - uRect.xy, clearHalf, clearR);
+    float cMask = smoothstep(0.85, -0.85, cd);
+    if (cMask <= 0.001) {
+      outColor = vec4(0.0);
+      return;
+    }
+
+    float cEps = 1.0;
+    vec2 cGrad = normalize(vec2(
+      sdRoundBox(px + vec2(cEps, 0.0) - uRect.xy, clearHalf, clearR) - sdRoundBox(px - vec2(cEps, 0.0) - uRect.xy, clearHalf, clearR),
+      sdRoundBox(px + vec2(0.0, cEps) - uRect.xy, clearHalf, clearR) - sdRoundBox(px - vec2(0.0, cEps) - uRect.xy, clearHalf, clearR)
+    ) + vec2(1e-5));
+
+    float cEdge = clamp(1.0 - (-cd) / max(bevel, 1.0), 0.0, 1.0);
+    float topDome = clamp(1.0 - (px.y / max(uRes.y * 0.75, 1.0)), 0.0, 1.0);
+
+    vec2 lightDir = normalize(vec2(-0.52, -0.85));
+    vec2 toMouse = uMouse - px;
+    float mouseDist = length(toMouse);
+    vec2 mouseDir = toMouse / max(mouseDist, 1.0);
+    float mouseInf = exp(-mouseDist / 140.0) * (0.4 + hoverAmt * 0.5);
+    vec2 actLight = normalize(mix(lightDir, mouseDir, mouseInf * 0.6));
+
+    float rimBand = smoothstep(1.25, 0.0, abs(cd + 0.75));
+    float edgeStroke = smoothstep(1.0, 0.0, abs(cd));
+    float specTop = pow(max(0.0, dot(cGrad, actLight)), 2.0);
+    float specBounce = pow(max(0.0, dot(cGrad, -actLight)), 2.8);
+    float innerSheen = pow(cEdge, 4.2);
+    float cursorGlow = exp(-mouseDist / 85.0) * (0.04 + pressGlow * 0.14 + hoverAmt * 0.06);
+
+    if (uDark > 0.5) {
+      // Pure spotless crystal glass on dark surfaces: transparent middle + luminous white Fresnel rim
+      float bodyAlpha = 0.04 + hoverAmt * 0.035 + pow(topDome, 2.2) * 0.045;
+      float rimAlpha = rimBand * (0.16 + 0.44 * specTop + 0.14 * specBounce) + edgeStroke * 0.1 + innerSheen * 0.07 * (0.3 + 0.7 * specTop);
+      float totalAlpha = clamp(bodyAlpha + rimAlpha + cursorGlow, 0.0, 0.92);
+      outColor = vec4(vec3(0.97, 0.98, 1.0), cMask * totalAlpha);
+    } else {
+      // Pure spotless crystal glass on light surfaces: Porter-Duff over-composited clear body, hairline edge, and white specular rim
+      vec4 body = vec4(vec3(0.96, 0.98, 1.0), clamp(0.02 + hoverAmt * 0.045 + pow(topDome, 2.2) * 0.035, 0.0, 0.3));
+      vec4 innerShade = vec4(vec3(0.74, 0.78, 0.86), innerSheen * (0.06 + 0.08 * specBounce));
+      vec4 stroke = vec4(vec3(0.56, 0.61, 0.71), edgeStroke * clamp(0.36 + 0.14 * specBounce - 0.1 * specTop, 0.18, 0.52));
+      vec4 spec = vec4(vec3(1.0), clamp(rimBand * (0.18 + 0.54 * specTop) + cursorGlow, 0.0, 0.85));
+
+      vec3 premul = body.rgb * body.a;
+      float a = body.a;
+      premul = innerShade.rgb * innerShade.a + premul * (1.0 - innerShade.a);
+      a = innerShade.a + a * (1.0 - innerShade.a);
+      premul = stroke.rgb * stroke.a + premul * (1.0 - stroke.a);
+      a = stroke.a + a * (1.0 - stroke.a);
+      premul = spec.rgb * spec.a + premul * (1.0 - spec.a);
+      a = spec.a + a * (1.0 - spec.a);
+
+      vec3 finalRgb = a > 0.0001 ? premul / a : vec3(1.0);
+      outColor = vec4(finalRgb, cMask * a);
+    }
+    return;
+  }
+
   float eps = 1.2;
   float dx = shapeDist(px + vec2(eps, 0.0)) - shapeDist(px - vec2(eps, 0.0));
   float dy = shapeDist(px + vec2(0.0, eps)) - shapeDist(px - vec2(0.0, eps));
@@ -196,17 +258,11 @@ void main() {
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(vec3(luma), col, uDark > 0.5 ? 1.2 : 1.14);
 
-  // Jewel-bright tinted glass vs crystal clear optical lens
-  if (uTint.a > 0.001) {
-    float bodyMix = mix(uTint.a, uTint.a * 0.9, slope * 0.42);
-    col = mix(col, uTint.rgb, bodyMix);
-    float topDome = clamp(0.5 - (px.y - uRect.y) / max(uRect.w * 2.0, 1.0), 0.0, 1.0);
-    col += mix(uTint.rgb * 0.45, vec3(1.0), 0.65) * pow(topDome, 2.4) * (0.08 + hoverAmt * 0.05);
-  } else {
-    vec3 clearTint = uDark > 0.5 ? vec3(0.11, 0.12, 0.15) : vec3(1.0);
-    float baseCover = uDark > 0.5 ? 0.14 : 0.22;
-    col = mix(col, clearTint, baseCover * (1.0 - slope * 0.6));
-  }
+  // Jewel-bright tinted glass
+  float bodyMix = mix(uTint.a, uTint.a * 0.9, slope * 0.42);
+  col = mix(col, uTint.rgb, bodyMix);
+  float topDome = clamp(0.5 - (px.y - uRect.y) / max(uRect.w * 2.0, 1.0), 0.0, 1.0);
+  col += mix(uTint.rgb * 0.45, vec3(1.0), 0.65) * pow(topDome, 2.4) * (0.08 + hoverAmt * 0.05);
 
   // Razor-thin 1.3px diamond Fresnel specular rim + cursor catchlight
   vec2 lightDir = normalize(vec2(-0.55, -0.84));
@@ -496,8 +552,8 @@ function createSharedEngine(): SharedEngineInstance | null {
         0.0,
       );
 
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      // Write straight RGBA directly from the fullscreen quad (context uses premultipliedAlpha: false)
+      gl.disable(gl.BLEND);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
 
       outCtx.clearRect(0, 0, pxW, pxH);

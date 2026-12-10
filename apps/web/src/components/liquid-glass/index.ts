@@ -52,6 +52,7 @@ export {
   type GlassSelectOption,
   type GlassSelectProps,
 } from "./glass-select";
+export { isCoarsePointer, isKeyboardClick } from "./glass-popup-utils";
 export { GlassSurface, type GlassSurfaceProps } from "./glass-surface";
 export {
   getSharedLiquidGlassEngine,

@@ -86,9 +86,14 @@ test("Milestone 5 Staff Admin ERP workflow: Expenses, Reports, Settings/Sequence
   await page.waitForURL(/\/admin\/expenses(?:\?.*)?$/);
   await expect(page.getByText(/Recorded expense EXP-.*\(12,000\.00 MMK\)/).first()).toBeVisible();
 
-  const dismissToastButtons = page.locator('[data-testid="erp-toast-region"] button');
+  const dismissToastButtons = page.locator(
+    '[data-testid="erp-toast-region"] button:not([disabled])',
+  );
   while ((await dismissToastButtons.count()) > 0) {
-    await dismissToastButtons.first().click();
+    await dismissToastButtons
+      .first()
+      .click({ timeout: 1_500 })
+      .catch(() => undefined);
   }
 
   const voidableRow = page.locator("tr", { hasText: `Voidable charge ${uniqueSuffix}` });

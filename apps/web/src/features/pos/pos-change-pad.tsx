@@ -33,14 +33,14 @@ export function PosChangePad({
   }
 
   return (
-    <div data-testid="pos-cash-change-pad" className="space-y-1">
+    <div data-testid="pos-cash-change-pad" className="space-y-1.5">
       <div className="flex items-center justify-between gap-1">
         <span className="erp-type-label text-[var(--text-muted)]">
           {t("pos.quickCashBillsTitle")} ({currency})
         </span>
       </div>
 
-      <div className="flex flex-wrap gap-1">
+      <div className="flex flex-wrap gap-1.5">
         {billSuggestions.map((amount) => {
           const isSelected = currentCashAmount.trim() === amount;
           const formattedFull = formatMoneyDisplay(amount, currencyScale, currency);
@@ -53,7 +53,7 @@ export function PosChangePad({
               aria-pressed={isSelected}
               data-testid={`pos-quick-cash-btn-${amount}`}
               onClick={() => onSelectTenderAmount(amount)}
-              className="erp-chip flex-1 justify-center px-2 py-0.5 font-semibold whitespace-nowrap tabular-nums"
+              className="pos-bill-pill erp-type-label inline-flex flex-1 items-center justify-center px-2.5 font-semibold whitespace-nowrap tabular-nums focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus-ring)]"
             >
               {formatCompactBill(amount, currencyScale)}
             </button>

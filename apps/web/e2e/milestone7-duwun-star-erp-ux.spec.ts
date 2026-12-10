@@ -259,6 +259,8 @@ test("Milestone 7 Duwun Star ERP UX: 3 Navigation Shells, Dark Mode & EN/MY Serv
     await page.getByTestId("pos-continue-checkout").click();
     await page.getByLabel("Tender amount #1", { exact: true }).fill("30000");
     await page.getByTestId("pos-complete-checkout-btn").click();
+    await expect(page.getByTestId("pos-confirm-sale-modal")).toBeVisible();
+    await page.getByTestId("pos-confirm-sale-submit-btn").click();
 
     await expect(page.getByTestId("invoice-print-sheet")).toBeVisible();
     await page.getByRole("button", { name: "Done" }).click();

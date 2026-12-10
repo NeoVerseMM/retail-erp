@@ -59,40 +59,43 @@ test.describe("Liquid Mist v3.3 — Neutral-First, Indigo-Led Color Usage Optimi
       border: "rgb(45, 61, 102)",
     });
 
-    // 2. Unselected product tile uses neutral border (#303036), NOT bright blue
+    // 2. Unselected product tile in v3.4 uses whisper-soft neutral border (5.5% white alpha), NOT loud blue
     const firstTile = page.locator('button[data-sku]:not([aria-disabled="true"])').first();
     await expect(firstTile).toBeVisible();
     const unselectedBorder = await firstTile.evaluate((el) => getComputedStyle(el).borderColor);
-    expect(unselectedBorder).toBe("rgb(48, 48, 54)");
+    expect(unselectedBorder).toBe("rgba(255, 255, 255, 0.055)");
 
-    // 3. Selecting a product applies restrained indigo border (#2d3d66) + compact Royal Indigo x1 pill (no double shadow ring)
+    // 3. Selecting a product applies quiet soft indigo edge + Royal Indigo x1 jewel pill (no double shadow ring)
     await firstTile.click();
     await page.waitForTimeout(300);
     const selectedStyles = await firstTile.evaluate((el) => {
       const cs = getComputedStyle(el);
       return { border: cs.borderColor, shadow: cs.boxShadow };
     });
-    expect(selectedStyles.border).toBe("rgb(45, 61, 102)");
+    expect(selectedStyles.border).toBe("rgba(138, 180, 255, 0.22)");
     expect(selectedStyles.shadow).toBe("none");
     await expect(firstTile.locator('[data-testid^="pos-incart-pill-"]')).toBeVisible();
 
-    // 4. Advance to Payment step and verify selected payment method chip uses restrained dark-indigo (NOT bright white)
+    // 4. Advance to Payment step and verify selected Liquid Glass payment pill uses vivid Royal Indigo gradient + white ink
     const checkoutBtn = page.getByRole("button", { name: /Continue to Checkout/i });
     await expect(checkoutBtn).toBeEnabled();
     await checkoutBtn.click();
     await page.waitForTimeout(250);
 
-    const paymentChipColors = await page.evaluate(() => {
-      const chips = Array.from(
-        document.querySelectorAll<HTMLElement>('.erp-chip[aria-pressed="true"]'),
+    const paymentPillStyles = await page.evaluate(() => {
+      const pill = document.querySelector<HTMLElement>(
+        '[data-testid="pos-payment-method-chips"] .pos-pay-pill[aria-pressed="true"]',
       );
-      const last = chips[chips.length - 1];
-      if (!last) return null;
-      const cs = getComputedStyle(last);
-      return { text: last.textContent?.trim(), bg: cs.backgroundColor, color: cs.color };
+      if (!pill) return null;
+      const cs = getComputedStyle(pill);
+      return {
+        text: pill.textContent?.trim(),
+        bgImage: cs.backgroundImage,
+        color: cs.color,
+      };
     });
-    expect(paymentChipColors?.bg).toBe("rgb(22, 29, 49)");
-    expect(paymentChipColors?.color).toBe("rgb(138, 180, 255)");
+    expect(paymentPillStyles?.bgImage).toContain("linear-gradient");
+    expect(paymentPillStyles?.color).toBe("rgb(255, 255, 255)");
   });
 
   test("verifies Dashboard trend chart uses Ocean Teal secondary & neutral dashed expenses, Inventory preserves warnings, and Invoices use Periwinkle links", async () => {

@@ -403,6 +403,8 @@ test("Myanmar Retail ERP Upgrade: Pre-Login EN/MY Toggle, Unified Credential-Dri
     await page.getByTestId("pos-exact-tender-0").click();
     await page.getByLabel("Reference #1", { exact: true }).fill(`KBZ-${uniqueSuffix}`);
     await page.getByTestId("pos-complete-checkout-btn").click();
+    await expect(page.getByTestId("pos-confirm-sale-modal")).toBeVisible();
+    await page.getByTestId("pos-confirm-sale-submit-btn").click();
 
     const invoiceSheet = page.getByTestId("invoice-print-sheet");
     await expect(invoiceSheet).toBeVisible();

@@ -42,6 +42,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { triggerLockedMutation, useSubmitLock } from "@/lib/use-submit-lock";
 import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
+import { useToast } from "@/providers/toast-provider";
 
 type ImportBatchType = components["schemas"]["PreviewImportDto"]["importType"];
 type ImportBatchDto = components["schemas"]["ImportBatchResponseDto"];
@@ -127,6 +128,7 @@ function AdminImportsPageContent() {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
   const { t, formatBilingualName, locale, localizeStatus } = useI18n();
+  const { pushToast } = useToast();
   const canFinalizeInvoices = hasPermission("invoices.finalize");
   const canReadSettings = hasPermission("settings.read");
   const canReadBranches = hasPermission("branches.read");
@@ -139,7 +141,6 @@ function AdminImportsPageContent() {
     searchParams.get("tab") === "historical" ? "historical" : "excel",
   );
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
-  const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
   const [idempotency] = useState(() => new PayloadIdempotencyTracker());
 
   const listParams = new URLSearchParams();
@@ -280,17 +281,17 @@ function AdminImportsPageContent() {
     onSuccess: (batch) => {
       setPreviewBatch(batch);
       setFeedbackError(null);
-      setFeedbackSuccess(
-        t("imports.previewSuccess", {
+      pushToast({
+        title: t("imports.previewSuccess", {
           filename: batch.filename,
           validRows: batch.validRows,
           totalRows: batch.totalRows,
         }),
-      );
+        variant: "success",
+      });
       void queryClient.invalidateQueries({ queryKey: ["import-batches"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(formatLocalizedApiError(err, t, t("imports.previewFailedError")));
     },
   });
@@ -313,18 +314,18 @@ function AdminImportsPageContent() {
       idempotency.clear("commit");
       setPreviewBatch(res.batch);
       setFeedbackError(null);
-      setFeedbackSuccess(
-        t("imports.commitSuccess", {
+      pushToast({
+        title: t("imports.commitSuccess", {
           filename: res.batch.filename,
           appliedCount: res.appliedCount,
         }),
-      );
+        variant: "success",
+      });
       void queryClient.invalidateQueries({ queryKey: ["import-batches"] });
       void queryClient.invalidateQueries({ queryKey: ["imports-customers"] });
       void queryClient.invalidateQueries({ queryKey: ["imports-products"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("imports.commitFailedError"));
     },
   });
@@ -351,10 +352,12 @@ function AdminImportsPageContent() {
     onSuccess: (att) => {
       setVerifiedAttachmentId(att.id);
       setFeedbackError(null);
-      setFeedbackSuccess(t("imports.receiptVerifiedSuccess", { filename: att.filename }));
+      pushToast({
+        title: t("imports.receiptVerifiedSuccess", { filename: att.filename }),
+        variant: "success",
+      });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(
         err instanceof Error ? err.message : t("imports.receiptVerificationFailedError"),
       );
@@ -396,13 +399,14 @@ function AdminImportsPageContent() {
     onSuccess: (inv) => {
       idempotency.clear("historical");
       setFeedbackError(null);
-      setFeedbackSuccess(
-        t("imports.migrateInvoiceSuccess", {
+      pushToast({
+        title: t("imports.migrateInvoiceSuccess", {
           originalNumber: inv.originalInvoiceNumber ?? "",
           invoiceNumber: inv.invoiceNumber ?? "",
           status: localizeStatus(inv.status),
         }),
-      );
+        variant: "success",
+      });
       setOrigInvNo("");
       setLineDesc("");
       setPaidTotal("0");
@@ -410,7 +414,6 @@ function AdminImportsPageContent() {
       setReceiptFile(null);
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("imports.migrateInvoiceError"));
     },
   });
@@ -556,12 +559,6 @@ function AdminImportsPageContent() {
         <Alert variant="destructive" role="status" aria-live="polite">
           <AlertTitle>{t("errors.operationFailed")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
-        </Alert>
-      ) : null}
-      {feedbackSuccess ? (
-        <Alert role="status" aria-live="polite">
-          <AlertTitle>{t("status.COMPLETED")}</AlertTitle>
-          <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 

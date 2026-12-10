@@ -21,18 +21,25 @@ import { useI18n } from "@/i18n/i18n-provider";
 
 export type ToastVariant = "success" | "info" | "warning" | "error";
 
+export interface ToastAction {
+  readonly label: string;
+  readonly onClick: () => void;
+}
+
 export interface ToastInput {
   readonly title: string;
   readonly description?: string;
   readonly variant?: ToastVariant;
   /** Set `0` to keep persistent until manually dismissed. */
   readonly durationMs?: number;
+  readonly action?: ToastAction;
 }
 
 interface ToastItem extends Required<Pick<ToastInput, "title" | "variant">> {
   readonly id: string;
   readonly description?: string;
   readonly durationMs: number;
+  readonly action?: ToastAction;
   readonly closing?: boolean;
 }
 
@@ -55,21 +62,26 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
   const { t } = useI18n();
   const [toasts, setToasts] = useState<readonly ToastItem[]>([]);
   const [paused, setPaused] = useState(false);
+  const [hasOpenModal, setHasOpenModal] = useState(false);
   const regionRef = useRef<HTMLDivElement>(null);
   const seqRef = useRef(0);
   const exitTimersRef = useRef<Map<string, number>>(new Map());
+  const remainingMsRef = useRef<Map<string, number>>(new Map());
 
   useEffect(() => {
     const timers = exitTimersRef.current;
+    const remaining = remainingMsRef.current;
     return () => {
       for (const timerId of timers.values()) {
         window.clearTimeout(timerId);
       }
       timers.clear();
+      remaining.clear();
     };
   }, []);
 
   const dismissToast = useCallback((id: string) => {
+    remainingMsRef.current.delete(id);
     setToasts((prev) =>
       prev.map((item) => (item.id === id && !item.closing ? { ...item, closing: true } : item)),
     );
@@ -88,6 +100,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
       window.clearTimeout(timerId);
     }
     exitTimersRef.current.clear();
+    remainingMsRef.current.clear();
     setToasts([]);
   }, []);
 
@@ -95,8 +108,11 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
     seqRef.current += 1;
     const id = `erp-toast-${seqRef.current}`;
     const variant: ToastVariant = toast.variant ?? "info";
-    const defaultDuration = variant === "error" ? 0 : 4500;
+    const defaultDuration = variant === "error" ? 0 : 2500;
     const durationMs = toast.durationMs ?? defaultDuration;
+    if (durationMs > 0) {
+      remainingMsRef.current.set(id, durationMs);
+    }
     setToasts((prev) => [
       ...prev.slice(-3),
       {
@@ -105,6 +121,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
         description: toast.description,
         variant,
         durationMs,
+        action: toast.action,
       },
     ]);
     return id;
@@ -119,6 +136,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
 
     const syncPopover = () => {
       const hasModal = Boolean(document.querySelector("dialog:modal"));
+      setHasOpenModal(hasModal);
       try {
         if (toasts.length > 0 && !hasModal) {
           if (!region.matches(":popover-open")) {
@@ -138,6 +156,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
     observer.observe(document.body, {
       attributes: true,
       attributeFilter: ["open"],
+      childList: true,
       subtree: true,
     });
 
@@ -146,26 +165,40 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
     };
   }, [toasts.length]);
 
-  // Auto-dismiss transient toasts while paused when focus/pointer stays inside.
+  // Auto-dismiss each transient toast independently; pause while hovered, focused, or behind a modal.
   useEffect(() => {
-    if (paused || toasts.length === 0) {
+    if (paused || hasOpenModal || toasts.length === 0) {
       return;
     }
+    const startedAt = Date.now();
+    const activeIds: string[] = [];
     const timers: number[] = [];
     for (const item of toasts) {
       if (item.durationMs > 0 && !item.closing) {
-        const timerId = window.setTimeout(() => {
-          dismissToast(item.id);
-        }, item.durationMs);
+        const remaining = remainingMsRef.current.get(item.id) ?? item.durationMs;
+        activeIds.push(item.id);
+        const timerId = window.setTimeout(
+          () => {
+            dismissToast(item.id);
+          },
+          Math.max(0, remaining),
+        );
         timers.push(timerId);
       }
     }
     return () => {
+      const elapsed = Date.now() - startedAt;
+      for (const id of activeIds) {
+        const prev = remainingMsRef.current.get(id);
+        if (prev !== undefined) {
+          remainingMsRef.current.set(id, Math.max(0, prev - elapsed));
+        }
+      }
       for (const timerId of timers) {
         window.clearTimeout(timerId);
       }
     };
-  }, [dismissToast, paused, toasts]);
+  }, [dismissToast, hasOpenModal, paused, toasts]);
 
   const value = useMemo<ToastContextValue>(
     () => ({
@@ -225,15 +258,31 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
                   ) : null}
                 </div>
               </div>
-              <button
-                type="button"
-                disabled={item.closing}
-                onClick={() => dismissToast(item.id)}
-                aria-label={t("settings.toastDismissNotification", { title: item.title })}
-                className="inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-[background-color,color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-90 hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
-              >
-                <X className="size-4" aria-hidden="true" />
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {item.action ? (
+                  <button
+                    type="button"
+                    disabled={item.closing}
+                    data-testid="erp-toast-action-btn"
+                    onClick={() => {
+                      item.action?.onClick();
+                      dismissToast(item.id);
+                    }}
+                    className="erp-type-label inline-flex h-7 shrink-0 items-center justify-center rounded-[var(--radius-pill)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-2.5 font-semibold text-[var(--accent-interactive)] transition-[background-color,transform,scale] duration-[var(--motion-micro)] ease-[var(--ease-standard)] active:scale-95 hover:bg-[var(--accent-soft-bg)]/85 focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+                  >
+                    {item.action.label}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  disabled={item.closing}
+                  onClick={() => dismissToast(item.id)}
+                  aria-label={t("settings.toastDismissNotification", { title: item.title })}
+                  className="inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-[background-color,color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-90 hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
         ))}

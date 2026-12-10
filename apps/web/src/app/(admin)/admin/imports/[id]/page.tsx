@@ -53,7 +53,6 @@ function ImportBatchDetailContent() {
 
   const [idempotency] = useState(() => new PayloadIdempotencyTracker());
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
-  const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
 
   const batchQuery = useQuery({
     queryKey: ["import-batch-detail", batchId],
@@ -90,7 +89,6 @@ function ImportBatchDetailContent() {
         filename: res.batch.filename,
         appliedCount: res.appliedCount,
       });
-      setFeedbackSuccess(message);
       pushToast({ title: message, variant: "success" });
       void batchQuery.refetch();
       void queryClient.invalidateQueries({ queryKey: ["import-batches"] });
@@ -98,7 +96,6 @@ function ImportBatchDetailContent() {
       void queryClient.invalidateQueries({ queryKey: ["imports-products"] });
     },
     onError: (err) => {
-      setFeedbackSuccess(null);
       setFeedbackError(err instanceof Error ? err.message : t("imports.commitFailedError"));
     },
   });
@@ -160,13 +157,6 @@ function ImportBatchDetailContent() {
         <Alert variant="destructive" role="alert">
           <AlertTitle>{t("errors.operationFailed")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {feedbackSuccess ? (
-        <Alert role="status" aria-live="polite">
-          <AlertTitle>{t("status.COMPLETED")}</AlertTitle>
-          <AlertDescription>{feedbackSuccess}</AlertDescription>
         </Alert>
       ) : null}
 
