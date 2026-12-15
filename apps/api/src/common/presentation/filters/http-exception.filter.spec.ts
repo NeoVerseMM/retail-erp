@@ -12,7 +12,9 @@ import {
   UnsupportedMediaTypeException,
 } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
+import { requestCorrelationStorage } from "../../application/request-context.store.js";
 import { ConflictDomainError, ForbiddenDomainError } from "../../domain/domain-error.js";
+import { MetricsRegistryService } from "../../infrastructure/observability/metrics-registry.service.js";
 import { RateLimitExceededException } from "../guards/throttle.decorator.js";
 import { validationExceptionFactory } from "../pipes/validation-exception.factory.js";
 import { HttpExceptionFilter } from "./http-exception.filter.js";
@@ -396,5 +398,67 @@ describe("HttpExceptionFilter", () => {
     const domain403 = invokeFilter(new ForbiddenDomainError("Denied.", "BRANCH_ACCESS_DENIED"));
     expect(domain403.statusCode).toBe(403);
     expect(domain403.body.code).toBe("BRANCH_ACCESS_DENIED");
+  });
+
+  it("attributes DB timeout and conflict errors to the request tenant in MetricsRegistryService", () => {
+    const metricsRegistry = new MetricsRegistryService();
+    const filter = new HttpExceptionFilter(metricsRegistry);
+    vi.spyOn(
+      (filter as unknown as { logger: { error: () => void; warn: () => void } }).logger,
+      "error",
+    ).mockImplementation(() => undefined);
+    vi.spyOn(
+      (filter as unknown as { logger: { error: () => void; warn: () => void } }).logger,
+      "warn",
+    ).mockImplementation(() => undefined);
+
+    const makeHost = (principal?: { readonly actorType: string; readonly tenantId?: string }) => {
+      const response = {
+        status: () => response,
+        json: () => response,
+      };
+      const request = {
+        requestId: "req-db-timeout-1",
+        originalUrl: "/api/v1/sales/checkout",
+        method: "POST",
+        principal,
+      };
+      return {
+        switchToHttp: () => ({
+          getRequest: () => request,
+          getResponse: () => response,
+        }),
+      } as unknown as ArgumentsHost;
+    };
+
+    filter.catch(
+      makePrismaKnownError("P2028", "Transaction already closed: timeout"),
+      makeHost({ actorType: "STAFF", tenantId: "tenant-timeout-a" }),
+    );
+
+    requestCorrelationStorage.run(
+      { requestId: "req-db-conflict-2", tenantId: "tenant-conflict-b" },
+      () => {
+        filter.catch(
+          makePrismaKnownError("P2034", "Transaction failed due to a write conflict"),
+          makeHost(undefined),
+        );
+      },
+    );
+
+    const snap = metricsRegistry.getSnapshot();
+    expect(snap.dbTimeoutsAndConflicts).toBe(2);
+    expect(snap.topTenants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          tenantId: "tenant-timeout-a",
+          dbTimeoutsAndConflicts: 1,
+        }),
+        expect.objectContaining({
+          tenantId: "tenant-conflict-b",
+          dbTimeoutsAndConflicts: 1,
+        }),
+      ]),
+    );
   });
 });

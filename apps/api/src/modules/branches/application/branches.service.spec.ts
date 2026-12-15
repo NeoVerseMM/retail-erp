@@ -79,6 +79,8 @@ function createService(repoOverrides: Partial<BranchRepositoryPort> = {}) {
   const repo: BranchRepositoryPort = {
     listPaginated: vi.fn(),
     findById: vi.fn(),
+    getSubscriptionMaxBranches: vi.fn().mockResolvedValue(null),
+    countActiveBranches: vi.fn().mockResolvedValue(0),
     clearDefaultBranch: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
@@ -92,6 +94,160 @@ function createService(repoOverrides: Partial<BranchRepositoryPort> = {}) {
 }
 
 describe("BranchesService", () => {
+  describe("createBranch", () => {
+    it("allows branch creation when active branch count is below plan maxBranches", async () => {
+      const callOrder: string[] = [];
+      const created = makeBranch({ code: "SOUTH", name: "South Showroom", isActive: true });
+      const unitOfWork: UnitOfWorkPort = {
+        async runInTenantTransaction(ctx, work) {
+          callOrder.push("tx:start");
+          const result = await work({ tenantId: ctx.tenantId, requestId: ctx.requestId });
+          callOrder.push("tx:end");
+          return result;
+        },
+      };
+      const auditLogsFacade = {
+        recordInCurrentTx: vi.fn().mockResolvedValue(undefined),
+      } as unknown as AuditLogsFacade;
+      const repo: BranchRepositoryPort = {
+        listPaginated: vi.fn(),
+        findById: vi.fn(),
+        getSubscriptionMaxBranches: vi.fn().mockImplementation(async () => {
+          callOrder.push("platform:getSubscriptionMaxBranches");
+          return 3;
+        }),
+        countActiveBranches: vi.fn().mockImplementation(async () => {
+          callOrder.push("business:countActiveBranches");
+          return 2;
+        }),
+        clearDefaultBranch: vi.fn(),
+        create: vi.fn().mockResolvedValue(created),
+        update: vi.fn(),
+        countLinkedUsage: vi.fn().mockResolvedValue(emptyUsage()),
+        deleteById: vi.fn().mockResolvedValue(undefined),
+      };
+
+      const service = new BranchesService(unitOfWork, repo, auditLogsFacade);
+      const principal = makePrincipal();
+
+      const result = await service.createBranch(principal, {
+        code: "south",
+        name: "South Showroom",
+        isDefault: false,
+        isActive: true,
+      });
+
+      expect(result).toEqual(created);
+      expect(repo.getSubscriptionMaxBranches).toHaveBeenCalledWith(principal.tenantId);
+      expect(repo.countActiveBranches).toHaveBeenCalledWith(principal.tenantId);
+      // Platform lookup must happen strictly before opening the Business DB transaction.
+      expect(callOrder).toEqual([
+        "platform:getSubscriptionMaxBranches",
+        "tx:start",
+        "business:countActiveBranches",
+        "tx:end",
+      ]);
+      expect(repo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId: principal.tenantId,
+          code: "SOUTH",
+          isActive: true,
+        }),
+      );
+      expect(auditLogsFacade.recordInCurrentTx).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "BRANCH_CREATED",
+          entityType: "BRANCH",
+          entityId: created.id,
+        }),
+      );
+    });
+
+    it("rejects branch creation with ValidationDomainError (PLAN_BRANCH_LIMIT_REACHED) when at maxBranches", async () => {
+      const { service, repo, auditLogsFacade } = createService({
+        getSubscriptionMaxBranches: vi.fn().mockResolvedValue(2),
+        countActiveBranches: vi.fn().mockResolvedValue(2),
+      });
+
+      const principal = makePrincipal();
+      const promise = service.createBranch(principal, {
+        code: "WEST",
+        name: "West Depot",
+        isDefault: true,
+        isActive: true,
+      });
+
+      await expect(promise).rejects.toBeInstanceOf(ValidationDomainError);
+      await expect(promise).rejects.toMatchObject({
+        statusCode: 422,
+        code: "PLAN_BRANCH_LIMIT_REACHED",
+      });
+      await expect(promise).rejects.toThrow("Active subscription plan branch limit (2) reached.");
+      expect(repo.clearDefaultBranch).not.toHaveBeenCalled();
+      expect(repo.create).not.toHaveBeenCalled();
+      expect(auditLogsFacade.recordInCurrentTx).not.toHaveBeenCalled();
+    });
+
+    it("rejects branch creation when active branch count exceeds downgraded maxBranches", async () => {
+      const { service, repo } = createService({
+        getSubscriptionMaxBranches: vi.fn().mockResolvedValue(1),
+        countActiveBranches: vi.fn().mockResolvedValue(3),
+      });
+
+      await expect(
+        service.createBranch(makePrincipal(), {
+          code: "EXTRA",
+          name: "Extra Branch",
+          isDefault: false,
+          isActive: true,
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 422,
+        code: "PLAN_BRANCH_LIMIT_REACHED",
+      });
+      expect(repo.create).not.toHaveBeenCalled();
+    });
+
+    it("allows branch creation when tenant has no active subscription cap (null)", async () => {
+      const created = makeBranch({ code: "UNCAP", name: "Uncapped Branch" });
+      const { service, repo } = createService({
+        getSubscriptionMaxBranches: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockResolvedValue(created),
+      });
+
+      const result = await service.createBranch(makePrincipal(), {
+        code: "UNCAP",
+        name: "Uncapped Branch",
+        isDefault: false,
+        isActive: true,
+      });
+
+      expect(result).toEqual(created);
+      expect(repo.countActiveBranches).not.toHaveBeenCalled();
+      expect(repo.create).toHaveBeenCalledTimes(1);
+    });
+
+    it("rejects branch-scoped users before checking subscription quota", async () => {
+      const { service, repo } = createService({
+        getSubscriptionMaxBranches: vi.fn().mockResolvedValue(1),
+      });
+
+      await expect(
+        service.createBranch(makePrincipal({ allowedBranchIds: ["branch-a"] }), {
+          code: "SCOPED",
+          name: "Scoped Attempt",
+          isDefault: false,
+          isActive: true,
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 403,
+        code: "BRANCH_SCOPE_RESTRICTED",
+      });
+      expect(repo.getSubscriptionMaxBranches).not.toHaveBeenCalled();
+      expect(repo.create).not.toHaveBeenCalled();
+    });
+  });
+
   describe("updateBranch", () => {
     it("sets archivedAt when deactivating and clears archivedAt when reactivating", async () => {
       const existing = makeBranch({ isActive: true, archivedAt: null });
@@ -166,6 +322,110 @@ describe("BranchesService", () => {
       });
       expect(repo.clearDefaultBranch).not.toHaveBeenCalled();
       expect(repo.update).not.toHaveBeenCalled();
+    });
+
+    it("blocks reactivating an inactive/archived branch when tenant is at maxBranches cap", async () => {
+      const inactiveBranch = makeBranch({
+        id: "branch-inactive",
+        isDefault: false,
+        isActive: false,
+        archivedAt: new Date("2026-10-01T00:00:00.000Z"),
+      });
+      const { service, repo, auditLogsFacade } = createService({
+        findById: vi.fn().mockResolvedValue(inactiveBranch),
+        getSubscriptionMaxBranches: vi.fn().mockResolvedValue(2),
+        countActiveBranches: vi.fn().mockResolvedValue(2),
+      });
+
+      const principal = makePrincipal();
+      const promise = service.updateBranch(principal, inactiveBranch.id, {
+        isActive: true,
+        isDefault: true,
+      });
+
+      await expect(promise).rejects.toBeInstanceOf(ValidationDomainError);
+      await expect(promise).rejects.toMatchObject({
+        statusCode: 422,
+        code: "PLAN_BRANCH_LIMIT_REACHED",
+      });
+      await expect(promise).rejects.toThrow("Active subscription plan branch limit (2) reached.");
+      expect(repo.getSubscriptionMaxBranches).toHaveBeenCalledWith(principal.tenantId);
+      expect(repo.countActiveBranches).toHaveBeenCalledWith(principal.tenantId);
+      expect(repo.clearDefaultBranch).not.toHaveBeenCalled();
+      expect(repo.update).not.toHaveBeenCalled();
+      expect(auditLogsFacade.recordInCurrentTx).not.toHaveBeenCalled();
+    });
+
+    it("allows reactivating an inactive branch when active branch count is below maxBranches", async () => {
+      const inactiveBranch = makeBranch({
+        id: "branch-inactive",
+        isActive: false,
+        archivedAt: new Date("2026-10-01T00:00:00.000Z"),
+      });
+      const reactivated = makeBranch({
+        id: "branch-inactive",
+        isActive: true,
+        archivedAt: null,
+      });
+      const { service, repo } = createService({
+        findById: vi.fn().mockResolvedValue(inactiveBranch),
+        getSubscriptionMaxBranches: vi.fn().mockResolvedValue(2),
+        countActiveBranches: vi.fn().mockResolvedValue(1),
+        update: vi.fn().mockResolvedValue(reactivated),
+      });
+
+      const result = await service.updateBranch(makePrincipal(), inactiveBranch.id, {
+        isActive: true,
+      });
+
+      expect(result).toEqual(reactivated);
+      expect(repo.update).toHaveBeenCalledWith(
+        inactiveBranch.id,
+        expect.objectContaining({ isActive: true, archivedAt: null }),
+      );
+    });
+
+    it("allows updating an already-active branch even when tenant is at maxBranches", async () => {
+      const activeBranch = makeBranch({ id: "branch-active", isActive: true, archivedAt: null });
+      const updatedBranch = makeBranch({
+        id: "branch-active",
+        name: "Renamed Active Branch",
+        isActive: true,
+        archivedAt: null,
+      });
+      const { service, repo } = createService({
+        findById: vi.fn().mockResolvedValue(activeBranch),
+        getSubscriptionMaxBranches: vi.fn().mockResolvedValue(2),
+        countActiveBranches: vi.fn().mockResolvedValue(2),
+        update: vi.fn().mockResolvedValue(updatedBranch),
+      });
+
+      const result = await service.updateBranch(makePrincipal(), activeBranch.id, {
+        name: "Renamed Active Branch",
+        isActive: true,
+      });
+
+      expect(result).toEqual(updatedBranch);
+      expect(repo.countActiveBranches).not.toHaveBeenCalled();
+      expect(repo.update).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not query subscription quota when deactivating a branch", async () => {
+      const activeBranch = makeBranch({ id: "branch-active", isActive: true, archivedAt: null });
+      const deactivated = makeBranch({
+        id: "branch-active",
+        isActive: false,
+        archivedAt: new Date(),
+      });
+      const { service, repo } = createService({
+        findById: vi.fn().mockResolvedValue(activeBranch),
+        update: vi.fn().mockResolvedValue(deactivated),
+      });
+
+      await service.updateBranch(makePrincipal(), activeBranch.id, { isActive: false });
+
+      expect(repo.getSubscriptionMaxBranches).not.toHaveBeenCalled();
+      expect(repo.countActiveBranches).not.toHaveBeenCalled();
     });
   });
 

@@ -1,0 +1,138 @@
+name: DB — Neon UAT Migrations (Approval Gated)
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Verify UAT targets and run read-only prisma migrate status ONLY (recommended first)"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-migrate-uat
+  cancel-in-progress: false
+
+jobs:
+  migrate-neon-uat:
+    name: Neon UAT Approval Gate & Migrations (duwunstar_platform_uat & duwunstaruat)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Configure Required Reviewers on GitHub Environment `uat` for mandatory manual approval.
+    environment: uat
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.34.9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Fail-closed target & migration file verification (UAT only)
+        env:
+          NODE_ENV: uat
+          DATABASE_ENV: uat
+          PLATFORM_DIRECT_DATABASE_URL: ${{ secrets.PLATFORM_DIRECT_DATABASE_URL }}
+          BUSINESS_DIRECT_DATABASE_URL: ${{ secrets.BUSINESS_DIRECT_DATABASE_URL }}
+        run: |
+          pnpm --filter @retail-erp/api run prisma:validate
+          pnpm --filter @retail-erp/api run prisma:migrate:check -- --target-env uat
+
+      - name: Dry-run migration status check (Neon UAT)
+        if: ${{ inputs.dry_run }}
+        env:
+          NODE_ENV: uat
+          DATABASE_ENV: uat
+          PLATFORM_DIRECT_DATABASE_URL: ${{ secrets.PLATFORM_DIRECT_DATABASE_URL }}
+          BUSINESS_DIRECT_DATABASE_URL: ${{ secrets.BUSINESS_DIRECT_DATABASE_URL }}
+        run: pnpm --filter @retail-erp/api run prisma:migrate:check -- --target-env uat --status
+
+      - name: Apply pending Prisma migrations to Neon UAT (Platform & Business)
+        if: ${{ !inputs.dry_run }}
+        env:
+          NODE_ENV: uat
+          DATABASE_ENV: uat
+          PLATFORM_DIRECT_DATABASE_URL: ${{ secrets.PLATFORM_DIRECT_DATABASE_URL }}
+          BUSINESS_DIRECT_DATABASE_URL: ${{ secrets.BUSINESS_DIRECT_DATABASE_URL }}
+        run: |
+          pnpm --filter @retail-erp/api run prisma:migrate:deploy
+          pnpm --filter @retail-erp/api run prisma:migrate:check -- --target-env uat --status
+
+      - name: Verify NOBYPASSRLS & FORCE ROW LEVEL SECURITY invariants on Neon UAT
+        if: ${{ !inputs.dry_run }}
+        env:
+          BUSINESS_DIRECT_DATABASE_URL: ${{ secrets.BUSINESS_DIRECT_DATABASE_URL }}
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y postgresql-client
+          fi
+          psql -X -v ON_ERROR_STOP=1 "$BUSINESS_DIRECT_DATABASE_URL" <<-'EOSQL'
+          DO $$
+          DECLARE
+            v_super boolean;
+            v_bypass boolean;
+            v_total int;
+            v_rls int;
+          BEGIN
+            SELECT rolsuper, rolbypassrls INTO v_super, v_bypass FROM pg_roles WHERE rolname = 'retail_erp_app';
+            IF NOT FOUND OR v_super IS DISTINCT FROM false OR v_bypass IS DISTINCT FROM false THEN
+              RAISE EXCEPTION 'Security invariant failed: retail_erp_app must exist with NOSUPERUSER NOBYPASSRLS';
+            END IF;
+            SELECT count(*)::int, count(*) FILTER (WHERE c.relrowsecurity AND c.relforcerowsecurity)::int
+            INTO v_total, v_rls
+            FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'business' AND c.relkind = 'r';
+            IF v_total < 68 OR v_rls <> v_total THEN
+              RAISE EXCEPTION 'Security invariant failed: business tables=% force_rls=%', v_total, v_rls;
+            END IF;
+          END
+          $$;
+          EOSQL
+
+      - name: Write UAT migration workflow summary (credential-free)
+        if: always()
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          JOB_STATUS: ${{ job.status }}
+          PLATFORM_DIRECT_DATABASE_URL: ${{ secrets.PLATFORM_DIRECT_DATABASE_URL }}
+          BUSINESS_DIRECT_DATABASE_URL: ${{ secrets.BUSINESS_DIRECT_DATABASE_URL }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const safeDb = (raw) => {
+              try {
+                const u = new URL((raw || "").trim());
+                return `${u.hostname}/${decodeURIComponent(u.pathname.replace(/^\/+/, ""))}`;
+              } catch { return "<unconfigured>"; }
+            };
+            const summary = [
+              "### Neon UAT Database Migration Summary",
+              "",
+              "- **Target Environment:** `uat` (GitHub Environment: `uat`, manual approval gate)",
+              `- **Execution Mode:** \`${process.env.DRY_RUN === "true" ? "DRY RUN (status only)" : "APPLY (prisma migrate deploy)"}\``,
+              `- **Platform Target:** \`${safeDb(process.env.PLATFORM_DIRECT_DATABASE_URL)}\``,
+              `- **Business Target:** \`${safeDb(process.env.BUSINESS_DIRECT_DATABASE_URL)}\``,
+              "- **Production Isolated:** YES (zero Production secrets accessible in `uat` environment)",
+              `- **Outcome:** \`${process.env.JOB_STATUS}\``,
+              "",
+            ].join("\n");
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+            }
+          '

@@ -251,6 +251,70 @@ paths:
       summary: Update tenant lifecycle status (e.g., ACTIVE, SUSPENDED)
       tags:
         - Platform Control Plane
+  /api/v1/platform/tenants/{id}/database:
+    patch:
+      operationId: PlatformController_updateTenantDatabase_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTenantDatabaseDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformTenantDatabaseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "503":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Update tenant Business DB routing alias and/or lifecycle status
+        (Platform Super-Admin)
+      tags:
+        - Platform Control Plane
   /api/v1/platform/plans:
     get:
       operationId: PlatformController_listPlans_v1
@@ -8887,6 +8951,232 @@ paths:
         stock valuation report
       tags:
         - Business Reports
+  /api/v1/jobs:
+    post:
+      operationId: JobsController_enqueueJob_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBackgroundJobDto"
+      responses:
+        "202":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackgroundJobResponseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "429":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Enqueue a tenant-scoped asynchronous background job (REPORT_EXPORT,
+        IMPORT_COMMIT, or LOYALTY_EXPIRY_SWEEP)
+      tags:
+        - Background Jobs
+    get:
+      operationId: JobsController_listJobs_v1
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: number
+        - name: sortOrder
+          required: false
+          in: query
+          schema:
+            default: desc
+            type: string
+            enum:
+              - asc
+              - desc
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - QUEUED
+              - RUNNING
+              - COMPLETED
+              - FAILED
+              - CANCELLED
+        - name: jobType
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - REPORT_EXPORT
+              - IMPORT_COMMIT
+              - LOYALTY_EXPIRY_SWEEP
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedBackgroundJobsResponseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: List paginated background jobs owned by the active tenant
+      tags:
+        - Background Jobs
+  /api/v1/jobs/{id}:
+    get:
+      operationId: JobsController_getJob_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackgroundJobResponseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get status and result of a tenant-owned background job
+      tags:
+        - Background Jobs
+  /api/v1/jobs/{id}/cancel:
+    post:
+      operationId: JobsController_cancelJob_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackgroundJobResponseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Cancel a QUEUED tenant-owned background job
+      tags:
+        - Background Jobs
 info:
   title: Retail ERP SaaS API
   description: Multi-tenant Retail ERP Admin & Mobile Customer Portal REST API
@@ -9087,7 +9377,7 @@ components:
           example: Starter Retail Plan
         status:
           type: string
-          enum: &a2
+          enum: &a3
             - TRIAL
             - ACTIVE
             - PAST_DUE
@@ -9258,6 +9548,66 @@ components:
           example: Unpaid renewal past grace period
       required:
         - status
+    UpdateTenantDatabaseDto:
+      type: object
+      properties:
+        status:
+          enum: &a2
+            - ACTIVE
+            - PROVISIONING
+            - READ_ONLY
+            - SUSPENDED
+          type: string
+          example: READ_ONLY
+        dbKey:
+          type: string
+          example: shop_acme
+          pattern: ^[a-z][a-z0-9_]{1,63}$
+          description: Backend-controlled Business DB alias matching
+            BUSINESS_DB_URL_<UPPER_SNAKE_DB_KEY>.
+        databaseName:
+          type: string
+          minLength: 1
+          maxLength: 128
+          example: duwunstar_shop_acme
+          description: Logical PostgreSQL Business database name metadata (no connection
+            strings).
+        reason:
+          type: string
+          maxLength: 255
+          example: Promoting tenant from shared shard pool_01 to dedicated DB shop_acme
+    PlatformTenantDatabaseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        dbKey:
+          type: string
+          example: pool_01
+        databaseName:
+          type: string
+          example: duwunstar_pool_01
+        status:
+          enum: *a2
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - tenantId
+        - dbKey
+        - databaseName
+        - status
+        - createdAt
+        - updatedAt
     PlatformPlanDto:
       type: object
       properties:
@@ -9331,7 +9681,7 @@ components:
           maxLength: 64
           example: starter
         status:
-          enum: *a2
+          enum: *a3
           type: string
         endsAt:
           type:
@@ -9454,6 +9804,35 @@ components:
         - idleCount
         - waitingCount
         - max
+    TenantTelemetrySummaryDto:
+      type: object
+      properties:
+        tenantId:
+          type: string
+          format: uuid
+        requests:
+          type: number
+        slowRequests:
+          type: number
+        slowQueries:
+          type: number
+        rateLimitRejections:
+          type: number
+        dbTimeoutsAndConflicts:
+          type: number
+        serverErrors:
+          type: number
+        avgDurationMs:
+          type: number
+      required:
+        - tenantId
+        - requests
+        - slowRequests
+        - slowQueries
+        - rateLimitRejections
+        - dbTimeoutsAndConflicts
+        - serverErrors
+        - avgDurationMs
     PlatformMetricsResponseDto:
       type: object
       properties:
@@ -9507,6 +9886,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PoolConnectionMetricsDto"
+        topTenants:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantTelemetrySummaryDto"
       required:
         - uptimeSeconds
         - memoryRssMb
@@ -9708,7 +10091,7 @@ components:
             - PAST_DUE
             - SUSPENDED
         workspaceMode:
-          enum: &a3
+          enum: &a4
             - LIVE
             - UAT
             - DEMO
@@ -9789,7 +10172,7 @@ components:
             - PAST_DUE
             - SUSPENDED
         workspaceMode:
-          enum: *a3
+          enum: *a4
           type: string
           example: LIVE
         organizationGroupSlug:
@@ -9831,26 +10214,26 @@ components:
       type: object
       properties:
         navigationLayout:
-          enum: &a6
+          enum: &a7
             - DRAWER
             - TOP_MENU
           type: string
           example: DRAWER
         themeMode:
-          enum: &a7
+          enum: &a8
             - LIGHT
             - DARK
             - SYSTEM
           type: string
           example: LIGHT
         locale:
-          enum: &a8
+          enum: &a9
             - EN
             - MY
           type: string
           example: EN
         tableDensity:
-          enum: &a9
+          enum: &a10
             - COMFORTABLE
             - COMPACT
           type: string
@@ -9872,14 +10255,14 @@ components:
       type: object
       properties:
         themeMode:
-          enum: &a11
+          enum: &a12
             - LIGHT
             - DARK
             - SYSTEM
           type: string
           example: LIGHT
         locale:
-          enum: &a12
+          enum: &a13
             - EN
             - MY
           type: string
@@ -11006,7 +11389,7 @@ components:
       type: object
       properties:
         action:
-          enum: &a4
+          enum: &a5
             - SALE_VOID
             - SALES_RETURN
             - PAYMENT_REVERSAL
@@ -11060,7 +11443,7 @@ components:
         approvedByName:
           type: string
         action:
-          enum: *a4
+          enum: *a5
           type: string
         bindingHash:
           type: string
@@ -11521,7 +11904,7 @@ components:
           type: string
           example: 2026-11-26
         status:
-          enum: &a5
+          enum: &a6
             - OPEN
             - CONFIRMED
             - REOPENED
@@ -11718,7 +12101,7 @@ components:
           type: string
           example: 2026-11-26
         status:
-          enum: *a5
+          enum: *a6
           type: string
         currencyCode:
           type: string
@@ -12208,16 +12591,16 @@ components:
       type: object
       properties:
         navigationLayout:
-          enum: *a6
-          type: string
-        themeMode:
           enum: *a7
           type: string
-        locale:
+        themeMode:
           enum: *a8
           type: string
-        tableDensity:
+        locale:
           enum: *a9
+          type: string
+        tableDensity:
+          enum: *a10
           type: string
         sidebarCollapsed:
           type: boolean
@@ -12571,7 +12954,7 @@ components:
       type: object
       properties:
         method:
-          enum: &a10
+          enum: &a11
             - CASH
             - MMQR
             - KPAY
@@ -12699,7 +13082,7 @@ components:
       type: object
       properties:
         method:
-          enum: *a10
+          enum: *a11
           type: string
           example: BANK_TRANSFER
         enabled:
@@ -13326,10 +13709,10 @@ components:
       type: object
       properties:
         themeMode:
-          enum: *a11
+          enum: *a12
           type: string
         locale:
-          enum: *a12
+          enum: *a13
           type: string
     PortalInvoiceSummaryDto:
       type: object
@@ -13349,7 +13732,7 @@ components:
           type: string
         status:
           type: string
-          enum: &a13
+          enum: &a14
             - FINALIZED
             - MIGRATED
             - VOIDED
@@ -13499,7 +13882,7 @@ components:
           type: string
         status:
           type: string
-          enum: *a13
+          enum: *a14
         issuedAt:
           type: string
           format: date-time
@@ -14632,7 +15015,7 @@ components:
       type: object
       properties:
         purpose:
-          enum: &a14
+          enum: &a15
             - IMPORT
             - EXPENSE
             - RECEIPT
@@ -14667,7 +15050,7 @@ components:
         byteSize:
           type: number
         purpose:
-          enum: *a14
+          enum: *a15
           type: string
         status:
           type: string
@@ -14973,7 +15356,7 @@ components:
           type: string
           example: ADJ-2026-00001
         reasonCode:
-          enum: &a15
+          enum: &a16
             - DAMAGE
             - SHRINKAGE
             - COUNT_CORRECTION
@@ -15100,7 +15483,7 @@ components:
           format: uuid
           description: Optional base or conversion unitId. Defaults to product base unit.
         reasonCode:
-          enum: *a15
+          enum: *a16
           type: string
         quantityDelta:
           type: string
@@ -15223,7 +15606,7 @@ components:
           type: string
           example: SC-2026-00001
         countType:
-          enum: &a16
+          enum: &a17
             - FULL
             - CYCLE
             - CATEGORY
@@ -15371,7 +15754,7 @@ components:
           type: string
           format: uuid
         countType:
-          enum: *a16
+          enum: *a17
           type: string
         isBlind:
           type: boolean
@@ -16104,7 +16487,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: &a17
+          enum: &a18
             - DRAFT
             - PARTIALLY_RECEIVED
             - RECEIVED
@@ -16547,7 +16930,7 @@ components:
             - "null"
           format: uuid
         paymentMethod:
-          enum: &a18
+          enum: &a19
             - CASH
             - MMQR
             - KPAY
@@ -16747,7 +17130,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: *a17
+          enum: *a18
           type: string
         purchasedAt:
           type: string
@@ -16966,7 +17349,7 @@ components:
             - "null"
           format: uuid
         paymentMethod:
-          enum: *a18
+          enum: *a19
           type: string
         amount:
           type: string
@@ -17164,7 +17547,7 @@ components:
           type: string
           example: SPAY-2026-00001
         paymentMethod:
-          enum: *a18
+          enum: *a19
           type: string
         cashierSessionId:
           type:
@@ -17245,7 +17628,7 @@ components:
           type: string
           format: uuid
         paymentMethod:
-          enum: *a18
+          enum: *a19
           type: string
         totalAmount:
           type: string
@@ -17339,7 +17722,7 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: &a19
+          enum: &a20
             - CASH
             - MMQR
             - KPAY
@@ -17461,7 +17844,7 @@ components:
           type: string
           format: uuid
         paymentMethod:
-          enum: *a19
+          enum: *a20
           type: string
           example: CASH
         amount:
@@ -17552,7 +17935,7 @@ components:
         programId:
           type: string
         ruleType:
-          enum: &a20
+          enum: &a21
             - EARN_ON_PAID
             - REDEEM_VALUE
             - BONUS
@@ -17621,7 +18004,7 @@ components:
       type: object
       properties:
         ruleType:
-          enum: *a20
+          enum: *a21
           type: string
         minEligibleAmount:
           type: string
@@ -17766,10 +18149,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a19
+          enum: *a20
           type: string
         paymentStatus:
-          enum: &a21
+          enum: &a22
             - POSTED
             - REVERSED
           type: string
@@ -17887,10 +18270,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a19
+          enum: *a20
           type: string
         paymentStatus:
-          enum: *a21
+          enum: *a22
           type: string
         branchId:
           type: string
@@ -18050,7 +18433,7 @@ components:
           type: string
           format: uuid
         documentType:
-          enum: &a22
+          enum: &a23
             - INVOICE
             - RECEIPT
             - DAILY_CLOSING
@@ -18121,7 +18504,7 @@ components:
           type: string
           format: uuid
         documentType:
-          enum: *a22
+          enum: *a23
           type: string
         documentId:
           type: string
@@ -18190,13 +18573,13 @@ components:
             - string
             - "null"
         sourceType:
-          enum: &a24
+          enum: &a25
             - LIVE_SALE
             - HISTORICAL_MANUAL
             - HISTORICAL_IMPORT
           type: string
         status:
-          enum: &a25
+          enum: &a26
             - DRAFT
             - FINALIZED
             - MIGRATED
@@ -18292,7 +18675,7 @@ components:
       type: object
       properties:
         discountType:
-          enum: &a23
+          enum: &a24
             - FIXED
             - PERCENTAGE
           type: string
@@ -18459,7 +18842,7 @@ components:
           type: string
           format: uuid
         discountType:
-          enum: *a23
+          enum: *a24
           type: string
         discountValue:
           type: string
@@ -18535,7 +18918,7 @@ components:
           type: string
           example: "1500.00"
         settlementType:
-          enum: &a26
+          enum: &a27
             - CASH_REFUND
             - CREDIT_NOTE
           type: string
@@ -18590,10 +18973,10 @@ components:
             - string
             - "null"
         sourceType:
-          enum: *a24
+          enum: *a25
           type: string
         status:
-          enum: *a25
+          enum: *a26
           type: string
         issuedAt:
           type: string
@@ -18872,10 +19255,10 @@ components:
             - string
             - "null"
         sourceType:
-          enum: *a24
+          enum: *a25
           type: string
         status:
-          enum: *a25
+          enum: *a26
           type: string
         branchId:
           type: string
@@ -19082,7 +19465,7 @@ components:
       type: object
       properties:
         paymentMethod:
-          enum: *a19
+          enum: *a20
           type: string
           example: CASH
         amount:
@@ -19255,7 +19638,7 @@ components:
           type: string
           example: "0.00"
         settlementType:
-          enum: *a26
+          enum: *a27
           type: string
         refundPaymentMethod:
           type:
@@ -19352,7 +19735,7 @@ components:
           maxLength: 500
           example: Damaged LED drivers returned by contractor
         settlementType:
-          enum: *a26
+          enum: *a27
           type: string
           example: CREDIT_NOTE
         refundPaymentMethod:
@@ -19717,7 +20100,7 @@ components:
           type: string
           example: SAL-2026-00001
         channel:
-          enum: &a27
+          enum: &a28
             - POS
             - BACKOFFICE
           type: string
@@ -19812,7 +20195,7 @@ components:
           type: string
           format: uuid
         channel:
-          enum: *a27
+          enum: *a28
           type: string
         invoiceDiscount:
           anyOf:
@@ -19867,7 +20250,7 @@ components:
             - "null"
           format: uuid
         channel:
-          enum: *a27
+          enum: *a28
           type: string
         dueAt:
           type:
@@ -19923,7 +20306,7 @@ components:
       type: object
       properties:
         importType:
-          enum: &a28
+          enum: &a29
             - PRODUCTS
             - OPENING_STOCK
             - CUSTOMERS
@@ -19954,7 +20337,7 @@ components:
           type: string
           format: uuid
         importType:
-          enum: *a28
+          enum: *a29
           type: string
         attachmentId:
           type:
@@ -22105,3 +22488,176 @@ components:
         - byMovementType
         - topMovedProducts
         - deadStockItems
+    CreateBackgroundJobPayloadDto:
+      type: object
+      properties:
+        reportType:
+          enum:
+            - sales-summary
+            - inventory-valuation
+            - ar-aging
+            - ap-aging
+            - expense-summary
+            - supplier-dues
+            - loyalty
+            - profit-loss
+            - purchases-summary
+            - cash-flow
+            - stock-movements
+          type: string
+          description: Required for REPORT_EXPORT jobs.
+          example: sales-summary
+        format:
+          enum:
+            - JSON
+            - CSV
+          type: string
+          default: JSON
+          description: Export output format for REPORT_EXPORT jobs.
+        branchId:
+          type: string
+          format: uuid
+          description: Optional branch scope for REPORT_EXPORT.
+        categoryId:
+          type: string
+          format: uuid
+          description: Optional category filter for REPORT_EXPORT.
+        fromDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          example: 2026-11-01
+          description: Start date (YYYY-MM-DD).
+        toDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          example: 2026-11-30
+          description: End date (YYYY-MM-DD).
+        asOfDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          example: 2026-11-30
+          description: As-of date (YYYY-MM-DD).
+        includeHistorical:
+          type: boolean
+          default: true
+          description: Include historical invoices for ar-aging.
+        horizonDays:
+          type: number
+          minimum: 1
+          maximum: 365
+          default: 30
+        lowStockOnly:
+          type: boolean
+          default: false
+          description: Low-stock filter for inventory-valuation.
+        search:
+          type: string
+          maxLength: 100
+        page:
+          type: number
+          minimum: 1
+          default: 1
+        limit:
+          type: number
+          minimum: 1
+          maximum: 100
+          default: 100
+        importBatchId:
+          type: string
+          format: uuid
+          description: "Required for IMPORT_COMMIT jobs: previously previewed import batch
+            ID."
+        idempotencyKey:
+          type: string
+          maxLength: 128
+          description: Optional idempotency key forwarded to IMPORT_COMMIT.
+        reason:
+          type: string
+          maxLength: 255
+          description: Optional operational reason for LOYALTY_EXPIRY_SWEEP.
+    CreateBackgroundJobDto:
+      type: object
+      properties:
+        jobType:
+          enum: &a30
+            - REPORT_EXPORT
+            - IMPORT_COMMIT
+            - LOYALTY_EXPIRY_SWEEP
+          type: string
+          example: REPORT_EXPORT
+        payload:
+          $ref: "#/components/schemas/CreateBackgroundJobPayloadDto"
+      required:
+        - jobType
+    BackgroundJobResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        jobType:
+          enum: *a30
+          type: string
+        status:
+          enum:
+            - QUEUED
+            - RUNNING
+            - COMPLETED
+            - FAILED
+            - CANCELLED
+          type: string
+        payload:
+          type: object
+          additionalProperties: true
+        result:
+          type:
+            - object
+            - "null"
+          additionalProperties: true
+        errorCode:
+          type:
+            - string
+            - "null"
+        errorMessage:
+          type:
+            - string
+            - "null"
+        requestedById:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        startedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        completedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+      required:
+        - id
+        - tenantId
+        - jobType
+        - status
+        - payload
+        - requestedById
+        - createdAt
+    PaginatedBackgroundJobsResponseDto:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackgroundJobResponseDto"
+        meta:
+          $ref: "#/components/schemas/PaginationMetaDto"
+      required:
+        - data
+        - meta

@@ -19,8 +19,13 @@ import {
   PaginationMetaDto,
   PaginationQueryDto,
 } from "../../../common/presentation/dto/common.dto.js";
+import {
+  VALID_DATABASE_NAME_PATTERN,
+  VALID_DB_KEY_PATTERN,
+} from "../domain/platform.repository.js";
 
 const TENANT_STATUSES = ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED"] as const;
+const TENANT_DATABASE_STATUSES = ["ACTIVE", "PROVISIONING", "READ_ONLY", "SUSPENDED"] as const;
 const SUBSCRIPTION_STATUSES = ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"] as const;
 
 export class ListPlatformTenantsQueryDto extends PaginationQueryDto {
@@ -131,6 +136,70 @@ export class UpdateTenantStatusDto {
   @IsString()
   @MaxLength(255)
   readonly reason?: string;
+}
+
+export class UpdateTenantDatabaseDto {
+  @ApiPropertyOptional({ enum: TENANT_DATABASE_STATUSES, example: "READ_ONLY" })
+  @IsOptional()
+  @IsIn(TENANT_DATABASE_STATUSES)
+  readonly status?: (typeof TENANT_DATABASE_STATUSES)[number];
+
+  @ApiPropertyOptional({
+    example: "shop_acme",
+    pattern: "^[a-z][a-z0-9_]{1,63}$",
+    description:
+      "Backend-controlled Business DB alias matching BUSINESS_DB_URL_<UPPER_SNAKE_DB_KEY>.",
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(VALID_DB_KEY_PATTERN, {
+    message: "dbKey must match /^[a-z][a-z0-9_]{1,63}$/.",
+  })
+  readonly dbKey?: string;
+
+  @ApiPropertyOptional({
+    example: "duwunstar_shop_acme",
+    description: "Logical PostgreSQL Business database name metadata (no connection strings).",
+  })
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  @Matches(VALID_DATABASE_NAME_PATTERN, {
+    message: "databaseName may only contain letters, digits, underscores, and hyphens.",
+  })
+  readonly databaseName?: string;
+
+  @ApiPropertyOptional({
+    example: "Promoting tenant from shared shard pool_01 to dedicated DB shop_acme",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  readonly reason?: string;
+}
+
+export class PlatformTenantDatabaseDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly tenantId!: string;
+
+  @ApiProperty({ example: "pool_01" })
+  readonly dbKey!: string;
+
+  @ApiProperty({ example: "duwunstar_pool_01" })
+  readonly databaseName!: string;
+
+  @ApiProperty({ enum: TENANT_DATABASE_STATUSES })
+  readonly status!: (typeof TENANT_DATABASE_STATUSES)[number];
+
+  @ApiProperty({ format: "date-time" })
+  readonly createdAt!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly updatedAt!: string;
 }
 
 export class CreatePlatformPlanDto {
@@ -342,6 +411,17 @@ export class HttpStatusClassCountersDto {
   @ApiProperty() readonly status5xx!: number;
 }
 
+export class TenantTelemetrySummaryDto {
+  @ApiProperty({ format: "uuid" }) readonly tenantId!: string;
+  @ApiProperty() readonly requests!: number;
+  @ApiProperty() readonly slowRequests!: number;
+  @ApiProperty() readonly slowQueries!: number;
+  @ApiProperty() readonly rateLimitRejections!: number;
+  @ApiProperty() readonly dbTimeoutsAndConflicts!: number;
+  @ApiProperty() readonly serverErrors!: number;
+  @ApiProperty() readonly avgDurationMs!: number;
+}
+
 export class PlatformMetricsResponseDto {
   @ApiProperty() readonly uptimeSeconds!: number;
   @ApiProperty() readonly memoryRssMb!: number;
@@ -368,4 +448,6 @@ export class PlatformMetricsResponseDto {
   @ApiProperty() readonly refreshTokenReuses!: number;
   @ApiProperty({ type: DbPoolMetricsDto }) readonly dbPool!: DbPoolMetricsDto;
   @ApiProperty({ type: [PoolConnectionMetricsDto] }) readonly pools!: PoolConnectionMetricsDto[];
+  @ApiPropertyOptional({ type: [TenantTelemetrySummaryDto] })
+  readonly topTenants?: readonly TenantTelemetrySummaryDto[];
 }

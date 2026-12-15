@@ -21,9 +21,12 @@ import type {
   PlatformPlanRecord,
   PlatformRepositoryPort,
   PlatformSubscriptionRecord,
+  PlatformTenantDatabaseRecord,
   PlatformTenantRecord,
   SubscriptionStatusValue,
+  TenantDatabaseStatusValue,
   TenantStatusValue,
+  UpdateTenantDatabaseInput,
   UpdateTenantStatusInput,
 } from "../domain/platform.repository.js";
 
@@ -596,6 +599,74 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
       });
 
       return mapTenantRecord(updated);
+    });
+
+    this.tenantConnectionManager.invalidateTenant(input.tenantId);
+    return record;
+  }
+
+  async updateTenantDatabase(
+    input: UpdateTenantDatabaseInput,
+  ): Promise<PlatformTenantDatabaseRecord> {
+    if (input.dbKey !== undefined) {
+      // Defense-in-depth: confirm alias syntax and server-side env config before DB mutation.
+      this.tenantConnectionManager.resolveBusinessDbUrl(input.dbKey);
+    }
+
+    const record = await this.unitOfWork.runInPlatformTransaction(async () => {
+      const platformTx = this.unitOfWork.getActivePlatformTransaction();
+      const tenant = await platformTx.tenant.findUnique({
+        where: { id: input.tenantId },
+        include: { database: true },
+      });
+      if (!tenant) {
+        throw new NotFoundDomainError(`Tenant "${input.tenantId}" not found.`, "TENANT_NOT_FOUND");
+      }
+      if (!tenant.database) {
+        throw new NotFoundDomainError(
+          `Database routing record for tenant "${input.tenantId}" not found.`,
+          "TENANT_DATABASE_NOT_FOUND",
+        );
+      }
+
+      const existingDb = tenant.database;
+      const updatedDb = await platformTx.tenantDatabase.update({
+        where: { id: existingDb.id },
+        data: {
+          ...(input.dbKey !== undefined ? { dbKey: input.dbKey } : {}),
+          ...(input.databaseName !== undefined ? { databaseName: input.databaseName } : {}),
+          ...(input.status !== undefined ? { status: input.status } : {}),
+        },
+      });
+
+      await platformTx.platformAuditLog.create({
+        data: {
+          id: uuidv7(),
+          actorUserId: input.actorUserId,
+          targetTenantId: input.tenantId,
+          action: "TENANT_DATABASE_UPDATED",
+          metadata: (sanitizeAuditObject({
+            previousDbKey: existingDb.dbKey,
+            nextDbKey: updatedDb.dbKey,
+            previousDatabaseName: existingDb.databaseName,
+            nextDatabaseName: updatedDb.databaseName,
+            previousStatus: existingDb.status,
+            nextStatus: updatedDb.status,
+            reason: input.reason ?? null,
+          }) ?? {}) as PlatformPrisma.InputJsonValue,
+          requestId: input.requestId,
+        },
+      });
+
+      return {
+        id: updatedDb.id,
+        tenantId: updatedDb.tenantId,
+        dbKey: updatedDb.dbKey,
+        databaseName: updatedDb.databaseName,
+        status: updatedDb.status as TenantDatabaseStatusValue,
+        createdAt: updatedDb.createdAt,
+        updatedAt: updatedDb.updatedAt,
+      };
     });
 
     this.tenantConnectionManager.invalidateTenant(input.tenantId);

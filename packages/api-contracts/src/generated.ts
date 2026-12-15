@@ -107,6 +107,23 @@ export interface paths {
     patch: operations["PlatformController_updateTenantStatus_v1"];
     trace?: never;
   };
+  "/api/v1/platform/tenants/{id}/database": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update tenant Business DB routing alias and/or lifecycle status (Platform Super-Admin) */
+    patch: operations["PlatformController_updateTenantDatabase_v1"];
+    trace?: never;
+  };
   "/api/v1/platform/plans": {
     parameters: {
       query?: never;
@@ -2991,6 +3008,58 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/jobs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List paginated background jobs owned by the active tenant */
+    get: operations["JobsController_listJobs_v1"];
+    put?: never;
+    /** Enqueue a tenant-scoped asynchronous background job (REPORT_EXPORT, IMPORT_COMMIT, or LOYALTY_EXPIRY_SWEEP) */
+    post: operations["JobsController_enqueueJob_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/jobs/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get status and result of a tenant-owned background job */
+    get: operations["JobsController_getJob_v1"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/jobs/{id}/cancel": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Cancel a QUEUED tenant-owned background job */
+    post: operations["JobsController_cancelJob_v1"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3172,6 +3241,41 @@ export interface components {
       /** @example Unpaid renewal past grace period */
       reason?: string;
     };
+    UpdateTenantDatabaseDto: {
+      /**
+       * @example READ_ONLY
+       * @enum {string}
+       */
+      status?: "ACTIVE" | "PROVISIONING" | "READ_ONLY" | "SUSPENDED";
+      /**
+       * @description Backend-controlled Business DB alias matching BUSINESS_DB_URL_<UPPER_SNAKE_DB_KEY>.
+       * @example shop_acme
+       */
+      dbKey?: string;
+      /**
+       * @description Logical PostgreSQL Business database name metadata (no connection strings).
+       * @example duwunstar_shop_acme
+       */
+      databaseName?: string;
+      /** @example Promoting tenant from shared shard pool_01 to dedicated DB shop_acme */
+      reason?: string;
+    };
+    PlatformTenantDatabaseDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** @example pool_01 */
+      dbKey: string;
+      /** @example duwunstar_pool_01 */
+      databaseName: string;
+      /** @enum {string} */
+      status: "ACTIVE" | "PROVISIONING" | "READ_ONLY" | "SUSPENDED";
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
     PlatformPlanDto: {
       /** Format: uuid */
       id: string;
@@ -3255,6 +3359,17 @@ export interface components {
       waitingCount: number;
       max: number;
     };
+    TenantTelemetrySummaryDto: {
+      /** Format: uuid */
+      tenantId: string;
+      requests: number;
+      slowRequests: number;
+      slowQueries: number;
+      rateLimitRejections: number;
+      dbTimeoutsAndConflicts: number;
+      serverErrors: number;
+      avgDurationMs: number;
+    };
     PlatformMetricsResponseDto: {
       uptimeSeconds: number;
       memoryRssMb: number;
@@ -3280,6 +3395,7 @@ export interface components {
       refreshTokenReuses: number;
       dbPool: components["schemas"]["DbPoolMetricsDto"];
       pools: components["schemas"]["PoolConnectionMetricsDto"][];
+      topTenants?: components["schemas"]["TenantTelemetrySummaryDto"][];
     };
     RoleItemDto: {
       /** Format: uuid */
@@ -8486,6 +8602,120 @@ export interface components {
       topMovedProducts: components["schemas"]["TopMovedProductItemDto"][];
       deadStockItems: components["schemas"]["DeadStockItemDto"][];
     };
+    CreateBackgroundJobPayloadDto: {
+      /**
+       * @description Required for REPORT_EXPORT jobs.
+       * @example sales-summary
+       * @enum {string}
+       */
+      reportType?:
+        | "sales-summary"
+        | "inventory-valuation"
+        | "ar-aging"
+        | "ap-aging"
+        | "expense-summary"
+        | "supplier-dues"
+        | "loyalty"
+        | "profit-loss"
+        | "purchases-summary"
+        | "cash-flow"
+        | "stock-movements";
+      /**
+       * @description Export output format for REPORT_EXPORT jobs.
+       * @default JSON
+       * @enum {string}
+       */
+      format: "JSON" | "CSV";
+      /**
+       * Format: uuid
+       * @description Optional branch scope for REPORT_EXPORT.
+       */
+      branchId?: string;
+      /**
+       * Format: uuid
+       * @description Optional category filter for REPORT_EXPORT.
+       */
+      categoryId?: string;
+      /**
+       * @description Start date (YYYY-MM-DD).
+       * @example 2026-11-01
+       */
+      fromDate?: string;
+      /**
+       * @description End date (YYYY-MM-DD).
+       * @example 2026-11-30
+       */
+      toDate?: string;
+      /**
+       * @description As-of date (YYYY-MM-DD).
+       * @example 2026-11-30
+       */
+      asOfDate?: string;
+      /**
+       * @description Include historical invoices for ar-aging.
+       * @default true
+       */
+      includeHistorical: boolean;
+      /** @default 30 */
+      horizonDays: number;
+      /**
+       * @description Low-stock filter for inventory-valuation.
+       * @default false
+       */
+      lowStockOnly: boolean;
+      search?: string;
+      /** @default 1 */
+      page: number;
+      /** @default 100 */
+      limit: number;
+      /**
+       * Format: uuid
+       * @description Required for IMPORT_COMMIT jobs: previously previewed import batch ID.
+       */
+      importBatchId?: string;
+      /** @description Optional idempotency key forwarded to IMPORT_COMMIT. */
+      idempotencyKey?: string;
+      /** @description Optional operational reason for LOYALTY_EXPIRY_SWEEP. */
+      reason?: string;
+    };
+    CreateBackgroundJobDto: {
+      /**
+       * @example REPORT_EXPORT
+       * @enum {string}
+       */
+      jobType: "REPORT_EXPORT" | "IMPORT_COMMIT" | "LOYALTY_EXPIRY_SWEEP";
+      payload?: components["schemas"]["CreateBackgroundJobPayloadDto"];
+    };
+    BackgroundJobResponseDto: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** @enum {string} */
+      jobType: "REPORT_EXPORT" | "IMPORT_COMMIT" | "LOYALTY_EXPIRY_SWEEP";
+      /** @enum {string} */
+      status: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
+      payload: {
+        [key: string]: unknown;
+      };
+      result?: {
+        [key: string]: unknown;
+      } | null;
+      errorCode?: string | null;
+      errorMessage?: string | null;
+      /** Format: uuid */
+      requestedById: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      startedAt?: string | null;
+      /** Format: date-time */
+      completedAt?: string | null;
+    };
+    PaginatedBackgroundJobsResponseDto: {
+      data: components["schemas"]["BackgroundJobResponseDto"][];
+      meta: components["schemas"]["PaginationMetaDto"];
+    };
   };
   responses: never;
   parameters: never;
@@ -8700,6 +8930,79 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["PlatformTenantDto"];
+        };
+      };
+    };
+  };
+  PlatformController_updateTenantDatabase_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateTenantDatabaseDto"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlatformTenantDatabaseDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
         };
       };
     };
@@ -16628,6 +16931,232 @@ export interface operations {
         };
       };
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  JobsController_listJobs_v1: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        sortOrder?: "asc" | "desc";
+        status?: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
+        jobType?: "REPORT_EXPORT" | "IMPORT_COMMIT" | "LOYALTY_EXPIRY_SWEEP";
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PaginatedBackgroundJobsResponseDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  JobsController_enqueueJob_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateBackgroundJobDto"];
+      };
+    };
+    responses: {
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BackgroundJobResponseDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  JobsController_getJob_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BackgroundJobResponseDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+    };
+  };
+  JobsController_cancelJob_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BackgroundJobResponseDto"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiErrorEnvelope"];
+        };
+      };
+      409: {
         headers: {
           [name: string]: unknown;
         };

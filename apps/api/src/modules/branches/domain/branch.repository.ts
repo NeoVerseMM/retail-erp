@@ -41,6 +41,8 @@ export interface BranchRepositoryPort {
     readonly totalItems: number;
   }>;
   findById(id: string): Promise<BranchRecord | null>;
+  getSubscriptionMaxBranches(tenantId: string): Promise<number | null>;
+  countActiveBranches(tenantId: string): Promise<number>;
   clearDefaultBranch(excludeId?: string): Promise<void>;
   create(input: {
     readonly id: string;

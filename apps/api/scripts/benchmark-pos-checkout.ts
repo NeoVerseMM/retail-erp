@@ -1,23 +1,98 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { config as loadEnv } from "dotenv";
+import { parse as parseDotEnv } from "dotenv";
 import pg from "pg";
+import {
+  assertSafeTestDatabaseEnvironment,
+  type ValidatedTestDatabaseEnvironment,
+} from "../src/common/infrastructure/config/database-target-guard.js";
 import { generateTotpCode } from "../src/common/infrastructure/security/totp-mfa.service.js";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const apiRootDir = resolve(currentDir, "..");
-loadEnv({ path: resolve(currentDir, "../../../.env") });
-loadEnv({ path: resolve(currentDir, "../.env") });
 
-// Run benchmark strictly over runtime NOBYPASSRLS credentials.
-delete process.env["DIRECT_DATABASE_URL"];
-delete process.env["PLATFORM_DIRECT_DATABASE_URL"];
-delete process.env["BUSINESS_DIRECT_DATABASE_URL"];
+const BENCHMARK_SAFE_NON_DB_DOTENV_KEYS = [
+  "JWT_ACCESS_SECRET",
+  "MFA_ENCRYPTION_KEY",
+  "JWT_ACCESS_TTL",
+  "JWT_REFRESH_TTL",
+  "JWT_POS_REFRESH_TTL",
+  "SEED_ADMIN_PASSWORD",
+  "SEED_SUPERADMIN_TOTP_SECRET",
+  "SEED_CUSTOMER_PASSCODE",
+  "CORS_ORIGIN",
+  "TRUST_PROXY_HOPS",
+] as const;
+
+const BENCHMARK_STRIPPED_DB_KEYS = [
+  "DIRECT_DATABASE_URL",
+  "PLATFORM_DIRECT_DATABASE_URL",
+  "BUSINESS_DIRECT_DATABASE_URL",
+  "PLATFORM_SHADOW_DATABASE_URL",
+  "BUSINESS_SHADOW_DATABASE_URL",
+  "NEON_PLATFORM_ADMIN_URL",
+  "NEON_BUSINESS_ADMIN_URL",
+] as const;
+
+export interface ResolvedBenchmarkDatabaseEnv {
+  readonly env: Record<string, string | undefined>;
+  readonly validated: ValidatedTestDatabaseEnvironment;
+}
+
+/**
+ * Validates that POS benchmark targets strictly point to local `*_test`
+ * databases (`localhost` / `127.0.0.1`, never Production, Neon, DEV, or UAT).
+ *
+ * Deliberately does NOT auto-load database URLs from `.env` so running
+ * `benchmark:pos` with a DEV `.env` cannot mutate `duwunstardev`.
+ */
+export function resolveBenchmarkDatabaseEnv(
+  shellEnv: Readonly<Record<string, string | undefined>>,
+  dotEnvValues: Readonly<Record<string, string | undefined>>,
+): ResolvedBenchmarkDatabaseEnv {
+  const validated = assertSafeTestDatabaseEnvironment(shellEnv, {
+    context: "POS benchmark (benchmark:pos)",
+    rejectUnsafeDirectUrls: true,
+  });
+
+  const resolvedEnv: Record<string, string | undefined> = { ...shellEnv };
+  for (const key of BENCHMARK_STRIPPED_DB_KEYS) {
+    delete resolvedEnv[key];
+  }
+
+  for (const key of BENCHMARK_SAFE_NON_DB_DOTENV_KEYS) {
+    if ((resolvedEnv[key] ?? "").trim().length === 0 && dotEnvValues[key]) {
+      resolvedEnv[key] = dotEnvValues[key];
+    }
+  }
+
+  resolvedEnv["NODE_ENV"] = "test";
+  resolvedEnv["DEFAULT_BUSINESS_DB_KEY"] = validated.defaultBusinessDbKey;
+
+  return { env: resolvedEnv, validated };
+}
+
+function readBenchmarkNonDbDotEnv(): Record<string, string> {
+  const merged: Record<string, string> = {};
+  for (const candidate of [resolve(currentDir, "../.env"), resolve(currentDir, "../../../.env")]) {
+    if (!existsSync(candidate)) {
+      continue;
+    }
+    const parsed = parseDotEnv(readFileSync(candidate, "utf8"));
+    for (const [key, value] of Object.entries(parsed)) {
+      if (merged[key] === undefined) {
+        merged[key] = value;
+      }
+    }
+  }
+  return merged;
+}
 
 interface HttpCallResult<T> {
   readonly ok: boolean;
@@ -370,14 +445,17 @@ async function readPgQueryCount(metricsPort: number): Promise<number> {
 }
 
 async function runBenchmark(): Promise<void> {
-  if (!process.env["PLATFORM_DATABASE_URL"] || !process.env["BUSINESS_DB_URL_DUWUNSTAR"]) {
-    throw new Error(
-      "PLATFORM_DATABASE_URL and BUSINESS_DB_URL_DUWUNSTAR (retail_erp_app) must be set.",
-    );
-  }
+  const { env: validatedEnv, validated } = resolveBenchmarkDatabaseEnv(
+    process.env,
+    readBenchmarkNonDbDotEnv(),
+  );
+
+  process.stdout.write(
+    `[benchmark:pos] Verified local test targets: platform=${validated.platformTarget.safeTargetLabel} business=${validated.businessTarget.safeTargetLabel}\n`,
+  );
 
   // Clear stale TOTP replay / lockout on seed superadmin before starting child server
-  const setupPool = new pg.Pool({ connectionString: process.env["PLATFORM_DATABASE_URL"] });
+  const setupPool = new pg.Pool({ connectionString: validatedEnv["PLATFORM_DATABASE_URL"] });
   try {
     await setupPool.query(
       "UPDATE platform.users SET failed_login_attempts = 0, locked_until = NULL, last_totp_counter = NULL WHERE email = $1",
@@ -429,7 +507,7 @@ srv.listen(${metricsPort}, "127.0.0.1");
   const port = await allocateEphemeralPort();
   const baseUrl = `http://127.0.0.1:${port}`;
 
-  const childEnv: NodeJS.ProcessEnv = { ...process.env };
+  const childEnv: NodeJS.ProcessEnv = { ...validatedEnv };
   delete childEnv["DIRECT_DATABASE_URL"];
   delete childEnv["PLATFORM_DIRECT_DATABASE_URL"];
   delete childEnv["BUSINESS_DIRECT_DATABASE_URL"];
@@ -452,8 +530,8 @@ srv.listen(${metricsPort}, "127.0.0.1");
     stderrBuffer.push(chunk.toString("utf8"));
   });
 
-  const adminPassword = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
-  const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
+  const adminPassword = validatedEnv["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
+  const totpSecret = validatedEnv["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
   const suffix = `${Date.now().toString(36)}-${Math.floor(Math.random() * 10000)}`;
 
   try {
@@ -620,7 +698,17 @@ srv.listen(${metricsPort}, "127.0.0.1");
   }
 }
 
-runBenchmark().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+function isDirectMainExecution(): boolean {
+  const entry = process.argv[1];
+  if (!entry) {
+    return false;
+  }
+  return import.meta.url === pathToFileURL(resolve(entry)).href;
+}
+
+if (isDirectMainExecution()) {
+  runBenchmark().catch((error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}

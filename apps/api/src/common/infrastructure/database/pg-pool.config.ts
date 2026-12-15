@@ -112,6 +112,19 @@ function extractSafeSqlVerb(queryArg: unknown): string {
   return match?.[1]?.toUpperCase() ?? "QUERY";
 }
 
+function extractDbKeyFromPoolKey(poolKey: string, correlationDbKey?: string): string {
+  if (poolKey === "platform") {
+    return "platform";
+  }
+  if (poolKey.startsWith("business:")) {
+    const suffix = poolKey.slice("business:".length).trim();
+    if (suffix.length > 0) {
+      return suffix;
+    }
+  }
+  return correlationDbKey ?? poolKey;
+}
+
 /**
  * Hooks `pg.Pool` client checkouts to detect and count queries exceeding `thresholdMs`
  * (`default: 100ms`) without logging SQL parameter values or PII.
@@ -138,6 +151,7 @@ export function instrumentPgPoolForSlowQueries(
       ...args: unknown[]
     ): unknown => {
       const startNs = process.hrtime.bigint();
+      const correlationAtInvoke = requestCorrelationStorage.getStore();
       const result = origQuery(...args);
       if (
         result &&
@@ -147,13 +161,18 @@ export function instrumentPgPoolForSlowQueries(
         return (result as Promise<unknown>).finally(() => {
           const durationMs = Number(process.hrtime.bigint() - startNs) / 1_000_000;
           if (durationMs >= thresholdMs) {
-            metricsRegistry?.recordSlowQuery();
-            const requestId = requestCorrelationStorage.getStore()?.requestId ?? "system";
+            const correlation = requestCorrelationStorage.getStore() ?? correlationAtInvoke;
+            const tenantId = correlation?.tenantId;
+            const requestId = correlation?.requestId ?? "system";
+            const dbKey = extractDbKeyFromPoolKey(poolKey, correlation?.dbKey);
+            metricsRegistry?.recordSlowQuery(tenantId);
             const verb = extractSafeSqlVerb(args[0]);
             logger.warn(
               JSON.stringify({
                 event: "SLOW_DB_QUERY",
                 poolKey,
+                dbKey,
+                tenantId: tenantId ?? null,
                 verb,
                 durationMs: Number(durationMs.toFixed(2)),
                 requestId,

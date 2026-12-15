@@ -17,6 +17,6 @@ import { LoyaltyController } from "./presentation/loyalty.controller.js";
     LoyaltyService,
     LoyaltyFacade,
   ],
-  exports: [LoyaltyFacade],
+  exports: [LoyaltyFacade, LoyaltyService],
 })
 export class LoyaltyModule {}

@@ -1,0 +1,43 @@
+# ==============================================================================
+# Duwun Star Retail ERP — Isolated PostgreSQL 18 Compatibility Test Container
+# ==============================================================================
+# Strictly isolated, ephemeral PostgreSQL 18 container for validating Prisma 7,
+# all Platform/Business migrations, FORCE ROW LEVEL SECURITY, and RLS integration
+# tests without touching existing local DEV (port 5432), UAT, or Neon Production.
+#
+# PostgreSQL 18 Docker Note:
+#   Official `postgres:18*` images store PGDATA under `/var/lib/postgresql/18/docker`
+#   and declare VOLUME `/var/lib/postgresql` (NOT `/var/lib/postgresql/data`).
+#   Using tmpfs on `/var/lib/postgresql` keeps test runs 100% ephemeral and fast.
+# ==============================================================================
+name: retail-erp-pg18-compat
+
+services:
+  postgres18:
+    image: postgres:18-alpine
+    container_name: retail-erp-postgres18-compat-test
+    ports:
+      - "127.0.0.1:${PG18_TEST_PORT:-55432}:5432"
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: pg18_compat_superuser_only
+      POSTGRES_MAINTENANCE_DB: postgres
+      PLATFORM_POSTGRES_DB: duwunstar_platform_test
+      BUSINESS_POSTGRES_DB: duwunstar_test
+      RETAIL_ERP_MIGRATOR_PASSWORD: migrator_dev_only
+      RETAIL_ERP_APP_PASSWORD: app_dev_only
+      CREATE_SHADOW_DB: "false"
+    tmpfs:
+      - /var/lib/postgresql
+    volumes:
+      - ../database/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U postgres -d duwunstar_platform_test && pg_isready -U postgres -d duwunstar_test",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 20

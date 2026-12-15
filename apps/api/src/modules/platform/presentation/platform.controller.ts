@@ -11,15 +11,19 @@ import {
   Query,
 } from "@nestjs/common";
 import {
+  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiProduces,
+  ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnauthorizedResponse,
+  ApiUnprocessableEntityResponse,
 } from "@nestjs/swagger";
 import type { PlatformAdminPrincipal } from "../../../common/domain/tenant-context.js";
 import { PlatformPrismaService } from "../../../common/infrastructure/database/platform-prisma.service.js";
@@ -43,7 +47,9 @@ import {
   PlatformMetricsResponseDto,
   PlatformPlanDto,
   PlatformSubscriptionDto,
+  PlatformTenantDatabaseDto,
   PlatformTenantDto,
+  UpdateTenantDatabaseDto,
   UpdateTenantStatusDto,
 } from "./platform.dto.js";
 
@@ -156,6 +162,40 @@ export class PlatformController {
       body.reason,
     );
     return toTenantDto(updated);
+  }
+
+  @Patch("tenants/:id/database")
+  @ApiOperation({
+    summary:
+      "Update tenant Business DB routing alias and/or lifecycle status (Platform Super-Admin)",
+  })
+  @ApiOkResponse({ type: PlatformTenantDatabaseDto })
+  @ApiBadRequestResponse({ type: ApiErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
+  @ApiServiceUnavailableResponse({ type: ApiErrorResponseDto })
+  async updateTenantDatabase(
+    @CurrentPrincipal() principal: PlatformAdminPrincipal,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: UpdateTenantDatabaseDto,
+  ): Promise<PlatformTenantDatabaseDto> {
+    const updated = await this.platformService.updateTenantDatabase(principal, id, {
+      ...(body.status !== undefined ? { status: body.status } : {}),
+      ...(body.dbKey !== undefined ? { dbKey: body.dbKey } : {}),
+      ...(body.databaseName !== undefined ? { databaseName: body.databaseName } : {}),
+      ...(body.reason !== undefined ? { reason: body.reason } : {}),
+    });
+    return {
+      id: updated.id,
+      tenantId: updated.tenantId,
+      dbKey: updated.dbKey,
+      databaseName: updated.databaseName,
+      status: updated.status,
+      createdAt: updated.createdAt.toISOString(),
+      updatedAt: updated.updatedAt.toISOString(),
+    };
   }
 
   @Get("plans")

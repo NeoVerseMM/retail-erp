@@ -9,6 +9,7 @@ export default defineConfig({
   ],
   test: {
     environment: "node",
+    globalSetup: ["./test/integration-global-setup.ts"],
     include: ["test/**/*.spec.ts"],
     passWithNoTests: true,
     fileParallelism: false,

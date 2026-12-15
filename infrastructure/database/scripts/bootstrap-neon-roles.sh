@@ -16,12 +16,31 @@ set -euo pipefail
 #   sessions in UTC without startup `options` flags.
 #
 # Usage:
-#   export NEON_PLATFORM_ADMIN_URL="postgresql://neondb_owner:...@ep-xxx.aws.neon.tech/duwunstar_platform?sslmode=require"
-#   export NEON_BUSINESS_ADMIN_URL="postgresql://neondb_owner:...@ep-xxx.aws.neon.tech/duwunstar?sslmode=require"
+#   export NEON_PLATFORM_ADMIN_URL="postgresql://neondb_owner:...@ep-xxx.aws.neon.tech/duwunstar_platform_dev?sslmode=verify-full"
+#   export NEON_BUSINESS_ADMIN_URL="postgresql://neondb_owner:...@ep-xxx.aws.neon.tech/duwunstardev?sslmode=verify-full"
 #   export RETAIL_ERP_MIGRATOR_PASSWORD="<strong-migrator-password>"
 #   export RETAIL_ERP_APP_PASSWORD="<strong-app-password>"
-#   bash infrastructure/database/scripts/bootstrap-neon-roles.sh
+#   bash infrastructure/database/scripts/bootstrap-neon-roles.sh --target-env dev
 # ==============================================================================
+
+TARGET_ENV=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --target-env)
+      [[ $# -ge 2 ]] || { echo "ERROR: --target-env requires one of: dev, uat, production." >&2; exit 1; }
+      TARGET_ENV="$2"
+      shift 2
+      ;;
+    -h|--help)
+      echo "Usage: bootstrap-neon-roles.sh [--target-env dev|uat|production]"
+      exit 0
+      ;;
+    *)
+      echo "ERROR: Unknown option: $1" >&2
+      exit 1
+      ;;
+  esac
+done
 
 if [[ -z "${NEON_PLATFORM_ADMIN_URL:-}" ]]; then
   echo "ERROR: NEON_PLATFORM_ADMIN_URL (direct, non-pooler Neon admin URL) is required." >&2
@@ -41,6 +60,39 @@ fi
 if [[ "${NEON_PLATFORM_ADMIN_URL}" == *"-pooler."* || "${NEON_BUSINESS_ADMIN_URL}" == *"-pooler."* ]]; then
   echo "ERROR: Admin bootstrap URLs must be direct Neon endpoints (not -pooler)." >&2
   exit 1
+fi
+
+if [[ -n "$TARGET_ENV" ]]; then
+  TARGET_ENV_CHECK="$TARGET_ENV" node -e '
+    const rawEnv = (process.env.TARGET_ENV_CHECK || "").trim().toLowerCase();
+    const env = rawEnv === "development" ? "dev" : rawEnv;
+    if (!["dev", "uat", "production"].includes(env)) {
+      throw new Error(`Invalid --target-env "${rawEnv}". Expected development (or dev), uat, or production.`);
+    }
+    const devRe = /(^|[_-])dev($|[_-])|dev$/i;
+    const uatRe = /(^|[_-])uat($|[_-])|uat$/i;
+    const nonProdRe = /(^|[_-])(dev|uat|test|shadow|staging|demo|local)($|[_-])|(dev|uat|test|shadow)$/i;
+    for (const [key, expectPlatform] of [["NEON_PLATFORM_ADMIN_URL", true], ["NEON_BUSINESS_ADMIN_URL", false]]) {
+      const parsed = new URL(process.env[key]);
+      const db = decodeURIComponent(parsed.pathname.replace(/^\/+/, "")).trim();
+      if (expectPlatform && !db.toLowerCase().includes("platform")) {
+        throw new Error(`${key} must target a Platform DB (got "${db}").`);
+      }
+      if (!expectPlatform && db.toLowerCase().includes("platform")) {
+        throw new Error(`${key} must target a Business DB (got "${db}").`);
+      }
+      if (env === "dev" && (!devRe.test(db) || uatRe.test(db))) {
+        throw new Error(`Refusing --target-env dev against non-DEV database "${db}".`);
+      }
+      if (env === "uat" && (!uatRe.test(db) || devRe.test(db))) {
+        throw new Error(`Refusing --target-env uat against non-UAT database "${db}".`);
+      }
+      if (env === "production" && nonProdRe.test(db)) {
+        throw new Error(`Refusing --target-env production against non-production database "${db}".`);
+      }
+    }
+    console.log(`Verified Neon bootstrap targets match --target-env=${env}.`);
+  '
 fi
 
 bootstrap_roles_and_verify() {
@@ -97,6 +149,7 @@ $$;
 
 ALTER ROLE retail_erp_migrator SET timezone TO 'UTC';
 ALTER ROLE retail_erp_app SET timezone TO 'UTC';
+ALTER ROLE retail_erp_app SET idle_in_transaction_session_timeout TO '30s';
 
 SELECT format('GRANT CONNECT, CREATE ON DATABASE %I TO retail_erp_migrator', current_database())\gexec
 SELECT format('GRANT CONNECT ON DATABASE %I TO retail_erp_app', current_database())\gexec
@@ -121,7 +174,12 @@ DO $$
 DECLARE
   v_super boolean;
   v_bypass boolean;
+  v_mig_super boolean;
+  v_mig_bypass boolean;
   v_neon_member boolean := false;
+  v_mig_neon_member boolean := false;
+  v_app_in_mig boolean := false;
+  v_app_in_owner boolean := false;
 BEGIN
   SELECT rolsuper, rolbypassrls
   INTO v_super, v_bypass
@@ -132,10 +190,35 @@ BEGIN
     RAISE EXCEPTION 'Security invariant failed: retail_erp_app has rolsuper=% rolbypassrls=%', v_super, v_bypass;
   END IF;
 
+  SELECT rolsuper, rolbypassrls
+  INTO v_mig_super, v_mig_bypass
+  FROM pg_roles
+  WHERE rolname = 'retail_erp_migrator';
+
+  IF v_mig_super IS DISTINCT FROM false OR v_mig_bypass IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Security invariant failed: retail_erp_migrator has rolsuper=% rolbypassrls=%', v_mig_super, v_mig_bypass;
+  END IF;
+
+  SELECT pg_has_role('retail_erp_app', 'retail_erp_migrator', 'MEMBER') INTO v_app_in_mig;
+  IF v_app_in_mig THEN
+    RAISE EXCEPTION 'Security invariant failed: retail_erp_app must NOT belong to retail_erp_migrator';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'neondb_owner') THEN
+    SELECT pg_has_role('retail_erp_app', 'neondb_owner', 'MEMBER') INTO v_app_in_owner;
+    IF v_app_in_owner THEN
+      RAISE EXCEPTION 'Security invariant failed: retail_erp_app must NOT belong to neondb_owner';
+    END IF;
+  END IF;
+
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'neon_superuser') THEN
     SELECT pg_has_role('retail_erp_app', 'neon_superuser', 'MEMBER') INTO v_neon_member;
     IF v_neon_member THEN
       RAISE EXCEPTION 'Security invariant failed: retail_erp_app must NOT belong to neon_superuser';
+    END IF;
+    SELECT pg_has_role('retail_erp_migrator', 'neon_superuser', 'MEMBER') INTO v_mig_neon_member;
+    IF v_mig_neon_member THEN
+      RAISE EXCEPTION 'Security invariant failed: retail_erp_migrator must NOT belong to neon_superuser';
     END IF;
   END IF;
 END
@@ -149,4 +232,4 @@ bootstrap_roles_and_verify "$NEON_PLATFORM_ADMIN_URL" "platform" "SELECT"
 echo "Bootstrapping Neon roles and business schema..."
 bootstrap_roles_and_verify "$NEON_BUSINESS_ADMIN_URL" "business" "SELECT, INSERT, UPDATE, DELETE"
 
-echo "Verified: retail_erp_migrator and retail_erp_app (NOBYPASSRLS, UTC) are ready on Neon."
+echo "Verified: retail_erp_migrator and retail_erp_app (NOBYPASSRLS, UTC, 30s idle-in-tx timeout) are ready on Neon."

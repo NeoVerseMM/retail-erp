@@ -15,6 +15,7 @@ import {
   RequirePermissions,
 } from "../../../common/presentation/decorators/auth.decorators.js";
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
+import { Throttle } from "../../../common/presentation/guards/throttle.decorator.js";
 import { ReportsService } from "../application/reports.service.js";
 import {
   ApAgingQueryDto,
@@ -46,6 +47,7 @@ import {
 @ApiBearerAuth()
 @RequireAudience("STAFF")
 @RequirePermissions("reports.read")
+@Throttle({ default: { limit: 20, ttl: 60_000 } })
 @Controller("reports")
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}

@@ -4,11 +4,17 @@ import type { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
 import type { Request } from "express";
 import { describe, expect, it, vi } from "vitest";
+import { requestCorrelationStorage } from "../../application/request-context.store.js";
+import { MetricsRegistryService } from "../../infrastructure/observability/metrics-registry.service.js";
 import type { RedisRateLimitStore } from "../../infrastructure/security/redis-rate-limit.store.js";
 import {
+  CONTROLLER_TENANT_THROTTLE_DEFAULTS,
+  DEFAULT_TENANT_THROTTLE_RULE,
   extractIdentityTracker,
+  extractVerifiedTenantId,
   IdentityThrottlerGuard,
   MAX_TRACKED_BUCKETS,
+  resolveTenantThrottleRule,
 } from "./identity-throttler.guard.js";
 import { RateLimitExceededException, type ThrottleOverrides } from "./throttle.decorator.js";
 
@@ -419,5 +425,578 @@ describe("IdentityThrottlerGuard", () => {
       ).resolves.toBe(true);
     }
     expect(consume).not.toHaveBeenCalled();
+  });
+
+  function createNamedControllerContext(
+    controllerClass: new () => { handle: () => void },
+    req: Partial<Request> & {
+      principal?: Record<string, unknown>;
+      user?: Record<string, unknown>;
+    },
+    headers: Record<string, string>,
+  ): ExecutionContext {
+    const res = {
+      setHeader(name: string, value: string): void {
+        headers[name] = value;
+      },
+    };
+    return {
+      getType: () => "http",
+      getClass: () => controllerClass,
+      getHandler: () => controllerClass.prototype.handle,
+      switchToHttp: () => ({
+        getRequest: () => req,
+        getResponse: () => res,
+      }),
+    } as unknown as ExecutionContext;
+  }
+
+  describe("extractVerifiedTenantId", () => {
+    const jwtSecret = "unit-test-tenant-jwt-secret-32-chars!!";
+
+    it("extracts tenantId from a cryptographically verified HS256 JWT or server-populated principal/user", () => {
+      const validJwt = makeSignedHs256Jwt(
+        {
+          sub: "user-1",
+          tenantId: "01930000-0000-7000-8000-000000000001",
+          iss: "retail-erp-api",
+          exp: Math.floor(Date.now() / 1000) + 900,
+        },
+        jwtSecret,
+      );
+
+      expect(
+        extractVerifiedTenantId(
+          {
+            headers: { authorization: `Bearer ${validJwt}` },
+          } as unknown as Request,
+          jwtSecret,
+        ),
+      ).toBe("01930000-0000-7000-8000-000000000001");
+
+      expect(
+        extractVerifiedTenantId(
+          {
+            headers: {},
+            principal: { actorType: "STAFF", tenantId: "tenant-from-principal" },
+          } as unknown as Request,
+          jwtSecret,
+        ),
+      ).toBe("tenant-from-principal");
+
+      expect(
+        extractVerifiedTenantId(
+          {
+            headers: {},
+            user: { tenantId: "tenant-from-user" },
+          } as unknown as Request,
+          jwtSecret,
+        ),
+      ).toBe("tenant-from-user");
+
+      expect(
+        extractVerifiedTenantId(
+          {
+            headers: {},
+            principal: { actorType: "PLATFORM", actorId: "super-1" },
+          } as unknown as Request,
+          jwtSecret,
+        ),
+      ).toBeUndefined();
+    });
+
+    it("rejects forged, expired, alg:none, future-nbf, wrong-issuer JWTs and ignores client tenant headers/query/body", () => {
+      const forgedJwt = makeFakeJwt({
+        sub: "attacker",
+        tenantId: "tenant-victim",
+        exp: Math.floor(Date.now() / 1000) + 900,
+      });
+      const wrongSecretJwt = makeSignedHs256Jwt(
+        { sub: "user-1", tenantId: "tenant-victim", exp: Math.floor(Date.now() / 1000) + 900 },
+        "completely-different-secret-32-chars!!",
+      );
+      const expiredJwt = makeSignedHs256Jwt(
+        { sub: "user-1", tenantId: "tenant-victim", exp: Math.floor(Date.now() / 1000) - 10 },
+        jwtSecret,
+      );
+      const futureNbfJwt = makeSignedHs256Jwt(
+        {
+          sub: "user-1",
+          tenantId: "tenant-victim",
+          nbf: Math.floor(Date.now() / 1000) + 600,
+          exp: Math.floor(Date.now() / 1000) + 900,
+        },
+        jwtSecret,
+      );
+      const wrongIssJwt = makeSignedHs256Jwt(
+        {
+          sub: "user-1",
+          tenantId: "tenant-victim",
+          iss: "other-service",
+          exp: Math.floor(Date.now() / 1000) + 900,
+        },
+        jwtSecret,
+      );
+      const algNoneHeader = Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })).toString(
+        "base64url",
+      );
+      const algNoneBody = Buffer.from(
+        JSON.stringify({ sub: "user-1", tenantId: "tenant-victim" }),
+      ).toString("base64url");
+      const algNoneJwt = `${algNoneHeader}.${algNoneBody}.sig`;
+
+      for (const badToken of [
+        forgedJwt,
+        wrongSecretJwt,
+        expiredJwt,
+        futureNbfJwt,
+        wrongIssJwt,
+        algNoneJwt,
+      ]) {
+        expect(
+          extractVerifiedTenantId(
+            {
+              headers: {
+                authorization: `Bearer ${badToken}`,
+                "x-tenant-id": "tenant-spoofed-header",
+              },
+              query: { tenantId: "tenant-spoofed-query" },
+              body: { tenantId: "tenant-spoofed-body" },
+            } as unknown as Request,
+            jwtSecret,
+          ),
+        ).toBeUndefined();
+      }
+
+      // Missing jwtSecret fails closed
+      const validJwt = makeSignedHs256Jwt(
+        { sub: "user-1", tenantId: "tenant-a", exp: Math.floor(Date.now() / 1000) + 900 },
+        jwtSecret,
+      );
+      expect(
+        extractVerifiedTenantId(
+          {
+            headers: {
+              authorization: `Bearer ${validJwt}`,
+              "x-tenant-id": "tenant-a",
+            },
+          } as unknown as Request,
+          undefined,
+        ),
+      ).toBeUndefined();
+    });
+  });
+
+  describe("per-tenant rate limiting", () => {
+    const jwtSecret = "unit-test-per-tenant-secret-at-least-32-chars!!";
+
+    function makeConfigWithJwtSecret(redisUrl?: string): ConfigService {
+      return {
+        get: (key: string) => {
+          if (key === "JWT_ACCESS_SECRET") {
+            return jwtSecret;
+          }
+          if (key === "REDIS_URL") {
+            return redisUrl;
+          }
+          return undefined;
+        },
+      } as unknown as ConfigService;
+    }
+
+    it("throttles noisy Tenant A across different IPs while allowing Tenant B to succeed and records tenant metrics", async () => {
+      const overrides: ThrottleOverrides = {
+        default: { limit: 100, ttl: 60_000 },
+        tenant: { limit: 3, ttl: 60_000 },
+      };
+      const reflector = {
+        getAllAndOverride: () => overrides,
+      } as unknown as Reflector;
+      const metricsRegistry = new MetricsRegistryService();
+      const guard = new IdentityThrottlerGuard(
+        reflector,
+        makeConfigWithJwtSecret(),
+        undefined,
+        metricsRegistry,
+      );
+
+      const tenantAJwt = makeSignedHs256Jwt(
+        {
+          sub: "staff-a",
+          tenantId: "tenant-a",
+          iss: "retail-erp-api",
+          exp: Math.floor(Date.now() / 1000) + 900,
+        },
+        jwtSecret,
+      );
+      const tenantBJwt = makeSignedHs256Jwt(
+        {
+          sub: "staff-b",
+          tenantId: "tenant-b",
+          iss: "retail-erp-api",
+          exp: Math.floor(Date.now() / 1000) + 900,
+        },
+        jwtSecret,
+      );
+
+      class SalesController {
+        handle(): void {}
+      }
+
+      // Tenant A hits from 3 distinct IPs -> allowed up to tenant limit (3)
+      for (let i = 1; i <= 3; i += 1) {
+        const headers: Record<string, string> = {};
+        const ctx = createNamedControllerContext(
+          SalesController,
+          {
+            originalUrl: "/api/v1/sales",
+            ip: `10.10.0.${i}`,
+            headers: { authorization: `Bearer ${tenantAJwt}` },
+          },
+          headers,
+        );
+        await expect(guard.canActivate(ctx)).resolves.toBe(true);
+        expect(headers["X-RateLimit-Limit"]).toBe("3");
+        expect(headers["X-RateLimit-Remaining"]).toBe(String(3 - i));
+      }
+
+      // Tenant A 4th request from yet another IP is rejected by per-tenant bucket
+      const rejectedHeaders: Record<string, string> = {};
+      await expect(
+        guard.canActivate(
+          createNamedControllerContext(
+            SalesController,
+            {
+              originalUrl: "/api/v1/sales",
+              ip: "10.10.0.99",
+              headers: { authorization: `Bearer ${tenantAJwt}` },
+            },
+            rejectedHeaders,
+          ),
+        ),
+      ).rejects.toThrow(RateLimitExceededException);
+      expect(rejectedHeaders["X-RateLimit-Limit"]).toBe("3");
+      expect(rejectedHeaders["X-RateLimit-Remaining"]).toBe("0");
+      expect(rejectedHeaders["X-RateLimit-Reset"]).toBeDefined();
+      expect(rejectedHeaders["Retry-After"]).toBeDefined();
+
+      // Tenant B succeeds cleanly without being affected by Tenant A's noisy traffic
+      const tenantBHeaders: Record<string, string> = {};
+      await expect(
+        guard.canActivate(
+          createNamedControllerContext(
+            SalesController,
+            {
+              originalUrl: "/api/v1/sales",
+              ip: "10.10.0.99",
+              headers: { authorization: `Bearer ${tenantBJwt}` },
+            },
+            tenantBHeaders,
+          ),
+        ),
+      ).resolves.toBe(true);
+      expect(tenantBHeaders["X-RateLimit-Limit"]).toBe("3");
+      expect(tenantBHeaders["X-RateLimit-Remaining"]).toBe("2");
+
+      // Metrics registry recorded the rejection strictly under tenant-a
+      const snap = metricsRegistry.getSnapshot();
+      expect(snap.rateLimitRejections).toBe(1);
+      expect(snap.topTenants).toEqual([
+        expect.objectContaining({
+          tenantId: "tenant-a",
+          rateLimitRejections: 1,
+        }),
+      ]);
+    });
+
+    it("prevents forged or expired JWTs from entering or exhausting a victim tenant's rate bucket", async () => {
+      const overrides: ThrottleOverrides = {
+        default: { limit: 50, ttl: 60_000 },
+        tenant: { limit: 2, ttl: 60_000 },
+      };
+      const reflector = {
+        getAllAndOverride: () => overrides,
+      } as unknown as Reflector;
+      const metricsRegistry = new MetricsRegistryService();
+      const guard = new IdentityThrottlerGuard(
+        reflector,
+        makeConfigWithJwtSecret(),
+        undefined,
+        metricsRegistry,
+      );
+
+      const forgedVictimJwt = makeFakeJwt({
+        sub: "attacker",
+        tenantId: "tenant-victim",
+        exp: Math.floor(Date.now() / 1000) + 900,
+      });
+      const expiredVictimJwt = makeSignedHs256Jwt(
+        {
+          sub: "old-user",
+          tenantId: "tenant-victim",
+          exp: Math.floor(Date.now() / 1000) - 60,
+        },
+        jwtSecret,
+      );
+      const validVictimJwt = makeSignedHs256Jwt(
+        {
+          sub: "real-user",
+          tenantId: "tenant-victim",
+          exp: Math.floor(Date.now() / 1000) + 900,
+        },
+        jwtSecret,
+      );
+
+      class ProductsController {
+        handle(): void {}
+      }
+
+      // Send 5 forged and 5 expired requests claiming tenant-victim across distinct IPs
+      for (let i = 0; i < 5; i += 1) {
+        const headers: Record<string, string> = {};
+        await expect(
+          guard.canActivate(
+            createNamedControllerContext(
+              ProductsController,
+              {
+                originalUrl: "/api/v1/products",
+                ip: `198.51.100.${i + 1}`,
+                headers: {
+                  authorization: `Bearer ${forgedVictimJwt}`,
+                  "x-tenant-id": "tenant-victim",
+                },
+              },
+              headers,
+            ),
+          ),
+        ).resolves.toBe(true);
+        await expect(
+          guard.canActivate(
+            createNamedControllerContext(
+              ProductsController,
+              {
+                originalUrl: "/api/v1/products",
+                ip: `198.51.100.${i + 50}`,
+                headers: { authorization: `Bearer ${expiredVictimJwt}` },
+              },
+              headers,
+            ),
+          ),
+        ).resolves.toBe(true);
+      }
+
+      // Legitimate tenant-victim still has its full 2-request per-tenant quota intact
+      const victimHeaders1: Record<string, string> = {};
+      await expect(
+        guard.canActivate(
+          createNamedControllerContext(
+            ProductsController,
+            {
+              originalUrl: "/api/v1/products",
+              ip: "203.0.113.10",
+              headers: { authorization: `Bearer ${validVictimJwt}` },
+            },
+            victimHeaders1,
+          ),
+        ),
+      ).resolves.toBe(true);
+      expect(victimHeaders1["X-RateLimit-Limit"]).toBe("2");
+      expect(victimHeaders1["X-RateLimit-Remaining"]).toBe("1");
+
+      const victimHeaders2: Record<string, string> = {};
+      await expect(
+        guard.canActivate(
+          createNamedControllerContext(
+            ProductsController,
+            {
+              originalUrl: "/api/v1/products",
+              ip: "203.0.113.11",
+              headers: { authorization: `Bearer ${validVictimJwt}` },
+            },
+            victimHeaders2,
+          ),
+        ),
+      ).resolves.toBe(true);
+      expect(victimHeaders2["X-RateLimit-Remaining"]).toBe("0");
+    });
+
+    it("applies tighter automatic per-tenant defaults for ReportsController (30/min) and ImportsController (10/min) unless overridden", async () => {
+      expect(resolveTenantThrottleRule("BranchesController")).toEqual(DEFAULT_TENANT_THROTTLE_RULE);
+      expect(resolveTenantThrottleRule("ReportsController")).toEqual(
+        CONTROLLER_TENANT_THROTTLE_DEFAULTS["ReportsController"],
+      );
+      expect(resolveTenantThrottleRule("ImportsController")).toEqual(
+        CONTROLLER_TENANT_THROTTLE_DEFAULTS["ImportsController"],
+      );
+      expect(
+        resolveTenantThrottleRule("ReportsController", {
+          default: { limit: 20, ttl: 60_000 },
+        }),
+      ).toEqual({ ttl: 60_000, limit: 30 });
+      expect(
+        resolveTenantThrottleRule("ReportsController", {
+          tenant: { limit: 5, ttl: 60_000 },
+        }),
+      ).toEqual({ ttl: 60_000, limit: 5 });
+
+      const reflector = {
+        // Simulates Priority 1 setting only `{ default: ... }` without touching `tenant`
+        getAllAndOverride: () => ({ default: { limit: 20, ttl: 60_000 } }),
+      } as unknown as Reflector;
+      const guard = new IdentityThrottlerGuard(reflector, makeConfigWithJwtSecret());
+
+      const tenantAJwt = makeSignedHs256Jwt(
+        { sub: "user-a", tenantId: "tenant-heavy", exp: Math.floor(Date.now() / 1000) + 900 },
+        jwtSecret,
+      );
+      const tenantBJwt = makeSignedHs256Jwt(
+        { sub: "user-b", tenantId: "tenant-clean", exp: Math.floor(Date.now() / 1000) + 900 },
+        jwtSecret,
+      );
+
+      class ReportsController {
+        handle(): void {}
+      }
+      class ImportsController {
+        handle(): void {}
+      }
+
+      // ReportsController: 30 requests across 30 distinct IPs pass, 31st rejects
+      for (let i = 1; i <= 30; i += 1) {
+        await expect(
+          guard.canActivate(
+            createNamedControllerContext(
+              ReportsController,
+              {
+                originalUrl: "/api/v1/reports/sales-summary",
+                ip: `10.20.0.${i}`,
+                headers: { authorization: `Bearer ${tenantAJwt}` },
+              },
+              {},
+            ),
+          ),
+        ).resolves.toBe(true);
+      }
+      const reportHeaders: Record<string, string> = {};
+      await expect(
+        guard.canActivate(
+          createNamedControllerContext(
+            ReportsController,
+            {
+              originalUrl: "/api/v1/reports/sales-summary",
+              ip: "10.20.0.200",
+              headers: { authorization: `Bearer ${tenantAJwt}` },
+            },
+            reportHeaders,
+          ),
+        ),
+      ).rejects.toThrow(RateLimitExceededException);
+      expect(reportHeaders["X-RateLimit-Limit"]).toBe("30");
+      expect(reportHeaders["Retry-After"]).toBeDefined();
+
+      // Tenant B still succeeds on ReportsController
+      await expect(
+        guard.canActivate(
+          createNamedControllerContext(
+            ReportsController,
+            {
+              originalUrl: "/api/v1/reports/sales-summary",
+              ip: "10.20.0.201",
+              headers: { authorization: `Bearer ${tenantBJwt}` },
+            },
+            {},
+          ),
+        ),
+      ).resolves.toBe(true);
+
+      // ImportsController: 10 requests across 10 distinct IPs pass, 11th rejects
+      for (let i = 1; i <= 10; i += 1) {
+        await expect(
+          guard.canActivate(
+            createNamedControllerContext(
+              ImportsController,
+              {
+                originalUrl: "/api/v1/imports/excel/preview",
+                ip: `10.30.0.${i}`,
+                headers: { authorization: `Bearer ${tenantAJwt}` },
+              },
+              {},
+            ),
+          ),
+        ).resolves.toBe(true);
+      }
+      const importHeaders: Record<string, string> = {};
+      await expect(
+        guard.canActivate(
+          createNamedControllerContext(
+            ImportsController,
+            {
+              originalUrl: "/api/v1/imports/excel/preview",
+              ip: "10.30.0.200",
+              headers: { authorization: `Bearer ${tenantAJwt}` },
+            },
+            importHeaders,
+          ),
+        ),
+      ).rejects.toThrow(RateLimitExceededException);
+      expect(importHeaders["X-RateLimit-Limit"]).toBe("10");
+      expect(importHeaders["Retry-After"]).toBeDefined();
+    });
+
+    it("populates requestCorrelationStorage tenantId and uses rl:tenant:<scope>:<tenantId> Redis key", async () => {
+      const reflector = {
+        getAllAndOverride: () => ({
+          default: { limit: 100, ttl: 60_000 },
+          tenant: { limit: 15, ttl: 60_000 },
+        }),
+      } as unknown as Reflector;
+      const consume = vi
+        .fn<RedisRateLimitStore["consume"]>()
+        .mockResolvedValue({ count: 1, resetAt: Date.now() + 60_000 });
+      const guard = new IdentityThrottlerGuard(reflector, makeConfigWithJwtSecret(), {
+        consume,
+      } as unknown as RedisRateLimitStore);
+
+      const jwt = makeSignedHs256Jwt(
+        { sub: "user-r", tenantId: "tenant-redis-1", exp: Math.floor(Date.now() / 1000) + 900 },
+        jwtSecret,
+      );
+
+      class OrdersController {
+        handle(): void {}
+      }
+
+      const correlation = { requestId: "req-als-1" } as {
+        readonly requestId: string;
+        tenantId?: string;
+      };
+      await requestCorrelationStorage.run(correlation, async () => {
+        await expect(
+          guard.canActivate(
+            createNamedControllerContext(
+              OrdersController,
+              {
+                originalUrl: "/api/v1/orders",
+                ip: "10.0.0.55",
+                headers: { authorization: `Bearer ${jwt}` },
+              },
+              {},
+            ),
+          ),
+        ).resolves.toBe(true);
+      });
+
+      expect(correlation.tenantId).toBe("tenant-redis-1");
+      expect(consume).toHaveBeenCalledWith(
+        "rl:default:OrdersController:handle:10.0.0.55",
+        60_000,
+        expect.any(Number),
+      );
+      expect(consume).toHaveBeenCalledWith(
+        "rl:tenant:OrdersController:handle:tenant-redis-1",
+        60_000,
+        expect.any(Number),
+      );
+    });
   });
 });

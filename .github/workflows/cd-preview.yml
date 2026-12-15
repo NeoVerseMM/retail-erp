@@ -106,6 +106,77 @@ jobs:
             }
           '
 
+      - name: Enforce Preview database isolation (block Production DBs & privileged roles)
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const envPath = ".vercel/.env.preview.local";
+            if (!fs.existsSync(envPath)) {
+              throw new Error("Missing .vercel/.env.preview.local after vercel pull --environment=preview; failing closed.");
+            }
+            const parsed = {};
+            for (const rawLine of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
+              const line = rawLine.trim();
+              if (!line || line.startsWith("#")) continue;
+              const eq = line.indexOf("=");
+              if (eq <= 0) continue;
+              const k = line.slice(0, eq).trim();
+              const v = line
+                .slice(eq + 1)
+                .trim()
+                .replace(/^["\x27]|["\x27]$/g, "");
+              parsed[k] = v;
+            }
+            const dbEnv = (parsed.DATABASE_ENV || "").trim().toLowerCase();
+            if (dbEnv === "production" || dbEnv === "prod") {
+              throw new Error(`Preview deployment refuses DATABASE_ENV="${dbEnv}".`);
+            }
+            for (const directKey of ["PLATFORM_DIRECT_DATABASE_URL", "BUSINESS_DIRECT_DATABASE_URL", "NEON_PLATFORM_ADMIN_URL", "NEON_BUSINESS_ADMIN_URL"]) {
+              if ((parsed[directKey] || "").trim()) {
+                throw new Error(`Preview runtime must not configure ${directKey}.`);
+              }
+            }
+            const nonProdRe = /(^|[_-])(dev|uat|test|shadow|staging|preview|demo|local)($|[_-])|(dev|uat|test|shadow|preview)$/i;
+            const forbiddenRoles = new Set(["neondb_owner", "neon_superuser", "postgres", "retail_erp_migrator"]);
+            const dbKeys = ["PLATFORM_DATABASE_URL", ...Object.keys(parsed).filter((k) => k.startsWith("BUSINESS_DB_URL_"))];
+            const verifiedSummary = [];
+            for (const key of dbKeys) {
+              const raw = (parsed[key] || "").trim();
+              if (!raw) {
+                if (key === "PLATFORM_DATABASE_URL") {
+                  throw new Error("Preview API environment is missing PLATFORM_DATABASE_URL; failing closed.");
+                }
+                continue;
+              }
+              const u = new URL(raw);
+              const dbName = decodeURIComponent(u.pathname.replace(/^\/+/, "")).trim();
+              const role = decodeURIComponent(u.username).trim().toLowerCase();
+              if (!dbName || !nonProdRe.test(dbName)) {
+                throw new Error(`Preview deployment refuses Production or non-isolated database "${dbName || "<empty>"}" on ${key}.`);
+              }
+              if (forbiddenRoles.has(role)) {
+                throw new Error(`Preview runtime refuses privileged/migrator role "${role}" on ${key}. Use retail_erp_app (NOBYPASSRLS).`);
+              }
+              verifiedSummary.push(`| \`${key}\` | \`${dbName}\` | \`${role}\` |`);
+            }
+            const summaryLines = [
+              "### Vercel API Preview — Target Environment Verification",
+              "",
+              `- **Deployment Surface:** Vercel Preview (\`VERCEL_ENV=preview\`)`,
+              `- **Declared DATABASE_ENV:** \`${dbEnv || "<inferred: preview>"}\``,
+              "- **Production Isolation Guard:** PASSED (zero Production DB names, zero migrator/admin roles)",
+              "",
+              "| Variable | Verified Target Database | Role |",
+              "| :--- | :--- | :--- |",
+              ...verifiedSummary,
+              "",
+            ];
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summaryLines.join("\n"));
+            }
+            console.log("Verified Preview API database targets are isolated from Production.");
+          '
+
       - name: Build Vercel API prebuilt Preview artifact
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}

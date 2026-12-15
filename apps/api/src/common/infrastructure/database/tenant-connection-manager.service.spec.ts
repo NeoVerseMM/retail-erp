@@ -1,6 +1,7 @@
 import { ServiceUnavailableException } from "@nestjs/common";
 import type { ConfigService } from "@nestjs/config";
 import { describe, expect, it, vi } from "vitest";
+import { requestCorrelationStorage } from "../../application/request-context.store.js";
 import { ForbiddenDomainError } from "../../domain/domain-error.js";
 import type { PlatformPrismaService } from "./platform-prisma.service.js";
 import { TenantConnectionManager } from "./tenant-connection-manager.service.js";
@@ -157,5 +158,37 @@ describe("TenantConnectionManager", () => {
     const warningMsg = String(loggerWarnSpy.mock.calls[0]?.[0] ?? "");
     expect(warningMsg).toContain("dbKey=duwunstar");
     expect(warningMsg).not.toContain("topsecret");
+  });
+
+  it("populates tenantId and dbKey into requestCorrelationStorage when resolving a tenant client", async () => {
+    const findUnique = vi.fn().mockResolvedValueOnce({
+      status: "ACTIVE",
+      isArchivedWorkspace: false,
+      database: { dbKey: "pool_01", status: "ACTIVE" },
+    });
+    const manager = new TenantConnectionManager(
+      { tenant: { findUnique } } as unknown as PlatformPrismaService,
+      makeConfig({
+        BUSINESS_DB_URL_POOL_01:
+          "postgresql://retail_erp_app:app_dev_only@localhost:5432/duwunstardev",
+      }),
+    );
+    vi.spyOn(
+      manager as unknown as {
+        getOrCreatePoolForDbKey: (dbKey: string) => Promise<{ client: unknown }>;
+      },
+      "getOrCreatePoolForDbKey",
+    ).mockResolvedValue({ client: {} as never });
+
+    const correlation: { readonly requestId: string; tenantId?: string; dbKey?: string } = {
+      requestId: "req-route-1",
+    };
+
+    await requestCorrelationStorage.run(correlation, async () => {
+      await manager.getBusinessClientForTenant("tenant-corr-1");
+    });
+
+    expect(correlation.tenantId).toBe("tenant-corr-1");
+    expect(correlation.dbKey).toBe("pool_01");
   });
 });

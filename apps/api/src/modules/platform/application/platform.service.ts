@@ -5,22 +5,44 @@ import { buildPaginationMeta } from "../../../common/application/pagination.help
 import { requestCorrelationStorage } from "../../../common/application/request-context.store.js";
 import { NotFoundDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 import type { PlatformAdminPrincipal } from "../../../common/domain/tenant-context.js";
+import { TenantConnectionManager } from "../../../common/infrastructure/database/tenant-connection-manager.service.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import { AuthSessionVerifierAdapter } from "../../auth/infrastructure/auth-session-verifier.adapter.js";
 import {
   PLATFORM_REPOSITORY_PORT,
+  VALID_DATABASE_NAME_PATTERN,
+  VALID_DB_KEY_PATTERN,
   type AssignSubscriptionInput,
   type ListPlatformTenantsFilter,
   type PlatformAuditLogRecord,
   type PlatformPlanRecord,
   type PlatformRepositoryPort,
   type PlatformSubscriptionRecord,
+  type PlatformTenantDatabaseRecord,
   type PlatformTenantRecord,
   type SubscriptionStatusValue,
+  type TenantDatabaseStatusValue,
   type TenantStatusValue,
 } from "../domain/platform.repository.js";
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function extractDatabaseName(connectionUrl: string, fallback: string): string {
+  try {
+    const parsed = new URL(connectionUrl);
+    const dbName = parsed.pathname.replace(/^\//, "").trim();
+    return dbName.length > 0 ? dbName : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export interface UpdateTenantDatabaseCommand {
+  readonly status?: TenantDatabaseStatusValue;
+  readonly dbKey?: string;
+  readonly databaseName?: string;
+  readonly reason?: string;
+}
 
 export interface ProvisionTenantCommand {
   readonly slug: string;
@@ -44,6 +66,7 @@ export class PlatformService {
     @Inject(PLATFORM_REPOSITORY_PORT)
     private readonly platformRepo: PlatformRepositoryPort,
     private readonly passwordHasher: PasswordHasherService,
+    private readonly tenantConnectionManager: TenantConnectionManager,
     @Optional() private readonly sessionVerifier?: AuthSessionVerifierAdapter,
   ) {}
 
@@ -126,6 +149,62 @@ export class PlatformService {
       requestId: principal.requestId,
     });
     this.sessionVerifier?.invalidateTenant(tenantId);
+    return updated;
+  }
+
+  async updateTenantDatabase(
+    principal: PlatformAdminPrincipal,
+    tenantId: string,
+    command: UpdateTenantDatabaseCommand,
+  ): Promise<PlatformTenantDatabaseRecord> {
+    if (
+      command.status === undefined &&
+      command.dbKey === undefined &&
+      command.databaseName === undefined
+    ) {
+      throw new ValidationDomainError(
+        "At least one of status, dbKey, or databaseName must be provided.",
+        "EMPTY_DATABASE_UPDATE",
+      );
+    }
+
+    let resolvedDatabaseName: string | undefined;
+    if (command.databaseName !== undefined) {
+      const trimmedDatabaseName = command.databaseName.trim();
+      if (!VALID_DATABASE_NAME_PATTERN.test(trimmedDatabaseName)) {
+        throw new ValidationDomainError(
+          "databaseName must be 1-128 alphanumeric, underscore, or hyphen characters.",
+          "INVALID_DATABASE_NAME",
+        );
+      }
+      resolvedDatabaseName = trimmedDatabaseName;
+    }
+
+    if (command.dbKey !== undefined) {
+      if (!VALID_DB_KEY_PATTERN.test(command.dbKey)) {
+        throw new ValidationDomainError(
+          "dbKey must match /^[a-z][a-z0-9_]{1,63}$/.",
+          "INVALID_TENANT_DB_KEY",
+        );
+      }
+      // Verify server-side BUSINESS_DB_URL_<UPPER_SNAKE_DB_KEY> exists BEFORE committing switch.
+      const resolvedUrl = this.tenantConnectionManager.resolveBusinessDbUrl(command.dbKey);
+      if (resolvedDatabaseName === undefined) {
+        resolvedDatabaseName = extractDatabaseName(resolvedUrl, command.dbKey);
+      }
+    }
+
+    const updated = await this.platformRepo.updateTenantDatabase({
+      tenantId,
+      actorUserId: principal.actorId,
+      requestId: principal.requestId,
+      ...(command.dbKey !== undefined ? { dbKey: command.dbKey } : {}),
+      ...(resolvedDatabaseName !== undefined ? { databaseName: resolvedDatabaseName } : {}),
+      ...(command.status !== undefined ? { status: command.status } : {}),
+      ...(command.reason !== undefined ? { reason: command.reason.trim() } : {}),
+    });
+
+    this.tenantConnectionManager.invalidateTenant(tenantId);
     return updated;
   }
 

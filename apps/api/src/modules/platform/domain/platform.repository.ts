@@ -1,5 +1,19 @@
 export type TenantStatusValue = "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
+export type TenantDatabaseStatusValue = "ACTIVE" | "PROVISIONING" | "READ_ONLY" | "SUSPENDED";
 export type SubscriptionStatusValue = "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED" | "CANCELLED";
+
+export const VALID_DB_KEY_PATTERN = /^[a-z][a-z0-9_]{1,63}$/;
+export const VALID_DATABASE_NAME_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+
+export interface PlatformTenantDatabaseRecord {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly dbKey: string;
+  readonly databaseName: string;
+  readonly status: TenantDatabaseStatusValue;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
 
 export interface PlatformPlanRecord {
   readonly id: string;
@@ -83,6 +97,16 @@ export interface UpdateTenantStatusInput {
   readonly requestId: string;
 }
 
+export interface UpdateTenantDatabaseInput {
+  readonly tenantId: string;
+  readonly actorUserId: string;
+  readonly dbKey?: string;
+  readonly databaseName?: string;
+  readonly status?: TenantDatabaseStatusValue;
+  readonly reason?: string;
+  readonly requestId: string;
+}
+
 export interface AssignSubscriptionInput {
   readonly tenantId: string;
   readonly actorUserId: string;
@@ -110,6 +134,7 @@ export interface PlatformRepositoryPort {
   findTenantById(tenantId: string): Promise<PlatformTenantRecord | null>;
   createTenantAtomic(input: CreateTenantAtomicInput): Promise<PlatformTenantRecord>;
   updateTenantStatus(input: UpdateTenantStatusInput): Promise<PlatformTenantRecord>;
+  updateTenantDatabase(input: UpdateTenantDatabaseInput): Promise<PlatformTenantDatabaseRecord>;
   listPlans(): Promise<readonly PlatformPlanRecord[]>;
   createPlan(input: CreatePlanInput): Promise<PlatformPlanRecord>;
   assignSubscription(input: AssignSubscriptionInput): Promise<PlatformSubscriptionRecord>;

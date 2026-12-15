@@ -6,7 +6,6 @@ import { deflateRawSync } from "node:zlib";
 import { type INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { compareDecimal } from "@retail-erp/shared-utils";
-import { config as loadEnv } from "dotenv";
 import { Pool } from "pg";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -14,23 +13,12 @@ import { AppModule } from "../src/app.module.js";
 import { configureApp } from "../src/app.setup.js";
 import { PlatformPrismaService } from "../src/common/infrastructure/database/platform-prisma.service.js";
 import { generateTotpCode } from "../src/common/infrastructure/security/totp-mfa.service.js";
+import { resolveIntegrationTestDatabaseUrls } from "./test-env.js";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
-loadEnv({ path: resolve(currentDir, "../../../.env") });
-loadEnv({ path: resolve(currentDir, "../.env") });
-
-// Enforce zero BYPASSRLS / table-owner credentials during integration tests.
-delete process.env["DIRECT_DATABASE_URL"];
-delete process.env["PLATFORM_DIRECT_DATABASE_URL"];
-delete process.env["BUSINESS_DIRECT_DATABASE_URL"];
-
-const PLATFORM_RUNTIME_DB_URL = process.env["PLATFORM_DATABASE_URL"];
-const RUNTIME_DB_URL = process.env["BUSINESS_DB_URL_DUWUNSTAR"];
-if (!PLATFORM_RUNTIME_DB_URL || !RUNTIME_DB_URL) {
-  throw new Error(
-    "PLATFORM_DATABASE_URL and BUSINESS_DB_URL_DUWUNSTAR (retail_erp_app) must be set to run M4 RLS integration tests.",
-  );
-}
+const { businessDatabaseUrl: RUNTIME_DB_URL } = resolveIntegrationTestDatabaseUrls(
+  "milestone4-portal-loyalty-storage-imports.rls",
+);
 
 const ADMIN_SEED_PASSWORD = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
 
@@ -156,6 +144,7 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
   let ledProductId = "";
   let walkInAId = "";
   let custA1Id = "";
+  let custA1Code = "";
   let custA2Id = "";
   let custB1Id = "";
 
@@ -383,19 +372,20 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
       (c) => c.isWalkIn,
     )!.id;
 
-    custA1Id = (
-      await request(app.getHttpServer())
-        .post("/api/v1/customers")
-        .set("Authorization", `Bearer ${ownerAToken}`)
-        .send({ code: "M4-A1", name: "Customer A1", phone: custA1Phone })
-        .expect(201)
-    ).body.id as string;
+    const custA1Res = await request(app.getHttpServer())
+      .post("/api/v1/customers")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({ name: "Customer A1", phone: custA1Phone })
+      .expect(201);
+    custA1Id = custA1Res.body.id as string;
+    custA1Code = custA1Res.body.code as string;
+    expect(custA1Code).toBeTruthy();
 
     custA2Id = (
       await request(app.getHttpServer())
         .post("/api/v1/customers")
         .set("Authorization", `Bearer ${ownerAToken}`)
-        .send({ code: "M4-A2", name: "Customer A2", phone: custA2Phone })
+        .send({ name: "Customer A2", phone: custA2Phone })
         .expect(201)
     ).body.id as string;
 
@@ -403,7 +393,7 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
       await request(app.getHttpServer())
         .post("/api/v1/customers")
         .set("Authorization", `Bearer ${ownerBToken}`)
-        .send({ code: "M4-B1", name: "Customer B1", phone: custB1Phone })
+        .send({ name: "Customer B1", phone: custB1Phone })
         .expect(201)
     ).body.id as string;
 
@@ -1258,7 +1248,7 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
       ],
       [
         branchA1Code,
-        "M4-A1",
+        custA1Code,
         `XLSX-HIST-${runSuffix}`,
         "2025-10-01T00:00:00Z",
         `IMP-SW-${runSuffix}`,
@@ -1270,7 +1260,7 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
       ],
       [
         branchA1Code,
-        "M4-A1",
+        custA1Code,
         `XLSX-HIST-${runSuffix}`,
         "2025-10-01T00:00:00Z",
         "",

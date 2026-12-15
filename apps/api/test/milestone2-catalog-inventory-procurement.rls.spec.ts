@@ -1,9 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { type INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { config as loadEnv } from "dotenv";
 import { Pool } from "pg";
 import request from "supertest";
 import { v7 as uuidv7 } from "uuid";
@@ -16,23 +13,11 @@ import {
   INVITATION_DELIVERY_PORT,
   type InvitationDeliveryPort,
 } from "../src/modules/users/application/invitation-delivery.port.js";
+import { resolveIntegrationTestDatabaseUrls } from "./test-env.js";
 
-const currentDir = dirname(fileURLToPath(import.meta.url));
-loadEnv({ path: resolve(currentDir, "../../../.env") });
-loadEnv({ path: resolve(currentDir, "../.env") });
-
-// Never allow integration tests to accidentally use a BYPASSRLS / migrator role.
-delete process.env["DIRECT_DATABASE_URL"];
-delete process.env["PLATFORM_DIRECT_DATABASE_URL"];
-delete process.env["BUSINESS_DIRECT_DATABASE_URL"];
-
-const PLATFORM_RUNTIME_DB_URL = process.env["PLATFORM_DATABASE_URL"];
-const RUNTIME_DB_URL = process.env["BUSINESS_DB_URL_DUWUNSTAR"];
-if (!PLATFORM_RUNTIME_DB_URL || !RUNTIME_DB_URL) {
-  throw new Error(
-    "PLATFORM_DATABASE_URL and BUSINESS_DB_URL_DUWUNSTAR (retail_erp_app) must be set to run M2 RLS integration tests.",
-  );
-}
+const { businessDatabaseUrl: RUNTIME_DB_URL } = resolveIntegrationTestDatabaseUrls(
+  "milestone2-catalog-inventory-procurement.rls",
+);
 
 const ADMIN_SEED_PASSWORD = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
 

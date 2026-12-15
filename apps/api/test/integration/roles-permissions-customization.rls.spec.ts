@@ -1,8 +1,5 @@
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { type INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { config as loadEnv } from "dotenv";
 import { Pool } from "pg";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -10,23 +7,11 @@ import { AppModule } from "../../src/app.module.js";
 import { configureApp } from "../../src/app.setup.js";
 import { PlatformPrismaService } from "../../src/common/infrastructure/database/platform-prisma.service.js";
 import { generateTotpCode } from "../../src/common/infrastructure/security/totp-mfa.service.js";
+import { resolveIntegrationTestDatabaseUrls } from "../test-env.js";
 
-const currentDir = dirname(fileURLToPath(import.meta.url));
-loadEnv({ path: resolve(currentDir, "../../../../.env") });
-loadEnv({ path: resolve(currentDir, "../../.env") });
-
-// Enforce zero BYPASSRLS / table-owner credentials during integration tests.
-delete process.env["DIRECT_DATABASE_URL"];
-delete process.env["PLATFORM_DIRECT_DATABASE_URL"];
-delete process.env["BUSINESS_DIRECT_DATABASE_URL"];
-
-const PLATFORM_RUNTIME_DB_URL = process.env["PLATFORM_DATABASE_URL"];
-const RUNTIME_DB_URL = process.env["BUSINESS_DB_URL_DUWUNSTAR"];
-if (!PLATFORM_RUNTIME_DB_URL || !RUNTIME_DB_URL) {
-  throw new Error(
-    "PLATFORM_DATABASE_URL and BUSINESS_DB_URL_DUWUNSTAR (retail_erp_app) must be set to run RLS integration tests.",
-  );
-}
+const { businessDatabaseUrl: RUNTIME_DB_URL } = resolveIntegrationTestDatabaseUrls(
+  "roles-permissions-customization.rls",
+);
 
 const SEED_ADMIN_PASSWORD = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
 

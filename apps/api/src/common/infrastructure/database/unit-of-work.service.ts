@@ -2,6 +2,10 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { Injectable } from "@nestjs/common";
 import type { Prisma as BusinessPrisma } from "../../../generated/prisma-business/client.js";
 import type { Prisma as PlatformPrisma } from "../../../generated/prisma-platform/client.js";
+import {
+  requestCorrelationStorage,
+  setRequestCorrelationTenant,
+} from "../../application/request-context.store.js";
 import type {
   PlatformUnitOfWorkPort,
   TenantTransactionOptions,
@@ -44,32 +48,44 @@ export class PrismaUnitOfWork implements UnitOfWorkPort, PlatformUnitOfWorkPort 
     const lockTimeoutSetting = `${Math.max(1, Math.floor(lockTimeoutMs))}ms`;
     const statementTimeoutSetting = `${Math.max(1, Math.floor(timeoutMs))}ms`;
 
-    const businessClient = await this.tenantConnectionManager.getBusinessClientForTenant(
-      context.tenantId,
-    );
+    const execute = async (): Promise<T> => {
+      setRequestCorrelationTenant(context.tenantId);
 
-    return businessClient.$transaction(
-      async (tx) => {
-        await tx.$queryRaw`
-          SELECT
-            set_config('app.current_tenant_id', ${context.tenantId}, true),
-            set_config('app.actor_type', ${context.actorType}, true),
-            set_config('app.current_customer_id', ${customerId}, true),
-            set_config('lock_timeout', ${lockTimeoutSetting}, true),
-            set_config('statement_timeout', ${statementTimeoutSetting}, true)
-        `;
+      const businessClient = await this.tenantConnectionManager.getBusinessClientForTenant(
+        context.tenantId,
+      );
 
-        const token: TenantTransactionToken = {
-          tenantId: context.tenantId,
-          requestId: context.requestId,
-        };
+      return businessClient.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`
+            SELECT
+              set_config('app.current_tenant_id', ${context.tenantId}, true),
+              set_config('app.actor_type', ${context.actorType}, true),
+              set_config('app.current_customer_id', ${customerId}, true),
+              set_config('lock_timeout', ${lockTimeoutSetting}, true),
+              set_config('statement_timeout', ${statementTimeoutSetting}, true)
+          `;
 
-        return this.businessTxStorage.run(tx, () => work(token));
-      },
-      {
-        timeout: timeoutMs,
-        maxWait: maxWaitMs,
-      },
+          const token: TenantTransactionToken = {
+            tenantId: context.tenantId,
+            requestId: context.requestId,
+          };
+
+          return this.businessTxStorage.run(tx, () => work(token));
+        },
+        {
+          timeout: timeoutMs,
+          maxWait: maxWaitMs,
+        },
+      );
+    };
+
+    if (requestCorrelationStorage.getStore()) {
+      return execute();
+    }
+    return requestCorrelationStorage.run(
+      { requestId: context.requestId, tenantId: context.tenantId },
+      execute,
     );
   }
 

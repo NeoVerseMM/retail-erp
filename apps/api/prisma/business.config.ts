@@ -2,6 +2,7 @@ import { config as loadEnv } from "dotenv";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "prisma/config";
+import { assertSafePrismaCliTarget } from "../src/common/infrastructure/config/database-target-guard.js";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 loadEnv({ path: resolve(currentDir, "../../../.env") });
@@ -24,6 +25,14 @@ if (!directDatabaseUrl) {
 }
 
 const shadowDatabaseUrl = process.env["BUSINESS_SHADOW_DATABASE_URL"];
+
+assertSafePrismaCliTarget({
+  schemaKind: "business",
+  directDatabaseUrl,
+  shadowDatabaseUrl,
+  nodeEnv,
+  argv: process.argv,
+});
 
 export default defineConfig({
   schema: resolve(currentDir, "business/schema.prisma"),

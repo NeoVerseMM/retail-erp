@@ -8,6 +8,7 @@ export interface ThrottleRule {
 export interface ThrottleOverrides {
   readonly default?: ThrottleRule;
   readonly identity?: ThrottleRule;
+  readonly tenant?: ThrottleRule;
 }
 
 export const THROTTLE_METADATA_KEY = "retail_erp:throttle";

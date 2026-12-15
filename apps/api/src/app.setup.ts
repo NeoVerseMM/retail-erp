@@ -5,6 +5,7 @@ import { REQUEST_ID_HEADER } from "@retail-erp/shared-utils";
 import cookieParser from "cookie-parser";
 import type { NextFunction, Request, Response } from "express";
 import helmet from "helmet";
+import { requestCorrelationStorage } from "./common/application/request-context.store.js";
 import { isStrictEnv, parseTrustProxyHops } from "./common/infrastructure/config/env.validation.js";
 import { MetricsRegistryService } from "./common/infrastructure/observability/metrics-registry.service.js";
 import { HttpExceptionFilter } from "./common/presentation/filters/http-exception.filter.js";
@@ -38,43 +39,53 @@ export function configureApp(app: INestApplication): void {
   app.use((req: Request, res: Response, next: NextFunction) => {
     const startNs = process.hrtime.bigint();
     const typedReq = req as RequestWithContext;
-    res.on("finish", () => {
-      const durationMs = Number(process.hrtime.bigint() - startNs) / 1_000_000;
-      const cleanPath = (typedReq.originalUrl ?? typedReq.url ?? "/").split("?")[0] ?? "/";
-      metricsRegistry?.recordHttpRequest({
-        method: typedReq.method,
-        path: cleanPath,
-        statusCode: res.statusCode,
-        durationMs,
-      });
+    requestIdMiddleware.use(typedReq, res, () => {
+      // Capture the per-request correlation object reference synchronously while inside ALS
+      // so `res.on("finish")` reliably sees `tenantId` and `dbKey` mutated downstream.
+      const correlation = requestCorrelationStorage.getStore();
+      res.on("finish", () => {
+        const durationMs = Number(process.hrtime.bigint() - startNs) / 1_000_000;
+        const cleanPath = (typedReq.originalUrl ?? typedReq.url ?? "/").split("?")[0] ?? "/";
+        const tenantId =
+          typedReq.principal && "tenantId" in typedReq.principal
+            ? typedReq.principal.tenantId
+            : correlation?.tenantId;
+        const dbKey = correlation?.dbKey ?? null;
 
-      if (emitStructuredAccessLogs) {
-        const roundedDuration = Number(durationMs.toFixed(2));
-        const isSlow = durationMs >= 250;
-        const entry = JSON.stringify({
-          timestamp: new Date().toISOString(),
-          event: isSlow ? "SLOW_REQUEST" : "HTTP_REQUEST",
-          requestId: typedReq.requestId ?? "unknown",
+        metricsRegistry?.recordHttpRequest({
           method: typedReq.method,
           path: cleanPath,
           statusCode: res.statusCode,
-          durationMs: roundedDuration,
-          tenantId:
-            typedReq.principal && "tenantId" in typedReq.principal
-              ? typedReq.principal.tenantId
-              : null,
-          actorType: typedReq.principal?.actorType ?? null,
+          durationMs,
+          tenantId,
         });
-        if (res.statusCode >= 500) {
-          httpAccessLogger.error(entry);
-        } else if (isSlow) {
-          httpAccessLogger.warn(entry);
-        } else {
-          httpAccessLogger.log(entry);
+
+        if (emitStructuredAccessLogs) {
+          const roundedDuration = Number(durationMs.toFixed(2));
+          const isSlow = durationMs >= 250;
+          const entry = JSON.stringify({
+            timestamp: new Date().toISOString(),
+            event: isSlow ? "SLOW_REQUEST" : "HTTP_REQUEST",
+            requestId: typedReq.requestId ?? "unknown",
+            method: typedReq.method,
+            path: cleanPath,
+            statusCode: res.statusCode,
+            durationMs: roundedDuration,
+            tenantId: tenantId ?? null,
+            dbKey,
+            actorType: typedReq.principal?.actorType ?? null,
+          });
+          if (res.statusCode >= 500) {
+            httpAccessLogger.error(entry);
+          } else if (isSlow) {
+            httpAccessLogger.warn(entry);
+          } else {
+            httpAccessLogger.log(entry);
+          }
         }
-      }
+      });
+      next();
     });
-    requestIdMiddleware.use(typedReq, res, next);
   });
 
   app.use(helmet());

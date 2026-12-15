@@ -36,6 +36,7 @@ import {
   RequirePermissions,
 } from "../../../common/presentation/decorators/auth.decorators.js";
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
+import { Throttle } from "../../../common/presentation/guards/throttle.decorator.js";
 import type { RequestWithContext } from "../../../common/presentation/http-request.types.js";
 import { extractRequiredIdempotencyKey } from "../../../common/presentation/idempotency.helper.js";
 import { ImportsService } from "../application/imports.service.js";
@@ -57,6 +58,7 @@ export class ImportsController {
   constructor(private readonly importsService: ImportsService) {}
 
   @Post("preview")
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @UseInterceptors(
     FileInterceptor("file", {
       limits: {
@@ -94,6 +96,7 @@ export class ImportsController {
   }
 
   @Post("commit")
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   @ApiHeader({ name: IDEMPOTENCY_KEY_HEADER, required: true })
   @ApiOperation({

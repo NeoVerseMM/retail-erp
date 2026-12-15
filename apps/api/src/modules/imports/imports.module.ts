@@ -27,5 +27,6 @@ import { ImportsController } from "./presentation/imports.controller.js";
     },
     ImportsService,
   ],
+  exports: [ImportsService],
 })
 export class ImportsModule {}

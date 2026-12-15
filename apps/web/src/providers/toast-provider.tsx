@@ -170,12 +170,13 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
     if (paused || hasOpenModal || toasts.length === 0) {
       return;
     }
+    const remainingMap = remainingMsRef.current;
     const startedAt = Date.now();
     const activeIds: string[] = [];
     const timers: number[] = [];
     for (const item of toasts) {
       if (item.durationMs > 0 && !item.closing) {
-        const remaining = remainingMsRef.current.get(item.id) ?? item.durationMs;
+        const remaining = remainingMap.get(item.id) ?? item.durationMs;
         activeIds.push(item.id);
         const timerId = window.setTimeout(
           () => {
@@ -189,9 +190,9 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
     return () => {
       const elapsed = Date.now() - startedAt;
       for (const id of activeIds) {
-        const prev = remainingMsRef.current.get(id);
+        const prev = remainingMap.get(id);
         if (prev !== undefined) {
-          remainingMsRef.current.set(id, Math.max(0, prev - elapsed));
+          remainingMap.set(id, Math.max(0, prev - elapsed));
         }
       }
       for (const timerId of timers) {

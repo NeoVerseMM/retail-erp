@@ -9,6 +9,7 @@ import {
 } from "@nestjs/common";
 import type { ApiErrorDetail, ApiErrorEnvelope } from "@retail-erp/shared-utils";
 import type { Response } from "express";
+import { requestCorrelationStorage } from "../../application/request-context.store.js";
 import { DomainError } from "../../domain/domain-error.js";
 import { translateDatabaseError } from "../../infrastructure/database/prisma-error-translator.js";
 import type { MetricsRegistryService } from "../../infrastructure/observability/metrics-registry.service.js";
@@ -140,7 +141,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
   constructor(@Optional() private readonly metricsRegistry?: MetricsRegistryService) {}
 
-  private recordErrorMetrics(statusCode: number, code: string): void {
+  private recordErrorMetrics(statusCode: number, code: string, tenantId?: string): void {
     if (!this.metricsRegistry) {
       return;
     }
@@ -151,7 +152,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       this.metricsRegistry.recordAccountLockout();
     }
     if (DB_TIMEOUT_OR_CONFLICT_CODES.has(code)) {
-      this.metricsRegistry.recordDbTimeoutOrConflict();
+      this.metricsRegistry.recordDbTimeoutOrConflict(tenantId);
     }
     if (TENANT_ROUTING_FAILURE_CODES.has(code)) {
       this.metricsRegistry.recordTenantRoutingFailure();
@@ -164,12 +165,16 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
 
     const requestId = request.requestId ?? "unknown";
+    const tenantId =
+      request.principal && "tenantId" in request.principal
+        ? request.principal.tenantId
+        : requestCorrelationStorage.getStore()?.tenantId;
     const rawPath = request.originalUrl ?? request.url ?? "/";
     const path = rawPath.split("?")[0] ?? "/";
     const timestamp = new Date().toISOString();
 
     if (exception instanceof DomainError) {
-      this.recordErrorMetrics(exception.statusCode, exception.code);
+      this.recordErrorMetrics(exception.statusCode, exception.code, tenantId);
       if (exception.statusCode >= 500) {
         this.logger.error(
           `5xx DomainError on ${request.method} ${path} [code=${exception.code}, requestId=${requestId}]: ${exception.message}`,
@@ -226,7 +231,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
           : (STATUS_CODE_MAP[statusCode] ?? "HTTP_ERROR");
 
       if (statusCode >= 500) {
-        this.recordErrorMetrics(statusCode, code);
+        this.recordErrorMetrics(statusCode, code, tenantId);
         this.logger.error(
           `HttpException ${statusCode} on ${request.method} ${path} [code=${code}, requestId=${requestId}]: ${exception.message}`,
           exception.stack,
@@ -283,14 +288,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
         path,
         ...(details && details.length > 0 ? { details } : {}),
       };
-      this.recordErrorMetrics(statusCode, code);
+      this.recordErrorMetrics(statusCode, code, tenantId);
       response.status(statusCode).json(envelope);
       return;
     }
 
     const dbTranslated = translateDatabaseError(exception);
     if (dbTranslated) {
-      this.recordErrorMetrics(dbTranslated.statusCode, dbTranslated.code);
+      this.recordErrorMetrics(dbTranslated.statusCode, dbTranslated.code, tenantId);
       if (dbTranslated.statusCode >= 500) {
         this.logger.error(
           `Database error (${dbTranslated.internalReason}) on ${request.method} ${path} [code=${dbTranslated.code}, requestId=${requestId}]`,

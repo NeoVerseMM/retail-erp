@@ -9,6 +9,10 @@ import { ConfigService } from "@nestjs/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { PrismaClient as BusinessPrismaClient } from "../../../generated/prisma-business/client.js";
+import {
+  setRequestCorrelationDbKey,
+  setRequestCorrelationTenant,
+} from "../../application/request-context.store.js";
 import { ForbiddenDomainError } from "../../domain/domain-error.js";
 import { MetricsRegistryService } from "../observability/metrics-registry.service.js";
 import { buildPgPoolConfig, instrumentPgPoolForSlowQueries } from "./pg-pool.config.js";
@@ -137,6 +141,9 @@ export class TenantConnectionManager implements OnModuleDestroy {
         expiresAt: now + TENANT_ROUTE_CACHE_TTL_MS,
       });
     }
+
+    setRequestCorrelationTenant(tenantId);
+    setRequestCorrelationDbKey(dbKey);
 
     const pooled = await this.getOrCreatePoolForDbKey(dbKey);
     return pooled.client;

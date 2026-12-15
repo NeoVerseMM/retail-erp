@@ -1,5 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { buildPgPoolConfig, isPooledPostgresUrl } from "./pg-pool.config.js";
+import { EventEmitter } from "node:events";
+import type { Logger } from "@nestjs/common";
+import type { Pool, PoolClient } from "pg";
+import { describe, expect, it, vi } from "vitest";
+import { requestCorrelationStorage } from "../../application/request-context.store.js";
+import { MetricsRegistryService } from "../observability/metrics-registry.service.js";
+import {
+  buildPgPoolConfig,
+  instrumentPgPoolForSlowQueries,
+  isPooledPostgresUrl,
+} from "./pg-pool.config.js";
 
 describe("pg-pool.config", () => {
   describe("isPooledPostgresUrl", () => {
@@ -82,6 +91,118 @@ describe("pg-pool.config", () => {
         idleTimeoutMillis: 12_000,
         allowExitOnIdle: true,
         options: "-c timezone=UTC -c idle_in_transaction_session_timeout=15000",
+      });
+    });
+  });
+
+  describe("instrumentPgPoolForSlowQueries", () => {
+    it("records slow queries with ALS tenantId and logs structured tenantId/dbKey without leaking SQL parameters or PII", async () => {
+      const poolEmitter = new EventEmitter();
+      const warn = vi.fn();
+      const logger = { warn } as unknown as Logger;
+      const metricsRegistry = new MetricsRegistryService();
+
+      instrumentPgPoolForSlowQueries(
+        poolEmitter as unknown as Pool,
+        "business:pool_01",
+        logger,
+        metricsRegistry,
+        0, // threshold 0ms for deterministic test
+      );
+
+      let resolveQuery!: (value: unknown) => void;
+      const fakeClient = {
+        query: vi.fn(
+          () =>
+            new Promise((resolve) => {
+              resolveQuery = resolve;
+            }),
+        ),
+      } as unknown as PoolClient;
+
+      poolEmitter.emit("connect", fakeClient);
+
+      let queryPromise!: Promise<unknown>;
+      requestCorrelationStorage.run(
+        { requestId: "req-slow-q-1", tenantId: "tenant-shard-1", dbKey: "pool_01" },
+        () => {
+          queryPromise = (
+            fakeClient.query as unknown as (q: {
+              text: string;
+              values: string[];
+            }) => Promise<unknown>
+          )({
+            text: "SELECT * FROM business.customers WHERE phone = $1",
+            values: ["09999888777-secret-pii"],
+          });
+        },
+      );
+
+      // Resolve outside the ALS run() stack to verify invocation-time capture works across ticks
+      resolveQuery({ rows: [] });
+      await queryPromise;
+
+      expect(warn).toHaveBeenCalledOnce();
+      const rawLog = String(warn.mock.calls[0]?.[0] ?? "");
+      const parsed = JSON.parse(rawLog) as Record<string, unknown>;
+      expect(parsed).toMatchObject({
+        event: "SLOW_DB_QUERY",
+        poolKey: "business:pool_01",
+        dbKey: "pool_01",
+        tenantId: "tenant-shard-1",
+        verb: "SELECT",
+        requestId: "req-slow-q-1",
+      });
+      expect(rawLog).not.toContain("09999888777");
+      expect(rawLog).not.toContain("secret-pii");
+      expect(rawLog).not.toContain("customers");
+
+      const snap = metricsRegistry.getSnapshot();
+      expect(snap.slowQueriesOver100Ms).toBe(1);
+      expect(snap.topTenants).toEqual([
+        expect.objectContaining({
+          tenantId: "tenant-shard-1",
+          slowQueries: 1,
+        }),
+      ]);
+    });
+
+    it("logs dbKey as platform for platform pool slow queries", async () => {
+      const poolEmitter = new EventEmitter();
+      const warn = vi.fn();
+      const logger = { warn } as unknown as Logger;
+
+      instrumentPgPoolForSlowQueries(
+        poolEmitter as unknown as Pool,
+        "platform",
+        logger,
+        undefined,
+        0,
+      );
+
+      const fakeClient = {
+        query: vi.fn(async () => ({ rows: [] })),
+      } as unknown as PoolClient;
+      poolEmitter.emit("connect", fakeClient);
+
+      await requestCorrelationStorage.run(
+        { requestId: "req-plat-1", tenantId: "tenant-1", dbKey: "pool_01" },
+        async () => {
+          await (fakeClient.query as unknown as (sql: string) => Promise<unknown>)(
+            "UPDATE platform.tenants SET status = $1",
+          );
+        },
+      );
+
+      expect(warn).toHaveBeenCalledOnce();
+      const parsed = JSON.parse(String(warn.mock.calls[0]?.[0] ?? "")) as Record<string, unknown>;
+      expect(parsed).toMatchObject({
+        event: "SLOW_DB_QUERY",
+        poolKey: "platform",
+        dbKey: "platform",
+        tenantId: "tenant-1",
+        verb: "UPDATE",
+        requestId: "req-plat-1",
       });
     });
   });

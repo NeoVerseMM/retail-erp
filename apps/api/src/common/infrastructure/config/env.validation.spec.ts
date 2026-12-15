@@ -33,6 +33,14 @@ describe("validateEnv strict secret hardening", () => {
     MFA_ENCRYPTION_KEY: "3e1c9a7f5d3b1a8e6c4b2d0f9e7a5c3b",
   };
 
+  const baseUatConfig = {
+    ...baseStrictConfig,
+    PLATFORM_DATABASE_URL:
+      "postgresql://retail_erp_app:app_pw@uat-db.internal:5432/duwunstar_platform_uat",
+    BUSINESS_DB_URL_DUWUNSTAR:
+      "postgresql://retail_erp_app:app_pw@uat-db.internal:5432/duwunstaruat",
+  };
+
   it("accepts non-placeholder strong secrets in production", () => {
     expect(() =>
       validateEnv({
@@ -54,7 +62,7 @@ describe("validateEnv strict secret hardening", () => {
     expect(() =>
       validateEnv({
         NODE_ENV: "uat",
-        ...baseStrictConfig,
+        ...baseUatConfig,
         JWT_ACCESS_SECRET: "ci-test-jwt-access-secret-min-32-chars!!",
       }),
     ).toThrow(/JWT_ACCESS_SECRET/);
@@ -87,14 +95,78 @@ describe("validateEnv strict secret hardening", () => {
   });
 
   it("rejects COOKIE_SECURE=false across production, staging, and uat", () => {
-    for (const env of ["production", "staging", "uat"]) {
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        ...baseStrictConfig,
+        COOKIE_SECURE: "false",
+      }),
+    ).toThrow(/COOKIE_SECURE/);
+
+    for (const env of ["staging", "uat"]) {
       expect(() =>
         validateEnv({
           NODE_ENV: env,
-          ...baseStrictConfig,
+          ...baseUatConfig,
           COOKIE_SECURE: "false",
         }),
       ).toThrow(/COOKIE_SECURE/);
     }
+  });
+
+  it("fails fast on environment-to-database mismatches, Vercel Preview -> Production, and privileged runtime roles", () => {
+    // Vercel Preview (NODE_ENV=production + VERCEL_ENV=preview) MUST reject Production DBs
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        VERCEL_ENV: "preview",
+        ...baseStrictConfig,
+      }),
+    ).toThrow(/Preview|Production/);
+
+    // Vercel Preview pointed at isolated UAT DBs succeeds cleanly
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        VERCEL_ENV: "preview",
+        DATABASE_ENV: "uat",
+        ...baseUatConfig,
+      }),
+    ).not.toThrow();
+
+    // UAT pointing to Production DBs fails fast
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "uat",
+        ...baseStrictConfig,
+      }),
+    ).toThrow(/non-UAT/);
+
+    // Production pointing to UAT DBs fails fast
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        ...baseUatConfig,
+      }),
+    ).toThrow(/non-production/);
+
+    // Development pointing to Production DBs fails fast
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "development",
+        PLATFORM_DATABASE_URL: baseStrictConfig.PLATFORM_DATABASE_URL,
+        BUSINESS_DB_URL_DUWUNSTAR: baseStrictConfig.BUSINESS_DB_URL_DUWUNSTAR,
+      }),
+    ).toThrow(/non-DEV/);
+
+    // Runtime migrator/admin role is rejected at startup
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        ...baseStrictConfig,
+        PLATFORM_DATABASE_URL:
+          "postgresql://retail_erp_migrator:pw@prod-db.internal:5432/duwunstar_platform",
+      }),
+    ).toThrow(/NOBYPASSRLS|privileged/);
   });
 });

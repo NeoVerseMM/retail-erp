@@ -9,14 +9,31 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
 import type { Request, Response } from "express";
+import { setRequestCorrelationTenant } from "../../application/request-context.store.js";
 import { MetricsRegistryService } from "../../infrastructure/observability/metrics-registry.service.js";
 import { RedisRateLimitStore } from "../../infrastructure/security/redis-rate-limit.store.js";
+import type { RequestWithContext } from "../http-request.types.js";
 import {
   RateLimitExceededException,
   THROTTLE_METADATA_KEY,
   type ThrottleOverrides,
   type ThrottleRule,
 } from "./throttle.decorator.js";
+
+const SAFE_TENANT_ID_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
+
+interface VerifiedJwtClaims {
+  readonly sub: string | null;
+  readonly tenantId: string | null;
+}
+
+function normalizeSafeTenantId(value: unknown): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const trimmed = value.trim();
+  return SAFE_TENANT_ID_PATTERN.test(trimmed) ? trimmed : null;
+}
 
 function normalizeThrottlePhone(rawPhone: string): string {
   return rawPhone.trim().replace(/[\s()-]/g, "");
@@ -27,11 +44,16 @@ function sha256ShortHash(value: string): string {
 }
 
 /**
- * Verifies an HS256 JWT signature and `exp` without external DB I/O so rotating access tokens
- * via `/auth/refresh` cannot reset per-actor self-security rate limits (`AUD-P1-02`).
- * Never trusts unverified claims — forged tokens return `null` and fall back to raw header hash.
+ * Cryptographically verifies an HS256 JWT signature, `exp`, `nbf`, and `iss` (when present)
+ * without external DB I/O so rotating access tokens via `/auth/refresh` cannot reset per-actor
+ * self-security rate limits (`AUD-P1-02`) and forged/expired tokens can never spoof or exhaust
+ * another tenant's per-tenant rate bucket.
+ * Never trusts unverified claims — invalid tokens always return `null`.
  */
-function extractVerifiedJwtSub(authHeader: string, jwtSecret?: string): string | null {
+function extractVerifiedJwtClaims(
+  authHeader: string,
+  jwtSecret?: string,
+): VerifiedJwtClaims | null {
   if (!jwtSecret || jwtSecret.length === 0) {
     return null;
   }
@@ -62,15 +84,70 @@ function extractVerifiedJwtSub(authHeader: string, jwtSecret?: string): string |
       string,
       unknown
     >;
+    const nowMs = Date.now();
     const exp = payloadJson["exp"];
-    if (typeof exp === "number" && exp * 1000 <= Date.now()) {
+    if (
+      exp !== undefined &&
+      (typeof exp !== "number" || !Number.isFinite(exp) || exp * 1000 <= nowMs)
+    ) {
       return null;
     }
-    const sub = payloadJson["sub"];
-    return typeof sub === "string" && sub.trim().length > 0 ? sub.trim() : null;
+    const nbf = payloadJson["nbf"];
+    if (
+      nbf !== undefined &&
+      (typeof nbf !== "number" || !Number.isFinite(nbf) || nbf * 1000 > nowMs)
+    ) {
+      return null;
+    }
+    const iss = payloadJson["iss"];
+    if (iss !== undefined && iss !== "retail-erp-api") {
+      return null;
+    }
+
+    const rawSub = payloadJson["sub"];
+    const sub = typeof rawSub === "string" && rawSub.trim().length > 0 ? rawSub.trim() : null;
+    const tenantId = normalizeSafeTenantId(payloadJson["tenantId"]);
+    return { sub, tenantId };
   } catch {
     return null;
   }
+}
+
+function extractVerifiedJwtSub(authHeader: string, jwtSecret?: string): string | null {
+  return extractVerifiedJwtClaims(authHeader, jwtSecret)?.sub ?? null;
+}
+
+/**
+ * Extracts a server-verified `tenantId` from an already-authenticated request principal/user
+ * or a cryptographically verified HS256 bearer JWT. Never reads client headers, query, or body.
+ */
+export function extractVerifiedTenantId(req: Request, jwtSecret?: string): string | undefined {
+  const principal = (req as RequestWithContext).principal;
+  if (principal && "tenantId" in principal) {
+    const verified = normalizeSafeTenantId(principal.tenantId);
+    if (verified) {
+      return verified;
+    }
+  }
+
+  const user = (req as Request & { user?: { readonly tenantId?: unknown } }).user;
+  if (user && typeof user === "object") {
+    const verified = normalizeSafeTenantId(user.tenantId);
+    if (verified) {
+      return verified;
+    }
+  }
+
+  const authHeader =
+    typeof req.headers?.authorization === "string" ? req.headers.authorization.trim() : "";
+  if (authHeader.length > 0) {
+    const verified = extractVerifiedJwtClaims(authHeader, jwtSecret)?.tenantId;
+    if (verified) {
+      return verified;
+    }
+  }
+
+  return undefined;
 }
 
 function extractSelfSecurityTracker(req: Request, prefix: string, jwtSecret?: string): string {
@@ -241,9 +318,55 @@ interface RateLimitBucket {
   limit: number;
 }
 
+interface RateLimitHeaderState {
+  readonly limit: number;
+  readonly remaining: number;
+  readonly resetSeconds: number;
+}
+
 const DEFAULT_THROTTLE_RULE: ThrottleRule = { ttl: 60_000, limit: 120 };
 const IDENTITY_THROTTLE_RULE: ThrottleRule = { ttl: 60_000, limit: 15 };
+export const DEFAULT_TENANT_THROTTLE_RULE: ThrottleRule = { ttl: 60_000, limit: 300 };
+export const CONTROLLER_TENANT_THROTTLE_DEFAULTS: Readonly<Record<string, ThrottleRule>> = {
+  ReportsController: { ttl: 60_000, limit: 30 },
+  ImportsController: { ttl: 60_000, limit: 10 },
+};
 export const MAX_TRACKED_BUCKETS = 10_000;
+
+export function resolveTenantThrottleRule(
+  controllerName: string,
+  overrides?: ThrottleOverrides,
+): ThrottleRule {
+  return (
+    overrides?.tenant ??
+    CONTROLLER_TENANT_THROTTLE_DEFAULTS[controllerName] ??
+    DEFAULT_TENANT_THROTTLE_RULE
+  );
+}
+
+function pickTighterRateLimitHeader(
+  current: RateLimitHeaderState | undefined,
+  candidate: RateLimitHeaderState,
+): RateLimitHeaderState {
+  if (!current) {
+    return candidate;
+  }
+  if (candidate.remaining < current.remaining) {
+    return candidate;
+  }
+  if (candidate.remaining === current.remaining && candidate.limit < current.limit) {
+    return candidate;
+  }
+  return current;
+}
+
+function applyRateLimitHeaders(res: Response, state: RateLimitHeaderState): void {
+  if (typeof res?.setHeader === "function") {
+    res.setHeader("X-RateLimit-Limit", String(state.limit));
+    res.setHeader("X-RateLimit-Remaining", String(state.remaining));
+    res.setHeader("X-RateLimit-Reset", String(state.resetSeconds));
+  }
+}
 
 function isHealthProbePath(req: Request, controllerName: string): boolean {
   if (controllerName === "HealthController") {
@@ -310,6 +433,7 @@ function evictBucketIfNeeded(
 export class IdentityThrottlerGuard implements CanActivate {
   private readonly defaultBuckets = new Map<string, RateLimitBucket>();
   private readonly identityBuckets = new Map<string, RateLimitBucket>();
+  private readonly tenantBuckets = new Map<string, RateLimitBucket>();
   private cachedRedisUrl: string | undefined;
   private cachedRedisStore: RedisRateLimitStore | undefined;
 
@@ -341,30 +465,52 @@ export class IdentityThrottlerGuard implements CanActivate {
 
     const defaultRule = overrides?.default ?? DEFAULT_THROTTLE_RULE;
     const identityRule = overrides?.identity ?? IDENTITY_THROTTLE_RULE;
+    const tenantRule = resolveTenantThrottleRule(controllerName, overrides);
     const scope = `${controllerName}:${context.getHandler().name}`;
     const now = Date.now();
 
+    const jwtSecret = this.configService?.get<string>("JWT_ACCESS_SECRET")?.trim();
+    const verifiedTenantId = extractVerifiedTenantId(req, jwtSecret);
+    if (verifiedTenantId) {
+      setRequestCorrelationTenant(verifiedTenantId);
+    }
+
     const ipTracker = req.ip ?? req.socket?.remoteAddress ?? "unknown";
-    await this.consumeHit(
+    let headerState = await this.consumeHit(
       this.defaultBuckets,
       `default:${scope}:${ipTracker}`,
       defaultRule,
       now,
       res,
+      verifiedTenantId,
     );
 
-    const jwtSecret = this.configService?.get<string>("JWT_ACCESS_SECRET")?.trim();
     const identityKey = extractIdentityTracker(req, jwtSecret);
     if (identityKey) {
-      await this.consumeHit(
+      const identityHeader = await this.consumeHit(
         this.identityBuckets,
         `identity:${scope}:${identityKey}`,
         identityRule,
         now,
         res,
+        verifiedTenantId,
       );
+      headerState = pickTighterRateLimitHeader(headerState, identityHeader);
     }
 
+    if (verifiedTenantId) {
+      const tenantHeader = await this.consumeHit(
+        this.tenantBuckets,
+        `tenant:${scope}:${verifiedTenantId}`,
+        tenantRule,
+        now,
+        res,
+        verifiedTenantId,
+      );
+      headerState = pickTighterRateLimitHeader(headerState, tenantHeader);
+    }
+
+    applyRateLimitHeaders(res, headerState);
     return true;
   }
 
@@ -389,7 +535,8 @@ export class IdentityThrottlerGuard implements CanActivate {
     rule: ThrottleRule,
     now: number,
     res: Response,
-  ): Promise<void> {
+    tenantId?: string,
+  ): Promise<RateLimitHeaderState> {
     const store = this.getRedisStore();
     const redisResult = store ? await store.consume(`rl:${key}`, rule.ttl, now) : null;
 
@@ -415,19 +562,21 @@ export class IdentityThrottlerGuard implements CanActivate {
 
     const resetSeconds = Math.max(1, Math.ceil((expiresAt - now) / 1000));
     const remaining = Math.max(0, rule.limit - count);
-
-    if (typeof res?.setHeader === "function") {
-      res.setHeader("X-RateLimit-Limit", String(rule.limit));
-      res.setHeader("X-RateLimit-Remaining", String(remaining));
-      res.setHeader("X-RateLimit-Reset", String(resetSeconds));
-    }
+    const headerState: RateLimitHeaderState = {
+      limit: rule.limit,
+      remaining,
+      resetSeconds,
+    };
 
     if (count > rule.limit) {
-      this.metricsRegistry?.recordRateLimitRejection();
+      applyRateLimitHeaders(res, headerState);
+      this.metricsRegistry?.recordRateLimitRejection(tenantId);
       if (typeof res?.setHeader === "function") {
         res.setHeader("Retry-After", String(resetSeconds));
       }
       throw new RateLimitExceededException();
     }
+
+    return headerState;
   }
 }

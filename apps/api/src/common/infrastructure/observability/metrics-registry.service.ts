@@ -1,4 +1,23 @@
 import { Injectable } from "@nestjs/common";
+import { requestCorrelationStorage } from "../../application/request-context.store.js";
+
+export const MAX_TRACKED_TENANTS = 500;
+export const TOP_TENANTS_SNAPSHOT_LIMIT = 20;
+export const TOP_TENANTS_PROMETHEUS_LIMIT = 10;
+
+const SLOW_REQUEST_THRESHOLD_MS = 250;
+const TENANT_IDLE_EVICTION_MS = 60 * 60_000;
+
+export interface TenantTelemetrySummary {
+  readonly tenantId: string;
+  readonly requests: number;
+  readonly slowRequests: number;
+  readonly slowQueries: number;
+  readonly rateLimitRejections: number;
+  readonly dbTimeoutsAndConflicts: number;
+  readonly serverErrors: number;
+  readonly avgDurationMs: number;
+}
 
 export interface LatencyWindowStats {
   readonly count: number;
@@ -46,6 +65,50 @@ export interface LatencyMetricsSnapshot {
   readonly authFailures: number;
   readonly accountLockouts: number;
   readonly refreshTokenReuses: number;
+  readonly topTenants: readonly TenantTelemetrySummary[];
+}
+
+interface MutableTenantMetrics {
+  requests: number;
+  totalDurationMs: number;
+  slowRequests: number;
+  slowQueries: number;
+  rateLimitRejections: number;
+  dbTimeoutsAndConflicts: number;
+  serverErrors: number;
+  lastSeenAt: number;
+}
+
+function computeTenantImpactScore(entry: {
+  readonly slowRequests: number;
+  readonly slowQueries: number;
+  readonly rateLimitRejections: number;
+  readonly dbTimeoutsAndConflicts: number;
+  readonly serverErrors: number;
+}): number {
+  return (
+    entry.dbTimeoutsAndConflicts * 10 +
+    entry.slowQueries * 6 +
+    entry.serverErrors * 5 +
+    entry.rateLimitRejections * 4 +
+    entry.slowRequests * 3
+  );
+}
+
+function computeTenantTotalNoisyEvents(entry: {
+  readonly slowRequests: number;
+  readonly slowQueries: number;
+  readonly rateLimitRejections: number;
+  readonly dbTimeoutsAndConflicts: number;
+  readonly serverErrors: number;
+}): number {
+  return (
+    entry.dbTimeoutsAndConflicts +
+    entry.slowQueries +
+    entry.serverErrors +
+    entry.rateLimitRejections +
+    entry.slowRequests
+  );
 }
 
 /**
@@ -120,6 +183,7 @@ export class MetricsRegistryService {
   private readonly startedAtMs = Date.now();
   private readonly overallBuffer = new CircularLatencyBuffer(2000);
   private readonly posCheckoutBuffer = new CircularLatencyBuffer(1000);
+  private readonly tenantMetrics = new Map<string, MutableTenantMetrics>();
 
   private totalRequests = 0;
   private serverErrors = 0;
@@ -142,42 +206,73 @@ export class MetricsRegistryService {
     readonly path: string;
     readonly statusCode: number;
     readonly durationMs: number;
+    readonly tenantId?: string;
   }): void {
+    const sanitizedDuration =
+      Number.isFinite(input.durationMs) && input.durationMs >= 0 ? input.durationMs : 0;
+    const isSlow = sanitizedDuration >= SLOW_REQUEST_THRESHOLD_MS;
+    const isServerError = input.statusCode >= 500;
+
     this.totalRequests += 1;
     if (input.statusCode >= 200 && input.statusCode < 400) {
       this.status2xx += 1;
     } else if (input.statusCode >= 400 && input.statusCode < 500) {
       this.status4xx += 1;
-    } else if (input.statusCode >= 500) {
+    } else if (isServerError) {
       this.status5xx += 1;
       this.serverErrors += 1;
     }
 
-    if (input.durationMs >= 250) {
+    if (isSlow) {
       this.slowRequests += 1;
     }
 
-    this.overallBuffer.push(input.durationMs);
+    this.overallBuffer.push(sanitizedDuration);
 
     if (input.method === "POST" && input.path.startsWith("/api/v1/sales/checkout")) {
-      this.posCheckoutBuffer.push(input.durationMs);
+      this.posCheckoutBuffer.push(sanitizedDuration);
+    }
+
+    const resolvedTenantId = this.normalizeTenantId(input.tenantId);
+    if (resolvedTenantId) {
+      const entry = this.getOrCreateTenantMetrics(resolvedTenantId);
+      entry.requests += 1;
+      entry.totalDurationMs += sanitizedDuration;
+      if (isSlow) {
+        entry.slowRequests += 1;
+      }
+      if (isServerError) {
+        entry.serverErrors += 1;
+      }
     }
   }
 
-  recordSlowQuery(): void {
+  recordSlowQuery(tenantId?: string): void {
     this.slowQueriesOver100Ms += 1;
+    const resolvedTenantId = this.normalizeTenantId(tenantId);
+    if (resolvedTenantId) {
+      this.getOrCreateTenantMetrics(resolvedTenantId).slowQueries += 1;
+    }
   }
 
-  recordDbTimeoutOrConflict(): void {
+  recordDbTimeoutOrConflict(tenantId?: string): void {
     this.dbTimeoutsAndConflicts += 1;
+    const resolvedTenantId = this.normalizeTenantId(tenantId);
+    if (resolvedTenantId) {
+      this.getOrCreateTenantMetrics(resolvedTenantId).dbTimeoutsAndConflicts += 1;
+    }
   }
 
   recordTenantRoutingFailure(): void {
     this.tenantRoutingFailures += 1;
   }
 
-  recordRateLimitRejection(): void {
+  recordRateLimitRejection(tenantId?: string): void {
     this.rateLimitRejections += 1;
+    const resolvedTenantId = this.normalizeTenantId(tenantId);
+    if (resolvedTenantId) {
+      this.getOrCreateTenantMetrics(resolvedTenantId).rateLimitRejections += 1;
+    }
   }
 
   recordRedisFallback(): void {
@@ -194,6 +289,55 @@ export class MetricsRegistryService {
 
   recordRefreshTokenReuse(): void {
     this.refreshTokenReuses += 1;
+  }
+
+  getTrackedTenantCount(): number {
+    return this.tenantMetrics.size;
+  }
+
+  getTopTenants(limit = TOP_TENANTS_SNAPSHOT_LIMIT): readonly TenantTelemetrySummary[] {
+    const safeLimit = Math.max(0, Math.floor(limit));
+    if (safeLimit === 0 || this.tenantMetrics.size === 0) {
+      return [];
+    }
+
+    const summaries: TenantTelemetrySummary[] = [];
+    for (const [tenantId, entry] of this.tenantMetrics.entries()) {
+      const avgDurationMs =
+        entry.requests > 0 ? Number((entry.totalDurationMs / entry.requests).toFixed(2)) : 0;
+      summaries.push({
+        tenantId,
+        requests: entry.requests,
+        slowRequests: entry.slowRequests,
+        slowQueries: entry.slowQueries,
+        rateLimitRejections: entry.rateLimitRejections,
+        dbTimeoutsAndConflicts: entry.dbTimeoutsAndConflicts,
+        serverErrors: entry.serverErrors,
+        avgDurationMs,
+      });
+    }
+
+    summaries.sort((a, b) => {
+      const impactDiff = computeTenantImpactScore(b) - computeTenantImpactScore(a);
+      if (impactDiff !== 0) {
+        return impactDiff;
+      }
+      const eventsDiff = computeTenantTotalNoisyEvents(b) - computeTenantTotalNoisyEvents(a);
+      if (eventsDiff !== 0) {
+        return eventsDiff;
+      }
+      const avgDiff = b.avgDurationMs - a.avgDurationMs;
+      if (avgDiff !== 0) {
+        return avgDiff;
+      }
+      const reqDiff = b.requests - a.requests;
+      if (reqDiff !== 0) {
+        return reqDiff;
+      }
+      return a.tenantId.localeCompare(b.tenantId);
+    });
+
+    return summaries.slice(0, safeLimit);
   }
 
   getSnapshot(): LatencyMetricsSnapshot {
@@ -228,7 +372,83 @@ export class MetricsRegistryService {
       authFailures: this.authFailures,
       accountLockouts: this.accountLockouts,
       refreshTokenReuses: this.refreshTokenReuses,
+      topTenants: this.getTopTenants(TOP_TENANTS_SNAPSHOT_LIMIT),
     };
+  }
+
+  private normalizeTenantId(tenantId?: string): string | undefined {
+    const candidate = tenantId ?? requestCorrelationStorage.getStore()?.tenantId;
+    if (typeof candidate !== "string") {
+      return undefined;
+    }
+    const trimmed = candidate.trim();
+    if (trimmed.length === 0 || trimmed.length > 128) {
+      return undefined;
+    }
+    return trimmed;
+  }
+
+  private getOrCreateTenantMetrics(tenantId: string): MutableTenantMetrics {
+    const now = Date.now();
+    const existing = this.tenantMetrics.get(tenantId);
+    if (existing) {
+      existing.lastSeenAt = now;
+      // Refresh LRU insertion order
+      this.tenantMetrics.delete(tenantId);
+      this.tenantMetrics.set(tenantId, existing);
+      return existing;
+    }
+
+    this.evictTenantMetricsIfNeeded(now);
+
+    const created: MutableTenantMetrics = {
+      requests: 0,
+      totalDurationMs: 0,
+      slowRequests: 0,
+      slowQueries: 0,
+      rateLimitRejections: 0,
+      dbTimeoutsAndConflicts: 0,
+      serverErrors: 0,
+      lastSeenAt: now,
+    };
+    this.tenantMetrics.set(tenantId, created);
+    return created;
+  }
+
+  private evictTenantMetricsIfNeeded(now: number): void {
+    if (this.tenantMetrics.size < MAX_TRACKED_TENANTS) {
+      return;
+    }
+
+    for (const [key, entry] of this.tenantMetrics.entries()) {
+      if (now - entry.lastSeenAt >= TENANT_IDLE_EVICTION_MS) {
+        this.tenantMetrics.delete(key);
+      }
+    }
+    if (this.tenantMetrics.size < MAX_TRACKED_TENANTS) {
+      return;
+    }
+
+    let quietVictimKey: string | undefined;
+    let lowestImpactVictimKey: string | undefined;
+    let lowestImpactScore = Number.POSITIVE_INFINITY;
+
+    for (const [key, entry] of this.tenantMetrics.entries()) {
+      const score = computeTenantImpactScore(entry);
+      if (score === 0) {
+        quietVictimKey = key;
+        break;
+      }
+      if (score < lowestImpactScore) {
+        lowestImpactScore = score;
+        lowestImpactVictimKey = key;
+      }
+    }
+
+    const victimKey = quietVictimKey ?? lowestImpactVictimKey;
+    if (victimKey !== undefined) {
+      this.tenantMetrics.delete(victimKey);
+    }
   }
 
   formatPrometheus(pools: readonly PoolConnectionMetrics[] = []): string {
@@ -288,7 +508,41 @@ export class MetricsRegistryService {
       "# HELP retail_erp_refresh_token_reuses_total Detected refresh token reuse events.",
       "# TYPE retail_erp_refresh_token_reuses_total counter",
       `retail_erp_refresh_token_reuses_total ${snap.refreshTokenReuses}`,
+      "# HELP retail_erp_tracked_tenants Active tenants currently tracked in bounded telemetry map.",
+      "# TYPE retail_erp_tracked_tenants gauge",
+      `retail_erp_tracked_tenants ${this.tenantMetrics.size}`,
     ];
+
+    const topHeavyTenants = snap.topTenants
+      .filter((tenant) => computeTenantImpactScore(tenant) > 0)
+      .slice(0, TOP_TENANTS_PROMETHEUS_LIMIT);
+
+    if (topHeavyTenants.length > 0) {
+      lines.push(
+        "# HELP retail_erp_top_tenant_noisy_events Noisy-neighbor event counts for up to top-10 heavy tenants.",
+        "# TYPE retail_erp_top_tenant_noisy_events gauge",
+      );
+      for (const tenant of topHeavyTenants) {
+        const escapedTenantId = escapePrometheusLabel(tenant.tenantId);
+        lines.push(
+          `retail_erp_top_tenant_noisy_events{tenant_id="${escapedTenantId}",metric="slow_requests"} ${tenant.slowRequests}`,
+          `retail_erp_top_tenant_noisy_events{tenant_id="${escapedTenantId}",metric="slow_queries"} ${tenant.slowQueries}`,
+          `retail_erp_top_tenant_noisy_events{tenant_id="${escapedTenantId}",metric="rate_limit_rejections"} ${tenant.rateLimitRejections}`,
+          `retail_erp_top_tenant_noisy_events{tenant_id="${escapedTenantId}",metric="db_timeouts_conflicts"} ${tenant.dbTimeoutsAndConflicts}`,
+          `retail_erp_top_tenant_noisy_events{tenant_id="${escapedTenantId}",metric="server_errors"} ${tenant.serverErrors}`,
+        );
+      }
+      lines.push(
+        "# HELP retail_erp_top_tenant_avg_duration_ms Average HTTP request duration in ms for up to top-10 heavy tenants.",
+        "# TYPE retail_erp_top_tenant_avg_duration_ms gauge",
+      );
+      for (const tenant of topHeavyTenants) {
+        const escapedTenantId = escapePrometheusLabel(tenant.tenantId);
+        lines.push(
+          `retail_erp_top_tenant_avg_duration_ms{tenant_id="${escapedTenantId}"} ${tenant.avgDurationMs}`,
+        );
+      }
+    }
 
     if (pools.length > 0) {
       lines.push(

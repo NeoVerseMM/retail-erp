@@ -1,4 +1,5 @@
 import { Logger } from "@nestjs/common";
+import { assertSafeRuntimeDatabaseEnvironment } from "./database-target-guard.js";
 
 const envLogger = new Logger("EnvValidation");
 
@@ -53,6 +54,11 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
   if (strictEnv && defaultBusinessDbUrl.length === 0) {
     throw new Error(`${defaultBusinessEnvKey} must be configured in ${nodeEnv}.`);
   }
+
+  // Fail fast when DB targets mismatch DATABASE_ENV / VERCEL_ENV / NODE_ENV,
+  // when Vercel Preview points at Production DBs, or when a privileged/migrator
+  // role is supplied for runtime connections.
+  assertSafeRuntimeDatabaseEnvironment(config);
 
   const corsOrigin = typeof config["CORS_ORIGIN"] === "string" ? config["CORS_ORIGIN"].trim() : "";
   if (corsOrigin.includes("*")) {

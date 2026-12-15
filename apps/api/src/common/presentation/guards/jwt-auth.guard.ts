@@ -8,6 +8,7 @@ import {
   type AuthSessionVerifierPort,
   type JwtClaimsPayload,
 } from "../../application/auth-session-verifier.port.js";
+import { setRequestCorrelationTenant } from "../../application/request-context.store.js";
 import { ForbiddenDomainError, UnauthorizedDomainError } from "../../domain/domain-error.js";
 import type { TokenAudience } from "../../domain/tenant-context.js";
 import {
@@ -86,6 +87,9 @@ export class JwtAuthGuard implements CanActivate {
 
     const requestId = request.requestId ?? randomUUID();
     request.principal = await this.sessionVerifier.resolveLivePrincipal(claims, requestId);
+    if ("tenantId" in request.principal) {
+      setRequestCorrelationTenant(request.principal.tenantId);
+    }
     return true;
   }
 }

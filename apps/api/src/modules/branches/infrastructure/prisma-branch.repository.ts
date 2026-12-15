@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { buildMyanmarSearchVariants } from "@retail-erp/shared-utils";
 import { ConflictDomainError, NotFoundDomainError } from "../../../common/domain/domain-error.js";
+import { PlatformPrismaService } from "../../../common/infrastructure/database/platform-prisma.service.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma-business/client.js";
 import type {
@@ -11,7 +12,10 @@ import type {
 
 @Injectable()
 export class PrismaBranchRepository implements BranchRepositoryPort {
-  constructor(private readonly unitOfWork: PrismaUnitOfWork) {}
+  constructor(
+    private readonly unitOfWork: PrismaUnitOfWork,
+    private readonly platformPrisma: PlatformPrismaService,
+  ) {}
 
   async listPaginated(filter: {
     readonly allowedBranchIds?: readonly string[];
@@ -54,6 +58,33 @@ export class PrismaBranchRepository implements BranchRepositoryPort {
   async findById(id: string): Promise<BranchRecord | null> {
     const tx = this.unitOfWork.getActiveTransaction();
     return tx.branch.findUnique({ where: { id } });
+  }
+
+  async getSubscriptionMaxBranches(tenantId: string): Promise<number | null> {
+    const sub = await this.platformPrisma.subscription.findFirst({
+      where: { tenantId, status: { in: ["TRIAL", "ACTIVE", "PAST_DUE"] } },
+      include: { plan: { select: { maxBranches: true } } },
+      orderBy: { createdAt: "desc" },
+    });
+    return sub?.plan.maxBranches ?? null;
+  }
+
+  async countActiveBranches(tenantId: string): Promise<number> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    // Serialize concurrent branch creation/reactivation quota checks per tenant in this transaction.
+    await tx.$executeRaw`
+      SELECT pg_advisory_xact_lock(
+        hashtext('branch_quota'),
+        hashtext(${tenantId})
+      )
+    `;
+    return tx.branch.count({
+      where: {
+        tenantId,
+        isActive: true,
+        archivedAt: null,
+      },
+    });
   }
 
   async clearDefaultBranch(excludeId?: string): Promise<void> {

@@ -1,6 +1,7 @@
 import { Injectable, Optional } from "@nestjs/common";
 import {
   compareDecimal,
+  DEFAULT_QUANTITY_DISPLAY_SCALE,
   formatBaseQuantity,
   formatInvoiceDescriptionSnapshot,
   roundMoney,
@@ -295,7 +296,7 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     ];
 
     const settings = await tx.setting.findMany({
-      where: { key: { in: ["receipt.footer_note", "shop.profile", "display.quantity_scale"] } },
+      where: { key: { in: ["receipt.footer_note", "shop.profile", "inventory.quantity_scale"] } },
       select: { key: true, value: true },
     });
     const openArAgg = await tx.invoice.aggregate({
@@ -339,13 +340,13 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
     const footerObj = asJsonObject(settings.find((s) => s.key === "receipt.footer_note")?.value);
     const shopProfileObj = asJsonObject(settings.find((s) => s.key === "shop.profile")?.value);
     const qtyScaleObj = asJsonObject(
-      settings.find((s) => s.key === "display.quantity_scale")?.value,
+      settings.find((s) => s.key === "inventory.quantity_scale")?.value,
     );
     const rawQtyScale = qtyScaleObj["scale"];
     const quantityScale =
       typeof rawQtyScale === "number" && Number.isInteger(rawQtyScale) && rawQtyScale >= 0
         ? Math.min(rawQtyScale, 4)
-        : 2;
+        : DEFAULT_QUANTITY_DISPLAY_SCALE;
 
     return {
       tenantId: row.tenantId,

@@ -107,6 +107,22 @@ export class BranchesService {
     return branch;
   }
 
+  private async assertBranchQuotaAvailable(
+    tenantId: string,
+    maxBranches: number | null,
+  ): Promise<void> {
+    if (maxBranches === null) {
+      return;
+    }
+    const activeBranchCount = await this.branchRepo.countActiveBranches(tenantId);
+    if (activeBranchCount >= maxBranches) {
+      throw new ValidationDomainError(
+        `Active subscription plan branch limit (${maxBranches}) reached.`,
+        "PLAN_BRANCH_LIMIT_REACHED",
+      );
+    }
+  }
+
   async createBranch(
     principal: StaffTenantContext,
     input: {
@@ -133,8 +149,13 @@ export class BranchesService {
       );
     }
 
+    // Query Platform DB before opening the Business DB interactive transaction (never cross DB txs).
+    const maxBranches = await this.branchRepo.getSubscriptionMaxBranches(principal.tenantId);
+
     const normalizedCode = input.code.trim().toUpperCase();
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      await this.assertBranchQuotaAvailable(principal.tenantId, maxBranches);
+
       if (input.isDefault) {
         await this.branchRepo.clearDefaultBranch();
       }
@@ -195,6 +216,12 @@ export class BranchesService {
       );
     }
 
+    // Query Platform DB before opening the Business DB interactive transaction when reactivation is requested.
+    const maxBranches =
+      patch.isActive === true
+        ? await this.branchRepo.getSubscriptionMaxBranches(principal.tenantId)
+        : null;
+
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const existing = await this.branchRepo.findById(branchId);
       if (!existing) {
@@ -216,6 +243,12 @@ export class BranchesService {
           "Inactive branch cannot be marked as default.",
           "DEFAULT_BRANCH_MUST_BE_ACTIVE",
         );
+      }
+
+      const isReactivating =
+        patch.isActive === true && (!existing.isActive || existing.archivedAt !== null);
+      if (isReactivating) {
+        await this.assertBranchQuotaAvailable(principal.tenantId, maxBranches);
       }
 
       if (patch.isDefault === true) {

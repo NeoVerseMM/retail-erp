@@ -21,6 +21,7 @@ import { HealthModule } from "./modules/health/health.module.js";
 import { ImportsModule } from "./modules/imports/imports.module.js";
 import { InventoryModule } from "./modules/inventory/inventory.module.js";
 import { InvoicesModule } from "./modules/invoices/invoices.module.js";
+import { JobsModule } from "./modules/jobs/jobs.module.js";
 import { LoyaltyModule } from "./modules/loyalty/loyalty.module.js";
 import { PaymentsModule } from "./modules/payments/payments.module.js";
 import { PermissionsModule } from "./modules/permissions/permissions.module.js";
@@ -41,6 +42,7 @@ import { UsersModule } from "./modules/users/users.module.js";
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ["../../.env", ".env"],
+      ignoreEnvFile: process.env["NODE_ENV"] === "test",
       validate: validateEnv,
     }),
     JwtModule.registerAsync({
@@ -86,6 +88,7 @@ import { UsersModule } from "./modules/users/users.module.js";
     ExpensesModule,
     CashManagementModule,
     ReportsModule,
+    JobsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: IdentityThrottlerGuard },
