@@ -101,4 +101,55 @@ describe("PrismaSettingRepository cross-DB compensation (AUD-P2-05)", () => {
       data: { defaultCurrency: "MMK", currencyScale: 0 },
     });
   });
+
+  it("checks all financial, POS, procurement, and cash-management tables in hasFinancialOrInventoryHistory", async () => {
+    const emptyDelegate = () => ({ findFirst: vi.fn().mockResolvedValue(null) });
+    const makeTx = (hitTable?: string) => ({
+      inventoryMovement:
+        hitTable === "inventoryMovement"
+          ? { findFirst: vi.fn().mockResolvedValue({ id: "rec-1" }) }
+          : emptyDelegate(),
+      purchase: emptyDelegate(),
+      goodsReceipt: emptyDelegate(),
+      supplierInvoice: emptyDelegate(),
+      supplierPayment:
+        hitTable === "supplierPayment"
+          ? { findFirst: vi.fn().mockResolvedValue({ id: "rec-sp" }) }
+          : emptyDelegate(),
+      purchasePayment: emptyDelegate(),
+      purchaseReturn: emptyDelegate(),
+      sale:
+        hitTable === "sale"
+          ? { findFirst: vi.fn().mockResolvedValue({ id: "rec-sale" }) }
+          : emptyDelegate(),
+      invoice: emptyDelegate(),
+      payment: emptyDelegate(),
+      salesReturn: emptyDelegate(),
+      expense: emptyDelegate(),
+      cashierSession:
+        hitTable === "cashierSession"
+          ? { findFirst: vi.fn().mockResolvedValue({ id: "rec-sess" }) }
+          : emptyDelegate(),
+      dailyClosing:
+        hitTable === "dailyClosing"
+          ? { findFirst: vi.fn().mockResolvedValue({ id: "rec-close" }) }
+          : emptyDelegate(),
+    });
+
+    for (const table of ["sale", "supplierPayment", "cashierSession", "dailyClosing"]) {
+      const repo = new PrismaSettingRepository({
+        getActiveTransaction: () => makeTx(table),
+      } as unknown as PrismaUnitOfWork);
+      await expect(
+        repo.hasFinancialOrInventoryHistory("01930000-0000-7000-8000-000000000111"),
+      ).resolves.toBe(true);
+    }
+
+    const cleanRepo = new PrismaSettingRepository({
+      getActiveTransaction: () => makeTx(),
+    } as unknown as PrismaUnitOfWork);
+    await expect(
+      cleanRepo.hasFinancialOrInventoryHistory("01930000-0000-7000-8000-000000000111"),
+    ).resolves.toBe(false);
+  });
 });

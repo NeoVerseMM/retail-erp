@@ -153,6 +153,29 @@ export class UsersService {
     @Optional() private readonly configService?: ConfigService,
   ) {}
 
+  private async assertUserQuotaAvailable(
+    tenantId: string,
+    options: { readonly includePendingInvitations?: boolean } = {},
+  ): Promise<void> {
+    const maxUsers = await this.usersRepo.getSubscriptionMaxUsers(tenantId);
+    if (maxUsers === null) {
+      throw new ForbiddenDomainError(
+        "An active subscription plan is required to add, invite, or reactivate staff members.",
+        "SUBSCRIPTION_INACTIVE",
+      );
+    }
+    const currentCount = await this.usersRepo.countActiveOrInvitedMembers(tenantId);
+    const pendingInvitations = options.includePendingInvitations
+      ? await this.usersRepo.countPendingActiveInvitations(tenantId)
+      : 0;
+    if (currentCount + pendingInvitations >= maxUsers) {
+      throw new ValidationDomainError(
+        `Active subscription plan user limit (${maxUsers}) reached.`,
+        "PLAN_USER_LIMIT_REACHED",
+      );
+    }
+  }
+
   async listUsers(
     principal: StaffTenantContext,
     filter: {
@@ -258,14 +281,7 @@ export class UsersService {
         );
       }
 
-      const maxUsers = await this.usersRepo.getSubscriptionMaxUsers(principal.tenantId);
-      const currentCount = await this.usersRepo.countActiveOrInvitedMembers(principal.tenantId);
-      if (maxUsers !== null && currentCount >= maxUsers) {
-        throw new ValidationDomainError(
-          `Active subscription plan user limit (${maxUsers}) reached.`,
-          "PLAN_USER_LIMIT_REACHED",
-        );
-      }
+      await this.assertUserQuotaAvailable(principal.tenantId);
 
       const created = await this.usersRepo.createMember({
         tenantId: principal.tenantId,
@@ -371,6 +387,10 @@ export class UsersService {
             "MEMBERSHIP_CONFLICT",
           );
         }
+
+        await this.assertUserQuotaAvailable(principal.tenantId, {
+          includePendingInvitations: true,
+        });
 
         const resolvedTenantName = await this.usersRepo.getTenantName(principal.tenantId);
 
@@ -594,6 +614,10 @@ export class UsersService {
           );
         }
 
+        if (existing.status === "SUSPENDED" && patch.status === "ACTIVE") {
+          await this.assertUserQuotaAvailable(principal.tenantId);
+        }
+
         const updated = await this.usersRepo.updateMember(
           principal.tenantId,
           existing.membershipId,
@@ -643,6 +667,138 @@ export class UsersService {
         this.sessionVerifier?.invalidateUser(updated.userId);
         return updated;
       });
+  }
+
+  async adminResetStaffPassword(
+    principal: StaffTenantContext,
+    membershipId: string,
+    newPassword: string,
+  ): Promise<{
+    readonly success: true;
+    readonly membershipId: string;
+    readonly revokedSessionsCount: number;
+  }> {
+    this.assertPasswordSession(principal);
+    assertUnrestrictedBranchScope(principal);
+    this.passwordHasher.validateStaffPasswordStrength(newPassword);
+
+    const target = await this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const caller = await this.usersRepo.getCallerAuthority(
+        principal.tenantId,
+        principal.membershipId,
+      );
+      if (!caller) {
+        throw new ForbiddenDomainError("Active staff membership is required.", "FORBIDDEN");
+      }
+
+      const existing = await this.usersRepo.findByMembershipId(principal.tenantId, membershipId);
+      if (!existing) {
+        throw new NotFoundDomainError(
+          `Staff membership "${membershipId}" not found.`,
+          "MEMBERSHIP_NOT_FOUND",
+        );
+      }
+
+      const isSelfTarget =
+        existing.membershipId === principal.membershipId || existing.userId === principal.actorId;
+      if (isSelfTarget) {
+        throw new ValidationDomainError(
+          "Use Change Password in My Profile to update your own password.",
+          "CANNOT_RESET_OWN_PASSWORD",
+        );
+      }
+
+      if (existing.status === "INVITED") {
+        throw new ValidationDomainError(
+          "Cannot reset password for an unaccepted staff invitation.",
+          "INVITATION_PENDING",
+        );
+      }
+
+      const existingRoleIds = [...new Set(existing.roleAssignments.map((a) => a.roleId))];
+      const existingRoleRefs =
+        existingRoleIds.length > 0
+          ? await this.usersRepo.validateRolesAndBranches(existingRoleIds, [])
+          : { validRoles: true, validBranches: true, roles: [] };
+      const existingIsOwnerEquivalent =
+        existing.isOwner || existingRoleRefs.roles.some(isOwnerSystemRole);
+
+      if (existingIsOwnerEquivalent && !caller.isOwner) {
+        throw new ForbiddenDomainError(
+          "Only a tenant owner may reset an owner account password.",
+          "OWNER_PRIVILEGE_REQUIRED",
+        );
+      }
+
+      assertNoPrivilegeEscalation(caller, existingIsOwnerEquivalent, existingRoleRefs.roles);
+
+      const targetCred = await this.usersRepo.findUserSecurityCredential(existing.userId);
+      if (!targetCred || !targetCred.isActive) {
+        throw new ForbiddenDomainError(
+          "Target user account is inactive or unavailable.",
+          "USER_INACTIVE",
+        );
+      }
+      if (targetCred.platformRole !== "NONE") {
+        throw new ForbiddenDomainError(
+          "Platform Super-Admin passwords cannot be reset from a tenant workspace.",
+          "SUPERADMIN_PASSWORD_RESET_FORBIDDEN",
+        );
+      }
+
+      const otherActiveMemberships = await this.usersRepo.countOtherActiveTenantMemberships(
+        existing.userId,
+        principal.tenantId,
+      );
+      if (otherActiveMemberships > 0) {
+        throw new ForbiddenDomainError(
+          "This user belongs to multiple shop workspaces. Contact Platform Support or have the user change their own password.",
+          "CROSS_TENANT_USER_PASSWORD_RESET_FORBIDDEN",
+        );
+      }
+
+      return existing;
+    });
+
+    const newPasswordHash = await this.passwordHasher.hashSecret(newPassword);
+    const revokedSessionsCount = await this.usersRepo.adminResetUserPasswordAndRevokeAllSessions({
+      actorUserId: principal.actorId,
+      targetUserId: target.userId,
+      newPasswordHash,
+      targetTenantId: principal.tenantId,
+      requestId: principal.requestId,
+    });
+
+    this.sessionVerifier?.invalidateUser(target.userId);
+
+    try {
+      await this.unitOfWork.runInTenantTransaction(principal, async () => {
+        await this.auditLogsFacade.recordInCurrentTx({
+          tenantId: principal.tenantId,
+          actorId: principal.actorId,
+          actorType: "STAFF",
+          action: "STAFF_PASSWORD_RESET_BY_ADMIN",
+          entityType: "TENANT_MEMBERSHIP",
+          entityId: target.membershipId,
+          newValues: {
+            targetUserId: target.userId,
+            revokedSessionsCount,
+          },
+          requestId: principal.requestId,
+        });
+      });
+    } catch (error) {
+      const reason = error instanceof Error ? error.name : "UnknownError";
+      this.logger.error(
+        `CROSS_DB_AUDIT_WRITE_FAILED action=STAFF_PASSWORD_RESET_BY_ADMIN tenantId=${principal.tenantId} targetMembershipId=${target.membershipId} requestId=${principal.requestId} reason=${reason}`,
+      );
+    }
+
+    return {
+      success: true,
+      membershipId: target.membershipId,
+      revokedSessionsCount,
+    };
   }
 
   async getMyPreferences(userId: string): Promise<UserPreferencesRecord> {

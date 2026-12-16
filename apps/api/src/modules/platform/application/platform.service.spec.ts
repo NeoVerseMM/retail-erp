@@ -9,16 +9,22 @@ import type { PlatformAdminPrincipal } from "../../../common/domain/tenant-conte
 import type { PlatformPrismaService } from "../../../common/infrastructure/database/platform-prisma.service.js";
 import { TenantConnectionManager } from "../../../common/infrastructure/database/tenant-connection-manager.service.js";
 import type { MetricsRegistryService } from "../../../common/infrastructure/observability/metrics-registry.service.js";
-import type { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
+import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import { REQUIRED_AUDIENCE_KEY } from "../../../common/presentation/decorators/auth.decorators.js";
+import type { AuthSessionVerifierAdapter } from "../../auth/infrastructure/auth-session-verifier.adapter.js";
 import type {
+  AssignSubscriptionInput,
+  CreateTenantAtomicInput,
   PlatformRepositoryPort,
+  PlatformSubscriptionRecord,
   PlatformTenantDatabaseRecord,
+  PlatformTenantRecord,
+  ResetTenantOwnerPasswordInput,
   UpdateTenantDatabaseInput,
 } from "../domain/platform.repository.js";
 import { PlatformController } from "../presentation/platform.controller.js";
-import { UpdateTenantDatabaseDto } from "../presentation/platform.dto.js";
-import { PlatformService } from "./platform.service.js";
+import { CreatePlatformTenantDto, UpdateTenantDatabaseDto } from "../presentation/platform.dto.js";
+import { PlatformService, resolveDefaultCurrencyScale } from "./platform.service.js";
 
 const TENANT_ID = "01950000-0000-7000-8000-000000000101";
 const DB_RECORD_ID = "01950000-0000-7000-8000-000000000202";
@@ -61,11 +67,60 @@ function createHarness(env: Readonly<Record<string, string | undefined>> = {}) {
     }),
   );
 
+  const createTenantAtomic = vi.fn<
+    (input: CreateTenantAtomicInput) => Promise<PlatformTenantRecord>
+  >(async (input) => ({
+    id: input.tenantId,
+    slug: input.slug,
+    domainCode: input.domainCode ?? input.slug.toUpperCase(),
+    name: input.name,
+    status: input.status,
+    defaultCurrency: input.defaultCurrency,
+    currencyScale: input.currencyScale,
+    timezone: input.timezone,
+    createdAt: new Date("2026-12-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-12-01T00:00:00.000Z"),
+    activeSubscription: null,
+  }));
+
+  const assignSubscription = vi.fn<
+    (input: AssignSubscriptionInput) => Promise<PlatformSubscriptionRecord>
+  >(async (input) => ({
+    id: "01950000-0000-7000-8000-000000000303",
+    tenantId: input.tenantId,
+    planId: "01950000-0000-7000-8000-000000000404",
+    planCode: input.planCode,
+    planName: "Starter",
+    status: input.status,
+    startsAt: new Date("2026-12-01T00:00:00.000Z"),
+    endsAt: input.endsAt ?? null,
+  }));
+
+  const resetTenantOwnerPassword = vi.fn<
+    (input: ResetTenantOwnerPasswordInput) => Promise<{
+      readonly tenantId: string;
+      readonly ownerUserId: string;
+      readonly revokedSessionsCount: number;
+    }>
+  >(async (input) => ({
+    tenantId: input.tenantId,
+    ownerUserId: input.ownerUserId ?? "01950000-0000-7000-8000-000000000505",
+    revokedSessionsCount: 2,
+  }));
+
   const platformRepo = {
+    createTenantAtomic,
+    assignSubscription,
+    resetTenantOwnerPassword,
     updateTenantDatabase,
   } as unknown as PlatformRepositoryPort;
 
-  const passwordHasher = {} as PasswordHasherService;
+  const passwordHasher = new PasswordHasherService();
+  const sessionVerifier = {
+    invalidateTenant: vi.fn(),
+    invalidateUser: vi.fn(),
+    invalidateAll: vi.fn(),
+  } as unknown as AuthSessionVerifierAdapter;
   const tenantConnectionManager = new TenantConnectionManager(
     {} as PlatformPrismaService,
     makeConfig(env),
@@ -73,12 +128,22 @@ function createHarness(env: Readonly<Record<string, string | undefined>> = {}) {
   const invalidateTenantSpy = vi.spyOn(tenantConnectionManager, "invalidateTenant");
   const resolveUrlSpy = vi.spyOn(tenantConnectionManager, "resolveBusinessDbUrl");
 
-  const service = new PlatformService(platformRepo, passwordHasher, tenantConnectionManager);
+  const service = new PlatformService(
+    platformRepo,
+    passwordHasher,
+    tenantConnectionManager,
+    sessionVerifier,
+  );
 
   return {
     service,
     platformRepo,
+    createTenantAtomic,
+    assignSubscription,
+    resetTenantOwnerPassword,
     updateTenantDatabase,
+    passwordHasher,
+    sessionVerifier,
     tenantConnectionManager,
     invalidateTenantSpy,
     resolveUrlSpy,
@@ -304,5 +369,105 @@ describe("PlatformController & UpdateTenantDatabaseDto", () => {
     const errors = await validate(invalidDto);
     const failedFields = errors.map((e) => e.property).sort();
     expect(failedFields).toEqual(["databaseName", "dbKey", "status"]);
+  });
+});
+
+describe("PlatformService P0-1 currencyScale defaults, P0-2 subscription cache invalidation, & P0-3 owner password reset", () => {
+  it("defaults currencyScale to 0 for MMK/JPY/KRW/VND and 2 for decimal currencies when omitted", async () => {
+    expect(resolveDefaultCurrencyScale("MMK")).toBe(0);
+    expect(resolveDefaultCurrencyScale("mmk")).toBe(0);
+    expect(resolveDefaultCurrencyScale("JPY")).toBe(0);
+    expect(resolveDefaultCurrencyScale("USD")).toBe(2);
+    expect(resolveDefaultCurrencyScale("MMK", 2)).toBe(2);
+
+    const dto = plainToInstance(CreatePlatformTenantDto, {
+      slug: "yangon-led",
+      name: "Yangon LED Shop",
+      ownerEmail: "owner@yangon-led.local",
+      ownerFullName: "Ko Kyaw",
+      ownerPassword: "StrongPassword#2026!",
+    });
+    expect(await validate(dto)).toHaveLength(0);
+    expect(dto.defaultCurrency).toBe("MMK");
+    expect(dto.currencyScale).toBeUndefined();
+
+    const { service, createTenantAtomic } = createHarness();
+    const mmkTenant = await service.createTenant(PRINCIPAL, {
+      slug: "yangon-led",
+      name: "Yangon LED Shop",
+      defaultCurrency: "MMK",
+      timezone: "Asia/Yangon",
+      status: "ACTIVE",
+      planCode: "starter",
+      mainBranchName: "Main Shop",
+      ownerEmail: "owner@yangon-led.local",
+      ownerFullName: "Ko Kyaw",
+      ownerPassword: "StrongPassword#2026!",
+    });
+    expect(mmkTenant.currencyScale).toBe(0);
+    expect(createTenantAtomic).toHaveBeenLastCalledWith(
+      expect.objectContaining({ defaultCurrency: "MMK", currencyScale: 0 }),
+    );
+
+    const usdTenant = await service.createTenant(PRINCIPAL, {
+      slug: "singapore-hub",
+      name: "Singapore Hub",
+      defaultCurrency: "USD",
+      timezone: "Asia/Singapore",
+      status: "ACTIVE",
+      planCode: "starter",
+      mainBranchName: "Main Shop",
+      ownerEmail: "owner@sg-hub.local",
+      ownerFullName: "Alex Tan",
+      ownerPassword: "StrongPassword#2026!",
+    });
+    expect(usdTenant.currencyScale).toBe(2);
+  });
+
+  it("invalidates all tenant caches immediately after assignSubscription", async () => {
+    const { service, assignSubscription, sessionVerifier, invalidateTenantSpy } = createHarness();
+
+    const result = await service.assignSubscription(PRINCIPAL, TENANT_ID, {
+      planCode: "STARTER",
+      status: "SUSPENDED",
+    });
+
+    expect(result.status).toBe("SUSPENDED");
+    expect(assignSubscription).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: TENANT_ID, planCode: "starter", status: "SUSPENDED" }),
+    );
+    expect(sessionVerifier.invalidateTenant).toHaveBeenCalledWith(TENANT_ID);
+    expect(invalidateTenantSpy).toHaveBeenCalledWith(TENANT_ID);
+  });
+
+  it("validates password strength, hashes with argon2id, resets tenant owner password, and invalidates user session cache", async () => {
+    const { service, resetTenantOwnerPassword, passwordHasher, sessionVerifier } = createHarness();
+
+    await expect(
+      service.resetTenantOwnerPassword(PRINCIPAL, TENANT_ID, {
+        newPassword: "weak",
+      }),
+    ).rejects.toMatchObject({ statusCode: 422 });
+    expect(resetTenantOwnerPassword).not.toHaveBeenCalled();
+
+    const res = await service.resetTenantOwnerPassword(PRINCIPAL, TENANT_ID, {
+      newPassword: "RecoveredOwner#2026!",
+      reason: "  Verified owner phone recovery  ",
+    });
+
+    expect(res).toEqual({
+      success: true,
+      tenantId: TENANT_ID,
+      ownerUserId: "01950000-0000-7000-8000-000000000505",
+      revokedSessionsCount: 2,
+    });
+    const repoArg = resetTenantOwnerPassword.mock.calls[0]?.[0];
+    expect(repoArg?.reason).toBe("Verified owner phone recovery");
+    await expect(
+      passwordHasher.verifySecret(repoArg?.newPasswordHash ?? "", "RecoveredOwner#2026!"),
+    ).resolves.toBe(true);
+    expect(sessionVerifier.invalidateUser).toHaveBeenCalledWith(
+      "01950000-0000-7000-8000-000000000505",
+    );
   });
 });

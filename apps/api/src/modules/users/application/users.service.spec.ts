@@ -742,3 +742,282 @@ describe("UsersService revokeAllSessions & optional Staff TOTP MFA", () => {
     });
   });
 });
+
+describe("UsersService P0-2 fail-closed quota enforcement & P0-3 adminResetStaffPassword", () => {
+  const targetMembership = {
+    membershipId: "01930000-0000-7000-8000-000000000333",
+    tenantId: staffPrincipal.tenantId,
+    userId: "01930000-0000-7000-8000-000000000444",
+    email: "cashier@duwun-star.local",
+    fullName: "Cashier Staff",
+    phone: null,
+    isUserActive: true,
+    isOwner: false,
+    status: "ACTIVE" as const,
+    roleAssignments: [
+      { roleId: "role-cashier", roleName: "Cashier", branchId: null, branchCode: null },
+    ],
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+  };
+
+  const ownerCaller = {
+    isOwner: true,
+    permissionCodes: ["users.read", "users.write"],
+    maxDiscountPercent: "100.00",
+  };
+
+  const cashierRoles = {
+    validRoles: true,
+    validBranches: true,
+    roles: [
+      {
+        id: "role-cashier",
+        name: "Cashier",
+        isSystem: true,
+        permissionCodes: ["sales.create"],
+        maxDiscountPercent: "10.00",
+      },
+    ],
+  };
+
+  it("fails closed when no active subscription exists on addUser, inviteUser, and suspended member reactivation", async () => {
+    const createMember = vi.fn();
+    const createStaffInvitation = vi.fn();
+    const updateMember = vi.fn();
+
+    const { service } = createTestUsersService({
+      getCallerAuthority: vi.fn().mockResolvedValue(ownerCaller),
+      validateRolesAndBranches: vi.fn().mockResolvedValue(cashierRoles),
+      findByTenantAndEmail: vi.fn().mockResolvedValue(null),
+      findGlobalUserByEmail: vi.fn().mockResolvedValue(null),
+      findByMembershipId: vi.fn().mockResolvedValue({
+        ...targetMembership,
+        status: "SUSPENDED",
+      }),
+      getSubscriptionMaxUsers: vi.fn().mockResolvedValue(null),
+      countActiveOrInvitedMembers: vi.fn().mockResolvedValue(1),
+      countPendingActiveInvitations: vi.fn().mockResolvedValue(0),
+      createMember,
+      createStaffInvitation,
+      updateMember,
+    });
+
+    await expect(
+      service.addUser(staffPrincipal, {
+        email: "newstaff@duwun-star.local",
+        fullName: "New Staff",
+        password: "StrongPassword#2026!",
+        isOwner: false,
+        roleAssignments: [{ roleId: "role-cashier", branchId: null }],
+      }),
+    ).rejects.toMatchObject({ code: "SUBSCRIPTION_INACTIVE", statusCode: 403 });
+
+    await expect(
+      service.inviteUser(staffPrincipal, {
+        email: "invitee@duwun-star.local",
+        isOwner: false,
+        roleAssignments: [{ roleId: "role-cashier", branchId: null }],
+      }),
+    ).rejects.toMatchObject({ code: "SUBSCRIPTION_INACTIVE", statusCode: 403 });
+
+    await expect(
+      service.updateUser(staffPrincipal, targetMembership.membershipId, { status: "ACTIVE" }),
+    ).rejects.toMatchObject({ code: "SUBSCRIPTION_INACTIVE", statusCode: 403 });
+
+    expect(createMember).not.toHaveBeenCalled();
+    expect(createStaffInvitation).not.toHaveBeenCalled();
+    expect(updateMember).not.toHaveBeenCalled();
+  });
+
+  it("counts pending invitations on inviteUser and enforces maxUsers on suspended member reactivation", async () => {
+    const createStaffInvitation = vi.fn();
+    const updateMember = vi.fn();
+
+    const { service } = createTestUsersService({
+      getCallerAuthority: vi.fn().mockResolvedValue(ownerCaller),
+      validateRolesAndBranches: vi.fn().mockResolvedValue(cashierRoles),
+      findByTenantAndEmail: vi.fn().mockResolvedValue(null),
+      findByMembershipId: vi.fn().mockResolvedValue({
+        ...targetMembership,
+        status: "SUSPENDED",
+      }),
+      getSubscriptionMaxUsers: vi.fn().mockResolvedValue(3),
+      countActiveOrInvitedMembers: vi.fn().mockResolvedValue(2),
+      countPendingActiveInvitations: vi.fn().mockResolvedValue(1),
+      createStaffInvitation,
+      updateMember,
+    });
+
+    // 2 active + 1 pending invitation == 3 maxUsers -> reject new invite
+    await expect(
+      service.inviteUser(staffPrincipal, {
+        email: "fourth@duwun-star.local",
+        isOwner: false,
+        roleAssignments: [{ roleId: "role-cashier", branchId: null }],
+      }),
+    ).rejects.toMatchObject({ code: "PLAN_USER_LIMIT_REACHED", statusCode: 422 });
+    expect(createStaffInvitation).not.toHaveBeenCalled();
+
+    // When active members already equals maxUsers (3), reactivating a suspended member is rejected
+    const { service: fullQuotaService } = createTestUsersService({
+      getCallerAuthority: vi.fn().mockResolvedValue(ownerCaller),
+      validateRolesAndBranches: vi.fn().mockResolvedValue(cashierRoles),
+      findByMembershipId: vi.fn().mockResolvedValue({
+        ...targetMembership,
+        status: "SUSPENDED",
+      }),
+      getSubscriptionMaxUsers: vi.fn().mockResolvedValue(3),
+      countActiveOrInvitedMembers: vi.fn().mockResolvedValue(3),
+      countPendingActiveInvitations: vi.fn().mockResolvedValue(0),
+      updateMember,
+    });
+
+    await expect(
+      fullQuotaService.updateUser(staffPrincipal, targetMembership.membershipId, {
+        status: "ACTIVE",
+      }),
+    ).rejects.toMatchObject({ code: "PLAN_USER_LIMIT_REACHED", statusCode: 422 });
+    expect(updateMember).not.toHaveBeenCalled();
+  });
+
+  it("resets single-tenant staff password, revokes all sessions, invalidates cache, and writes audit log", async () => {
+    const adminResetUserPasswordAndRevokeAllSessions = vi.fn().mockResolvedValue(2);
+    const { service, passwordHasher, sessionVerifier, auditLogsFacade } = createTestUsersService({
+      getCallerAuthority: vi.fn().mockResolvedValue(ownerCaller),
+      findByMembershipId: vi.fn().mockResolvedValue(targetMembership),
+      validateRolesAndBranches: vi.fn().mockResolvedValue(cashierRoles),
+      findUserSecurityCredential: vi.fn().mockResolvedValue({
+        id: targetMembership.userId,
+        email: targetMembership.email,
+        passwordHash: "$argon2id$old",
+        mfaSecretEnc: null,
+        platformRole: "NONE",
+        isActive: true,
+        failedLoginAttempts: 5,
+        lockedUntil: new Date(Date.now() + 600_000),
+      }),
+      countOtherActiveTenantMemberships: vi.fn().mockResolvedValue(0),
+      adminResetUserPasswordAndRevokeAllSessions,
+    });
+
+    const result = await service.adminResetStaffPassword(
+      staffPrincipal,
+      targetMembership.membershipId,
+      "ResetCashier#2026!",
+    );
+
+    expect(result).toEqual({
+      success: true,
+      membershipId: targetMembership.membershipId,
+      revokedSessionsCount: 2,
+    });
+    const repoArg = adminResetUserPasswordAndRevokeAllSessions.mock.calls[0]?.[0] as {
+      actorUserId: string;
+      targetUserId: string;
+      newPasswordHash: string;
+      targetTenantId: string;
+      requestId: string;
+    };
+    expect(repoArg.actorUserId).toBe(staffPrincipal.actorId);
+    expect(repoArg.targetUserId).toBe(targetMembership.userId);
+    expect(repoArg.targetTenantId).toBe(staffPrincipal.tenantId);
+    await expect(
+      passwordHasher.verifySecret(repoArg.newPasswordHash, "ResetCashier#2026!"),
+    ).resolves.toBe(true);
+    expect(sessionVerifier.invalidateUser).toHaveBeenCalledWith(targetMembership.userId);
+    expect(auditLogsFacade.recordInCurrentTx).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "STAFF_PASSWORD_RESET_BY_ADMIN",
+        entityId: targetMembership.membershipId,
+      }),
+    );
+  });
+
+  it("blocks POS_PIN session, self-reset, cross-tenant multi-workspace user, SUPER_ADMIN, and privilege escalation on adminResetStaffPassword", async () => {
+    const adminResetUserPasswordAndRevokeAllSessions = vi.fn();
+
+    // 1. POS_PIN blocked
+    const { service: pinService } = createTestUsersService({
+      adminResetUserPasswordAndRevokeAllSessions,
+    });
+    await expect(
+      pinService.adminResetStaffPassword(
+        { ...staffPrincipal, sessionKind: "POS_PIN" },
+        targetMembership.membershipId,
+        "ResetCashier#2026!",
+      ),
+    ).rejects.toMatchObject({ code: "PASSWORD_SESSION_REQUIRED", statusCode: 403 });
+
+    // 2. Self-reset blocked
+    const { service: selfService } = createTestUsersService({
+      getCallerAuthority: vi.fn().mockResolvedValue(ownerCaller),
+      findByMembershipId: vi.fn().mockResolvedValue({
+        ...targetMembership,
+        membershipId: staffPrincipal.membershipId,
+        userId: staffPrincipal.actorId,
+      }),
+      adminResetUserPasswordAndRevokeAllSessions,
+    });
+    await expect(
+      selfService.adminResetStaffPassword(
+        staffPrincipal,
+        staffPrincipal.membershipId,
+        "ResetCashier#2026!",
+      ),
+    ).rejects.toMatchObject({ code: "CANNOT_RESET_OWN_PASSWORD", statusCode: 422 });
+
+    // 3. Multi-tenant user blocked (prevents Tenant A admin from overwriting Tenant B password)
+    const { service: multiTenantService } = createTestUsersService({
+      getCallerAuthority: vi.fn().mockResolvedValue(ownerCaller),
+      findByMembershipId: vi.fn().mockResolvedValue(targetMembership),
+      validateRolesAndBranches: vi.fn().mockResolvedValue(cashierRoles),
+      findUserSecurityCredential: vi.fn().mockResolvedValue({
+        id: targetMembership.userId,
+        email: targetMembership.email,
+        passwordHash: "$argon2id$old",
+        mfaSecretEnc: null,
+        platformRole: "NONE",
+        isActive: true,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+      }),
+      countOtherActiveTenantMemberships: vi.fn().mockResolvedValue(1),
+      adminResetUserPasswordAndRevokeAllSessions,
+    });
+    await expect(
+      multiTenantService.adminResetStaffPassword(
+        staffPrincipal,
+        targetMembership.membershipId,
+        "ResetCashier#2026!",
+      ),
+    ).rejects.toMatchObject({
+      code: "CROSS_TENANT_USER_PASSWORD_RESET_FORBIDDEN",
+      statusCode: 403,
+    });
+
+    // 4. Non-owner resetting Owner blocked
+    const { service: nonOwnerService } = createTestUsersService({
+      getCallerAuthority: vi.fn().mockResolvedValue({
+        isOwner: false,
+        permissionCodes: ["users.read", "users.write"],
+        maxDiscountPercent: "20.00",
+      }),
+      findByMembershipId: vi.fn().mockResolvedValue({
+        ...targetMembership,
+        isOwner: true,
+      }),
+      validateRolesAndBranches: vi.fn().mockResolvedValue(cashierRoles),
+      adminResetUserPasswordAndRevokeAllSessions,
+    });
+    await expect(
+      nonOwnerService.adminResetStaffPassword(
+        staffPrincipal,
+        targetMembership.membershipId,
+        "ResetCashier#2026!",
+      ),
+    ).rejects.toMatchObject({ code: "OWNER_PRIVILEGE_REQUIRED", statusCode: 403 });
+
+    expect(adminResetUserPasswordAndRevokeAllSessions).not.toHaveBeenCalled();
+  });
+});

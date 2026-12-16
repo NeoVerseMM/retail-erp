@@ -345,6 +345,32 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
     });
   }
 
+  async countPendingActiveInvitations(tenantId: string): Promise<number> {
+    const platformClient = this.unitOfWork.getPlatformClient();
+    return platformClient.staffInvitation.count({
+      where: {
+        tenantId,
+        acceptedAt: null,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+    });
+  }
+
+  async countOtherActiveTenantMemberships(
+    userId: string,
+    excludeTenantId: string,
+  ): Promise<number> {
+    const platformClient = this.unitOfWork.getPlatformClient();
+    return platformClient.tenantMembership.count({
+      where: {
+        userId,
+        tenantId: { not: excludeTenantId },
+        status: { in: ["INVITED", "ACTIVE"] },
+      },
+    });
+  }
+
   async countActiveOwners(tenantId: string, excludeMembershipId?: string): Promise<number> {
     const platformClient = this.unitOfWork.getPlatformClient();
     return platformClient.tenantMembership.count({
@@ -781,10 +807,16 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
         orderBy: { createdAt: "desc" },
       });
       const maxUsers = sub?.plan.maxUsers ?? null;
+      if (maxUsers === null) {
+        throw new ForbiddenDomainError(
+          "An active subscription plan is required to accept staff invitations.",
+          "SUBSCRIPTION_INACTIVE",
+        );
+      }
       const activeCount = await platformTx.tenantMembership.count({
         where: { tenantId: input.tenantId, status: { in: ["INVITED", "ACTIVE"] } },
       });
-      if (maxUsers !== null && activeCount >= maxUsers) {
+      if (activeCount >= maxUsers) {
         throw new ValidationDomainError(
           `Active subscription plan user limit (${maxUsers}) reached.`,
           "PLAN_USER_LIMIT_REACHED",
@@ -1105,6 +1137,54 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
             revokedOtherSessionsCount: revoked.count,
           }) ?? {}) as PlatformPrisma.InputJsonValue,
           requestId: (input.requestId ?? "system").slice(0, 64),
+        },
+      });
+
+      return revoked.count;
+    });
+  }
+
+  async adminResetUserPasswordAndRevokeAllSessions(input: {
+    readonly actorUserId: string;
+    readonly targetUserId: string;
+    readonly newPasswordHash: string;
+    readonly targetTenantId: string;
+    readonly requestId: string;
+  }): Promise<number> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const tx = this.unitOfWork.getActivePlatformTransaction();
+      const now = new Date();
+
+      await tx.user.update({
+        where: { id: input.targetUserId },
+        data: {
+          passwordHash: input.newPasswordHash,
+          tokenVersion: { increment: 1 },
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+        },
+      });
+
+      const revoked = await tx.authRefreshToken.updateMany({
+        where: {
+          userId: input.targetUserId,
+          revokedAt: null,
+        },
+        data: { revokedAt: now },
+      });
+
+      await tx.platformAuditLog.create({
+        data: {
+          id: uuidv7(),
+          actorUserId: input.actorUserId,
+          targetTenantId: input.targetTenantId,
+          action: "STAFF_PASSWORD_RESET_BY_ADMIN",
+          metadata: (sanitizeAuditObject({
+            actorType: "STAFF",
+            targetUserId: input.targetUserId,
+            revokedSessionsCount: revoked.count,
+          }) ?? {}) as PlatformPrisma.InputJsonValue,
+          requestId: input.requestId.slice(0, 64),
         },
       });
 

@@ -126,39 +126,29 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
 
   async hasFinancialOrInventoryHistory(tenantId: string): Promise<boolean> {
     const tx = this.unitOfWork.getActiveTransaction();
-    const movement = await tx.inventoryMovement.findFirst({
-      where: { tenantId },
-      select: { id: true },
-    });
-    if (movement) {
-      return true;
+    const checks: ReadonlyArray<() => Promise<{ id: string } | null>> = [
+      () => tx.inventoryMovement.findFirst({ where: { tenantId }, select: { id: true } }),
+      () => tx.purchase.findFirst({ where: { tenantId }, select: { id: true } }),
+      () => tx.goodsReceipt.findFirst({ where: { tenantId }, select: { id: true } }),
+      () => tx.supplierInvoice.findFirst({ where: { tenantId }, select: { id: true } }),
+      () => tx.supplierPayment.findFirst({ where: { tenantId }, select: { id: true } }),
+      () => tx.purchasePayment.findFirst({ where: { tenantId }, select: { id: true } }),
+      () => tx.purchaseReturn.findFirst({ where: { tenantId }, select: { id: true } }),
+      () => tx.sale.findFirst({ where: { tenantId }, select: { id: true } }),
+      () => tx.invoice.findFirst({ where: { tenantId }, select: { id: true } }),
+      () => tx.payment.findFirst({ where: { tenantId }, select: { id: true } }),
+      () => tx.salesReturn.findFirst({ where: { tenantId }, select: { id: true } }),
+      () => tx.expense.findFirst({ where: { tenantId }, select: { id: true } }),
+      () => tx.cashierSession.findFirst({ where: { tenantId }, select: { id: true } }),
+      () => tx.dailyClosing.findFirst({ where: { tenantId }, select: { id: true } }),
+    ];
+
+    for (const check of checks) {
+      if (await check()) {
+        return true;
+      }
     }
-    const purchase = await tx.purchase.findFirst({
-      where: { tenantId },
-      select: { id: true },
-    });
-    if (purchase) {
-      return true;
-    }
-    const invoice = await tx.invoice.findFirst({
-      where: { tenantId },
-      select: { id: true },
-    });
-    if (invoice) {
-      return true;
-    }
-    const payment = await tx.payment.findFirst({
-      where: { tenantId },
-      select: { id: true },
-    });
-    if (payment) {
-      return true;
-    }
-    const expense = await tx.expense.findFirst({
-      where: { tenantId },
-      select: { id: true },
-    });
-    return Boolean(expense);
+    return false;
   }
 
   async upsertSetting(input: {

@@ -70,13 +70,19 @@ export class CreatePlatformTenantDto {
   @MaxLength(8)
   readonly defaultCurrency: string = "MMK";
 
-  @ApiPropertyOptional({ minimum: 0, maximum: 4, default: 2 })
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: 4,
+    example: 0,
+    description:
+      "Currency decimal scale (0-4). Defaults to 0 for zero-decimal currencies (MMK, JPY, KRW, VND) and 2 otherwise.",
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
   @Max(4)
-  readonly currencyScale: number = 2;
+  readonly currencyScale?: number;
 
   @ApiPropertyOptional({ example: "Asia/Yangon", default: "Asia/Yangon" })
   @IsOptional()
@@ -136,6 +142,43 @@ export class UpdateTenantStatusDto {
   @IsString()
   @MaxLength(255)
   readonly reason?: string;
+}
+
+export class ResetTenantOwnerPasswordDto {
+  @ApiPropertyOptional({
+    format: "uuid",
+    description:
+      "Specific active owner userId when a tenant has multiple active owners; optional when the tenant has a single active owner.",
+  })
+  @IsOptional()
+  @IsUUID()
+  readonly ownerUserId?: string;
+
+  @ApiProperty({ minLength: 10, maxLength: 128 })
+  @IsString()
+  @MinLength(10)
+  @MaxLength(128)
+  readonly newPassword!: string;
+
+  @ApiPropertyOptional({ example: "Verified owner phone identity for lockout recovery" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  readonly reason?: string;
+}
+
+export class ResetTenantOwnerPasswordResponseDto {
+  @ApiProperty({ example: true })
+  readonly success!: boolean;
+
+  @ApiProperty({ format: "uuid" })
+  readonly tenantId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly ownerUserId!: string;
+
+  @ApiProperty({ example: 1 })
+  readonly revokedSessionsCount!: number;
 }
 
 export class UpdateTenantDatabaseDto {
@@ -301,7 +344,7 @@ export class PlatformTenantDto {
   @ApiProperty({ example: "MMK" })
   readonly defaultCurrency!: string;
 
-  @ApiProperty({ example: 2 })
+  @ApiProperty({ example: 0 })
   readonly currencyScale!: number;
 
   @ApiProperty({ example: "Asia/Yangon" })

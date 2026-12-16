@@ -79,7 +79,7 @@ function createService(repoOverrides: Partial<BranchRepositoryPort> = {}) {
   const repo: BranchRepositoryPort = {
     listPaginated: vi.fn(),
     findById: vi.fn(),
-    getSubscriptionMaxBranches: vi.fn().mockResolvedValue(null),
+    getSubscriptionMaxBranches: vi.fn().mockResolvedValue(10),
     countActiveBranches: vi.fn().mockResolvedValue(0),
     clearDefaultBranch: vi.fn(),
     create: vi.fn(),
@@ -208,23 +208,26 @@ describe("BranchesService", () => {
       expect(repo.create).not.toHaveBeenCalled();
     });
 
-    it("allows branch creation when tenant has no active subscription cap (null)", async () => {
-      const created = makeBranch({ code: "UNCAP", name: "Uncapped Branch" });
+    it("fails closed with ForbiddenDomainError (SUBSCRIPTION_INACTIVE) when tenant has no active subscription", async () => {
       const { service, repo } = createService({
         getSubscriptionMaxBranches: vi.fn().mockResolvedValue(null),
-        create: vi.fn().mockResolvedValue(created),
       });
 
-      const result = await service.createBranch(makePrincipal(), {
-        code: "UNCAP",
-        name: "Uncapped Branch",
-        isDefault: false,
-        isActive: true,
+      await expect(
+        service.createBranch(makePrincipal(), {
+          code: "UNCAP",
+          name: "Uncapped Branch",
+          isDefault: false,
+          isActive: true,
+        }),
+      ).rejects.toMatchObject({
+        name: ForbiddenDomainError.name,
+        statusCode: 403,
+        code: "SUBSCRIPTION_INACTIVE",
       });
 
-      expect(result).toEqual(created);
       expect(repo.countActiveBranches).not.toHaveBeenCalled();
-      expect(repo.create).toHaveBeenCalledTimes(1);
+      expect(repo.create).not.toHaveBeenCalled();
     });
 
     it("rejects branch-scoped users before checking subscription quota", async () => {

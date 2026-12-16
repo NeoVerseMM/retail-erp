@@ -356,6 +356,25 @@ export class ChangePasswordResponseDto {
   readonly revokedOtherSessionsCount!: number;
 }
 
+export class AdminResetStaffPasswordDto {
+  @ApiProperty({ minLength: 10, maxLength: 128 })
+  @IsString()
+  @MinLength(10)
+  @MaxLength(128)
+  readonly newPassword!: string;
+}
+
+export class AdminResetStaffPasswordResponseDto {
+  @ApiProperty({ example: true })
+  readonly success!: boolean;
+
+  @ApiProperty({ format: "uuid" })
+  readonly membershipId!: string;
+
+  @ApiProperty({ example: 2 })
+  readonly revokedSessionsCount!: number;
+}
+
 export class SetMyPosPinDto {
   @ApiProperty({ minLength: 1, maxLength: 128 })
   @IsString()

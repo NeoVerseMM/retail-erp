@@ -132,6 +132,8 @@ export interface UsersRepositoryPort {
   getCallerAuthority(tenantId: string, membershipId: string): Promise<CallerAuthorityRecord | null>;
   getTenantName(tenantId: string): Promise<string>;
   countActiveOrInvitedMembers(tenantId: string): Promise<number>;
+  countPendingActiveInvitations(tenantId: string): Promise<number>;
+  countOtherActiveTenantMemberships(userId: string, excludeTenantId: string): Promise<number>;
   countActiveOwners(tenantId: string, excludeMembershipId?: string): Promise<number>;
   getSubscriptionMaxUsers(tenantId: string): Promise<number | null>;
   validateRolesAndBranches(
@@ -233,6 +235,13 @@ export interface UsersRepositoryPort {
     readonly actorType?: "STAFF" | "PLATFORM";
     readonly targetTenantId?: string | null;
     readonly requestId?: string;
+  }): Promise<number>;
+  adminResetUserPasswordAndRevokeAllSessions(input: {
+    readonly actorUserId: string;
+    readonly targetUserId: string;
+    readonly newPasswordHash: string;
+    readonly targetTenantId: string;
+    readonly requestId: string;
   }): Promise<number>;
   revokeAllUserSessions(input: {
     readonly userId: string;

@@ -112,7 +112,10 @@ export class BranchesService {
     maxBranches: number | null,
   ): Promise<void> {
     if (maxBranches === null) {
-      return;
+      throw new ForbiddenDomainError(
+        "An active subscription plan is required to create or reactivate branches.",
+        "SUBSCRIPTION_INACTIVE",
+      );
     }
     const activeBranchCount = await this.branchRepo.countActiveBranches(tenantId);
     if (activeBranchCount >= maxBranches) {

@@ -607,6 +607,137 @@ function StaffPosPinAdminSection({
   );
 }
 
+function StaffPasswordResetAdminSection({
+  member,
+  isSelf,
+}: {
+  readonly member: StaffMemberItemDto;
+  readonly isSelf: boolean;
+}) {
+  const { t } = useI18n();
+  const { pushToast } = useToast();
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+
+  const resetPasswordMutation = useMutation({
+    mutationFn: async (password: string) => {
+      const { data, error } = await apiClient.PUT("/api/v1/users/{membershipId}/password", {
+        params: { path: { membershipId: member.membershipId } },
+        body: { newPassword: password },
+      });
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, t("users.passwordResetError")));
+      }
+      return data;
+    },
+    onSuccess: (res) => {
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordError(null);
+      pushToast({
+        title: t("users.passwordResetToast", {
+          name: member.fullName,
+          count: res.revokedSessionsCount,
+        }),
+        variant: "success",
+      });
+    },
+    onError: (err) => {
+      setPasswordError(err instanceof Error ? err.message : t("users.passwordResetError"));
+    },
+  });
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (newPassword.length < 10) {
+      setPasswordError(t("users.passwordTooShortError"));
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError(t("users.passwordMismatchError"));
+      return;
+    }
+    setPasswordError(null);
+    resetPasswordMutation.mutate(newPassword);
+  }
+
+  return (
+    <Card data-testid="staff-password-reset-admin-section">
+      <CardHeader className="pb-2">
+        <CardTitle className="flex items-center gap-2">
+          <Lock className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+          <span>{t("users.passwordResetManagementTitle")}</span>
+        </CardTitle>
+        {!isSelf ? <CardDescription>{t("users.passwordResetDesc")}</CardDescription> : null}
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {isSelf ? (
+          <p className="erp-type-helper-text">{t("users.passwordResetSelfHint")}</p>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-3">
+            {passwordError ? (
+              <Alert variant="destructive" role="alert">
+                <AlertTitle>{t("users.passwordResetErrorTitle")}</AlertTitle>
+                <AlertDescription>{passwordError}</AlertDescription>
+              </Alert>
+            ) : null}
+
+            <div className="space-y-1">
+              <Label htmlFor={`staff-new-password-${member.membershipId}`}>
+                {t("users.newPasswordLabel")}
+              </Label>
+              <Input
+                id={`staff-new-password-${member.membershipId}`}
+                type="password"
+                autoComplete="new-password"
+                minLength={10}
+                maxLength={128}
+                placeholder={t("users.newPasswordPlaceholder")}
+                value={newPassword}
+                onChange={(event) => {
+                  setPasswordError(null);
+                  setNewPassword(event.target.value);
+                }}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor={`staff-confirm-password-${member.membershipId}`}>
+                {t("users.confirmNewPasswordLabel")}
+              </Label>
+              <Input
+                id={`staff-confirm-password-${member.membershipId}`}
+                type="password"
+                autoComplete="new-password"
+                minLength={10}
+                maxLength={128}
+                placeholder={t("users.newPasswordPlaceholder")}
+                value={confirmPassword}
+                onChange={(event) => {
+                  setPasswordError(null);
+                  setConfirmPassword(event.target.value);
+                }}
+              />
+            </div>
+
+            <Button
+              type="submit"
+              size="sm"
+              data-testid="staff-reset-password-button"
+              disabled={resetPasswordMutation.isPending}
+            >
+              {resetPasswordMutation.isPending
+                ? t("users.resettingPasswordButton")
+                : t("users.resetPasswordButton")}
+            </Button>
+          </form>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function StaffMemberDetailContent() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
@@ -870,7 +1001,10 @@ function StaffMemberDetailContent() {
             ) : null}
 
             {canWriteUsers && member.status === "ACTIVE" && !isTargetOwnerBlocked ? (
-              <StaffPosPinAdminSection member={member} isSelf={isSelf} />
+              <>
+                <StaffPosPinAdminSection member={member} isSelf={isSelf} />
+                <StaffPasswordResetAdminSection member={member} isSelf={isSelf} />
+              </>
             ) : null}
           </div>
         </div>

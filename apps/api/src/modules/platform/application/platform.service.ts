@@ -28,6 +28,14 @@ import {
 } from "../domain/platform.repository.js";
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const ZERO_DECIMAL_CURRENCIES = new Set(["MMK", "JPY", "KRW", "VND"]);
+
+export function resolveDefaultCurrencyScale(currencyCode: string, explicitScale?: number): number {
+  if (explicitScale !== undefined) {
+    return explicitScale;
+  }
+  return ZERO_DECIMAL_CURRENCIES.has(currencyCode.trim().toUpperCase()) ? 0 : 2;
+}
 
 function extractDatabaseName(connectionUrl: string, fallback: string): string {
   try {
@@ -51,7 +59,7 @@ export interface ProvisionTenantCommand {
   readonly domainCode?: string;
   readonly name: string;
   readonly defaultCurrency: string;
-  readonly currencyScale: number;
+  readonly currencyScale?: number;
   readonly timezone: string;
   readonly status: TenantStatusValue;
   readonly planCode: string;
@@ -123,7 +131,16 @@ export class PlatformService {
       );
     }
 
-    if (command.currencyScale < 0 || command.currencyScale > 4) {
+    const normalizedCurrency = command.defaultCurrency.trim().toUpperCase();
+    const resolvedCurrencyScale = resolveDefaultCurrencyScale(
+      normalizedCurrency,
+      command.currencyScale,
+    );
+    if (
+      !Number.isInteger(resolvedCurrencyScale) ||
+      resolvedCurrencyScale < 0 ||
+      resolvedCurrencyScale > 4
+    ) {
       throw new ValidationDomainError(
         "currencyScale must be between 0 and 4.",
         "INVALID_CURRENCY_SCALE",
@@ -146,8 +163,8 @@ export class PlatformService {
         : {}),
       name: command.name.trim(),
       status: command.status,
-      defaultCurrency: command.defaultCurrency.trim().toUpperCase(),
-      currencyScale: command.currencyScale,
+      defaultCurrency: normalizedCurrency,
+      currencyScale: resolvedCurrencyScale,
       timezone: command.timezone.trim(),
       planCode: command.planCode.trim().toLowerCase(),
       mainBranchName: command.mainBranchName.trim(),
@@ -289,7 +306,45 @@ export class PlatformService {
       requestId: principal.requestId,
     };
 
-    return this.platformRepo.assignSubscription(payload);
+    const subscription = await this.platformRepo.assignSubscription(payload);
+    await this.invalidateAllTenantCaches(tenantId);
+    return subscription;
+  }
+
+  async resetTenantOwnerPassword(
+    principal: PlatformAdminPrincipal,
+    tenantId: string,
+    input: {
+      readonly ownerUserId?: string;
+      readonly newPassword: string;
+      readonly reason?: string;
+    },
+  ): Promise<{
+    readonly success: true;
+    readonly tenantId: string;
+    readonly ownerUserId: string;
+    readonly revokedSessionsCount: number;
+  }> {
+    this.passwordHasher.validateStaffPasswordStrength(input.newPassword);
+    const newPasswordHash = await this.passwordHasher.hashSecret(input.newPassword);
+
+    const result = await this.platformRepo.resetTenantOwnerPassword({
+      tenantId,
+      actorUserId: principal.actorId,
+      ownerUserId: input.ownerUserId,
+      newPasswordHash,
+      reason: input.reason?.trim(),
+      requestId: principal.requestId,
+    });
+
+    this.sessionVerifier?.invalidateUser(result.ownerUserId);
+
+    return {
+      success: true,
+      tenantId: result.tenantId,
+      ownerUserId: result.ownerUserId,
+      revokedSessionsCount: result.revokedSessionsCount,
+    };
   }
 
   async listPlatformAuditLogs(filter: {

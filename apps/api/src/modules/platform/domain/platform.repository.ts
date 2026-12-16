@@ -126,6 +126,21 @@ export interface CreatePlanInput {
   readonly requestId: string;
 }
 
+export interface ResetTenantOwnerPasswordInput {
+  readonly tenantId: string;
+  readonly actorUserId: string;
+  readonly ownerUserId?: string;
+  readonly newPasswordHash: string;
+  readonly reason?: string;
+  readonly requestId: string;
+}
+
+export interface ResetTenantOwnerPasswordResult {
+  readonly tenantId: string;
+  readonly ownerUserId: string;
+  readonly revokedSessionsCount: number;
+}
+
 export interface PlatformRepositoryPort {
   listTenants(filter: ListPlatformTenantsFilter): Promise<{
     readonly items: readonly PlatformTenantRecord[];
@@ -138,6 +153,9 @@ export interface PlatformRepositoryPort {
   listPlans(): Promise<readonly PlatformPlanRecord[]>;
   createPlan(input: CreatePlanInput): Promise<PlatformPlanRecord>;
   assignSubscription(input: AssignSubscriptionInput): Promise<PlatformSubscriptionRecord>;
+  resetTenantOwnerPassword(
+    input: ResetTenantOwnerPasswordInput,
+  ): Promise<ResetTenantOwnerPasswordResult>;
   listPlatformAuditLogs(filter: {
     readonly targetTenantId?: string;
     readonly page: number;

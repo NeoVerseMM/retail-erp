@@ -14,6 +14,20 @@ paths:
       summary: Service liveness check
       tags:
         - Health
+  /api/v1/health/live:
+    get:
+      operationId: HealthController_getLiveness_v1
+      parameters: []
+      responses:
+        "200":
+          description: API process is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatusResponseDto"
+      summary: Explicit process liveness probe (zero downstream I/O)
+      tags:
+        - Health
   /api/v1/health/ready:
     get:
       operationId: HealthController_getReadiness_v1
@@ -33,6 +47,27 @@ paths:
                 $ref: "#/components/schemas/ApiErrorEnvelope"
       summary: Service readiness check verifying Platform PostgreSQL, Business
         PostgreSQL, and optional Redis connectivity within 2s
+      tags:
+        - Health
+  /api/v1/health/dependencies:
+    get:
+      operationId: HealthController_getDependencies_v1
+      parameters: []
+      responses:
+        "200":
+          description: All required dependencies are reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DependencyHealthResponseDto"
+        "503":
+          description: One or more dependencies are unhealthy or degraded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DependencyHealthResponseDto"
+      summary: Sanitized dependency health check for Platform DB, bounded Business DB,
+        and optional Redis (exposes zero URLs, hostnames, or credentials)
       tags:
         - Health
   /api/v1/audit-logs:
@@ -381,6 +416,52 @@ paths:
       summary: Assign or update a tenant's subscription plan
       tags:
         - Platform Control Plane
+  /api/v1/platform/tenants/{id}/owner-password:
+    put:
+      operationId: PlatformController_resetTenantOwnerPassword_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetTenantOwnerPasswordDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResetTenantOwnerPasswordResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Reset a tenant owner's password, clear lockout, and revoke active
+        sessions (Platform Super-Admin recovery)
+      tags:
+        - Platform Control Plane
   /api/v1/platform/audit-logs:
     get:
       operationId: PlatformController_listPlatformAuditLogs_v1
@@ -481,6 +562,35 @@ paths:
       security:
         - bearer: []
       summary: Prometheus text exposition metrics endpoint (Platform Super-Admin)
+      tags:
+        - Platform Control Plane
+  /api/v1/platform/observability/alerts:
+    get:
+      operationId: PlatformController_getOperationalAlerts_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformAlertsResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Read-only evaluation of active operational alerts against configured
+        thresholds (Platform Super-Admin)
       tags:
         - Platform Control Plane
   /api/v1/roles:
@@ -2430,6 +2540,46 @@ paths:
       security:
         - bearer: []
       summary: Update staff membership status, owner flag, or role assignments
+      tags:
+        - Staff Users
+  /api/v1/users/{membershipId}/password:
+    put:
+      operationId: UsersController_adminResetStaffPassword_v1
+      parameters:
+        - name: membershipId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminResetStaffPasswordDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminResetStaffPasswordResponseDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Reset a staff member's login password, clear lockout, and revoke all
+        active sessions (Owner/Admin recovery)
       tags:
         - Staff Users
   /api/v1/users/{membershipId}/pos-pin:
@@ -9259,6 +9409,61 @@ components:
         - requestId
         - timestamp
         - path
+    DependencyCheckItemDto:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - up
+            - down
+            - not_configured
+          example: up
+        latencyMs:
+          type: number
+          example: 4
+      required:
+        - status
+    DependencyHealthChecksDto:
+      type: object
+      properties:
+        platformDb:
+          $ref: "#/components/schemas/DependencyCheckItemDto"
+        businessDb:
+          $ref: "#/components/schemas/DependencyCheckItemDto"
+        redis:
+          $ref: "#/components/schemas/DependencyCheckItemDto"
+      required:
+        - platformDb
+        - businessDb
+        - redis
+    DependencyHealthResponseDto:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+            - degraded
+            - unhealthy
+          example: ok
+        service:
+          type: string
+          example: retail-erp-api
+        version:
+          type: string
+          example: 0.1.0
+        timestamp:
+          type: string
+          format: date-time
+        dependencies:
+          $ref: "#/components/schemas/DependencyHealthChecksDto"
+      required:
+        - status
+        - service
+        - version
+        - timestamp
+        - dependencies
     AuditLogItemDto:
       type: object
       properties:
@@ -9426,7 +9631,7 @@ components:
           example: MMK
         currencyScale:
           type: number
-          example: 2
+          example: 0
         timezone:
           type: string
           example: Asia/Yangon
@@ -9489,9 +9694,11 @@ components:
           example: MMK
         currencyScale:
           type: number
-          default: 2
           minimum: 0
           maximum: 4
+          example: 0
+          description: Currency decimal scale (0-4). Defaults to 0 for zero-decimal
+            currencies (MMK, JPY, KRW, VND) and 2 otherwise.
         timezone:
           type: string
           default: Asia/Yangon
@@ -9691,6 +9898,44 @@ components:
       required:
         - planCode
         - status
+    ResetTenantOwnerPasswordDto:
+      type: object
+      properties:
+        ownerUserId:
+          type: string
+          format: uuid
+          description: Specific active owner userId when a tenant has multiple active
+            owners; optional when the tenant has a single active owner.
+        newPassword:
+          type: string
+          minLength: 10
+          maxLength: 128
+        reason:
+          type: string
+          maxLength: 255
+          example: Verified owner phone identity for lockout recovery
+      required:
+        - newPassword
+    ResetTenantOwnerPasswordResponseDto:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        tenantId:
+          type: string
+          format: uuid
+        ownerUserId:
+          type: string
+          format: uuid
+        revokedSessionsCount:
+          type: number
+          example: 1
+      required:
+        - success
+        - tenantId
+        - ownerUserId
+        - revokedSessionsCount
     PlatformAuditLogDto:
       type: object
       properties:
@@ -9771,6 +10016,80 @@ components:
         - status2xx
         - status4xx
         - status5xx
+    DependencyHealthMetricsDto:
+      type: object
+      properties:
+        platformDb:
+          enum:
+            - up
+            - down
+            - unknown
+          type: string
+        businessDbByKey:
+          type: object
+          additionalProperties: true
+        redis:
+          enum:
+            - up
+            - down
+            - not_configured
+          type: string
+      required:
+        - platformDb
+        - businessDbByKey
+        - redis
+    OperationalJobMetricSummaryDto:
+      type: object
+      properties:
+        totalStarted:
+          type: number
+        totalSucceeded:
+          type: number
+        totalFailed:
+          type: number
+        consecutiveFailures:
+          type: number
+        lastStatus:
+          enum:
+            - started
+            - succeeded
+            - failed
+            - never_run
+          type: string
+        lastDbKey:
+          type:
+            - string
+            - "null"
+        lastSuccessTimestampSeconds:
+          type:
+            - number
+            - "null"
+        lastDurationMs:
+          type:
+            - number
+            - "null"
+        lastFailureClassification:
+          type: string
+      required:
+        - totalStarted
+        - totalSucceeded
+        - totalFailed
+        - consecutiveFailures
+        - lastStatus
+        - lastFailureClassification
+    OperationalJobsMetricsDto:
+      type: object
+      properties:
+        backup:
+          $ref: "#/components/schemas/OperationalJobMetricSummaryDto"
+        restore:
+          $ref: "#/components/schemas/OperationalJobMetricSummaryDto"
+        migration:
+          $ref: "#/components/schemas/OperationalJobMetricSummaryDto"
+      required:
+        - backup
+        - restore
+        - migration
     DbPoolMetricsDto:
       type: object
       properties:
@@ -9792,18 +10111,24 @@ components:
           example: platform
         totalCount:
           type: number
+        activeCount:
+          type: number
         idleCount:
           type: number
         waitingCount:
           type: number
         max:
           type: number
+        utilizationRatio:
+          type: number
       required:
         - key
         - totalCount
+        - activeCount
         - idleCount
         - waitingCount
         - max
+        - utilizationRatio
     TenantTelemetrySummaryDto:
       type: object
       properties:
@@ -9844,6 +10169,8 @@ components:
           type: number
         serverErrors:
           type: number
+        http5xxRatePercent:
+          type: number
         slowRequests:
           type: number
         overallP50Ms:
@@ -9862,11 +10189,19 @@ components:
           $ref: "#/components/schemas/LatencyWindowStatsDto"
         posCheckout:
           $ref: "#/components/schemas/LatencyWindowStatsDto"
+        dbQueryDuration:
+          $ref: "#/components/schemas/LatencyWindowStatsDto"
         statusClasses:
           $ref: "#/components/schemas/HttpStatusClassCountersDto"
         slowQueriesOver100Ms:
           type: number
         dbTimeoutsAndConflicts:
+          type: number
+        dbConnectionErrors:
+          type: number
+        dbPoolAcquisitionTimeouts:
+          type: number
+        dbTransactionFailures:
           type: number
         tenantRoutingFailures:
           type: number
@@ -9880,6 +10215,10 @@ components:
           type: number
         refreshTokenReuses:
           type: number
+        dependencies:
+          $ref: "#/components/schemas/DependencyHealthMetricsDto"
+        operationalJobs:
+          $ref: "#/components/schemas/OperationalJobsMetricsDto"
         dbPool:
           $ref: "#/components/schemas/DbPoolMetricsDto"
         pools:
@@ -9895,6 +10234,7 @@ components:
         - memoryRssMb
         - totalRequests
         - serverErrors
+        - http5xxRatePercent
         - slowRequests
         - overallP50Ms
         - overallP95Ms
@@ -9904,17 +10244,99 @@ components:
         - posCheckoutAvgMs
         - overall
         - posCheckout
+        - dbQueryDuration
         - statusClasses
         - slowQueriesOver100Ms
         - dbTimeoutsAndConflicts
+        - dbConnectionErrors
+        - dbPoolAcquisitionTimeouts
+        - dbTransactionFailures
         - tenantRoutingFailures
         - rateLimitRejections
         - redisRateLimitFallbacks
         - authFailures
         - accountLockouts
         - refreshTokenReuses
+        - dependencies
+        - operationalJobs
         - dbPool
         - pools
+    OperationalAlertDto:
+      type: object
+      properties:
+        alertId:
+          type: string
+        ruleCode:
+          type: string
+        severity:
+          enum:
+            - INFO
+            - WARNING
+            - HIGH
+            - CRITICAL
+          type: string
+        title:
+          type: string
+        whatFailed:
+          type: string
+        environment:
+          type: string
+        service:
+          type: string
+        affectedTarget:
+          type: string
+        detectedAtUtc:
+          type: string
+          format: date-time
+        currentValue:
+          type: object
+        thresholdValue:
+          type: object
+        suggestedFirstResponse:
+          type: string
+        runbookSection:
+          type: string
+      required:
+        - alertId
+        - ruleCode
+        - severity
+        - title
+        - whatFailed
+        - environment
+        - service
+        - affectedTarget
+        - detectedAtUtc
+        - currentValue
+        - thresholdValue
+        - suggestedFirstResponse
+        - runbookSection
+    PlatformAlertsResponseDto:
+      type: object
+      properties:
+        status:
+          enum:
+            - ok
+            - alerts_active
+          type: string
+        environment:
+          type: string
+        evaluatedAtUtc:
+          type: string
+          format: date-time
+        configuredProviders:
+          type: array
+          items:
+            type: string
+        activeAlerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationalAlertDto"
+      required:
+        - status
+        - environment
+        - evaluatedAtUtc
+        - configuredProviders
+        - activeAlerts
     RoleItemDto:
       type: object
       properties:
@@ -12811,6 +13233,31 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StaffRoleAssignmentInputDto"
+    AdminResetStaffPasswordDto:
+      type: object
+      properties:
+        newPassword:
+          type: string
+          minLength: 10
+          maxLength: 128
+      required:
+        - newPassword
+    AdminResetStaffPasswordResponseDto:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        membershipId:
+          type: string
+          format: uuid
+        revokedSessionsCount:
+          type: number
+          example: 2
+      required:
+        - success
+        - membershipId
+        - revokedSessionsCount
     AdminSetPosPinDto:
       type: object
       properties:

@@ -38,6 +38,7 @@ import {
   RequireAudience,
 } from "../../../common/presentation/decorators/auth.decorators.js";
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
+import { Throttle } from "../../../common/presentation/guards/throttle.decorator.js";
 import { PlatformService } from "../application/platform.service.js";
 import type { PlatformTenantRecord } from "../domain/platform.repository.js";
 import {
@@ -54,6 +55,8 @@ import {
   PlatformSubscriptionDto,
   PlatformTenantDatabaseDto,
   PlatformTenantDto,
+  ResetTenantOwnerPasswordDto,
+  ResetTenantOwnerPasswordResponseDto,
   UpdateTenantDatabaseDto,
   UpdateTenantStatusDto,
 } from "./platform.dto.js";
@@ -133,7 +136,7 @@ export class PlatformController {
       ...(body.domainCode !== undefined ? { domainCode: body.domainCode } : {}),
       name: body.name,
       defaultCurrency: body.defaultCurrency,
-      currencyScale: body.currencyScale,
+      ...(body.currencyScale !== undefined ? { currencyScale: body.currencyScale } : {}),
       timezone: body.timezone,
       status: body.status,
       planCode: body.planCode,
@@ -244,6 +247,28 @@ export class PlatformController {
       startsAt: sub.startsAt.toISOString(),
       endsAt: sub.endsAt?.toISOString() ?? null,
     };
+  }
+
+  @Put("tenants/:id/owner-password")
+  @Throttle({ default: { limit: 10, ttl: 60_000 }, identity: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({
+    summary:
+      "Reset a tenant owner's password, clear lockout, and revoke active sessions (Platform Super-Admin recovery)",
+  })
+  @ApiOkResponse({ type: ResetTenantOwnerPasswordResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
+  async resetTenantOwnerPassword(
+    @CurrentPrincipal() principal: PlatformAdminPrincipal,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: ResetTenantOwnerPasswordDto,
+  ): Promise<ResetTenantOwnerPasswordResponseDto> {
+    return this.platformService.resetTenantOwnerPassword(principal, id, {
+      ...(body.ownerUserId !== undefined ? { ownerUserId: body.ownerUserId } : {}),
+      newPassword: body.newPassword,
+      ...(body.reason !== undefined ? { reason: body.reason } : {}),
+    });
   }
 
   @Get("audit-logs")

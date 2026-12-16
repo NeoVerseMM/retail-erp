@@ -4,7 +4,15 @@ import type { components } from "@retail-erp/api-client";
 import { IDEMPOTENCY_KEY_HEADER } from "@retail-erp/api-client";
 import { multiplyMoney, subtractMoney, toDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FileSpreadsheet, History, Info, ShieldCheck, Upload } from "lucide-react";
+import {
+  CheckCircle2,
+  Download,
+  FileSpreadsheet,
+  History,
+  Info,
+  ShieldCheck,
+  Upload,
+} from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -26,6 +34,11 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import {
+  IMPORT_COLUMN_SPECS,
+  triggerImportTemplateDownload,
+  type ImportBatchType,
+} from "@/features/imports/import-templates";
+import {
   apiClient,
   extractApiErrorMessage,
   formatLocalizedApiError,
@@ -44,7 +57,6 @@ import { useI18n } from "@/i18n/i18n-provider";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
 
-type ImportBatchType = components["schemas"]["PreviewImportDto"]["importType"];
 type ImportBatchDto = components["schemas"]["ImportBatchResponseDto"];
 type TabId = "excel" | "historical";
 
@@ -54,37 +66,6 @@ interface DatasetGuide {
   readonly optionalColumns: readonly string[];
   readonly tip: string;
 }
-
-const IMPORT_COLUMN_SPECS: Record<
-  ImportBatchType,
-  {
-    readonly requiredColumns: readonly string[];
-    readonly optionalColumns: readonly string[];
-  }
-> = {
-  CUSTOMERS: {
-    requiredColumns: ["code", "name"],
-    optionalColumns: ["name_secondary", "burmese_name", "phone", "credit_limit"],
-  },
-  PRODUCTS: {
-    requiredColumns: ["sku", "name", "base_unit_code", "default_selling_price"],
-    optionalColumns: ["name_secondary", "burmese_name", "category_name", "tax_rate"],
-  },
-  OPENING_STOCK: {
-    requiredColumns: ["branch_code", "sku", "quantity_on_hand", "unit_cost"],
-    optionalColumns: ["reorder_level", "notes"],
-  },
-  HISTORICAL_INVOICES: {
-    requiredColumns: [
-      "original_invoice_number",
-      "branch_code",
-      "customer_code",
-      "issued_at",
-      "grand_total",
-    ],
-    optionalColumns: ["paid_total", "notes"],
-  },
-};
 
 function computeHistoricalVoucherPreview(
   qtyInput: string,
@@ -736,20 +717,41 @@ function AdminImportsPageContent() {
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <p className="erp-type-label text-[var(--text-muted)]">
-                  {t("imports.optionalColumnsHeading")}
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {activeGuide.optionalColumns.map((col) => (
-                    <span
-                      key={col}
-                      className="erp-type-caption rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[var(--text-secondary)]"
-                    >
-                      {col}
-                    </span>
-                  ))}
+              {activeGuide.optionalColumns.length > 0 ? (
+                <div className="space-y-1.5">
+                  <p className="erp-type-label text-[var(--text-muted)]">
+                    {t("imports.optionalColumnsHeading")}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeGuide.optionalColumns.map((col) => (
+                      <span
+                        key={col}
+                        className="erp-type-caption rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[var(--text-secondary)]"
+                      >
+                        {col}
+                      </span>
+                    ))}
+                  </div>
                 </div>
+              ) : null}
+
+              <div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  data-testid="download-import-template-button"
+                  onClick={() => {
+                    const filename = triggerImportTemplateDownload(importType);
+                    pushToast({
+                      title: t("imports.downloadTemplateToast", { filename }),
+                      variant: "info",
+                    });
+                  }}
+                >
+                  <Download className="size-3.5" aria-hidden="true" />
+                  <span>{t("imports.downloadTemplateButton")}</span>
+                </Button>
               </div>
 
               <div className="erp-surface-subtle erp-type-helper-text flex items-start gap-2 rounded-[var(--radius-md)] p-2.5 text-[var(--text-secondary)]">

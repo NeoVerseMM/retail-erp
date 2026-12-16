@@ -40,6 +40,8 @@ import type {
   TenantStaffMemberRecord,
 } from "../domain/users.repository.js";
 import {
+  AdminResetStaffPasswordDto,
+  AdminResetStaffPasswordResponseDto,
   AdminSetPosPinDto,
   CreateStaffInvitationDto,
   CreateStaffUserDto,
@@ -179,6 +181,24 @@ export class UsersController {
   ): Promise<StaffMemberItemDto> {
     const updated = await this.usersService.updateUser(principal, membershipId, body);
     return toMemberDto(updated);
+  }
+
+  @Put(":membershipId/password")
+  @RequirePermissions("users.write")
+  @Throttle({ default: { limit: 15, ttl: 60_000 }, identity: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({
+    summary:
+      "Reset a staff member's login password, clear lockout, and revoke all active sessions (Owner/Admin recovery)",
+  })
+  @ApiOkResponse({ type: AdminResetStaffPasswordResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async adminResetStaffPassword(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("membershipId", ParseUUIDPipe) membershipId: string,
+    @Body() body: AdminResetStaffPasswordDto,
+  ): Promise<AdminResetStaffPasswordResponseDto> {
+    return this.usersService.adminResetStaffPassword(principal, membershipId, body.newPassword);
   }
 
   @Put(":membershipId/pos-pin")

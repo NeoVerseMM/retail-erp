@@ -2,7 +2,12 @@ import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { v7 as uuidv7 } from "uuid";
 import { sanitizeAuditObject } from "../../../common/application/audit-sanitizer.js";
-import { ConflictDomainError, NotFoundDomainError } from "../../../common/domain/domain-error.js";
+import {
+  ConflictDomainError,
+  ForbiddenDomainError,
+  NotFoundDomainError,
+  ValidationDomainError,
+} from "../../../common/domain/domain-error.js";
 import {
   DEFAULT_SEQUENCE_TEMPLATES,
   DEFAULT_UNIT_TEMPLATES,
@@ -23,6 +28,8 @@ import type {
   PlatformSubscriptionRecord,
   PlatformTenantDatabaseRecord,
   PlatformTenantRecord,
+  ResetTenantOwnerPasswordInput,
+  ResetTenantOwnerPasswordResult,
   SubscriptionStatusValue,
   TenantDatabaseStatusValue,
   TenantStatusValue,
@@ -94,6 +101,20 @@ function extractDatabaseName(connectionUrl: string, fallback: string): string {
     return dbName.length > 0 ? dbName : fallback;
   } catch {
     return fallback;
+  }
+}
+
+function mapSubscriptionStatusToTenantStatus(status: SubscriptionStatusValue): TenantStatusValue {
+  switch (status) {
+    case "TRIAL":
+      return "TRIAL";
+    case "ACTIVE":
+      return "ACTIVE";
+    case "PAST_DUE":
+      return "PAST_DUE";
+    case "SUSPENDED":
+    case "CANCELLED":
+      return "SUSPENDED";
   }
 }
 
@@ -782,7 +803,37 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
   }
 
   async assignSubscription(input: AssignSubscriptionInput): Promise<PlatformSubscriptionRecord> {
-    return this.unitOfWork.runInPlatformTransaction(async () => {
+    const nextTenantStatus = mapSubscriptionStatusToTenantStatus(input.status);
+
+    if (nextTenantStatus === "SUSPENDED") {
+      try {
+        await this.unitOfWork.runInTenantTransaction(
+          {
+            actorType: "SYSTEM",
+            tenantId: input.tenantId,
+            actorId: input.actorUserId,
+            requestId: input.requestId,
+          },
+          async () => {
+            const tx = this.unitOfWork.getActiveTransaction();
+            await tx.customerRefreshToken.updateMany({
+              where: { tenantId: input.tenantId, revokedAt: null },
+              data: { revokedAt: new Date() },
+            });
+          },
+        );
+      } catch (error) {
+        const reason =
+          error instanceof Error
+            ? `${error.name}: ${error.message.replace(/postgres(?:ql)?:\/\/[^\s@]+@/gi, "postgresql://[REDACTED]@")}`
+            : "UnknownError";
+        this.logger.warn(
+          `Skipped business customer_refresh_tokens revocation during subscription suspension [tenantId=${input.tenantId}, requestId=${input.requestId}, reason=${reason}]`,
+        );
+      }
+    }
+
+    const record = await this.unitOfWork.runInPlatformTransaction(async () => {
       const tx = this.unitOfWork.getActivePlatformTransaction();
       const tenant = await tx.tenant.findUnique({ where: { id: input.tenantId } });
       const plan = await tx.subscriptionPlan.findUnique({ where: { code: input.planCode } });
@@ -797,12 +848,14 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
         );
       }
 
+      const now = new Date();
+
       await tx.subscription.updateMany({
         where: {
           tenantId: input.tenantId,
-          status: { in: ["TRIAL", "ACTIVE", "PAST_DUE"] },
+          status: { in: ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED"] },
         },
-        data: { status: "CANCELLED", endsAt: new Date() },
+        data: { status: "CANCELLED", endsAt: now },
       });
 
       const subscription = await tx.subscription.create({
@@ -811,10 +864,22 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
           tenantId: input.tenantId,
           planId: plan.id,
           status: input.status,
-          startsAt: new Date(),
+          startsAt: now,
           endsAt: input.endsAt ?? null,
         },
       });
+
+      await tx.tenant.update({
+        where: { id: input.tenantId },
+        data: { status: nextTenantStatus },
+      });
+
+      if (nextTenantStatus === "SUSPENDED") {
+        await tx.authRefreshToken.updateMany({
+          where: { tenantId: input.tenantId, revokedAt: null },
+          data: { revokedAt: now },
+        });
+      }
 
       await tx.platformAuditLog.create({
         data: {
@@ -825,6 +890,8 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
           metadata: (sanitizeAuditObject({
             planCode: plan.code,
             status: input.status,
+            previousTenantStatus: tenant.status,
+            nextTenantStatus,
             endsAt: input.endsAt?.toISOString() ?? null,
           }) ?? {}) as PlatformPrisma.InputJsonValue,
           requestId: input.requestId,
@@ -840,6 +907,111 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
         status: subscription.status as SubscriptionStatusValue,
         startsAt: subscription.startsAt,
         endsAt: subscription.endsAt,
+      };
+    });
+
+    this.tenantConnectionManager.invalidateTenant(input.tenantId);
+    return record;
+  }
+
+  async resetTenantOwnerPassword(
+    input: ResetTenantOwnerPasswordInput,
+  ): Promise<ResetTenantOwnerPasswordResult> {
+    return this.unitOfWork.runInPlatformTransaction(async () => {
+      const tx = this.unitOfWork.getActivePlatformTransaction();
+      const tenant = await tx.tenant.findUnique({
+        where: { id: input.tenantId },
+        select: { id: true },
+      });
+      if (!tenant) {
+        throw new NotFoundDomainError(`Tenant "${input.tenantId}" not found.`, "TENANT_NOT_FOUND");
+      }
+
+      const activeOwners = await tx.tenantMembership.findMany({
+        where: {
+          tenantId: input.tenantId,
+          isOwner: true,
+          status: "ACTIVE",
+          ...(input.ownerUserId ? { userId: input.ownerUserId } : {}),
+        },
+        include: {
+          user: {
+            select: {
+              id: true,
+              isActive: true,
+              platformRole: true,
+            },
+          },
+        },
+        orderBy: { createdAt: "asc" },
+      });
+
+      if (activeOwners.length === 0) {
+        throw new NotFoundDomainError(
+          `Active owner account not found for tenant "${input.tenantId}".`,
+          "TENANT_OWNER_NOT_FOUND",
+        );
+      }
+
+      if (!input.ownerUserId && activeOwners.length > 1) {
+        throw new ValidationDomainError(
+          "Tenant has multiple active owners; specify ownerUserId explicitly.",
+          "AMBIGUOUS_TENANT_OWNER",
+        );
+      }
+
+      const targetOwner = activeOwners[0];
+      if (!targetOwner) {
+        throw new NotFoundDomainError(
+          `Active owner account not found for tenant "${input.tenantId}".`,
+          "TENANT_OWNER_NOT_FOUND",
+        );
+      }
+      if (!targetOwner.user.isActive) {
+        throw new ForbiddenDomainError("Target owner account is inactive.", "USER_INACTIVE");
+      }
+      if (targetOwner.user.platformRole !== "NONE") {
+        throw new ForbiddenDomainError(
+          "Platform Super-Admin passwords cannot be reset through tenant owner recovery.",
+          "SUPERADMIN_PASSWORD_RESET_FORBIDDEN",
+        );
+      }
+
+      const now = new Date();
+      await tx.user.update({
+        where: { id: targetOwner.user.id },
+        data: {
+          passwordHash: input.newPasswordHash,
+          tokenVersion: { increment: 1 },
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+        },
+      });
+
+      const revoked = await tx.authRefreshToken.updateMany({
+        where: { userId: targetOwner.user.id, revokedAt: null },
+        data: { revokedAt: now },
+      });
+
+      await tx.platformAuditLog.create({
+        data: {
+          id: uuidv7(),
+          actorUserId: input.actorUserId,
+          targetTenantId: input.tenantId,
+          action: "PLATFORM_TENANT_OWNER_PASSWORD_RESET",
+          metadata: (sanitizeAuditObject({
+            ownerUserId: targetOwner.user.id,
+            revokedSessionsCount: revoked.count,
+            reason: input.reason ?? null,
+          }) ?? {}) as PlatformPrisma.InputJsonValue,
+          requestId: input.requestId.slice(0, 64),
+        },
+      });
+
+      return {
+        tenantId: input.tenantId,
+        ownerUserId: targetOwner.user.id,
+        revokedSessionsCount: revoked.count,
       };
     });
   }
