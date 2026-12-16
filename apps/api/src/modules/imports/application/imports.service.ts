@@ -319,15 +319,16 @@ export class ImportsService {
         }
         assertPermissionForImportType(principal, preCheck.importType);
 
-        // Verify branch access pre-check for branch-scoped imports
+        // Verify branch access pre-check for branch-scoped imports using the exact import write permission
         if (
           (preCheck.importType === "OPENING_STOCK" ||
             preCheck.importType === "HISTORICAL_INVOICES") &&
           Array.isArray(preCheck.previewData)
         ) {
+          const requiredPerm = WRITE_PERMISSION_BY_IMPORT_TYPE[preCheck.importType];
           for (const row of preCheck.previewData as Array<{ branchId?: string }>) {
             if (row.branchId) {
-              assertBranchAccess(principal, row.branchId);
+              assertBranchAccess(principal, row.branchId, requiredPerm);
             }
           }
         }
@@ -376,7 +377,11 @@ export class ImportsService {
               }
             } else if (batch.importType === "OPENING_STOCK") {
               for (const row of rows as NormalizedOpeningStockRow[]) {
-                assertBranchAccess(principal, row.branchId);
+                assertBranchAccess(
+                  principal,
+                  row.branchId,
+                  WRITE_PERMISSION_BY_IMPORT_TYPE.OPENING_STOCK,
+                );
                 await this.inventoryFacade.applyStockMovementInCurrentTx({
                   tenantId: principal.tenantId,
                   branchId: row.branchId,
@@ -409,7 +414,11 @@ export class ImportsService {
 
               for (const [origNo, lines] of grouped.entries()) {
                 const first = lines[0]!;
-                assertBranchAccess(principal, first.branchId);
+                assertBranchAccess(
+                  principal,
+                  first.branchId,
+                  WRITE_PERMISSION_BY_IMPORT_TYPE.HISTORICAL_INVOICES,
+                );
                 await this.invoicesFacade.createHistoricalInvoiceInCurrentTx(principal, {
                   branchId: first.branchId,
                   customerId: first.customerId,
@@ -663,7 +672,7 @@ export class ImportsService {
           continue;
         }
         try {
-          assertBranchAccess(principal, branch.id);
+          assertBranchAccess(principal, branch.id, WRITE_PERMISSION_BY_IMPORT_TYPE.OPENING_STOCK);
         } catch {
           errors.push({
             rowNumber: row.rowNumber,
@@ -847,7 +856,11 @@ export class ImportsService {
         continue;
       }
       try {
-        assertBranchAccess(principal, branch.id);
+        assertBranchAccess(
+          principal,
+          branch.id,
+          WRITE_PERMISSION_BY_IMPORT_TYPE.HISTORICAL_INVOICES,
+        );
       } catch {
         errors.push({
           rowNumber: row.rowNumber,

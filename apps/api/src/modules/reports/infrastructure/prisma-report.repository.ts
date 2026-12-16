@@ -30,7 +30,14 @@ import type {
   StockMovementsQueryData,
 } from "../domain/report.repository.js";
 
+const SAFE_BRANCH_COL_REGEX =
+  /^(?:"[a-z][a-z0-9_]*"\."branch_id"|COALESCE\("[a-z][a-z0-9_]*"\."branch_id",\s*"[a-z][a-z0-9_]*"\."branch_id"\))$/;
+const SAFE_SQL_ALIAS_REGEX = /^[a-z][a-z0-9_]*$/;
+
 function buildBranchColumnSql(colSql: string, branchFilter: BranchScopeFilter): Prisma.Sql {
+  if (!SAFE_BRANCH_COL_REGEX.test(colSql)) {
+    throw new Error(`Unsafe SQL branch column expression rejected: ${colSql}`);
+  }
   const col = Prisma.raw(colSql);
   if (branchFilter.branchId) {
     return Prisma.sql`AND ${col} = ${branchFilter.branchId}::uuid`;
@@ -45,6 +52,9 @@ function buildBranchColumnSql(colSql: string, branchFilter: BranchScopeFilter): 
 }
 
 function buildBranchSql(alias: string, branchFilter: BranchScopeFilter): Prisma.Sql {
+  if (!SAFE_SQL_ALIAS_REGEX.test(alias)) {
+    throw new Error(`Unsafe SQL alias rejected: ${alias}`);
+  }
   return buildBranchColumnSql(`"${alias}"."branch_id"`, branchFilter);
 }
 

@@ -8,6 +8,11 @@ import helmet from "helmet";
 import { requestCorrelationStorage } from "./common/application/request-context.store.js";
 import { isStrictEnv, parseTrustProxyHops } from "./common/infrastructure/config/env.validation.js";
 import { MetricsRegistryService } from "./common/infrastructure/observability/metrics-registry.service.js";
+import {
+  classifyError,
+  formatStructuredLog,
+  normalizeRouteTemplate,
+} from "./common/infrastructure/observability/structured-logger.js";
 import { HttpExceptionFilter } from "./common/presentation/filters/http-exception.filter.js";
 import { APPROVAL_TOKEN_HEADER } from "./common/presentation/guards/permission.guard.js";
 import type { RequestWithContext } from "./common/presentation/http-request.types.js";
@@ -44,44 +49,61 @@ export function configureApp(app: INestApplication): void {
       // so `res.on("finish")` reliably sees `tenantId` and `dbKey` mutated downstream.
       const correlation = requestCorrelationStorage.getStore();
       res.on("finish", () => {
-        const durationMs = Number(process.hrtime.bigint() - startNs) / 1_000_000;
-        const cleanPath = (typedReq.originalUrl ?? typedReq.url ?? "/").split("?")[0] ?? "/";
-        const tenantId =
-          typedReq.principal && "tenantId" in typedReq.principal
-            ? typedReq.principal.tenantId
-            : correlation?.tenantId;
-        const dbKey = correlation?.dbKey ?? null;
+        try {
+          const durationMs = Number(process.hrtime.bigint() - startNs) / 1_000_000;
+          const cleanPath = (typedReq.originalUrl ?? typedReq.url ?? "/").split("?")[0] ?? "/";
+          const routeTemplate = normalizeRouteTemplate(typedReq);
+          const tenantId =
+            typedReq.principal && "tenantId" in typedReq.principal
+              ? typedReq.principal.tenantId
+              : correlation?.tenantId;
+          const dbKey = correlation?.dbKey ?? null;
+          const errorCode = correlation?.errorCode ?? null;
+          const errorClassification = classifyError(res.statusCode, errorCode ?? undefined);
 
-        metricsRegistry?.recordHttpRequest({
-          method: typedReq.method,
-          path: cleanPath,
-          statusCode: res.statusCode,
-          durationMs,
-          tenantId,
-        });
-
-        if (emitStructuredAccessLogs) {
-          const roundedDuration = Number(durationMs.toFixed(2));
-          const isSlow = durationMs >= 250;
-          const entry = JSON.stringify({
-            timestamp: new Date().toISOString(),
-            event: isSlow ? "SLOW_REQUEST" : "HTTP_REQUEST",
-            requestId: typedReq.requestId ?? "unknown",
-            method: typedReq.method,
-            path: cleanPath,
-            statusCode: res.statusCode,
-            durationMs: roundedDuration,
-            tenantId: tenantId ?? null,
-            dbKey,
-            actorType: typedReq.principal?.actorType ?? null,
-          });
-          if (res.statusCode >= 500) {
-            httpAccessLogger.error(entry);
-          } else if (isSlow) {
-            httpAccessLogger.warn(entry);
-          } else {
-            httpAccessLogger.log(entry);
+          try {
+            metricsRegistry?.recordHttpRequest({
+              method: typedReq.method,
+              path: cleanPath,
+              statusCode: res.statusCode,
+              durationMs,
+              tenantId,
+            });
+          } catch {
+            // Isolate metrics recording failures from normal HTTP responses.
           }
+
+          if (emitStructuredAccessLogs) {
+            const roundedDuration = Number(durationMs.toFixed(2));
+            const isSlow = durationMs >= 250;
+            const severity = res.statusCode >= 500 ? "ERROR" : isSlow ? "WARN" : "INFO";
+            const entry = formatStructuredLog({
+              severity,
+              event: isSlow ? "SLOW_REQUEST" : "HTTP_REQUEST",
+              requestId: typedReq.requestId ?? "unknown",
+              tenantId: tenantId ?? null,
+              dbKey,
+              fields: {
+                method: typedReq.method,
+                path: cleanPath,
+                routeTemplate,
+                statusCode: res.statusCode,
+                durationMs: roundedDuration,
+                errorClassification,
+                errorCode,
+                actorType: typedReq.principal?.actorType ?? null,
+              },
+            });
+            if (res.statusCode >= 500) {
+              httpAccessLogger.error(entry);
+            } else if (isSlow) {
+              httpAccessLogger.warn(entry);
+            } else {
+              httpAccessLogger.log(entry);
+            }
+          }
+        } catch {
+          // Monitoring/logging failure isolation: never crash on response finish.
         }
       });
       next();

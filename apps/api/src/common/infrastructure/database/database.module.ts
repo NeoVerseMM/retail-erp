@@ -7,7 +7,9 @@ import {
   UNIT_OF_WORK_PORT,
 } from "../../application/unit-of-work.port.js";
 import { TenantCacheService } from "../cache/tenant-cache.service.js";
+import { AlertEvaluatorService } from "../observability/alert-evaluator.service.js";
 import { MetricsRegistryService } from "../observability/metrics-registry.service.js";
+import { OperationalJobMonitor } from "../observability/operational-job-monitor.js";
 import { RedisRateLimitStore } from "../security/redis-rate-limit.store.js";
 import { IdempotencyService } from "./idempotency.service.js";
 import { NumberSequenceService } from "./number-sequence.service.js";
@@ -26,6 +28,8 @@ import { PrismaUnitOfWork } from "./unit-of-work.service.js";
     NumberSequenceService,
     IdempotencyService,
     MetricsRegistryService,
+    OperationalJobMonitor,
+    AlertEvaluatorService,
     RedisRateLimitStore,
     TenantCacheService,
     { provide: UNIT_OF_WORK_PORT, useExisting: PrismaUnitOfWork },
@@ -42,6 +46,8 @@ import { PrismaUnitOfWork } from "./unit-of-work.service.js";
     NumberSequenceService,
     IdempotencyService,
     MetricsRegistryService,
+    OperationalJobMonitor,
+    AlertEvaluatorService,
     RedisRateLimitStore,
     TenantCacheService,
     UNIT_OF_WORK_PORT,

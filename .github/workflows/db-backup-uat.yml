@@ -1,0 +1,174 @@
+name: DB — Neon UAT Backups (Encrypted Off-Provider)
+
+# Remote execution is DISABLED by default until explicit owner approval:
+#   1. Provision a private S3-compatible backup bucket (AWS S3 or Cloudflare R2)
+#      and configure BACKUP_S3_* + BACKUP_ENCRYPTION_KEY in the `uat` GitHub Environment.
+#   2. Explicitly approve the Neon backup role / ephemeral snapshot strategy and set
+#      Repository/Environment Variables:
+#        ENABLE_REMOTE_NEON_BACKUPS=true
+#        NEON_SNAPSHOT_BACKUP_APPROVED=true
+#   3. See docs/database/NEON_BACKUP_CONFIGURATION.md before enabling scheduled runs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_retention_plan:
+        description: "Also generate a read-only GFS retention dry-run plan (never deletes)"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup-uat
+  cancel-in-progress: false
+
+jobs:
+  backup-neon-uat:
+    name: Neon UAT Encrypted Backup (duwunstar_platform_uat & registered Business DBs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: uat
+
+    steps:
+      - name: Enforce explicit owner approval gate before remote backup execution
+        env:
+          ENABLE_REMOTE_NEON_BACKUPS: ${{ vars.ENABLE_REMOTE_NEON_BACKUPS }}
+          NEON_SNAPSHOT_BACKUP_APPROVED: ${{ vars.NEON_SNAPSHOT_BACKUP_APPROVED }}
+        run: |
+          if [ "${ENABLE_REMOTE_NEON_BACKUPS}" != "true" ] || [ "${NEON_SNAPSHOT_BACKUP_APPROVED}" != "true" ]; then
+            echo "::error::Remote Neon UAT backups are disabled pending explicit owner approval and private S3/R2 + Neon backup role provisioning (set ENABLE_REMOTE_NEON_BACKUPS=true and NEON_SNAPSHOT_BACKUP_APPROVED=true in the 'uat' environment after reviewing docs/database/NEON_BACKUP_CONFIGURATION.md)."
+            exit 1
+          fi
+
+      - name: Verify required UAT backup secrets are configured (without printing values)
+        env:
+          HAS_PLATFORM_URL: ${{ secrets.PLATFORM_BACKUP_DATABASE_URL != '' }}
+          HAS_BUSINESS_URL: ${{ secrets.BUSINESS_BACKUP_DB_URL_DUWUNSTAR != '' }}
+          HAS_ENC_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY != '' }}
+          HAS_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET != '' }}
+          HAS_S3_ACCESS: ${{ secrets.BACKUP_S3_ACCESS_KEY != '' }}
+          HAS_S3_SECRET: ${{ secrets.BACKUP_S3_SECRET_KEY != '' }}
+        run: |
+          if [ "${HAS_PLATFORM_URL}" != "true" ] || [ "${HAS_BUSINESS_URL}" != "true" ] || [ "${HAS_ENC_KEY}" != "true" ] || [ "${HAS_S3_BUCKET}" != "true" ] || [ "${HAS_S3_ACCESS}" != "true" ] || [ "${HAS_S3_SECRET}" != "true" ]; then
+            echo "::error::Missing required backup secrets in GitHub Environment 'uat' (PLATFORM_BACKUP_DATABASE_URL, BUSINESS_BACKUP_DB_URL_DUWUNSTAR, BACKUP_ENCRYPTION_KEY, BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY, BACKUP_S3_SECRET_KEY)."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install PostgreSQL 18 client tools (matches Neon PG 18.7)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl ca-certificates gnupg
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-18
+          pg_dump --version
+          pg_restore --version
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.34.9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Execute encrypted registry-driven backup (Neon UAT -> private S3)
+        id: run_backup
+        env:
+          DATABASE_ENV: uat
+          NEON_BRANCH_ID: ${{ vars.NEON_UAT_BRANCH_ID }}
+          PLATFORM_BACKUP_DATABASE_URL: ${{ secrets.PLATFORM_BACKUP_DATABASE_URL }}
+          BUSINESS_BACKUP_DB_URL_DUWUNSTAR: ${{ secrets.BUSINESS_BACKUP_DB_URL_DUWUNSTAR }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+          BACKUP_ENCRYPTION_KEY_VERSION: ${{ vars.BACKUP_ENCRYPTION_KEY_VERSION || 'v1' }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+          BACKUP_S3_REGION: ${{ secrets.BACKUP_S3_REGION || 'auto' }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_ACCESS_KEY: ${{ secrets.BACKUP_S3_ACCESS_KEY }}
+          BACKUP_S3_SECRET_KEY: ${{ secrets.BACKUP_S3_SECRET_KEY }}
+          BACKUP_S3_PREFIX: ${{ vars.BACKUP_S3_PREFIX || 'duwunstar-erp' }}
+          BACKUP_S3_SSE: ${{ vars.BACKUP_S3_SSE || 'AES256' }}
+        run: |
+          set -o pipefail
+          SUMMARY_PATH="${RUNNER_TEMP}/uat-backup-summary.json"
+          pnpm --filter @retail-erp/api --silent run db:backup -- \
+            --target-env uat \
+            --storage s3 \
+            --json > "${SUMMARY_PATH}"
+
+      - name: Run read-only retention dry-run plan (UAT)
+        if: ${{ inputs.run_retention_plan }}
+        env:
+          DATABASE_ENV: uat
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+          BACKUP_S3_REGION: ${{ secrets.BACKUP_S3_REGION || 'auto' }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_ACCESS_KEY: ${{ secrets.BACKUP_S3_ACCESS_KEY }}
+          BACKUP_S3_SECRET_KEY: ${{ secrets.BACKUP_S3_SECRET_KEY }}
+          BACKUP_S3_PREFIX: ${{ vars.BACKUP_S3_PREFIX || 'duwunstar-erp' }}
+          BACKUP_RETENTION_DAILY_DAYS: ${{ vars.BACKUP_RETENTION_DAILY_DAYS || '14' }}
+          BACKUP_RETENTION_WEEKLY_WEEKS: ${{ vars.BACKUP_RETENTION_WEEKLY_WEEKS || '8' }}
+          BACKUP_RETENTION_MONTHLY_MONTHS: ${{ vars.BACKUP_RETENTION_MONTHLY_MONTHS || '12' }}
+        run: |
+          pnpm --filter @retail-erp/api --silent run db:backup -- \
+            --retention-plan \
+            --target-env uat \
+            --storage s3 > "${RUNNER_TEMP}/uat-retention-plan.json"
+
+      - name: Write credential-free UAT backup workflow summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const summaryPath = `${process.env.RUNNER_TEMP}/uat-backup-summary.json`;
+            const retentionPath = `${process.env.RUNNER_TEMP}/uat-retention-plan.json`;
+            const lines = [
+              "### Neon UAT Encrypted Backup Summary",
+              "",
+              "- **Target Environment:** `uat` (GitHub Environment: `uat`)",
+              "- **Production Isolated:** YES (zero Production credentials accessible)",
+              `- **Job Outcome:** \`${process.env.JOB_STATUS}\``,
+              "",
+            ];
+            if (fs.existsSync(summaryPath)) {
+              const s = JSON.parse(fs.readFileSync(summaryPath, "utf8"));
+              lines.push(
+                `- **Overall Status:** \`${s.overallStatus}\` (discovered=${s.totalDiscovered}, succeeded=${s.totalSucceeded}, failed=${s.totalFailed}, durationMs=${s.durationMs})`,
+                "",
+                "| Domain | dbKey | Database | Status | Encrypted Bytes | TOC Entries | Verification |",
+                "| :--- | :--- | :--- | :---: | ---: | ---: | :---: |",
+              );
+              for (const r of s.results || []) {
+                lines.push(`| \`${r.databaseDomain}\` | \`${r.dbKey}\` | \`${r.databaseName}\` | \`${r.status}\` | ${r.encryptedSizeBytes ?? "-"} | ${r.tocEntryCount ?? "-"} | \`${r.verificationStatus}\` |`);
+              }
+              lines.push("");
+            }
+            if (fs.existsSync(retentionPath)) {
+              const p = JSON.parse(fs.readFileSync(retentionPath, "utf8"));
+              lines.push(`- **Retention Dry-Run Plan:** inspected=${p.totalInspected}, retained=${p.retained?.length ?? 0}, deleteCandidates=${p.candidatesForDeletion?.length ?? 0}, protectedInvalid=${p.protectedInvalid?.length ?? 0}`);
+            }
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+            }
+          '

@@ -116,6 +116,30 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
     throw new Error("JWT_POS_REFRESH_TTL must be a valid duration string (e.g. '12h').");
   }
 
+  const slowQueryThresholdRaw =
+    typeof config["DB_SLOW_QUERY_THRESHOLD_MS"] === "string"
+      ? config["DB_SLOW_QUERY_THRESHOLD_MS"].trim()
+      : "";
+  if (slowQueryThresholdRaw.length > 0) {
+    const parsedThreshold = Number(slowQueryThresholdRaw);
+    if (!Number.isFinite(parsedThreshold) || parsedThreshold < 1) {
+      throw new Error("DB_SLOW_QUERY_THRESHOLD_MS must be a positive number of milliseconds.");
+    }
+  }
+
+  const alertWebhookUrl =
+    typeof config["ALERT_WEBHOOK_URL"] === "string" ? config["ALERT_WEBHOOK_URL"].trim() : "";
+  if (alertWebhookUrl.length > 0) {
+    const requiredProtocol = strictEnv ? /^https:\/\/.+/ : /^https?:\/\/.+/;
+    if (!requiredProtocol.test(alertWebhookUrl)) {
+      throw new Error(
+        strictEnv
+          ? `ALERT_WEBHOOK_URL must use https:// in ${nodeEnv}.`
+          : "ALERT_WEBHOOK_URL must be a valid http:// or https:// URL.",
+      );
+    }
+  }
+
   if (strictEnv) {
     const rawDriver =
       typeof config["STORAGE_DRIVER"] === "string"

@@ -613,6 +613,34 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
       this.tenantConnectionManager.resolveBusinessDbUrl(input.dbKey);
     }
 
+    if (input.status === "SUSPENDED") {
+      try {
+        await this.unitOfWork.runInTenantTransaction(
+          {
+            actorType: "SYSTEM",
+            tenantId: input.tenantId,
+            actorId: input.actorUserId,
+            requestId: input.requestId,
+          },
+          async () => {
+            const tx = this.unitOfWork.getActiveTransaction();
+            await tx.customerRefreshToken.updateMany({
+              where: { tenantId: input.tenantId, revokedAt: null },
+              data: { revokedAt: new Date() },
+            });
+          },
+        );
+      } catch (error) {
+        const reason =
+          error instanceof Error
+            ? `${error.name}: ${error.message.replace(/postgres(?:ql)?:\/\/[^\s@]+@/gi, "postgresql://[REDACTED]@")}`
+            : "UnknownError";
+        this.logger.warn(
+          `Skipped business customer_refresh_tokens revocation during tenant database suspension [tenantId=${input.tenantId}, requestId=${input.requestId}, reason=${reason}]`,
+        );
+      }
+    }
+
     const record = await this.unitOfWork.runInPlatformTransaction(async () => {
       const platformTx = this.unitOfWork.getActivePlatformTransaction();
       const tenant = await platformTx.tenant.findUnique({
@@ -638,6 +666,13 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
           ...(input.status !== undefined ? { status: input.status } : {}),
         },
       });
+
+      if (input.status === "SUSPENDED") {
+        await platformTx.authRefreshToken.updateMany({
+          where: { tenantId: input.tenantId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
 
       await platformTx.platformAuditLog.create({
         data: {

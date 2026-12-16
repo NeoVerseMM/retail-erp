@@ -395,7 +395,7 @@ export class PosAccessFacade {
     const pinHash = await this.passwordHasher.hashSecret(input.pin);
     const now = new Date();
 
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+    const savedResult = await this.unitOfWork.runInTenantTransaction(principal, async () => {
       const saved = await this.repo.upsertCredential({
         id: uuidv7(),
         tenantId: principal.tenantId,
@@ -425,6 +425,13 @@ export class PosAccessFacade {
         pinSetAt: saved.pinSetAt.toISOString(),
       };
     });
+
+    await this.repo.revokeUserPosPinRefreshTokens?.(principal.tenantId, principal.actorId);
+    this.moduleRef
+      ?.get<AuthSessionVerifierAdapter>(AUTH_SESSION_VERIFIER_PORT, { strict: false })
+      ?.invalidateUser(principal.actorId);
+
+    return savedResult;
   }
 
   private async assertCallerMayManageTargetPinInCurrentTx(
@@ -467,7 +474,7 @@ export class PosAccessFacade {
     const pinHash = await this.passwordHasher.hashSecret(pin);
     const now = new Date();
 
-    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+    const savedResult = await this.unitOfWork.runInTenantTransaction(principal, async () => {
       await this.assertCallerMayManageTargetPinInCurrentTx(principal, targetMembershipId);
 
       const saved = await this.repo.upsertCredential({
@@ -500,6 +507,13 @@ export class PosAccessFacade {
         pinSetAt: saved.pinSetAt.toISOString(),
       };
     });
+
+    await this.repo.revokeUserPosPinRefreshTokens?.(principal.tenantId, member.userId);
+    this.moduleRef
+      ?.get<AuthSessionVerifierAdapter>(AUTH_SESSION_VERIFIER_PORT, { strict: false })
+      ?.invalidateUser(member.userId);
+
+    return savedResult;
   }
 
   async adminDisableStaffPosPin(

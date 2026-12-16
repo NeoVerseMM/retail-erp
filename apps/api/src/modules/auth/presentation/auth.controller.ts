@@ -228,6 +228,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @RequireCsrfWhenCookie()
   @Post("logout")
   @HttpCode(HttpStatus.NO_CONTENT)

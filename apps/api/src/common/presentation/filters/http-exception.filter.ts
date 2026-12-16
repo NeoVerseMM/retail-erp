@@ -9,10 +9,19 @@ import {
 } from "@nestjs/common";
 import type { ApiErrorDetail, ApiErrorEnvelope } from "@retail-erp/shared-utils";
 import type { Response } from "express";
-import { requestCorrelationStorage } from "../../application/request-context.store.js";
+import {
+  requestCorrelationStorage,
+  setRequestCorrelationErrorCode,
+} from "../../application/request-context.store.js";
 import { DomainError } from "../../domain/domain-error.js";
 import { translateDatabaseError } from "../../infrastructure/database/prisma-error-translator.js";
 import type { MetricsRegistryService } from "../../infrastructure/observability/metrics-registry.service.js";
+import {
+  classifyError,
+  formatStructuredLog,
+  normalizeRouteTemplate,
+  redactSensitiveString,
+} from "../../infrastructure/observability/structured-logger.js";
 import { RateLimitExceededException } from "../guards/throttle.decorator.js";
 import type { RequestWithContext } from "../http-request.types.js";
 
@@ -142,20 +151,62 @@ export class HttpExceptionFilter implements ExceptionFilter {
   constructor(@Optional() private readonly metricsRegistry?: MetricsRegistryService) {}
 
   private recordErrorMetrics(statusCode: number, code: string, tenantId?: string): void {
-    if (!this.metricsRegistry) {
-      return;
+    try {
+      setRequestCorrelationErrorCode(code);
+      if (!this.metricsRegistry) {
+        return;
+      }
+      if (statusCode === HttpStatus.UNAUTHORIZED) {
+        this.metricsRegistry.recordAuthFailure();
+      }
+      if (statusCode === HttpStatus.LOCKED || code === "ACCOUNT_LOCKED") {
+        this.metricsRegistry.recordAccountLockout();
+      }
+      if (DB_TIMEOUT_OR_CONFLICT_CODES.has(code)) {
+        this.metricsRegistry.recordDbTimeoutOrConflict(tenantId);
+      }
+      if (TENANT_ROUTING_FAILURE_CODES.has(code)) {
+        this.metricsRegistry.recordTenantRoutingFailure();
+      }
+    } catch {
+      // Never allow monitoring errors to disrupt HTTP error handling.
     }
-    if (statusCode === HttpStatus.UNAUTHORIZED) {
-      this.metricsRegistry.recordAuthFailure();
-    }
-    if (statusCode === HttpStatus.LOCKED || code === "ACCOUNT_LOCKED") {
-      this.metricsRegistry.recordAccountLockout();
-    }
-    if (DB_TIMEOUT_OR_CONFLICT_CODES.has(code)) {
-      this.metricsRegistry.recordDbTimeoutOrConflict(tenantId);
-    }
-    if (TENANT_ROUTING_FAILURE_CODES.has(code)) {
-      this.metricsRegistry.recordTenantRoutingFailure();
+  }
+
+  private emitStructuredErrorLog(input: {
+    readonly severity: "WARN" | "ERROR";
+    readonly event: string;
+    readonly request: RequestWithContext;
+    readonly requestId: string;
+    readonly tenantId?: string;
+    readonly statusCode: number;
+    readonly code: string;
+    readonly message: string;
+    readonly internalReason?: string;
+  }): void {
+    try {
+      const entry = formatStructuredLog({
+        severity: input.severity,
+        event: input.event,
+        requestId: input.requestId,
+        tenantId: input.tenantId ?? null,
+        fields: {
+          method: input.request.method,
+          routeTemplate: normalizeRouteTemplate(input.request),
+          statusCode: input.statusCode,
+          errorCode: input.code,
+          errorClassification: classifyError(input.statusCode, input.code),
+          internalReason: input.internalReason ?? null,
+          reason: redactSensitiveString(input.message),
+        },
+      });
+      if (input.severity === "ERROR") {
+        this.logger.error(entry);
+      } else {
+        this.logger.warn(entry);
+      }
+    } catch {
+      // Isolate logging failures from response emission.
     }
   }
 
@@ -176,10 +227,16 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (exception instanceof DomainError) {
       this.recordErrorMetrics(exception.statusCode, exception.code, tenantId);
       if (exception.statusCode >= 500) {
-        this.logger.error(
-          `5xx DomainError on ${request.method} ${path} [code=${exception.code}, requestId=${requestId}]: ${exception.message}`,
-          exception.stack,
-        );
+        this.emitStructuredErrorLog({
+          severity: "ERROR",
+          event: "DOMAIN_ERROR_5XX",
+          request,
+          requestId,
+          tenantId,
+          statusCode: exception.statusCode,
+          code: exception.code,
+          message: exception.message,
+        });
         const safeMessage = resolveSafe5xxMessage(exception.statusCode, exception.code);
         const envelope: ApiErrorEnvelope = {
           statusCode: exception.statusCode,
@@ -207,6 +264,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     if (exception instanceof RateLimitExceededException) {
+      setRequestCorrelationErrorCode("RATE_LIMIT_EXCEEDED");
       const envelope: ApiErrorEnvelope = {
         statusCode: HttpStatus.TOO_MANY_REQUESTS,
         code: "RATE_LIMIT_EXCEEDED",
@@ -232,10 +290,16 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
       if (statusCode >= 500) {
         this.recordErrorMetrics(statusCode, code, tenantId);
-        this.logger.error(
-          `HttpException ${statusCode} on ${request.method} ${path} [code=${code}, requestId=${requestId}]: ${exception.message}`,
-          exception.stack,
-        );
+        this.emitStructuredErrorLog({
+          severity: "ERROR",
+          event: "HTTP_EXCEPTION_5XX",
+          request,
+          requestId,
+          tenantId,
+          statusCode,
+          code,
+          message: exception.message,
+        });
         const safeMessage = resolveSafe5xxMessage(statusCode, code);
         const envelope: ApiErrorEnvelope = {
           statusCode,
@@ -297,14 +361,29 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (dbTranslated) {
       this.recordErrorMetrics(dbTranslated.statusCode, dbTranslated.code, tenantId);
       if (dbTranslated.statusCode >= 500) {
-        this.logger.error(
-          `Database error (${dbTranslated.internalReason}) on ${request.method} ${path} [code=${dbTranslated.code}, requestId=${requestId}]`,
-          exception instanceof Error ? exception.stack : String(exception),
-        );
+        this.emitStructuredErrorLog({
+          severity: "ERROR",
+          event: "DATABASE_ERROR_5XX",
+          request,
+          requestId,
+          tenantId,
+          statusCode: dbTranslated.statusCode,
+          code: dbTranslated.code,
+          internalReason: dbTranslated.internalReason,
+          message: exception instanceof Error ? exception.message : String(exception),
+        });
       } else {
-        this.logger.warn(
-          `Database constraint/policy error (${dbTranslated.internalReason}) on ${request.method} ${path} [code=${dbTranslated.code}, requestId=${requestId}]`,
-        );
+        this.emitStructuredErrorLog({
+          severity: "WARN",
+          event: "DATABASE_POLICY_OR_CONSTRAINT_ERROR",
+          request,
+          requestId,
+          tenantId,
+          statusCode: dbTranslated.statusCode,
+          code: dbTranslated.code,
+          internalReason: dbTranslated.internalReason,
+          message: dbTranslated.message,
+        });
       }
       const envelope: ApiErrorEnvelope = {
         statusCode: dbTranslated.statusCode,
@@ -320,6 +399,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     const parserError = extractExpressParserError(exception);
     if (parserError) {
+      setRequestCorrelationErrorCode(parserError.code);
       const envelope: ApiErrorEnvelope = {
         statusCode: parserError.statusCode,
         code: parserError.code,
@@ -332,10 +412,18 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return;
     }
 
-    this.logger.error(
-      `Unhandled error on ${request.method} ${path} [requestId=${requestId}]`,
-      exception instanceof Error ? exception.stack : String(exception),
-    );
+    setRequestCorrelationErrorCode("INTERNAL_SERVER_ERROR");
+    this.emitStructuredErrorLog({
+      severity: "ERROR",
+      event: "UNHANDLED_EXCEPTION",
+      request,
+      requestId,
+      tenantId,
+      statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+      code: "INTERNAL_SERVER_ERROR",
+      message:
+        exception instanceof Error ? `${exception.name}: ${exception.message}` : String(exception),
+    });
 
     const envelope: ApiErrorEnvelope = {
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,

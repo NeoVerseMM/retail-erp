@@ -287,4 +287,65 @@ describe("AuthSessionVerifierAdapter", () => {
       statusCode: 401,
     });
   });
+
+  it("rejects suspended/non-ACTIVE tenant databaseStatus immediately and propagates revocation across instances via Redis epoch (Phase 3.4 SEC-3.4-H01)", async () => {
+    const sharedRedisMap = new Map<string, string>();
+    const mockRedis = {
+      isConfigured: () => true,
+      get: vi.fn(async (key: string) => sharedRedisMap.get(key) ?? null),
+      setEx: vi.fn(async (key: string, _ttl: number, value: string) => {
+        sharedRedisMap.set(key, value);
+        return true;
+      }),
+    };
+
+    let currentDbStatus: "ACTIVE" | "SUSPENDED" = "ACTIVE";
+    const findStaffUserById = vi.fn(async () =>
+      makeStaffUser({
+        tokenVersion: 2,
+        memberships: [
+          {
+            ...makeStaffUser().memberships[0]!,
+            databaseStatus: currentDbStatus,
+          },
+        ],
+      }),
+    );
+    const resolveStaffAuthorization = vi.fn().mockResolvedValue({
+      permissions: ["branches.read"],
+      maxDiscountPercent: "10.00",
+      isOwnerRole: true,
+    });
+    const repo = { findStaffUserById, resolveStaffAuthorization } as unknown as AuthRepositoryPort;
+
+    // Two distinct instances simulating two Vercel/API pods sharing Redis
+    const pod1 = new AuthSessionVerifierAdapter(repo, undefined, mockRedis as never);
+    const pod2 = new AuthSessionVerifierAdapter(repo, undefined, mockRedis as never);
+
+    const claims = {
+      sub: "user-1",
+      aud: "retail-erp:staff" as const,
+      actorType: "STAFF" as const,
+      tenantId: "tenant-1",
+      membershipId: "mem-1",
+      tv: 2,
+      jti: "jti-redis-1",
+    };
+
+    // Warm pod2 cache while DB is ACTIVE
+    const ok = await pod2.resolveLivePrincipal(claims, "req-pod2-1");
+    expect(ok.actorType).toBe("STAFF");
+    expect(findStaffUserById).toHaveBeenCalledTimes(1);
+
+    // Super-Admin suspends tenant DB on pod1 -> bumps shared Redis epoch
+    currentDbStatus = "SUSPENDED";
+    pod1.invalidateTenant("tenant-1");
+
+    // pod2 immediately sees bumped Redis epoch, bypasses its warm local 15s cache, and rejects with 403 TENANT_DATABASE_UNAVAILABLE
+    await expect(pod2.resolveLivePrincipal(claims, "req-pod2-2")).rejects.toMatchObject({
+      code: "TENANT_DATABASE_UNAVAILABLE",
+      statusCode: 403,
+    });
+    expect(findStaffUserById).toHaveBeenCalledTimes(2);
+  });
 });

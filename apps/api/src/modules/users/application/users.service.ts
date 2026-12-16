@@ -428,6 +428,7 @@ export class UsersService {
     principal: StaffTenantContext,
     rawToken: string,
   ): Promise<AcceptedInvitationResult> {
+    this.assertPasswordSession(principal);
     const tokenHash = hashInvitationToken(rawToken);
     const target = await this.usersRepo.findInvitationTargetByTokenHash(tokenHash);
     if (!target) {

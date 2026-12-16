@@ -29,6 +29,7 @@ import {
 } from "../../../common/application/unit-of-work.port.js";
 import {
   assertBranchAccess,
+  hasBranchPermission,
   resolveScopedBranchFilter,
 } from "../../../common/domain/branch-scope.js";
 import {
@@ -594,6 +595,15 @@ export class InvoicesService {
         throw new NotFoundDomainError(`Invoice "${invoiceId}" not found.`, "INVOICE_NOT_FOUND");
       }
       assertBranchAccess(principal, preCheck.branchId);
+      if (
+        tenders.length > 0 &&
+        !hasBranchPermission(principal, preCheck.branchId, "payments.write")
+      ) {
+        throw new ForbiddenDomainError(
+          "payments.write permission is required to record payments upon invoice finalization.",
+          "MISSING_PERMISSION",
+        );
+      }
 
       return this.idempotencyPort.executeIdempotent({
         tenantId: principal.tenantId,

@@ -671,10 +671,12 @@ export class PrismaUsersRepository implements UsersRepositoryPort {
       const row = await client.staffInvitation.findUnique({
         where: { tokenHash },
         include: {
-          tenant: { select: { id: true, slug: true, name: true, status: true } },
+          tenant: {
+            select: { id: true, slug: true, name: true, status: true, isArchivedWorkspace: true },
+          },
         },
       });
-      if (!row || row.tenant.status === "SUSPENDED") {
+      if (!row || row.tenant.status === "SUSPENDED" || row.tenant.isArchivedWorkspace) {
         return null;
       }
       return {

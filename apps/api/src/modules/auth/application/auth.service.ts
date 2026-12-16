@@ -768,13 +768,31 @@ export class AuthService {
 
     if (portalMatch && portalMatch[1]) {
       const tenantId = portalMatch[1];
-      const tokenRow = await this.authRepo.findCustomerRefreshTokenByHash(
-        tenantId,
-        tokenHash,
-        requestId,
-      );
-      if (tokenRow) {
-        await this.authRepo.revokeCustomerTokenFamily(tenantId, tokenRow.tokenFamilyId, requestId);
+      try {
+        const tokenRow = await this.authRepo.findCustomerRefreshTokenByHash(
+          tenantId,
+          tokenHash,
+          requestId,
+        );
+        if (tokenRow) {
+          await this.authRepo.revokeCustomerTokenFamily(
+            tenantId,
+            tokenRow.tokenFamilyId,
+            requestId,
+          );
+        }
+      } catch (error) {
+        // Logout must remain idempotent (204) and never act as a pre-auth tenant UUID/status oracle.
+        if (
+          error instanceof ForbiddenDomainError &&
+          (error.code === "TENANT_INACTIVE" ||
+            error.code === "TENANT_SUSPENDED" ||
+            error.code === "TENANT_ARCHIVED" ||
+            error.code === "TENANT_DATABASE_UNAVAILABLE")
+        ) {
+          return;
+        }
+        throw error;
       }
       return;
     }
@@ -1107,14 +1125,23 @@ export class AuthService {
     requestId: string,
   ): Promise<AuthSessionResult> {
     const nextRawRefresh = `${PORTAL_TOKEN_PREFIX}${tenantId}_${this.passwordHasher.generateOpaqueToken(40)}`;
-    const result = await this.authRepo.consumeAndRotateCustomerRefreshToken({
-      tenantId,
-      tokenHash: this.passwordHasher.sha256Hex(rawToken),
-      nextId: uuidv7(),
-      nextTokenHash: this.passwordHasher.sha256Hex(nextRawRefresh),
-      expiresAt: new Date(Date.now() + this.refreshTtlMs),
-      requestId,
-    });
+    let result: Awaited<ReturnType<AuthRepositoryPort["consumeAndRotateCustomerRefreshToken"]>>;
+    try {
+      result = await this.authRepo.consumeAndRotateCustomerRefreshToken({
+        tenantId,
+        tokenHash: this.passwordHasher.sha256Hex(rawToken),
+        nextId: uuidv7(),
+        nextTokenHash: this.passwordHasher.sha256Hex(nextRawRefresh),
+        expiresAt: new Date(Date.now() + this.refreshTtlMs),
+        requestId,
+      });
+    } catch (error) {
+      // Do not allow probing arbitrary tenant UUIDs via crafted `pt_<uuid>_...` refresh strings.
+      if (error instanceof ForbiddenDomainError && error.code === "TENANT_INACTIVE") {
+        throw new UnauthorizedDomainError("Invalid refresh token.", "INVALID_REFRESH_TOKEN");
+      }
+      throw error;
+    }
 
     switch (result.status) {
       case "NOT_FOUND":

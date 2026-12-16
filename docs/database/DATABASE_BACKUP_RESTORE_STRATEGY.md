@@ -1,8 +1,13 @@
 # Duwun Star Retail ERP — Database Backup & Restore Strategy
 
-- **Date:** 2026-12-15
-- **Target Operator:** Solo developer running Duwun Star Retail ERP across Local DEV, Neon DEV, Neon UAT, and Neon Production.
-- **Safety Notice:** **Zero restores were executed against any existing database during Phase 2.** Every command below is explicitly tagged as **[TESTED]** (verified on local PostgreSQL `15.17`) or **[UNTESTED]** (requires Neon branch / PG 18 client or isolated restore DB).
+- **Date:** 2026-12-16
+- **Target Operator:** Solo developer running Duwun Star Retail ERP across Local TEST/DEV, Neon DEV, Neon UAT, and Neon Production.
+- **Implementation Status (Phase 3.1):**
+  - **Implemented & Verified Locally (Phases 3.1 & 3.2):**
+    - Registry-driven encrypted backup engine (`apps/api/src/modules/database-backup/`, `apps/api/scripts/db-backup.ts`), AES-256-GCM encryption + SHA-256 operational manifests, `LocalBackupStorageAdapter`, `S3BackupStorageAdapter` (`@aws-sdk/client-s3`), GFS retention planner (`14d` daily / `8w` weekly / `12m` monthly, dry-run default, last verified backup protection), Neon snapshot safety guardrails, and gated DEV/UAT GitHub Actions workflows (`.github/workflows/db-backup-dev.yml`, `.github/workflows/db-backup-uat.yml`).
+    - Isolated encrypted restore CLI (`apps/api/scripts/db-restore.ts`), `DatabaseRestoreService`, `PgRestoreInvariantVerifier`, and automated **7-scenario DR drill suite** (`pnpm --filter @retail-erp/api run test:dr`) — **7/7 scenarios verified live on isolated temporary local PG `15.17` databases with measured lab RPO/RTO and zero leftover drill DBs**. See [DISASTER_RECOVERY_RUNBOOK.md](./DISASTER_RECOVERY_RUNBOOK.md), [NEON_BACKUP_CONFIGURATION.md](./NEON_BACKUP_CONFIGURATION.md), and [PHASE_3_2_DR_ACCEPTANCE_REPORT.md](./PHASE_3_2_DR_ACCEPTANCE_REPORT.md).
+  - **Pending Owner Approval / Provisioning:** Private cloud S3/R2 bucket + `BACKUP_S3_*` credentials, Neon dedicated backup role approval (`BYPASSRLS` / ephemeral snapshot branch), remote PG `18.7` restore rehearsal, and Neon paid plan upgrade (`7d+` PITR).
+  - **Safety Notice:** **Zero restores were executed against Production, DEV, UAT, or shared TEST databases.** All Phase 3.2 restores ran exclusively against isolated temporary `*_dr_drill_*` databases that were dropped immediately after verification. Every command below is tagged **[TESTED]** or **[UNTESTED]**.
 
 ---
 
@@ -32,12 +37,12 @@ pg_dump: error: query failed: ERROR: query would be affected by row-level securi
 
 ## 2. Backup Matrix by Environment
 
-| Environment                                      | Platform DB              | Business DB                    | Primary Recovery Mechanism                                                                                                              | Secondary / Off-Provider Backup                                                                                                                | Recommended Retention                                                                      |
-| :----------------------------------------------- | :----------------------- | :----------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------- |
-| **Local DEV**                                    | `duwunstar_platform_dev` | `duwunstardev`                 | Manual pre-change `pg_dump -Fc` to `$HOME/backups/`                                                                                     | Reproducible via `prisma:migrate:deploy` + `prisma:seed` + `dev:import:duwunstar`                                                              | Last `3–5` pre-cleanup/pre-refactor dumps (auto-prune older local dumps after 30 days)     |
-| **Neon DEV**                                     | `duwunstar_platform_dev` | `duwunstardev`                 | Neon branch PITR (or re-clone from development baseline + rename + re-isolate roles during dev stage)                                   | Not required for ephemeral DEV data (optional ad-hoc dump before big experiments)                                                              | Neon branch default PITR history (typically `6h` Free / `7d` Launch)                       |
-| **Neon UAT**                                     | `duwunstar_platform_uat` | `duwunstaruat`                 | Neon branch PITR (`--timestamp` pre-migration instant restore) + pre-migration logical dump if long-running UAT acceptance data matters | Pre-release `pg_dump -Fc` from ephemeral snapshot branch before major UAT releases                                                             | `7 days` PITR + last `2` pre-release UAT dumps                                             |
-| **Neon Production** _(Phase 3 Automation Scope)_ | `duwunstar_platform`     | `duwunstar` _(+ future pools)_ | Neon `production` branch PITR (**verify plan window `>= 7 days`**, recommend `14–30 days` for retail accounting)                        | Phase 3 scheduled daily encrypted `pg_dump -Fc` (`age`/KMS) from ephemeral consistent Neon snapshot branch → private off-provider S3/R2 bucket | `7–30 days` continuous WAL PITR; `30` daily + `12` monthly encrypted off-provider archives |
+| Environment                                    | Platform DB              | Business DB                    | Primary Recovery Mechanism                                                                                                              | Secondary / Off-Provider Backup                                                                                                                                                  | Recommended Retention                                                                                                                               |
+| :--------------------------------------------- | :----------------------- | :----------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Local DEV**                                  | `duwunstar_platform_dev` | `duwunstardev`                 | Manual pre-change `pg_dump -Fc` to `$HOME/backups/`                                                                                     | Reproducible via `prisma:migrate:deploy` + `prisma:seed` + `dev:import:duwunstar`                                                                                                | Last `3–5` pre-cleanup/pre-refactor dumps (auto-prune older local dumps after 30 days)                                                              |
+| **Neon DEV**                                   | `duwunstar_platform_dev` | `duwunstardev`                 | Neon branch PITR (or re-clone from development baseline + rename + re-isolate roles during dev stage)                                   | Not required for ephemeral DEV data (optional ad-hoc dump before big experiments)                                                                                                | Neon branch default PITR history (typically `6h` Free / `7d` Launch)                                                                                |
+| **Neon UAT**                                   | `duwunstar_platform_uat` | `duwunstaruat`                 | Neon branch PITR (`--timestamp` pre-migration instant restore) + pre-migration logical dump if long-running UAT acceptance data matters | Pre-release `pg_dump -Fc` from ephemeral snapshot branch before major UAT releases                                                                                               | `7 days` PITR + last `2` pre-release UAT dumps                                                                                                      |
+| **Neon Production** _(Separate Approval Gate)_ | `duwunstar_platform`     | `duwunstar` _(+ future pools)_ | Neon `production` branch PITR (**currently `6h` on Free plan — upgrade to `>= 7 days` before launch**)                                  | Phase 3.1 engine (`db:backup --storage s3`, AES-256-GCM + SHA-256 manifest) via ephemeral snapshot branch → private off-provider S3/R2 bucket (requires separate owner approval) | `7–30 days` continuous WAL PITR; GFS `14` daily + `8` weekly + `12` monthly encrypted off-provider archives (last verified backup always protected) |
 
 ### Cross-Database Consistency Rule (Platform + Business)
 
@@ -69,35 +74,23 @@ pg_restore --list "$BACKUP_DIR/duwunstardev.dump" | grep -v '^;' | wc -l
 ls -lh "$BACKUP_DIR"
 ```
 
-### 3.2 Isolated Local Restore Verification Drill — **[UNTESTED — Run ONLY Into Fresh Throwaway Verification DBs]**
+### 3.2 Automated Isolated Local Restore & 7-Scenario DR Drill — **[TESTED on Local PG 15.17, 2026-12-16]**
 
-Never restore directly into active `duwunstar_platform_dev`, `duwunstardev`, UAT, or Production. Rehearse into dedicated throwaway databases (`*_restore_verify`):
+Never restore directly into active `duwunstar_platform_dev`, `duwunstardev`, UAT, shared TEST, or Production. Use the verified Phase 3.2 tooling (full runbook in [DISASTER_RECOVERY_RUNBOOK.md](./DISASTER_RECOVERY_RUNBOOK.md)):
 
 ```bash
-# [UNTESTED — execute only into isolated throwaway verification DBs]
-BACKUP_DIR="$HOME/backups/duwunstar-local-dev-<TIMESTAMP>"
-LOCAL_SU="$(whoami)"
+# [TESTED 2026-12-16] Runs all 7 isolated DR scenarios + NestJS readiness + RLS checks + automatic cleanup:
+pnpm --filter @retail-erp/api run test:dr
 
-createdb -h localhost -p 5432 -U "$LOCAL_SU" -T template0 -E UTF8 duwunstar_platform_restore_verify
-createdb -h localhost -p 5432 -U "$LOCAL_SU" -T template0 -E UTF8 duwunstar_business_restore_verify
-
-pg_restore -h localhost -p 5432 -U "$LOCAL_SU" --no-owner --role=retail_erp_migrator \
-  -d duwunstar_platform_restore_verify "$BACKUP_DIR/duwunstar_platform_dev.dump"
-pg_restore -h localhost -p 5432 -U "$LOCAL_SU" --no-owner --role=retail_erp_migrator \
-  -d duwunstar_business_restore_verify "$BACKUP_DIR/duwunstardev.dump"
-
-# Verify table counts, FORCE RLS (68/68), and NOBYPASSRLS access
-psql -h localhost -p 5432 -U "$LOCAL_SU" -d duwunstar_business_restore_verify -c "
-  SELECT
-    count(*)::int AS total_tables,
-    count(*) FILTER (WHERE c.relrowsecurity AND c.relforcerowsecurity)::int AS force_rls_tables
-  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-  WHERE n.nspname = 'business' AND c.relkind = 'r';
-"
-
-# Tear down throwaway verification DBs after recording rehearsal evidence
-dropdb -h localhost -p 5432 -U "$LOCAL_SU" duwunstar_platform_restore_verify
-dropdb -h localhost -p 5432 -U "$LOCAL_SU" duwunstar_business_restore_verify
+# [TESTED 2026-12-16] Single encrypted artifact restore into an empty isolated *_dr_drill_* database:
+createdb -h 127.0.0.1 -p 5432 -U "$(whoami)" -T template0 -E UTF8 duwunstar_dr_drill_verify_01
+BACKUP_ENCRYPTION_KEY="<64-hex-key>" \
+BUSINESS_RESTORE_TARGET_URL_DUWUNSTAR="postgresql://$(whoami)@127.0.0.1:5432/duwunstar_dr_drill_verify_01" \
+RESTORE_RUNTIME_APP_URL="postgresql://retail_erp_app:<APP_PW>@127.0.0.1:5432/duwunstar_dr_drill_verify_01" \
+pnpm --filter @retail-erp/api run db:restore -- \
+  --manifest "/path/to/manifest.json" --storage local --backup-dir "/path/to/store" \
+  --allowlist-db duwunstar_dr_drill_verify_01 --json
+dropdb -h 127.0.0.1 -p 5432 -U "$(whoami)" duwunstar_dr_drill_verify_01
 ```
 
 ---

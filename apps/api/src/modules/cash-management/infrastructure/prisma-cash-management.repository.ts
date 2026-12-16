@@ -687,6 +687,18 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
     });
   }
 
+  async revokeUserPosPinRefreshTokens(tenantId: string, userId: string): Promise<void> {
+    await this.platformPrisma.authRefreshToken.updateMany({
+      where: {
+        tenantId,
+        userId,
+        sessionKind: "POS_PIN",
+        revokedAt: null,
+      },
+      data: { revokedAt: new Date() },
+    });
+  }
+
   async recordPlatformUserFailedAttempt(
     userId: string,
     maxAttempts: number,

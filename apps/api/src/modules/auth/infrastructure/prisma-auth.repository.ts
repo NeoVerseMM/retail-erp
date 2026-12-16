@@ -40,6 +40,7 @@ function mapTenantSummary(row: {
   defaultCurrency: string;
   currencyScale: number;
   timezone: string;
+  database?: { status: string } | null;
 }): TenantSummaryRecord {
   return {
     id: row.id,
@@ -54,6 +55,11 @@ function mapTenantSummary(row: {
     defaultCurrency: row.defaultCurrency,
     currencyScale: row.currencyScale,
     timezone: row.timezone,
+    ...(row.database !== undefined
+      ? {
+          databaseStatus: (row.database?.status ?? null) as TenantSummaryRecord["databaseStatus"],
+        }
+      : {}),
   };
 }
 
@@ -94,6 +100,7 @@ function mapStaffUser(row: {
       defaultCurrency: string;
       currencyScale: number;
       timezone: string;
+      database?: { status: string } | null;
     };
   }>;
 }): StaffUserRecord {
@@ -105,6 +112,12 @@ function mapStaffUser(row: {
     tenantName: m.tenant.name,
     tenantNameSecondary: m.tenant.nameSecondary,
     tenantStatus: m.tenant.status as StaffMembershipSummary["tenantStatus"],
+    ...(m.tenant.database !== undefined
+      ? {
+          databaseStatus: (m.tenant.database?.status ??
+            null) as StaffMembershipSummary["databaseStatus"],
+        }
+      : {}),
     workspaceMode: m.tenant.workspaceMode,
     organizationGroupSlug: m.tenant.organizationGroupSlug,
     isArchivedWorkspace: m.tenant.isArchivedWorkspace,
@@ -178,7 +191,13 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
       include: {
         preference: true,
         memberships: {
-          include: { tenant: true },
+          include: {
+            tenant: {
+              include: {
+                database: { select: { status: true } },
+              },
+            },
+          },
           orderBy: { createdAt: "asc" },
         },
       },
@@ -193,7 +212,13 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
       include: {
         preference: true,
         memberships: {
-          include: { tenant: true },
+          include: {
+            tenant: {
+              include: {
+                database: { select: { status: true } },
+              },
+            },
+          },
           orderBy: { createdAt: "asc" },
         },
       },
@@ -260,13 +285,17 @@ export class PrismaAuthRepository implements AuthRepositoryPort {
     const client = this.unitOfWork.getPlatformClient();
     const row = await client.tenant.findUnique({
       where: { domainCode: domainCode.trim().toUpperCase() },
+      include: { database: { select: { status: true } } },
     });
     return row ? mapTenantSummary(row) : null;
   }
 
   async findTenantById(tenantId: string): Promise<TenantSummaryRecord | null> {
     const client = this.unitOfWork.getPlatformClient();
-    const row = await client.tenant.findUnique({ where: { id: tenantId } });
+    const row = await client.tenant.findUnique({
+      where: { id: tenantId },
+      include: { database: { select: { status: true } } },
+    });
     return row ? mapTenantSummary(row) : null;
   }
 

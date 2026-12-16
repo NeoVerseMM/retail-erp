@@ -349,6 +349,7 @@ export interface CashManagementRepositoryPort {
     lockMinutes: number,
   ): Promise<boolean>;
   resetPlatformUserFailedAttempts(userId: string): Promise<void>;
+  revokeUserPosPinRefreshTokens?(tenantId: string, userId: string): Promise<void>;
   findPlatformMembershipsByIds(
     tenantId: string,
     membershipIds: readonly string[],

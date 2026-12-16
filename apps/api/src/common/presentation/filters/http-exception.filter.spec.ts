@@ -461,4 +461,71 @@ describe("HttpExceptionFilter", () => {
       ]),
     );
   });
+
+  it("emits redacted structured JSON logs on 5xx errors and isolates throwing metrics registries", () => {
+    const brokenMetrics = {
+      recordDbTimeoutOrConflict: () => {
+        throw new Error("Metrics registry crashed");
+      },
+      recordAuthFailure: () => {
+        throw new Error("Metrics registry crashed");
+      },
+    } as unknown as MetricsRegistryService;
+    const filter = new HttpExceptionFilter(brokenMetrics);
+    const errorSpy = vi
+      .spyOn((filter as unknown as { logger: { error: (msg: string) => void } }).logger, "error")
+      .mockImplementation(() => undefined);
+
+    let capturedStatus = 200;
+    let capturedBody: Record<string, unknown> = {};
+    const response = {
+      status: (code: number) => {
+        capturedStatus = code;
+        return response;
+      },
+      json: (payload: Record<string, unknown>) => {
+        capturedBody = payload;
+        return response;
+      },
+    };
+    const request = {
+      requestId: "req-redaction-500",
+      originalUrl: "/api/v1/customers/01930000-0000-7000-8000-000000000011?secret=abc",
+      method: "POST",
+    };
+    const host = {
+      switchToHttp: () => ({
+        getRequest: () => request,
+        getResponse: () => response,
+      }),
+    } as unknown as ArgumentsHost;
+
+    filter.catch(
+      new InternalServerErrorException(
+        "Failed postgresql://retail_erp_app:TopSecretPass@db.neon.tech/duwunstar Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.signature12345",
+      ),
+      host,
+    );
+
+    expect(capturedStatus).toBe(500);
+    expect(capturedBody).toMatchObject({
+      statusCode: 500,
+      code: "INTERNAL_SERVER_ERROR",
+      requestId: "req-redaction-500",
+    });
+
+    expect(errorSpy).toHaveBeenCalledOnce();
+    const logged = String(errorSpy.mock.calls[0]?.[0] ?? "");
+    const parsed = JSON.parse(logged) as Record<string, unknown>;
+    expect(parsed).toMatchObject({
+      severity: "ERROR",
+      event: "HTTP_EXCEPTION_5XX",
+      requestId: "req-redaction-500",
+      routeTemplate: "/api/v1/customers/:id",
+      errorClassification: "INTERNAL_ERROR",
+    });
+    expect(logged).not.toContain("TopSecretPass");
+    expect(logged).not.toContain("eyJhbGciOiJIUzI1NiJ9");
+    expect(logged).toContain("postgresql://[REDACTED]");
+  });
 });

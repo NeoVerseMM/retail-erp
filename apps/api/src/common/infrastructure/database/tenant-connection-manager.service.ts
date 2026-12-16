@@ -15,18 +15,23 @@ import {
 } from "../../application/request-context.store.js";
 import { ForbiddenDomainError } from "../../domain/domain-error.js";
 import { MetricsRegistryService } from "../observability/metrics-registry.service.js";
+import { formatStructuredLog, redactSensitiveString } from "../observability/structured-logger.js";
+import { RedisRateLimitStore } from "../security/redis-rate-limit.store.js";
 import { buildPgPoolConfig, instrumentPgPoolForSlowQueries } from "./pg-pool.config.js";
 import { PlatformPrismaService } from "./platform-prisma.service.js";
 
 const VALID_DB_KEY_REGEX = /^[a-z][a-z0-9_]{1,63}$/;
 const TENANT_ROUTE_CACHE_TTL_MS = 30_000;
+const ROUTE_EPOCH_TTL_SECONDS = 120;
 const MAX_ROUTE_CACHE_ENTRIES = 2_000;
 const DEFAULT_MAX_ACTIVE_POOLS = 32;
+const MAX_READINESS_BUSINESS_POOLS = 5;
 const DEFAULT_IDLE_POOL_EVICTION_MS = 10 * 60_000;
 const ALLOWED_TENANT_STATUSES = new Set(["ACTIVE", "TRIAL", "PAST_DUE"]);
 
 interface CachedTenantRoute {
   readonly dbKey: string;
+  readonly routeEpoch: string | null;
   readonly expiresAt: number;
 }
 
@@ -50,11 +55,35 @@ export class TenantConnectionManager implements OnModuleDestroy {
   private readonly clientPoolsByKey = new Map<string, PooledBusinessClient>();
   private readonly inflightPoolByKey = new Map<string, Promise<PooledBusinessClient>>();
 
+  private readonly envPrefix: string;
+
   constructor(
     private readonly platformPrisma: PlatformPrismaService,
     private readonly configService: ConfigService,
     @Optional() private readonly metricsRegistry?: MetricsRegistryService,
-  ) {}
+    @Optional() private readonly redisStore?: RedisRateLimitStore,
+  ) {
+    const rawEnv =
+      configService && typeof configService.get === "function"
+        ? (configService.get<string>("NODE_ENV") ?? "development")
+        : "development";
+    this.envPrefix = rawEnv.trim().toLowerCase() || "development";
+  }
+
+  private routeEpochKey(tenantId: string): string {
+    return `erp:v1:${this.envPrefix}:route-epoch:t:${tenantId}`;
+  }
+
+  private async readRouteEpoch(tenantId: string): Promise<string | null> {
+    if (!this.redisStore?.isConfigured()) {
+      return null;
+    }
+    try {
+      return await this.redisStore.get(this.routeEpochKey(tenantId));
+    } catch {
+      return null;
+    }
+  }
 
   resolveBusinessDbUrl(dbKey: string): string {
     if (!VALID_DB_KEY_REGEX.test(dbKey)) {
@@ -79,9 +108,10 @@ export class TenantConnectionManager implements OnModuleDestroy {
   async getBusinessClientForTenant(tenantId: string): Promise<BusinessPrismaClient> {
     const now = Date.now();
     const cached = this.tenantRouteCache.get(tenantId);
+    const liveEpoch = await this.readRouteEpoch(tenantId);
     let dbKey: string;
 
-    if (cached && cached.expiresAt > now) {
+    if (cached && cached.expiresAt > now && cached.routeEpoch === liveEpoch) {
       dbKey = cached.dbKey;
       // Refresh LRU insertion order
       this.tenantRouteCache.delete(tenantId);
@@ -138,6 +168,7 @@ export class TenantConnectionManager implements OnModuleDestroy {
       dbKey = tenant.database.dbKey;
       this.setTenantRouteCache(tenantId, {
         dbKey,
+        routeEpoch: liveEpoch,
         expiresAt: now + TENANT_ROUTE_CACHE_TTL_MS,
       });
     }
@@ -156,28 +187,69 @@ export class TenantConnectionManager implements OnModuleDestroy {
 
   invalidateTenant(tenantId: string): void {
     this.tenantRouteCache.delete(tenantId);
+    if (this.redisStore?.isConfigured()) {
+      const epoch = `${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
+      void this.redisStore
+        .setEx(this.routeEpochKey(tenantId), ROUTE_EPOCH_TTL_SECONDS, epoch)
+        .catch(() => undefined);
+    }
   }
 
   async checkReadiness(): Promise<boolean> {
     const defaultDbKey = this.getDefaultDbKey();
-    const keysToCheck = new Set<string>([defaultDbKey, ...this.clientPoolsByKey.keys()]);
-
-    for (const dbKey of keysToCheck) {
-      try {
-        const client = await this.getBusinessClientByDbKey(dbKey);
-        await client.$queryRaw`SELECT 1`;
-      } catch (error) {
-        const reason =
-          error instanceof Error
-            ? `${error.name}: ${error.message.replace(/postgres(?:ql)?:\/\/[^\s@]+@/gi, "postgresql://[REDACTED]@")}`
-            : "UnknownError";
-        this.logger.warn(
-          `Business PostgreSQL readiness check failed [dbKey=${dbKey}, reason=${reason}].`,
-        );
-        return false;
+    // Bounded probe set: always probe the default Business DB plus at most
+    // (MAX_READINESS_BUSINESS_POOLS - 1) most-recently-used warm pools.
+    // Never enumerate all rows in `platform.tenant_databases` on health checks.
+    const recentWarmKeys = [...this.clientPoolsByKey.keys()].reverse();
+    const keysToCheck: string[] = [defaultDbKey];
+    for (const key of recentWarmKeys) {
+      if (keysToCheck.length >= MAX_READINESS_BUSINESS_POOLS) {
+        break;
+      }
+      if (!keysToCheck.includes(key)) {
+        keysToCheck.push(key);
       }
     }
-    return true;
+
+    const probeResults = await Promise.all(
+      keysToCheck.map(async (dbKey): Promise<boolean> => {
+        try {
+          const client = await this.getBusinessClientByDbKey(dbKey);
+          await client.$queryRaw`SELECT 1`;
+          try {
+            this.metricsRegistry?.recordBusinessDbAvailability(dbKey, true);
+          } catch {
+            // Isolate telemetry failure.
+          }
+          return true;
+        } catch (error) {
+          try {
+            this.metricsRegistry?.recordBusinessDbAvailability(dbKey, false);
+            this.metricsRegistry?.recordDbConnectionError();
+          } catch {
+            // Isolate telemetry failure.
+          }
+          const reason =
+            error instanceof Error
+              ? `${error.name}: ${redactSensitiveString(error.message)}`
+              : "UnknownError";
+          this.logger.warn(
+            formatStructuredLog({
+              severity: "WARN",
+              event: "BUSINESS_DB_READINESS_FAILED",
+              dbKey,
+              fields: {
+                message: `Business PostgreSQL readiness check failed [dbKey=${dbKey}]`,
+                reason,
+              },
+            }),
+          );
+          return false;
+        }
+      }),
+    );
+
+    return probeResults.every(Boolean);
   }
 
   getPoolStats(): ReadonlyArray<{

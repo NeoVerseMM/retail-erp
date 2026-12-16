@@ -74,6 +74,90 @@ export function hasBranchPermission(
 }
 
 /**
+ * Checks whether a staff principal holds AT LEAST ONE of `permissions` on `branchId`.
+ */
+export function hasAnyBranchPermission(
+  principal: StaffTenantContext,
+  branchId: string,
+  permissions: readonly string[],
+): boolean {
+  if (principal.isOwner) {
+    return true;
+  }
+  return permissions.some((perm) => hasBranchPermission(principal, branchId, perm));
+}
+
+/**
+ * Fails closed (`403`) unless the staff principal holds AT LEAST ONE of `permissions`
+ * on the target `branchId`.
+ */
+export function assertBranchAnyPermission(
+  principal: StaffTenantContext,
+  branchId: string,
+  permissions: readonly string[],
+  errorMessage?: string,
+): void {
+  if (principal.isOwner) {
+    return;
+  }
+  if (!permissions.some((perm) => principal.permissions.includes(perm))) {
+    throw new ForbiddenDomainError(
+      errorMessage ?? `Missing required permission (one of: ${permissions.join(", ")}).`,
+      "INSUFFICIENT_PERMISSIONS",
+    );
+  }
+  if (!hasAnyBranchPermission(principal, branchId, permissions)) {
+    throw new ForbiddenDomainError(
+      "You do not have access to the requested branch.",
+      "BRANCH_ACCESS_DENIED",
+    );
+  }
+}
+
+/**
+ * Resolves a branch filter restricting list queries to branches where the staff principal
+ * holds AT LEAST ONE of `permissions`. Fails closed (`403`) when the principal lacks all
+ * listed permissions entirely or requests an unauthorized branch.
+ */
+export function resolveBranchFilterForAnyPermission(
+  principal: StaffTenantContext,
+  requestedBranchId: string | undefined,
+  permissions: readonly string[],
+  errorMessage?: string,
+): { readonly branchId?: string; readonly allowedBranchIds?: readonly string[] } {
+  if (principal.isOwner) {
+    return requestedBranchId ? { branchId: requestedBranchId } : {};
+  }
+  if (!permissions.some((perm) => principal.permissions.includes(perm))) {
+    throw new ForbiddenDomainError(
+      errorMessage ?? `Missing required permission (one of: ${permissions.join(", ")}).`,
+      "INSUFFICIENT_PERMISSIONS",
+    );
+  }
+  if (requestedBranchId) {
+    assertBranchAnyPermission(principal, requestedBranchId, permissions, errorMessage);
+    return { branchId: requestedBranchId };
+  }
+  if (!hasScopedPermissionMetadata(principal)) {
+    return principal.allowedBranchIds !== undefined
+      ? { allowedBranchIds: principal.allowedBranchIds }
+      : {};
+  }
+
+  const baseAllowed = getBaseAllowedBranchIds(principal);
+  const tenantWideSet = new Set(principal.tenantWidePermissions ?? []);
+  if (baseAllowed === undefined && permissions.some((perm) => tenantWideSet.has(perm))) {
+    return {};
+  }
+
+  const candidateBranches = baseAllowed ?? Object.keys(principal.branchPermissions ?? {});
+  const authorizedBranches = candidateBranches.filter((candidateBranchId) =>
+    hasAnyBranchPermission(principal, candidateBranchId, permissions),
+  );
+  return { allowedBranchIds: authorizedBranches };
+}
+
+/**
  * Enforces branch-level RBAC restrictions stored on the staff principal.
  */
 export function assertBranchAccess(

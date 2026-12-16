@@ -1,8 +1,9 @@
 # Duwun Star Retail ERP — Database Migration Strategy
 
-- **Date:** 2026-12-15
-- **Phase Scope:** Phase 2 — Task 4 (Predictable DEV → UAT Migration Lifecycle)
-- **Production Workflow Status:** `.github/workflows/cd-production.yml` remains **completely unchanged** in Phase 2.
+- **Date:** 2026-12-16
+- **Phase Scope:** Phase 2 — Task 4 (Predictable DEV → UAT Migration Lifecycle) + Phase 3.3 Multi-Database Sequential Orchestration
+- **Multi-DB Runbook:** See [MULTI_DATABASE_MIGRATION_RUNBOOK.md](./MULTI_DATABASE_MIGRATION_RUNBOOK.md) for registry-driven discovery (`platform.tenant_databases`), PostgreSQL advisory locking (`0x44534D47`), failure isolation policies (`stop-on-first-failure` / `continue-on-failure`), and `db:migrate:multi` operational procedures.
+- **Production Workflow Status:** `.github/workflows/cd-production.yml` remains **completely unchanged**.
 
 ---
 

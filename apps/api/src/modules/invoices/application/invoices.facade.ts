@@ -20,6 +20,7 @@ import {
   NUMBER_SEQUENCE_PORT,
   type NumberSequencePort,
 } from "../../../common/application/number-sequence.port.js";
+import { hasBranchPermission } from "../../../common/domain/branch-scope.js";
 import {
   ForbiddenDomainError,
   ValidationDomainError,
@@ -164,7 +165,10 @@ export class InvoicesFacade {
     readonly payments: readonly SerializedPaymentRecord[];
     readonly overrideApprovedById: string | null;
   }> {
-    if (input.payments.length > 0 && !input.principal.permissions.includes("payments.write")) {
+    if (
+      input.payments.length > 0 &&
+      !hasBranchPermission(input.principal, input.branchId, "payments.write")
+    ) {
       throw new ForbiddenDomainError(
         "payments.write permission is required to collect payments at checkout.",
         "MISSING_PERMISSION",

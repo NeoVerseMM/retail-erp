@@ -5,6 +5,7 @@ export interface RequestCorrelationState {
   readonly ipAddress?: string;
   tenantId?: string;
   dbKey?: string;
+  errorCode?: string;
 }
 
 export const requestCorrelationStorage = new AsyncLocalStorage<RequestCorrelationState>();
@@ -22,5 +23,13 @@ export function setRequestCorrelationDbKey(dbKey: string | undefined): void {
   const normalized = dbKey?.trim();
   if (store && normalized && normalized.length > 0) {
     store.dbKey = normalized;
+  }
+}
+
+export function setRequestCorrelationErrorCode(errorCode: string | undefined): void {
+  const store = requestCorrelationStorage.getStore();
+  const normalized = errorCode?.trim();
+  if (store && normalized && normalized.length > 0) {
+    store.errorCode = normalized;
   }
 }

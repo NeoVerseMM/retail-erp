@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   assertBranchAccess,
+  assertBranchAnyPermission,
+  hasAnyBranchPermission,
   hasBranchPermission,
+  resolveBranchFilterForAnyPermission,
   resolveScopedBranchFilter,
 } from "./branch-scope.js";
 import { ForbiddenDomainError } from "./domain-error.js";
@@ -157,5 +160,46 @@ describe("branch-scope RBAC authorization (AUD-P0-01)", () => {
       expect.objectContaining({ statusCode: 403, code: "BRANCH_ACCESS_DENIED" }),
     );
     expect(resolveScopedBranchFilter(scopedMock)).toEqual({ allowedBranchIds: ["branch-a"] });
+  });
+
+  it("enforces branch-scoped any-permission helpers (Phase 3.4 SEC-3.4-H02 regression)", () => {
+    const multiBranch = makePrincipal({
+      allowedBranchIds: ["branch-a", "branch-b"],
+      permissions: ["inventory.read", "expenses.write", "reports.read", "cash.session.review"],
+      tenantWidePermissions: [],
+      branchPermissions: {
+        "branch-a": ["inventory.read"],
+        "branch-b": ["expenses.write", "reports.read", "cash.session.review"],
+      },
+    });
+
+    expect(
+      hasAnyBranchPermission(multiBranch, "branch-b", ["expenses.write", "reports.read"]),
+    ).toBe(true);
+    expect(
+      hasAnyBranchPermission(multiBranch, "branch-a", ["expenses.write", "reports.read"]),
+    ).toBe(false);
+
+    expect(() =>
+      assertBranchAnyPermission(multiBranch, "branch-a", ["expenses.write", "reports.read"]),
+    ).toThrow(expect.objectContaining({ statusCode: 403, code: "BRANCH_ACCESS_DENIED" }));
+
+    expect(() =>
+      assertBranchAnyPermission(multiBranch, "branch-b", ["expenses.write", "reports.read"]),
+    ).not.toThrow();
+
+    expect(
+      resolveBranchFilterForAnyPermission(multiBranch, undefined, [
+        "expenses.write",
+        "reports.read",
+      ]),
+    ).toEqual({ allowedBranchIds: ["branch-b"] });
+
+    expect(() =>
+      resolveBranchFilterForAnyPermission(multiBranch, "branch-a", [
+        "expenses.write",
+        "reports.read",
+      ]),
+    ).toThrow(expect.objectContaining({ statusCode: 403, code: "BRANCH_ACCESS_DENIED" }));
   });
 });

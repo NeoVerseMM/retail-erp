@@ -4,7 +4,7 @@ import {
   UNIT_OF_WORK_PORT,
   type UnitOfWorkPort,
 } from "../../../common/application/unit-of-work.port.js";
-import { assertBranchAccess } from "../../../common/domain/branch-scope.js";
+import { assertBranchAccess, hasBranchPermission } from "../../../common/domain/branch-scope.js";
 import {
   ForbiddenDomainError,
   NotFoundDomainError,
@@ -98,7 +98,7 @@ export class PrintLogsService {
       let approvedById: string | null = null;
 
       if (isReprint && (input.documentType === "INVOICE" || input.documentType === "RECEIPT")) {
-        if (principal.permissions.includes("receipts.reprint")) {
+        if (hasBranchPermission(principal, input.branchId, "receipts.reprint")) {
           approvedById = principal.actorId;
         } else if (input.approvalToken?.trim()) {
           const consumed = await this.approvalsFacade.consumeExplicitApprovalInCurrentTx(

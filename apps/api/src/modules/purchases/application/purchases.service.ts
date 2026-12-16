@@ -21,6 +21,7 @@ import {
 } from "../../../common/application/unit-of-work.port.js";
 import {
   assertBranchAccess,
+  hasBranchPermission,
   resolveScopedBranchFilter,
 } from "../../../common/domain/branch-scope.js";
 import {
@@ -432,7 +433,8 @@ export class PurchasesService {
       );
 
       const canAutoApprove =
-        principal.permissions.includes("purchases.approve") && input.submitForApproval !== true;
+        hasBranchPermission(principal, input.branchId, "purchases.approve") &&
+        input.submitForApproval !== true;
       const approvalTimestamp = canAutoApprove ? new Date() : null;
 
       const created = await this.purchaseRepo.createDraft({

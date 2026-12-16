@@ -28,6 +28,7 @@ export interface TenantSummaryRecord {
   readonly defaultCurrency: string;
   readonly currencyScale: number;
   readonly timezone: string;
+  readonly databaseStatus?: "ACTIVE" | "PROVISIONING" | "READ_ONLY" | "SUSPENDED" | null;
 }
 
 export interface StaffMembershipSummary {
@@ -38,6 +39,7 @@ export interface StaffMembershipSummary {
   readonly tenantName: string;
   readonly tenantNameSecondary: string | null;
   readonly tenantStatus: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
+  readonly databaseStatus?: "ACTIVE" | "PROVISIONING" | "READ_ONLY" | "SUSPENDED" | null;
   readonly workspaceMode: WorkspaceModeValue;
   readonly organizationGroupSlug: string | null;
   readonly isArchivedWorkspace: boolean;

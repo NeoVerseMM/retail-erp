@@ -17,6 +17,7 @@ import {
 } from "../../../common/application/unit-of-work.port.js";
 import {
   assertBranchAccess,
+  hasBranchPermission,
   resolveScopedBranchFilter,
 } from "../../../common/domain/branch-scope.js";
 import {
@@ -228,7 +229,7 @@ export class InventoryService {
   ): Promise<IdempotentExecutionResult<StockAdjustmentResponsePayload>> {
     assertBranchAccess(principal, input.branchId);
     const canApproveImmediately =
-      principal.permissions.includes("inventory.adjust.approve") &&
+      hasBranchPermission(principal, input.branchId, "inventory.adjust.approve") &&
       input.submitForApproval !== true;
 
     return this.unitOfWork.runInTenantTransaction(principal, () =>

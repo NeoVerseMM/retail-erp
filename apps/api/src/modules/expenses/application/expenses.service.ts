@@ -25,7 +25,8 @@ import {
 } from "../../../common/application/unit-of-work.port.js";
 import {
   assertBranchAccess,
-  resolveScopedBranchFilter,
+  assertBranchAnyPermission,
+  resolveBranchFilterForAnyPermission,
 } from "../../../common/domain/branch-scope.js";
 import {
   ConflictDomainError,
@@ -126,15 +127,16 @@ function serializeExpense(exp: ExpenseRecord): SerializedExpense {
   };
 }
 
+const EXPENSE_READ_PERMISSIONS = ["expenses.write", "reports.read"] as const;
+const EXPENSE_READ_ERROR =
+  "Missing permission to view expenses (requires expenses.write or reports.read).";
+
 function assertExpenseReadPermission(principal: StaffTenantContext): void {
   if (
-    !principal.permissions.includes("expenses.write") &&
-    !principal.permissions.includes("reports.read")
+    !principal.isOwner &&
+    !EXPENSE_READ_PERMISSIONS.some((perm) => principal.permissions.includes(perm))
   ) {
-    throw new ForbiddenDomainError(
-      "Missing permission to view expenses (requires expenses.write or reports.read).",
-      "INSUFFICIENT_PERMISSIONS",
-    );
+    throw new ForbiddenDomainError(EXPENSE_READ_ERROR, "INSUFFICIENT_PERMISSIONS");
   }
 }
 
@@ -317,8 +319,12 @@ export class ExpensesService {
       readonly search?: string;
     },
   ): Promise<{ readonly data: readonly SerializedExpense[]; readonly meta: PaginationMeta }> {
-    assertExpenseReadPermission(principal);
-    const branchFilter = resolveScopedBranchFilter(principal, input.branchId);
+    const branchFilter = resolveBranchFilterForAnyPermission(
+      principal,
+      input.branchId,
+      EXPENSE_READ_PERMISSIONS,
+      EXPENSE_READ_ERROR,
+    );
     const { timezone } =
       input.fromDate || input.toDate
         ? await this.calendarPort.getTenantCalendar(principal.tenantId)
@@ -355,13 +361,23 @@ export class ExpensesService {
   }
 
   async getExpenseById(principal: StaffTenantContext, id: string): Promise<SerializedExpense> {
-    assertExpenseReadPermission(principal);
+    if (
+      !principal.isOwner &&
+      !EXPENSE_READ_PERMISSIONS.some((perm) => principal.permissions.includes(perm))
+    ) {
+      throw new ForbiddenDomainError(EXPENSE_READ_ERROR, "INSUFFICIENT_PERMISSIONS");
+    }
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const row = await this.expenseRepo.findExpenseById(principal.tenantId, id);
       if (!row) {
         throw new NotFoundDomainError(`Expense "${id}" not found.`, "EXPENSE_NOT_FOUND");
       }
-      assertBranchAccess(principal, row.branchId);
+      assertBranchAnyPermission(
+        principal,
+        row.branchId,
+        EXPENSE_READ_PERMISSIONS,
+        EXPENSE_READ_ERROR,
+      );
       return serializeExpense(row);
     });
   }

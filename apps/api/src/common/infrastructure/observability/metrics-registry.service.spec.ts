@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { requestCorrelationStorage } from "../../application/request-context.store.js";
 import {
+  MAX_TRACKED_DB_KEYS,
   MAX_TRACKED_TENANTS,
   MetricsRegistryService,
   TOP_TENANTS_PROMETHEUS_LIMIT,
@@ -251,5 +252,49 @@ describe("MetricsRegistryService", () => {
     expect(prom).toContain("retail_erp_tracked_tenants 30");
     expect(prom).not.toContain("retail_erp_top_tenant_noisy_events");
     expect(prom).not.toContain("tenant_id=");
+  });
+
+  it("tracks DB availability, query duration, connection/tx errors, pool utilization, and caps business db_key cardinality", () => {
+    const metrics = new MetricsRegistryService();
+    metrics.recordPlatformDbAvailability(true);
+    metrics.recordRedisAvailability("up");
+    metrics.recordDbQueryDuration(12);
+    metrics.recordDbQueryDuration(48);
+    metrics.recordDbConnectionError();
+    metrics.recordDbPoolAcquisitionTimeout();
+    metrics.recordDbTransactionFailure();
+
+    // Register more than MAX_TRACKED_DB_KEYS keys + an invalid raw key -> strictly bounded
+    for (let i = 0; i < MAX_TRACKED_DB_KEYS + 10; i += 1) {
+      metrics.recordBusinessDbAvailability(`shop_pool_${i}`, i % 2 === 0);
+    }
+    metrics.recordBusinessDbAvailability("INVALID KEY WITH SPACES!", false);
+
+    const snap = metrics.getSnapshot();
+    expect(snap.dbQueryDuration.count).toBe(2);
+    expect(snap.dbConnectionErrors).toBe(1);
+    expect(snap.dbPoolAcquisitionTimeouts).toBe(1);
+    expect(snap.dbTransactionFailures).toBe(1);
+    expect(snap.dependencies.platformDb).toBe("up");
+    expect(snap.dependencies.redis).toBe("up");
+    expect(Object.keys(snap.dependencies.businessDbByKey).length).toBeLessThanOrEqual(
+      MAX_TRACKED_DB_KEYS + 1,
+    );
+    expect(snap.dependencies.businessDbByKey["other"]).toBe("down");
+
+    const prom = metrics.formatPrometheus([
+      { key: "business:duwunstardev", totalCount: 10, idleCount: 2, waitingCount: 1, max: 20 },
+    ]);
+    expect(prom).toContain('retail_erp_dependency_up{dependency="platform_db"} 1');
+    expect(prom).toContain('retail_erp_dependency_up{dependency="redis"} 1');
+    expect(prom).toContain(
+      'retail_erp_db_pool_connections{pool="business:duwunstardev",state="active"} 8',
+    );
+    expect(prom).toContain(
+      'retail_erp_db_pool_utilization_ratio{pool="business:duwunstardev"} 0.4',
+    );
+    expect(prom).toContain("retail_erp_db_connection_errors_total 1");
+    expect(prom).toContain("retail_erp_db_pool_acquisition_timeouts_total 1");
+    expect(prom).toContain("retail_erp_db_transaction_failures_total 1");
   });
 });

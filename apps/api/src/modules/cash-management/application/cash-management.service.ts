@@ -22,6 +22,9 @@ import {
 } from "../../../common/application/unit-of-work.port.js";
 import {
   assertBranchAccess,
+  assertBranchAnyPermission,
+  hasBranchPermission,
+  resolveBranchFilterForAnyPermission,
   resolveScopedBranchFilter,
 } from "../../../common/domain/branch-scope.js";
 import { parseBusinessDateToUtcDate } from "../../../common/domain/business-date.js";
@@ -90,7 +93,18 @@ export class CashManagementService {
     principal: StaffTenantContext,
     query: { readonly branchId?: string; readonly includeInactive?: boolean },
   ): Promise<readonly CashDrawerRecord[]> {
-    const scope = resolveScopedBranchFilter(principal, query.branchId);
+    const scope = resolveBranchFilterForAnyPermission(
+      principal,
+      query.branchId,
+      [
+        "cash.session.operate",
+        "cash.session.view_all",
+        "cash.session.review",
+        "cash.settings.manage",
+        "sales.create",
+      ],
+      "Permission to view cash drawers is required.",
+    );
     return this.unitOfWork.runInTenantTransaction(principal, () =>
       this.repo.listDrawers(principal.tenantId, {
         ...scope,
@@ -422,7 +436,18 @@ export class CashManagementService {
         openingFloatSuggestion: null,
       };
     }
-    assertBranchAccess(principal, targetBranchId);
+    assertBranchAnyPermission(
+      principal,
+      targetBranchId,
+      [
+        "cash.session.operate",
+        "cash.session.view_all",
+        "cash.session.review",
+        "cash.settings.manage",
+        "sales.create",
+      ],
+      "Permission to view active cashier session is required.",
+    );
     const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
@@ -534,9 +559,25 @@ export class CashManagementService {
       readonly limit: number;
     },
   ) {
-    const scope = resolveScopedBranchFilter(principal, query.branchId);
-    const canViewAll = principal.permissions.includes("cash.session.view_all");
-    const effectiveCashierUserId = canViewAll ? query.cashierUserId : principal.actorId;
+    const requestedAllOrOther =
+      query.cashierUserId === undefined || query.cashierUserId !== principal.actorId;
+    let scope = resolveScopedBranchFilter(principal, query.branchId);
+    let effectiveCashierUserId: string | undefined;
+
+    if (query.branchId) {
+      const canViewAllOnBranch = hasBranchPermission(
+        principal,
+        query.branchId,
+        "cash.session.view_all",
+      );
+      effectiveCashierUserId = canViewAllOnBranch ? query.cashierUserId : principal.actorId;
+    } else if (principal.permissions.includes("cash.session.view_all") && requestedAllOrOther) {
+      // Narrow unscoped multi-branch queries strictly to branches where cash.session.view_all is granted
+      scope = resolveScopedBranchFilter(principal, undefined, "cash.session.view_all");
+      effectiveCashierUserId = query.cashierUserId;
+    } else {
+      effectiveCashierUserId = principal.actorId;
+    }
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const res = await this.repo.listSessions({
@@ -730,8 +771,8 @@ export class CashManagementService {
                 );
               }
               if (
-                !principal.permissions.includes("cash.session.review") &&
-                !principal.permissions.includes("cash.settings.manage")
+                !hasBranchPermission(principal, input.branchId, "cash.session.review") &&
+                !hasBranchPermission(principal, input.branchId, "cash.settings.manage")
               ) {
                 await this.approvalsFacade.assertPermissionOrConsumeApprovalInCurrentTx(principal, {
                   permission: "cash.session.review",
@@ -825,7 +866,7 @@ export class CashManagementService {
       assertBranchAccess(principal, summary.session.branchId);
       if (
         summary.session.cashierUserId !== principal.actorId &&
-        !principal.permissions.includes("cash.session.view_all")
+        !hasBranchPermission(principal, summary.session.branchId, "cash.session.view_all")
       ) {
         throw new ForbiddenDomainError(
           "You do not have permission to view another cashier's session.",
@@ -999,7 +1040,7 @@ export class CashManagementService {
       assertBranchAccess(principal, preCheck.branchId);
       if (
         preCheck.cashierUserId !== principal.actorId &&
-        !principal.permissions.includes("cash.session.review")
+        !hasBranchPermission(principal, preCheck.branchId, "cash.session.review")
       ) {
         throw new ForbiddenDomainError(
           "You do not have permission to close another cashier's session.",

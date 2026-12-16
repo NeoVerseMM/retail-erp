@@ -1,4 +1,5 @@
 import { Inject, Injectable, Optional } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { compareDecimal } from "@retail-erp/shared-utils";
 import {
   computePasscodeFingerprint,
@@ -11,6 +12,7 @@ import {
 } from "../../../common/domain/domain-error.js";
 import { POS_PIN_ALLOWED_PERMISSION_SET } from "../../../common/domain/rbac-catalog.js";
 import type { AuthenticatedPrincipal } from "../../../common/domain/tenant-context.js";
+import { RedisRateLimitStore } from "../../../common/infrastructure/security/redis-rate-limit.store.js";
 import { PosAccessFacade } from "../../cash-management/application/pos-access.facade.js";
 import {
   AUTH_REPOSITORY_PORT,
@@ -21,6 +23,7 @@ import {
 
 const CACHE_TTL_MS = 15_000;
 const MAX_CACHE_ENTRIES = 2000;
+const REVOCATION_EPOCH_TTL_SECONDS = 120;
 
 export type VersionedJwtClaimsPayload = JwtClaimsPayload & { readonly tv?: number };
 
@@ -31,6 +34,8 @@ interface CacheEntry {
   readonly userId: string;
   readonly tenantId: string | null;
   readonly customerId?: string;
+  readonly tenantEpoch: string | null;
+  readonly userEpoch: string | null;
   readonly expiresAt: number;
   readonly principal: CachedPrincipalSnapshot;
 }
@@ -38,11 +43,47 @@ interface CacheEntry {
 @Injectable()
 export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
   private readonly cache = new Map<string, CacheEntry>();
+  private readonly envPrefix: string;
 
   constructor(
     @Inject(AUTH_REPOSITORY_PORT) private readonly authRepo: AuthRepositoryPort,
     @Optional() private readonly posAccessFacade?: PosAccessFacade,
-  ) {}
+    @Optional() private readonly redisStore?: RedisRateLimitStore,
+    @Optional() @Inject(ConfigService) configService?: ConfigService,
+  ) {
+    const rawEnv =
+      configService && typeof configService.get === "function"
+        ? (configService.get<string>("NODE_ENV") ?? "development")
+        : "development";
+    this.envPrefix = rawEnv.trim().toLowerCase() || "development";
+  }
+
+  private tenantEpochKey(tenantId: string): string {
+    return `erp:v1:${this.envPrefix}:sec-epoch:t:${tenantId}`;
+  }
+
+  private userEpochKey(userId: string): string {
+    return `erp:v1:${this.envPrefix}:sec-epoch:u:${userId}`;
+  }
+
+  private bumpDistributedEpoch(key: string): void {
+    if (!this.redisStore?.isConfigured()) {
+      return;
+    }
+    const epoch = `${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
+    void this.redisStore.setEx(key, REVOCATION_EPOCH_TTL_SECONDS, epoch).catch(() => undefined);
+  }
+
+  private async readDistributedEpoch(key: string | null): Promise<string | null> {
+    if (!key || !this.redisStore?.isConfigured()) {
+      return null;
+    }
+    try {
+      return await this.redisStore.get(key);
+    } catch {
+      return null;
+    }
+  }
 
   invalidateUser(userId: string): void {
     for (const [key, entry] of this.cache.entries()) {
@@ -50,6 +91,7 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
         this.cache.delete(key);
       }
     }
+    this.bumpDistributedEpoch(this.userEpochKey(userId));
   }
 
   invalidateTenant(tenantId: string): void {
@@ -58,6 +100,7 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
         this.cache.delete(key);
       }
     }
+    this.bumpDistributedEpoch(this.tenantEpochKey(tenantId));
   }
 
   invalidateCustomer(tenantId: string, customerId?: string): void {
@@ -70,6 +113,7 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
         this.cache.delete(key);
       }
     }
+    this.bumpDistributedEpoch(this.tenantEpochKey(tenantId));
   }
 
   invalidateAll(): void {
@@ -90,7 +134,7 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
     return `S:${claims.tenantId ?? ""}:${claims.sub}:${claims.membershipId ?? ""}:${tv}`;
   }
 
-  private getCached(key: string): CachedPrincipalSnapshot | undefined {
+  private async getCached(key: string): Promise<CachedPrincipalSnapshot | undefined> {
     const entry = this.cache.get(key);
     if (!entry) {
       return undefined;
@@ -98,6 +142,16 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
     if (Date.now() >= entry.expiresAt) {
       this.cache.delete(key);
       return undefined;
+    }
+    if (this.redisStore?.isConfigured()) {
+      const [liveTenantEpoch, liveUserEpoch] = await Promise.all([
+        this.readDistributedEpoch(entry.tenantId ? this.tenantEpochKey(entry.tenantId) : null),
+        this.readDistributedEpoch(this.userEpochKey(entry.userId)),
+      ]);
+      if (liveTenantEpoch !== entry.tenantEpoch || liveUserEpoch !== entry.userEpoch) {
+        this.cache.delete(key);
+        return undefined;
+      }
     }
     // Refresh insertion order for LRU eviction.
     this.cache.delete(key);
@@ -130,10 +184,17 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
     requestId: string,
   ): Promise<AuthenticatedPrincipal> {
     const cacheKey = this.buildCacheKey(claims);
-    const cached = this.getCached(cacheKey);
+    const cached = await this.getCached(cacheKey);
     if (cached) {
       return { ...cached, requestId } as AuthenticatedPrincipal;
     }
+
+    const [tenantEpoch, userEpoch] = this.redisStore?.isConfigured()
+      ? await Promise.all([
+          this.readDistributedEpoch(claims.tenantId ? this.tenantEpochKey(claims.tenantId) : null),
+          this.readDistributedEpoch(this.userEpochKey(claims.sub)),
+        ])
+      : [null, null];
 
     if (claims.actorType === "CUSTOMER") {
       if (!claims.tenantId || !claims.customerId) {
@@ -148,6 +209,12 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
       }
       if (tenant.status === "SUSPENDED") {
         throw new ForbiddenDomainError("Tenant account is suspended.", "TENANT_SUSPENDED");
+      }
+      if (tenant.databaseStatus !== undefined && tenant.databaseStatus !== "ACTIVE") {
+        throw new ForbiddenDomainError(
+          "Tenant business database is unavailable.",
+          "TENANT_DATABASE_UNAVAILABLE",
+        );
       }
       const identity = await this.authRepo.findCustomerPortalIdentityById(
         claims.tenantId,
@@ -184,6 +251,8 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
         userId: claims.sub,
         tenantId: claims.tenantId,
         customerId: claims.customerId,
+        tenantEpoch,
+        userEpoch,
         principal: customerSnapshot,
       });
 
@@ -214,6 +283,8 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
       this.setCached(cacheKey, {
         userId: user.id,
         tenantId: null,
+        tenantEpoch: null,
+        userEpoch,
         principal: principalSnapshot,
       });
       return { ...principalSnapshot, requestId } as AuthenticatedPrincipal;
@@ -241,6 +312,13 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
 
     if (membership.tenantStatus === "SUSPENDED") {
       throw new ForbiddenDomainError("Tenant account is suspended.", "TENANT_SUSPENDED");
+    }
+
+    if (membership.databaseStatus !== undefined && membership.databaseStatus !== "ACTIVE") {
+      throw new ForbiddenDomainError(
+        "Tenant business database is unavailable.",
+        "TENANT_DATABASE_UNAVAILABLE",
+      );
     }
 
     const authz = await this.authRepo.resolveStaffAuthorization(
@@ -315,6 +393,8 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
       this.setCached(cacheKey, {
         userId: user.id,
         tenantId: claims.tenantId,
+        tenantEpoch,
+        userEpoch,
         principal: principalSnapshot,
       });
       return { ...principalSnapshot, requestId } as AuthenticatedPrincipal;
@@ -349,6 +429,8 @@ export class AuthSessionVerifierAdapter implements AuthSessionVerifierPort {
     this.setCached(cacheKey, {
       userId: user.id,
       tenantId: claims.tenantId,
+      tenantEpoch,
+      userEpoch,
       principal: principalSnapshot,
     });
     return { ...principalSnapshot, requestId } as AuthenticatedPrincipal;

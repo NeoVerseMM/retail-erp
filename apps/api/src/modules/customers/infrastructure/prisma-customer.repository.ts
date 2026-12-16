@@ -544,7 +544,9 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
         ? [...input.allowedBranchIds]
         : undefined;
     const branchWhere = branchScopeIds ? { in: branchScopeIds } : undefined;
-    const buildBranchRawSql = (colSql: string): Prisma.Sql => {
+    const buildBranchRawSql = (
+      colSql: '"i"."branch_id"' | '"sr"."branch_id"' | '"p"."branch_id"',
+    ): Prisma.Sql => {
       const col = Prisma.raw(colSql);
       if (branchScopeIds !== undefined) {
         if (branchScopeIds.length === 0) {

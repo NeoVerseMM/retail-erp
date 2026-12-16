@@ -17,6 +17,7 @@ import {
 } from "../../../common/application/unit-of-work.port.js";
 import {
   assertBranchAccess,
+  hasBranchPermission,
   resolveScopedBranchFilter,
 } from "../../../common/domain/branch-scope.js";
 import {
@@ -493,7 +494,7 @@ export class SalesService {
     assertBranchAccess(principal, input.branchId);
 
     const tenders = input.payments ?? [];
-    if (tenders.length > 0 && !principal.permissions.includes("payments.write")) {
+    if (tenders.length > 0 && !hasBranchPermission(principal, input.branchId, "payments.write")) {
       throw new ForbiddenDomainError(
         "payments.write permission is required to collect payments during checkout.",
         "MISSING_PERMISSION",

@@ -392,7 +392,9 @@ export class PrismaSupplierRepository implements SupplierRepositoryPort {
         ? [...input.allowedBranchIds]
         : undefined;
     const branchWhere = branchScopeIds ? { in: branchScopeIds } : undefined;
-    const buildBranchRawSql = (colSql: string): Prisma.Sql => {
+    const buildBranchRawSql = (
+      colSql: '"pu"."branch_id"' | '"sp"."branch_id"' | '"prt"."branch_id"',
+    ): Prisma.Sql => {
       const col = Prisma.raw(colSql);
       if (branchScopeIds !== undefined) {
         if (branchScopeIds.length === 0) {

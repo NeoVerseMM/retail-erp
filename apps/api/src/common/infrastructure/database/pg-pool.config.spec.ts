@@ -205,5 +205,81 @@ describe("pg-pool.config", () => {
         requestId: "req-plat-1",
       });
     });
+
+    it("records DB query durations, pool idle errors with secret redaction, acquisition timeouts, and isolates throwing metrics", async () => {
+      const poolEmitter = new EventEmitter() as EventEmitter & {
+        connect: () => Promise<unknown>;
+      };
+      poolEmitter.connect = vi
+        .fn()
+        .mockRejectedValueOnce(new Error("timeout exceeded when trying to connect"))
+        .mockRejectedValueOnce(new Error("connect ECONNREFUSED 127.0.0.1:5432"));
+
+      const warn = vi.fn();
+      const error = vi.fn();
+      const logger = { warn, error } as unknown as Logger;
+      const metrics = new MetricsRegistryService();
+
+      instrumentPgPoolForSlowQueries(
+        poolEmitter as unknown as Pool,
+        "business:duwunstardev",
+        logger,
+        metrics,
+        50,
+      );
+
+      // Pool acquisition timeout vs generic connection error
+      await expect(poolEmitter.connect()).rejects.toThrow("timeout exceeded");
+      await expect(poolEmitter.connect()).rejects.toThrow("ECONNREFUSED");
+
+      // Idle pool error with embedded database URL credential -> redacted in log
+      poolEmitter.emit(
+        "error",
+        new Error("Connection terminated postgresql://retail_erp_app:SecretPw@db.neon.tech/app"),
+      );
+
+      expect(error).toHaveBeenCalledOnce();
+      const errorLog = String(error.mock.calls[0]?.[0] ?? "");
+      expect(errorLog).toContain("DB_POOL_ERROR");
+      expect(errorLog).not.toContain("SecretPw");
+      expect(errorLog).toContain("postgresql://[REDACTED]");
+
+      // Fast query records duration without slow-query warning
+      const fakeClient = {
+        query: vi.fn(async () => ({ rows: [] })),
+      } as unknown as PoolClient;
+      poolEmitter.emit("connect", fakeClient);
+      await (fakeClient.query as unknown as (sql: string) => Promise<unknown>)("SELECT 1");
+
+      const snap = metrics.getSnapshot();
+      expect(snap.dbPoolAcquisitionTimeouts).toBe(1);
+      expect(snap.dbConnectionErrors).toBe(2); // 1 connect ECONNREFUSED + 1 pool idle error
+      expect(snap.dbQueryDuration.count).toBe(1);
+
+      // Monitoring failure isolation: throwing metrics must never break client.query
+      const brokenPool = new EventEmitter();
+      const brokenMetrics = {
+        recordDbQueryDuration: () => {
+          throw new Error("Metrics boom");
+        },
+        recordSlowQuery: () => {
+          throw new Error("Metrics boom");
+        },
+      } as unknown as MetricsRegistryService;
+      instrumentPgPoolForSlowQueries(
+        brokenPool as unknown as Pool,
+        "platform",
+        logger,
+        brokenMetrics,
+        0,
+      );
+      const client2 = {
+        query: vi.fn(async () => ({ rows: [{ ok: 1 }] })),
+      } as unknown as PoolClient;
+      brokenPool.emit("connect", client2);
+      await expect(
+        (client2.query as unknown as (sql: string) => Promise<unknown>)("SELECT 1"),
+      ).resolves.toEqual({ rows: [{ ok: 1 }] });
+    });
   });
 });

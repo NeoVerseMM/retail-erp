@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
 import type { Prisma as BusinessPrisma } from "../../../generated/prisma-business/client.js";
 import type { Prisma as PlatformPrisma } from "../../../generated/prisma-platform/client.js";
 import {
@@ -13,8 +13,11 @@ import type {
   UnitOfWorkOptions,
   UnitOfWorkPort,
 } from "../../application/unit-of-work.port.js";
+import { DomainError } from "../../domain/domain-error.js";
 import type { TenantContext } from "../../domain/tenant-context.js";
+import { MetricsRegistryService } from "../observability/metrics-registry.service.js";
 import { PlatformPrismaService } from "./platform-prisma.service.js";
+import { translateDatabaseError } from "./prisma-error-translator.js";
 import { TenantConnectionManager } from "./tenant-connection-manager.service.js";
 
 const DEFAULT_TX_TIMEOUT_MS = 20_000;
@@ -29,7 +32,31 @@ export class PrismaUnitOfWork implements UnitOfWorkPort, PlatformUnitOfWorkPort 
   constructor(
     private readonly platformPrisma: PlatformPrismaService,
     private readonly tenantConnectionManager: TenantConnectionManager,
+    @Optional() private readonly metricsRegistry?: MetricsRegistryService,
   ) {}
+
+  private recordTransactionFailureSafely(error: unknown): void {
+    // Expected 4xx domain/business-rule rejections are normal application behavior, not DB transaction failures.
+    if (error instanceof DomainError && error.statusCode < 500) {
+      return;
+    }
+    try {
+      const translated = translateDatabaseError(error);
+      if (
+        translated &&
+        translated.statusCode < 500 &&
+        translated.code !== "CONCURRENT_MODIFICATION_CONFLICT"
+      ) {
+        return;
+      }
+      this.metricsRegistry?.recordDbTransactionFailure();
+      if (translated?.code === "DATABASE_UNAVAILABLE") {
+        this.metricsRegistry?.recordDbConnectionError();
+      }
+    } catch {
+      // Never allow telemetry errors to mask the original transaction error.
+    }
+  }
 
   /**
    * Executes `work` inside one PostgreSQL interactive transaction on the tenant's
@@ -55,29 +82,34 @@ export class PrismaUnitOfWork implements UnitOfWorkPort, PlatformUnitOfWorkPort 
         context.tenantId,
       );
 
-      return businessClient.$transaction(
-        async (tx) => {
-          await tx.$queryRaw`
-            SELECT
-              set_config('app.current_tenant_id', ${context.tenantId}, true),
-              set_config('app.actor_type', ${context.actorType}, true),
-              set_config('app.current_customer_id', ${customerId}, true),
-              set_config('lock_timeout', ${lockTimeoutSetting}, true),
-              set_config('statement_timeout', ${statementTimeoutSetting}, true)
-          `;
+      try {
+        return await businessClient.$transaction(
+          async (tx) => {
+            await tx.$queryRaw`
+              SELECT
+                set_config('app.current_tenant_id', ${context.tenantId}, true),
+                set_config('app.actor_type', ${context.actorType}, true),
+                set_config('app.current_customer_id', ${customerId}, true),
+                set_config('lock_timeout', ${lockTimeoutSetting}, true),
+                set_config('statement_timeout', ${statementTimeoutSetting}, true)
+            `;
 
-          const token: TenantTransactionToken = {
-            tenantId: context.tenantId,
-            requestId: context.requestId,
-          };
+            const token: TenantTransactionToken = {
+              tenantId: context.tenantId,
+              requestId: context.requestId,
+            };
 
-          return this.businessTxStorage.run(tx, () => work(token));
-        },
-        {
-          timeout: timeoutMs,
-          maxWait: maxWaitMs,
-        },
-      );
+            return this.businessTxStorage.run(tx, () => work(token));
+          },
+          {
+            timeout: timeoutMs,
+            maxWait: maxWaitMs,
+          },
+        );
+      } catch (error) {
+        this.recordTransactionFailureSafely(error);
+        throw error;
+      }
     };
 
     if (requestCorrelationStorage.getStore()) {
@@ -103,21 +135,26 @@ export class PrismaUnitOfWork implements UnitOfWorkPort, PlatformUnitOfWorkPort 
     const lockTimeoutSetting = `${Math.max(1, Math.floor(lockTimeoutMs))}ms`;
     const statementTimeoutSetting = `${Math.max(1, Math.floor(timeoutMs))}ms`;
 
-    return this.platformPrisma.$transaction(
-      async (tx) => {
-        await tx.$queryRaw`
-          SELECT
-            set_config('lock_timeout', ${lockTimeoutSetting}, true),
-            set_config('statement_timeout', ${statementTimeoutSetting}, true)
-        `;
+    try {
+      return await this.platformPrisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`
+            SELECT
+              set_config('lock_timeout', ${lockTimeoutSetting}, true),
+              set_config('statement_timeout', ${statementTimeoutSetting}, true)
+          `;
 
-        return this.platformTxStorage.run(tx, work);
-      },
-      {
-        timeout: timeoutMs,
-        maxWait: maxWaitMs,
-      },
-    );
+          return this.platformTxStorage.run(tx, work);
+        },
+        {
+          timeout: timeoutMs,
+          maxWait: maxWaitMs,
+        },
+      );
+    } catch (error) {
+      this.recordTransactionFailureSafely(error);
+      throw error;
+    }
   }
 
   /**

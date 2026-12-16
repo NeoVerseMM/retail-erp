@@ -5,6 +5,8 @@ import { buildPaginationMeta } from "../../../common/application/pagination.help
 import { requestCorrelationStorage } from "../../../common/application/request-context.store.js";
 import { NotFoundDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
 import type { PlatformAdminPrincipal } from "../../../common/domain/tenant-context.js";
+import { TenantCacheService } from "../../../common/infrastructure/cache/tenant-cache.service.js";
+import { TenantCalendarService } from "../../../common/infrastructure/database/tenant-calendar.service.js";
 import { TenantConnectionManager } from "../../../common/infrastructure/database/tenant-connection-manager.service.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import { AuthSessionVerifierAdapter } from "../../auth/infrastructure/auth-session-verifier.adapter.js";
@@ -68,7 +70,28 @@ export class PlatformService {
     private readonly passwordHasher: PasswordHasherService,
     private readonly tenantConnectionManager: TenantConnectionManager,
     @Optional() private readonly sessionVerifier?: AuthSessionVerifierAdapter,
+    @Optional() private readonly tenantCache?: TenantCacheService,
+    @Optional() private readonly tenantCalendar?: TenantCalendarService,
   ) {}
+
+  private async invalidateAllTenantCaches(tenantId: string): Promise<void> {
+    this.sessionVerifier?.invalidateTenant(tenantId);
+    this.tenantConnectionManager.invalidateTenant(tenantId);
+    this.tenantCalendar?.invalidateTenant(tenantId);
+    if (this.tenantCache) {
+      await this.tenantCache
+        .invalidateTenantRef(
+          tenantId,
+          "brands:active",
+          "brands:all",
+          "categories:active",
+          "categories:all",
+          "units:all",
+          "permissions:v1",
+        )
+        .catch(() => undefined);
+    }
+  }
 
   async listTenants(
     filter: ListPlatformTenantsFilter,
@@ -148,7 +171,7 @@ export class PlatformService {
       reason: reason?.trim(),
       requestId: principal.requestId,
     });
-    this.sessionVerifier?.invalidateTenant(tenantId);
+    await this.invalidateAllTenantCaches(tenantId);
     return updated;
   }
 
@@ -204,7 +227,7 @@ export class PlatformService {
       ...(command.reason !== undefined ? { reason: command.reason.trim() } : {}),
     });
 
-    this.tenantConnectionManager.invalidateTenant(tenantId);
+    await this.invalidateAllTenantCaches(tenantId);
     return updated;
   }
 

@@ -1,13 +1,27 @@
-name: DB — Neon DEV Migrations
+name: DB — Neon DEV Migrations (Multi-DB Sequential)
+
+# Remote multi-database apply (`dry_run: false`) is gated until explicit owner approval:
+#   - Set GitHub Environment Variable `ENABLE_MULTI_DB_MIGRATION_APPLY=true` in `development`
+#     after reviewing docs/database/MULTI_DATABASE_MIGRATION_RUNBOOK.md.
+#   - Read-only `dry_run: true` executes registry discovery, migration status, and RLS checks only.
+#   - Production secrets are NEVER accessible from this workflow.
 
 on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "Verify DEV targets and run read-only prisma migrate status ONLY (recommended first)"
+        description: "Run read-only registry discovery, status check, and RLS verification ONLY (recommended first)"
         required: true
         default: true
         type: boolean
+      failure_policy:
+        description: "Multi-database failure handling policy (sequential rollout)"
+        required: true
+        default: stop-on-first-failure
+        type: choice
+        options:
+          - stop-on-first-failure
+          - continue-on-failure
 
 permissions:
   contents: read
@@ -18,12 +32,22 @@ concurrency:
 
 jobs:
   migrate-neon-dev:
-    name: Neon DEV Migration Gate (duwunstar_platform_dev & duwunstardev)
+    name: Neon DEV Sequential Multi-DB Migration Gate
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     environment: development
 
     steps:
+      - name: Enforce explicit owner approval gate before remote DEV migration apply
+        if: ${{ !inputs.dry_run }}
+        env:
+          ENABLE_MULTI_DB_MIGRATION_APPLY: ${{ vars.ENABLE_MULTI_DB_MIGRATION_APPLY }}
+        run: |
+          if [ "${ENABLE_MULTI_DB_MIGRATION_APPLY}" != "true" ]; then
+            echo "::error::Remote Neon DEV multi-DB migration apply is gated pending explicit owner approval (set ENABLE_MULTI_DB_MIGRATION_APPLY=true in GitHub Environment 'development' after reviewing docs/database/MULTI_DATABASE_MIGRATION_RUNBOOK.md, or run with dry_run=true for read-only status verification)."
+            exit 1
+          fi
+
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -43,7 +67,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Fail-closed target & migration file verification (DEV only)
+      - name: Fail-closed schema & DEV target preflight validation
         env:
           NODE_ENV: development
           DATABASE_ENV: development
@@ -53,85 +77,75 @@ jobs:
           pnpm --filter @retail-erp/api run prisma:validate
           pnpm --filter @retail-erp/api run prisma:migrate:check -- --target-env development
 
-      - name: Dry-run migration status check (Neon DEV)
-        if: ${{ inputs.dry_run }}
+      - name: Execute registry-driven sequential DEV migration orchestration
         env:
           NODE_ENV: development
           DATABASE_ENV: development
+          DRY_RUN: ${{ inputs.dry_run }}
+          FAILURE_POLICY: ${{ inputs.failure_policy }}
+          DEFAULT_BUSINESS_DB_KEY: ${{ vars.DEFAULT_BUSINESS_DB_KEY || 'duwunstar' }}
           PLATFORM_DIRECT_DATABASE_URL: ${{ secrets.PLATFORM_DIRECT_DATABASE_URL }}
           BUSINESS_DIRECT_DATABASE_URL: ${{ secrets.BUSINESS_DIRECT_DATABASE_URL }}
-        run: pnpm --filter @retail-erp/api run prisma:migrate:check -- --target-env development --status
-
-      - name: Apply pending Prisma migrations to Neon DEV (Platform & Business)
-        if: ${{ !inputs.dry_run }}
-        env:
-          NODE_ENV: development
-          DATABASE_ENV: development
-          PLATFORM_DIRECT_DATABASE_URL: ${{ secrets.PLATFORM_DIRECT_DATABASE_URL }}
-          BUSINESS_DIRECT_DATABASE_URL: ${{ secrets.BUSINESS_DIRECT_DATABASE_URL }}
+          BUSINESS_DIRECT_DB_URL_DUWUNSTAR: ${{ secrets.BUSINESS_DIRECT_DB_URL_DUWUNSTAR }}
         run: |
-          pnpm --filter @retail-erp/api run prisma:migrate:deploy
-          pnpm --filter @retail-erp/api run prisma:migrate:check -- --target-env development --status
-
-      - name: Verify NOBYPASSRLS & FORCE ROW LEVEL SECURITY invariants on Neon DEV
-        if: ${{ !inputs.dry_run }}
-        env:
-          BUSINESS_DIRECT_DATABASE_URL: ${{ secrets.BUSINESS_DIRECT_DATABASE_URL }}
-        run: |
-          if ! command -v psql >/dev/null 2>&1; then
-            sudo apt-get update && sudo apt-get install -y postgresql-client
+          set -o pipefail
+          MODE_FLAG="--status"
+          if [ "${DRY_RUN}" != "true" ]; then
+            MODE_FLAG="--deploy"
           fi
-          psql -X -v ON_ERROR_STOP=1 "$BUSINESS_DIRECT_DATABASE_URL" <<-'EOSQL'
-          DO $$
-          DECLARE
-            v_super boolean;
-            v_bypass boolean;
-            v_total int;
-            v_rls int;
-          BEGIN
-            SELECT rolsuper, rolbypassrls INTO v_super, v_bypass FROM pg_roles WHERE rolname = 'retail_erp_app';
-            IF NOT FOUND OR v_super IS DISTINCT FROM false OR v_bypass IS DISTINCT FROM false THEN
-              RAISE EXCEPTION 'Security invariant failed: retail_erp_app must exist with NOSUPERUSER NOBYPASSRLS';
-            END IF;
-            SELECT count(*)::int, count(*) FILTER (WHERE c.relrowsecurity AND c.relforcerowsecurity)::int
-            INTO v_total, v_rls
-            FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-            WHERE n.nspname = 'business' AND c.relkind = 'r';
-            IF v_total < 68 OR v_rls <> v_total THEN
-              RAISE EXCEPTION 'Security invariant failed: business tables=% force_rls=%', v_total, v_rls;
-            END IF;
-          END
-          $$;
-          EOSQL
+          SUMMARY_PATH="${RUNNER_TEMP}/dev-migration-summary.json"
+          pnpm --filter @retail-erp/api --silent run db:migrate:multi -- \
+            --target-env development \
+            "${MODE_FLAG}" \
+            --failure-policy "${FAILURE_POLICY}" \
+            --json > "${SUMMARY_PATH}"
 
-      - name: Write DEV migration workflow summary (credential-free)
+      - name: Upload credential-free DEV migration summary artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dev-migration-summary-${{ github.run_id }}
+          path: ${{ runner.temp }}/dev-migration-summary.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Write credential-free DEV multi-DB migration summary
         if: always()
         env:
           DRY_RUN: ${{ inputs.dry_run }}
+          FAILURE_POLICY: ${{ inputs.failure_policy }}
           JOB_STATUS: ${{ job.status }}
-          PLATFORM_DIRECT_DATABASE_URL: ${{ secrets.PLATFORM_DIRECT_DATABASE_URL }}
-          BUSINESS_DIRECT_DATABASE_URL: ${{ secrets.BUSINESS_DIRECT_DATABASE_URL }}
         run: |
           node -e '
             const fs = require("node:fs");
-            const safeDb = (raw) => {
-              try {
-                const u = new URL((raw || "").trim());
-                return `${u.hostname}/${decodeURIComponent(u.pathname.replace(/^\/+/, ""))}`;
-              } catch { return "<unconfigured>"; }
-            };
-            const summary = [
-              "### Neon DEV Database Migration Summary",
+            const summaryPath = `${process.env.RUNNER_TEMP}/dev-migration-summary.json`;
+            const lines = [
+              "### Neon DEV Multi-Database Migration Summary",
               "",
               "- **Target Environment:** `dev` (GitHub Environment: `development`)",
-              `- **Execution Mode:** \`${process.env.DRY_RUN === "true" ? "DRY RUN (status only)" : "APPLY (prisma migrate deploy)"}\``,
-              `- **Platform Target:** \`${safeDb(process.env.PLATFORM_DIRECT_DATABASE_URL)}\``,
-              `- **Business Target:** \`${safeDb(process.env.BUSINESS_DIRECT_DATABASE_URL)}\``,
+              `- **Execution Mode:** \`${process.env.DRY_RUN === "true" ? "DRY RUN (--status)" : "APPLY (--deploy, sequential + advisory lock)"}\``,
+              `- **Failure Policy:** \`${process.env.FAILURE_POLICY}\``,
               "- **Production Isolated:** YES (zero Production secrets accessible in `development` environment)",
-              `- **Outcome:** \`${process.env.JOB_STATUS}\``,
+              `- **Job Outcome:** \`${process.env.JOB_STATUS}\``,
               "",
-            ].join("\n");
+            ];
+            if (fs.existsSync(summaryPath)) {
+              const s = JSON.parse(fs.readFileSync(summaryPath, "utf8"));
+              lines.push(
+                `- **Run ID:** \`${s.runId}\``,
+                `- **Overall Status:** \`${s.overallStatus}\` (discovered=${s.totalDiscovered}, eligible=${s.totalEligible}, excluded=${s.totalExcluded}, validated=${s.totalValidated}, upToDate=${s.totalUpToDate}, migrated=${s.totalMigrated}, pending=${s.totalPending}, skipped=${s.totalSkipped}, failed=${s.totalFailed}, durationMs=${s.durationMs})`,
+                "",
+                "| Domain | dbKey | Database | Status | Pending Before | Applied After | Lock | FORCE RLS | Duration (ms) | Error Code |",
+                "| :--- | :--- | :--- | :---: | ---: | ---: | :---: | :---: | ---: | :--- |",
+              );
+              for (const r of s.results || []) {
+                const lockStr = r.lock ? (r.lock.acquired ? (r.lock.released ? "ok" : "held") : "contested") : "-";
+                const rlsStr = r.databaseDomain === "business" && r.verification ? `${r.verification.forceRlsTableCount ?? "-"}/${r.verification.businessTableCount ?? "-"}` : "n/a";
+                lines.push(`| \`${r.databaseDomain}\` | \`${r.dbKey}\` | \`${r.databaseName}\` | \`${r.status}\` | ${r.pendingBeforeCount ?? "-"} | ${r.appliedAfterCount ?? "-"} | \`${lockStr}\` | \`${rlsStr}\` | ${r.durationMs} | \`${r.errorCode ?? "-"}\` |`);
+              }
+              lines.push("");
+            }
             if (process.env.GITHUB_STEP_SUMMARY) {
-              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
             }
           '

@@ -17,6 +17,7 @@ import {
 } from "../../../common/application/unit-of-work.port.js";
 import {
   assertBranchAccess,
+  hasBranchPermission,
   resolveScopedBranchFilter,
 } from "../../../common/domain/branch-scope.js";
 import {
@@ -146,8 +147,8 @@ function shouldMaskBlindValues(
     return false;
   }
   const isReviewer =
-    principal.permissions.includes("inventory.count.manage") ||
-    principal.permissions.includes("inventory.adjust.approve");
+    hasBranchPermission(principal, summary.branchId, "inventory.count.manage") ||
+    hasBranchPermission(principal, summary.branchId, "inventory.adjust.approve");
   return summary.status === "IN_PROGRESS" || (!isReviewer && summary.status === "SUBMITTED");
 }
 
@@ -592,7 +593,7 @@ export class StockCountsService {
             "STOCK_COUNT_UNCOUNTED_LINES",
           );
         }
-        if (!principal.permissions.includes("inventory.count.manage")) {
+        if (!hasBranchPermission(principal, summary.branchId, "inventory.count.manage")) {
           throw new ForbiddenDomainError(
             "Only a manager with inventory.count.manage can submit with skipped uncounted lines.",
             "FORBIDDEN_SKIP_UNCOUNTED_LINES",

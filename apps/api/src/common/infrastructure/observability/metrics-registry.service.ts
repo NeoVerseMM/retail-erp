@@ -2,11 +2,36 @@ import { Injectable } from "@nestjs/common";
 import { requestCorrelationStorage } from "../../application/request-context.store.js";
 
 export const MAX_TRACKED_TENANTS = 500;
+export const MAX_TRACKED_DB_KEYS = 32;
 export const TOP_TENANTS_SNAPSHOT_LIMIT = 20;
 export const TOP_TENANTS_PROMETHEUS_LIMIT = 10;
 
 const SLOW_REQUEST_THRESHOLD_MS = 250;
 const TENANT_IDLE_EVICTION_MS = 60 * 60_000;
+const SAFE_CONTROLLED_DB_KEY_REGEX = /^[a-z][a-z0-9_]{1,63}$/;
+
+export type DependencyAvailabilityState = "up" | "down" | "unknown";
+export type RedisAvailabilityState = "up" | "down" | "not_configured";
+export type OperationalJobMetricType = "backup" | "restore" | "migration";
+export type OperationalJobMetricPhase = "started" | "succeeded" | "failed";
+
+export interface DependencyHealthMetricsSnapshot {
+  readonly platformDb: DependencyAvailabilityState;
+  readonly businessDbByKey: Readonly<Record<string, "up" | "down">>;
+  readonly redis: RedisAvailabilityState;
+}
+
+export interface OperationalJobMetricSummary {
+  readonly totalStarted: number;
+  readonly totalSucceeded: number;
+  readonly totalFailed: number;
+  readonly consecutiveFailures: number;
+  readonly lastStatus: OperationalJobMetricPhase | "never_run";
+  readonly lastDbKey: string | null;
+  readonly lastSuccessTimestampSeconds: number | null;
+  readonly lastDurationMs: number | null;
+  readonly lastFailureClassification: string;
+}
 
 export interface TenantTelemetrySummary {
   readonly tenantId: string;
@@ -47,6 +72,7 @@ export interface LatencyMetricsSnapshot {
   readonly memoryRssMb: number;
   readonly totalRequests: number;
   readonly serverErrors: number;
+  readonly http5xxRatePercent: number;
   readonly slowRequests: number;
   readonly overallP50Ms: number;
   readonly overallP95Ms: number;
@@ -56,15 +82,21 @@ export interface LatencyMetricsSnapshot {
   readonly posCheckoutAvgMs: number;
   readonly overall: LatencyWindowStats;
   readonly posCheckout: LatencyWindowStats;
+  readonly dbQueryDuration: LatencyWindowStats;
   readonly statusClasses: HttpStatusClassCounters;
   readonly slowQueriesOver100Ms: number;
   readonly dbTimeoutsAndConflicts: number;
+  readonly dbConnectionErrors: number;
+  readonly dbPoolAcquisitionTimeouts: number;
+  readonly dbTransactionFailures: number;
   readonly tenantRoutingFailures: number;
   readonly rateLimitRejections: number;
   readonly redisRateLimitFallbacks: number;
   readonly authFailures: number;
   readonly accountLockouts: number;
   readonly refreshTokenReuses: number;
+  readonly dependencies: DependencyHealthMetricsSnapshot;
+  readonly operationalJobs: Readonly<Record<OperationalJobMetricType, OperationalJobMetricSummary>>;
   readonly topTenants: readonly TenantTelemetrySummary[];
 }
 
@@ -178,12 +210,46 @@ function escapePrometheusLabel(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n");
 }
 
+interface MutableOperationalJobMetrics {
+  totalStarted: number;
+  totalSucceeded: number;
+  totalFailed: number;
+  consecutiveFailures: number;
+  lastStatus: OperationalJobMetricPhase | "never_run";
+  lastDbKey: string | null;
+  lastSuccessTimestampSeconds: number | null;
+  lastDurationMs: number | null;
+  lastFailureClassification: string;
+}
+
+function createEmptyJobMetrics(): MutableOperationalJobMetrics {
+  return {
+    totalStarted: 0,
+    totalSucceeded: 0,
+    totalFailed: 0,
+    consecutiveFailures: 0,
+    lastStatus: "never_run",
+    lastDbKey: null,
+    lastSuccessTimestampSeconds: null,
+    lastDurationMs: null,
+    lastFailureClassification: "NONE",
+  };
+}
+
 @Injectable()
 export class MetricsRegistryService {
   private readonly startedAtMs = Date.now();
   private readonly overallBuffer = new CircularLatencyBuffer(2000);
   private readonly posCheckoutBuffer = new CircularLatencyBuffer(1000);
+  private readonly dbQueryBuffer = new CircularLatencyBuffer(2000);
   private readonly tenantMetrics = new Map<string, MutableTenantMetrics>();
+  private readonly businessDbAvailability = new Map<string, "up" | "down">();
+  private readonly operationalJobs: Record<OperationalJobMetricType, MutableOperationalJobMetrics> =
+    {
+      backup: createEmptyJobMetrics(),
+      restore: createEmptyJobMetrics(),
+      migration: createEmptyJobMetrics(),
+    };
 
   private totalRequests = 0;
   private serverErrors = 0;
@@ -194,12 +260,18 @@ export class MetricsRegistryService {
 
   private slowQueriesOver100Ms = 0;
   private dbTimeoutsAndConflicts = 0;
+  private dbConnectionErrors = 0;
+  private dbPoolAcquisitionTimeouts = 0;
+  private dbTransactionFailures = 0;
   private tenantRoutingFailures = 0;
   private rateLimitRejections = 0;
   private redisRateLimitFallbacks = 0;
   private authFailures = 0;
   private accountLockouts = 0;
   private refreshTokenReuses = 0;
+
+  private platformDbAvailability: DependencyAvailabilityState = "unknown";
+  private redisAvailability: RedisAvailabilityState = "not_configured";
 
   recordHttpRequest(input: {
     readonly method: string;
@@ -287,6 +359,87 @@ export class MetricsRegistryService {
     this.accountLockouts += 1;
   }
 
+  recordDbQueryDuration(durationMs: number): void {
+    try {
+      this.dbQueryBuffer.push(durationMs);
+    } catch {
+      // Never propagate telemetry errors to normal DB traffic.
+    }
+  }
+
+  recordDbConnectionError(): void {
+    this.dbConnectionErrors += 1;
+  }
+
+  recordDbPoolAcquisitionTimeout(): void {
+    this.dbPoolAcquisitionTimeouts += 1;
+  }
+
+  recordDbTransactionFailure(): void {
+    this.dbTransactionFailures += 1;
+  }
+
+  recordPlatformDbAvailability(available: boolean): void {
+    this.platformDbAvailability = available ? "up" : "down";
+  }
+
+  recordBusinessDbAvailability(dbKey: string, available: boolean): void {
+    const normalized = dbKey.trim().toLowerCase();
+    const safeKey = SAFE_CONTROLLED_DB_KEY_REGEX.test(normalized) ? normalized : "other";
+    if (
+      !this.businessDbAvailability.has(safeKey) &&
+      this.businessDbAvailability.size >= MAX_TRACKED_DB_KEYS
+    ) {
+      this.businessDbAvailability.set("other", available ? "up" : "down");
+      return;
+    }
+    this.businessDbAvailability.set(safeKey, available ? "up" : "down");
+  }
+
+  recordRedisAvailability(state: RedisAvailabilityState): void {
+    this.redisAvailability = state;
+  }
+
+  recordOperationalJobEvent(input: {
+    readonly jobType: OperationalJobMetricType;
+    readonly phase: OperationalJobMetricPhase;
+    readonly dbKey?: string;
+    readonly durationMs?: number;
+    readonly timestampMs?: number;
+    readonly failureClassification?: string;
+  }): void {
+    try {
+      const target = this.operationalJobs[input.jobType];
+      target.lastStatus = input.phase;
+      if (input.dbKey !== undefined) {
+        const normalized = input.dbKey.trim().toLowerCase();
+        target.lastDbKey = SAFE_CONTROLLED_DB_KEY_REGEX.test(normalized) ? normalized : "all";
+      }
+      if (input.phase === "started") {
+        target.totalStarted += 1;
+      } else if (input.phase === "succeeded") {
+        target.totalSucceeded += 1;
+        target.consecutiveFailures = 0;
+        target.lastDurationMs =
+          input.durationMs !== undefined && Number.isFinite(input.durationMs)
+            ? Math.max(0, Math.round(input.durationMs))
+            : 0;
+        target.lastSuccessTimestampSeconds = Math.floor((input.timestampMs ?? Date.now()) / 1000);
+        target.lastFailureClassification = "NONE";
+      } else {
+        target.totalFailed += 1;
+        target.consecutiveFailures += 1;
+        target.lastDurationMs =
+          input.durationMs !== undefined && Number.isFinite(input.durationMs)
+            ? Math.max(0, Math.round(input.durationMs))
+            : 0;
+        target.lastFailureClassification = input.failureClassification ?? "UNKNOWN_ERROR";
+      }
+    } catch {
+      // Never propagate telemetry errors to operational jobs.
+    }
+  }
+
   recordRefreshTokenReuse(): void {
     this.refreshTokenReuses += 1;
   }
@@ -344,12 +497,23 @@ export class MetricsRegistryService {
     const rssMb = Number((process.memoryUsage().rss / (1024 * 1024)).toFixed(2));
     const overall = this.overallBuffer.getStats();
     const posCheckout = this.posCheckoutBuffer.getStats();
+    const dbQueryDuration = this.dbQueryBuffer.getStats();
+    const http5xxRatePercent =
+      this.totalRequests > 0
+        ? Number(((this.serverErrors / this.totalRequests) * 100).toFixed(2))
+        : 0;
+
+    const businessDbByKey: Record<string, "up" | "down"> = {};
+    for (const [k, v] of this.businessDbAvailability.entries()) {
+      businessDbByKey[k] = v;
+    }
 
     return {
       uptimeSeconds: Math.floor((Date.now() - this.startedAtMs) / 1000),
       memoryRssMb: rssMb,
       totalRequests: this.totalRequests,
       serverErrors: this.serverErrors,
+      http5xxRatePercent,
       slowRequests: this.slowRequests,
       overallP50Ms: overall.p50Ms,
       overallP95Ms: overall.p95Ms,
@@ -359,6 +523,7 @@ export class MetricsRegistryService {
       posCheckoutAvgMs: posCheckout.avgMs,
       overall,
       posCheckout,
+      dbQueryDuration,
       statusClasses: {
         status2xx: this.status2xx,
         status4xx: this.status4xx,
@@ -366,12 +531,25 @@ export class MetricsRegistryService {
       },
       slowQueriesOver100Ms: this.slowQueriesOver100Ms,
       dbTimeoutsAndConflicts: this.dbTimeoutsAndConflicts,
+      dbConnectionErrors: this.dbConnectionErrors,
+      dbPoolAcquisitionTimeouts: this.dbPoolAcquisitionTimeouts,
+      dbTransactionFailures: this.dbTransactionFailures,
       tenantRoutingFailures: this.tenantRoutingFailures,
       rateLimitRejections: this.rateLimitRejections,
       redisRateLimitFallbacks: this.redisRateLimitFallbacks,
       authFailures: this.authFailures,
       accountLockouts: this.accountLockouts,
       refreshTokenReuses: this.refreshTokenReuses,
+      dependencies: {
+        platformDb: this.platformDbAvailability,
+        businessDbByKey,
+        redis: this.redisAvailability,
+      },
+      operationalJobs: {
+        backup: { ...this.operationalJobs.backup },
+        restore: { ...this.operationalJobs.restore },
+        migration: { ...this.operationalJobs.migration },
+      },
       topTenants: this.getTopTenants(TOP_TENANTS_SNAPSHOT_LIMIT),
     };
   }
@@ -490,6 +668,34 @@ export class MetricsRegistryService {
       "# HELP retail_erp_db_timeouts_conflicts_total Database statement timeouts, lock timeouts, and serialization conflicts.",
       "# TYPE retail_erp_db_timeouts_conflicts_total counter",
       `retail_erp_db_timeouts_conflicts_total ${snap.dbTimeoutsAndConflicts}`,
+      "# HELP retail_erp_http_5xx_error_rate_ratio Ratio of HTTP 5xx responses to total HTTP requests (0..1).",
+      "# TYPE retail_erp_http_5xx_error_rate_ratio gauge",
+      `retail_erp_http_5xx_error_rate_ratio ${snap.totalRequests > 0 ? Number((snap.serverErrors / snap.totalRequests).toFixed(4)) : 0}`,
+      "# HELP retail_erp_db_query_duration_ms Rolling window database query duration quantiles in ms.",
+      "# TYPE retail_erp_db_query_duration_ms gauge",
+      `retail_erp_db_query_duration_ms{quantile="0.5"} ${snap.dbQueryDuration.p50Ms}`,
+      `retail_erp_db_query_duration_ms{quantile="0.95"} ${snap.dbQueryDuration.p95Ms}`,
+      `retail_erp_db_query_duration_ms{quantile="0.99"} ${snap.dbQueryDuration.p99Ms}`,
+      "# HELP retail_erp_db_connection_errors_total Database pool/client connection errors.",
+      "# TYPE retail_erp_db_connection_errors_total counter",
+      `retail_erp_db_connection_errors_total ${snap.dbConnectionErrors}`,
+      "# HELP retail_erp_db_pool_acquisition_timeouts_total Database pool connection acquisition timeouts.",
+      "# TYPE retail_erp_db_pool_acquisition_timeouts_total counter",
+      `retail_erp_db_pool_acquisition_timeouts_total ${snap.dbPoolAcquisitionTimeouts}`,
+      "# HELP retail_erp_db_transaction_failures_total Failed database interactive transactions.",
+      "# TYPE retail_erp_db_transaction_failures_total counter",
+      `retail_erp_db_transaction_failures_total ${snap.dbTransactionFailures}`,
+      "# HELP retail_erp_operational_job_runs_total Operational database job runs by job type and status.",
+      "# TYPE retail_erp_operational_job_runs_total counter",
+      `retail_erp_operational_job_runs_total{job_type="backup",status="started"} ${snap.operationalJobs.backup.totalStarted}`,
+      `retail_erp_operational_job_runs_total{job_type="backup",status="succeeded"} ${snap.operationalJobs.backup.totalSucceeded}`,
+      `retail_erp_operational_job_runs_total{job_type="backup",status="failed"} ${snap.operationalJobs.backup.totalFailed}`,
+      `retail_erp_operational_job_runs_total{job_type="restore",status="started"} ${snap.operationalJobs.restore.totalStarted}`,
+      `retail_erp_operational_job_runs_total{job_type="restore",status="succeeded"} ${snap.operationalJobs.restore.totalSucceeded}`,
+      `retail_erp_operational_job_runs_total{job_type="restore",status="failed"} ${snap.operationalJobs.restore.totalFailed}`,
+      `retail_erp_operational_job_runs_total{job_type="migration",status="started"} ${snap.operationalJobs.migration.totalStarted}`,
+      `retail_erp_operational_job_runs_total{job_type="migration",status="succeeded"} ${snap.operationalJobs.migration.totalSucceeded}`,
+      `retail_erp_operational_job_runs_total{job_type="migration",status="failed"} ${snap.operationalJobs.migration.totalFailed}`,
       "# HELP retail_erp_tenant_routing_failures_total Tenant DB routing or suspension rejections.",
       "# TYPE retail_erp_tenant_routing_failures_total counter",
       `retail_erp_tenant_routing_failures_total ${snap.tenantRoutingFailures}`,
@@ -544,6 +750,54 @@ export class MetricsRegistryService {
       }
     }
 
+    const dependencyGaugeLines: string[] = [];
+    if (snap.dependencies.platformDb !== "unknown") {
+      dependencyGaugeLines.push(
+        `retail_erp_dependency_up{dependency="platform_db"} ${snap.dependencies.platformDb === "up" ? 1 : 0}`,
+      );
+    }
+    if (snap.dependencies.redis !== "not_configured") {
+      dependencyGaugeLines.push(
+        `retail_erp_dependency_up{dependency="redis"} ${snap.dependencies.redis === "up" ? 1 : 0}`,
+      );
+    }
+    if (dependencyGaugeLines.length > 0) {
+      lines.push(
+        "# HELP retail_erp_dependency_up Dependency availability gauge (1=up, 0=down).",
+        "# TYPE retail_erp_dependency_up gauge",
+        ...dependencyGaugeLines,
+      );
+    }
+
+    const businessEntries = Object.entries(snap.dependencies.businessDbByKey);
+    if (businessEntries.length > 0) {
+      lines.push(
+        "# HELP retail_erp_business_db_up Business database availability by controlled db_key (1=up, 0=down).",
+        "# TYPE retail_erp_business_db_up gauge",
+      );
+      for (const [dbKey, status] of businessEntries) {
+        const escapedKey = escapePrometheusLabel(dbKey);
+        lines.push(`retail_erp_business_db_up{db_key="${escapedKey}"} ${status === "up" ? 1 : 0}`);
+      }
+    }
+
+    const jobSuccessTsLines: string[] = [];
+    for (const jobType of ["backup", "restore", "migration"] as const) {
+      const ts = snap.operationalJobs[jobType].lastSuccessTimestampSeconds;
+      if (ts !== null) {
+        jobSuccessTsLines.push(
+          `retail_erp_operational_job_last_success_timestamp_seconds{job_type="${jobType}"} ${ts}`,
+        );
+      }
+    }
+    if (jobSuccessTsLines.length > 0) {
+      lines.push(
+        "# HELP retail_erp_operational_job_last_success_timestamp_seconds Unix timestamp of last successful operational DB job.",
+        "# TYPE retail_erp_operational_job_last_success_timestamp_seconds gauge",
+        ...jobSuccessTsLines,
+      );
+    }
+
     if (pools.length > 0) {
       lines.push(
         "# HELP retail_erp_db_pool_connections PostgreSQL connection pool counts by pool key and state.",
@@ -551,12 +805,24 @@ export class MetricsRegistryService {
       );
       for (const pool of pools) {
         const key = escapePrometheusLabel(pool.key);
+        const active = Math.max(0, pool.totalCount - pool.idleCount);
         lines.push(
           `retail_erp_db_pool_connections{pool="${key}",state="total"} ${pool.totalCount}`,
+          `retail_erp_db_pool_connections{pool="${key}",state="active"} ${active}`,
           `retail_erp_db_pool_connections{pool="${key}",state="idle"} ${pool.idleCount}`,
           `retail_erp_db_pool_connections{pool="${key}",state="waiting"} ${pool.waitingCount}`,
           `retail_erp_db_pool_connections{pool="${key}",state="max"} ${pool.max}`,
         );
+      }
+      lines.push(
+        "# HELP retail_erp_db_pool_utilization_ratio Active connections divided by configured pool max (0..1).",
+        "# TYPE retail_erp_db_pool_utilization_ratio gauge",
+      );
+      for (const pool of pools) {
+        const key = escapePrometheusLabel(pool.key);
+        const active = Math.max(0, pool.totalCount - pool.idleCount);
+        const ratio = pool.max > 0 ? Number((active / pool.max).toFixed(4)) : 0;
+        lines.push(`retail_erp_db_pool_utilization_ratio{pool="${key}"} ${ratio}`);
       }
     }
 

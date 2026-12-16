@@ -2,6 +2,7 @@ import type { Logger } from "@nestjs/common";
 import type { Pool, PoolClient, PoolConfig } from "pg";
 import { requestCorrelationStorage } from "../../application/request-context.store.js";
 import type { MetricsRegistryService } from "../observability/metrics-registry.service.js";
+import { formatStructuredLog, redactSensitiveString } from "../observability/structured-logger.js";
 
 export interface BuildPgPoolConfigInput {
   connectionString: string;
@@ -98,6 +99,17 @@ export function buildPgPoolConfig(input: BuildPgPoolConfigInput): PoolConfig {
 }
 
 const instrumentedClients = new WeakSet<object>();
+const instrumentedPools = new WeakSet<object>();
+
+const POOL_ACQUISITION_TIMEOUT_PATTERN =
+  /(timeout exceeded when trying to connect|connection timeout|timed out)/i;
+
+function resolveSlowQueryThresholdMs(explicitThresholdMs?: number): number {
+  if (explicitThresholdMs !== undefined) {
+    return explicitThresholdMs;
+  }
+  return parsePositiveInt(process.env["DB_SLOW_QUERY_THRESHOLD_MS"], 100);
+}
 
 function extractSafeSqlVerb(queryArg: unknown): string {
   const rawText =
@@ -126,18 +138,78 @@ function extractDbKeyFromPoolKey(poolKey: string, correlationDbKey?: string): st
 }
 
 /**
- * Hooks `pg.Pool` client checkouts to detect and count queries exceeding `thresholdMs`
- * (`default: 100ms`) without logging SQL parameter values or PII.
+ * Hooks `pg.Pool` client checkouts, query execution, and error events to observe:
+ * - Rolling DB query duration & slow queries exceeding `thresholdMs` (`default: 100ms` or `DB_SLOW_QUERY_THRESHOLD_MS`)
+ * - Idle client pool errors (`DB_POOL_ERROR`)
+ * - Pool connection acquisition timeouts and connect errors
+ *
+ * Strictly redacts credentials/PII and isolates telemetry errors so monitoring never crashes DB calls.
  */
 export function instrumentPgPoolForSlowQueries(
   pool: Pool,
   poolKey: string,
   logger: Logger,
   metricsRegistry?: MetricsRegistryService,
-  thresholdMs = 100,
+  thresholdMs?: number,
 ): void {
-  if (typeof pool.on !== "function") {
+  if (typeof pool.on !== "function" || instrumentedPools.has(pool)) {
     return;
+  }
+  instrumentedPools.add(pool);
+
+  const effectiveThresholdMs = resolveSlowQueryThresholdMs(thresholdMs);
+
+  pool.on("error", (err: Error) => {
+    try {
+      metricsRegistry?.recordDbConnectionError();
+      const correlation = requestCorrelationStorage.getStore();
+      const dbKey = extractDbKeyFromPoolKey(poolKey, correlation?.dbKey);
+      logger.error(
+        formatStructuredLog({
+          severity: "ERROR",
+          event: "DB_POOL_ERROR",
+          requestId: correlation?.requestId ?? "system",
+          tenantId: correlation?.tenantId ?? null,
+          dbKey,
+          fields: {
+            poolKey,
+            errorName: err?.name ?? "Error",
+            reason: redactSensitiveString(err?.message ?? "Idle pg.Pool client error"),
+          },
+        }),
+      );
+    } catch {
+      // Never propagate logging/metrics failures from pool error handlers.
+    }
+  });
+
+  if (typeof pool.connect === "function") {
+    const origConnect = pool.connect.bind(pool) as (...args: unknown[]) => unknown;
+    (pool as unknown as { connect: (...args: unknown[]) => unknown }).connect = (
+      ...args: unknown[]
+    ): unknown => {
+      const result = origConnect(...args);
+      if (
+        result &&
+        typeof result === "object" &&
+        typeof (result as Promise<unknown>).catch === "function"
+      ) {
+        return (result as Promise<unknown>).catch((err: unknown) => {
+          try {
+            const msg = err instanceof Error ? err.message : String(err);
+            if (POOL_ACQUISITION_TIMEOUT_PATTERN.test(msg)) {
+              metricsRegistry?.recordDbPoolAcquisitionTimeout();
+            } else {
+              metricsRegistry?.recordDbConnectionError();
+            }
+          } catch {
+            // Isolate telemetry failure.
+          }
+          throw err;
+        });
+      }
+      return result;
+    };
   }
 
   pool.on("connect", (client: PoolClient) => {
@@ -159,25 +231,34 @@ export function instrumentPgPoolForSlowQueries(
         typeof (result as Promise<unknown>).finally === "function"
       ) {
         return (result as Promise<unknown>).finally(() => {
-          const durationMs = Number(process.hrtime.bigint() - startNs) / 1_000_000;
-          if (durationMs >= thresholdMs) {
-            const correlation = requestCorrelationStorage.getStore() ?? correlationAtInvoke;
-            const tenantId = correlation?.tenantId;
-            const requestId = correlation?.requestId ?? "system";
-            const dbKey = extractDbKeyFromPoolKey(poolKey, correlation?.dbKey);
-            metricsRegistry?.recordSlowQuery(tenantId);
-            const verb = extractSafeSqlVerb(args[0]);
-            logger.warn(
-              JSON.stringify({
-                event: "SLOW_DB_QUERY",
-                poolKey,
-                dbKey,
-                tenantId: tenantId ?? null,
-                verb,
-                durationMs: Number(durationMs.toFixed(2)),
-                requestId,
-              }),
-            );
+          try {
+            const durationMs = Number(process.hrtime.bigint() - startNs) / 1_000_000;
+            metricsRegistry?.recordDbQueryDuration(durationMs);
+            if (durationMs >= effectiveThresholdMs) {
+              const correlation = requestCorrelationStorage.getStore() ?? correlationAtInvoke;
+              const tenantId = correlation?.tenantId;
+              const requestId = correlation?.requestId ?? "system";
+              const dbKey = extractDbKeyFromPoolKey(poolKey, correlation?.dbKey);
+              metricsRegistry?.recordSlowQuery(tenantId);
+              const verb = extractSafeSqlVerb(args[0]);
+              logger.warn(
+                formatStructuredLog({
+                  severity: "WARN",
+                  event: "SLOW_DB_QUERY",
+                  requestId,
+                  tenantId: tenantId ?? null,
+                  dbKey,
+                  fields: {
+                    poolKey,
+                    verb,
+                    durationMs: Number(durationMs.toFixed(2)),
+                    thresholdMs: effectiveThresholdMs,
+                  },
+                }),
+              );
+            }
+          } catch {
+            // Never propagate monitoring failures into active DB queries.
           }
         });
       }

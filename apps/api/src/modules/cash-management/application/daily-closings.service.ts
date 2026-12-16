@@ -21,7 +21,8 @@ import {
 } from "../../../common/application/unit-of-work.port.js";
 import {
   assertBranchAccess,
-  resolveScopedBranchFilter,
+  assertBranchAnyPermission,
+  resolveBranchFilterForAnyPermission,
 } from "../../../common/domain/branch-scope.js";
 import {
   businessDateBounds,
@@ -77,19 +78,14 @@ export interface SerializedDailyClosingDetail extends DailyClosingDetailRecord {
   readonly snapshot: DailyClosingSnapshotPayload | null;
 }
 
-function assertDailyClosingReadPermission(principal: StaffTenantContext): void {
-  const allowed =
-    principal.permissions.includes("cash.closing.confirm") ||
-    principal.permissions.includes("cash.closing.reopen") ||
-    principal.permissions.includes("cash.session.view_all") ||
-    principal.permissions.includes("reports.read");
-  if (!allowed) {
-    throw new ForbiddenDomainError(
-      "Permission to view daily closings (cash.closing.confirm, cash.session.view_all, or reports.read) is required.",
-      "INSUFFICIENT_PERMISSIONS",
-    );
-  }
-}
+const DAILY_CLOSING_READ_PERMISSIONS = [
+  "cash.closing.confirm",
+  "cash.closing.reopen",
+  "cash.session.view_all",
+  "reports.read",
+] as const;
+const DAILY_CLOSING_READ_ERROR =
+  "Permission to view daily closings (cash.closing.confirm, cash.session.view_all, or reports.read) is required.";
 
 function methodAmount(
   list: readonly DailyClosingPaymentMethodTotal[],
@@ -272,7 +268,12 @@ export class DailyClosingsService {
     principal: StaffTenantContext,
     query: { readonly branchId?: string; readonly businessDate?: string },
   ): Promise<DailyClosingPreviewResult> {
-    assertDailyClosingReadPermission(principal);
+    if (
+      !principal.isOwner &&
+      !DAILY_CLOSING_READ_PERMISSIONS.some((perm) => principal.permissions.includes(perm))
+    ) {
+      throw new ForbiddenDomainError(DAILY_CLOSING_READ_ERROR, "INSUFFICIENT_PERMISSIONS");
+    }
     const branchId = query.branchId ?? principal.branchId;
     if (!branchId) {
       throw new ValidationDomainError(
@@ -280,7 +281,12 @@ export class DailyClosingsService {
         "BRANCH_REQUIRED",
       );
     }
-    assertBranchAccess(principal, branchId);
+    assertBranchAnyPermission(
+      principal,
+      branchId,
+      DAILY_CLOSING_READ_PERMISSIONS,
+      DAILY_CLOSING_READ_ERROR,
+    );
 
     const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
     const businessDate = query.businessDate ?? toBusinessDate(new Date(), calendar.timezone);
@@ -363,8 +369,12 @@ export class DailyClosingsService {
     readonly data: readonly DailyClosingRecord[];
     readonly meta: ReturnType<typeof buildPaginationMeta>;
   }> {
-    assertDailyClosingReadPermission(principal);
-    const scope = resolveScopedBranchFilter(principal, query.branchId);
+    const scope = resolveBranchFilterForAnyPermission(
+      principal,
+      query.branchId,
+      DAILY_CLOSING_READ_PERMISSIONS,
+      DAILY_CLOSING_READ_ERROR,
+    );
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const res = await this.repo.listDailyClosings({
         tenantId: principal.tenantId,
@@ -386,7 +396,12 @@ export class DailyClosingsService {
     principal: StaffTenantContext,
     id: string,
   ): Promise<SerializedDailyClosingDetail> {
-    assertDailyClosingReadPermission(principal);
+    if (
+      !principal.isOwner &&
+      !DAILY_CLOSING_READ_PERMISSIONS.some((perm) => principal.permissions.includes(perm))
+    ) {
+      throw new ForbiddenDomainError(DAILY_CLOSING_READ_ERROR, "INSUFFICIENT_PERMISSIONS");
+    }
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const detail = await this.repo.findDailyClosingDetailById(principal.tenantId, id);
       if (!detail) {
@@ -395,7 +410,12 @@ export class DailyClosingsService {
           "DAILY_CLOSING_NOT_FOUND",
         );
       }
-      assertBranchAccess(principal, detail.branchId);
+      assertBranchAnyPermission(
+        principal,
+        detail.branchId,
+        DAILY_CLOSING_READ_PERMISSIONS,
+        DAILY_CLOSING_READ_ERROR,
+      );
       const latestSnapshot = detail.snapshots[0]?.snapshotData ?? null;
       return {
         ...detail,

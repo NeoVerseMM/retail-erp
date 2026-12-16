@@ -234,6 +234,13 @@ export class RedisRateLimitStore implements OnModuleDestroy {
     }
     this.target = parseRedisTarget(this.redisUrl);
     this.socketTimeoutMs = socketTimeoutMs;
+    if (!this.target) {
+      try {
+        this.metricsRegistry?.recordRedisAvailability("not_configured");
+      } catch {
+        // Isolate telemetry failure.
+      }
+    }
   }
 
   isConfigured(): boolean {
@@ -279,10 +286,15 @@ export class RedisRateLimitStore implements OnModuleDestroy {
     }
     try {
       const reply = await this.sendCommand(["PING"], timeoutMs);
-      return (
+      const ok =
         (reply.kind === "simple" && reply.value.toUpperCase() === "PONG") ||
-        (reply.kind === "bulk" && reply.value?.toUpperCase() === "PONG")
-      );
+        (reply.kind === "bulk" && reply.value?.toUpperCase() === "PONG");
+      try {
+        this.metricsRegistry?.recordRedisAvailability(ok ? "up" : "down");
+      } catch {
+        // Isolate telemetry failure.
+      }
+      return ok;
     } catch (error) {
       this.recordFallback(error instanceof Error ? error.message : "Redis PING failed");
       return false;
@@ -346,7 +358,14 @@ export class RedisRateLimitStore implements OnModuleDestroy {
   }
 
   private recordFallback(reason: string): void {
-    this.metricsRegistry?.recordRedisFallback();
+    try {
+      this.metricsRegistry?.recordRedisFallback();
+      if (this.target) {
+        this.metricsRegistry?.recordRedisAvailability("down");
+      }
+    } catch {
+      // Isolate telemetry failure.
+    }
     const now = Date.now();
     if (now - this.lastWarnAtMs >= FALLBACK_WARN_INTERVAL_MS && this.target) {
       this.lastWarnAtMs = now;

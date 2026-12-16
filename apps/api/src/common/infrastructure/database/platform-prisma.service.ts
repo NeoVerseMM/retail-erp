@@ -10,6 +10,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { PrismaClient as PlatformPrismaClient } from "../../../generated/prisma-platform/client.js";
 import { MetricsRegistryService } from "../observability/metrics-registry.service.js";
+import { formatStructuredLog, redactSensitiveString } from "../observability/structured-logger.js";
 import { buildPgPoolConfig, instrumentPgPoolForSlowQueries } from "./pg-pool.config.js";
 
 /**
@@ -24,6 +25,7 @@ export class PlatformPrismaService
   private readonly logger = new Logger(PlatformPrismaService.name);
   private readonly pgPool: Pool;
   private readonly maxPoolSize: number;
+  private readonly metricsRegistry?: MetricsRegistryService;
 
   constructor(configService: ConfigService, @Optional() metricsRegistry?: MetricsRegistryService) {
     const databaseUrl = configService.get<string>("PLATFORM_DATABASE_URL")?.trim();
@@ -47,6 +49,7 @@ export class PlatformPrismaService
     super({ adapter });
     this.pgPool = pool;
     this.maxPoolSize = poolConfig.max ?? 15;
+    this.metricsRegistry = metricsRegistry;
     instrumentPgPoolForSlowQueries(pool, "platform", this.logger, metricsRegistry);
   }
 
@@ -63,13 +66,31 @@ export class PlatformPrismaService
   async checkReadiness(): Promise<boolean> {
     try {
       await this.$queryRaw`SELECT 1`;
+      try {
+        this.metricsRegistry?.recordPlatformDbAvailability(true);
+      } catch {
+        // Isolate telemetry failure.
+      }
       return true;
     } catch (error) {
+      try {
+        this.metricsRegistry?.recordPlatformDbAvailability(false);
+        this.metricsRegistry?.recordDbConnectionError();
+      } catch {
+        // Isolate telemetry failure.
+      }
       const reason =
         error instanceof Error
-          ? `${error.name}: ${error.message.replace(/postgres(?:ql)?:\/\/[^\s@]+@/gi, "postgresql://[REDACTED]@")}`
+          ? `${error.name}: ${redactSensitiveString(error.message)}`
           : "UnknownError";
-      this.logger.warn(`Platform PostgreSQL readiness check failed [reason=${reason}].`);
+      this.logger.warn(
+        formatStructuredLog({
+          severity: "WARN",
+          event: "PLATFORM_DB_READINESS_FAILED",
+          dbKey: "platform",
+          fields: { reason },
+        }),
+      );
       return false;
     }
   }

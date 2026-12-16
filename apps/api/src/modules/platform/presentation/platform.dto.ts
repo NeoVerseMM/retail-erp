@@ -391,9 +391,71 @@ export class DbPoolMetricsDto {
 export class PoolConnectionMetricsDto {
   @ApiProperty({ example: "platform" }) readonly key!: string;
   @ApiProperty() readonly totalCount!: number;
+  @ApiProperty() readonly activeCount!: number;
   @ApiProperty() readonly idleCount!: number;
   @ApiProperty() readonly waitingCount!: number;
   @ApiProperty() readonly max!: number;
+  @ApiProperty() readonly utilizationRatio!: number;
+}
+
+export class DependencyHealthMetricsDto {
+  @ApiProperty({ enum: ["up", "down", "unknown"] })
+  readonly platformDb!: "up" | "down" | "unknown";
+
+  @ApiProperty({ type: Object })
+  readonly businessDbByKey!: Readonly<Record<string, "up" | "down">>;
+
+  @ApiProperty({ enum: ["up", "down", "not_configured"] })
+  readonly redis!: "up" | "down" | "not_configured";
+}
+
+export class OperationalJobMetricSummaryDto {
+  @ApiProperty() readonly totalStarted!: number;
+  @ApiProperty() readonly totalSucceeded!: number;
+  @ApiProperty() readonly totalFailed!: number;
+  @ApiProperty() readonly consecutiveFailures!: number;
+  @ApiProperty({ enum: ["started", "succeeded", "failed", "never_run"] })
+  readonly lastStatus!: "started" | "succeeded" | "failed" | "never_run";
+  @ApiPropertyOptional({ nullable: true }) readonly lastDbKey!: string | null;
+  @ApiPropertyOptional({ nullable: true }) readonly lastSuccessTimestampSeconds!: number | null;
+  @ApiPropertyOptional({ nullable: true }) readonly lastDurationMs!: number | null;
+  @ApiProperty() readonly lastFailureClassification!: string;
+}
+
+export class OperationalJobsMetricsDto {
+  @ApiProperty({ type: OperationalJobMetricSummaryDto })
+  readonly backup!: OperationalJobMetricSummaryDto;
+  @ApiProperty({ type: OperationalJobMetricSummaryDto })
+  readonly restore!: OperationalJobMetricSummaryDto;
+  @ApiProperty({ type: OperationalJobMetricSummaryDto })
+  readonly migration!: OperationalJobMetricSummaryDto;
+}
+
+export class OperationalAlertDto {
+  @ApiProperty() readonly alertId!: string;
+  @ApiProperty() readonly ruleCode!: string;
+  @ApiProperty({ enum: ["INFO", "WARNING", "HIGH", "CRITICAL"] })
+  readonly severity!: "INFO" | "WARNING" | "HIGH" | "CRITICAL";
+  @ApiProperty() readonly title!: string;
+  @ApiProperty() readonly whatFailed!: string;
+  @ApiProperty() readonly environment!: string;
+  @ApiProperty() readonly service!: string;
+  @ApiProperty() readonly affectedTarget!: string;
+  @ApiProperty({ format: "date-time" }) readonly detectedAtUtc!: string;
+  @ApiProperty() readonly currentValue!: number | string;
+  @ApiProperty() readonly thresholdValue!: number | string;
+  @ApiProperty() readonly suggestedFirstResponse!: string;
+  @ApiProperty() readonly runbookSection!: string;
+}
+
+export class PlatformAlertsResponseDto {
+  @ApiProperty({ enum: ["ok", "alerts_active"] })
+  readonly status!: "ok" | "alerts_active";
+  @ApiProperty() readonly environment!: string;
+  @ApiProperty({ format: "date-time" }) readonly evaluatedAtUtc!: string;
+  @ApiProperty({ type: [String] }) readonly configuredProviders!: readonly string[];
+  @ApiProperty({ type: [OperationalAlertDto] })
+  readonly activeAlerts!: readonly OperationalAlertDto[];
 }
 
 export class LatencyWindowStatsDto {
@@ -427,6 +489,7 @@ export class PlatformMetricsResponseDto {
   @ApiProperty() readonly memoryRssMb!: number;
   @ApiProperty() readonly totalRequests!: number;
   @ApiProperty() readonly serverErrors!: number;
+  @ApiProperty() readonly http5xxRatePercent!: number;
   @ApiProperty() readonly slowRequests!: number;
   @ApiProperty() readonly overallP50Ms!: number;
   @ApiProperty() readonly overallP95Ms!: number;
@@ -436,16 +499,24 @@ export class PlatformMetricsResponseDto {
   @ApiProperty() readonly posCheckoutAvgMs!: number;
   @ApiProperty({ type: LatencyWindowStatsDto }) readonly overall!: LatencyWindowStatsDto;
   @ApiProperty({ type: LatencyWindowStatsDto }) readonly posCheckout!: LatencyWindowStatsDto;
+  @ApiProperty({ type: LatencyWindowStatsDto }) readonly dbQueryDuration!: LatencyWindowStatsDto;
   @ApiProperty({ type: HttpStatusClassCountersDto })
   readonly statusClasses!: HttpStatusClassCountersDto;
   @ApiProperty() readonly slowQueriesOver100Ms!: number;
   @ApiProperty() readonly dbTimeoutsAndConflicts!: number;
+  @ApiProperty() readonly dbConnectionErrors!: number;
+  @ApiProperty() readonly dbPoolAcquisitionTimeouts!: number;
+  @ApiProperty() readonly dbTransactionFailures!: number;
   @ApiProperty() readonly tenantRoutingFailures!: number;
   @ApiProperty() readonly rateLimitRejections!: number;
   @ApiProperty() readonly redisRateLimitFallbacks!: number;
   @ApiProperty() readonly authFailures!: number;
   @ApiProperty() readonly accountLockouts!: number;
   @ApiProperty() readonly refreshTokenReuses!: number;
+  @ApiProperty({ type: DependencyHealthMetricsDto })
+  readonly dependencies!: DependencyHealthMetricsDto;
+  @ApiProperty({ type: OperationalJobsMetricsDto })
+  readonly operationalJobs!: OperationalJobsMetricsDto;
   @ApiProperty({ type: DbPoolMetricsDto }) readonly dbPool!: DbPoolMetricsDto;
   @ApiProperty({ type: [PoolConnectionMetricsDto] }) readonly pools!: PoolConnectionMetricsDto[];
   @ApiPropertyOptional({ type: [TenantTelemetrySummaryDto] })

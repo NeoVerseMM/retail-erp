@@ -138,7 +138,8 @@ export class IdempotencyService implements IdempotencyPort {
               "response_status" = NULL,
               "response_body" = NULL,
               "expires_at" = now() + interval '24 hours'
-          WHERE "id" = ${existing.id}::uuid
+          WHERE "tenant_id" = ${input.tenantId}::uuid
+            AND "id" = ${existing.id}::uuid
         `;
       } else {
         if (existing.request_hash !== requestHash) {
@@ -171,7 +172,8 @@ export class IdempotencyService implements IdempotencyPort {
       SET "status" = 'COMPLETED'::"business"."IdempotencyStatus",
           "response_status" = ${input.successStatusCode}::smallint,
           "response_body" = ${serializedJson}::jsonb
-      WHERE "id" = ${activeRecordId}::uuid
+      WHERE "tenant_id" = ${input.tenantId}::uuid
+        AND "id" = ${activeRecordId}::uuid
     `;
 
     return {

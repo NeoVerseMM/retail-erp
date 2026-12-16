@@ -289,8 +289,10 @@ export class PrismaPaymentRepository implements PaymentRepositoryPort {
   }> {
     const tx = this.unitOfWork.getActiveTransaction();
     const branchClause =
-      allowedBranchIds && allowedBranchIds.length > 0
-        ? Prisma.sql`AND branch_id IN (${Prisma.join(allowedBranchIds.map((id) => Prisma.sql`${id}::uuid`))})`
+      allowedBranchIds !== undefined
+        ? allowedBranchIds.length === 0
+          ? Prisma.sql`AND FALSE`
+          : Prisma.sql`AND branch_id IN (${Prisma.join(allowedBranchIds.map((id) => Prisma.sql`${id}::uuid`))})`
         : Prisma.empty;
     const rows = await tx.$queryRaw<
       Array<{

@@ -169,4 +169,31 @@ describe("validateEnv strict secret hardening", () => {
       }),
     ).toThrow(/NOBYPASSRLS|privileged/);
   });
+
+  it("validates optional ALERT_WEBHOOK_URL and DB_SLOW_QUERY_THRESHOLD_MS", () => {
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        ...baseStrictConfig,
+        ALERT_WEBHOOK_URL: "http://insecure.example.com/hook",
+      }),
+    ).toThrow(/ALERT_WEBHOOK_URL/);
+
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        ...baseStrictConfig,
+        ALERT_WEBHOOK_URL: "https://alerts.example.com/hook",
+        DB_SLOW_QUERY_THRESHOLD_MS: "150",
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        ...baseStrictConfig,
+        DB_SLOW_QUERY_THRESHOLD_MS: "0",
+      }),
+    ).toThrow(/DB_SLOW_QUERY_THRESHOLD_MS/);
+  });
 });

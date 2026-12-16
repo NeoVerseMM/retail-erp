@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Header,
+  Optional,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -28,7 +29,10 @@ import {
 import type { PlatformAdminPrincipal } from "../../../common/domain/tenant-context.js";
 import { PlatformPrismaService } from "../../../common/infrastructure/database/platform-prisma.service.js";
 import { TenantConnectionManager } from "../../../common/infrastructure/database/tenant-connection-manager.service.js";
+import { AlertEvaluatorService } from "../../../common/infrastructure/observability/alert-evaluator.service.js";
 import { MetricsRegistryService } from "../../../common/infrastructure/observability/metrics-registry.service.js";
+import { OperationalJobMonitor } from "../../../common/infrastructure/observability/operational-job-monitor.js";
+import { resolveRuntimeEnvironment } from "../../../common/infrastructure/observability/structured-logger.js";
 import {
   CurrentPrincipal,
   RequireAudience,
@@ -44,6 +48,7 @@ import {
   ListPlatformTenantsQueryDto,
   PaginatedPlatformAuditLogsResponseDto,
   PaginatedPlatformTenantsResponseDto,
+  PlatformAlertsResponseDto,
   PlatformMetricsResponseDto,
   PlatformPlanDto,
   PlatformSubscriptionDto,
@@ -90,6 +95,8 @@ export class PlatformController {
     private readonly metricsRegistry: MetricsRegistryService,
     private readonly platformPrisma: PlatformPrismaService,
     private readonly tenantConnectionManager: TenantConnectionManager,
+    @Optional() private readonly alertEvaluator?: AlertEvaluatorService,
+    @Optional() private readonly operationalJobMonitor?: OperationalJobMonitor,
   ) {}
 
   @Get("tenants")
@@ -263,21 +270,30 @@ export class PlatformController {
   private collectPoolMetrics() {
     const platformPool = this.platformPrisma.getPoolStats();
     const businessPools = this.tenantConnectionManager.getPoolStats();
-    const pools = [
-      {
-        key: "platform",
-        totalCount: platformPool.totalCount,
-        idleCount: platformPool.idleCount,
-        waitingCount: platformPool.waitingCount,
-        max: platformPool.max,
+    const formatPool = (
+      key: string,
+      stats: {
+        readonly totalCount: number;
+        readonly idleCount: number;
+        readonly waitingCount: number;
+        readonly max: number;
       },
-      ...businessPools.map((entry) => ({
-        key: `business:${entry.dbKey}`,
-        totalCount: entry.totalCount,
-        idleCount: entry.idleCount,
-        waitingCount: entry.waitingCount,
-        max: entry.max,
-      })),
+    ) => {
+      const activeCount = Math.max(0, stats.totalCount - stats.idleCount);
+      const utilizationRatio = stats.max > 0 ? Number((activeCount / stats.max).toFixed(4)) : 0;
+      return {
+        key,
+        totalCount: stats.totalCount,
+        activeCount,
+        idleCount: stats.idleCount,
+        waitingCount: stats.waitingCount,
+        max: stats.max,
+        utilizationRatio,
+      };
+    };
+    const pools = [
+      formatPool("platform", platformPool),
+      ...businessPools.map((entry) => formatPool(`business:${entry.dbKey}`, entry)),
     ];
     const dbPool = businessPools.reduce(
       (acc, entry) => ({
@@ -324,5 +340,37 @@ export class PlatformController {
   getPrometheusMetrics(): string {
     const { pools } = this.collectPoolMetrics();
     return this.metricsRegistry.formatPrometheus(pools);
+  }
+
+  @Get("observability/alerts")
+  @ApiOperation({
+    summary:
+      "Read-only evaluation of active operational alerts against configured thresholds (Platform Super-Admin)",
+  })
+  @ApiOkResponse({ type: PlatformAlertsResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  getOperationalAlerts(): PlatformAlertsResponseDto {
+    const environment = resolveRuntimeEnvironment();
+    const now = new Date();
+    const snapshot = this.metricsRegistry.getSnapshot();
+    const { pools } = this.collectPoolMetrics();
+    const activeAlerts = this.alertEvaluator
+      ? this.alertEvaluator.evaluate({
+          environment,
+          metrics: snapshot,
+          pools,
+          jobs: this.operationalJobMonitor?.getSnapshot(),
+          now,
+        })
+      : [];
+
+    return {
+      status: activeAlerts.length > 0 ? "alerts_active" : "ok",
+      environment,
+      evaluatedAtUtc: now.toISOString(),
+      configuredProviders: this.alertEvaluator?.getConfiguredProviderNames() ?? [],
+      activeAlerts,
+    };
   }
 }
