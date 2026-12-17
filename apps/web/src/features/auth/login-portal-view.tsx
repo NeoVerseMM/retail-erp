@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Eye, EyeOff, KeyRound, Layers, Tablet } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Layers, Shield, Tablet } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -90,8 +90,12 @@ export function LoginPortalView() {
   });
 
   useEffect(() => {
-    if (!isLoading && session && session.actorType === "STAFF") {
-      router.replace(resolvePostLoginDestination(session, explicitRedirect));
+    if (!isLoading && session) {
+      if (session.actorType === "PLATFORM") {
+        router.replace("/platform");
+      } else if (session.actorType === "STAFF") {
+        router.replace(resolvePostLoginDestination(session, explicitRedirect));
+      }
     }
   }, [explicitRedirect, isLoading, router, session]);
 
@@ -412,6 +416,17 @@ export function LoginPortalView() {
                   </span>
                 </Link>
               ) : null}
+
+              <div className="border-t border-[var(--border-subtle)] pt-3 text-center">
+                <Link
+                  href="/login/platform"
+                  data-testid="login-platform-admin-link"
+                  className="erp-type-caption inline-flex items-center gap-1.5 text-[var(--text-secondary)] transition-colors hover:text-[var(--accent-interactive)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                >
+                  <Shield className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>{t("platform.masterAdminSignInLink")}</span>
+                </Link>
+              </div>
             </form>
           </CardContent>
         </Card>

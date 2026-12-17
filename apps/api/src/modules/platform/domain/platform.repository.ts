@@ -32,9 +32,25 @@ export interface PlatformSubscriptionRecord {
   readonly planId: string;
   readonly planCode: string;
   readonly planName: string;
+  readonly monthlyPrice?: string;
+  readonly maxBranches?: number;
+  readonly maxUsers?: number;
   readonly status: SubscriptionStatusValue;
   readonly startsAt: Date;
   readonly endsAt: Date | null;
+}
+
+export interface PlatformTenantDatabaseSummaryRecord {
+  readonly dbKey: string;
+  readonly databaseName: string;
+  readonly status: TenantDatabaseStatusValue;
+}
+
+export interface PlatformTenantOwnerSummaryRecord {
+  readonly userId: string;
+  readonly email: string;
+  readonly fullName: string;
+  readonly phone: string | null;
 }
 
 export interface PlatformTenantRecord {
@@ -49,6 +65,79 @@ export interface PlatformTenantRecord {
   readonly createdAt: Date;
   readonly updatedAt: Date;
   readonly activeSubscription: PlatformSubscriptionRecord | null;
+  readonly database?: PlatformTenantDatabaseSummaryRecord | null;
+  readonly activeUsersCount?: number;
+  readonly owner?: PlatformTenantOwnerSummaryRecord | null;
+}
+
+export interface PlatformConfiguredDbKeyRecord {
+  readonly dbKey: string;
+  readonly isDefault: boolean;
+}
+
+export interface PlatformShardSummaryRecord {
+  readonly dbKey: string;
+  readonly databaseName: string;
+  readonly configuredInRuntime: boolean;
+  readonly isDefault: boolean;
+  readonly tenantCount: number;
+  readonly activeTenantCount: number;
+  readonly readOnlyTenantCount: number;
+  readonly suspendedTenantCount: number;
+}
+
+export interface PlatformPlanBreakdownRecord {
+  readonly planId: string;
+  readonly planCode: string;
+  readonly planName: string;
+  readonly monthlyPrice: string;
+  readonly maxBranches: number;
+  readonly maxUsers: number;
+  readonly isActive: boolean;
+  readonly activeSubscribers: number;
+}
+
+export interface PlatformOverviewRecord {
+  readonly generatedAt: Date;
+  readonly currency: string;
+  readonly estimatedMrr: string;
+  readonly totals: {
+    readonly totalTenants: number;
+    readonly activeTenants: number;
+    readonly trialTenants: number;
+    readonly pastDueTenants: number;
+    readonly suspendedTenants: number;
+    readonly archivedTenants: number;
+    readonly totalActiveStaffUsers: number;
+    readonly totalSubscriptionsActive: number;
+  };
+  readonly configuredDbKeys: readonly PlatformConfiguredDbKeyRecord[];
+  readonly shards: readonly PlatformShardSummaryRecord[];
+  readonly planBreakdown: readonly PlatformPlanBreakdownRecord[];
+  readonly recentAuditLogs: readonly PlatformAuditLogRecord[];
+}
+
+export interface PlatformTenantUsageRecord {
+  readonly tenantId: string;
+  readonly generatedAt: Date;
+  readonly currency: string;
+  readonly currencyScale: number;
+  readonly activeUsersCount: number;
+  readonly invitedUsersCount: number;
+  readonly suspendedUsersCount: number;
+  readonly planMaxUsers: number | null;
+  readonly planMaxBranches: number | null;
+  readonly database: PlatformTenantDatabaseSummaryRecord | null;
+  readonly businessDbReachable: boolean;
+  readonly activeBranchesCount: number;
+  readonly totalBranchesCount: number;
+  readonly activeProductsCount: number;
+  readonly activeCustomersCount: number;
+  readonly totalInvoicesCount: number;
+  readonly finalizedInvoicesLast30DaysCount: number;
+  readonly grossSalesLast30Days: string;
+  readonly openCashierSessionsCount: number;
+  readonly lastActivityAt: Date | null;
 }
 
 export interface PlatformAuditLogRecord {
@@ -82,6 +171,7 @@ export interface CreateTenantAtomicInput {
   readonly currencyScale: number;
   readonly timezone: string;
   readonly planCode: string;
+  readonly dbKey?: string;
   readonly mainBranchName: string;
   readonly ownerEmail: string;
   readonly ownerFullName: string;
@@ -126,6 +216,17 @@ export interface CreatePlanInput {
   readonly requestId: string;
 }
 
+export interface UpdatePlanInput {
+  readonly planId: string;
+  readonly name?: string;
+  readonly monthlyPrice?: string;
+  readonly maxBranches?: number;
+  readonly maxUsers?: number;
+  readonly isActive?: boolean;
+  readonly actorUserId: string;
+  readonly requestId: string;
+}
+
 export interface ResetTenantOwnerPasswordInput {
   readonly tenantId: string;
   readonly actorUserId: string;
@@ -152,10 +253,19 @@ export interface PlatformRepositoryPort {
   updateTenantDatabase(input: UpdateTenantDatabaseInput): Promise<PlatformTenantDatabaseRecord>;
   listPlans(): Promise<readonly PlatformPlanRecord[]>;
   createPlan(input: CreatePlanInput): Promise<PlatformPlanRecord>;
+  updatePlan(input: UpdatePlanInput): Promise<PlatformPlanRecord>;
   assignSubscription(input: AssignSubscriptionInput): Promise<PlatformSubscriptionRecord>;
   resetTenantOwnerPassword(
     input: ResetTenantOwnerPasswordInput,
   ): Promise<ResetTenantOwnerPasswordResult>;
+  getOverview(
+    configuredDbKeys: readonly PlatformConfiguredDbKeyRecord[],
+  ): Promise<PlatformOverviewRecord>;
+  getTenantUsage(
+    tenantId: string,
+    actorUserId: string,
+    requestId: string,
+  ): Promise<PlatformTenantUsageRecord>;
   listPlatformAuditLogs(filter: {
     readonly targetTenantId?: string;
     readonly page: number;

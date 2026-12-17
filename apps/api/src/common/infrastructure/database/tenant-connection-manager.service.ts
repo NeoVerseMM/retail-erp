@@ -278,10 +278,52 @@ export class TenantConnectionManager implements OnModuleDestroy {
     this.tenantRouteCache.clear();
   }
 
-  private getDefaultDbKey(): string {
+  getDefaultDbKey(): string {
     return (this.configService.get<string>("DEFAULT_BUSINESS_DB_KEY") ?? "duwunstar")
       .trim()
       .toLowerCase();
+  }
+
+  /**
+   * Lists server-side configured Business DB shard aliases (`BUSINESS_DB_URL_<KEY>`)
+   * without exposing connection strings or credentials.
+   */
+  listConfiguredBusinessDbKeys(): ReadonlyArray<{
+    readonly dbKey: string;
+    readonly isDefault: boolean;
+  }> {
+    const defaultDbKey = this.getDefaultDbKey();
+    const keys = new Set<string>();
+
+    for (const [envKey, rawVal] of Object.entries(process.env)) {
+      if (!envKey.startsWith("BUSINESS_DB_URL_") || !rawVal || rawVal.trim().length === 0) {
+        continue;
+      }
+      const candidate = envKey.slice("BUSINESS_DB_URL_".length).toLowerCase();
+      if (VALID_DB_KEY_REGEX.test(candidate)) {
+        keys.add(candidate);
+      }
+    }
+
+    if (VALID_DB_KEY_REGEX.test(defaultDbKey)) {
+      const defaultConfigured = this.configService
+        .get<string>(`BUSINESS_DB_URL_${defaultDbKey.toUpperCase()}`)
+        ?.trim();
+      if (defaultConfigured) {
+        keys.add(defaultDbKey);
+      }
+    }
+
+    return [...keys]
+      .sort((a, b) => {
+        if (a === defaultDbKey) return -1;
+        if (b === defaultDbKey) return 1;
+        return a.localeCompare(b);
+      })
+      .map((dbKey) => ({
+        dbKey,
+        isDefault: dbKey === defaultDbKey,
+      }));
   }
 
   private setTenantRouteCache(tenantId: string, entry: CachedTenantRoute): void {

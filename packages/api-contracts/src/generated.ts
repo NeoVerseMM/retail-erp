@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fleet-wide SaaS customer overview, MRR, plan breakdown, DB shard distribution, and recent audit activity (Platform Super-Admin) */
+        get: operations["PlatformController_getOverview_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/tenants": {
         parameters: {
             query?: never;
@@ -116,6 +133,23 @@ export interface paths {
         };
         /** Get single tenant overview */
         get: operations["PlatformController_getTenant_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get live aggregated customer shop usage, quota utilization, and 30-day sales activity (Platform Super-Admin) */
+        get: operations["PlatformController_getTenantUsage_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -174,6 +208,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update SaaS subscription plan pricing, quotas, or active status */
+        patch: operations["PlatformController_updatePlan_v1"];
         trace?: never;
     };
     "/api/v1/platform/tenants/{id}/subscription": {
@@ -3258,6 +3309,87 @@ export interface components {
             data: components["schemas"]["AuditLogItemDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
         };
+        PlatformOverviewTotalsDto: {
+            totalTenants: number;
+            activeTenants: number;
+            trialTenants: number;
+            pastDueTenants: number;
+            suspendedTenants: number;
+            archivedTenants: number;
+            totalActiveStaffUsers: number;
+            totalSubscriptionsActive: number;
+        };
+        PlatformConfiguredDbKeyDto: {
+            /** @example duwunstar */
+            dbKey: string;
+            /** @example true */
+            isDefault: boolean;
+        };
+        PlatformShardSummaryDto: {
+            /** @example pool_01 */
+            dbKey: string;
+            /** @example duwunstar_pool_01 */
+            databaseName: string;
+            /** @example true */
+            configuredInRuntime: boolean;
+            /** @example false */
+            isDefault: boolean;
+            /** @example 12 */
+            tenantCount: number;
+            /** @example 11 */
+            activeTenantCount: number;
+            /** @example 0 */
+            readOnlyTenantCount: number;
+            /** @example 1 */
+            suspendedTenantCount: number;
+        };
+        PlatformPlanBreakdownDto: {
+            /** Format: uuid */
+            planId: string;
+            /** @example starter */
+            planCode: string;
+            /** @example Starter Retail Plan */
+            planName: string;
+            /** @example 29000.00 */
+            monthlyPrice: string;
+            /** @example 3 */
+            maxBranches: number;
+            /** @example 15 */
+            maxUsers: number;
+            /** @example true */
+            isActive: boolean;
+            /** @example 8 */
+            activeSubscribers: number;
+        };
+        PlatformAuditLogDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            actorUserId?: string | null;
+            /** Format: uuid */
+            targetTenantId?: string | null;
+            /** @example PLATFORM_TENANT_CREATED */
+            action: string;
+            metadata: {
+                [key: string]: unknown;
+            };
+            requestId: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PlatformOverviewResponseDto: {
+            /** Format: date-time */
+            generatedAt: string;
+            /** @example MMK */
+            currency: string;
+            /** @example 232000.00 */
+            estimatedMrr: string;
+            totals: components["schemas"]["PlatformOverviewTotalsDto"];
+            configuredDbKeys: components["schemas"]["PlatformConfiguredDbKeyDto"][];
+            shards: components["schemas"]["PlatformShardSummaryDto"][];
+            planBreakdown: components["schemas"]["PlatformPlanBreakdownDto"][];
+            recentAuditLogs: components["schemas"]["PlatformAuditLogDto"][];
+        };
         PlatformSubscriptionDto: {
             /** Format: uuid */
             id: string;
@@ -3269,12 +3401,36 @@ export interface components {
             planCode: string;
             /** @example Starter Retail Plan */
             planName: string;
+            /** @example 29000.00 */
+            monthlyPrice?: string;
+            /** @example 3 */
+            maxBranches?: number;
+            /** @example 15 */
+            maxUsers?: number;
             /** @enum {string} */
             status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED" | "CANCELLED";
             /** Format: date-time */
             startsAt: string;
             /** Format: date-time */
             endsAt?: string | null;
+        };
+        PlatformTenantDatabaseSummaryDto: {
+            /** @example duwunstar */
+            dbKey: string;
+            /** @example duwunstaruat */
+            databaseName: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "PROVISIONING" | "READ_ONLY" | "SUSPENDED";
+        };
+        PlatformTenantOwnerSummaryDto: {
+            /** Format: uuid */
+            userId: string;
+            /** @example owner@pilot-electronics.local */
+            email: string;
+            /** @example Pilot Shop Owner */
+            fullName: string;
+            /** @example 09250001001 */
+            phone?: string | null;
         };
         PlatformTenantDto: {
             /** Format: uuid */
@@ -3298,6 +3454,10 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             activeSubscription?: components["schemas"]["PlatformSubscriptionDto"] | null;
+            database?: components["schemas"]["PlatformTenantDatabaseSummaryDto"] | null;
+            /** @example 4 */
+            activeUsersCount: number;
+            owner?: components["schemas"]["PlatformTenantOwnerSummaryDto"] | null;
         };
         PaginatedPlatformTenantsResponseDto: {
             data: components["schemas"]["PlatformTenantDto"][];
@@ -3336,6 +3496,11 @@ export interface components {
              */
             planCode: string;
             /**
+             * @description Optional backend-configured Business DB shard alias (defaults to server DEFAULT_BUSINESS_DB_KEY).
+             * @example pool_01
+             */
+            dbKey?: string;
+            /**
              * @default Main Shop
              * @example Main Shop
              */
@@ -3350,6 +3515,34 @@ export interface components {
             /** @example 09250000099 */
             ownerPhone?: string;
             ownerPassword: string;
+        };
+        PlatformTenantUsageResponseDto: {
+            /** Format: uuid */
+            tenantId: string;
+            /** Format: date-time */
+            generatedAt: string;
+            /** @example MMK */
+            currency: string;
+            /** @example 0 */
+            currencyScale: number;
+            activeUsersCount: number;
+            invitedUsersCount: number;
+            suspendedUsersCount: number;
+            planMaxUsers?: number | null;
+            planMaxBranches?: number | null;
+            database?: components["schemas"]["PlatformTenantDatabaseSummaryDto"] | null;
+            businessDbReachable: boolean;
+            activeBranchesCount: number;
+            totalBranchesCount: number;
+            activeProductsCount: number;
+            activeCustomersCount: number;
+            totalInvoicesCount: number;
+            finalizedInvoicesLast30DaysCount: number;
+            /** @example 1450000.00 */
+            grossSalesLast30Days: string;
+            openCashierSessionsCount: number;
+            /** Format: date-time */
+            lastActivityAt?: string | null;
         };
         UpdateTenantStatusDto: {
             /** @enum {string} */
@@ -3421,6 +3614,18 @@ export interface components {
             /** @example 50 */
             maxUsers: number;
         };
+        UpdatePlatformPlanDto: {
+            /** @example Growth Multi-Branch Plan */
+            name?: string;
+            /** @example 79000.00 */
+            monthlyPrice?: string;
+            /** @example 10 */
+            maxBranches?: number;
+            /** @example 50 */
+            maxUsers?: number;
+            /** @example true */
+            isActive?: boolean;
+        };
         AssignTenantSubscriptionDto: {
             /** @example starter */
             planCode: string;
@@ -3448,22 +3653,6 @@ export interface components {
             ownerUserId: string;
             /** @example 1 */
             revokedSessionsCount: number;
-        };
-        PlatformAuditLogDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            actorUserId?: string | null;
-            /** Format: uuid */
-            targetTenantId?: string | null;
-            /** @example PLATFORM_TENANT_CREATED */
-            action: string;
-            metadata: {
-                [key: string]: unknown;
-            };
-            requestId: string;
-            /** Format: date-time */
-            createdAt: string;
         };
         PaginatedPlatformAuditLogsResponseDto: {
             data: components["schemas"]["PlatformAuditLogDto"][];
@@ -8982,6 +9171,41 @@ export interface operations {
             };
         };
     };
+    PlatformController_getOverview_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformOverviewResponseDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
     PlatformController_listTenants_v1: {
         parameters: {
             query?: {
@@ -9071,6 +9295,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformTenantDto"];
+                };
+            };
+        };
+    };
+    PlatformController_getTenantUsage_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenantUsageResponseDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
                 };
             };
         };
@@ -9211,6 +9480,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformPlanDto"];
+                };
+            };
+        };
+    };
+    PlatformController_updatePlan_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlatformPlanDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformPlanDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
                 };
             };
         };

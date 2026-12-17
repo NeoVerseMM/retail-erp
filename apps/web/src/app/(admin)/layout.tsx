@@ -31,7 +31,15 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   );
 
   useEffect(() => {
-    if (!isLoading && (!session || session.actorType !== "STAFF")) {
+    if (!isLoading && !session) {
+      router.replace("/login");
+      return;
+    }
+    if (!isLoading && session && session.actorType === "PLATFORM") {
+      router.replace("/platform");
+      return;
+    }
+    if (!isLoading && session && session.actorType !== "STAFF") {
       router.replace("/login");
       return;
     }

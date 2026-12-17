@@ -24,6 +24,7 @@ set -euo pipefail
 # ==============================================================================
 
 TARGET_ENV=""
+BUSINESS_DB_ONLY="false"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --target-env)
@@ -31,8 +32,14 @@ while [[ $# -gt 0 ]]; do
       TARGET_ENV="$2"
       shift 2
       ;;
+    --business-db-only|--no-rotate-passwords)
+      BUSINESS_DB_ONLY="true"
+      shift 1
+      ;;
     -h|--help)
-      echo "Usage: bootstrap-neon-roles.sh [--target-env dev|uat|production]"
+      echo "Usage: bootstrap-neon-roles.sh [--target-env dev|uat|production] [--business-db-only]"
+      echo "  --business-db-only  Bootstrap schema & grants on a new Business DB shard (e.g. pool_01)"
+      echo "                      without altering cluster-wide retail_erp_app/retail_erp_migrator passwords."
       exit 0
       ;;
     *)
@@ -42,8 +49,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ -z "${NEON_PLATFORM_ADMIN_URL:-}" ]]; then
-  echo "ERROR: NEON_PLATFORM_ADMIN_URL (direct, non-pooler Neon admin URL) is required." >&2
+if [[ "$BUSINESS_DB_ONLY" != "true" && -z "${NEON_PLATFORM_ADMIN_URL:-}" ]]; then
+  echo "ERROR: NEON_PLATFORM_ADMIN_URL (direct, non-pooler Neon admin URL) is required unless --business-db-only is set." >&2
   exit 1
 fi
 
@@ -52,19 +59,20 @@ if [[ -z "${NEON_BUSINESS_ADMIN_URL:-}" ]]; then
   exit 1
 fi
 
-if [[ -z "${RETAIL_ERP_MIGRATOR_PASSWORD:-}" || -z "${RETAIL_ERP_APP_PASSWORD:-}" ]]; then
-  echo "ERROR: RETAIL_ERP_MIGRATOR_PASSWORD and RETAIL_ERP_APP_PASSWORD are required." >&2
+if [[ "$BUSINESS_DB_ONLY" != "true" ]] && [[ -z "${RETAIL_ERP_MIGRATOR_PASSWORD:-}" || -z "${RETAIL_ERP_APP_PASSWORD:-}" ]]; then
+  echo "ERROR: RETAIL_ERP_MIGRATOR_PASSWORD and RETAIL_ERP_APP_PASSWORD are required unless --business-db-only is set." >&2
   exit 1
 fi
 
-if [[ "${NEON_PLATFORM_ADMIN_URL}" == *"-pooler."* || "${NEON_BUSINESS_ADMIN_URL}" == *"-pooler."* ]]; then
+if [[ "$BUSINESS_DB_ONLY" != "true" && "${NEON_PLATFORM_ADMIN_URL:-}" == *"-pooler."* ]] || [[ "${NEON_BUSINESS_ADMIN_URL}" == *"-pooler."* ]]; then
   echo "ERROR: Admin bootstrap URLs must be direct Neon endpoints (not -pooler)." >&2
   exit 1
 fi
 
 if [[ -n "$TARGET_ENV" ]]; then
-  TARGET_ENV_CHECK="$TARGET_ENV" node -e '
+  TARGET_ENV_CHECK="$TARGET_ENV" BUSINESS_DB_ONLY_CHECK="$BUSINESS_DB_ONLY" node -e '
     const rawEnv = (process.env.TARGET_ENV_CHECK || "").trim().toLowerCase();
+    const businessOnly = process.env.BUSINESS_DB_ONLY_CHECK === "true";
     const env = rawEnv === "development" ? "dev" : rawEnv;
     if (!["dev", "uat", "production"].includes(env)) {
       throw new Error(`Invalid --target-env "${rawEnv}". Expected development (or dev), uat, or production.`);
@@ -72,7 +80,10 @@ if [[ -n "$TARGET_ENV" ]]; then
     const devRe = /(^|[_-])dev($|[_-])|dev$/i;
     const uatRe = /(^|[_-])uat($|[_-])|uat$/i;
     const nonProdRe = /(^|[_-])(dev|uat|test|shadow|staging|demo|local)($|[_-])|(dev|uat|test|shadow)$/i;
-    for (const [key, expectPlatform] of [["NEON_PLATFORM_ADMIN_URL", true], ["NEON_BUSINESS_ADMIN_URL", false]]) {
+    const targets = businessOnly
+      ? [["NEON_BUSINESS_ADMIN_URL", false]]
+      : [["NEON_PLATFORM_ADMIN_URL", true], ["NEON_BUSINESS_ADMIN_URL", false]];
+    for (const [key, expectPlatform] of targets) {
       const parsed = new URL(process.env[key]);
       const db = decodeURIComponent(parsed.pathname.replace(/^\/+/, "")).trim();
       if (expectPlatform && !db.toLowerCase().includes("platform")) {
@@ -91,7 +102,7 @@ if [[ -n "$TARGET_ENV" ]]; then
         throw new Error(`Refusing --target-env production against non-production database "${db}".`);
       }
     }
-    console.log(`Verified Neon bootstrap targets match --target-env=${env}.`);
+    console.log(`Verified Neon bootstrap targets match --target-env=${env} (businessOnly=${businessOnly}).`);
   '
 fi
 
@@ -103,46 +114,58 @@ bootstrap_roles_and_verify() {
   psql -q -v ON_ERROR_STOP=1 "$target_url" \
     --set=schema_name="$schema_name" \
     --set=default_table_grants="$default_table_grants" \
-    --set=migrator_pw="$RETAIL_ERP_MIGRATOR_PASSWORD" \
-    --set=app_pw="$RETAIL_ERP_APP_PASSWORD" <<-'EOSQL'
+    --set=business_only="$BUSINESS_DB_ONLY" \
+    --set=migrator_pw="${RETAIL_ERP_MIGRATOR_PASSWORD:-}" \
+    --set=app_pw="${RETAIL_ERP_APP_PASSWORD:-}" <<-'EOSQL'
 \o /dev/null
+SELECT set_config('retail_erp.business_only', :'business_only', false);
 SELECT set_config('retail_erp.migrator_password', :'migrator_pw', false);
 SELECT set_config('retail_erp.app_password', :'app_pw', false);
 \o
 
 DO $$
 DECLARE
+  is_business_only boolean := current_setting('retail_erp.business_only', true) = 'true';
   migrator_pw text := current_setting('retail_erp.migrator_password', true);
   app_pw      text := current_setting('retail_erp.app_password', true);
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'retail_erp_migrator') THEN
-    EXECUTE format(
-      'CREATE ROLE retail_erp_migrator LOGIN PASSWORD %L NOCREATEDB NOCREATEROLE NOINHERIT',
-      migrator_pw
-    );
+  IF is_business_only THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'retail_erp_migrator') THEN
+      RAISE EXCEPTION 'Role retail_erp_migrator must already exist before running --business-db-only.';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'retail_erp_app') THEN
+      RAISE EXCEPTION 'Role retail_erp_app must already exist before running --business-db-only.';
+    END IF;
   ELSE
-    EXECUTE format(
-      'ALTER ROLE retail_erp_migrator WITH LOGIN PASSWORD %L NOCREATEDB NOCREATEROLE NOINHERIT',
-      migrator_pw
-    );
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'retail_erp_migrator') THEN
+      EXECUTE format(
+        'CREATE ROLE retail_erp_migrator LOGIN PASSWORD %L NOCREATEDB NOCREATEROLE NOINHERIT',
+        migrator_pw
+      );
+    ELSE
+      EXECUTE format(
+        'ALTER ROLE retail_erp_migrator WITH LOGIN PASSWORD %L NOCREATEDB NOCREATEROLE NOINHERIT',
+        migrator_pw
+      );
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'retail_erp_app') THEN
+      EXECUTE format(
+        'CREATE ROLE retail_erp_app LOGIN PASSWORD %L NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS',
+        app_pw
+      );
+    ELSE
+      EXECUTE format(
+        'ALTER ROLE retail_erp_app WITH LOGIN PASSWORD %L NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS',
+        app_pw
+      );
+    END IF;
   END IF;
 
   IF current_setting('server_version_num')::int >= 160000 THEN
     EXECUTE format('GRANT retail_erp_migrator TO %I WITH SET TRUE', current_user);
   ELSIF NOT pg_has_role(current_user, 'retail_erp_migrator', 'MEMBER') THEN
     EXECUTE format('GRANT retail_erp_migrator TO %I', current_user);
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'retail_erp_app') THEN
-    EXECUTE format(
-      'CREATE ROLE retail_erp_app LOGIN PASSWORD %L NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS',
-      app_pw
-    );
-  ELSE
-    EXECUTE format(
-      'ALTER ROLE retail_erp_app WITH LOGIN PASSWORD %L NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS',
-      app_pw
-    );
   END IF;
 END
 $$;
@@ -226,10 +249,14 @@ $$;
 EOSQL
 }
 
-echo "Bootstrapping Neon roles and platform schema..."
-bootstrap_roles_and_verify "$NEON_PLATFORM_ADMIN_URL" "platform" "SELECT"
+if [[ "$BUSINESS_DB_ONLY" != "true" ]]; then
+  echo "Bootstrapping Neon roles and platform schema..."
+  bootstrap_roles_and_verify "$NEON_PLATFORM_ADMIN_URL" "platform" "SELECT"
+else
+  echo "Skipping platform DB & cluster-wide password rotation (--business-db-only mode)..."
+fi
 
-echo "Bootstrapping Neon roles and business schema..."
+echo "Bootstrapping Neon business schema & grants..."
 bootstrap_roles_and_verify "$NEON_BUSINESS_ADMIN_URL" "business" "SELECT, INSERT, UPDATE, DELETE"
 
 echo "Verified: retail_erp_migrator and retail_erp_app (NOBYPASSRLS, UTC, 30s idle-in-tx timeout) are ready on Neon."

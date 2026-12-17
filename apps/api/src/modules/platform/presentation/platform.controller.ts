@@ -51,12 +51,15 @@ import {
   PaginatedPlatformTenantsResponseDto,
   PlatformAlertsResponseDto,
   PlatformMetricsResponseDto,
+  PlatformOverviewResponseDto,
   PlatformPlanDto,
   PlatformSubscriptionDto,
   PlatformTenantDatabaseDto,
   PlatformTenantDto,
+  PlatformTenantUsageResponseDto,
   ResetTenantOwnerPasswordDto,
   ResetTenantOwnerPasswordResponseDto,
+  UpdatePlatformPlanDto,
   UpdateTenantDatabaseDto,
   UpdateTenantStatusDto,
 } from "./platform.dto.js";
@@ -80,11 +83,23 @@ function toTenantDto(tenant: PlatformTenantRecord): PlatformTenantDto {
           planId: tenant.activeSubscription.planId,
           planCode: tenant.activeSubscription.planCode,
           planName: tenant.activeSubscription.planName,
+          ...(tenant.activeSubscription.monthlyPrice !== undefined
+            ? { monthlyPrice: tenant.activeSubscription.monthlyPrice }
+            : {}),
+          ...(tenant.activeSubscription.maxBranches !== undefined
+            ? { maxBranches: tenant.activeSubscription.maxBranches }
+            : {}),
+          ...(tenant.activeSubscription.maxUsers !== undefined
+            ? { maxUsers: tenant.activeSubscription.maxUsers }
+            : {}),
           status: tenant.activeSubscription.status,
           startsAt: tenant.activeSubscription.startsAt.toISOString(),
           endsAt: tenant.activeSubscription.endsAt?.toISOString() ?? null,
         }
       : null,
+    database: tenant.database ? { ...tenant.database } : null,
+    activeUsersCount: tenant.activeUsersCount ?? 0,
+    owner: tenant.owner ? { ...tenant.owner } : null,
   };
 }
 
@@ -101,6 +116,31 @@ export class PlatformController {
     @Optional() private readonly alertEvaluator?: AlertEvaluatorService,
     @Optional() private readonly operationalJobMonitor?: OperationalJobMonitor,
   ) {}
+
+  @Get("overview")
+  @ApiOperation({
+    summary:
+      "Fleet-wide SaaS customer overview, MRR, plan breakdown, DB shard distribution, and recent audit activity (Platform Super-Admin)",
+  })
+  @ApiOkResponse({ type: PlatformOverviewResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async getOverview(): Promise<PlatformOverviewResponseDto> {
+    const overview = await this.platformService.getOverview();
+    return {
+      generatedAt: overview.generatedAt.toISOString(),
+      currency: overview.currency,
+      estimatedMrr: overview.estimatedMrr,
+      totals: { ...overview.totals },
+      configuredDbKeys: overview.configuredDbKeys.map((entry) => ({ ...entry })),
+      shards: overview.shards.map((shard) => ({ ...shard })),
+      planBreakdown: overview.planBreakdown.map((plan) => ({ ...plan })),
+      recentAuditLogs: overview.recentAuditLogs.map((entry) => ({
+        ...entry,
+        createdAt: entry.createdAt.toISOString(),
+      })),
+    };
+  }
 
   @Get("tenants")
   @ApiOperation({ summary: "List provisioned tenants (Platform Super-Admin)" })
@@ -140,6 +180,7 @@ export class PlatformController {
       timezone: body.timezone,
       status: body.status,
       planCode: body.planCode,
+      ...(body.dbKey !== undefined ? { dbKey: body.dbKey } : {}),
       mainBranchName: body.mainBranchName,
       ownerEmail: body.ownerEmail,
       ownerFullName: body.ownerFullName,
@@ -155,6 +196,28 @@ export class PlatformController {
   async getTenant(@Param("id", ParseUUIDPipe) id: string): Promise<PlatformTenantDto> {
     const tenant = await this.platformService.getTenant(id);
     return toTenantDto(tenant);
+  }
+
+  @Get("tenants/:id/usage")
+  @ApiOperation({
+    summary:
+      "Get live aggregated customer shop usage, quota utilization, and 30-day sales activity (Platform Super-Admin)",
+  })
+  @ApiOkResponse({ type: PlatformTenantUsageResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async getTenantUsage(
+    @CurrentPrincipal() principal: PlatformAdminPrincipal,
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<PlatformTenantUsageResponseDto> {
+    const usage = await this.platformService.getTenantUsage(principal, id);
+    return {
+      ...usage,
+      generatedAt: usage.generatedAt.toISOString(),
+      database: usage.database ? { ...usage.database } : null,
+      lastActivityAt: usage.lastActivityAt?.toISOString() ?? null,
+    };
   }
 
   @Patch("tenants/:id/status")
@@ -227,6 +290,29 @@ export class PlatformController {
     @Body() body: CreatePlatformPlanDto,
   ): Promise<PlatformPlanDto> {
     const plan = await this.platformService.createPlan(principal, body);
+    return {
+      ...plan,
+      createdAt: plan.createdAt.toISOString(),
+    };
+  }
+
+  @Patch("plans/:id")
+  @ApiOperation({ summary: "Update SaaS subscription plan pricing, quotas, or active status" })
+  @ApiOkResponse({ type: PlatformPlanDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
+  async updatePlan(
+    @CurrentPrincipal() principal: PlatformAdminPrincipal,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: UpdatePlatformPlanDto,
+  ): Promise<PlatformPlanDto> {
+    const plan = await this.platformService.updatePlan(principal, id, {
+      ...(body.name !== undefined ? { name: body.name } : {}),
+      ...(body.monthlyPrice !== undefined ? { monthlyPrice: body.monthlyPrice } : {}),
+      ...(body.maxBranches !== undefined ? { maxBranches: body.maxBranches } : {}),
+      ...(body.maxUsers !== undefined ? { maxUsers: body.maxUsers } : {}),
+      ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
+    });
     return {
       ...plan,
       createdAt: plan.createdAt.toISOString(),

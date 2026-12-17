@@ -73,6 +73,11 @@ interface AuthContextValue {
     password: string,
     mfaCode?: string,
   ) => Promise<AuthSession>;
+  readonly loginPlatform: (
+    email: string,
+    password: string,
+    mfaCode: string,
+  ) => Promise<AuthSession>;
   readonly loginWithPin: (input: PinLoginInput) => Promise<AuthSession>;
   readonly applyRotatedSession: (nextSession: AuthSession) => void;
   readonly applySessionPreferences: (preferences: UserPreferences) => void;
@@ -317,6 +322,41 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
     [applyRotatedSession],
   );
 
+  const loginPlatform = useCallback(
+    async (email: string, password: string, mfaCode: string): Promise<AuthSession> => {
+      const trimmedMfaCode = mfaCode.trim();
+      const { data, error } = await apiClient.POST("/api/v1/auth/staff/login", {
+        body: {
+          email: email.trim(),
+          password,
+          surface: "platform",
+          mfaCode: trimmedMfaCode,
+        },
+      });
+
+      if (error || !data) {
+        const envelope =
+          typeof error === "object" && error !== null
+            ? (error as {
+                readonly code?: unknown;
+                readonly statusCode?: unknown;
+                readonly requestId?: unknown;
+              })
+            : null;
+        throw new ApiRequestError(
+          extractApiErrorMessage(error, "Invalid platform administrator credentials or TOTP code."),
+          typeof envelope?.code === "string" ? envelope.code : undefined,
+          typeof envelope?.statusCode === "number" ? envelope.statusCode : undefined,
+          typeof envelope?.requestId === "string" ? envelope.requestId : undefined,
+        );
+      }
+
+      applyRotatedSession(data);
+      return data;
+    },
+    [applyRotatedSession],
+  );
+
   const loginWithPin = useCallback(
     async (input: PinLoginInput): Promise<AuthSession> => {
       const trimmedDeviceToken = input.deviceToken?.trim();
@@ -372,6 +412,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
         session,
         isLoading,
         login,
+        loginPlatform,
         loginWithPin,
         applyRotatedSession,
         applySessionPreferences,

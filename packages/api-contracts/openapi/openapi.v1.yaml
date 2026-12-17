@@ -142,6 +142,35 @@ paths:
       summary: List immutable tenant audit log entries
       tags:
         - Audit Logs
+  /api/v1/platform/overview:
+    get:
+      operationId: PlatformController_getOverview_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformOverviewResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Fleet-wide SaaS customer overview, MRR, plan breakdown, DB shard
+        distribution, and recent audit activity (Platform Super-Admin)
+      tags:
+        - Platform Control Plane
   /api/v1/platform/tenants:
     get:
       operationId: PlatformController_listTenants_v1
@@ -257,6 +286,46 @@ paths:
       security:
         - bearer: []
       summary: Get single tenant overview
+      tags:
+        - Platform Control Plane
+  /api/v1/platform/tenants/{id}/usage:
+    get:
+      operationId: PlatformController_getTenantUsage_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformTenantUsageResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get live aggregated customer shop usage, quota utilization, and 30-day
+        sales activity (Platform Super-Admin)
       tags:
         - Platform Control Plane
   /api/v1/platform/tenants/{id}/status:
@@ -387,6 +456,45 @@ paths:
       security:
         - bearer: []
       summary: Create SaaS subscription plan
+      tags:
+        - Platform Control Plane
+  /api/v1/platform/plans/{id}:
+    patch:
+      operationId: PlatformController_updatePlan_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePlatformPlanDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformPlanDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Update SaaS subscription plan pricing, quotas, or active status
       tags:
         - Platform Control Plane
   /api/v1/platform/tenants/{id}/subscription:
@@ -9562,6 +9670,190 @@ components:
       required:
         - data
         - meta
+    PlatformOverviewTotalsDto:
+      type: object
+      properties:
+        totalTenants:
+          type: number
+        activeTenants:
+          type: number
+        trialTenants:
+          type: number
+        pastDueTenants:
+          type: number
+        suspendedTenants:
+          type: number
+        archivedTenants:
+          type: number
+        totalActiveStaffUsers:
+          type: number
+        totalSubscriptionsActive:
+          type: number
+      required:
+        - totalTenants
+        - activeTenants
+        - trialTenants
+        - pastDueTenants
+        - suspendedTenants
+        - archivedTenants
+        - totalActiveStaffUsers
+        - totalSubscriptionsActive
+    PlatformConfiguredDbKeyDto:
+      type: object
+      properties:
+        dbKey:
+          type: string
+          example: duwunstar
+        isDefault:
+          type: boolean
+          example: true
+      required:
+        - dbKey
+        - isDefault
+    PlatformShardSummaryDto:
+      type: object
+      properties:
+        dbKey:
+          type: string
+          example: pool_01
+        databaseName:
+          type: string
+          example: duwunstar_pool_01
+        configuredInRuntime:
+          type: boolean
+          example: true
+        isDefault:
+          type: boolean
+          example: false
+        tenantCount:
+          type: number
+          example: 12
+        activeTenantCount:
+          type: number
+          example: 11
+        readOnlyTenantCount:
+          type: number
+          example: 0
+        suspendedTenantCount:
+          type: number
+          example: 1
+      required:
+        - dbKey
+        - databaseName
+        - configuredInRuntime
+        - isDefault
+        - tenantCount
+        - activeTenantCount
+        - readOnlyTenantCount
+        - suspendedTenantCount
+    PlatformPlanBreakdownDto:
+      type: object
+      properties:
+        planId:
+          type: string
+          format: uuid
+        planCode:
+          type: string
+          example: starter
+        planName:
+          type: string
+          example: Starter Retail Plan
+        monthlyPrice:
+          type: string
+          example: "29000.00"
+        maxBranches:
+          type: number
+          example: 3
+        maxUsers:
+          type: number
+          example: 15
+        isActive:
+          type: boolean
+          example: true
+        activeSubscribers:
+          type: number
+          example: 8
+      required:
+        - planId
+        - planCode
+        - planName
+        - monthlyPrice
+        - maxBranches
+        - maxUsers
+        - isActive
+        - activeSubscribers
+    PlatformAuditLogDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        actorUserId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        targetTenantId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        action:
+          type: string
+          example: PLATFORM_TENANT_CREATED
+        metadata:
+          type: object
+          additionalProperties: true
+        requestId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - action
+        - metadata
+        - requestId
+        - createdAt
+    PlatformOverviewResponseDto:
+      type: object
+      properties:
+        generatedAt:
+          type: string
+          format: date-time
+        currency:
+          type: string
+          example: MMK
+        estimatedMrr:
+          type: string
+          example: "232000.00"
+        totals:
+          $ref: "#/components/schemas/PlatformOverviewTotalsDto"
+        configuredDbKeys:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformConfiguredDbKeyDto"
+        shards:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformShardSummaryDto"
+        planBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformPlanBreakdownDto"
+        recentAuditLogs:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformAuditLogDto"
+      required:
+        - generatedAt
+        - currency
+        - estimatedMrr
+        - totals
+        - configuredDbKeys
+        - shards
+        - planBreakdown
+        - recentAuditLogs
     PlatformSubscriptionDto:
       type: object
       properties:
@@ -9580,6 +9872,15 @@ components:
         planName:
           type: string
           example: Starter Retail Plan
+        monthlyPrice:
+          type: string
+          example: "29000.00"
+        maxBranches:
+          type: number
+          example: 3
+        maxUsers:
+          type: number
+          example: 15
         status:
           type: string
           enum: &a3
@@ -9604,6 +9905,47 @@ components:
         - planName
         - status
         - startsAt
+    PlatformTenantDatabaseSummaryDto:
+      type: object
+      properties:
+        dbKey:
+          type: string
+          example: duwunstar
+        databaseName:
+          type: string
+          example: duwunstaruat
+        status:
+          enum: &a2
+            - ACTIVE
+            - PROVISIONING
+            - READ_ONLY
+            - SUSPENDED
+          type: string
+      required:
+        - dbKey
+        - databaseName
+        - status
+    PlatformTenantOwnerSummaryDto:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        email:
+          type: string
+          example: owner@pilot-electronics.local
+        fullName:
+          type: string
+          example: Pilot Shop Owner
+        phone:
+          type:
+            - string
+            - "null"
+          example: "09250001001"
+      required:
+        - userId
+        - email
+        - fullName
     PlatformTenantDto:
       type: object
       properties:
@@ -9645,6 +9987,17 @@ components:
           anyOf:
             - $ref: "#/components/schemas/PlatformSubscriptionDto"
             - type: "null"
+        database:
+          anyOf:
+            - $ref: "#/components/schemas/PlatformTenantDatabaseSummaryDto"
+            - type: "null"
+        activeUsersCount:
+          type: number
+          example: 4
+        owner:
+          anyOf:
+            - $ref: "#/components/schemas/PlatformTenantOwnerSummaryDto"
+            - type: "null"
       required:
         - id
         - slug
@@ -9656,6 +10009,7 @@ components:
         - timezone
         - createdAt
         - updatedAt
+        - activeUsersCount
     PaginatedPlatformTenantsResponseDto:
       type: object
       properties:
@@ -9713,6 +10067,12 @@ components:
           default: starter
           maxLength: 64
           example: starter
+        dbKey:
+          type: string
+          example: pool_01
+          pattern: ^[a-z][a-z0-9_]{1,63}$
+          description: Optional backend-configured Business DB shard alias (defaults to
+            server DEFAULT_BUSINESS_DB_KEY).
         mainBranchName:
           type: string
           default: Main Shop
@@ -9743,6 +10103,80 @@ components:
         - ownerEmail
         - ownerFullName
         - ownerPassword
+    PlatformTenantUsageResponseDto:
+      type: object
+      properties:
+        tenantId:
+          type: string
+          format: uuid
+        generatedAt:
+          type: string
+          format: date-time
+        currency:
+          type: string
+          example: MMK
+        currencyScale:
+          type: number
+          example: 0
+        activeUsersCount:
+          type: number
+        invitedUsersCount:
+          type: number
+        suspendedUsersCount:
+          type: number
+        planMaxUsers:
+          type:
+            - number
+            - "null"
+        planMaxBranches:
+          type:
+            - number
+            - "null"
+        database:
+          anyOf:
+            - $ref: "#/components/schemas/PlatformTenantDatabaseSummaryDto"
+            - type: "null"
+        businessDbReachable:
+          type: boolean
+        activeBranchesCount:
+          type: number
+        totalBranchesCount:
+          type: number
+        activeProductsCount:
+          type: number
+        activeCustomersCount:
+          type: number
+        totalInvoicesCount:
+          type: number
+        finalizedInvoicesLast30DaysCount:
+          type: number
+        grossSalesLast30Days:
+          type: string
+          example: "1450000.00"
+        openCashierSessionsCount:
+          type: number
+        lastActivityAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+      required:
+        - tenantId
+        - generatedAt
+        - currency
+        - currencyScale
+        - activeUsersCount
+        - invitedUsersCount
+        - suspendedUsersCount
+        - businessDbReachable
+        - activeBranchesCount
+        - totalBranchesCount
+        - activeProductsCount
+        - activeCustomersCount
+        - totalInvoicesCount
+        - finalizedInvoicesLast30DaysCount
+        - grossSalesLast30Days
+        - openCashierSessionsCount
     UpdateTenantStatusDto:
       type: object
       properties:
@@ -9759,11 +10193,7 @@ components:
       type: object
       properties:
         status:
-          enum: &a2
-            - ACTIVE
-            - PROVISIONING
-            - READ_ONLY
-            - SUSPENDED
+          enum: *a2
           type: string
           example: READ_ONLY
         dbKey:
@@ -9880,6 +10310,28 @@ components:
         - monthlyPrice
         - maxBranches
         - maxUsers
+    UpdatePlatformPlanDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+          example: Growth Multi-Branch Plan
+        monthlyPrice:
+          type: string
+          example: "79000.00"
+        maxBranches:
+          type: number
+          minimum: 1
+          example: 10
+        maxUsers:
+          type: number
+          minimum: 1
+          example: 50
+        isActive:
+          type: boolean
+          example: true
     AssignTenantSubscriptionDto:
       type: object
       properties:
@@ -9936,39 +10388,6 @@ components:
         - tenantId
         - ownerUserId
         - revokedSessionsCount
-    PlatformAuditLogDto:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        actorUserId:
-          type:
-            - string
-            - "null"
-          format: uuid
-        targetTenantId:
-          type:
-            - string
-            - "null"
-          format: uuid
-        action:
-          type: string
-          example: PLATFORM_TENANT_CREATED
-        metadata:
-          type: object
-          additionalProperties: true
-        requestId:
-          type: string
-        createdAt:
-          type: string
-          format: date-time
-      required:
-        - id
-        - action
-        - metadata
-        - requestId
-        - createdAt
     PaginatedPlatformAuditLogsResponseDto:
       type: object
       properties:

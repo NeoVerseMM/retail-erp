@@ -108,11 +108,79 @@ function createHarness(env: Readonly<Record<string, string | undefined>> = {}) {
     revokedSessionsCount: 2,
   }));
 
+  const updatePlan = vi.fn(
+    async (input: {
+      planId: string;
+      name?: string;
+      monthlyPrice?: string;
+      maxBranches?: number;
+      maxUsers?: number;
+      isActive?: boolean;
+    }) => ({
+      id: input.planId,
+      code: "growth",
+      name: input.name ?? "Growth Plan",
+      monthlyPrice: input.monthlyPrice ?? "69000.00",
+      maxBranches: input.maxBranches ?? 10,
+      maxUsers: input.maxUsers ?? 50,
+      isActive: input.isActive ?? true,
+      createdAt: new Date("2026-12-01T00:00:00.000Z"),
+    }),
+  );
+
+  const getOverview = vi.fn(
+    async (configuredDbKeys: readonly { dbKey: string; isDefault: boolean }[]) => ({
+      generatedAt: new Date("2026-12-17T00:00:00.000Z"),
+      currency: "MMK",
+      estimatedMrr: "98000.00",
+      totals: {
+        totalTenants: 2,
+        activeTenants: 2,
+        trialTenants: 0,
+        pastDueTenants: 0,
+        suspendedTenants: 0,
+        archivedTenants: 0,
+        totalActiveStaffUsers: 6,
+        totalSubscriptionsActive: 2,
+      },
+      configuredDbKeys,
+      shards: [],
+      planBreakdown: [],
+      recentAuditLogs: [],
+    }),
+  );
+
+  const getTenantUsage = vi.fn(async (tenantId: string) => ({
+    tenantId,
+    generatedAt: new Date("2026-12-17T00:00:00.000Z"),
+    currency: "MMK",
+    currencyScale: 0,
+    activeUsersCount: 3,
+    invitedUsersCount: 0,
+    suspendedUsersCount: 0,
+    planMaxUsers: 15,
+    planMaxBranches: 3,
+    database: { dbKey: "pool_01", databaseName: "duwunstar_pool_01", status: "ACTIVE" as const },
+    businessDbReachable: true,
+    activeBranchesCount: 1,
+    totalBranchesCount: 1,
+    activeProductsCount: 42,
+    activeCustomersCount: 12,
+    totalInvoicesCount: 25,
+    finalizedInvoicesLast30DaysCount: 18,
+    grossSalesLast30Days: "1450000.00",
+    openCashierSessionsCount: 1,
+    lastActivityAt: new Date("2026-12-17T08:00:00.000Z"),
+  }));
+
   const platformRepo = {
     createTenantAtomic,
     assignSubscription,
     resetTenantOwnerPassword,
     updateTenantDatabase,
+    updatePlan,
+    getOverview,
+    getTenantUsage,
   } as unknown as PlatformRepositoryPort;
 
   const passwordHasher = new PasswordHasherService();
@@ -142,6 +210,9 @@ function createHarness(env: Readonly<Record<string, string | undefined>> = {}) {
     assignSubscription,
     resetTenantOwnerPassword,
     updateTenantDatabase,
+    updatePlan,
+    getOverview,
+    getTenantUsage,
     passwordHasher,
     sessionVerifier,
     tenantConnectionManager,
@@ -469,5 +540,86 @@ describe("PlatformService P0-1 currencyScale defaults, P0-2 subscription cache i
     expect(sessionVerifier.invalidateUser).toHaveBeenCalledWith(
       "01950000-0000-7000-8000-000000000505",
     );
+  });
+
+  it("supports Phase 4 explicit dbKey validation on createTenant and fails closed when shard env var is missing", async () => {
+    const { service, createTenantAtomic, tenantConnectionManager } = createHarness({
+      BUSINESS_DB_URL_POOL_01:
+        "postgresql://retail_erp_app:secret@db.internal:5432/duwunstar_pool_01",
+    });
+    vi.spyOn(
+      (tenantConnectionManager as unknown as { logger: { error: (...args: unknown[]) => void } })
+        .logger,
+      "error",
+    ).mockImplementation(() => undefined);
+
+    await service.createTenant(PRINCIPAL, {
+      slug: "pooled-shop-01",
+      name: "Pooled Shop 01",
+      defaultCurrency: "MMK",
+      timezone: "Asia/Yangon",
+      status: "ACTIVE",
+      planCode: "starter",
+      dbKey: "pool_01",
+      mainBranchName: "Main Shop",
+      ownerEmail: "owner@pooled-shop-01.local",
+      ownerFullName: "Pooled Owner",
+      ownerPassword: "StrongPassword#2026!",
+    });
+    expect(createTenantAtomic).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dbKey: "pool_01", currencyScale: 0 }),
+    );
+
+    await expect(
+      service.createTenant(PRINCIPAL, {
+        slug: "pooled-shop-02",
+        name: "Pooled Shop 02",
+        defaultCurrency: "MMK",
+        timezone: "Asia/Yangon",
+        status: "ACTIVE",
+        planCode: "starter",
+        dbKey: "pool_missing",
+        mainBranchName: "Main Shop",
+        ownerEmail: "owner@pooled-shop-02.local",
+        ownerFullName: "Pooled Owner 2",
+        ownerPassword: "StrongPassword#2026!",
+      }),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it("updates subscription plan fields, rejects empty plan patches, and delegates getOverview + getTenantUsage", async () => {
+    const { service, updatePlan, getOverview, getTenantUsage } = createHarness();
+
+    await expect(service.updatePlan(PRINCIPAL, "plan-1", {})).rejects.toMatchObject({
+      code: "EMPTY_PLAN_UPDATE",
+      statusCode: 422,
+    });
+
+    const updated = await service.updatePlan(PRINCIPAL, "plan-1", {
+      name: "  Growth Pro  ",
+      monthlyPrice: "75000",
+      maxBranches: 12,
+      maxUsers: 60,
+      isActive: true,
+    });
+    expect(updatePlan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        planId: "plan-1",
+        name: "Growth Pro",
+        monthlyPrice: "75000.00",
+        maxBranches: 12,
+        maxUsers: 60,
+        isActive: true,
+      }),
+    );
+    expect(updated.monthlyPrice).toBe("75000.00");
+
+    const overview = await service.getOverview();
+    expect(getOverview).toHaveBeenCalledTimes(1);
+    expect(overview.estimatedMrr).toBe("98000.00");
+
+    const usage = await service.getTenantUsage(PRINCIPAL, TENANT_ID);
+    expect(getTenantUsage).toHaveBeenCalledWith(TENANT_ID, PRINCIPAL.actorId, PRINCIPAL.requestId);
+    expect(usage.activeProductsCount).toBe(42);
   });
 });

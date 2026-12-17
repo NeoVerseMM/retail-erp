@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { MONEY_INPUT_PATTERN } from "@retail-erp/shared-utils";
 import { Type } from "class-transformer";
 import {
+  IsBoolean,
   IsDateString,
   IsEmail,
   IsIn,
@@ -100,6 +101,19 @@ export class CreatePlatformTenantDto {
   @IsString()
   @MaxLength(64)
   readonly planCode: string = "starter";
+
+  @ApiPropertyOptional({
+    example: "pool_01",
+    pattern: "^[a-z][a-z0-9_]{1,63}$",
+    description:
+      "Optional backend-configured Business DB shard alias (defaults to server DEFAULT_BUSINESS_DB_KEY).",
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(VALID_DB_KEY_PATTERN, {
+    message: "dbKey must match /^[a-z][a-z0-9_]{1,63}$/.",
+  })
+  readonly dbKey?: string;
 
   @ApiPropertyOptional({ example: "Main Shop", default: "Main Shop" })
   @IsOptional()
@@ -276,6 +290,40 @@ export class CreatePlatformPlanDto {
   readonly maxUsers!: number;
 }
 
+export class UpdatePlatformPlanDto {
+  @ApiPropertyOptional({ example: "Growth Multi-Branch Plan" })
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  readonly name?: string;
+
+  @ApiPropertyOptional({ example: "79000.00" })
+  @IsOptional()
+  @IsString()
+  @Matches(MONEY_INPUT_PATTERN)
+  readonly monthlyPrice?: string;
+
+  @ApiPropertyOptional({ minimum: 1, example: 10 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  readonly maxBranches?: number;
+
+  @ApiPropertyOptional({ minimum: 1, example: 50 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  readonly maxUsers?: number;
+
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  @IsBoolean()
+  readonly isActive?: boolean;
+}
+
 export class AssignTenantSubscriptionDto {
   @ApiProperty({ example: "starter" })
   @IsString()
@@ -315,6 +363,15 @@ export class PlatformSubscriptionDto {
   @ApiProperty({ example: "Starter Retail Plan" })
   readonly planName!: string;
 
+  @ApiPropertyOptional({ example: "29000.00" })
+  readonly monthlyPrice?: string;
+
+  @ApiPropertyOptional({ example: 3 })
+  readonly maxBranches?: number;
+
+  @ApiPropertyOptional({ example: 15 })
+  readonly maxUsers?: number;
+
   @ApiProperty({ enum: SUBSCRIPTION_STATUSES })
   readonly status!: string;
 
@@ -323,6 +380,31 @@ export class PlatformSubscriptionDto {
 
   @ApiPropertyOptional({ format: "date-time", nullable: true })
   readonly endsAt!: string | null;
+}
+
+export class PlatformTenantDatabaseSummaryDto {
+  @ApiProperty({ example: "duwunstar" })
+  readonly dbKey!: string;
+
+  @ApiProperty({ example: "duwunstaruat" })
+  readonly databaseName!: string;
+
+  @ApiProperty({ enum: TENANT_DATABASE_STATUSES })
+  readonly status!: (typeof TENANT_DATABASE_STATUSES)[number];
+}
+
+export class PlatformTenantOwnerSummaryDto {
+  @ApiProperty({ format: "uuid" })
+  readonly userId!: string;
+
+  @ApiProperty({ example: "owner@pilot-electronics.local" })
+  readonly email!: string;
+
+  @ApiProperty({ example: "Pilot Shop Owner" })
+  readonly fullName!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, example: "09250001001" })
+  readonly phone!: string | null;
 }
 
 export class PlatformTenantDto {
@@ -358,6 +440,152 @@ export class PlatformTenantDto {
 
   @ApiPropertyOptional({ type: PlatformSubscriptionDto, nullable: true })
   readonly activeSubscription!: PlatformSubscriptionDto | null;
+
+  @ApiPropertyOptional({ type: PlatformTenantDatabaseSummaryDto, nullable: true })
+  readonly database!: PlatformTenantDatabaseSummaryDto | null;
+
+  @ApiProperty({ example: 4 })
+  readonly activeUsersCount!: number;
+
+  @ApiPropertyOptional({ type: PlatformTenantOwnerSummaryDto, nullable: true })
+  readonly owner!: PlatformTenantOwnerSummaryDto | null;
+}
+
+export class PlatformConfiguredDbKeyDto {
+  @ApiProperty({ example: "duwunstar" })
+  readonly dbKey!: string;
+
+  @ApiProperty({ example: true })
+  readonly isDefault!: boolean;
+}
+
+export class PlatformShardSummaryDto {
+  @ApiProperty({ example: "pool_01" })
+  readonly dbKey!: string;
+
+  @ApiProperty({ example: "duwunstar_pool_01" })
+  readonly databaseName!: string;
+
+  @ApiProperty({ example: true })
+  readonly configuredInRuntime!: boolean;
+
+  @ApiProperty({ example: false })
+  readonly isDefault!: boolean;
+
+  @ApiProperty({ example: 12 })
+  readonly tenantCount!: number;
+
+  @ApiProperty({ example: 11 })
+  readonly activeTenantCount!: number;
+
+  @ApiProperty({ example: 0 })
+  readonly readOnlyTenantCount!: number;
+
+  @ApiProperty({ example: 1 })
+  readonly suspendedTenantCount!: number;
+}
+
+export class PlatformPlanBreakdownDto {
+  @ApiProperty({ format: "uuid" })
+  readonly planId!: string;
+
+  @ApiProperty({ example: "starter" })
+  readonly planCode!: string;
+
+  @ApiProperty({ example: "Starter Retail Plan" })
+  readonly planName!: string;
+
+  @ApiProperty({ example: "29000.00" })
+  readonly monthlyPrice!: string;
+
+  @ApiProperty({ example: 3 })
+  readonly maxBranches!: number;
+
+  @ApiProperty({ example: 15 })
+  readonly maxUsers!: number;
+
+  @ApiProperty({ example: true })
+  readonly isActive!: boolean;
+
+  @ApiProperty({ example: 8 })
+  readonly activeSubscribers!: number;
+}
+
+export class PlatformOverviewTotalsDto {
+  @ApiProperty() readonly totalTenants!: number;
+  @ApiProperty() readonly activeTenants!: number;
+  @ApiProperty() readonly trialTenants!: number;
+  @ApiProperty() readonly pastDueTenants!: number;
+  @ApiProperty() readonly suspendedTenants!: number;
+  @ApiProperty() readonly archivedTenants!: number;
+  @ApiProperty() readonly totalActiveStaffUsers!: number;
+  @ApiProperty() readonly totalSubscriptionsActive!: number;
+}
+
+export class PlatformOverviewResponseDto {
+  @ApiProperty({ format: "date-time" })
+  readonly generatedAt!: string;
+
+  @ApiProperty({ example: "MMK" })
+  readonly currency!: string;
+
+  @ApiProperty({ example: "232000.00" })
+  readonly estimatedMrr!: string;
+
+  @ApiProperty({ type: PlatformOverviewTotalsDto })
+  readonly totals!: PlatformOverviewTotalsDto;
+
+  @ApiProperty({ type: [PlatformConfiguredDbKeyDto] })
+  readonly configuredDbKeys!: PlatformConfiguredDbKeyDto[];
+
+  @ApiProperty({ type: [PlatformShardSummaryDto] })
+  readonly shards!: PlatformShardSummaryDto[];
+
+  @ApiProperty({ type: [PlatformPlanBreakdownDto] })
+  readonly planBreakdown!: PlatformPlanBreakdownDto[];
+
+  @ApiProperty({ type: () => [PlatformAuditLogDto] })
+  readonly recentAuditLogs!: PlatformAuditLogDto[];
+}
+
+export class PlatformTenantUsageResponseDto {
+  @ApiProperty({ format: "uuid" })
+  readonly tenantId!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly generatedAt!: string;
+
+  @ApiProperty({ example: "MMK" })
+  readonly currency!: string;
+
+  @ApiProperty({ example: 0 })
+  readonly currencyScale!: number;
+
+  @ApiProperty() readonly activeUsersCount!: number;
+  @ApiProperty() readonly invitedUsersCount!: number;
+  @ApiProperty() readonly suspendedUsersCount!: number;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  readonly planMaxUsers!: number | null;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  readonly planMaxBranches!: number | null;
+
+  @ApiPropertyOptional({ type: PlatformTenantDatabaseSummaryDto, nullable: true })
+  readonly database!: PlatformTenantDatabaseSummaryDto | null;
+
+  @ApiProperty() readonly businessDbReachable!: boolean;
+  @ApiProperty() readonly activeBranchesCount!: number;
+  @ApiProperty() readonly totalBranchesCount!: number;
+  @ApiProperty() readonly activeProductsCount!: number;
+  @ApiProperty() readonly activeCustomersCount!: number;
+  @ApiProperty() readonly totalInvoicesCount!: number;
+  @ApiProperty() readonly finalizedInvoicesLast30DaysCount!: number;
+  @ApiProperty({ example: "1450000.00" }) readonly grossSalesLast30Days!: string;
+  @ApiProperty() readonly openCashierSessionsCount!: number;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  readonly lastActivityAt!: string | null;
 }
 
 export class PaginatedPlatformTenantsResponseDto {

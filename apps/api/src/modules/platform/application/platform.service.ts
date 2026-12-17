@@ -17,11 +17,13 @@ import {
   type AssignSubscriptionInput,
   type ListPlatformTenantsFilter,
   type PlatformAuditLogRecord,
+  type PlatformOverviewRecord,
   type PlatformPlanRecord,
   type PlatformRepositoryPort,
   type PlatformSubscriptionRecord,
   type PlatformTenantDatabaseRecord,
   type PlatformTenantRecord,
+  type PlatformTenantUsageRecord,
   type SubscriptionStatusValue,
   type TenantDatabaseStatusValue,
   type TenantStatusValue,
@@ -63,6 +65,7 @@ export interface ProvisionTenantCommand {
   readonly timezone: string;
   readonly status: TenantStatusValue;
   readonly planCode: string;
+  readonly dbKey?: string;
   readonly mainBranchName: string;
   readonly ownerEmail: string;
   readonly ownerFullName: string;
@@ -149,6 +152,19 @@ export class PlatformService {
 
     this.passwordHasher.validateStaffPasswordStrength(command.ownerPassword);
 
+    let normalizedDbKey: string | undefined;
+    if (command.dbKey !== undefined) {
+      normalizedDbKey = command.dbKey.trim().toLowerCase();
+      if (!VALID_DB_KEY_PATTERN.test(normalizedDbKey)) {
+        throw new ValidationDomainError(
+          "dbKey must match /^[a-z][a-z0-9_]{1,63}$/.",
+          "INVALID_TENANT_DB_KEY",
+        );
+      }
+      // Fail closed before Platform TX if server-side BUSINESS_DB_URL_<KEY> is missing.
+      this.tenantConnectionManager.resolveBusinessDbUrl(normalizedDbKey);
+    }
+
     const ownerPasswordHash = await this.passwordHasher.hashSecret(command.ownerPassword);
     const correlation = requestCorrelationStorage.getStore();
 
@@ -167,6 +183,7 @@ export class PlatformService {
       currencyScale: resolvedCurrencyScale,
       timezone: command.timezone.trim(),
       planCode: command.planCode.trim().toLowerCase(),
+      ...(normalizedDbKey !== undefined ? { dbKey: normalizedDbKey } : {}),
       mainBranchName: command.mainBranchName.trim(),
       ownerEmail: command.ownerEmail.trim().toLowerCase(),
       ownerFullName: command.ownerFullName.trim(),
@@ -281,6 +298,66 @@ export class PlatformService {
       actorUserId: principal.actorId,
       requestId: principal.requestId,
     });
+  }
+
+  async updatePlan(
+    principal: PlatformAdminPrincipal,
+    planId: string,
+    input: {
+      readonly name?: string;
+      readonly monthlyPrice?: string;
+      readonly maxBranches?: number;
+      readonly maxUsers?: number;
+      readonly isActive?: boolean;
+    },
+  ): Promise<PlatformPlanRecord> {
+    if (
+      input.name === undefined &&
+      input.monthlyPrice === undefined &&
+      input.maxBranches === undefined &&
+      input.maxUsers === undefined &&
+      input.isActive === undefined
+    ) {
+      throw new ValidationDomainError(
+        "At least one plan field must be provided to update.",
+        "EMPTY_PLAN_UPDATE",
+      );
+    }
+
+    let normalizedPrice: string | undefined;
+    if (input.monthlyPrice !== undefined) {
+      try {
+        normalizedPrice = roundMoney(input.monthlyPrice, 2);
+      } catch {
+        throw new ValidationDomainError(
+          "monthlyPrice must be a valid non-negative decimal string.",
+          "INVALID_DECIMAL",
+        );
+      }
+    }
+
+    return this.platformRepo.updatePlan({
+      planId,
+      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(normalizedPrice !== undefined ? { monthlyPrice: normalizedPrice } : {}),
+      ...(input.maxBranches !== undefined ? { maxBranches: input.maxBranches } : {}),
+      ...(input.maxUsers !== undefined ? { maxUsers: input.maxUsers } : {}),
+      ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+      actorUserId: principal.actorId,
+      requestId: principal.requestId,
+    });
+  }
+
+  async getOverview(): Promise<PlatformOverviewRecord> {
+    const configuredDbKeys = this.tenantConnectionManager.listConfiguredBusinessDbKeys();
+    return this.platformRepo.getOverview(configuredDbKeys);
+  }
+
+  async getTenantUsage(
+    principal: PlatformAdminPrincipal,
+    tenantId: string,
+  ): Promise<PlatformTenantUsageRecord> {
+    return this.platformRepo.getTenantUsage(tenantId, principal.actorId, principal.requestId);
   }
 
   async assignSubscription(

@@ -139,6 +139,35 @@ const SAFE_REDIRECT_ORIGIN = "http://localhost";
 const ENCODED_DOT_SEGMENT_RE = /(?:^|\/)(?:\.\.|%2e%2e)(?:\/|$)/i;
 const UNSAFE_URL_CONTROL_RE = /[\u0000-\u001f\u007f\\]/;
 
+export function resolveSafePlatformRedirect(rawRedirect?: string | null): string | null {
+  if (!rawRedirect) {
+    return null;
+  }
+  const trimmed = rawRedirect.trim();
+  if (
+    !trimmed.startsWith("/platform") ||
+    trimmed.startsWith("//") ||
+    UNSAFE_URL_CONTROL_RE.test(trimmed)
+  ) {
+    return null;
+  }
+  try {
+    const parsed = new URL(trimmed, SAFE_REDIRECT_ORIGIN);
+    if (parsed.origin !== SAFE_REDIRECT_ORIGIN) {
+      return null;
+    }
+    if (parsed.pathname !== "/platform" && !parsed.pathname.startsWith("/platform/")) {
+      return null;
+    }
+    if (ENCODED_DOT_SEGMENT_RE.test(parsed.pathname)) {
+      return null;
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return null;
+  }
+}
+
 export function resolveSafeAdminRedirect(rawRedirect?: string | null): string | null {
   if (!rawRedirect) {
     return null;
