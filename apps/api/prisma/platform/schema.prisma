@@ -65,6 +65,42 @@ enum SubscriptionStatus {
   @@schema("platform")
 }
 
+enum BillingCycle {
+  MONTHLY
+  ANNUAL
+
+  @@schema("platform")
+}
+
+enum SubscriptionInvoiceStatus {
+  OPEN
+  PENDING_VERIFICATION
+  PAID
+  OVERDUE
+  VOID
+
+  @@schema("platform")
+}
+
+enum SubscriptionPaymentMethod {
+  KBZPAY
+  WAVEPAY
+  MMQR
+  BANK_TRANSFER
+  CASH
+  OTHER
+
+  @@schema("platform")
+}
+
+enum SubscriptionPaymentStatus {
+  SUBMITTED
+  CONFIRMED
+  REJECTED
+
+  @@schema("platform")
+}
+
 enum AuthAudience {
   STAFF
   PLATFORM
@@ -133,9 +169,11 @@ model Tenant {
   database          TenantDatabase?
   memberships       TenantMembership[]
   staffInvitations  StaffInvitation[]
-  subscriptions     Subscription[]
-  platformAuditLogs PlatformAuditLog[]
-  authRefreshTokens AuthRefreshToken[]
+  subscriptions        Subscription[]
+  subscriptionInvoices SubscriptionInvoice[]
+  subscriptionPayments SubscriptionPayment[]
+  platformAuditLogs    PlatformAuditLog[]
+  authRefreshTokens    AuthRefreshToken[]
 
   @@index([organizationGroupSlug, workspaceMode])
   @@index([isArchivedWorkspace, status])
@@ -175,11 +213,14 @@ model User {
   createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  preference        UserPreference?
-  memberships       TenantMembership[]
-  staffInvitations  StaffInvitation[]
-  platformAuditLogs PlatformAuditLog[]
-  authRefreshTokens AuthRefreshToken[]
+  preference                UserPreference?
+  memberships               TenantMembership[]
+  staffInvitations          StaffInvitation[]
+  platformAuditLogs         PlatformAuditLog[]
+  authRefreshTokens         AuthRefreshToken[]
+  issuedSubscriptionInvoices SubscriptionInvoice[] @relation("IssuedSubscriptionInvoices")
+  submittedSubscriptionPayments SubscriptionPayment[] @relation("SubmittedSubscriptionPayments")
+  verifiedSubscriptionPayments  SubscriptionPayment[] @relation("VerifiedSubscriptionPayments")
 
   @@map("users")
   @@schema("platform")
@@ -226,33 +267,105 @@ model SubscriptionPlan {
   code         String   @unique @db.VarChar(64)
   name         String   @db.VarChar(120)
   monthlyPrice Decimal  @map("monthly_price") @db.Decimal(18, 2)
+  annualPrice  Decimal? @map("annual_price") @db.Decimal(18, 2)
   maxBranches  Int      @map("max_branches")
   maxUsers     Int      @map("max_users")
   isActive     Boolean  @default(true) @map("is_active")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  subscriptions Subscription[]
+  subscriptions        Subscription[]
+  subscriptionInvoices SubscriptionInvoice[]
 
   @@map("subscription_plans")
   @@schema("platform")
 }
 
 model Subscription {
-  id        String             @id @db.Uuid
-  tenantId  String             @map("tenant_id") @db.Uuid
-  planId    String             @map("plan_id") @db.Uuid
-  status    SubscriptionStatus @default(ACTIVE)
-  startsAt  DateTime           @map("starts_at") @db.Timestamptz(6)
-  endsAt    DateTime?          @map("ends_at") @db.Timestamptz(6)
-  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id              String             @id @db.Uuid
+  tenantId        String             @map("tenant_id") @db.Uuid
+  planId          String             @map("plan_id") @db.Uuid
+  status          SubscriptionStatus @default(ACTIVE)
+  billingCycle    BillingCycle       @default(MONTHLY) @map("billing_cycle")
+  startsAt        DateTime           @map("starts_at") @db.Timestamptz(6)
+  endsAt          DateTime?          @map("ends_at") @db.Timestamptz(6)
+  gracePeriodDays Int                @default(7) @map("grace_period_days") @db.SmallInt
+  pastDueSince    DateTime?          @map("past_due_since") @db.Timestamptz(6)
+  suspendedAt     DateTime?          @map("suspended_at") @db.Timestamptz(6)
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  plan   SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  tenant   Tenant                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  plan     SubscriptionPlan      @relation(fields: [planId], references: [id], onDelete: Restrict)
+  invoices SubscriptionInvoice[]
 
   @@index([tenantId, status])
+  @@index([status, endsAt])
   @@map("subscriptions")
+  @@schema("platform")
+}
+
+model SubscriptionInvoice {
+  id             String                    @id @db.Uuid
+  invoiceNumber  String                    @unique @map("invoice_number") @db.VarChar(48)
+  tenantId       String                    @map("tenant_id") @db.Uuid
+  subscriptionId String                    @map("subscription_id") @db.Uuid
+  planId         String                    @map("plan_id") @db.Uuid
+  billingCycle   BillingCycle              @default(MONTHLY) @map("billing_cycle")
+  currency       String                    @default("MMK") @db.VarChar(8)
+  amount         Decimal                   @db.Decimal(18, 2)
+  periodStart    DateTime                  @map("period_start") @db.Timestamptz(6)
+  periodEnd      DateTime                  @map("period_end") @db.Timestamptz(6)
+  dueDate        DateTime                  @map("due_date") @db.Timestamptz(6)
+  status         SubscriptionInvoiceStatus @default(OPEN)
+  notes          String?                   @db.VarChar(500)
+  issuedByUserId String?                   @map("issued_by_user_id") @db.Uuid
+  paidAt         DateTime?                 @map("paid_at") @db.Timestamptz(6)
+  voidedAt       DateTime?                 @map("voided_at") @db.Timestamptz(6)
+  createdAt      DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant       Tenant                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  subscription Subscription          @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  plan         SubscriptionPlan      @relation(fields: [planId], references: [id], onDelete: Restrict)
+  issuedByUser User?                 @relation("IssuedSubscriptionInvoices", fields: [issuedByUserId], references: [id], onDelete: Restrict)
+  payments     SubscriptionPayment[]
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([status, dueDate])
+  @@map("subscription_invoices")
+  @@schema("platform")
+}
+
+model SubscriptionPayment {
+  id                String                    @id @db.Uuid
+  invoiceId         String                    @map("invoice_id") @db.Uuid
+  tenantId          String                    @map("tenant_id") @db.Uuid
+  amount            Decimal                   @db.Decimal(18, 2)
+  currency          String                    @default("MMK") @db.VarChar(8)
+  paymentMethod     SubscriptionPaymentMethod @map("payment_method")
+  referenceNumber   String                    @map("reference_number") @db.VarChar(120)
+  payerName         String?                   @map("payer_name") @db.VarChar(160)
+  payerPhone        String?                   @map("payer_phone") @db.VarChar(32)
+  proofNote         String?                   @map("proof_note") @db.VarChar(500)
+  paidAt            DateTime                  @map("paid_at") @db.Timestamptz(6)
+  status            SubscriptionPaymentStatus @default(SUBMITTED)
+  submittedByUserId String?                   @map("submitted_by_user_id") @db.Uuid
+  verifiedByUserId  String?                   @map("verified_by_user_id") @db.Uuid
+  verifiedAt        DateTime?                 @map("verified_at") @db.Timestamptz(6)
+  rejectionReason   String?                   @map("rejection_reason") @db.VarChar(500)
+  createdAt         DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  invoice         SubscriptionInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  submittedByUser User?               @relation("SubmittedSubscriptionPayments", fields: [submittedByUserId], references: [id], onDelete: Restrict)
+  verifiedByUser  User?               @relation("VerifiedSubscriptionPayments", fields: [verifiedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId, createdAt(sort: Desc)])
+  @@index([tenantId, status, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("subscription_payments")
   @@schema("platform")
 }
 

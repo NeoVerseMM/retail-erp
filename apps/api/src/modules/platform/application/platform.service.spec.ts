@@ -92,8 +92,12 @@ function createHarness(env: Readonly<Record<string, string | undefined>> = {}) {
     planCode: input.planCode,
     planName: "Starter",
     status: input.status,
+    billingCycle: input.billingCycle ?? "MONTHLY",
+    gracePeriodDays: input.gracePeriodDays ?? 7,
     startsAt: new Date("2026-12-01T00:00:00.000Z"),
     endsAt: input.endsAt ?? null,
+    pastDueSince: null,
+    suspendedAt: null,
   }));
 
   const resetTenantOwnerPassword = vi.fn<
@@ -121,6 +125,7 @@ function createHarness(env: Readonly<Record<string, string | undefined>> = {}) {
       code: "growth",
       name: input.name ?? "Growth Plan",
       monthlyPrice: input.monthlyPrice ?? "69000.00",
+      annualPrice: null,
       maxBranches: input.maxBranches ?? 10,
       maxUsers: input.maxUsers ?? 50,
       isActive: input.isActive ?? true,
@@ -133,6 +138,7 @@ function createHarness(env: Readonly<Record<string, string | undefined>> = {}) {
       generatedAt: new Date("2026-12-17T00:00:00.000Z"),
       currency: "MMK",
       estimatedMrr: "98000.00",
+      collectedRevenueLast30Days: "0.00",
       totals: {
         totalTenants: 2,
         activeTenants: 2,
@@ -142,6 +148,9 @@ function createHarness(env: Readonly<Record<string, string | undefined>> = {}) {
         archivedTenants: 0,
         totalActiveStaffUsers: 6,
         totalSubscriptionsActive: 2,
+        pendingPaymentVerificationsCount: 0,
+        openInvoicesCount: 0,
+        overdueInvoicesCount: 0,
       },
       configuredDbKeys,
       shards: [],

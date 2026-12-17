@@ -77,6 +77,11 @@ export default function PlatformOverviewPage() {
               <RefreshCw className="size-3.5" aria-hidden="true" />
               <span>{t("actions.refresh")}</span>
             </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/platform/billing">
+                <span>{t("platform.navBilling")}</span>
+              </Link>
+            </Button>
             <Button asChild size="sm" data-testid="overview-register-shop-button">
               <Link href="/platform/tenants/new">
                 <Plus className="size-4" aria-hidden="true" />
@@ -114,10 +119,15 @@ export default function PlatformOverviewPage() {
               {
                 label: t("platform.metricEstimatedMrr"),
                 value: formatMoneyDisplay(overview.estimatedMrr, 0, overview.currency),
-                detail: t("platform.metricActiveSubscriptions", {
-                  count: overview.totals.totalSubscriptionsActive,
+                detail: t("platform.metricBillingSummary", {
+                  collected: formatMoneyDisplay(
+                    overview.collectedRevenueLast30Days,
+                    0,
+                    overview.currency,
+                  ),
+                  pending: overview.totals.pendingPaymentVerificationsCount,
                 }),
-                tone: "success",
+                tone: overview.totals.pendingPaymentVerificationsCount > 0 ? "warning" : "success",
               },
               {
                 label: t("platform.metricTotalStaffUsers"),

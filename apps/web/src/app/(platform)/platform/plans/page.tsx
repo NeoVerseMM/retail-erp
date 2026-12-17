@@ -27,6 +27,7 @@ export default function PlatformPlansPage() {
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [monthlyPrice, setMonthlyPrice] = useState("49000");
+  const [annualPrice, setAnnualPrice] = useState("");
   const [maxBranches, setMaxBranches] = useState("3");
   const [maxUsers, setMaxUsers] = useState("15");
   const [createError, setCreateError] = useState<string | null>(null);
@@ -35,6 +36,7 @@ export default function PlatformPlansPage() {
   const [editingPlan, setEditingPlan] = useState<PlatformPlanDto | null>(null);
   const [editName, setEditName] = useState("");
   const [editPrice, setEditPrice] = useState("");
+  const [editAnnualPrice, setEditAnnualPrice] = useState("");
   const [editBranches, setEditBranches] = useState("");
   const [editUsers, setEditUsers] = useState("");
   const [editActive, setEditActive] = useState(true);
@@ -73,6 +75,7 @@ export default function PlatformPlansPage() {
           code: code.trim().toLowerCase(),
           name: name.trim(),
           monthlyPrice: monthlyPrice.trim(),
+          ...(annualPrice.trim() ? { annualPrice: annualPrice.trim() } : {}),
           maxBranches: Number.parseInt(maxBranches, 10),
           maxUsers: Number.parseInt(maxUsers, 10),
         },
@@ -86,6 +89,7 @@ export default function PlatformPlansPage() {
       setCreateError(null);
       setCode("");
       setName("");
+      setAnnualPrice("");
       pushToast({
         title: t("platform.planCreatedToast", { name: created.name }),
         variant: "success",
@@ -107,6 +111,7 @@ export default function PlatformPlansPage() {
         body: {
           name: editName.trim(),
           monthlyPrice: editPrice.trim(),
+          annualPrice: editAnnualPrice.trim() ? editAnnualPrice.trim() : null,
           maxBranches: Number.parseInt(editBranches, 10),
           maxUsers: Number.parseInt(editUsers, 10),
           isActive: editActive,
@@ -135,6 +140,7 @@ export default function PlatformPlansPage() {
     setEditingPlan(plan);
     setEditName(plan.name);
     setEditPrice(plan.monthlyPrice);
+    setEditAnnualPrice(plan.annualPrice ?? "");
     setEditBranches(String(plan.maxBranches));
     setEditUsers(String(plan.maxUsers));
     setEditActive(plan.isActive);
@@ -206,7 +212,14 @@ export default function PlatformPlansPage() {
                           data-label={t("platform.colMonthlyPrice")}
                           className="text-right font-medium tabular-nums"
                         >
-                          {formatMoneyDisplay(plan.monthlyPrice, 0, "MMK")}
+                          <div>{formatMoneyDisplay(plan.monthlyPrice, 0, "MMK")}</div>
+                          {plan.annualPrice ? (
+                            <div className="erp-type-caption text-[var(--text-muted)]">
+                              {t("platform.annualPriceInline", {
+                                amount: formatMoneyDisplay(plan.annualPrice, 0, "MMK"),
+                              })}
+                            </div>
+                          ) : null}
                         </td>
                         <td
                           data-label={t("platform.colQuotas")}
@@ -278,6 +291,16 @@ export default function PlatformPlansPage() {
                       className="font-mono"
                       value={editPrice}
                       onChange={(event) => setEditPrice(event.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="edit-plan-annual-price">{t("platform.annualPriceLabel")}</Label>
+                    <Input
+                      id="edit-plan-annual-price"
+                      className="font-mono"
+                      placeholder={t("platform.annualPricePlaceholder")}
+                      value={editAnnualPrice}
+                      onChange={(event) => setEditAnnualPrice(event.target.value)}
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2.5">
@@ -376,6 +399,16 @@ export default function PlatformPlansPage() {
                     className="font-mono"
                     value={monthlyPrice}
                     onChange={(event) => setMonthlyPrice(event.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="new-plan-annual-price">{t("platform.annualPriceLabel")}</Label>
+                  <Input
+                    id="new-plan-annual-price"
+                    className="font-mono"
+                    placeholder={t("platform.annualPricePlaceholder")}
+                    value={annualPrice}
+                    onChange={(event) => setAnnualPrice(event.target.value)}
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">

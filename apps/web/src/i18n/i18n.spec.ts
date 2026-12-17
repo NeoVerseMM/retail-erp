@@ -39,10 +39,12 @@ export const ALLOWED_DUPLICATE_EN_VALUES = new Set<string>([
   "Archived",
   "Blind Count",
   "Customers",
+  "Monthly",
   "Opening Stock",
   "Pending",
   "Products",
   "Settled",
+  "Void",
 ]);
 
 function extractPlaceholders(value: string): string[] {

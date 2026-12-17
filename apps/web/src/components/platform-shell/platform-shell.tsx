@@ -8,6 +8,7 @@ import {
   LogOut,
   Menu,
   Plus,
+  ReceiptText,
   Shield,
   X,
 } from "lucide-react";
@@ -32,6 +33,7 @@ interface PlatformNavItem {
 const PLATFORM_NAV_ITEMS: readonly PlatformNavItem[] = [
   { href: "/platform", labelKey: "platform.navOverview", icon: LayoutDashboard, matchExact: true },
   { href: "/platform/tenants", labelKey: "platform.navTenants", icon: Building2 },
+  { href: "/platform/billing", labelKey: "platform.navBilling", icon: ReceiptText },
   { href: "/platform/plans", labelKey: "platform.navPlans", icon: CreditCard },
   { href: "/platform/audit-logs", labelKey: "platform.navAuditHealth", icon: Activity },
 ];

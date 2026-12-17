@@ -1,3 +1,5 @@
+import type { BillingCycleValue } from "./subscription-lifecycle.js";
+
 export type TenantStatusValue = "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED";
 export type TenantDatabaseStatusValue = "ACTIVE" | "PROVISIONING" | "READ_ONLY" | "SUSPENDED";
 export type SubscriptionStatusValue = "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED" | "CANCELLED";
@@ -20,6 +22,7 @@ export interface PlatformPlanRecord {
   readonly code: string;
   readonly name: string;
   readonly monthlyPrice: string;
+  readonly annualPrice: string | null;
   readonly maxBranches: number;
   readonly maxUsers: number;
   readonly isActive: boolean;
@@ -33,11 +36,16 @@ export interface PlatformSubscriptionRecord {
   readonly planCode: string;
   readonly planName: string;
   readonly monthlyPrice?: string;
+  readonly annualPrice?: string | null;
   readonly maxBranches?: number;
   readonly maxUsers?: number;
   readonly status: SubscriptionStatusValue;
+  readonly billingCycle: BillingCycleValue;
+  readonly gracePeriodDays: number;
   readonly startsAt: Date;
   readonly endsAt: Date | null;
+  readonly pastDueSince: Date | null;
+  readonly suspendedAt: Date | null;
 }
 
 export interface PlatformTenantDatabaseSummaryRecord {
@@ -91,6 +99,7 @@ export interface PlatformPlanBreakdownRecord {
   readonly planCode: string;
   readonly planName: string;
   readonly monthlyPrice: string;
+  readonly annualPrice: string | null;
   readonly maxBranches: number;
   readonly maxUsers: number;
   readonly isActive: boolean;
@@ -101,6 +110,7 @@ export interface PlatformOverviewRecord {
   readonly generatedAt: Date;
   readonly currency: string;
   readonly estimatedMrr: string;
+  readonly collectedRevenueLast30Days: string;
   readonly totals: {
     readonly totalTenants: number;
     readonly activeTenants: number;
@@ -110,6 +120,9 @@ export interface PlatformOverviewRecord {
     readonly archivedTenants: number;
     readonly totalActiveStaffUsers: number;
     readonly totalSubscriptionsActive: number;
+    readonly pendingPaymentVerificationsCount: number;
+    readonly openInvoicesCount: number;
+    readonly overdueInvoicesCount: number;
   };
   readonly configuredDbKeys: readonly PlatformConfiguredDbKeyRecord[];
   readonly shards: readonly PlatformShardSummaryRecord[];
@@ -171,6 +184,9 @@ export interface CreateTenantAtomicInput {
   readonly currencyScale: number;
   readonly timezone: string;
   readonly planCode: string;
+  readonly billingCycle?: BillingCycleValue;
+  readonly trialDays?: number;
+  readonly gracePeriodDays?: number;
   readonly dbKey?: string;
   readonly mainBranchName: string;
   readonly ownerEmail: string;
@@ -202,6 +218,8 @@ export interface AssignSubscriptionInput {
   readonly actorUserId: string;
   readonly planCode: string;
   readonly status: SubscriptionStatusValue;
+  readonly billingCycle?: BillingCycleValue;
+  readonly gracePeriodDays?: number;
   readonly endsAt?: Date | null;
   readonly requestId: string;
 }
@@ -210,6 +228,7 @@ export interface CreatePlanInput {
   readonly code: string;
   readonly name: string;
   readonly monthlyPrice: string;
+  readonly annualPrice?: string | null;
   readonly maxBranches: number;
   readonly maxUsers: number;
   readonly actorUserId: string;
@@ -220,6 +239,7 @@ export interface UpdatePlanInput {
   readonly planId: string;
   readonly name?: string;
   readonly monthlyPrice?: string;
+  readonly annualPrice?: string | null;
   readonly maxBranches?: number;
   readonly maxUsers?: number;
   readonly isActive?: boolean;

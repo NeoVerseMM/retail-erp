@@ -205,6 +205,35 @@ export class ShopProfileResponseDto {
 
   @ApiProperty({ type: () => [PaymentMethodSettingDto] })
   readonly paymentMethods!: PaymentMethodSettingDto[];
+
+  @ApiPropertyOptional({ type: () => ShopSubscriptionNoticeDto, nullable: true })
+  readonly subscriptionNotice?: ShopSubscriptionNoticeDto | null;
+}
+
+export class ShopSubscriptionNoticeDto {
+  @ApiProperty({ enum: ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"] })
+  readonly status!: string;
+
+  @ApiProperty({ example: "Starter Retail Plan" })
+  readonly planName!: string;
+
+  @ApiProperty({ enum: ["MONTHLY", "ANNUAL"] })
+  readonly billingCycle!: string;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  readonly endsAt!: string | null;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  readonly daysUntilExpiry!: number | null;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  readonly graceDaysRemaining!: number | null;
+
+  @ApiProperty({ enum: ["NONE", "EXPIRING_SOON", "PAST_DUE", "SUSPENDED"] })
+  readonly warningLevel!: string;
+
+  @ApiProperty({ example: 1 })
+  readonly openInvoicesCount!: number;
 }
 
 export class PaymentMethodSettingDto {

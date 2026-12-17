@@ -329,6 +329,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/billing/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List SaaS subscription invoices and payment proofs across all customer shops (Platform Super-Admin) */
+        get: operations["PlatformBillingController_listInvoices_v1"];
+        put?: never;
+        /** Issue a new monthly or annual SaaS subscription invoice for a customer shop */
+        post: operations["PlatformBillingController_issueInvoice_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/billing/invoices/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Void an unpaid SaaS subscription invoice */
+        post: operations["PlatformBillingController_voidInvoice_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/billing/invoices/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Directly record a verified offline/manual SaaS payment (KBZPay/WavePay/MMQR/Bank/Cash) and activate/extend the shop subscription */
+        post: operations["PlatformBillingController_recordConfirmedPayment_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/billing/payments/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a shop-submitted payment proof, mark invoice PAID, extend subscription period, and reactivate shop if suspended/past-due */
+        post: operations["PlatformBillingController_confirmPayment_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/billing/payments/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a shop-submitted payment proof with an explanation and reopen the invoice */
+        post: operations["PlatformBillingController_rejectPayment_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/billing/lifecycle/sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Evaluate expired trials/subscriptions (dry-run preview or execute TRIAL/ACTIVE -> PAST_DUE -> SUSPENDED transitions with grace period) */
+        post: operations["PlatformBillingController_runLifecycleSweep_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -1225,6 +1328,40 @@ export interface paths {
         head?: never;
         /** Update document sequence prefix, reset period, or minimum next value */
         patch: operations["NumberSequencesController_updateSequence_v1"];
+        trace?: never;
+    };
+    "/api/v1/settings/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the active shop's subscription plan, expiry/grace status, branch/user quota usage, and SaaS billing invoices */
+        get: operations["TenantBillingController_getBillingOverview_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/billing/invoices/{id}/payment-proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit KBZPay, WavePay, MMQR, or bank transfer payment proof for an open SaaS subscription invoice */
+        post: operations["TenantBillingController_submitPaymentProof_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/customers": {
@@ -3318,6 +3455,9 @@ export interface components {
             archivedTenants: number;
             totalActiveStaffUsers: number;
             totalSubscriptionsActive: number;
+            pendingPaymentVerificationsCount: number;
+            openInvoicesCount: number;
+            overdueInvoicesCount: number;
         };
         PlatformConfiguredDbKeyDto: {
             /** @example duwunstar */
@@ -3352,6 +3492,8 @@ export interface components {
             planName: string;
             /** @example 29000.00 */
             monthlyPrice: string;
+            /** @example 290000.00 */
+            annualPrice?: string | null;
             /** @example 3 */
             maxBranches: number;
             /** @example 15 */
@@ -3384,6 +3526,8 @@ export interface components {
             currency: string;
             /** @example 232000.00 */
             estimatedMrr: string;
+            /** @example 580000.00 */
+            collectedRevenueLast30Days: string;
             totals: components["schemas"]["PlatformOverviewTotalsDto"];
             configuredDbKeys: components["schemas"]["PlatformConfiguredDbKeyDto"][];
             shards: components["schemas"]["PlatformShardSummaryDto"][];
@@ -3403,16 +3547,29 @@ export interface components {
             planName: string;
             /** @example 29000.00 */
             monthlyPrice?: string;
+            /** @example 290000.00 */
+            annualPrice?: string | null;
             /** @example 3 */
             maxBranches?: number;
             /** @example 15 */
             maxUsers?: number;
             /** @enum {string} */
             status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED" | "CANCELLED";
+            /**
+             * @example MONTHLY
+             * @enum {string}
+             */
+            billingCycle: "MONTHLY" | "ANNUAL";
+            /** @example 7 */
+            gracePeriodDays: number;
             /** Format: date-time */
             startsAt: string;
             /** Format: date-time */
             endsAt?: string | null;
+            /** Format: date-time */
+            pastDueSince?: string | null;
+            /** Format: date-time */
+            suspendedAt?: string | null;
         };
         PlatformTenantDatabaseSummaryDto: {
             /** @example duwunstar */
@@ -3495,6 +3652,15 @@ export interface components {
              * @example starter
              */
             planCode: string;
+            /**
+             * @default MONTHLY
+             * @enum {string}
+             */
+            billingCycle: "MONTHLY" | "ANNUAL";
+            /** @example 14 */
+            trialDays?: number;
+            /** @example 7 */
+            gracePeriodDays?: number;
             /**
              * @description Optional backend-configured Business DB shard alias (defaults to server DEFAULT_BUSINESS_DB_KEY).
              * @example pool_01
@@ -3594,6 +3760,8 @@ export interface components {
             name: string;
             /** @example 29000.00 */
             monthlyPrice: string;
+            /** @example 290000.00 */
+            annualPrice?: string | null;
             /** @example 3 */
             maxBranches: number;
             /** @example 15 */
@@ -3609,6 +3777,8 @@ export interface components {
             name: string;
             /** @example 69000.00 */
             monthlyPrice: string;
+            /** @example 690000.00 */
+            annualPrice?: string | null;
             /** @example 10 */
             maxBranches: number;
             /** @example 50 */
@@ -3619,6 +3789,8 @@ export interface components {
             name?: string;
             /** @example 79000.00 */
             monthlyPrice?: string;
+            /** @example 790000.00 */
+            annualPrice?: string | null;
             /** @example 10 */
             maxBranches?: number;
             /** @example 50 */
@@ -3631,6 +3803,10 @@ export interface components {
             planCode: string;
             /** @enum {string} */
             status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED" | "CANCELLED";
+            /** @enum {string} */
+            billingCycle?: "MONTHLY" | "ANNUAL";
+            /** @example 7 */
+            gracePeriodDays?: number;
             /** Format: date-time */
             endsAt?: string | null;
         };
@@ -3782,6 +3958,178 @@ export interface components {
             evaluatedAtUtc: string;
             configuredProviders: string[];
             activeAlerts: components["schemas"]["OperationalAlertDto"][];
+        };
+        PlatformSubscriptionPaymentDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            invoiceId: string;
+            /** Format: uuid */
+            tenantId: string;
+            /** @example 29000.00 */
+            amount: string;
+            /** @example MMK */
+            currency: string;
+            /** @enum {string} */
+            paymentMethod: "KBZPAY" | "WAVEPAY" | "MMQR" | "BANK_TRANSFER" | "CASH" | "OTHER";
+            /** @example KBZ-20261217-884920 */
+            referenceNumber: string;
+            payerName?: string | null;
+            payerPhone?: string | null;
+            proofNote?: string | null;
+            /** Format: date-time */
+            paidAt: string;
+            /** @enum {string} */
+            status: "SUBMITTED" | "CONFIRMED" | "REJECTED";
+            /** Format: uuid */
+            submittedByUserId?: string | null;
+            submittedByEmail?: string | null;
+            /** Format: uuid */
+            verifiedByUserId?: string | null;
+            verifiedByEmail?: string | null;
+            /** Format: date-time */
+            verifiedAt?: string | null;
+            rejectionReason?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PlatformSubscriptionInvoiceDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example SUB-202612-0001 */
+            invoiceNumber: string;
+            /** Format: uuid */
+            tenantId: string;
+            /** @example Duwun Star Electronics */
+            tenantName: string;
+            /** @example DUWUNSTAR */
+            tenantDomainCode: string;
+            /** @example ACTIVE */
+            tenantStatus: string;
+            /** Format: uuid */
+            subscriptionId: string;
+            /** Format: uuid */
+            planId: string;
+            /** @example starter */
+            planCode: string;
+            /** @example Starter Retail Plan */
+            planName: string;
+            /** @enum {string} */
+            billingCycle: "MONTHLY" | "ANNUAL";
+            /** @example MMK */
+            currency: string;
+            /** @example 29000.00 */
+            amount: string;
+            /** Format: date-time */
+            periodStart: string;
+            /** Format: date-time */
+            periodEnd: string;
+            /** Format: date-time */
+            dueDate: string;
+            /** @enum {string} */
+            status: "OPEN" | "PENDING_VERIFICATION" | "PAID" | "OVERDUE" | "VOID";
+            notes?: string | null;
+            /** Format: uuid */
+            issuedByUserId?: string | null;
+            /** Format: date-time */
+            paidAt?: string | null;
+            /** Format: date-time */
+            voidedAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            payments: components["schemas"]["PlatformSubscriptionPaymentDto"][];
+        };
+        PlatformBillingInvoicesSummaryDto: {
+            pendingVerificationCount: number;
+            openCount: number;
+            overdueCount: number;
+            /** @example 116000.00 */
+            paidLast30DaysAmount: string;
+        };
+        PaginatedPlatformBillingInvoicesResponseDto: {
+            data: components["schemas"]["PlatformSubscriptionInvoiceDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
+            summary: components["schemas"]["PlatformBillingInvoicesSummaryDto"];
+        };
+        IssueSubscriptionInvoiceDto: {
+            /** Format: uuid */
+            tenantId: string;
+            /** @example starter */
+            planCode?: string;
+            /**
+             * @default MONTHLY
+             * @enum {string}
+             */
+            billingCycle: "MONTHLY" | "ANNUAL";
+            /** @example 29000.00 */
+            amount?: string;
+            /** Format: date-time */
+            periodStart?: string;
+            /** Format: date-time */
+            periodEnd?: string;
+            /**
+             * @default 7
+             * @example 7
+             */
+            dueDays: number;
+            /** @example Monthly Starter renewal invoice */
+            notes?: string;
+        };
+        VoidSubscriptionInvoiceDto: {
+            /** @example Issued duplicate renewal invoice */
+            reason: string;
+        };
+        RecordSubscriptionPaymentDto: {
+            /**
+             * @example KBZPAY
+             * @enum {string}
+             */
+            paymentMethod: "KBZPAY" | "WAVEPAY" | "MMQR" | "BANK_TRANSFER" | "CASH" | "OTHER";
+            /** @example KBZ-20261217-884920 */
+            referenceNumber: string;
+            /** @example U Aung Kyaw */
+            payerName?: string;
+            /** @example 09250001001 */
+            payerPhone?: string;
+            /** @example Verified screenshot via Viber */
+            proofNote?: string;
+            /** Format: date-time */
+            paidAt?: string;
+        };
+        ConfirmSubscriptionPaymentDto: {
+            /** @example Matched in KBZPay merchant settlement */
+            note?: string;
+        };
+        RejectSubscriptionPaymentDto: {
+            /** @example Transaction reference not found in KBZPay statement */
+            rejectionReason: string;
+        };
+        RunLifecycleSweepDto: {
+            /** @default false */
+            dryRun: boolean;
+        };
+        LifecycleSweepTransitionDto: {
+            /** Format: uuid */
+            tenantId: string;
+            tenantName: string;
+            domainCode: string;
+            /** Format: uuid */
+            subscriptionId: string;
+            previousStatus: string;
+            nextStatus: string;
+            /** Format: date-time */
+            endsAt?: string | null;
+            gracePeriodDays: number;
+        };
+        LifecycleSweepResponseDto: {
+            dryRun: boolean;
+            /** Format: date-time */
+            evaluatedAt: string;
+            scannedSubscriptionsCount: number;
+            markedPastDueCount: number;
+            suspendedCount: number;
+            markedOverdueInvoicesCount: number;
+            transitions: components["schemas"]["LifecycleSweepTransitionDto"][];
         };
         RoleItemDto: {
             /** Format: uuid */
@@ -5044,6 +5392,22 @@ export interface components {
             /** @example  */
             label: string;
         };
+        ShopSubscriptionNoticeDto: {
+            /** @enum {string} */
+            status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED" | "CANCELLED";
+            /** @example Starter Retail Plan */
+            planName: string;
+            /** @enum {string} */
+            billingCycle: "MONTHLY" | "ANNUAL";
+            /** Format: date-time */
+            endsAt?: string | null;
+            daysUntilExpiry?: number | null;
+            graceDaysRemaining?: number | null;
+            /** @enum {string} */
+            warningLevel: "NONE" | "EXPIRING_SOON" | "PAST_DUE" | "SUSPENDED";
+            /** @example 1 */
+            openInvoicesCount: number;
+        };
         ShopProfileResponseDto: {
             /** Format: uuid */
             tenantId: string;
@@ -5093,6 +5457,7 @@ export interface components {
             /** @example  */
             logoUrl: string;
             paymentMethods: components["schemas"]["PaymentMethodSettingDto"][];
+            subscriptionNotice?: components["schemas"]["ShopSubscriptionNoticeDto"] | null;
         };
         UpdatePaymentMethodItemDto: {
             /**
@@ -5151,6 +5516,139 @@ export interface components {
             /** @enum {string} */
             resetPeriod?: "YEARLY" | "NONE";
             nextValue?: number;
+        };
+        TenantBillingSubscriptionDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example starter */
+            planCode: string;
+            /** @example Starter Retail Plan */
+            planName: string;
+            /** @example 29000.00 */
+            monthlyPrice: string;
+            /** @example 290000.00 */
+            annualPrice?: string | null;
+            /** @enum {string} */
+            status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED" | "CANCELLED";
+            /** @enum {string} */
+            billingCycle: "MONTHLY" | "ANNUAL";
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt?: string | null;
+            /** @example 7 */
+            gracePeriodDays: number;
+            /** Format: date-time */
+            pastDueSince?: string | null;
+            daysUntilExpiry?: number | null;
+            graceDaysRemaining?: number | null;
+            /** @enum {string} */
+            warningLevel: "NONE" | "EXPIRING_SOON" | "PAST_DUE" | "SUSPENDED";
+        };
+        TenantBillingUsageDto: {
+            activeUsersCount: number;
+            pendingInvitationsCount: number;
+            maxUsers?: number | null;
+            activeBranchesCount: number;
+            maxBranches?: number | null;
+        };
+        TenantBillingPaymentDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            invoiceId: string;
+            /** @example 29000.00 */
+            amount: string;
+            /** @example MMK */
+            currency: string;
+            /** @enum {string} */
+            paymentMethod: "KBZPAY" | "WAVEPAY" | "MMQR" | "BANK_TRANSFER" | "CASH" | "OTHER";
+            /** @example KBZ-20261217-123456 */
+            referenceNumber: string;
+            payerName?: string | null;
+            payerPhone?: string | null;
+            proofNote?: string | null;
+            /** Format: date-time */
+            paidAt: string;
+            /** @enum {string} */
+            status: "SUBMITTED" | "CONFIRMED" | "REJECTED";
+            /** Format: date-time */
+            verifiedAt?: string | null;
+            rejectionReason?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        TenantBillingInvoiceDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example SUB-202612-0001 */
+            invoiceNumber: string;
+            /** @example starter */
+            planCode: string;
+            /** @example Starter Retail Plan */
+            planName: string;
+            /** @enum {string} */
+            billingCycle: "MONTHLY" | "ANNUAL";
+            /** @example MMK */
+            currency: string;
+            /** @example 29000.00 */
+            amount: string;
+            /** Format: date-time */
+            periodStart: string;
+            /** Format: date-time */
+            periodEnd: string;
+            /** Format: date-time */
+            dueDate: string;
+            /** @enum {string} */
+            status: "OPEN" | "PENDING_VERIFICATION" | "PAID" | "OVERDUE" | "VOID";
+            notes?: string | null;
+            /** Format: date-time */
+            paidAt?: string | null;
+            /** Format: date-time */
+            voidedAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            payments: components["schemas"]["TenantBillingPaymentDto"][];
+        };
+        PlatformPaymentInstructionsDto: {
+            kbzPayPhone?: string | null;
+            kbzPayName?: string | null;
+            wavePayPhone?: string | null;
+            wavePayName?: string | null;
+            bankName?: string | null;
+            bankAccountNumber?: string | null;
+            bankAccountName?: string | null;
+            supportPhone?: string | null;
+            note?: string | null;
+        };
+        TenantBillingOverviewResponseDto: {
+            /** Format: uuid */
+            tenantId: string;
+            tenantName: string;
+            domainCode: string;
+            currency: string;
+            currencyScale: number;
+            subscription?: components["schemas"]["TenantBillingSubscriptionDto"] | null;
+            usage: components["schemas"]["TenantBillingUsageDto"];
+            invoices: components["schemas"]["TenantBillingInvoiceDto"][];
+            paymentInstructions: components["schemas"]["PlatformPaymentInstructionsDto"];
+        };
+        SubmitTenantPaymentProofDto: {
+            /**
+             * @example KBZPAY
+             * @enum {string}
+             */
+            paymentMethod: "KBZPAY" | "WAVEPAY" | "MMQR" | "BANK_TRANSFER" | "CASH" | "OTHER";
+            /** @example KBZ-20261217-123456 */
+            referenceNumber: string;
+            /** @example U Aung Kyaw */
+            payerName?: string;
+            /** @example 09250001001 */
+            payerPhone?: string;
+            /** @example Paid via KBZPay merchant scan */
+            proofNote?: string;
+            /** Format: date-time */
+            paidAt?: string;
         };
         CustomerPortalAccountDto: {
             /** Format: uuid */
@@ -9729,6 +10227,282 @@ export interface operations {
             };
         };
     };
+    PlatformBillingController_listInvoices_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                sortOrder?: "asc" | "desc";
+                tenantId?: string;
+                status?: "OPEN" | "PENDING_VERIFICATION" | "PAID" | "OVERDUE" | "VOID";
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPlatformBillingInvoicesResponseDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    PlatformBillingController_issueInvoice_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueSubscriptionInvoiceDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSubscriptionInvoiceDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    PlatformBillingController_voidInvoice_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidSubscriptionInvoiceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSubscriptionInvoiceDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    PlatformBillingController_recordConfirmedPayment_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordSubscriptionPaymentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSubscriptionInvoiceDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    PlatformBillingController_confirmPayment_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmSubscriptionPaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSubscriptionInvoiceDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    PlatformBillingController_rejectPayment_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectSubscriptionPaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSubscriptionInvoiceDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    PlatformBillingController_runLifecycleSweep_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunLifecycleSweepDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LifecycleSweepResponseDto"];
+                };
+            };
+        };
+    };
     RolesController_listRoles_v1: {
         parameters: {
             query?: never;
@@ -12056,6 +12830,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    TenantBillingController_getBillingOverview_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantBillingOverviewResponseDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    TenantBillingController_submitPaymentProof_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitTenantPaymentProofDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantBillingInvoiceDto"];
                 };
             };
             404: {

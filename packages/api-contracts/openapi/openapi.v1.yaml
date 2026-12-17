@@ -701,6 +701,306 @@ paths:
         thresholds (Platform Super-Admin)
       tags:
         - Platform Control Plane
+  /api/v1/platform/billing/invoices:
+    get:
+      operationId: PlatformBillingController_listInvoices_v1
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: number
+        - name: sortOrder
+          required: false
+          in: query
+          schema:
+            default: desc
+            type: string
+            enum:
+              - asc
+              - desc
+        - name: tenantId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - OPEN
+              - PENDING_VERIFICATION
+              - PAID
+              - OVERDUE
+              - VOID
+        - name: search
+          required: false
+          in: query
+          schema:
+            maxLength: 80
+            example: SUB-202612
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedPlatformBillingInvoicesResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: List SaaS subscription invoices and payment proofs across all customer
+        shops (Platform Super-Admin)
+      tags:
+        - Platform Billing & Lifecycle
+    post:
+      operationId: PlatformBillingController_issueInvoice_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueSubscriptionInvoiceDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformSubscriptionInvoiceDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Issue a new monthly or annual SaaS subscription invoice for a customer
+        shop
+      tags:
+        - Platform Billing & Lifecycle
+  /api/v1/platform/billing/invoices/{id}/void:
+    post:
+      operationId: PlatformBillingController_voidInvoice_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoidSubscriptionInvoiceDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformSubscriptionInvoiceDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Void an unpaid SaaS subscription invoice
+      tags:
+        - Platform Billing & Lifecycle
+  /api/v1/platform/billing/invoices/{id}/payments:
+    post:
+      operationId: PlatformBillingController_recordConfirmedPayment_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordSubscriptionPaymentDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformSubscriptionInvoiceDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Directly record a verified offline/manual SaaS payment
+        (KBZPay/WavePay/MMQR/Bank/Cash) and activate/extend the shop
+        subscription
+      tags:
+        - Platform Billing & Lifecycle
+  /api/v1/platform/billing/payments/{id}/confirm:
+    post:
+      operationId: PlatformBillingController_confirmPayment_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmSubscriptionPaymentDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformSubscriptionInvoiceDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Confirm a shop-submitted payment proof, mark invoice PAID, extend
+        subscription period, and reactivate shop if suspended/past-due
+      tags:
+        - Platform Billing & Lifecycle
+  /api/v1/platform/billing/payments/{id}/reject:
+    post:
+      operationId: PlatformBillingController_rejectPayment_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectSubscriptionPaymentDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformSubscriptionInvoiceDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Reject a shop-submitted payment proof with an explanation and reopen
+        the invoice
+      tags:
+        - Platform Billing & Lifecycle
+  /api/v1/platform/billing/lifecycle/sweep:
+    post:
+      operationId: PlatformBillingController_runLifecycleSweep_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunLifecycleSweepDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LifecycleSweepResponseDto"
+      security:
+        - bearer: []
+      summary: Evaluate expired trials/subscriptions (dry-run preview or execute
+        TRIAL/ACTIVE -> PAST_DUE -> SUSPENDED transitions with grace period)
+      tags:
+        - Platform Billing & Lifecycle
   /api/v1/roles:
     get:
       operationId: RolesController_listRoles_v1
@@ -3000,6 +3300,81 @@ paths:
       security:
         - bearer: []
       summary: Update document sequence prefix, reset period, or minimum next value
+      tags:
+        - Tenant Settings
+  /api/v1/settings/billing:
+    get:
+      operationId: TenantBillingController_getBillingOverview_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantBillingOverviewResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get the active shop's subscription plan, expiry/grace status,
+        branch/user quota usage, and SaaS billing invoices
+      tags:
+        - Tenant Settings
+  /api/v1/settings/billing/invoices/{id}/payment-proof:
+    post:
+      operationId: TenantBillingController_submitPaymentProof_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitTenantPaymentProofDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantBillingInvoiceDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Submit KBZPay, WavePay, MMQR, or bank transfer payment proof for an
+        open SaaS subscription invoice
       tags:
         - Tenant Settings
   /api/v1/customers:
@@ -9689,6 +10064,12 @@ components:
           type: number
         totalSubscriptionsActive:
           type: number
+        pendingPaymentVerificationsCount:
+          type: number
+        openInvoicesCount:
+          type: number
+        overdueInvoicesCount:
+          type: number
       required:
         - totalTenants
         - activeTenants
@@ -9698,6 +10079,9 @@ components:
         - archivedTenants
         - totalActiveStaffUsers
         - totalSubscriptionsActive
+        - pendingPaymentVerificationsCount
+        - openInvoicesCount
+        - overdueInvoicesCount
     PlatformConfiguredDbKeyDto:
       type: object
       properties:
@@ -9761,6 +10145,11 @@ components:
         monthlyPrice:
           type: string
           example: "29000.00"
+        annualPrice:
+          type:
+            - string
+            - "null"
+          example: "290000.00"
         maxBranches:
           type: number
           example: 3
@@ -9827,6 +10216,9 @@ components:
         estimatedMrr:
           type: string
           example: "232000.00"
+        collectedRevenueLast30Days:
+          type: string
+          example: "580000.00"
         totals:
           $ref: "#/components/schemas/PlatformOverviewTotalsDto"
         configuredDbKeys:
@@ -9849,6 +10241,7 @@ components:
         - generatedAt
         - currency
         - estimatedMrr
+        - collectedRevenueLast30Days
         - totals
         - configuredDbKeys
         - shards
@@ -9875,6 +10268,11 @@ components:
         monthlyPrice:
           type: string
           example: "29000.00"
+        annualPrice:
+          type:
+            - string
+            - "null"
+          example: "290000.00"
         maxBranches:
           type: number
           example: 3
@@ -9883,16 +10281,35 @@ components:
           example: 15
         status:
           type: string
-          enum: &a3
+          enum: &a4
             - TRIAL
             - ACTIVE
             - PAST_DUE
             - SUSPENDED
             - CANCELLED
+        billingCycle:
+          enum: &a2
+            - MONTHLY
+            - ANNUAL
+          type: string
+          example: MONTHLY
+        gracePeriodDays:
+          type: number
+          example: 7
         startsAt:
           type: string
           format: date-time
         endsAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        pastDueSince:
+          type:
+            - string
+            - "null"
+          format: date-time
+        suspendedAt:
           type:
             - string
             - "null"
@@ -9904,6 +10321,8 @@ components:
         - planCode
         - planName
         - status
+        - billingCycle
+        - gracePeriodDays
         - startsAt
     PlatformTenantDatabaseSummaryDto:
       type: object
@@ -9915,7 +10334,7 @@ components:
           type: string
           example: duwunstaruat
         status:
-          enum: &a2
+          enum: &a3
             - ACTIVE
             - PROVISIONING
             - READ_ONLY
@@ -10067,6 +10486,20 @@ components:
           default: starter
           maxLength: 64
           example: starter
+        billingCycle:
+          enum: *a2
+          type: string
+          default: MONTHLY
+        trialDays:
+          type: number
+          minimum: 1
+          maximum: 90
+          example: 14
+        gracePeriodDays:
+          type: number
+          minimum: 0
+          maximum: 60
+          example: 7
         dbKey:
           type: string
           example: pool_01
@@ -10193,7 +10626,7 @@ components:
       type: object
       properties:
         status:
-          enum: *a2
+          enum: *a3
           type: string
           example: READ_ONLY
         dbKey:
@@ -10229,7 +10662,7 @@ components:
           type: string
           example: duwunstar_pool_01
         status:
-          enum: *a2
+          enum: *a3
           type: string
         createdAt:
           type: string
@@ -10260,6 +10693,11 @@ components:
         monthlyPrice:
           type: string
           example: "29000.00"
+        annualPrice:
+          type:
+            - string
+            - "null"
+          example: "290000.00"
         maxBranches:
           type: number
           example: 3
@@ -10296,6 +10734,11 @@ components:
         monthlyPrice:
           type: string
           example: "69000.00"
+        annualPrice:
+          type:
+            - string
+            - "null"
+          example: "690000.00"
         maxBranches:
           type: number
           minimum: 1
@@ -10321,6 +10764,11 @@ components:
         monthlyPrice:
           type: string
           example: "79000.00"
+        annualPrice:
+          type:
+            - string
+            - "null"
+          example: "790000.00"
         maxBranches:
           type: number
           minimum: 1
@@ -10340,8 +10788,16 @@ components:
           maxLength: 64
           example: starter
         status:
-          enum: *a3
+          enum: *a4
           type: string
+        billingCycle:
+          enum: *a2
+          type: string
+        gracePeriodDays:
+          type: number
+          minimum: 0
+          maximum: 60
+          example: 7
         endsAt:
           type:
             - string
@@ -10756,6 +11212,395 @@ components:
         - evaluatedAtUtc
         - configuredProviders
         - activeAlerts
+    PlatformSubscriptionPaymentDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          example: "29000.00"
+        currency:
+          type: string
+          example: MMK
+        paymentMethod:
+          type: string
+          enum: &a6
+            - KBZPAY
+            - WAVEPAY
+            - MMQR
+            - BANK_TRANSFER
+            - CASH
+            - OTHER
+        referenceNumber:
+          type: string
+          example: KBZ-20261217-884920
+        payerName:
+          type:
+            - string
+            - "null"
+        payerPhone:
+          type:
+            - string
+            - "null"
+        proofNote:
+          type:
+            - string
+            - "null"
+        paidAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: &a15
+            - SUBMITTED
+            - CONFIRMED
+            - REJECTED
+        submittedByUserId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        submittedByEmail:
+          type:
+            - string
+            - "null"
+        verifiedByUserId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        verifiedByEmail:
+          type:
+            - string
+            - "null"
+        verifiedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        rejectionReason:
+          type:
+            - string
+            - "null"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - invoiceId
+        - tenantId
+        - amount
+        - currency
+        - paymentMethod
+        - referenceNumber
+        - paidAt
+        - status
+        - createdAt
+    PlatformSubscriptionInvoiceDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        invoiceNumber:
+          type: string
+          example: SUB-202612-0001
+        tenantId:
+          type: string
+          format: uuid
+        tenantName:
+          type: string
+          example: Duwun Star Electronics
+        tenantDomainCode:
+          type: string
+          example: DUWUNSTAR
+        tenantStatus:
+          type: string
+          example: ACTIVE
+        subscriptionId:
+          type: string
+          format: uuid
+        planId:
+          type: string
+          format: uuid
+        planCode:
+          type: string
+          example: starter
+        planName:
+          type: string
+          example: Starter Retail Plan
+        billingCycle:
+          type: string
+          enum: &a5
+            - MONTHLY
+            - ANNUAL
+        currency:
+          type: string
+          example: MMK
+        amount:
+          type: string
+          example: "29000.00"
+        periodStart:
+          type: string
+          format: date-time
+        periodEnd:
+          type: string
+          format: date-time
+        dueDate:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: &a16
+            - OPEN
+            - PENDING_VERIFICATION
+            - PAID
+            - OVERDUE
+            - VOID
+        notes:
+          type:
+            - string
+            - "null"
+        issuedByUserId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        paidAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        voidedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformSubscriptionPaymentDto"
+      required:
+        - id
+        - invoiceNumber
+        - tenantId
+        - tenantName
+        - tenantDomainCode
+        - tenantStatus
+        - subscriptionId
+        - planId
+        - planCode
+        - planName
+        - billingCycle
+        - currency
+        - amount
+        - periodStart
+        - periodEnd
+        - dueDate
+        - status
+        - createdAt
+        - payments
+    PlatformBillingInvoicesSummaryDto:
+      type: object
+      properties:
+        pendingVerificationCount:
+          type: number
+        openCount:
+          type: number
+        overdueCount:
+          type: number
+        paidLast30DaysAmount:
+          type: string
+          example: "116000.00"
+      required:
+        - pendingVerificationCount
+        - openCount
+        - overdueCount
+        - paidLast30DaysAmount
+    PaginatedPlatformBillingInvoicesResponseDto:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformSubscriptionInvoiceDto"
+        meta:
+          $ref: "#/components/schemas/PaginationMetaDto"
+        summary:
+          $ref: "#/components/schemas/PlatformBillingInvoicesSummaryDto"
+      required:
+        - data
+        - meta
+        - summary
+    IssueSubscriptionInvoiceDto:
+      type: object
+      properties:
+        tenantId:
+          type: string
+          format: uuid
+        planCode:
+          type: string
+          maxLength: 64
+          example: starter
+        billingCycle:
+          default: MONTHLY
+          enum: *a5
+          type: string
+        amount:
+          type: string
+          example: "29000.00"
+        periodStart:
+          type: string
+          format: date-time
+        periodEnd:
+          type: string
+          format: date-time
+        dueDays:
+          type: number
+          minimum: 0
+          maximum: 90
+          default: 7
+          example: 7
+        notes:
+          type: string
+          maxLength: 500
+          example: Monthly Starter renewal invoice
+      required:
+        - tenantId
+    VoidSubscriptionInvoiceDto:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 300
+          example: Issued duplicate renewal invoice
+      required:
+        - reason
+    RecordSubscriptionPaymentDto:
+      type: object
+      properties:
+        paymentMethod:
+          enum: *a6
+          type: string
+          example: KBZPAY
+        referenceNumber:
+          type: string
+          minLength: 2
+          maxLength: 120
+          example: KBZ-20261217-884920
+        payerName:
+          type: string
+          maxLength: 160
+          example: U Aung Kyaw
+        payerPhone:
+          type: string
+          maxLength: 32
+          example: "09250001001"
+        proofNote:
+          type: string
+          maxLength: 500
+          example: Verified screenshot via Viber
+        paidAt:
+          type: string
+          format: date-time
+      required:
+        - paymentMethod
+        - referenceNumber
+    ConfirmSubscriptionPaymentDto:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 300
+          example: Matched in KBZPay merchant settlement
+    RejectSubscriptionPaymentDto:
+      type: object
+      properties:
+        rejectionReason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          example: Transaction reference not found in KBZPay statement
+      required:
+        - rejectionReason
+    RunLifecycleSweepDto:
+      type: object
+      properties:
+        dryRun:
+          type: boolean
+          default: false
+    LifecycleSweepTransitionDto:
+      type: object
+      properties:
+        tenantId:
+          type: string
+          format: uuid
+        tenantName:
+          type: string
+        domainCode:
+          type: string
+        subscriptionId:
+          type: string
+          format: uuid
+        previousStatus:
+          type: string
+        nextStatus:
+          type: string
+        endsAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        gracePeriodDays:
+          type: number
+      required:
+        - tenantId
+        - tenantName
+        - domainCode
+        - subscriptionId
+        - previousStatus
+        - nextStatus
+        - gracePeriodDays
+    LifecycleSweepResponseDto:
+      type: object
+      properties:
+        dryRun:
+          type: boolean
+        evaluatedAt:
+          type: string
+          format: date-time
+        scannedSubscriptionsCount:
+          type: number
+        markedPastDueCount:
+          type: number
+        suspendedCount:
+          type: number
+        markedOverdueInvoicesCount:
+          type: number
+        transitions:
+          type: array
+          items:
+            $ref: "#/components/schemas/LifecycleSweepTransitionDto"
+      required:
+        - dryRun
+        - evaluatedAt
+        - scannedSubscriptionsCount
+        - markedPastDueCount
+        - suspendedCount
+        - markedOverdueInvoicesCount
+        - transitions
     RoleItemDto:
       type: object
       properties:
@@ -10932,7 +11777,7 @@ components:
             - PAST_DUE
             - SUSPENDED
         workspaceMode:
-          enum: &a4
+          enum: &a7
             - LIVE
             - UAT
             - DEMO
@@ -11013,7 +11858,7 @@ components:
             - PAST_DUE
             - SUSPENDED
         workspaceMode:
-          enum: *a4
+          enum: *a7
           type: string
           example: LIVE
         organizationGroupSlug:
@@ -11055,26 +11900,26 @@ components:
       type: object
       properties:
         navigationLayout:
-          enum: &a7
+          enum: &a10
             - DRAWER
             - TOP_MENU
           type: string
           example: DRAWER
         themeMode:
-          enum: &a8
+          enum: &a11
             - LIGHT
             - DARK
             - SYSTEM
           type: string
           example: LIGHT
         locale:
-          enum: &a9
+          enum: &a12
             - EN
             - MY
           type: string
           example: EN
         tableDensity:
-          enum: &a10
+          enum: &a13
             - COMFORTABLE
             - COMPACT
           type: string
@@ -11096,14 +11941,14 @@ components:
       type: object
       properties:
         themeMode:
-          enum: &a12
+          enum: &a17
             - LIGHT
             - DARK
             - SYSTEM
           type: string
           example: LIGHT
         locale:
-          enum: &a13
+          enum: &a18
             - EN
             - MY
           type: string
@@ -12230,7 +13075,7 @@ components:
       type: object
       properties:
         action:
-          enum: &a5
+          enum: &a8
             - SALE_VOID
             - SALES_RETURN
             - PAYMENT_REVERSAL
@@ -12284,7 +13129,7 @@ components:
         approvedByName:
           type: string
         action:
-          enum: *a5
+          enum: *a8
           type: string
         bindingHash:
           type: string
@@ -12745,7 +13590,7 @@ components:
           type: string
           example: 2026-11-26
         status:
-          enum: &a6
+          enum: &a9
             - OPEN
             - CONFIRMED
             - REOPENED
@@ -12942,7 +13787,7 @@ components:
           type: string
           example: 2026-11-26
         status:
-          enum: *a6
+          enum: *a9
           type: string
         currencyCode:
           type: string
@@ -13432,16 +14277,16 @@ components:
       type: object
       properties:
         navigationLayout:
-          enum: *a7
+          enum: *a10
           type: string
         themeMode:
-          enum: *a8
+          enum: *a11
           type: string
         locale:
-          enum: *a9
+          enum: *a12
           type: string
         tableDensity:
-          enum: *a10
+          enum: *a13
           type: string
         sidebarCollapsed:
           type: boolean
@@ -13820,7 +14665,7 @@ components:
       type: object
       properties:
         method:
-          enum: &a11
+          enum: &a14
             - CASH
             - MMQR
             - KPAY
@@ -13840,6 +14685,54 @@ components:
         - method
         - enabled
         - label
+    ShopSubscriptionNoticeDto:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - TRIAL
+            - ACTIVE
+            - PAST_DUE
+            - SUSPENDED
+            - CANCELLED
+        planName:
+          type: string
+          example: Starter Retail Plan
+        billingCycle:
+          type: string
+          enum:
+            - MONTHLY
+            - ANNUAL
+        endsAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        daysUntilExpiry:
+          type:
+            - number
+            - "null"
+        graceDaysRemaining:
+          type:
+            - number
+            - "null"
+        warningLevel:
+          type: string
+          enum:
+            - NONE
+            - EXPIRING_SOON
+            - PAST_DUE
+            - SUSPENDED
+        openInvoicesCount:
+          type: number
+          example: 1
+      required:
+        - status
+        - planName
+        - billingCycle
+        - warningLevel
+        - openInvoicesCount
     ShopProfileResponseDto:
       type: object
       properties:
@@ -13921,6 +14814,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PaymentMethodSettingDto"
+        subscriptionNotice:
+          anyOf:
+            - $ref: "#/components/schemas/ShopSubscriptionNoticeDto"
+            - type: "null"
       required:
         - tenantId
         - slug
@@ -13948,7 +14845,7 @@ components:
       type: object
       properties:
         method:
-          enum: *a11
+          enum: *a14
           type: string
           example: BANK_TRANSFER
         enabled:
@@ -14078,6 +14975,335 @@ components:
         nextValue:
           type: number
           minimum: 1
+    TenantBillingSubscriptionDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        planCode:
+          type: string
+          example: starter
+        planName:
+          type: string
+          example: Starter Retail Plan
+        monthlyPrice:
+          type: string
+          example: "29000.00"
+        annualPrice:
+          type:
+            - string
+            - "null"
+          example: "290000.00"
+        status:
+          type: string
+          enum:
+            - TRIAL
+            - ACTIVE
+            - PAST_DUE
+            - SUSPENDED
+            - CANCELLED
+        billingCycle:
+          type: string
+          enum: *a5
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        gracePeriodDays:
+          type: number
+          example: 7
+        pastDueSince:
+          type:
+            - string
+            - "null"
+          format: date-time
+        daysUntilExpiry:
+          type:
+            - number
+            - "null"
+        graceDaysRemaining:
+          type:
+            - number
+            - "null"
+        warningLevel:
+          type: string
+          enum:
+            - NONE
+            - EXPIRING_SOON
+            - PAST_DUE
+            - SUSPENDED
+      required:
+        - id
+        - planCode
+        - planName
+        - monthlyPrice
+        - status
+        - billingCycle
+        - startsAt
+        - gracePeriodDays
+        - warningLevel
+    TenantBillingUsageDto:
+      type: object
+      properties:
+        activeUsersCount:
+          type: number
+        pendingInvitationsCount:
+          type: number
+        maxUsers:
+          type:
+            - number
+            - "null"
+        activeBranchesCount:
+          type: number
+        maxBranches:
+          type:
+            - number
+            - "null"
+      required:
+        - activeUsersCount
+        - pendingInvitationsCount
+        - activeBranchesCount
+    TenantBillingPaymentDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          example: "29000.00"
+        currency:
+          type: string
+          example: MMK
+        paymentMethod:
+          type: string
+          enum: *a6
+        referenceNumber:
+          type: string
+          example: KBZ-20261217-123456
+        payerName:
+          type:
+            - string
+            - "null"
+        payerPhone:
+          type:
+            - string
+            - "null"
+        proofNote:
+          type:
+            - string
+            - "null"
+        paidAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: *a15
+        verifiedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        rejectionReason:
+          type:
+            - string
+            - "null"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - invoiceId
+        - amount
+        - currency
+        - paymentMethod
+        - referenceNumber
+        - paidAt
+        - status
+        - createdAt
+    TenantBillingInvoiceDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        invoiceNumber:
+          type: string
+          example: SUB-202612-0001
+        planCode:
+          type: string
+          example: starter
+        planName:
+          type: string
+          example: Starter Retail Plan
+        billingCycle:
+          type: string
+          enum: *a5
+        currency:
+          type: string
+          example: MMK
+        amount:
+          type: string
+          example: "29000.00"
+        periodStart:
+          type: string
+          format: date-time
+        periodEnd:
+          type: string
+          format: date-time
+        dueDate:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: *a16
+        notes:
+          type:
+            - string
+            - "null"
+        paidAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        voidedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantBillingPaymentDto"
+      required:
+        - id
+        - invoiceNumber
+        - planCode
+        - planName
+        - billingCycle
+        - currency
+        - amount
+        - periodStart
+        - periodEnd
+        - dueDate
+        - status
+        - createdAt
+        - payments
+    PlatformPaymentInstructionsDto:
+      type: object
+      properties:
+        kbzPayPhone:
+          type:
+            - string
+            - "null"
+        kbzPayName:
+          type:
+            - string
+            - "null"
+        wavePayPhone:
+          type:
+            - string
+            - "null"
+        wavePayName:
+          type:
+            - string
+            - "null"
+        bankName:
+          type:
+            - string
+            - "null"
+        bankAccountNumber:
+          type:
+            - string
+            - "null"
+        bankAccountName:
+          type:
+            - string
+            - "null"
+        supportPhone:
+          type:
+            - string
+            - "null"
+        note:
+          type:
+            - string
+            - "null"
+    TenantBillingOverviewResponseDto:
+      type: object
+      properties:
+        tenantId:
+          type: string
+          format: uuid
+        tenantName:
+          type: string
+        domainCode:
+          type: string
+        currency:
+          type: string
+        currencyScale:
+          type: number
+        subscription:
+          anyOf:
+            - $ref: "#/components/schemas/TenantBillingSubscriptionDto"
+            - type: "null"
+        usage:
+          $ref: "#/components/schemas/TenantBillingUsageDto"
+        invoices:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantBillingInvoiceDto"
+        paymentInstructions:
+          $ref: "#/components/schemas/PlatformPaymentInstructionsDto"
+      required:
+        - tenantId
+        - tenantName
+        - domainCode
+        - currency
+        - currencyScale
+        - usage
+        - invoices
+        - paymentInstructions
+    SubmitTenantPaymentProofDto:
+      type: object
+      properties:
+        paymentMethod:
+          enum: *a6
+          type: string
+          example: KBZPAY
+        referenceNumber:
+          type: string
+          minLength: 2
+          maxLength: 120
+          example: KBZ-20261217-123456
+        payerName:
+          type: string
+          maxLength: 160
+          example: U Aung Kyaw
+        payerPhone:
+          type: string
+          maxLength: 32
+          example: "09250001001"
+        proofNote:
+          type: string
+          maxLength: 500
+          example: Paid via KBZPay merchant scan
+        paidAt:
+          type: string
+          format: date-time
+      required:
+        - paymentMethod
+        - referenceNumber
     CustomerPortalAccountDto:
       type: object
       properties:
@@ -14575,10 +15801,10 @@ components:
       type: object
       properties:
         themeMode:
-          enum: *a12
+          enum: *a17
           type: string
         locale:
-          enum: *a13
+          enum: *a18
           type: string
     PortalInvoiceSummaryDto:
       type: object
@@ -14598,7 +15824,7 @@ components:
           type: string
         status:
           type: string
-          enum: &a14
+          enum: &a19
             - FINALIZED
             - MIGRATED
             - VOIDED
@@ -14748,7 +15974,7 @@ components:
           type: string
         status:
           type: string
-          enum: *a14
+          enum: *a19
         issuedAt:
           type: string
           format: date-time
@@ -15881,7 +17107,7 @@ components:
       type: object
       properties:
         purpose:
-          enum: &a15
+          enum: &a20
             - IMPORT
             - EXPENSE
             - RECEIPT
@@ -15916,7 +17142,7 @@ components:
         byteSize:
           type: number
         purpose:
-          enum: *a15
+          enum: *a20
           type: string
         status:
           type: string
@@ -16222,7 +17448,7 @@ components:
           type: string
           example: ADJ-2026-00001
         reasonCode:
-          enum: &a16
+          enum: &a21
             - DAMAGE
             - SHRINKAGE
             - COUNT_CORRECTION
@@ -16349,7 +17575,7 @@ components:
           format: uuid
           description: Optional base or conversion unitId. Defaults to product base unit.
         reasonCode:
-          enum: *a16
+          enum: *a21
           type: string
         quantityDelta:
           type: string
@@ -16472,7 +17698,7 @@ components:
           type: string
           example: SC-2026-00001
         countType:
-          enum: &a17
+          enum: &a22
             - FULL
             - CYCLE
             - CATEGORY
@@ -16620,7 +17846,7 @@ components:
           type: string
           format: uuid
         countType:
-          enum: *a17
+          enum: *a22
           type: string
         isBlind:
           type: boolean
@@ -17353,7 +18579,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: &a18
+          enum: &a23
             - DRAFT
             - PARTIALLY_RECEIVED
             - RECEIVED
@@ -17796,7 +19022,7 @@ components:
             - "null"
           format: uuid
         paymentMethod:
-          enum: &a19
+          enum: &a24
             - CASH
             - MMQR
             - KPAY
@@ -17996,7 +19222,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: *a18
+          enum: *a23
           type: string
         purchasedAt:
           type: string
@@ -18215,7 +19441,7 @@ components:
             - "null"
           format: uuid
         paymentMethod:
-          enum: *a19
+          enum: *a24
           type: string
         amount:
           type: string
@@ -18413,7 +19639,7 @@ components:
           type: string
           example: SPAY-2026-00001
         paymentMethod:
-          enum: *a19
+          enum: *a24
           type: string
         cashierSessionId:
           type:
@@ -18494,7 +19720,7 @@ components:
           type: string
           format: uuid
         paymentMethod:
-          enum: *a19
+          enum: *a24
           type: string
         totalAmount:
           type: string
@@ -18588,7 +19814,7 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: &a20
+          enum: &a25
             - CASH
             - MMQR
             - KPAY
@@ -18710,7 +19936,7 @@ components:
           type: string
           format: uuid
         paymentMethod:
-          enum: *a20
+          enum: *a25
           type: string
           example: CASH
         amount:
@@ -18801,7 +20027,7 @@ components:
         programId:
           type: string
         ruleType:
-          enum: &a21
+          enum: &a26
             - EARN_ON_PAID
             - REDEEM_VALUE
             - BONUS
@@ -18870,7 +20096,7 @@ components:
       type: object
       properties:
         ruleType:
-          enum: *a21
+          enum: *a26
           type: string
         minEligibleAmount:
           type: string
@@ -19015,10 +20241,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a20
+          enum: *a25
           type: string
         paymentStatus:
-          enum: &a22
+          enum: &a27
             - POSTED
             - REVERSED
           type: string
@@ -19136,10 +20362,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a20
+          enum: *a25
           type: string
         paymentStatus:
-          enum: *a22
+          enum: *a27
           type: string
         branchId:
           type: string
@@ -19299,7 +20525,7 @@ components:
           type: string
           format: uuid
         documentType:
-          enum: &a23
+          enum: &a28
             - INVOICE
             - RECEIPT
             - DAILY_CLOSING
@@ -19370,7 +20596,7 @@ components:
           type: string
           format: uuid
         documentType:
-          enum: *a23
+          enum: *a28
           type: string
         documentId:
           type: string
@@ -19439,13 +20665,13 @@ components:
             - string
             - "null"
         sourceType:
-          enum: &a25
+          enum: &a30
             - LIVE_SALE
             - HISTORICAL_MANUAL
             - HISTORICAL_IMPORT
           type: string
         status:
-          enum: &a26
+          enum: &a31
             - DRAFT
             - FINALIZED
             - MIGRATED
@@ -19541,7 +20767,7 @@ components:
       type: object
       properties:
         discountType:
-          enum: &a24
+          enum: &a29
             - FIXED
             - PERCENTAGE
           type: string
@@ -19708,7 +20934,7 @@ components:
           type: string
           format: uuid
         discountType:
-          enum: *a24
+          enum: *a29
           type: string
         discountValue:
           type: string
@@ -19784,7 +21010,7 @@ components:
           type: string
           example: "1500.00"
         settlementType:
-          enum: &a27
+          enum: &a32
             - CASH_REFUND
             - CREDIT_NOTE
           type: string
@@ -19839,10 +21065,10 @@ components:
             - string
             - "null"
         sourceType:
-          enum: *a25
+          enum: *a30
           type: string
         status:
-          enum: *a26
+          enum: *a31
           type: string
         issuedAt:
           type: string
@@ -20121,10 +21347,10 @@ components:
             - string
             - "null"
         sourceType:
-          enum: *a25
+          enum: *a30
           type: string
         status:
-          enum: *a26
+          enum: *a31
           type: string
         branchId:
           type: string
@@ -20331,7 +21557,7 @@ components:
       type: object
       properties:
         paymentMethod:
-          enum: *a20
+          enum: *a25
           type: string
           example: CASH
         amount:
@@ -20504,7 +21730,7 @@ components:
           type: string
           example: "0.00"
         settlementType:
-          enum: *a27
+          enum: *a32
           type: string
         refundPaymentMethod:
           type:
@@ -20601,7 +21827,7 @@ components:
           maxLength: 500
           example: Damaged LED drivers returned by contractor
         settlementType:
-          enum: *a27
+          enum: *a32
           type: string
           example: CREDIT_NOTE
         refundPaymentMethod:
@@ -20966,7 +22192,7 @@ components:
           type: string
           example: SAL-2026-00001
         channel:
-          enum: &a28
+          enum: &a33
             - POS
             - BACKOFFICE
           type: string
@@ -21061,7 +22287,7 @@ components:
           type: string
           format: uuid
         channel:
-          enum: *a28
+          enum: *a33
           type: string
         invoiceDiscount:
           anyOf:
@@ -21116,7 +22342,7 @@ components:
             - "null"
           format: uuid
         channel:
-          enum: *a28
+          enum: *a33
           type: string
         dueAt:
           type:
@@ -21172,7 +22398,7 @@ components:
       type: object
       properties:
         importType:
-          enum: &a29
+          enum: &a34
             - PRODUCTS
             - OPENING_STOCK
             - CUSTOMERS
@@ -21203,7 +22429,7 @@ components:
           type: string
           format: uuid
         importType:
-          enum: *a29
+          enum: *a34
           type: string
         attachmentId:
           type:
@@ -23445,7 +24671,7 @@ components:
       type: object
       properties:
         jobType:
-          enum: &a30
+          enum: &a35
             - REPORT_EXPORT
             - IMPORT_COMMIT
             - LOYALTY_EXPIRY_SWEEP
@@ -23465,7 +24691,7 @@ components:
           type: string
           format: uuid
         jobType:
-          enum: *a30
+          enum: *a35
           type: string
         status:
           enum:

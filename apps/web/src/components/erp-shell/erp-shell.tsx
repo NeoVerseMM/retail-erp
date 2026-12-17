@@ -148,6 +148,42 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
     ? t("profile.ownerRoleLabel")
     : t("profile.staffRoleLabel");
 
+  const subscriptionNotice = verifiedShopProfile?.subscriptionNotice ?? null;
+  const subscriptionWarningAlert =
+    subscriptionNotice &&
+    (subscriptionNotice.warningLevel === "PAST_DUE" ||
+      subscriptionNotice.warningLevel === "EXPIRING_SOON") ? (
+      <Alert
+        variant={subscriptionNotice.warningLevel === "PAST_DUE" ? "destructive" : "warning"}
+        className="mb-2.5"
+        data-testid="erp-subscription-renewal-banner"
+        action={
+          <Button asChild variant="floating" size="xs">
+            <Link href="/admin/settings#settings-billing">
+              {t("shell.subscriptionBannerAction")}
+            </Link>
+          </Button>
+        }
+      >
+        <AlertTitle>
+          {subscriptionNotice.warningLevel === "PAST_DUE"
+            ? t("shell.subscriptionBannerPastDueTitle")
+            : t("shell.subscriptionBannerExpiringTitle")}
+        </AlertTitle>
+        <AlertDescription>
+          {subscriptionNotice.warningLevel === "PAST_DUE"
+            ? t("shell.subscriptionBannerPastDueBody", {
+                planName: subscriptionNotice.planName,
+                graceDays: String(subscriptionNotice.graceDaysRemaining ?? 0),
+              })
+            : t("shell.subscriptionBannerExpiringBody", {
+                planName: subscriptionNotice.planName,
+                days: String(Math.max(0, subscriptionNotice.daysUntilExpiry ?? 0)),
+              })}
+        </AlertDescription>
+      </Alert>
+    ) : null;
+
   const prefErrorAlert = errorMessage ? (
     <Alert
       variant="destructive"
@@ -185,6 +221,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
             />
 
             <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-2.5 py-2 sm:px-3.5 lg:px-4">
+              {subscriptionWarningAlert}
               {prefErrorAlert}
               <RouteTransitionShell>{children}</RouteTransitionShell>
             </main>
@@ -440,6 +477,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                 onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
               />
               <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-2.5 py-2 sm:px-3.5 lg:px-4">
+                {subscriptionWarningAlert}
                 {prefErrorAlert}
                 <RouteTransitionShell>{children}</RouteTransitionShell>
               </main>

@@ -7,6 +7,7 @@ import {
   Hash,
   ImagePlus,
   Plus,
+  ReceiptText,
   RotateCcw,
   ShieldCheck,
   Sliders,
@@ -45,6 +46,7 @@ import {
   PAYMENT_METHOD_LABEL_MAX_LENGTH,
   type PaymentMethodSettingDto,
 } from "@/features/settings/payment-methods-helpers";
+import { ShopBillingSection } from "@/features/settings/shop-billing-section";
 import {
   isValidShopLogoDataUrl,
   resizeImageFileToLogoDataUrl,
@@ -630,6 +632,11 @@ export default function AdminSettingsPage() {
     { href: "#settings-preferences", label: t("settings.personalPreferencesTitle"), icon: Sliders },
     ...(canReadSettings
       ? [
+          {
+            href: "#settings-billing",
+            label: t("settings.billingSectionLabel"),
+            icon: ReceiptText,
+          },
           { href: "#settings-fiscal", label: t("settings.fiscalSectionLabel"), icon: ShieldCheck },
           { href: "#settings-sequences", label: t("settings.sequencesSectionLabel"), icon: Hash },
         ]
@@ -668,6 +675,13 @@ export default function AdminSettingsPage() {
           <AlertTitle>{t("errors.operationFailed")}</AlertTitle>
           <AlertDescription>{feedbackError}</AlertDescription>
         </Alert>
+      ) : null}
+
+      {canReadSettings ? (
+        <ShopBillingSection
+          tenantId={activeTenant?.id ?? null}
+          canWriteSettings={canWriteSettings}
+        />
       ) : null}
 
       <div className="min-w-0 space-y-3">

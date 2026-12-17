@@ -10,6 +10,7 @@ import { TenantCalendarService } from "../../../common/infrastructure/database/t
 import { TenantConnectionManager } from "../../../common/infrastructure/database/tenant-connection-manager.service.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import { AuthSessionVerifierAdapter } from "../../auth/infrastructure/auth-session-verifier.adapter.js";
+import type { BillingCycleValue } from "../domain/subscription-lifecycle.js";
 import {
   PLATFORM_REPOSITORY_PORT,
   VALID_DATABASE_NAME_PATTERN,
@@ -65,6 +66,9 @@ export interface ProvisionTenantCommand {
   readonly timezone: string;
   readonly status: TenantStatusValue;
   readonly planCode: string;
+  readonly billingCycle?: BillingCycleValue;
+  readonly trialDays?: number;
+  readonly gracePeriodDays?: number;
   readonly dbKey?: string;
   readonly mainBranchName: string;
   readonly ownerEmail: string;
@@ -183,6 +187,11 @@ export class PlatformService {
       currencyScale: resolvedCurrencyScale,
       timezone: command.timezone.trim(),
       planCode: command.planCode.trim().toLowerCase(),
+      ...(command.billingCycle !== undefined ? { billingCycle: command.billingCycle } : {}),
+      ...(command.trialDays !== undefined ? { trialDays: command.trialDays } : {}),
+      ...(command.gracePeriodDays !== undefined
+        ? { gracePeriodDays: command.gracePeriodDays }
+        : {}),
       ...(normalizedDbKey !== undefined ? { dbKey: normalizedDbKey } : {}),
       mainBranchName: command.mainBranchName.trim(),
       ownerEmail: command.ownerEmail.trim().toLowerCase(),
@@ -275,6 +284,7 @@ export class PlatformService {
       readonly code: string;
       readonly name: string;
       readonly monthlyPrice: string;
+      readonly annualPrice?: string | null;
       readonly maxBranches: number;
       readonly maxUsers: number;
     },
@@ -289,10 +299,27 @@ export class PlatformService {
       );
     }
 
+    let normalizedAnnualPrice: string | null = null;
+    if (
+      input.annualPrice !== undefined &&
+      input.annualPrice !== null &&
+      input.annualPrice.trim() !== ""
+    ) {
+      try {
+        normalizedAnnualPrice = roundMoney(input.annualPrice, 2);
+      } catch {
+        throw new ValidationDomainError(
+          "annualPrice must be a valid non-negative decimal string.",
+          "INVALID_DECIMAL",
+        );
+      }
+    }
+
     return this.platformRepo.createPlan({
       code: input.code.trim().toLowerCase(),
       name: input.name.trim(),
       monthlyPrice: normalizedPrice,
+      annualPrice: normalizedAnnualPrice,
       maxBranches: input.maxBranches,
       maxUsers: input.maxUsers,
       actorUserId: principal.actorId,
@@ -306,6 +333,7 @@ export class PlatformService {
     input: {
       readonly name?: string;
       readonly monthlyPrice?: string;
+      readonly annualPrice?: string | null;
       readonly maxBranches?: number;
       readonly maxUsers?: number;
       readonly isActive?: boolean;
@@ -314,6 +342,7 @@ export class PlatformService {
     if (
       input.name === undefined &&
       input.monthlyPrice === undefined &&
+      input.annualPrice === undefined &&
       input.maxBranches === undefined &&
       input.maxUsers === undefined &&
       input.isActive === undefined
@@ -336,10 +365,27 @@ export class PlatformService {
       }
     }
 
+    let normalizedAnnualPrice: string | null | undefined;
+    if (input.annualPrice !== undefined) {
+      if (input.annualPrice === null || input.annualPrice.trim() === "") {
+        normalizedAnnualPrice = null;
+      } else {
+        try {
+          normalizedAnnualPrice = roundMoney(input.annualPrice, 2);
+        } catch {
+          throw new ValidationDomainError(
+            "annualPrice must be a valid non-negative decimal string.",
+            "INVALID_DECIMAL",
+          );
+        }
+      }
+    }
+
     return this.platformRepo.updatePlan({
       planId,
       ...(input.name !== undefined ? { name: input.name.trim() } : {}),
       ...(normalizedPrice !== undefined ? { monthlyPrice: normalizedPrice } : {}),
+      ...(normalizedAnnualPrice !== undefined ? { annualPrice: normalizedAnnualPrice } : {}),
       ...(input.maxBranches !== undefined ? { maxBranches: input.maxBranches } : {}),
       ...(input.maxUsers !== undefined ? { maxUsers: input.maxUsers } : {}),
       ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
@@ -366,12 +412,17 @@ export class PlatformService {
     input: {
       readonly planCode: string;
       readonly status: SubscriptionStatusValue;
+      readonly billingCycle?: BillingCycleValue;
+      readonly gracePeriodDays?: number;
       readonly endsAt?: string | null;
     },
   ): Promise<PlatformSubscriptionRecord> {
-    const endsAtDate = input.endsAt ? new Date(input.endsAt) : null;
-    if (endsAtDate && Number.isNaN(endsAtDate.getTime())) {
-      throw new ValidationDomainError("Invalid subscription endsAt timestamp.", "INVALID_DATE");
+    let endsAtDate: Date | null | undefined;
+    if (input.endsAt !== undefined) {
+      endsAtDate = input.endsAt ? new Date(input.endsAt) : null;
+      if (endsAtDate && Number.isNaN(endsAtDate.getTime())) {
+        throw new ValidationDomainError("Invalid subscription endsAt timestamp.", "INVALID_DATE");
+      }
     }
 
     const payload: AssignSubscriptionInput = {
@@ -379,7 +430,9 @@ export class PlatformService {
       actorUserId: principal.actorId,
       planCode: input.planCode.trim().toLowerCase(),
       status: input.status,
-      endsAt: endsAtDate,
+      ...(input.billingCycle !== undefined ? { billingCycle: input.billingCycle } : {}),
+      ...(input.gracePeriodDays !== undefined ? { gracePeriodDays: input.gracePeriodDays } : {}),
+      ...(endsAtDate !== undefined ? { endsAt: endsAtDate } : {}),
       requestId: principal.requestId,
     };
 

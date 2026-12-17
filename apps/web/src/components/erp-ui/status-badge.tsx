@@ -38,6 +38,7 @@ export const STATUS_REGISTRY: Readonly<Record<string, StatusRegistryEntry>> = {
   ACTIVE: { tone: "success", icon: "check" },
   ADJUSTED: { tone: "success", icon: "check" },
   ALL_APPROVED: { tone: "success", icon: "check" },
+  ANNUAL: { tone: "success", icon: "check" },
   APPROVED: { tone: "success", icon: "check" },
   BONUS: { tone: "success", icon: "check" },
   CASH: { tone: "success", icon: "check" },
@@ -79,6 +80,7 @@ export const STATUS_REGISTRY: Readonly<Record<string, StatusRegistryEntry>> = {
   IN_PROGRESS: { tone: "info", icon: "clock" },
   INVITED: { tone: "info", icon: "clock" },
   INVOICE: { tone: "info", icon: "file" },
+  KBZPAY: { tone: "info", icon: "info" },
   KPAY: { tone: "info", icon: "info" },
   LIVE: { tone: "info", icon: "info" },
   LOYALTY: { tone: "info", icon: "info" },
@@ -86,6 +88,7 @@ export const STATUS_REGISTRY: Readonly<Record<string, StatusRegistryEntry>> = {
   MIGRATED: { tone: "info", icon: "file" },
   MIGRATED_PAYMENT: { tone: "info", icon: "file" },
   MMQR: { tone: "info", icon: "info" },
+  MONTHLY: { tone: "info", icon: "clock" },
   OPEN: { tone: "info", icon: "info" },
   OPENING: { tone: "info", icon: "file" },
   OPENING_BALANCE: { tone: "info", icon: "file" },
@@ -105,6 +108,7 @@ export const STATUS_REGISTRY: Readonly<Record<string, StatusRegistryEntry>> = {
   TRANSFER_IN: { tone: "info", icon: "info" },
   TRIAL: { tone: "info", icon: "clock" },
   UAT: { tone: "info", icon: "info" },
+  WAVEPAY: { tone: "info", icon: "info" },
 
   // Warning / pending / attention-required / partial states
   AWAITING_APPROVAL: { tone: "warning", icon: "clock" },
@@ -127,6 +131,7 @@ export const STATUS_REGISTRY: Readonly<Record<string, StatusRegistryEntry>> = {
   PENDING_APPROVAL: { tone: "warning", icon: "clock" },
   PENDING_REVIEW: { tone: "warning", icon: "clock" },
   PENDING_VARIANCE_REVIEW: { tone: "warning", icon: "alert" },
+  PENDING_VERIFICATION: { tone: "warning", icon: "clock" },
   PURCHASE_PAYMENT: { tone: "warning", icon: "alert" },
   REOPENED: { tone: "warning", icon: "alert" },
   SALE_OUT: { tone: "warning", icon: "alert" },
@@ -157,6 +162,7 @@ export const STATUS_REGISTRY: Readonly<Record<string, StatusRegistryEntry>> = {
   REVOKED: { tone: "danger", icon: "x" },
   SHRINKAGE: { tone: "danger", icon: "alert" },
   SUSPENDED: { tone: "danger", icon: "x" },
+  VOID: { tone: "danger", icon: "x" },
   VOIDED: { tone: "danger", icon: "x" },
 
   // Neutral / draft / inactive / archived / historical states

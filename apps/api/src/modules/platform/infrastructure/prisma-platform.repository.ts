@@ -18,6 +18,11 @@ import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-o
 import type { Prisma as BusinessPrisma } from "../../../generated/prisma-business/client.js";
 import { Prisma as PlatformPrisma } from "../../../generated/prisma-platform/client.js";
 import { RbacCatalogSyncService } from "../../roles/application/rbac-catalog-sync.service.js";
+import {
+  computeDefaultSubscriptionEndsAt,
+  DEFAULT_GRACE_PERIOD_DAYS,
+  type BillingCycleValue,
+} from "../domain/subscription-lifecycle.js";
 import type {
   AssignSubscriptionInput,
   CreatePlanInput,
@@ -76,12 +81,17 @@ function mapTenantRecord(tenant: {
     tenantId: string;
     planId: string;
     status: string;
+    billingCycle?: string;
+    gracePeriodDays?: number;
     startsAt: Date;
     endsAt: Date | null;
+    pastDueSince?: Date | null;
+    suspendedAt?: Date | null;
     plan: {
       code: string;
       name: string;
       monthlyPrice?: { toFixed(digits?: number): string };
+      annualPrice?: { toFixed(digits?: number): string } | null;
       maxBranches?: number;
       maxUsers?: number;
     };
@@ -110,13 +120,24 @@ function mapTenantRecord(tenant: {
           ...(activeSub.plan.monthlyPrice !== undefined
             ? { monthlyPrice: activeSub.plan.monthlyPrice.toFixed(2) }
             : {}),
+          ...(activeSub.plan.annualPrice !== undefined
+            ? {
+                annualPrice: activeSub.plan.annualPrice
+                  ? activeSub.plan.annualPrice.toFixed(2)
+                  : null,
+              }
+            : {}),
           ...(activeSub.plan.maxBranches !== undefined
             ? { maxBranches: activeSub.plan.maxBranches }
             : {}),
           ...(activeSub.plan.maxUsers !== undefined ? { maxUsers: activeSub.plan.maxUsers } : {}),
           status: activeSub.status as SubscriptionStatusValue,
+          billingCycle: (activeSub.billingCycle as BillingCycleValue | undefined) ?? "MONTHLY",
+          gracePeriodDays: activeSub.gracePeriodDays ?? DEFAULT_GRACE_PERIOD_DAYS,
           startsAt: activeSub.startsAt,
           endsAt: activeSub.endsAt,
+          pastDueSince: activeSub.pastDueSince ?? null,
+          suspendedAt: activeSub.suspendedAt ?? null,
         }
       : null,
     database: tenant.database
@@ -229,6 +250,7 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
                   code: true,
                   name: true,
                   monthlyPrice: true,
+                  annualPrice: true,
                   maxBranches: true,
                   maxUsers: true,
                 },
@@ -281,6 +303,7 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
                   code: true,
                   name: true,
                   monthlyPrice: true,
+                  annualPrice: true,
                   maxBranches: true,
                   maxUsers: true,
                 },
@@ -331,11 +354,16 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
       readonly planCode: string;
       readonly planName: string;
       readonly planMonthlyPrice: string;
+      readonly planAnnualPrice: string | null;
       readonly planMaxBranches: number;
       readonly planMaxUsers: number;
       readonly subscriptionStatus: SubscriptionStatusValue;
+      readonly subscriptionBillingCycle: BillingCycleValue;
+      readonly subscriptionGracePeriodDays: number;
       readonly subscriptionStartsAt: Date;
       readonly subscriptionEndsAt: Date | null;
+      readonly subscriptionPastDueSince: Date | null;
+      readonly subscriptionSuspendedAt: Date | null;
       readonly tenantDatabaseId: string;
     };
 
@@ -410,13 +438,25 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
 
         const subscriptionStatus: SubscriptionStatusValue =
           input.status === "TRIAL" ? "TRIAL" : "ACTIVE";
+        const billingCycle: BillingCycleValue = input.billingCycle ?? "MONTHLY";
+        const gracePeriodDays = input.gracePeriodDays ?? DEFAULT_GRACE_PERIOD_DAYS;
+        const startsAt = new Date();
+        const endsAt = computeDefaultSubscriptionEndsAt(
+          startsAt,
+          subscriptionStatus,
+          billingCycle,
+          input.trialDays,
+        );
         const subscription = await platformTx.subscription.create({
           data: {
             id: uuidv7(),
             tenantId: tenant.id,
             planId: plan.id,
             status: subscriptionStatus,
-            startsAt: new Date(),
+            billingCycle,
+            gracePeriodDays,
+            startsAt,
+            endsAt,
           },
         });
 
@@ -441,11 +481,16 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
           planCode: plan.code,
           planName: plan.name,
           planMonthlyPrice: plan.monthlyPrice.toFixed(2),
+          planAnnualPrice: plan.annualPrice ? plan.annualPrice.toFixed(2) : null,
           planMaxBranches: plan.maxBranches,
           planMaxUsers: plan.maxUsers,
           subscriptionStatus: subscription.status as SubscriptionStatusValue,
+          subscriptionBillingCycle: subscription.billingCycle as BillingCycleValue,
+          subscriptionGracePeriodDays: subscription.gracePeriodDays,
           subscriptionStartsAt: subscription.startsAt,
           subscriptionEndsAt: subscription.endsAt,
+          subscriptionPastDueSince: subscription.pastDueSince,
+          subscriptionSuspendedAt: subscription.suspendedAt,
           tenantDatabaseId: tenantDb.id,
         };
       });
@@ -658,11 +703,16 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
         planCode: provisionedPlatform.planCode,
         planName: provisionedPlatform.planName,
         monthlyPrice: provisionedPlatform.planMonthlyPrice,
+        annualPrice: provisionedPlatform.planAnnualPrice,
         maxBranches: provisionedPlatform.planMaxBranches,
         maxUsers: provisionedPlatform.planMaxUsers,
         status: provisionedPlatform.subscriptionStatus,
+        billingCycle: provisionedPlatform.subscriptionBillingCycle,
+        gracePeriodDays: provisionedPlatform.subscriptionGracePeriodDays,
         startsAt: provisionedPlatform.subscriptionStartsAt,
         endsAt: provisionedPlatform.subscriptionEndsAt,
+        pastDueSince: provisionedPlatform.subscriptionPastDueSince,
+        suspendedAt: provisionedPlatform.subscriptionSuspendedAt,
       },
       database: {
         dbKey,
@@ -746,6 +796,7 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
                   code: true,
                   name: true,
                   monthlyPrice: true,
+                  annualPrice: true,
                   maxBranches: true,
                   maxUsers: true,
                 },
@@ -900,6 +951,7 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
         code: plan.code,
         name: plan.name,
         monthlyPrice: plan.monthlyPrice.toFixed(2),
+        annualPrice: plan.annualPrice ? plan.annualPrice.toFixed(2) : null,
         maxBranches: plan.maxBranches,
         maxUsers: plan.maxUsers,
         isActive: plan.isActive,
@@ -918,6 +970,7 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
             code: input.code,
             name: input.name,
             monthlyPrice: input.monthlyPrice,
+            annualPrice: input.annualPrice ?? null,
             maxBranches: input.maxBranches,
             maxUsers: input.maxUsers,
             isActive: true,
@@ -933,6 +986,7 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
             metadata: (sanitizeAuditObject({
               planCode: plan.code,
               monthlyPrice: input.monthlyPrice,
+              annualPrice: input.annualPrice ?? null,
               maxBranches: plan.maxBranches,
               maxUsers: plan.maxUsers,
             }) ?? {}) as PlatformPrisma.InputJsonValue,
@@ -945,6 +999,7 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
           code: plan.code,
           name: plan.name,
           monthlyPrice: plan.monthlyPrice.toFixed(2),
+          annualPrice: plan.annualPrice ? plan.annualPrice.toFixed(2) : null,
           maxBranches: plan.maxBranches,
           maxUsers: plan.maxUsers,
           isActive: plan.isActive,
@@ -978,6 +1033,7 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
         data: {
           ...(input.name !== undefined ? { name: input.name } : {}),
           ...(input.monthlyPrice !== undefined ? { monthlyPrice: input.monthlyPrice } : {}),
+          ...(input.annualPrice !== undefined ? { annualPrice: input.annualPrice } : {}),
           ...(input.maxBranches !== undefined ? { maxBranches: input.maxBranches } : {}),
           ...(input.maxUsers !== undefined ? { maxUsers: input.maxUsers } : {}),
           ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
@@ -995,6 +1051,8 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
             planCode: updated.code,
             previousMonthlyPrice: existing.monthlyPrice.toFixed(2),
             nextMonthlyPrice: updated.monthlyPrice.toFixed(2),
+            previousAnnualPrice: existing.annualPrice ? existing.annualPrice.toFixed(2) : null,
+            nextAnnualPrice: updated.annualPrice ? updated.annualPrice.toFixed(2) : null,
             previousMaxBranches: existing.maxBranches,
             nextMaxBranches: updated.maxBranches,
             previousMaxUsers: existing.maxUsers,
@@ -1011,6 +1069,7 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
         code: updated.code,
         name: updated.name,
         monthlyPrice: updated.monthlyPrice.toFixed(2),
+        annualPrice: updated.annualPrice ? updated.annualPrice.toFixed(2) : null,
         maxBranches: updated.maxBranches,
         maxUsers: updated.maxUsers,
         isActive: updated.isActive,
@@ -1025,34 +1084,54 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
     return this.unitOfWork.runInPlatformTransaction(async () => {
       const client = this.unitOfWork.getPlatformClient();
       const now = new Date();
+      const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-      const [tenants, totalActiveStaffUsers, plans, activeSubscriptions, dbRows, recentAuditRows] =
-        await Promise.all([
-          client.tenant.findMany({
-            select: { status: true, isArchivedWorkspace: true },
-          }),
-          client.tenantMembership.count({
-            where: { status: { in: ["ACTIVE", "INVITED"] } },
-          }),
-          client.subscriptionPlan.findMany({
-            orderBy: [{ monthlyPrice: "asc" }, { code: "asc" }],
-          }),
-          client.subscription.findMany({
-            where: { status: { in: ["TRIAL", "ACTIVE", "PAST_DUE"] } },
-            select: {
-              planId: true,
-              status: true,
-              plan: { select: { monthlyPrice: true } },
-            },
-          }),
-          client.tenantDatabase.findMany({
-            select: { dbKey: true, databaseName: true, status: true },
-          }),
-          client.platformAuditLog.findMany({
-            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-            take: 10,
-          }),
-        ]);
+      const [
+        tenants,
+        totalActiveStaffUsers,
+        plans,
+        activeSubscriptions,
+        dbRows,
+        recentAuditRows,
+        pendingPaymentVerificationsCount,
+        openInvoicesCount,
+        overdueInvoicesCount,
+        confirmedPaymentsAgg,
+      ] = await Promise.all([
+        client.tenant.findMany({
+          select: { status: true, isArchivedWorkspace: true },
+        }),
+        client.tenantMembership.count({
+          where: { status: { in: ["ACTIVE", "INVITED"] } },
+        }),
+        client.subscriptionPlan.findMany({
+          orderBy: [{ monthlyPrice: "asc" }, { code: "asc" }],
+        }),
+        client.subscription.findMany({
+          where: { status: { in: ["TRIAL", "ACTIVE", "PAST_DUE"] } },
+          select: {
+            planId: true,
+            status: true,
+            plan: { select: { monthlyPrice: true } },
+          },
+        }),
+        client.tenantDatabase.findMany({
+          select: { dbKey: true, databaseName: true, status: true },
+        }),
+        client.platformAuditLog.findMany({
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: 10,
+        }),
+        client.subscriptionPayment.count({ where: { status: "SUBMITTED" } }),
+        client.subscriptionInvoice.count({
+          where: { status: { in: ["OPEN", "PENDING_VERIFICATION"] } },
+        }),
+        client.subscriptionInvoice.count({ where: { status: "OVERDUE" } }),
+        client.subscriptionPayment.aggregate({
+          where: { status: "CONFIRMED", verifiedAt: { gte: thirtyDaysAgo } },
+          _sum: { amount: true },
+        }),
+      ]);
 
       let activeTenants = 0;
       let trialTenants = 0;
@@ -1143,10 +1222,15 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
         return a.dbKey.localeCompare(b.dbKey);
       });
 
+      const collectedRevenueLast30Days = confirmedPaymentsAgg._sum.amount
+        ? roundMoney(confirmedPaymentsAgg._sum.amount.toString(), 2)
+        : "0.00";
+
       return {
         generatedAt: now,
         currency: "MMK",
         estimatedMrr: roundMoney(estimatedMrr, 2),
+        collectedRevenueLast30Days,
         totals: {
           totalTenants: tenants.length,
           activeTenants,
@@ -1156,6 +1240,9 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
           archivedTenants,
           totalActiveStaffUsers,
           totalSubscriptionsActive,
+          pendingPaymentVerificationsCount,
+          openInvoicesCount,
+          overdueInvoicesCount,
         },
         configuredDbKeys,
         shards,
@@ -1164,6 +1251,7 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
           planCode: plan.code,
           planName: plan.name,
           monthlyPrice: plan.monthlyPrice.toFixed(2),
+          annualPrice: plan.annualPrice ? plan.annualPrice.toFixed(2) : null,
           maxBranches: plan.maxBranches,
           maxUsers: plan.maxUsers,
           isActive: plan.isActive,
@@ -1421,14 +1509,24 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
         data: { status: "CANCELLED", endsAt: now },
       });
 
+      const billingCycle: BillingCycleValue = input.billingCycle ?? "MONTHLY";
+      const gracePeriodDays = input.gracePeriodDays ?? DEFAULT_GRACE_PERIOD_DAYS;
+      const resolvedEndsAt =
+        input.endsAt !== undefined
+          ? input.endsAt
+          : computeDefaultSubscriptionEndsAt(now, input.status, billingCycle);
       const subscription = await tx.subscription.create({
         data: {
           id: uuidv7(),
           tenantId: input.tenantId,
           planId: plan.id,
           status: input.status,
+          billingCycle,
+          gracePeriodDays,
           startsAt: now,
-          endsAt: input.endsAt ?? null,
+          endsAt: resolvedEndsAt,
+          pastDueSince: input.status === "PAST_DUE" ? now : null,
+          suspendedAt: input.status === "SUSPENDED" ? now : null,
         },
       });
 
@@ -1453,9 +1551,11 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
           metadata: (sanitizeAuditObject({
             planCode: plan.code,
             status: input.status,
+            billingCycle,
+            gracePeriodDays,
             previousTenantStatus: tenant.status,
             nextTenantStatus,
-            endsAt: input.endsAt?.toISOString() ?? null,
+            endsAt: resolvedEndsAt?.toISOString() ?? null,
           }) ?? {}) as PlatformPrisma.InputJsonValue,
           requestId: input.requestId,
         },
@@ -1467,9 +1567,19 @@ export class PrismaPlatformRepository implements PlatformRepositoryPort {
         planId: subscription.planId,
         planCode: plan.code,
         planName: plan.name,
+        ...(plan.monthlyPrice !== undefined ? { monthlyPrice: plan.monthlyPrice.toFixed(2) } : {}),
+        ...(plan.annualPrice !== undefined
+          ? { annualPrice: plan.annualPrice ? plan.annualPrice.toFixed(2) : null }
+          : {}),
+        ...(plan.maxBranches !== undefined ? { maxBranches: plan.maxBranches } : {}),
+        ...(plan.maxUsers !== undefined ? { maxUsers: plan.maxUsers } : {}),
         status: subscription.status as SubscriptionStatusValue,
+        billingCycle: (subscription.billingCycle as BillingCycleValue | undefined) ?? "MONTHLY",
+        gracePeriodDays: subscription.gracePeriodDays ?? DEFAULT_GRACE_PERIOD_DAYS,
         startsAt: subscription.startsAt,
         endsAt: subscription.endsAt,
+        pastDueSince: subscription.pastDueSince ?? null,
+        suspendedAt: subscription.suspendedAt ?? null,
       };
     });
 

@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, CreditCard, Database, Lock, RefreshCw, ShieldAlert, Users } from "lucide-react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import {
@@ -499,16 +500,44 @@ export default function PlatformTenantDetailPage() {
                   </div>
                 </div>
 
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={assignSubscriptionMutation.isPending}
-                  onClick={() => assignSubscriptionMutation.mutate()}
-                >
-                  {assignSubscriptionMutation.isPending
-                    ? t("actions.saving")
-                    : t("platform.updateSubscriptionButton")}
-                </Button>
+                {tenant.activeSubscription ? (
+                  <div className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/40 px-3 py-2 text-xs text-[var(--text-secondary)]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge status={tenant.activeSubscription.billingCycle} size="sm" />
+                      <span>
+                        {tenant.activeSubscription.endsAt
+                          ? t("platform.subscriptionEndsAtLabel", {
+                              date: formatDisplayDateTime(tenant.activeSubscription.endsAt, locale),
+                            })
+                          : t("platform.subscriptionNoExpiry")}
+                      </span>
+                      <span>
+                        ·{" "}
+                        {t("platform.subscriptionGraceLabel", {
+                          days: tenant.activeSubscription.gracePeriodDays,
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={assignSubscriptionMutation.isPending}
+                    onClick={() => assignSubscriptionMutation.mutate()}
+                  >
+                    {assignSubscriptionMutation.isPending
+                      ? t("actions.saving")
+                      : t("platform.updateSubscriptionButton")}
+                  </Button>
+                  <Button asChild type="button" size="sm" variant="outline">
+                    <Link href={`/platform/billing?tenantId=${tenantId}`}>
+                      <span>{t("platform.openShopBillingButton")}</span>
+                    </Link>
+                  </Button>
+                </div>
               </CardContent>
             </Card>
 

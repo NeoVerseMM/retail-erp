@@ -17,6 +17,10 @@ import {
   type TenantSettingsSnapshot,
 } from "../domain/setting.repository.js";
 import { parseShopProfileRecord, type ShopProfileFields } from "../domain/shop-profile.js";
+import {
+  evaluateSubscriptionNotice,
+  type BillingCycleValue,
+} from "../../platform/domain/subscription-lifecycle.js";
 
 function mapNumberSequence(row: {
   id: string;
@@ -334,7 +338,7 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
   async getShopProfile(tenantId: string): Promise<ShopProfileRecord> {
     const tx = this.unitOfWork.getActiveTransaction();
     const platform = this.unitOfWork.getPlatformClient();
-    const [tenant, settings] = await Promise.all([
+    const [tenant, settings, openInvoicesCount] = await Promise.all([
       platform.tenant.findUniqueOrThrow({
         where: { id: tenantId },
         select: {
@@ -346,6 +350,12 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
           defaultCurrency: true,
           currencyScale: true,
           timezone: true,
+          subscriptions: {
+            where: { status: { in: ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED"] } },
+            include: { plan: { select: { name: true } } },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            take: 1,
+          },
         },
       }),
       tx.setting.findMany({
@@ -361,6 +371,12 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
         },
         select: { key: true, value: true },
       }),
+      platform.subscriptionInvoice.count({
+        where: {
+          tenantId,
+          status: { in: ["OPEN", "OVERDUE", "PENDING_VERIFICATION"] },
+        },
+      }),
     ]);
 
     const profileSetting = settings.find((s) => s.key === "shop.profile");
@@ -370,6 +386,16 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
     const footerRecord = footerSetting ? toRecordValue(footerSetting.value) : {};
     const receiptFooterNote =
       typeof footerRecord["text"] === "string" ? footerRecord["text"].trim() : "";
+
+    const activeSub = tenant.subscriptions[0] ?? null;
+    const noticeEval = activeSub
+      ? evaluateSubscriptionNotice({
+          status: activeSub.status as "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED" | "CANCELLED",
+          endsAt: activeSub.endsAt,
+          gracePeriodDays: activeSub.gracePeriodDays,
+          pastDueSince: activeSub.pastDueSince,
+        })
+      : null;
 
     return {
       tenantId: tenant.id,
@@ -384,6 +410,20 @@ export class PrismaSettingRepository implements SettingRepositoryPort {
       ...profileFields,
       receiptFooterNote,
       paymentMethods: parsePaymentMethodsConfig(paymentMethodsSetting?.value ?? null),
+      subscriptionNotice:
+        activeSub && noticeEval
+          ? {
+              status: activeSub.status as
+                "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED" | "CANCELLED",
+              planName: activeSub.plan.name,
+              billingCycle: activeSub.billingCycle as BillingCycleValue,
+              endsAt: activeSub.endsAt,
+              daysUntilExpiry: noticeEval.daysUntilExpiry,
+              graceDaysRemaining: noticeEval.graceDaysRemaining,
+              warningLevel: noticeEval.warningLevel,
+              openInvoicesCount,
+            }
+          : null,
     };
   }
 

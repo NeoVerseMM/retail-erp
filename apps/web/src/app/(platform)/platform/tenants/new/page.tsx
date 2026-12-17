@@ -51,6 +51,9 @@ export default function PlatformRegisterTenantPage() {
   const [currencyScale, setCurrencyScale] = useState("0");
   const [timezone, setTimezone] = useState("Asia/Yangon");
   const [status, setStatus] = useState<TenantStatus>("ACTIVE");
+  const [billingCycle, setBillingCycle] = useState<"MONTHLY" | "ANNUAL">("MONTHLY");
+  const [trialDays, setTrialDays] = useState("14");
+  const [gracePeriodDays, setGracePeriodDays] = useState("7");
   const [planCode, setPlanCode] = useState("");
   const [dbKey, setDbKey] = useState("");
   const [mainBranchName, setMainBranchName] = useState("Main Shop");
@@ -108,6 +111,13 @@ export default function PlatformRegisterTenantPage() {
           timezone: timezone.trim(),
           status,
           planCode: effectivePlanCode,
+          billingCycle,
+          ...(status === "TRIAL" && Number.isInteger(Number.parseInt(trialDays, 10))
+            ? { trialDays: Number.parseInt(trialDays, 10) }
+            : {}),
+          ...(Number.isInteger(Number.parseInt(gracePeriodDays, 10))
+            ? { gracePeriodDays: Number.parseInt(gracePeriodDays, 10) }
+            : {}),
           ...(effectiveDbKey ? { dbKey: effectiveDbKey } : {}),
           mainBranchName: mainBranchName.trim() || "Main Shop",
           ownerFullName: ownerFullName.trim(),
@@ -444,6 +454,47 @@ export default function PlatformRegisterTenantPage() {
                     <option value="TRIAL">{t("status.TRIAL")}</option>
                   </Select>
                 </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="shop-billing-cycle">{t("platform.billingCycleLabel")}</Label>
+                    <Select
+                      id="shop-billing-cycle"
+                      value={billingCycle}
+                      onChange={(event) =>
+                        setBillingCycle(event.target.value as "MONTHLY" | "ANNUAL")
+                      }
+                    >
+                      <option value="MONTHLY">{t("status.MONTHLY")}</option>
+                      <option value="ANNUAL">{t("status.ANNUAL")}</option>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="shop-grace-days">{t("platform.gracePeriodDaysLabel")}</Label>
+                    <Input
+                      id="shop-grace-days"
+                      type="number"
+                      min={0}
+                      max={60}
+                      value={gracePeriodDays}
+                      onChange={(event) => setGracePeriodDays(event.target.value)}
+                    />
+                  </div>
+                </div>
+
+                {status === "TRIAL" ? (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="shop-trial-days">{t("platform.trialDaysLabel")}</Label>
+                    <Input
+                      id="shop-trial-days"
+                      type="number"
+                      min={1}
+                      max={90}
+                      value={trialDays}
+                      onChange={(event) => setTrialDays(event.target.value)}
+                    />
+                  </div>
+                ) : null}
 
                 <div className="space-y-1.5">
                   <Label htmlFor="shop-db-key">{t("platform.targetShardLabel")}</Label>

@@ -71,6 +71,18 @@ function toShopProfileDto(profile: ShopProfileRecord): ShopProfileResponseDto {
       enabled: item.enabled,
       label: item.label,
     })),
+    subscriptionNotice: profile.subscriptionNotice
+      ? {
+          status: profile.subscriptionNotice.status,
+          planName: profile.subscriptionNotice.planName,
+          billingCycle: profile.subscriptionNotice.billingCycle,
+          endsAt: profile.subscriptionNotice.endsAt?.toISOString() ?? null,
+          daysUntilExpiry: profile.subscriptionNotice.daysUntilExpiry,
+          graceDaysRemaining: profile.subscriptionNotice.graceDaysRemaining,
+          warningLevel: profile.subscriptionNotice.warningLevel,
+          openInvoicesCount: profile.subscriptionNotice.openInvoicesCount,
+        }
+      : null,
   };
 }
 

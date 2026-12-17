@@ -76,6 +76,8 @@ export async function invalidateAllRoleQueries(queryClient: QueryClient): Promis
 export const queryKeys = {
   shopProfile: (tenantId?: string | null) =>
     ["shop-profile", resolveTenantQueryScope(tenantId)] as const,
+  tenantBilling: (tenantId?: string | null) =>
+    ["tenant-billing", resolveTenantQueryScope(tenantId)] as const,
   tenantSettings: (tenantId?: string | null) =>
     ["tenant-settings", resolveTenantQueryScope(tenantId)] as const,
   branches: {

@@ -3,8 +3,23 @@ import type {
   PaymentMethodConfigItem,
 } from "./payment-methods-config.js";
 import type { ShopProfileFields } from "./shop-profile.js";
+import type {
+  BillingCycleValue,
+  SubscriptionWarningLevel,
+} from "../../platform/domain/subscription-lifecycle.js";
 
 export const DEFAULT_QUANTITY_DISPLAY_SCALE = 2;
+
+export interface ShopSubscriptionNoticeRecord {
+  readonly status: "TRIAL" | "ACTIVE" | "PAST_DUE" | "SUSPENDED" | "CANCELLED";
+  readonly planName: string;
+  readonly billingCycle: BillingCycleValue;
+  readonly endsAt: Date | null;
+  readonly daysUntilExpiry: number | null;
+  readonly graceDaysRemaining: number | null;
+  readonly warningLevel: SubscriptionWarningLevel;
+  readonly openInvoicesCount: number;
+}
 
 export interface ShopProfileRecord extends ShopProfileFields {
   readonly tenantId: string;
@@ -18,6 +33,7 @@ export interface ShopProfileRecord extends ShopProfileFields {
   readonly timezone: string;
   readonly receiptFooterNote: string;
   readonly paymentMethods: readonly PaymentMethodConfigItem[];
+  readonly subscriptionNotice?: ShopSubscriptionNoticeRecord | null;
 }
 
 export interface UpdatePaymentMethodPatchItem {

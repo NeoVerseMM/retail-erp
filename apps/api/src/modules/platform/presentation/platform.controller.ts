@@ -86,6 +86,9 @@ function toTenantDto(tenant: PlatformTenantRecord): PlatformTenantDto {
           ...(tenant.activeSubscription.monthlyPrice !== undefined
             ? { monthlyPrice: tenant.activeSubscription.monthlyPrice }
             : {}),
+          ...(tenant.activeSubscription.annualPrice !== undefined
+            ? { annualPrice: tenant.activeSubscription.annualPrice }
+            : {}),
           ...(tenant.activeSubscription.maxBranches !== undefined
             ? { maxBranches: tenant.activeSubscription.maxBranches }
             : {}),
@@ -93,8 +96,12 @@ function toTenantDto(tenant: PlatformTenantRecord): PlatformTenantDto {
             ? { maxUsers: tenant.activeSubscription.maxUsers }
             : {}),
           status: tenant.activeSubscription.status,
+          billingCycle: tenant.activeSubscription.billingCycle,
+          gracePeriodDays: tenant.activeSubscription.gracePeriodDays,
           startsAt: tenant.activeSubscription.startsAt.toISOString(),
           endsAt: tenant.activeSubscription.endsAt?.toISOString() ?? null,
+          pastDueSince: tenant.activeSubscription.pastDueSince?.toISOString() ?? null,
+          suspendedAt: tenant.activeSubscription.suspendedAt?.toISOString() ?? null,
         }
       : null,
     database: tenant.database ? { ...tenant.database } : null,
@@ -131,6 +138,7 @@ export class PlatformController {
       generatedAt: overview.generatedAt.toISOString(),
       currency: overview.currency,
       estimatedMrr: overview.estimatedMrr,
+      collectedRevenueLast30Days: overview.collectedRevenueLast30Days,
       totals: { ...overview.totals },
       configuredDbKeys: overview.configuredDbKeys.map((entry) => ({ ...entry })),
       shards: overview.shards.map((shard) => ({ ...shard })),
@@ -180,6 +188,9 @@ export class PlatformController {
       timezone: body.timezone,
       status: body.status,
       planCode: body.planCode,
+      ...(body.billingCycle !== undefined ? { billingCycle: body.billingCycle } : {}),
+      ...(body.trialDays !== undefined ? { trialDays: body.trialDays } : {}),
+      ...(body.gracePeriodDays !== undefined ? { gracePeriodDays: body.gracePeriodDays } : {}),
       ...(body.dbKey !== undefined ? { dbKey: body.dbKey } : {}),
       mainBranchName: body.mainBranchName,
       ownerEmail: body.ownerEmail,
@@ -309,6 +320,7 @@ export class PlatformController {
     const plan = await this.platformService.updatePlan(principal, id, {
       ...(body.name !== undefined ? { name: body.name } : {}),
       ...(body.monthlyPrice !== undefined ? { monthlyPrice: body.monthlyPrice } : {}),
+      ...(body.annualPrice !== undefined ? { annualPrice: body.annualPrice } : {}),
       ...(body.maxBranches !== undefined ? { maxBranches: body.maxBranches } : {}),
       ...(body.maxUsers !== undefined ? { maxUsers: body.maxUsers } : {}),
       ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
@@ -332,6 +344,8 @@ export class PlatformController {
       ...sub,
       startsAt: sub.startsAt.toISOString(),
       endsAt: sub.endsAt?.toISOString() ?? null,
+      pastDueSince: sub.pastDueSince?.toISOString() ?? null,
+      suspendedAt: sub.suspendedAt?.toISOString() ?? null,
     };
   }
 

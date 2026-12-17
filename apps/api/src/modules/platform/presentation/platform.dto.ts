@@ -28,6 +28,7 @@ import {
 const TENANT_STATUSES = ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED"] as const;
 const TENANT_DATABASE_STATUSES = ["ACTIVE", "PROVISIONING", "READ_ONLY", "SUSPENDED"] as const;
 const SUBSCRIPTION_STATUSES = ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"] as const;
+const BILLING_CYCLES = ["MONTHLY", "ANNUAL"] as const;
 
 export class ListPlatformTenantsQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ enum: TENANT_STATUSES })
@@ -101,6 +102,27 @@ export class CreatePlatformTenantDto {
   @IsString()
   @MaxLength(64)
   readonly planCode: string = "starter";
+
+  @ApiPropertyOptional({ enum: BILLING_CYCLES, default: "MONTHLY" })
+  @IsOptional()
+  @IsIn(BILLING_CYCLES)
+  readonly billingCycle?: (typeof BILLING_CYCLES)[number];
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 90, example: 14 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(90)
+  readonly trialDays?: number;
+
+  @ApiPropertyOptional({ minimum: 0, maximum: 60, example: 7 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(60)
+  readonly gracePeriodDays?: number;
 
   @ApiPropertyOptional({
     example: "pool_01",
@@ -277,6 +299,12 @@ export class CreatePlatformPlanDto {
   @Matches(MONEY_INPUT_PATTERN)
   readonly monthlyPrice!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true, example: "690000.00" })
+  @IsOptional()
+  @IsString()
+  @Matches(MONEY_INPUT_PATTERN)
+  readonly annualPrice?: string | null;
+
   @ApiProperty({ minimum: 1, example: 10 })
   @Type(() => Number)
   @IsInt()
@@ -303,6 +331,12 @@ export class UpdatePlatformPlanDto {
   @IsString()
   @Matches(MONEY_INPUT_PATTERN)
   readonly monthlyPrice?: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, example: "790000.00" })
+  @IsOptional()
+  @IsString()
+  @Matches(MONEY_INPUT_PATTERN)
+  readonly annualPrice?: string | null;
 
   @ApiPropertyOptional({ minimum: 1, example: 10 })
   @IsOptional()
@@ -333,6 +367,19 @@ export class AssignTenantSubscriptionDto {
   @ApiProperty({ enum: SUBSCRIPTION_STATUSES })
   @IsIn(SUBSCRIPTION_STATUSES)
   readonly status!: (typeof SUBSCRIPTION_STATUSES)[number];
+
+  @ApiPropertyOptional({ enum: BILLING_CYCLES })
+  @IsOptional()
+  @IsIn(BILLING_CYCLES)
+  readonly billingCycle?: (typeof BILLING_CYCLES)[number];
+
+  @ApiPropertyOptional({ minimum: 0, maximum: 60, example: 7 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(60)
+  readonly gracePeriodDays?: number;
 
   @ApiPropertyOptional({ format: "date-time", nullable: true })
   @IsOptional()
@@ -366,6 +413,9 @@ export class PlatformSubscriptionDto {
   @ApiPropertyOptional({ example: "29000.00" })
   readonly monthlyPrice?: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true, example: "290000.00" })
+  readonly annualPrice?: string | null;
+
   @ApiPropertyOptional({ example: 3 })
   readonly maxBranches?: number;
 
@@ -375,11 +425,23 @@ export class PlatformSubscriptionDto {
   @ApiProperty({ enum: SUBSCRIPTION_STATUSES })
   readonly status!: string;
 
+  @ApiProperty({ enum: BILLING_CYCLES, example: "MONTHLY" })
+  readonly billingCycle!: (typeof BILLING_CYCLES)[number];
+
+  @ApiProperty({ example: 7 })
+  readonly gracePeriodDays!: number;
+
   @ApiProperty({ format: "date-time" })
   readonly startsAt!: string;
 
   @ApiPropertyOptional({ format: "date-time", nullable: true })
   readonly endsAt!: string | null;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  readonly pastDueSince!: string | null;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  readonly suspendedAt!: string | null;
 }
 
 export class PlatformTenantDatabaseSummaryDto {
@@ -498,6 +560,9 @@ export class PlatformPlanBreakdownDto {
   @ApiProperty({ example: "29000.00" })
   readonly monthlyPrice!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true, example: "290000.00" })
+  readonly annualPrice!: string | null;
+
   @ApiProperty({ example: 3 })
   readonly maxBranches!: number;
 
@@ -520,6 +585,9 @@ export class PlatformOverviewTotalsDto {
   @ApiProperty() readonly archivedTenants!: number;
   @ApiProperty() readonly totalActiveStaffUsers!: number;
   @ApiProperty() readonly totalSubscriptionsActive!: number;
+  @ApiProperty() readonly pendingPaymentVerificationsCount!: number;
+  @ApiProperty() readonly openInvoicesCount!: number;
+  @ApiProperty() readonly overdueInvoicesCount!: number;
 }
 
 export class PlatformOverviewResponseDto {
@@ -531,6 +599,9 @@ export class PlatformOverviewResponseDto {
 
   @ApiProperty({ example: "232000.00" })
   readonly estimatedMrr!: string;
+
+  @ApiProperty({ example: "580000.00" })
+  readonly collectedRevenueLast30Days!: string;
 
   @ApiProperty({ type: PlatformOverviewTotalsDto })
   readonly totals!: PlatformOverviewTotalsDto;
@@ -608,6 +679,9 @@ export class PlatformPlanDto {
 
   @ApiProperty({ example: "29000.00" })
   readonly monthlyPrice!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, example: "290000.00" })
+  readonly annualPrice!: string | null;
 
   @ApiProperty({ example: 3 })
   readonly maxBranches!: number;
