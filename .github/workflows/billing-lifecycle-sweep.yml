@@ -1,0 +1,110 @@
+name: Billing — Subscription Lifecycle Sweep (DEV & UAT)
+
+# Runs the subscription expiry sweep (TRIAL/ACTIVE -> PAST_DUE -> SUSPENDED after the grace period)
+# by calling the API's token-protected scheduler endpoint. No database credentials live in GitHub.
+#
+# One-time setup (repository -> Settings -> Secrets and variables -> Actions):
+#   Secrets   BILLING_SWEEP_TOKEN_DEV / BILLING_SWEEP_TOKEN_UAT   (>= 32 random chars; the same value must be
+#                                                                  set as BILLING_SWEEP_TOKEN on the matching
+#                                                                  Vercel backend, Preview scoped to that branch)
+#   Variables (optional) BILLING_SWEEP_API_URL_DEV / BILLING_SWEEP_API_URL_UAT  (override the default branch URLs)
+#
+# An environment whose token secret is missing is skipped with a warning annotation, not failed.
+# Production is intentionally not part of this workflow.
+
+on:
+  schedule:
+    # 18:30 UTC == 01:00 Myanmar time, daily
+    - cron: "30 18 * * *"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Which environment to sweep"
+        required: true
+        default: "both"
+        type: choice
+        options:
+          - both
+          - dev
+          - uat
+      dry_run:
+        description: "Preview only (no status changes)"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    name: Lifecycle sweep (${{ matrix.target.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - key: dev
+            name: DEV
+            default_url: https://retail-erp-backend-git-dev-aungheinhtets-projects.vercel.app
+          - key: uat
+            name: UAT
+            default_url: https://retail-erp-backend-git-uat-aungheinhtets-projects.vercel.app
+    concurrency:
+      group: billing-sweep-${{ matrix.target.key }}
+      cancel-in-progress: false
+    steps:
+      - name: Run lifecycle sweep
+        if: >-
+          github.event_name == 'schedule' ||
+          inputs.environment == 'both' ||
+          inputs.environment == matrix.target.key
+        env:
+          TARGET_NAME: ${{ matrix.target.name }}
+          SWEEP_TOKEN: ${{ matrix.target.key == 'dev' && secrets.BILLING_SWEEP_TOKEN_DEV || secrets.BILLING_SWEEP_TOKEN_UAT }}
+          API_URL_OVERRIDE: ${{ matrix.target.key == 'dev' && vars.BILLING_SWEEP_API_URL_DEV || vars.BILLING_SWEEP_API_URL_UAT }}
+          DEFAULT_URL: ${{ matrix.target.default_url }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${SWEEP_TOKEN}" ]; then
+            echo "::warning::BILLING_SWEEP_TOKEN_${TARGET_NAME} is not configured; skipping ${TARGET_NAME} lifecycle sweep."
+            echo "### ${TARGET_NAME}: skipped (token secret not configured)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          API_URL="${API_URL_OVERRIDE:-$DEFAULT_URL}"
+          API_URL="${API_URL%/}"
+
+          header_file="$(mktemp)"
+          body_file="$(mktemp)"
+          trap 'rm -f "$header_file" "$body_file"' EXIT
+          chmod 600 "$header_file"
+          printf 'Authorization: Bearer %s\n' "$SWEEP_TOKEN" > "$header_file"
+
+          http_code="$(curl --silent --show-error \
+            --max-time 90 --retry 2 --retry-delay 5 --retry-connrefused \
+            --request POST "${API_URL}/api/v1/internal/billing/lifecycle-sweep" \
+            --header @"$header_file" \
+            --header 'Content-Type: application/json' \
+            --data "{\"dryRun\": ${DRY_RUN}}" \
+            --output "$body_file" --write-out '%{http_code}')"
+
+          if [ "$http_code" != "200" ]; then
+            echo "::error::${TARGET_NAME} lifecycle sweep failed with HTTP ${http_code}."
+            echo "### ${TARGET_NAME}: FAILED (HTTP ${http_code})" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          {
+            echo "### ${TARGET_NAME} lifecycle sweep ($([ "$DRY_RUN" = "true" ] && echo 'dry-run' || echo 'applied'))"
+            jq -r '"- Scanned subscriptions: \(.scannedSubscriptionsCount)\n- Marked past due: \(.markedPastDueCount)\n- Suspended: \(.suspendedCount)\n- Invoices marked overdue: \(.markedOverdueInvoicesCount)"' "$body_file"
+            if [ "$(jq '.transitions | length' "$body_file")" -gt 0 ]; then
+              echo ""
+              echo "| Shop | Domain code | From | To |"
+              echo "| --- | --- | --- | --- |"
+              jq -r '.transitions[] | "| \(.tenantName) | \(.domainCode) | \(.previousStatus) | \(.nextStatus) |"' "$body_file"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

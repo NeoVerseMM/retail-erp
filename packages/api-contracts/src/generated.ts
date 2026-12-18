@@ -432,6 +432,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/internal/billing/lifecycle-sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scheduled subscription lifecycle sweep (bearer BILLING_SWEEP_TOKEN; used by GitHub Actions cron) */
+        post: operations["ScheduledBillingSweepController_runScheduledSweep_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -10481,6 +10498,29 @@ export interface operations {
         };
     };
     PlatformBillingController_runLifecycleSweep_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunLifecycleSweepDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LifecycleSweepResponseDto"];
+                };
+            };
+        };
+    };
+    ScheduledBillingSweepController_runScheduledSweep_v1: {
         parameters: {
             query?: never;
             header?: never;

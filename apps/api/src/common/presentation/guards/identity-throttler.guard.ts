@@ -10,6 +10,7 @@ import { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
 import type { Request, Response } from "express";
 import { setRequestCorrelationTenant } from "../../application/request-context.store.js";
+import { normalizePhone } from "../../domain/phone.util.js";
 import { MetricsRegistryService } from "../../infrastructure/observability/metrics-registry.service.js";
 import { RedisRateLimitStore } from "../../infrastructure/security/redis-rate-limit.store.js";
 import type { RequestWithContext } from "../http-request.types.js";
@@ -36,7 +37,7 @@ function normalizeSafeTenantId(value: unknown): string | null {
 }
 
 function normalizeThrottlePhone(rawPhone: string): string {
-  return rawPhone.trim().replace(/[\s()-]/g, "");
+  return normalizePhone(rawPhone);
 }
 
 function sha256ShortHash(value: string): string {

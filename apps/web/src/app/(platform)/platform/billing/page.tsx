@@ -65,6 +65,8 @@ function PlatformBillingContent() {
   const [issueAmount, setIssueAmount] = useState("");
   const [issueDueDays, setIssueDueDays] = useState("7");
   const [issueNotes, setIssueNotes] = useState("");
+  const [shopSearch, setShopSearch] = useState("");
+  const debouncedShopSearch = useDebouncedValue(shopSearch.trim(), 250);
 
   // Record Direct Payment Modal State
   const [recordInvoice, setRecordInvoice] = useState<PlatformInvoiceDto | null>(null);
@@ -131,15 +133,44 @@ function PlatformBillingContent() {
   });
 
   const tenantsQuery = useQuery({
-    queryKey: ["platform-tenants-billing-select"],
+    queryKey: ["platform-tenants-billing-select", debouncedShopSearch],
+    enabled: issueOpen,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/platform/tenants", {
-        params: { query: { page: 1, limit: 100, sortOrder: "asc" } },
+        params: {
+          query: {
+            page: 1,
+            limit: 20,
+            sortOrder: "asc",
+            ...(debouncedShopSearch ? { search: debouncedShopSearch } : {}),
+          },
+        },
       });
       if (error || !data) return [];
       return data.data;
     },
   });
+
+  const selectedShopQuery = useQuery({
+    queryKey: ["platform-tenant-billing-selected", issueTenantId],
+    enabled: issueOpen && Boolean(issueTenantId),
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/platform/tenants/{id}", {
+        params: { path: { id: issueTenantId } },
+      });
+      if (error || !data) return null;
+      return data;
+    },
+  });
+
+  const shopOptions = (() => {
+    const results = tenantsQuery.data ?? [];
+    const selected = selectedShopQuery.data;
+    if (selected && !results.some((shop) => shop.id === selected.id)) {
+      return [selected, ...results];
+    }
+    return results;
+  })();
 
   const plansQuery = useQuery({
     queryKey: ["platform-plans"],
@@ -839,15 +870,26 @@ function PlatformBillingContent() {
       >
         <form onSubmit={handleIssueSubmit} className="space-y-3">
           <div className="space-y-1.5">
-            <Label htmlFor="issue-tenant">{t("platform.billingShopLabel")}</Label>
+            <Label htmlFor="issue-tenant-search">{t("platform.billingShopLabel")}</Label>
+            <Input
+              id="issue-tenant-search"
+              type="search"
+              data-testid="issue-invoice-shop-search"
+              placeholder={t("platform.billingShopSearchPlaceholder")}
+              value={shopSearch}
+              onChange={(e) => setShopSearch(e.target.value)}
+              autoComplete="off"
+            />
             <Select
               id="issue-tenant"
+              aria-label={t("platform.billingShopLabel")}
+              data-testid="issue-invoice-shop-select"
               value={issueTenantId}
               onChange={(e) => setIssueTenantId(e.target.value)}
               required
             >
               <option value="">{t("platform.billingSelectShopPlaceholder")}</option>
-              {(tenantsQuery.data ?? []).map((shop) => (
+              {shopOptions.map((shop) => (
                 <option key={shop.id} value={shop.id}>
                   {shop.name} ({shop.domainCode})
                 </option>

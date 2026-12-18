@@ -163,6 +163,55 @@ export function determineLifecycleTransition(
   return "NO_CHANGE";
 }
 
+export interface PlanLimitsInput {
+  readonly maxUsers: number;
+  readonly maxBranches: number;
+}
+
+export interface PlanUsageInput {
+  readonly usersInUse: number;
+  readonly activeBranches: number;
+  readonly businessDbReachable: boolean;
+}
+
+export type PlanFitViolation =
+  | { readonly code: "USERS_EXCEED_LIMIT"; readonly used: number; readonly limit: number }
+  | { readonly code: "BRANCHES_EXCEED_LIMIT"; readonly used: number; readonly limit: number }
+  | { readonly code: "BRANCH_USAGE_UNVERIFIABLE" };
+
+/**
+ * Decides whether a shop's current usage fits a target plan's limits.
+ * Branch usage lives in the Business DB; when it cannot be read and the target plan
+ * lowers the branch limit, the check fails closed instead of guessing.
+ */
+export function evaluatePlanFit(
+  target: PlanLimitsInput,
+  current: PlanLimitsInput | null,
+  usage: PlanUsageInput,
+): readonly PlanFitViolation[] {
+  const violations: PlanFitViolation[] = [];
+  if (usage.usersInUse > target.maxUsers) {
+    violations.push({
+      code: "USERS_EXCEED_LIMIT",
+      used: usage.usersInUse,
+      limit: target.maxUsers,
+    });
+  }
+  const lowersBranchLimit = current === null || target.maxBranches < current.maxBranches;
+  if (usage.businessDbReachable) {
+    if (usage.activeBranches > target.maxBranches) {
+      violations.push({
+        code: "BRANCHES_EXCEED_LIMIT",
+        used: usage.activeBranches,
+        limit: target.maxBranches,
+      });
+    }
+  } else if (lowersBranchLimit) {
+    violations.push({ code: "BRANCH_USAGE_UNVERIFIABLE" });
+  }
+  return violations;
+}
+
 export interface PlatformPaymentInstructions {
   readonly kbzPayPhone: string | null;
   readonly kbzPayName: string | null;

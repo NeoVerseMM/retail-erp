@@ -175,6 +175,6 @@ test("Phase 4 (ADR-0015) Staff Admin ERP workflow: Product Attachments, M:N Supp
   await page.getByRole("link", { name: "Stock & Inventory", exact: true }).click();
   await page.waitForURL("**/admin/inventory");
   await page.getByRole("tab", { name: /Movement Ledger/i }).click();
-  await page.getByRole("button", { name: "Purchase Return", exact: true }).click();
+  await page.getByTestId("inv-movement-type-filter").selectOption("PURCHASE_RETURN");
   await expect(page.getByText(sku).first()).toBeVisible();
 });

@@ -6,6 +6,7 @@ import {
   buildMyanmarSearchVariants,
   compareDecimal,
   generateSafeUuid,
+  normalizeMyanmarDigits,
   subtractMoney,
   sumMoney,
   toDecimal,
@@ -2610,7 +2611,7 @@ export default function PosPage() {
                             setTenders((prev) =>
                               prev.map((row) =>
                                 row.key === tender.key
-                                  ? { ...row, amount: event.target.value }
+                                  ? { ...row, amount: normalizeMyanmarDigits(event.target.value) }
                                   : row,
                               ),
                             );

@@ -700,7 +700,8 @@ export class PrismaPlatformBillingRepository implements PlatformBillingRepositor
 
   async runLifecycleSweep(input: {
     readonly dryRun: boolean;
-    readonly actorUserId: string;
+    readonly actorUserId: string | null;
+    readonly trigger: "MANUAL" | "SCHEDULED";
     readonly requestId: string;
   }): Promise<{
     readonly result: LifecycleSweepResult;
@@ -810,6 +811,7 @@ export class PrismaPlatformBillingRepository implements PlatformBillingRepositor
             targetTenantId: null,
             action: "PLATFORM_LIFECYCLE_SWEEP_EXECUTED",
             metadata: (sanitizeAuditObject({
+              trigger: input.trigger,
               scannedSubscriptionsCount: candidates.length,
               markedPastDueCount: pastDueSubIds.length,
               suspendedCount: suspendSubIds.length,
@@ -843,7 +845,7 @@ export class PrismaPlatformBillingRepository implements PlatformBillingRepositor
             {
               actorType: "SYSTEM",
               tenantId,
-              actorId: input.actorUserId,
+              actorId: input.actorUserId ?? "system:billing-sweep",
               requestId: input.requestId,
             },
             async () => {

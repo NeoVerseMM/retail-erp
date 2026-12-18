@@ -1,5 +1,9 @@
 import * as React from "react";
 import { resolveFieldAccessibility } from "@/components/ui/field-accessibility";
+import {
+  isDigitOnlyInput,
+  normalizeDigitInputElement,
+} from "@/components/ui/numeric-input-normalization";
 import { cn } from "@/lib/utils";
 
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
@@ -21,6 +25,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       id,
       "aria-invalid": ariaInvalid,
       "aria-describedby": ariaDescribedBy,
+      onChange,
       ...props
     },
     ref,
@@ -37,6 +42,16 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         ariaDescribedBy,
       });
 
+    const normalizesDigits = isDigitOnlyInput(props.inputMode, type);
+    const handleChange = onChange
+      ? (event: React.ChangeEvent<HTMLInputElement>) => {
+          if (normalizesDigits) {
+            normalizeDigitInputElement(event.currentTarget);
+          }
+          onChange(event);
+        }
+      : undefined;
+
     const inputElement = (
       <input
         id={id}
@@ -51,6 +66,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           className,
         )}
         ref={ref}
+        onChange={handleChange}
         {...props}
       />
     );

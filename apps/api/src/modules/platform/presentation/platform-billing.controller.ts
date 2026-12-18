@@ -19,7 +19,10 @@ import {
 } from "../../../common/presentation/decorators/auth.decorators.js";
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
 import { PlatformBillingService } from "../application/platform-billing.service.js";
-import type { PlatformSubscriptionInvoiceRecord } from "../domain/platform-billing.repository.js";
+import type {
+  LifecycleSweepResult,
+  PlatformSubscriptionInvoiceRecord,
+} from "../domain/platform-billing.repository.js";
 import {
   ConfirmSubscriptionPaymentDto,
   IssueSubscriptionInvoiceDto,
@@ -77,6 +80,27 @@ function toInvoiceDto(invoice: PlatformSubscriptionInvoiceRecord): PlatformSubsc
       verifiedAt: payment.verifiedAt?.toISOString() ?? null,
       rejectionReason: payment.rejectionReason,
       createdAt: payment.createdAt.toISOString(),
+    })),
+  };
+}
+
+export function toLifecycleSweepDto(result: LifecycleSweepResult): LifecycleSweepResponseDto {
+  return {
+    dryRun: result.dryRun,
+    evaluatedAt: result.evaluatedAt.toISOString(),
+    scannedSubscriptionsCount: result.scannedSubscriptionsCount,
+    markedPastDueCount: result.markedPastDueCount,
+    suspendedCount: result.suspendedCount,
+    markedOverdueInvoicesCount: result.markedOverdueInvoicesCount,
+    transitions: result.transitions.map((item) => ({
+      tenantId: item.tenantId,
+      tenantName: item.tenantName,
+      domainCode: item.domainCode,
+      subscriptionId: item.subscriptionId,
+      previousStatus: item.previousStatus,
+      nextStatus: item.nextStatus,
+      endsAt: item.endsAt?.toISOString() ?? null,
+      gracePeriodDays: item.gracePeriodDays,
     })),
   };
 }
@@ -209,23 +233,6 @@ export class PlatformBillingController {
     @Body() body: RunLifecycleSweepDto,
   ): Promise<LifecycleSweepResponseDto> {
     const result = await this.billingService.runLifecycleSweep(principal, Boolean(body.dryRun));
-    return {
-      dryRun: result.dryRun,
-      evaluatedAt: result.evaluatedAt.toISOString(),
-      scannedSubscriptionsCount: result.scannedSubscriptionsCount,
-      markedPastDueCount: result.markedPastDueCount,
-      suspendedCount: result.suspendedCount,
-      markedOverdueInvoicesCount: result.markedOverdueInvoicesCount,
-      transitions: result.transitions.map((item) => ({
-        tenantId: item.tenantId,
-        tenantName: item.tenantName,
-        domainCode: item.domainCode,
-        subscriptionId: item.subscriptionId,
-        previousStatus: item.previousStatus,
-        nextStatus: item.nextStatus,
-        endsAt: item.endsAt?.toISOString() ?? null,
-        gracePeriodDays: item.gracePeriodDays,
-      })),
-    };
+    return toLifecycleSweepDto(result);
   }
 }

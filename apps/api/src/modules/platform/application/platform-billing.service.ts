@@ -7,6 +7,7 @@ import { TenantCacheService } from "../../../common/infrastructure/cache/tenant-
 import { TenantCalendarService } from "../../../common/infrastructure/database/tenant-calendar.service.js";
 import { TenantConnectionManager } from "../../../common/infrastructure/database/tenant-connection-manager.service.js";
 import { AuthSessionVerifierAdapter } from "../../auth/infrastructure/auth-session-verifier.adapter.js";
+import { PlatformService } from "./platform.service.js";
 import {
   PLATFORM_BILLING_REPOSITORY_PORT,
   type BillingInvoicesSummary,
@@ -27,6 +28,7 @@ export class PlatformBillingService {
     @Inject(PLATFORM_BILLING_REPOSITORY_PORT)
     private readonly billingRepo: PlatformBillingRepositoryPort,
     private readonly tenantConnectionManager: TenantConnectionManager,
+    private readonly platformService: PlatformService,
     @Optional() private readonly sessionVerifier?: AuthSessionVerifierAdapter,
     @Optional() private readonly tenantCache?: TenantCacheService,
     @Optional() private readonly tenantCalendar?: TenantCalendarService,
@@ -111,6 +113,14 @@ export class PlatformBillingService {
       throw new ValidationDomainError(
         "dueDays must be an integer between 0 and 90.",
         "INVALID_DUE_DAYS",
+      );
+    }
+
+    if (input.planCode?.trim()) {
+      await this.platformService.assertPlanFitsCurrentUsage(
+        principal,
+        input.tenantId,
+        input.planCode,
       );
     }
 
@@ -228,13 +238,36 @@ export class PlatformBillingService {
     principal: PlatformAdminPrincipal,
     dryRun: boolean,
   ): Promise<LifecycleSweepResult> {
-    const { result, affectedTenantIds } = await this.billingRepo.runLifecycleSweep({
+    return this.executeLifecycleSweep({
       dryRun,
       actorUserId: principal.actorId,
+      trigger: "MANUAL",
       requestId: principal.requestId,
     });
+  }
 
-    if (!dryRun) {
+  /** Scheduler entry point (GitHub Actions). Runs without a human actor; audit rows carry a null actor. */
+  async runScheduledLifecycleSweep(
+    dryRun: boolean,
+    requestId: string,
+  ): Promise<LifecycleSweepResult> {
+    return this.executeLifecycleSweep({
+      dryRun,
+      actorUserId: null,
+      trigger: "SCHEDULED",
+      requestId,
+    });
+  }
+
+  private async executeLifecycleSweep(input: {
+    readonly dryRun: boolean;
+    readonly actorUserId: string | null;
+    readonly trigger: "MANUAL" | "SCHEDULED";
+    readonly requestId: string;
+  }): Promise<LifecycleSweepResult> {
+    const { result, affectedTenantIds } = await this.billingRepo.runLifecycleSweep(input);
+
+    if (!input.dryRun) {
       await Promise.all(affectedTenantIds.map((tenantId) => this.invalidateTenantCaches(tenantId)));
     }
 

@@ -182,6 +182,26 @@ function createHarness(env: Readonly<Record<string, string | undefined>> = {}) {
     lastActivityAt: new Date("2026-12-17T08:00:00.000Z"),
   }));
 
+  const findTenantById = vi.fn(async (tenantId: string) => ({
+    id: tenantId,
+    activeSubscription: {
+      id: "01950000-0000-7000-8000-000000000303",
+      tenantId,
+      planId: "01950000-0000-7000-8000-000000000404",
+      planCode: "growth",
+      planName: "Growth",
+      maxBranches: 10,
+      maxUsers: 50,
+      status: "ACTIVE" as const,
+    },
+  }));
+
+  const listPlans = vi.fn(async () => [
+    { code: "starter", maxBranches: 3, maxUsers: 15 },
+    { code: "growth", maxBranches: 10, maxUsers: 50 },
+    { code: "enterprise", maxBranches: 50, maxUsers: 500 },
+  ]);
+
   const platformRepo = {
     createTenantAtomic,
     assignSubscription,
@@ -190,6 +210,8 @@ function createHarness(env: Readonly<Record<string, string | undefined>> = {}) {
     updatePlan,
     getOverview,
     getTenantUsage,
+    findTenantById,
+    listPlans,
   } as unknown as PlatformRepositoryPort;
 
   const passwordHasher = new PasswordHasherService();
@@ -222,6 +244,8 @@ function createHarness(env: Readonly<Record<string, string | undefined>> = {}) {
     updatePlan,
     getOverview,
     getTenantUsage,
+    findTenantById,
+    listPlans,
     passwordHasher,
     sessionVerifier,
     tenantConnectionManager,
@@ -502,6 +526,54 @@ describe("PlatformService P0-1 currencyScale defaults, P0-2 subscription cache i
       ownerPassword: "StrongPassword#2026!",
     });
     expect(usdTenant.currencyScale).toBe(2);
+  });
+
+  it("blocks a plan downgrade when staff or branch usage exceeds the target limits", async () => {
+    const { service, assignSubscription, getTenantUsage } = createHarness();
+    getTenantUsage.mockResolvedValueOnce({
+      ...(await getTenantUsage(TENANT_ID)),
+      activeUsersCount: 14,
+      invitedUsersCount: 3,
+      activeBranchesCount: 2,
+    });
+    getTenantUsage.mockClear();
+
+    await expect(
+      service.assignSubscription(PRINCIPAL, TENANT_ID, { planCode: "starter", status: "ACTIVE" }),
+    ).rejects.toMatchObject({ statusCode: 409, code: "PLAN_DOWNGRADE_BLOCKED" });
+    expect(assignSubscription).not.toHaveBeenCalled();
+  });
+
+  it("allows a downgrade that fits and never reads usage for an upgrade", async () => {
+    const { service, assignSubscription, getTenantUsage } = createHarness();
+
+    await service.assignSubscription(PRINCIPAL, TENANT_ID, {
+      planCode: "starter",
+      status: "ACTIVE",
+    });
+    expect(assignSubscription).toHaveBeenCalledTimes(1);
+    expect(getTenantUsage).toHaveBeenCalledTimes(1);
+
+    getTenantUsage.mockClear();
+    await service.assignSubscription(PRINCIPAL, TENANT_ID, {
+      planCode: "enterprise",
+      status: "ACTIVE",
+    });
+    expect(getTenantUsage).not.toHaveBeenCalled();
+  });
+
+  it("fails closed on a branch-limit downgrade when branch usage cannot be verified", async () => {
+    const { service, assignSubscription, getTenantUsage } = createHarness();
+    getTenantUsage.mockResolvedValueOnce({
+      ...(await getTenantUsage(TENANT_ID)),
+      businessDbReachable: false,
+    });
+    getTenantUsage.mockClear();
+
+    await expect(
+      service.assignSubscription(PRINCIPAL, TENANT_ID, { planCode: "starter", status: "ACTIVE" }),
+    ).rejects.toMatchObject({ statusCode: 409, code: "PLAN_DOWNGRADE_BLOCKED" });
+    expect(assignSubscription).not.toHaveBeenCalled();
   });
 
   it("invalidates all tenant caches immediately after assignSubscription", async () => {

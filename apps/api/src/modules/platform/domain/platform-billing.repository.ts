@@ -158,7 +158,8 @@ export interface PlatformBillingRepositoryPort {
   ): Promise<PlatformSubscriptionInvoiceRecord>;
   runLifecycleSweep(input: {
     readonly dryRun: boolean;
-    readonly actorUserId: string;
+    readonly actorUserId: string | null;
+    readonly trigger: "MANUAL" | "SCHEDULED";
     readonly requestId: string;
   }): Promise<{
     readonly result: LifecycleSweepResult;

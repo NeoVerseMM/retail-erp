@@ -1,7 +1,7 @@
 "use client";
 
 import type { components } from "@retail-erp/api-client";
-import { compareDecimal } from "@retail-erp/shared-utils";
+import { compareDecimal, normalizeMyanmarDigits } from "@retail-erp/shared-utils";
 import { Minus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { memo, useCallback, useMemo, useRef, useState, type PointerEvent } from "react";
 import { GlassSelect, type GlassSelectOption } from "@/components/liquid-glass";
@@ -398,7 +398,9 @@ export const PosCartLineItem = memo(function PosCartLineItem({
               inputMode="decimal"
               value={row.quantity}
               onFocus={(event) => event.currentTarget.select()}
-              onChange={(event) => onUpdateLine(row.key, { quantity: event.target.value })}
+              onChange={(event) =>
+                onUpdateLine(row.key, { quantity: normalizeMyanmarDigits(event.target.value) })
+              }
               className="h-[26px] w-8 rounded-md border-0 bg-transparent px-0.5 text-center text-[13px] font-bold text-[var(--text-primary)] tabular-nums focus:bg-[var(--accent-soft-bg)] focus:text-[var(--accent-interactive)] focus:outline-none @[365px]/cart:w-9"
               required
             />
@@ -448,7 +450,11 @@ export const PosCartLineItem = memo(function PosCartLineItem({
               inputMode="decimal"
               value={row.actualUnitPrice}
               onFocus={(event) => event.currentTarget.select()}
-              onChange={(event) => onUpdateLine(row.key, { actualUnitPrice: event.target.value })}
+              onChange={(event) =>
+                onUpdateLine(row.key, {
+                  actualUnitPrice: normalizeMyanmarDigits(event.target.value),
+                })
+              }
               placeholder={catalogPriceForUnit || "0"}
               className="h-8 min-h-[max(2rem,var(--target-size))] min-w-[5.25rem] flex-1 rounded-[var(--radius-pill)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-right text-[12.5px] font-semibold text-[var(--text-primary)] tabular-nums placeholder:text-[var(--text-muted)] focus:border-[var(--accent-interactive)] focus:outline-none"
             />

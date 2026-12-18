@@ -30,6 +30,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { computeGrossMarginPercent } from "@/features/catalog/product-helpers";
+import {
+  TaxonomyEditDialog,
+  type TaxonomyEditTarget,
+} from "@/features/catalog/taxonomy-edit-dialog";
 import { myanmarScriptClassName } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage, toApiClientError } from "@/lib/api";
@@ -157,6 +161,8 @@ function CatalogPageContent({
   const [categoryFilter, setCategoryFilter] = useState(initialCategoryId);
   const [productsPage, setProductsPage] = useState(initialPage);
   const [selectedTaxonomyDetail, setSelectedTaxonomyDetail] = useState<TaxonomyDetail | null>(null);
+  const [editingTaxonomy, setEditingTaxonomy] = useState<TaxonomyEditTarget | null>(null);
+  const [showArchivedTaxonomy, setShowArchivedTaxonomy] = useState(false);
 
   // Taxonomy Form state
   const [newCategoryName, setNewCategoryName] = useState("");
@@ -230,6 +236,36 @@ function CatalogPageContent({
     enabled: canRead,
     queryFn: async () => {
       const { data, error, response } = await apiClient.GET("/api/v1/brands");
+      if (error || !data) {
+        throw toApiClientError(error, t("catalog.errors.loadBrands"), response.status);
+      }
+      return data;
+    },
+  });
+
+  // Taxonomy management lists include archived rows so they can be restored; the plain
+  // queries above stay active-only because they feed product pickers and filters.
+  const categoriesAdminQuery = useQuery({
+    queryKey: ["categories", "catalog-admin"],
+    enabled: canRead && activeTab === "taxonomy",
+    queryFn: async () => {
+      const { data, error, response } = await apiClient.GET("/api/v1/categories", {
+        params: { query: { includeArchived: true } },
+      });
+      if (error || !data) {
+        throw toApiClientError(error, t("errors.loadCategories"), response.status);
+      }
+      return data;
+    },
+  });
+
+  const brandsAdminQuery = useQuery({
+    queryKey: ["brands", "catalog-admin"],
+    enabled: canRead && activeTab === "taxonomy",
+    queryFn: async () => {
+      const { data, error, response } = await apiClient.GET("/api/v1/brands", {
+        params: { query: { includeArchived: true } },
+      });
       if (error || !data) {
         throw toApiClientError(error, t("catalog.errors.loadBrands"), response.status);
       }
@@ -388,6 +424,12 @@ function CatalogPageContent({
   const products = productsQuery.data?.data ?? [];
   const productsMeta = productsQuery.data?.meta;
   const categories = categoriesQuery.data ?? [];
+  const taxonomyCategories = (categoriesAdminQuery.data ?? []).filter(
+    (category) => showArchivedTaxonomy || !category.archivedAt,
+  );
+  const taxonomyBrands = (brandsAdminQuery.data ?? []).filter(
+    (brand) => showArchivedTaxonomy || !brand.archivedAt,
+  );
   const brands = brandsQuery.data ?? [];
   const units = unitsQuery.data ?? [];
   const activeCategory = categories.find((category) => category.id === categoryFilter);
@@ -714,6 +756,16 @@ function CatalogPageContent({
             aria-label={t("catalog.tabs.setupAriaLabel")}
             className="p-4"
           >
+            <div className="mb-3 flex justify-end">
+              <label className="erp-type-label flex cursor-pointer items-center gap-2 text-[var(--text-secondary)]">
+                <Checkbox
+                  checked={showArchivedTaxonomy}
+                  onChange={(event) => setShowArchivedTaxonomy(event.target.checked)}
+                  data-testid="catalog-taxonomy-show-archived"
+                />
+                {t("catalog.taxonomy.showArchived")}
+              </label>
+            </div>
             <div className="grid gap-4 lg:grid-cols-3">
               <Card variant="inspector" className="overflow-hidden">
                 <CardHeader className="border-b border-[var(--border-subtle)]">
@@ -759,15 +811,15 @@ function CatalogPageContent({
                   <h3 id="categories-heading" className="sr-only">
                     {t("common.categories")}
                   </h3>
-                  {categoriesQuery.isLoading ? (
+                  {categoriesAdminQuery.isLoading ? (
                     <TableSkeleton rows={4} columns={3} label={t("actions.loading")} />
-                  ) : categoriesQuery.isError ? (
+                  ) : categoriesAdminQuery.isError ? (
                     <QueryErrorState
-                      error={categoriesQuery.error}
+                      error={categoriesAdminQuery.error}
                       title={t("errors.loadCategories")}
                       fallbackMessage={t("errors.loadCategories")}
-                      isRetrying={categoriesQuery.isFetching}
-                      onRetry={() => categoriesQuery.refetch()}
+                      isRetrying={categoriesAdminQuery.isFetching}
+                      onRetry={() => categoriesAdminQuery.refetch()}
                       testId="catalog-categories-error"
                     />
                   ) : (
@@ -777,13 +829,18 @@ function CatalogPageContent({
                           <tr>
                             <th className="min-w-[130px]">{t("table.name")}</th>
                             <th>{t("table.status")}</th>
+                            {canWrite ? (
+                              <th className="w-px">
+                                <span className="sr-only">{t("actions.edit")}</span>
+                              </th>
+                            ) : null}
                             <th className="w-8 text-end">
                               <span className="sr-only">{t("actions.viewDetails")}</span>
                             </th>
                           </tr>
                         </thead>
                         <tbody>
-                          {categories.map((catItem) => {
+                          {taxonomyCategories.map((catItem) => {
                             const catLabel = formatBilingualName(
                               catItem.name,
                               catItem.nameSecondary,
@@ -814,8 +871,25 @@ function CatalogPageContent({
                                   </div>
                                 </td>
                                 <td data-label={t("table.status")}>
-                                  <StatusBadge status="ACTIVE" />
+                                  <StatusBadge
+                                    status={catItem.archivedAt ? "ARCHIVED" : "ACTIVE"}
+                                  />
                                 </td>
+                                {canWrite ? (
+                                  <td data-label={t("actions.edit")} className="w-px">
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="xs"
+                                      data-testid={`catalog-category-edit-${catItem.id}`}
+                                      onClick={() =>
+                                        setEditingTaxonomy({ kind: "category", item: catItem })
+                                      }
+                                    >
+                                      {t("actions.edit")}
+                                    </Button>
+                                  </td>
+                                ) : null}
                                 <RowChevronCell
                                   label={`${t("actions.viewDetails")}: ${catLabel.primary}`}
                                   dataLabel={t("actions.viewDetails")}
@@ -881,15 +955,15 @@ function CatalogPageContent({
                   <h3 id="brands-heading" className="sr-only">
                     {t("common.brands")}
                   </h3>
-                  {brandsQuery.isLoading ? (
+                  {brandsAdminQuery.isLoading ? (
                     <TableSkeleton rows={4} columns={3} label={t("actions.loading")} />
-                  ) : brandsQuery.isError ? (
+                  ) : brandsAdminQuery.isError ? (
                     <QueryErrorState
-                      error={brandsQuery.error}
+                      error={brandsAdminQuery.error}
                       title={t("catalog.errors.loadBrands")}
                       fallbackMessage={t("catalog.errors.loadBrands")}
-                      isRetrying={brandsQuery.isFetching}
-                      onRetry={() => brandsQuery.refetch()}
+                      isRetrying={brandsAdminQuery.isFetching}
+                      onRetry={() => brandsAdminQuery.refetch()}
                       testId="catalog-brands-error"
                     />
                   ) : (
@@ -899,13 +973,18 @@ function CatalogPageContent({
                           <tr>
                             <th className="min-w-[130px]">{t("table.name")}</th>
                             <th>{t("table.status")}</th>
+                            {canWrite ? (
+                              <th className="w-px">
+                                <span className="sr-only">{t("actions.edit")}</span>
+                              </th>
+                            ) : null}
                             <th className="w-8 text-end">
                               <span className="sr-only">{t("actions.viewDetails")}</span>
                             </th>
                           </tr>
                         </thead>
                         <tbody>
-                          {brands.map((brand) => {
+                          {taxonomyBrands.map((brand) => {
                             const brandLabel = formatBilingualName(brand.name, brand.nameSecondary);
                             return (
                               <tr
@@ -933,8 +1012,23 @@ function CatalogPageContent({
                                   </div>
                                 </td>
                                 <td data-label={t("table.status")}>
-                                  <StatusBadge status="ACTIVE" />
+                                  <StatusBadge status={brand.archivedAt ? "ARCHIVED" : "ACTIVE"} />
                                 </td>
+                                {canWrite ? (
+                                  <td data-label={t("actions.edit")} className="w-px">
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="xs"
+                                      data-testid={`catalog-brand-edit-${brand.id}`}
+                                      onClick={() =>
+                                        setEditingTaxonomy({ kind: "brand", item: brand })
+                                      }
+                                    >
+                                      {t("actions.edit")}
+                                    </Button>
+                                  </td>
+                                ) : null}
                                 <RowChevronCell
                                   label={`${t("actions.viewDetails")}: ${brandLabel.primary}`}
                                   dataLabel={t("actions.viewDetails")}
@@ -1040,6 +1134,11 @@ function CatalogPageContent({
                             <th>{t("table.code")}</th>
                             <th>{t("table.name")}</th>
                             <th>{t("catalog.units.precisionHeader")}</th>
+                            {canWrite ? (
+                              <th className="w-px">
+                                <span className="sr-only">{t("actions.edit")}</span>
+                              </th>
+                            ) : null}
                             <th className="w-8 text-end">
                               <span className="sr-only">{t("actions.viewDetails")}</span>
                             </th>
@@ -1089,6 +1188,21 @@ function CatalogPageContent({
                                     ? t("catalog.units.decimal")
                                     : t("catalog.units.integer")}
                                 </td>
+                                {canWrite ? (
+                                  <td data-label={t("actions.edit")} className="w-px">
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="xs"
+                                      data-testid={`catalog-unit-edit-${unit.id}`}
+                                      onClick={() =>
+                                        setEditingTaxonomy({ kind: "unit", item: unit })
+                                      }
+                                    >
+                                      {t("actions.edit")}
+                                    </Button>
+                                  </td>
+                                ) : null}
                                 <RowChevronCell
                                   label={`${t("actions.viewDetails")}: ${unit.code}`}
                                   dataLabel={t("actions.viewDetails")}
@@ -1181,6 +1295,15 @@ function CatalogPageContent({
           </div>
         ) : null}
       </ModalDialog>
+
+      {editingTaxonomy ? (
+        <TaxonomyEditDialog
+          key={editingTaxonomy.item.id}
+          target={editingTaxonomy}
+          categories={categoriesAdminQuery.data ?? []}
+          onClose={() => setEditingTaxonomy(null)}
+        />
+      ) : null}
     </div>
   );
 }

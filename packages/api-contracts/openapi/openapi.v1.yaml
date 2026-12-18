@@ -1001,6 +1001,27 @@ paths:
         TRIAL/ACTIVE -> PAST_DUE -> SUSPENDED transitions with grace period)
       tags:
         - Platform Billing & Lifecycle
+  /api/v1/internal/billing/lifecycle-sweep:
+    post:
+      operationId: ScheduledBillingSweepController_runScheduledSweep_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunLifecycleSweepDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LifecycleSweepResponseDto"
+      summary: Scheduled subscription lifecycle sweep (bearer BILLING_SWEEP_TOKEN;
+        used by GitHub Actions cron)
+      tags:
+        - Platform Billing & Lifecycle
   /api/v1/roles:
     get:
       operationId: RolesController_listRoles_v1

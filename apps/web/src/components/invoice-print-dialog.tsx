@@ -13,12 +13,16 @@ import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ManagerApprovalModal } from "@/features/cash/manager-approval-modal";
 import { isValidShopLogoDataUrl } from "@/features/settings/shop-logo-helpers";
-import { areEquivalentBilingualLabels } from "@/i18n/helpers";
+import { areEquivalentBilingualLabels, myanmarScriptClassName } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/date-format";
 import { formatQuantityDisplay } from "@/lib/money";
-import { extractPrimaryPrintItemName, triggerBrowserPrintWithCallback } from "@/lib/print-helpers";
+import {
+  extractPrimaryPrintItemName,
+  resolvePrintableSecondaryShopName,
+  triggerBrowserPrintWithCallback,
+} from "@/lib/print-helpers";
 import { useTenantPaymentMethods } from "@/lib/use-tenant-payment-methods";
 import { useAuth } from "@/providers/auth-provider";
 
@@ -182,6 +186,9 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
   }
 
   const displayAddress = data?.shopAddress || data?.branchAddress;
+  const secondaryShopName = data
+    ? resolvePrintableSecondaryShopName(data.tenantName, data.tenantNameSecondary)
+    : null;
   const displayPhone = data?.shopPhone || data?.branchPhone;
   const hasWallets = Boolean(data?.kbzPayPhone || data?.wavePayPhone);
   const hasOutstandingBalance = data ? compareDecimal(data.outstandingAmount, "0") > 0 : false;
@@ -284,6 +291,14 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
                 <p className="erp-type-section-title font-bold text-[var(--text-primary)] print:text-black">
                   {data.tenantName}
                 </p>
+                {secondaryShopName ? (
+                  <p
+                    data-testid="invoice-print-shop-secondary-name"
+                    className={`erp-type-label text-[var(--text-secondary)] print:text-neutral-800 ${myanmarScriptClassName(secondaryShopName)}`}
+                  >
+                    {secondaryShopName}
+                  </p>
+                ) : null}
                 {data.shopTagline?.trim() &&
                 !areEquivalentBilingualLabels(data.shopTagline, data.tenantName) &&
                 !areEquivalentBilingualLabels(data.shopTagline, data.tenantNameSecondary) ? (

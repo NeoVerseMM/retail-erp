@@ -3,9 +3,55 @@ import {
   addBillingCycle,
   computeDefaultSubscriptionEndsAt,
   determineLifecycleTransition,
+  evaluatePlanFit,
   evaluateSubscriptionNotice,
   resolvePlanCycleAmount,
 } from "./subscription-lifecycle.js";
+
+describe("evaluatePlanFit", () => {
+  const starter = { maxUsers: 15, maxBranches: 3 };
+  const growth = { maxUsers: 50, maxBranches: 10 };
+
+  it("accepts usage within the target limits", () => {
+    expect(
+      evaluatePlanFit(starter, growth, {
+        usersInUse: 15,
+        activeBranches: 3,
+        businessDbReachable: true,
+      }),
+    ).toEqual([]);
+  });
+
+  it("reports staff and branch overages with exact counts", () => {
+    expect(
+      evaluatePlanFit(starter, growth, {
+        usersInUse: 16,
+        activeBranches: 4,
+        businessDbReachable: true,
+      }),
+    ).toEqual([
+      { code: "USERS_EXCEED_LIMIT", used: 16, limit: 15 },
+      { code: "BRANCHES_EXCEED_LIMIT", used: 4, limit: 3 },
+    ]);
+  });
+
+  it("fails closed only when the branch limit is lowered and usage is unreadable", () => {
+    expect(
+      evaluatePlanFit(starter, growth, {
+        usersInUse: 1,
+        activeBranches: 0,
+        businessDbReachable: false,
+      }),
+    ).toEqual([{ code: "BRANCH_USAGE_UNVERIFIABLE" }]);
+    expect(
+      evaluatePlanFit(growth, starter, {
+        usersInUse: 1,
+        activeBranches: 0,
+        businessDbReachable: false,
+      }),
+    ).toEqual([]);
+  });
+});
 
 describe("subscription-lifecycle domain rules", () => {
   it("computes UTC month-end safe billing cycle extensions", () => {

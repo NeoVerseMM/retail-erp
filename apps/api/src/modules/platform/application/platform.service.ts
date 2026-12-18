@@ -3,14 +3,18 @@ import { roundMoney, type PaginatedResponse } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
 import { requestCorrelationStorage } from "../../../common/application/request-context.store.js";
-import { NotFoundDomainError, ValidationDomainError } from "../../../common/domain/domain-error.js";
+import {
+  ConflictDomainError,
+  NotFoundDomainError,
+  ValidationDomainError,
+} from "../../../common/domain/domain-error.js";
 import type { PlatformAdminPrincipal } from "../../../common/domain/tenant-context.js";
 import { TenantCacheService } from "../../../common/infrastructure/cache/tenant-cache.service.js";
 import { TenantCalendarService } from "../../../common/infrastructure/database/tenant-calendar.service.js";
 import { TenantConnectionManager } from "../../../common/infrastructure/database/tenant-connection-manager.service.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import { AuthSessionVerifierAdapter } from "../../auth/infrastructure/auth-session-verifier.adapter.js";
-import type { BillingCycleValue } from "../domain/subscription-lifecycle.js";
+import { evaluatePlanFit, type BillingCycleValue } from "../domain/subscription-lifecycle.js";
 import {
   PLATFORM_REPOSITORY_PORT,
   VALID_DATABASE_NAME_PATTERN,
@@ -406,6 +410,74 @@ export class PlatformService {
     return this.platformRepo.getTenantUsage(tenantId, principal.actorId, principal.requestId);
   }
 
+  /**
+   * Blocks a plan change that would leave a shop over its staff or branch quota.
+   * Only evaluated when the target plan lowers a limit versus the shop's current plan,
+   * so upgrades never pay for a Business DB read.
+   */
+  async assertPlanFitsCurrentUsage(
+    principal: PlatformAdminPrincipal,
+    tenantId: string,
+    planCode: string,
+  ): Promise<void> {
+    const normalizedCode = planCode.trim().toLowerCase();
+    const [tenant, plans] = await Promise.all([
+      this.platformRepo.findTenantById(tenantId),
+      this.platformRepo.listPlans(),
+    ]);
+    const target = plans.find((plan) => plan.code === normalizedCode);
+    const currentSub = tenant?.activeSubscription ?? null;
+    if (!target || !currentSub) {
+      return;
+    }
+    const currentLimits =
+      currentSub.maxUsers !== undefined && currentSub.maxBranches !== undefined
+        ? { maxUsers: currentSub.maxUsers, maxBranches: currentSub.maxBranches }
+        : null;
+    const lowersLimit =
+      currentLimits === null ||
+      target.maxUsers < currentLimits.maxUsers ||
+      target.maxBranches < currentLimits.maxBranches;
+    if (!lowersLimit) {
+      return;
+    }
+
+    const usage = await this.platformRepo.getTenantUsage(
+      tenantId,
+      principal.actorId,
+      principal.requestId,
+    );
+    const violations = evaluatePlanFit(
+      { maxUsers: target.maxUsers, maxBranches: target.maxBranches },
+      currentLimits,
+      {
+        usersInUse: usage.activeUsersCount + usage.invitedUsersCount,
+        activeBranches: usage.activeBranchesCount,
+        businessDbReachable: usage.businessDbReachable,
+      },
+    );
+    if (violations.length === 0) {
+      return;
+    }
+
+    const detail = violations
+      .map((v) => {
+        switch (v.code) {
+          case "USERS_EXCEED_LIMIT":
+            return `staff ${v.used}/${v.limit}`;
+          case "BRANCHES_EXCEED_LIMIT":
+            return `branches ${v.used}/${v.limit}`;
+          case "BRANCH_USAGE_UNVERIFIABLE":
+            return "branch usage could not be verified";
+        }
+      })
+      .join(", ");
+    throw new ConflictDomainError(
+      `Plan "${target.code}" cannot be applied: current usage exceeds its limits (${detail}). Reduce usage first.`,
+      "PLAN_DOWNGRADE_BLOCKED",
+    );
+  }
+
   async assignSubscription(
     principal: PlatformAdminPrincipal,
     tenantId: string,
@@ -417,6 +489,9 @@ export class PlatformService {
       readonly endsAt?: string | null;
     },
   ): Promise<PlatformSubscriptionRecord> {
+    if (input.status === "TRIAL" || input.status === "ACTIVE" || input.status === "PAST_DUE") {
+      await this.assertPlanFitsCurrentUsage(principal, tenantId, input.planCode);
+    }
     let endsAtDate: Date | null | undefined;
     if (input.endsAt !== undefined) {
       endsAtDate = input.endsAt ? new Date(input.endsAt) : null;

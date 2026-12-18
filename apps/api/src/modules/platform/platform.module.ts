@@ -9,10 +9,11 @@ import { PrismaPlatformBillingRepository } from "./infrastructure/prisma-platfor
 import { PrismaPlatformRepository } from "./infrastructure/prisma-platform.repository.js";
 import { PlatformBillingController } from "./presentation/platform-billing.controller.js";
 import { PlatformController } from "./presentation/platform.controller.js";
+import { ScheduledBillingSweepController } from "./presentation/scheduled-billing-sweep.controller.js";
 
 @Module({
   imports: [RolesModule],
-  controllers: [PlatformController, PlatformBillingController],
+  controllers: [PlatformController, PlatformBillingController, ScheduledBillingSweepController],
   providers: [
     PasswordHasherService,
     PrismaPlatformRepository,

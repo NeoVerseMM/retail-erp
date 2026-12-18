@@ -1,3 +1,5 @@
+import { areEquivalentBilingualLabels } from "@/i18n/helpers";
+
 /**
  * Extracts only the primary item name from an immutable invoice `descriptionSnapshot`
  * formatted as `"${primary} / ${secondary}"` without altering internal slashes
@@ -55,4 +57,19 @@ export function triggerBrowserPrintWithCallback(onPrintDialogClosed: () => void)
     }
     window.removeEventListener("afterprint", settle);
   };
+}
+
+/**
+ * Returns the shop's secondary (Burmese/English) name for printing under the primary name,
+ * or `null` when it is blank or equivalent to the primary name (so it is never printed twice).
+ */
+export function resolvePrintableSecondaryShopName(
+  primaryName: string,
+  secondaryName: string | null | undefined,
+): string | null {
+  const trimmed = secondaryName?.trim() ?? "";
+  if (trimmed.length === 0 || areEquivalentBilingualLabels(primaryName, trimmed)) {
+    return null;
+  }
+  return trimmed;
 }

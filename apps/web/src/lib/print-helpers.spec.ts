@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractPrimaryPrintItemName } from "./print-helpers";
+import { extractPrimaryPrintItemName, resolvePrintableSecondaryShopName } from "./print-helpers";
 
 describe("extractPrimaryPrintItemName", () => {
   it("strips the secondary name suffix joined by ' / '", () => {
@@ -18,5 +18,18 @@ describe("extractPrimaryPrintItemName", () => {
       "Orange 10-to-13 Breaker Box",
     );
     expect(extractPrimaryPrintItemName("   ")).toBe("");
+  });
+});
+
+describe("resolvePrintableSecondaryShopName", () => {
+  it("returns the trimmed secondary name when it differs from the primary", () => {
+    expect(resolvePrintableSecondaryShopName("Duwun Star", "  ဓူဝံကြယ် လျှပ်စစ်  ")).toBe("ဓူဝံကြယ် လျှပ်စစ်");
+  });
+
+  it("returns null for blank, missing, or equivalent names so nothing prints twice", () => {
+    expect(resolvePrintableSecondaryShopName("Duwun Star", null)).toBeNull();
+    expect(resolvePrintableSecondaryShopName("Duwun Star", undefined)).toBeNull();
+    expect(resolvePrintableSecondaryShopName("Duwun Star", "   ")).toBeNull();
+    expect(resolvePrintableSecondaryShopName("Duwun Star", "  Duwun   Star ")).toBeNull();
   });
 });
