@@ -31,6 +31,26 @@ export function formatDisplayDate(
   }).format(date);
 }
 
+export function formatDisplayTime(
+  iso: string | Date | null | undefined,
+  locale: AppLocale,
+  timeZone = DEFAULT_TIME_ZONE,
+): string {
+  if (!iso) {
+    return "—";
+  }
+  const date = toDate(iso);
+  if (!date) {
+    return typeof iso === "string" ? iso : "—";
+  }
+  return new Intl.DateTimeFormat(resolveIntlLocale(locale), {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone,
+  }).format(date);
+}
+
 export function formatDisplayDateTime(
   iso: string | Date | null | undefined,
   locale: AppLocale,

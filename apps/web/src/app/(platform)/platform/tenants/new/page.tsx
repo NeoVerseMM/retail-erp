@@ -2,26 +2,17 @@
 
 import type { components } from "@retail-erp/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Building2,
-  CheckCircle2,
-  Copy,
-  Database,
-  Eye,
-  EyeOff,
-  KeyRound,
-  RefreshCw,
-  UserPlus,
-} from "lucide-react";
+import { CheckCircle2, ChevronDown, Copy, Eye, EyeOff, KeyRound, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { PageHeader, StatusBadge } from "@/components/erp-ui";
+import { StatusBadge } from "@/components/erp-ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { PlatformCardHeader, PlatformPageHeader } from "@/features/platform/platform-ui";
 import {
   buildCustomerHandoffSummary,
   deriveDomainCodeFromSlug,
@@ -63,6 +54,7 @@ export default function PlatformRegisterTenantPage() {
   const [ownerPhone, setOwnerPhone] = useState("");
   const [ownerPassword, setOwnerPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const [formError, setFormError] = useState<string | null>(null);
   const [createdTenant, setCreatedTenant] = useState<PlatformTenantDto | null>(null);
@@ -208,56 +200,59 @@ export default function PlatformRegisterTenantPage() {
     }
   }
 
+  const advancedSummary = [
+    `${defaultCurrency} (${currencyScale}dp)`,
+    mainBranchName.trim() || "Main Shop",
+    timezone.trim() || "Asia/Yangon",
+    effectiveDbKey || t("platform.defaultShardOption"),
+  ].join(" · ");
+
   return (
-    <div className="space-y-4" data-testid="platform-register-tenant-page">
-      <PageHeader
-        compact
-        eyebrow={t("platform.consoleTitle")}
+    <div className="mx-auto max-w-2xl space-y-4" data-testid="platform-register-tenant-page">
+      <PlatformPageHeader
         title={t("platform.registerShopTitle")}
         subtitle={t("platform.registerShopSubtitle")}
         backHref="/platform/tenants"
         backLabel={t("platform.backToShopsLabel")}
-        breadcrumbs={[
-          { label: t("platform.navTenants"), href: "/platform/tenants" },
-          { label: t("platform.registerShopButton") },
-        ]}
       />
 
       {createdTenant ? (
-        <Card data-testid="platform-shop-created-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-[var(--status-success-fg)]">
-              <CheckCircle2 className="size-5" aria-hidden="true" />
-              <span>{t("platform.shopCreatedTitle")}</span>
-            </CardTitle>
-            <CardDescription>{t("platform.shopCreatedDesc")}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <p className="erp-type-caption text-[var(--text-muted)]">
-                  {t("platform.colShopName")}
+        <Card variant="worklist" data-testid="platform-shop-created-card">
+          <PlatformCardHeader
+            ruled
+            title={t("platform.shopCreatedTitle")}
+            description={t("platform.shopCreatedDesc")}
+            action={
+              <CheckCircle2
+                className="size-5 text-[var(--icon-signal-success)]"
+                aria-hidden="true"
+              />
+            }
+          />
+          <CardContent className="space-y-4 p-4">
+            <div className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+              <div className="grid gap-1 px-4 py-3">
+                <p className="erp-type-caption">{t("platform.colShopName")}</p>
+                <p className="erp-type-body-strong text-[var(--text-primary)]">
+                  {createdTenant.name}
                 </p>
-                <p className="erp-type-label">{createdTenant.name}</p>
               </div>
-              <div>
-                <p className="erp-type-caption text-[var(--text-muted)]">
-                  {t("auth.domainCodeLabel")}
+              <div className="grid gap-1 px-4 py-3">
+                <p className="erp-type-caption">{t("auth.domainCodeLabel")}</p>
+                <p className="erp-type-body-strong font-mono text-[var(--text-primary)]">
+                  {createdTenant.domainCode}
                 </p>
-                <p className="erp-type-label font-mono">{createdTenant.domainCode}</p>
               </div>
-              <div>
-                <p className="erp-type-caption text-[var(--text-muted)]">
-                  {t("platform.colOwnerContact")}
+              <div className="grid gap-1 px-4 py-3">
+                <p className="erp-type-caption">{t("platform.colOwnerContact")}</p>
+                <p className="erp-type-body-strong break-all text-[var(--text-primary)]">
+                  {createdTenant.owner?.email ?? ownerEmail}
                 </p>
-                <p className="erp-type-label">{createdTenant.owner?.email ?? ownerEmail}</p>
               </div>
-              <div>
-                <p className="erp-type-caption text-[var(--text-muted)]">
-                  {t("platform.colDbKey")}
-                </p>
-                <div className="flex items-center gap-2">
-                  <span className="erp-type-label font-mono">
+              <div className="grid gap-1 px-4 py-3">
+                <p className="erp-type-caption">{t("platform.colDbKey")}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="erp-type-body-strong font-mono text-[var(--text-primary)]">
                     {createdTenant.database?.dbKey ?? effectiveDbKey}
                   </span>
                   <StatusBadge status={createdTenant.status} />
@@ -298,7 +293,11 @@ export default function PlatformRegisterTenantPage() {
           </CardContent>
         </Card>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-4" data-testid="register-shop-form">
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-3 sm:space-y-4"
+          data-testid="register-shop-form"
+        >
           {formError ? (
             <Alert variant="destructive" role="alert">
               <AlertTitle>{t("errors.operationFailed")}</AlertTitle>
@@ -306,231 +305,77 @@ export default function PlatformRegisterTenantPage() {
             </Alert>
           ) : null}
 
-          <div className="grid gap-4 lg:grid-cols-12">
-            {/* Shop Profile & Localization */}
-            <Card className="lg:col-span-7">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Building2
-                    className="size-4 text-[var(--accent-interactive)]"
-                    aria-hidden="true"
-                  />
-                  <span>{t("platform.shopDetailsSectionTitle")}</span>
-                </CardTitle>
-                <CardDescription>{t("platform.shopDetailsSectionDesc")}</CardDescription>
-              </CardHeader>
-              <CardContent className="grid gap-3.5 sm:grid-cols-2">
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="shop-name">{t("platform.shopNameLabel")}</Label>
-                  <Input
-                    id="shop-name"
-                    data-testid="register-shop-name"
-                    required
-                    placeholder={t("platform.shopNamePlaceholder")}
-                    value={shopName}
-                    onChange={(event) => handleShopNameChange(event.target.value)}
-                  />
-                </div>
+          {/* 1. Shop Details — 4 core fields only */}
+          <Card variant="worklist">
+            <PlatformCardHeader ruled title={t("platform.shopDetailsSectionTitle")} />
+            <CardContent className="grid gap-3.5 p-4 sm:grid-cols-2">
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="shop-name">{t("platform.shopNameLabel")}</Label>
+                <Input
+                  id="shop-name"
+                  data-testid="register-shop-name"
+                  required
+                  placeholder={t("platform.shopNamePlaceholder")}
+                  value={shopName}
+                  onChange={(event) => handleShopNameChange(event.target.value)}
+                />
+              </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="shop-slug">{t("platform.shopSlugLabel")}</Label>
-                  <Input
-                    id="shop-slug"
-                    data-testid="register-shop-slug"
-                    required
-                    className="font-mono"
-                    placeholder={t("platform.shopSlugPlaceholder")}
-                    value={slug}
-                    onChange={(event) => handleSlugChange(event.target.value)}
-                  />
-                </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="shop-domain-code">{t("auth.domainCodeLabel")}</Label>
+                <Input
+                  id="shop-domain-code"
+                  data-testid="register-shop-domain"
+                  required
+                  className="font-mono uppercase"
+                  placeholder={t("platform.domainCodePlaceholder")}
+                  value={domainCode}
+                  onChange={(event) => {
+                    setDomainTouched(true);
+                    setDomainCode(event.target.value.toUpperCase());
+                  }}
+                />
+              </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="shop-domain-code">{t("auth.domainCodeLabel")}</Label>
-                  <Input
-                    id="shop-domain-code"
-                    data-testid="register-shop-domain"
-                    required
-                    className="font-mono uppercase"
-                    placeholder={t("platform.domainCodePlaceholder")}
-                    value={domainCode}
-                    onChange={(event) => {
-                      setDomainTouched(true);
-                      setDomainCode(event.target.value.toUpperCase());
-                    }}
-                  />
-                </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="shop-billing-cycle">{t("platform.billingCycleLabel")}</Label>
+                <Select
+                  id="shop-billing-cycle"
+                  value={billingCycle}
+                  onChange={(event) => setBillingCycle(event.target.value as "MONTHLY" | "ANNUAL")}
+                >
+                  <option value="MONTHLY">{t("status.MONTHLY")}</option>
+                  <option value="ANNUAL">{t("status.ANNUAL")}</option>
+                </Select>
+              </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="shop-currency">{t("platform.currencyLabel")}</Label>
-                  <Select
-                    id="shop-currency"
-                    value={defaultCurrency}
-                    onChange={(event) => handleCurrencyChange(event.target.value)}
-                  >
-                    <option value="MMK">MMK (Myanmar Kyat · 0dp)</option>
-                    <option value="USD">USD (US Dollar · 2dp)</option>
-                    <option value="THB">THB (Thai Baht · 2dp)</option>
-                    <option value="SGD">SGD (Singapore Dollar · 2dp)</option>
-                  </Select>
-                </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="shop-plan">{t("platform.planLabel")}</Label>
+                <Select
+                  id="shop-plan"
+                  data-testid="register-shop-plan"
+                  value={effectivePlanCode}
+                  onChange={(event) => setPlanCode(event.target.value)}
+                >
+                  {activePlans.length === 0 ? (
+                    <option value="starter">starter</option>
+                  ) : (
+                    activePlans.map((plan) => (
+                      <option key={plan.id} value={plan.code}>
+                        {plan.name} — {formatMoneyDisplay(plan.monthlyPrice, 0, "MMK")} (
+                        {plan.maxBranches}B / {plan.maxUsers}U)
+                      </option>
+                    ))
+                  )}
+                </Select>
+              </div>
+            </CardContent>
+          </Card>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="shop-currency-scale">{t("settings.currencyScaleLabel")}</Label>
-                  <Select
-                    id="shop-currency-scale"
-                    value={currencyScale}
-                    onChange={(event) => setCurrencyScale(event.target.value)}
-                  >
-                    <option value="0">0 (Whole currency units — Recommended for MMK)</option>
-                    <option value="2">2 (Standard decimal currency)</option>
-                    <option value="3">3</option>
-                    <option value="4">4</option>
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="shop-timezone">{t("platform.timezoneLabel")}</Label>
-                  <Input
-                    id="shop-timezone"
-                    value={timezone}
-                    onChange={(event) => setTimezone(event.target.value)}
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="shop-main-branch">{t("platform.mainBranchNameLabel")}</Label>
-                  <Input
-                    id="shop-main-branch"
-                    value={mainBranchName}
-                    onChange={(event) => setMainBranchName(event.target.value)}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Subscription Plan & Database Shard Selection (Phase 4) */}
-            <Card className="lg:col-span-5">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Database
-                    className="size-4 text-[var(--accent-interactive)]"
-                    aria-hidden="true"
-                  />
-                  <span>{t("platform.subscriptionShardSectionTitle")}</span>
-                </CardTitle>
-                <CardDescription>{t("platform.subscriptionShardSectionDesc")}</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3.5">
-                <div className="space-y-1.5">
-                  <Label htmlFor="shop-plan">{t("platform.planLabel")}</Label>
-                  <Select
-                    id="shop-plan"
-                    data-testid="register-shop-plan"
-                    value={effectivePlanCode}
-                    onChange={(event) => setPlanCode(event.target.value)}
-                  >
-                    {activePlans.length === 0 ? (
-                      <option value="starter">starter</option>
-                    ) : (
-                      activePlans.map((plan) => (
-                        <option key={plan.id} value={plan.code}>
-                          {plan.name} — {formatMoneyDisplay(plan.monthlyPrice, 0, "MMK")} (
-                          {plan.maxBranches}B / {plan.maxUsers}U)
-                        </option>
-                      ))
-                    )}
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="shop-status">{t("platform.initialStatusLabel")}</Label>
-                  <Select
-                    id="shop-status"
-                    value={status}
-                    onChange={(event) => setStatus(event.target.value as TenantStatus)}
-                  >
-                    <option value="ACTIVE">{t("status.ACTIVE")}</option>
-                    <option value="TRIAL">{t("status.TRIAL")}</option>
-                  </Select>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="shop-billing-cycle">{t("platform.billingCycleLabel")}</Label>
-                    <Select
-                      id="shop-billing-cycle"
-                      value={billingCycle}
-                      onChange={(event) =>
-                        setBillingCycle(event.target.value as "MONTHLY" | "ANNUAL")
-                      }
-                    >
-                      <option value="MONTHLY">{t("status.MONTHLY")}</option>
-                      <option value="ANNUAL">{t("status.ANNUAL")}</option>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="shop-grace-days">{t("platform.gracePeriodDaysLabel")}</Label>
-                    <Input
-                      id="shop-grace-days"
-                      type="number"
-                      min={0}
-                      max={60}
-                      value={gracePeriodDays}
-                      onChange={(event) => setGracePeriodDays(event.target.value)}
-                    />
-                  </div>
-                </div>
-
-                {status === "TRIAL" ? (
-                  <div className="space-y-1.5">
-                    <Label htmlFor="shop-trial-days">{t("platform.trialDaysLabel")}</Label>
-                    <Input
-                      id="shop-trial-days"
-                      type="number"
-                      min={1}
-                      max={90}
-                      value={trialDays}
-                      onChange={(event) => setTrialDays(event.target.value)}
-                    />
-                  </div>
-                ) : null}
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="shop-db-key">{t("platform.targetShardLabel")}</Label>
-                  <Select
-                    id="shop-db-key"
-                    data-testid="register-shop-dbkey"
-                    value={effectiveDbKey}
-                    onChange={(event) => setDbKey(event.target.value)}
-                  >
-                    {configuredDbKeys.length === 0 ? (
-                      <option value="">{t("platform.defaultShardOption")}</option>
-                    ) : (
-                      configuredDbKeys.map((entry) => (
-                        <option key={entry.dbKey} value={entry.dbKey}>
-                          {entry.dbKey}
-                          {entry.isDefault ? ` (${t("platform.defaultBadge")})` : ""}
-                        </option>
-                      ))
-                    )}
-                  </Select>
-                  <p className="erp-type-helper-text">{t("platform.targetShardHint")}</p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Shop Owner Account Bootstrap */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <UserPlus className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
-                <span>{t("platform.ownerAccountSectionTitle")}</span>
-              </CardTitle>
-              <CardDescription>{t("platform.ownerAccountSectionDesc")}</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          {/* 2. Shop Owner Login — 2x2 grid */}
+          <Card variant="worklist">
+            <PlatformCardHeader ruled title={t("platform.ownerAccountSectionTitle")} />
+            <CardContent className="grid gap-3.5 p-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="owner-full-name">{t("platform.ownerFullNameLabel")}</Label>
                 <Input
@@ -613,6 +458,155 @@ export default function PlatformRegisterTenantPage() {
                 </div>
               </div>
             </CardContent>
+          </Card>
+
+          {/* 3. Progressive disclosure for uncommon technical defaults */}
+          <Card variant="worklist">
+            <button
+              type="button"
+              aria-expanded={showAdvanced}
+              data-testid="register-shop-advanced-toggle"
+              onClick={() => setShowAdvanced((prev) => !prev)}
+              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[var(--table-row-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+            >
+              <div className="grid min-w-0 gap-0.5">
+                <span className="erp-type-body-strong text-[var(--text-primary)]">
+                  {t("platform.advancedSettingsToggle")}
+                </span>
+                <span className="erp-type-caption truncate">
+                  {t("platform.advancedSettingsHint", { summary: advancedSummary })}
+                </span>
+              </div>
+              <ChevronDown
+                className={`size-4 shrink-0 text-[var(--text-muted)] transition-transform duration-[var(--motion-fast)] ${
+                  showAdvanced ? "rotate-180" : ""
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {showAdvanced ? (
+              <CardContent className="grid gap-3.5 border-t border-[var(--border-subtle)] p-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="shop-slug">{t("platform.shopSlugLabel")}</Label>
+                  <Input
+                    id="shop-slug"
+                    data-testid="register-shop-slug"
+                    required
+                    className="font-mono"
+                    placeholder={t("platform.shopSlugPlaceholder")}
+                    value={slug}
+                    onChange={(event) => handleSlugChange(event.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="shop-main-branch">{t("platform.mainBranchNameLabel")}</Label>
+                  <Input
+                    id="shop-main-branch"
+                    value={mainBranchName}
+                    onChange={(event) => setMainBranchName(event.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="shop-currency">{t("platform.currencyLabel")}</Label>
+                  <Select
+                    id="shop-currency"
+                    value={defaultCurrency}
+                    onChange={(event) => handleCurrencyChange(event.target.value)}
+                  >
+                    <option value="MMK">MMK (Myanmar Kyat · 0dp)</option>
+                    <option value="USD">USD (US Dollar · 2dp)</option>
+                    <option value="THB">THB (Thai Baht · 2dp)</option>
+                    <option value="SGD">SGD (Singapore Dollar · 2dp)</option>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="shop-currency-scale">{t("settings.currencyScaleLabel")}</Label>
+                  <Select
+                    id="shop-currency-scale"
+                    value={currencyScale}
+                    onChange={(event) => setCurrencyScale(event.target.value)}
+                  >
+                    <option value="0">0 (MMK)</option>
+                    <option value="2">2 (Standard)</option>
+                    <option value="3">3</option>
+                    <option value="4">4</option>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="shop-timezone">{t("platform.timezoneLabel")}</Label>
+                  <Input
+                    id="shop-timezone"
+                    value={timezone}
+                    onChange={(event) => setTimezone(event.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="shop-status">{t("platform.initialStatusLabel")}</Label>
+                  <Select
+                    id="shop-status"
+                    value={status}
+                    onChange={(event) => setStatus(event.target.value as TenantStatus)}
+                  >
+                    <option value="ACTIVE">{t("status.ACTIVE")}</option>
+                    <option value="TRIAL">{t("status.TRIAL")}</option>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="shop-grace-days">{t("platform.gracePeriodDaysLabel")}</Label>
+                  <Input
+                    id="shop-grace-days"
+                    type="number"
+                    min={0}
+                    max={60}
+                    value={gracePeriodDays}
+                    onChange={(event) => setGracePeriodDays(event.target.value)}
+                  />
+                </div>
+
+                {status === "TRIAL" ? (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="shop-trial-days">{t("platform.trialDaysLabel")}</Label>
+                    <Input
+                      id="shop-trial-days"
+                      type="number"
+                      min={1}
+                      max={90}
+                      value={trialDays}
+                      onChange={(event) => setTrialDays(event.target.value)}
+                    />
+                  </div>
+                ) : null}
+
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="shop-db-key">{t("platform.targetShardLabel")}</Label>
+                  <Select
+                    id="shop-db-key"
+                    data-testid="register-shop-dbkey"
+                    value={effectiveDbKey}
+                    onChange={(event) => setDbKey(event.target.value)}
+                  >
+                    {configuredDbKeys.length === 0 ? (
+                      <option value="">{t("platform.defaultShardOption")}</option>
+                    ) : (
+                      configuredDbKeys.map((entry) => (
+                        <option key={entry.dbKey} value={entry.dbKey}>
+                          {entry.dbKey}
+                          {entry.isDefault ? ` (${t("platform.defaultBadge")})` : ""}
+                        </option>
+                      ))
+                    )}
+                  </Select>
+                  <p className="erp-type-helper-text">{t("platform.targetShardHint")}</p>
+                </div>
+              </CardContent>
+            ) : null}
           </Card>
 
           <div className="flex flex-wrap items-center justify-end gap-2.5">

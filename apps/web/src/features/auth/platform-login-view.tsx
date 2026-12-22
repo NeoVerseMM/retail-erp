@@ -96,8 +96,8 @@ export function PlatformLoginView() {
               <Shield className="size-4.5" />
             </span>
             <div className="min-w-0">
-              <h1 className="erp-type-page-title truncate">{t("platform.consoleTitle")}</h1>
-              <p className="erp-type-caption truncate text-[var(--text-secondary)]">
+              <h1 className="erp-type-workspace-title">{t("platform.consoleTitle")}</h1>
+              <p className="erp-type-caption text-[var(--text-secondary)]">
                 {t("platform.consoleSubtitle")}
               </p>
             </div>

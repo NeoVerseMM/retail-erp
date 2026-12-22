@@ -1743,6 +1743,28 @@ dialog:modal {
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * Browsers center <th> by default, which detached every column header from its data.
+ * Start-align headers in @layer base so explicit `text-end` / `text-right` utilities still win.
+ */
+@layer base {
+  .responsive-table th {
+    text-align: start;
+  }
+}
+
+/* Card-embedded tables: first/last columns share the card's 16px content edge with its header
+   (only in tabular layout; stacked mobile cards keep their own padding). */
+@container erp-table (width >= 560px) {
+  .erp-table-edge .responsive-table :is(th, td):first-child {
+    padding-inline-start: 1rem;
+  }
+
+  .erp-table-edge .responsive-table :is(th, td):last-child {
+    padding-inline-end: 1rem;
+  }
+}
+
 :is([data-locale="MY"], [lang="my"]) .responsive-table {
   font-family: var(--font-myanmar-ui);
   line-height: var(--type-table-cell-my-line);

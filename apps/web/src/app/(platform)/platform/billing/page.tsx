@@ -16,9 +16,8 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import {
   EmptyState,
+  FilterDropdown,
   FilterToolbar,
-  MetricStrip,
-  PageHeader,
   QueryErrorState,
   StatusBadge,
   TableSkeleton,
@@ -26,11 +25,18 @@ import {
 import { ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Select } from "@/components/ui/select";
+import {
+  PlatformCardHeader,
+  PlatformHeroMoney,
+  PlatformKpiBand,
+  PlatformPageHeader,
+  PlatformPaginationBar,
+} from "@/features/platform/platform-ui";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, extractApiErrorMessage } from "@/lib/api";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/date-format";
@@ -427,23 +433,25 @@ function PlatformBillingContent() {
     voidInvoiceMutation.mutate();
   }
 
+  const pendingCount = summary?.pendingVerificationCount ?? 0;
+  const overdueCount = summary?.overdueCount ?? 0;
+
   return (
-    <div className="space-y-4">
-      <PageHeader
-        compact
+    <div className="space-y-3 sm:space-y-4">
+      <PlatformPageHeader
         title={t("platform.billingPageTitle")}
         subtitle={t("platform.billingPageSubtitle")}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="sm"
               disabled={sweepMutation.isPending}
               onClick={() => sweepMutation.mutate(true)}
               data-testid="billing-sweep-dry-run-btn"
             >
-              <Clock3 className="size-4" aria-hidden="true" />
+              <Clock3 className="size-3.5" aria-hidden="true" />
               <span>{t("platform.billingSweepPreviewBtn")}</span>
             </Button>
             <Button
@@ -455,7 +463,7 @@ function PlatformBillingContent() {
               data-testid="billing-sweep-run-btn"
             >
               <RefreshCw
-                className={`size-4 ${sweepMutation.isPending ? "animate-spin" : ""}`}
+                className={`size-3.5 ${sweepMutation.isPending ? "animate-spin" : ""}`}
                 aria-hidden="true"
               />
               <span>{t("platform.billingSweepRunBtn")}</span>
@@ -469,36 +477,54 @@ function PlatformBillingContent() {
               <Plus className="size-4" aria-hidden="true" />
               <span>{t("platform.billingIssueInvoiceBtn")}</span>
             </Button>
-          </div>
+          </>
         }
       />
 
-      <MetricStrip
+      <PlatformKpiBand
         ariaLabel={t("platform.billingPageTitle")}
         items={[
           {
+            id: "pending-proofs",
             label: t("platform.billingKpiPendingProofs"),
-            value: String(summary?.pendingVerificationCount ?? 0),
-            detail: t("platform.billingKpiPendingProofsDetail"),
-            tone: (summary?.pendingVerificationCount ?? 0) > 0 ? "warning" : "success",
+            value: (
+              <span
+                className={
+                  pendingCount > 0 ? "text-[var(--status-warning-fg)] tabular-nums" : "tabular-nums"
+                }
+              >
+                {pendingCount}
+              </span>
+            ),
+            meta: <span>{t("platform.billingKpiPendingProofsDetail")}</span>,
           },
           {
+            id: "open-invoices",
             label: t("platform.billingKpiOpenInvoices"),
-            value: String(summary?.openCount ?? 0),
-            detail: t("platform.billingKpiOpenInvoicesDetail"),
-            tone: "neutral",
+            value: <span className="tabular-nums">{summary?.openCount ?? 0}</span>,
+            meta: <span>{t("platform.billingKpiOpenInvoicesDetail")}</span>,
           },
           {
+            id: "overdue-invoices",
             label: t("platform.billingKpiOverdueInvoices"),
-            value: String(summary?.overdueCount ?? 0),
-            detail: t("platform.billingKpiOverdueDetail"),
-            tone: (summary?.overdueCount ?? 0) > 0 ? "danger" : "success",
+            value: (
+              <span
+                className={
+                  overdueCount > 0 ? "text-[var(--status-danger-fg)] tabular-nums" : "tabular-nums"
+                }
+              >
+                {overdueCount}
+              </span>
+            ),
+            meta: <span>{t("platform.billingKpiOverdueDetail")}</span>,
           },
           {
+            id: "collected-30d",
             label: t("platform.billingKpiCollected30d"),
-            value: formatMoneyDisplay(summary?.paidLast30DaysAmount ?? "0", 0, "MMK"),
-            detail: t("platform.billingKpiCollected30dDetail"),
-            tone: "accent",
+            value: (
+              <PlatformHeroMoney amount={summary?.paidLast30DaysAmount ?? "0"} currency="MMK" />
+            ),
+            meta: <span>{t("platform.billingKpiCollected30dDetail")}</span>,
           },
         ]}
       />
@@ -524,10 +550,12 @@ function PlatformBillingContent() {
               })}
             </p>
             {sweepResult.transitions.length > 0 ? (
-              <ul className="space-y-1 text-xs">
+              <ul className="erp-type-caption space-y-1">
                 {sweepResult.transitions.map((item) => (
                   <li key={item.subscriptionId} className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{item.tenantName}</span>
+                    <span className="font-medium text-[var(--text-primary)]">
+                      {item.tenantName}
+                    </span>
                     <span className="font-mono text-[var(--text-muted)]">({item.domainCode})</span>
                     <StatusBadge status={item.previousStatus} size="sm" />
                     <span>→</span>
@@ -536,172 +564,194 @@ function PlatformBillingContent() {
                 ))}
               </ul>
             ) : (
-              <p className="text-xs">{t("platform.billingSweepNoChanges")}</p>
+              <p className="erp-type-caption">{t("platform.billingSweepNoChanges")}</p>
             )}
           </AlertDescription>
         </Alert>
       ) : null}
 
       {pendingInvoices.length > 0 ? (
-        <Card className="border-[var(--status-warning-border)]">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Clock3 className="size-4 text-[var(--status-warning-ink)]" aria-hidden="true" />
-              <span>{t("platform.billingPendingQueueTitle")}</span>
-            </CardTitle>
-            <CardDescription>{t("platform.billingPendingQueueDesc")}</CardDescription>
-          </CardHeader>
-          <CardContent className="p-0">
-            <ResponsiveTableWrapper headingId="pending-proofs-heading" mode="stack" flush>
-              <table className="responsive-table">
-                <thead>
-                  <tr>
-                    <th>{t("platform.billingColInvoice")}</th>
-                    <th>{t("platform.colShopName")}</th>
-                    <th>{t("platform.billingColAmount")}</th>
-                    <th>{t("platform.billingColPaymentProof")}</th>
-                    <th className="text-right">{t("table.actions")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pendingInvoices.map((inv) => {
-                    const pendingPay = inv.payments.find((p) => p.status === "SUBMITTED");
-                    if (!pendingPay) return null;
-                    return (
-                      <tr
-                        key={pendingPay.id}
-                        data-testid={`pending-proof-row-${inv.invoiceNumber}`}
-                      >
-                        <td data-label={t("platform.billingColInvoice")}>
-                          <div className="font-mono text-xs font-semibold">{inv.invoiceNumber}</div>
-                          <div className="text-xs text-[var(--text-muted)]">
-                            {inv.planName} · <StatusBadge status={inv.billingCycle} size="sm" />
-                          </div>
-                        </td>
-                        <td data-label={t("platform.colShopName")}>
+        <Card variant="worklist">
+          <PlatformCardHeader
+            titleId="pending-proofs-heading"
+            title={t("platform.billingPendingQueueTitle")}
+            description={t("platform.billingPendingQueueDesc")}
+            action={
+              <span className="erp-type-label inline-grid h-5 min-w-5.5 place-items-center rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-1.5 text-[var(--status-warning-fg)] tabular-nums">
+                {pendingInvoices.length}
+              </span>
+            }
+          />
+          <ResponsiveTableWrapper
+            headingId="pending-proofs-heading"
+            mode="stack"
+            flush
+            className="erp-table-edge"
+          >
+            <table className="responsive-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t("platform.billingColInvoice")}</th>
+                  <th scope="col">{t("platform.colShopName")}</th>
+                  <th scope="col" className="text-end">
+                    {t("platform.billingColAmount")}
+                  </th>
+                  <th scope="col">{t("platform.billingColPaymentProof")}</th>
+                  <th scope="col" className="text-end">
+                    {t("table.actions")}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {pendingInvoices.map((inv) => {
+                  const pendingPay = inv.payments.find((p) => p.status === "SUBMITTED");
+                  if (!pendingPay) return null;
+                  return (
+                    <tr key={pendingPay.id} data-testid={`pending-proof-row-${inv.invoiceNumber}`}>
+                      <td data-label={t("platform.billingColInvoice")} data-stack-primary>
+                        <div className="grid gap-0.5">
+                          <span className="erp-type-body-strong font-mono text-[var(--text-primary)]">
+                            {inv.invoiceNumber}
+                          </span>
+                          <span className="erp-type-caption inline-flex flex-wrap items-center gap-1.5">
+                            <span>{inv.planName}</span>
+                            <StatusBadge status={inv.billingCycle} size="sm" />
+                          </span>
+                        </div>
+                      </td>
+                      <td data-label={t("platform.colShopName")}>
+                        <div className="grid gap-0.5">
                           <Link
                             href={`/platform/tenants/${inv.tenantId}`}
-                            className="font-medium text-[var(--accent-interactive)] hover:underline"
+                            className="erp-type-body-strong text-[var(--accent-interactive)] hover:underline"
                           >
                             {inv.tenantName}
                           </Link>
-                          <div className="font-mono text-xs text-[var(--text-muted)]">
-                            {inv.tenantDomainCode}
-                          </div>
-                        </td>
-                        <td
-                          data-label={t("platform.billingColAmount")}
-                          className="tabular-nums font-semibold"
-                        >
-                          {formatMoneyDisplay(
-                            inv.amount,
-                            inv.currency === "MMK" ? 0 : 2,
-                            inv.currency,
-                          )}
-                        </td>
-                        <td data-label={t("platform.billingColPaymentProof")}>
+                          <span className="erp-type-caption font-mono">{inv.tenantDomainCode}</span>
+                        </div>
+                      </td>
+                      <td
+                        data-label={t("platform.billingColAmount")}
+                        className="text-end font-semibold whitespace-nowrap tabular-nums"
+                      >
+                        {formatMoneyDisplay(
+                          inv.amount,
+                          inv.currency === "MMK" ? 0 : 2,
+                          inv.currency,
+                        )}
+                      </td>
+                      <td data-label={t("platform.billingColPaymentProof")}>
+                        <div className="grid gap-0.5">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <StatusBadge status={pendingPay.paymentMethod} size="sm" />
-                            <span className="font-mono text-xs font-semibold">
+                            <span className="erp-type-caption font-mono font-semibold text-[var(--text-primary)]">
                               {pendingPay.referenceNumber}
                             </span>
                           </div>
-                          <div className="text-xs text-[var(--text-muted)]">
+                          <span className="erp-type-caption">
                             {[pendingPay.payerName, pendingPay.payerPhone]
                               .filter(Boolean)
                               .join(" · ") ||
                               pendingPay.submittedByEmail ||
                               "—"}
-                          </div>
+                          </span>
                           {pendingPay.proofNote ? (
-                            <div className="text-xs text-[var(--text-secondary)]">
+                            <span className="erp-type-caption text-[var(--text-secondary)]">
                               {pendingPay.proofNote}
-                            </div>
+                            </span>
                           ) : null}
-                        </td>
-                        <td data-label={t("table.actions")} className="text-right">
-                          <div className="flex flex-wrap justify-end gap-1.5">
-                            <Button
-                              type="button"
-                              size="sm"
-                              disabled={confirmPaymentMutation.isPending}
-                              onClick={() => confirmPaymentMutation.mutate(pendingPay.id)}
-                              data-testid={`confirm-payment-btn-${inv.invoiceNumber}`}
-                            >
-                              <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                              <span>{t("platform.billingConfirmBtn")}</span>
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                setRejectTarget({
-                                  payment: pendingPay,
-                                  invoiceNumber: inv.invoiceNumber,
-                                });
-                                setRejectReason("");
-                              }}
-                              data-testid={`reject-payment-btn-${inv.invoiceNumber}`}
-                            >
-                              <XCircle className="size-3.5" aria-hidden="true" />
-                              <span>{t("platform.billingRejectBtn")}</span>
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </ResponsiveTableWrapper>
-          </CardContent>
+                        </div>
+                      </td>
+                      <td data-label={t("table.actions")} className="text-end">
+                        <div className="flex flex-wrap justify-end gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={confirmPaymentMutation.isPending}
+                            onClick={() => confirmPaymentMutation.mutate(pendingPay.id)}
+                            data-testid={`confirm-payment-btn-${inv.invoiceNumber}`}
+                          >
+                            <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                            <span>{t("platform.billingConfirmBtn")}</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setRejectTarget({
+                                payment: pendingPay,
+                                invoiceNumber: inv.invoiceNumber,
+                              });
+                              setRejectReason("");
+                            }}
+                            data-testid={`reject-payment-btn-${inv.invoiceNumber}`}
+                          >
+                            <XCircle className="size-3.5" aria-hidden="true" />
+                            <span>{t("platform.billingRejectBtn")}</span>
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </ResponsiveTableWrapper>
         </Card>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle id="platform-billing-invoices-heading">
-            {t("platform.billingInvoicesCardTitle")}
-          </CardTitle>
-          <CardDescription>{t("platform.billingInvoicesCardDesc")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <FilterToolbar
-            searchValue={searchInput}
-            onSearchChange={(val) => {
-              setSearchInput(val);
-              setPage(1);
-            }}
-            searchPlaceholder={t("platform.billingSearchPlaceholder")}
-            filters={
-              <Select
-                aria-label={t("platform.filterStatusLabel")}
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value as InvoiceStatusFilter);
-                  setPage(1);
-                }}
-              >
-                <option value="ALL">{t("platform.allStatusesOption")}</option>
-                <option value="PENDING_VERIFICATION">{t("status.PENDING_VERIFICATION")}</option>
-                <option value="OPEN">{t("status.OPEN")}</option>
-                <option value="OVERDUE">{t("status.OVERDUE")}</option>
-                <option value="PAID">{t("status.PAID")}</option>
-                <option value="VOID">{t("status.VOID")}</option>
-              </Select>
-            }
-          />
+      <Card variant="worklist">
+        <PlatformCardHeader
+          ruled
+          titleId="platform-billing-invoices-heading"
+          title={t("platform.billingInvoicesCardTitle")}
+          description={t("platform.billingInvoicesCardDesc")}
+        />
+        <FilterToolbar
+          embedded
+          className="px-4 py-3"
+          searchValue={searchInput}
+          onSearchChange={(val) => {
+            setSearchInput(val);
+            setPage(1);
+          }}
+          searchLabel={t("platform.billingSearchPlaceholder")}
+          searchPlaceholder={t("platform.billingSearchPlaceholder")}
+          filters={
+            <FilterDropdown<Exclude<InvoiceStatusFilter, "ALL"> | "">
+              ariaLabel={t("platform.filterStatusLabel")}
+              value={statusFilter === "ALL" ? "" : statusFilter}
+              options={[
+                { value: "", label: t("platform.allStatusesOption") },
+                { value: "PENDING_VERIFICATION", label: t("status.PENDING_VERIFICATION") },
+                { value: "OPEN", label: t("status.OPEN") },
+                { value: "OVERDUE", label: t("status.OVERDUE") },
+                { value: "PAID", label: t("status.PAID") },
+                { value: "VOID", label: t("status.VOID") },
+              ]}
+              onChange={(next) => {
+                setStatusFilter(next === "" ? "ALL" : next);
+                setPage(1);
+              }}
+            />
+          }
+        />
 
-          {invoicesQuery.isLoading ? (
+        {invoicesQuery.isLoading ? (
+          <div className="p-4">
             <TableSkeleton rows={5} columns={7} />
-          ) : invoicesQuery.isError ? (
+          </div>
+        ) : invoicesQuery.isError ? (
+          <div className="p-4">
             <QueryErrorState
               error={invoicesQuery.error}
               fallbackMessage={t("platform.billingLoadError")}
               onRetry={() => void invoicesQuery.refetch()}
             />
-          ) : invoices.length === 0 ? (
+          </div>
+        ) : invoices.length === 0 ? (
+          <div className="p-4">
             <EmptyState
               icon={<ReceiptText className="size-6" aria-hidden="true" />}
               title={t("platform.billingEmptyTitle")}
@@ -709,155 +759,154 @@ function PlatformBillingContent() {
               actionLabel={t("platform.billingIssueInvoiceBtn")}
               onAction={() => setIssueOpen(true)}
             />
-          ) : (
-            <>
-              <ResponsiveTableWrapper
-                headingId="platform-billing-invoices-heading"
-                mode="stack"
-                flush
-              >
-                <table className="responsive-table">
-                  <thead>
-                    <tr>
-                      <th>{t("platform.billingColInvoice")}</th>
-                      <th>{t("platform.colShopName")}</th>
-                      <th>{t("platform.billingColPeriod")}</th>
-                      <th>{t("platform.billingColDueDate")}</th>
-                      <th>{t("platform.billingColAmount")}</th>
-                      <th>{t("table.status")}</th>
-                      <th className="text-right">{t("table.actions")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {invoices.map((inv) => {
-                      const latestPay = inv.payments[0];
-                      const canRecordOrVoid = inv.status !== "PAID" && inv.status !== "VOID";
-                      return (
-                        <tr key={inv.id}>
-                          <td data-label={t("platform.billingColInvoice")}>
-                            <div className="font-mono text-xs font-semibold">
+          </div>
+        ) : (
+          <>
+            <ResponsiveTableWrapper
+              headingId="platform-billing-invoices-heading"
+              mode="stack"
+              flush
+              className="erp-table-edge"
+            >
+              <table className="responsive-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{t("platform.billingColInvoice")}</th>
+                    <th scope="col">{t("platform.colShopName")}</th>
+                    <th scope="col" className="max-xl:hidden">
+                      {t("platform.billingColPeriod")}
+                    </th>
+                    <th scope="col">{t("platform.billingColDueDate")}</th>
+                    <th scope="col" className="text-end">
+                      {t("platform.billingColAmount")}
+                    </th>
+                    <th scope="col">{t("table.status")}</th>
+                    <th scope="col" className="text-end">
+                      {t("table.actions")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {invoices.map((inv) => {
+                    const latestPay = inv.payments[0];
+                    const canRecordOrVoid = inv.status !== "PAID" && inv.status !== "VOID";
+                    return (
+                      <tr key={inv.id}>
+                        <td data-label={t("platform.billingColInvoice")} data-stack-primary>
+                          <div className="grid gap-0.5">
+                            <span className="erp-type-body-strong font-mono whitespace-nowrap text-[var(--text-primary)]">
                               {inv.invoiceNumber}
-                            </div>
-                            <div className="text-xs text-[var(--text-muted)]">
+                            </span>
+                            <span className="erp-type-caption whitespace-nowrap">
                               {inv.planName} ({t(`status.${inv.billingCycle}` as never)})
-                            </div>
-                          </td>
-                          <td data-label={t("platform.colShopName")}>
+                            </span>
+                          </div>
+                        </td>
+                        <td data-label={t("platform.colShopName")}>
+                          <div className="grid gap-0.5">
                             <Link
                               href={`/platform/tenants/${inv.tenantId}`}
-                              className="font-medium text-[var(--accent-interactive)] hover:underline"
+                              className="erp-type-body-strong text-[var(--accent-interactive)] hover:underline"
                             >
                               {inv.tenantName}
                             </Link>
-                            <div className="font-mono text-xs text-[var(--text-muted)]">
+                            <span className="erp-type-caption font-mono">
                               {inv.tenantDomainCode}
-                            </div>
-                          </td>
-                          <td data-label={t("platform.billingColPeriod")} className="text-xs">
-                            {formatDisplayDate(inv.periodStart, locale)} —{" "}
-                            {formatDisplayDate(inv.periodEnd, locale)}
-                          </td>
-                          <td data-label={t("platform.billingColDueDate")} className="text-xs">
-                            {formatDisplayDate(inv.dueDate, locale)}
-                          </td>
-                          <td
-                            data-label={t("platform.billingColAmount")}
-                            className="tabular-nums font-semibold"
-                          >
-                            {formatMoneyDisplay(
-                              inv.amount,
-                              inv.currency === "MMK" ? 0 : 2,
-                              inv.currency,
-                            )}
-                          </td>
-                          <td data-label={t("table.status")}>
-                            <div className="space-y-1">
+                            </span>
+                          </div>
+                        </td>
+                        <td
+                          data-label={t("platform.billingColPeriod")}
+                          className="erp-type-caption whitespace-nowrap text-[var(--text-secondary)] tabular-nums max-xl:hidden"
+                        >
+                          {formatDisplayDate(inv.periodStart, locale)} —{" "}
+                          {formatDisplayDate(inv.periodEnd, locale)}
+                        </td>
+                        <td
+                          data-label={t("platform.billingColDueDate")}
+                          className="erp-type-caption whitespace-nowrap text-[var(--text-secondary)] tabular-nums"
+                        >
+                          {formatDisplayDate(inv.dueDate, locale)}
+                        </td>
+                        <td
+                          data-label={t("platform.billingColAmount")}
+                          className="text-end font-semibold whitespace-nowrap tabular-nums"
+                        >
+                          {formatMoneyDisplay(
+                            inv.amount,
+                            inv.currency === "MMK" ? 0 : 2,
+                            inv.currency,
+                          )}
+                        </td>
+                        <td data-label={t("table.status")}>
+                          <div className="grid gap-1">
+                            <div>
                               <StatusBadge status={inv.status} size="sm" />
-                              {latestPay ? (
-                                <div className="font-mono text-[11px] text-[var(--text-muted)]">
-                                  {latestPay.paymentMethod}: {latestPay.referenceNumber}
-                                </div>
-                              ) : null}
                             </div>
-                          </td>
-                          <td data-label={t("table.actions")} className="text-right">
-                            {canRecordOrVoid ? (
-                              <div className="flex flex-wrap justify-end gap-1.5">
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => {
-                                    setRecordInvoice(inv);
-                                    setPayRef("");
-                                    setPayPayerName("");
-                                    setPayPayerPhone("");
-                                    setPayNote("");
-                                  }}
-                                >
-                                  {t("platform.billingRecordPaymentBtn")}
-                                </Button>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => {
-                                    setVoidTarget(inv);
-                                    setVoidReason("");
-                                  }}
-                                >
-                                  {t("platform.billingVoidBtn")}
-                                </Button>
-                              </div>
-                            ) : inv.paidAt ? (
-                              <span className="text-xs text-[var(--text-muted)]">
-                                {formatDisplayDateTime(inv.paidAt, locale)}
+                            {latestPay ? (
+                              <span className="erp-type-caption font-mono">
+                                {latestPay.paymentMethod}: {latestPay.referenceNumber}
                               </span>
-                            ) : (
-                              <span className="text-xs text-[var(--text-muted)]">—</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </ResponsiveTableWrapper>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td data-label={t("table.actions")} className="text-end">
+                          {canRecordOrVoid ? (
+                            <div className="flex flex-wrap justify-end gap-1.5 xl:flex-nowrap">
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant="outline"
+                                className="whitespace-nowrap"
+                                onClick={() => {
+                                  setRecordInvoice(inv);
+                                  setPayRef("");
+                                  setPayPayerName("");
+                                  setPayPayerPhone("");
+                                  setPayNote("");
+                                }}
+                              >
+                                {t("platform.billingRecordPaymentBtn")}
+                              </Button>
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant="ghost"
+                                className="whitespace-nowrap"
+                                onClick={() => {
+                                  setVoidTarget(inv);
+                                  setVoidReason("");
+                                }}
+                              >
+                                {t("platform.billingVoidBtn")}
+                              </Button>
+                            </div>
+                          ) : inv.paidAt ? (
+                            <span className="erp-type-caption whitespace-nowrap tabular-nums">
+                              {formatDisplayDateTime(inv.paidAt, locale)}
+                            </span>
+                          ) : (
+                            <span className="erp-type-caption">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </ResponsiveTableWrapper>
 
-              {meta && meta.totalPages > 1 ? (
-                <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-3">
-                  <p className="erp-type-caption text-[var(--text-muted)]">
-                    {t("platform.paginationSummary", {
-                      page: String(meta.page),
-                      totalPages: String(meta.totalPages),
-                      totalItems: String(meta.totalItems),
-                    })}
-                  </p>
-                  <div className="flex gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={page <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    >
-                      {t("pagination.previous")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={page >= meta.totalPages}
-                      onClick={() => setPage((p) => p + 1)}
-                    >
-                      {t("pagination.next")}
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
-            </>
-          )}
-        </CardContent>
+            {meta ? (
+              <PlatformPaginationBar
+                page={meta.page}
+                totalPages={meta.totalPages}
+                totalItems={meta.totalItems}
+                onPrevious={() => setPage((p) => Math.max(1, p - 1))}
+                onNext={() => setPage((p) => p + 1)}
+              />
+            ) : null}
+          </>
+        )}
       </Card>
 
       {/* Issue Invoice Dialog */}
