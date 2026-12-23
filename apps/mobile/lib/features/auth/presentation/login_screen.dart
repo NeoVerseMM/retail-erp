@@ -81,13 +81,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         : (actionError == AppL10n.en.authFailedFallback ? l10n.authFailedFallback : actionError);
     final horizontalPadding = AppBreakpoints.isTabletOrWider(MediaQuery.sizeOf(context).width)
         ? AppSpacing.xxl
-        : AppSpacing.md;
+        : AppSpacing.xl;
 
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: AppSpacing.md),
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: AppSpacing.lg),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Form(
@@ -163,28 +163,31 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         PreferencesAppBarButton(isReleaseMode: widget.isReleaseMode),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.lg),
+                    const SizedBox(height: AppSpacing.xxl),
                     Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
                         ExcludeSemantics(
                           child: Container(
-                            width: 52,
-                            height: 52,
+                            width: 56,
+                            height: 56,
                             decoration: BoxDecoration(
-                              color: colors.accentSoft,
-                              border: Border.all(color: colors.accentSoftBorder, width: 1),
-                              borderRadius: BorderRadius.circular(AppRadius.lg),
+                              color: colors.primary,
+                              borderRadius: BorderRadius.circular(AppRadius.control),
                             ),
-                            child: Icon(Icons.storefront_rounded, color: colors.accent, size: 26),
+                            child: Icon(
+                              Icons.storefront_rounded,
+                              color: colors.onPrimary,
+                              size: 28,
+                            ),
                           ),
                         ),
-                        const SizedBox(height: AppSpacing.md),
+                        const SizedBox(height: AppSpacing.lg),
                         Semantics(
                           header: true,
                           child: Text(
                             l10n.appTitle,
-                            textAlign: TextAlign.center,
                             style: AppTypography.withMyanmarSafety(
                               AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
                             ),
@@ -193,7 +196,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         const SizedBox(height: AppSpacing.xs),
                         Text(
                           l10n.customerPortalSignIn,
-                          textAlign: TextAlign.center,
                           style: AppTypography.withMyanmarSafety(
                             AppTypography.subsectionTitle(colors.textSecondary, myanmar: isMyanmar),
                           ),
@@ -201,14 +203,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         const SizedBox(height: AppSpacing.xs),
                         Text(
                           l10n.loginBrandSubtitle,
-                          textAlign: TextAlign.center,
                           style: AppTypography.withMyanmarSafety(
                             AppTypography.caption(colors.textMuted, myanmar: isMyanmar),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.lg),
+                    const SizedBox(height: AppSpacing.xxl),
                     if (resolvedActionError != null && resolvedActionError.isNotEmpty) ...<Widget>[
                       AppErrorBanner(
                         message: resolvedActionError,
@@ -227,90 +228,82 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         onPressed: () =>
                             showDiagnosticsSheet(context, isReleaseMode: widget.isReleaseMode),
                       ),
-                      const SizedBox(height: AppSpacing.md),
+                      const SizedBox(height: AppSpacing.lg),
                     ],
-                    AppCard(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          AppTextField(
-                            label: l10n.phoneNumberLabel,
-                            hintText: l10n.phoneNumberHint,
-                            controller: _phoneController,
-                            enabled: !isBusy,
-                            keyboardType: TextInputType.phone,
-                            textInputAction: TextInputAction.next,
-                            inputFormatters: <TextInputFormatter>[
-                              const MyanmarDigitsNormalizingFormatter(),
-                              LengthLimitingTextInputFormatter(32),
-                            ],
-                            prefixIcon: const Icon(Icons.phone_outlined, size: 18),
-                            autofillHints: const <String>[AutofillHints.telephoneNumber],
-                            validator: (value) {
-                              final trimmed = normalizeMyanmarDigits(value ?? '').trim();
-                              if (trimmed.length < 6 || trimmed.length > 32) {
-                                return l10n.phoneInvalidError;
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          AppTextField(
-                            label: l10n.passcodeLabel,
-                            hintText: l10n.passcodeHint,
-                            controller: _passcodeController,
-                            enabled: !isBusy,
-                            obscureText: _obscureSecret,
-                            keyboardType: TextInputType.number,
-                            textInputAction: TextInputAction.done,
-                            inputFormatters: <TextInputFormatter>[
-                              const MyanmarDigitsNormalizingFormatter(),
-                              FilteringTextInputFormatter.digitsOnly,
-                              LengthLimitingTextInputFormatter(12),
-                            ],
-                            prefixIcon: const Icon(Icons.pin_outlined, size: 18),
-                            suffixIcon: IconButton(
-                              tooltip: _obscureSecret
-                                  ? l10n.showPasscodeTooltip
-                                  : l10n.hidePasscodeTooltip,
-                              constraints: const BoxConstraints(
-                                minWidth: AppTouchTarget.minSize,
-                                minHeight: AppTouchTarget.minSize,
-                              ),
-                              onPressed: () {
-                                setState(() {
-                                  _obscureSecret = !_obscureSecret;
-                                });
-                              },
-                              icon: Icon(
-                                _obscureSecret
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                                size: 18,
-                              ),
-                            ),
-                            onFieldSubmitted: (_) => _submit(),
-                            validator: (value) {
-                              final trimmed = normalizeMyanmarDigits(value ?? '').trim();
-                              if (trimmed.length < 6 ||
-                                  trimmed.length > 12 ||
-                                  !_passcodePattern.hasMatch(trimmed)) {
-                                return l10n.passcodeInvalidError;
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: AppSpacing.lg),
-                          AppButton(
-                            label: l10n.signInCustomerPortal,
-                            isLoading: isBusy,
-                            fullWidth: true,
-                            onPressed: _submit,
-                          ),
-                        ],
+                    AppTextField(
+                      label: l10n.phoneNumberLabel,
+                      hintText: l10n.phoneNumberHint,
+                      controller: _phoneController,
+                      enabled: !isBusy,
+                      keyboardType: TextInputType.phone,
+                      textInputAction: TextInputAction.next,
+                      inputFormatters: <TextInputFormatter>[
+                        const MyanmarDigitsNormalizingFormatter(),
+                        LengthLimitingTextInputFormatter(32),
+                      ],
+                      prefixIcon: const Icon(Icons.phone_outlined, size: 20),
+                      autofillHints: const <String>[AutofillHints.telephoneNumber],
+                      validator: (value) {
+                        final trimmed = normalizeMyanmarDigits(value ?? '').trim();
+                        if (trimmed.length < 6 || trimmed.length > 32) {
+                          return l10n.phoneInvalidError;
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    AppTextField(
+                      label: l10n.passcodeLabel,
+                      hintText: l10n.passcodeHint,
+                      controller: _passcodeController,
+                      enabled: !isBusy,
+                      obscureText: _obscureSecret,
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.done,
+                      inputFormatters: <TextInputFormatter>[
+                        const MyanmarDigitsNormalizingFormatter(),
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(12),
+                      ],
+                      prefixIcon: const Icon(Icons.pin_outlined, size: 20),
+                      suffixIcon: IconButton(
+                        tooltip: _obscureSecret
+                            ? l10n.showPasscodeTooltip
+                            : l10n.hidePasscodeTooltip,
+                        constraints: const BoxConstraints(
+                          minWidth: AppTouchTarget.minSize,
+                          minHeight: AppTouchTarget.minSize,
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _obscureSecret = !_obscureSecret;
+                          });
+                        },
+                        icon: Icon(
+                          _obscureSecret
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          size: 20,
+                        ),
                       ),
+                      onFieldSubmitted: (_) => _submit(),
+                      validator: (value) {
+                        final trimmed = normalizeMyanmarDigits(value ?? '').trim();
+                        if (trimmed.length < 6 ||
+                            trimmed.length > 12 ||
+                            !_passcodePattern.hasMatch(trimmed)) {
+                          return l10n.passcodeInvalidError;
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.xxl),
+                    AppButton(
+                      label: l10n.signInCustomerPortal,
+                      icon: Icons.arrow_forward_rounded,
+                      isLoading: isBusy,
+                      fullWidth: true,
+                      onPressed: _submit,
                     ),
                   ],
                 ),

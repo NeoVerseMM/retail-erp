@@ -79,22 +79,22 @@ Core layout spacing uses a 4 px grid (`spacing`, Fluent 2) augmented with Carbon
 
 Icons remain **spacing-neutral** — parent containers (`Button`, `StatusBadge`, `Alert`, `Toast`, `EmptyState`) own all surrounding padding and gaps:
 
-| Group  | Token / Role | Value  | Web CSS Variable      | Paired Usage                                                                                               |
-| :----- | :----------- | :----- | :-------------------- | :--------------------------------------------------------------------------------------------------------- |
-| Size   | `xs`         | `12px` | `--icon-xs`           | `Button xs`, breadcrumbs                                                                                   |
-| Size   | `sm`         | `14px` | `--icon-sm`           | `Button sm`, `StatusBadge sm`, inputs, selects, filters, sidebar nav                                       |
-| Size   | `md`         | `16px` | `--icon-md`           | `Button default`/`lg`/`icon`, `GlassActionButton`, menu items, `ExceptionBanner`, `EmptyState`, mobile nav |
-| Size   | `lg`         | `18px` | `--icon-lg`           | `Alert` & `Toast` glyphs centered inside `32px` (`--icon-well-md`) porcelain discs                         |
-| Size   | `xl`         | `20px` | `--icon-xl`           | Feature headers, empty-state emblems, prominent toolbar badges                                             |
-| Gap    | `tight`      | `4px`  | `--icon-gap-tight`    | Micro badges, breadcrumbs, dense table inline cues                                                         |
-| Gap    | `compact`    | `6px`  | `--icon-gap-compact`  | `StatusBadge`, compact `Button sm`, filter pills                                                           |
-| Gap    | `default`    | `8px`  | `--icon-gap-default`  | `Button default`/`lg`, menu rows, navigation items                                                         |
-| Gap    | `relaxed`    | `12px` | `--icon-gap-relaxed`  | `Alert`, `Toast`, `ExceptionBanner`, `EmptyState` icon-to-copy spacing                                     |
-| Well   | `sm`         | `24px` | `--icon-well-sm`      | Compact indicator wells, dense list leading badges                                                         |
-| Well   | `md`         | `32px` | `--icon-well-md`      | `Alert` and `Toast` Crisp Porcelain White circular floating discs (`18px` `--icon-lg` glyph)               |
-| Well   | `lg`         | `36px` | `--icon-well-lg`      | `EmptyState` and KPI spotlight icon containers                                                             |
-| Stroke | `default`    | `1.75` | — (SVG `strokeWidth`) | Default Lucide/outline iconography (`1.75`–`2.0` matched to `Inter` stroke weight)                         |
-| Stroke | `emphasis`   | `2.25` | — (SVG `strokeWidth`) | Checkmark and affirmative indicator emphasis                                                               |
+| Group  | Token / Role | Value  | Web CSS Variable      | Paired Usage                                                                                                                               |
+| :----- | :----------- | :----- | :-------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
+| Size   | `xs`         | `12px` | `--icon-xs`           | `Button xs`, breadcrumbs                                                                                                                   |
+| Size   | `sm`         | `14px` | `--icon-sm`           | `Button sm`, `StatusBadge sm`, inputs, selects, filters                                                                                    |
+| Size   | `md`         | `16px` | `--icon-md`           | `Button default`/`lg`/`icon`, `GlassActionButton`, desktop sidebar nav (Option B), menu items, `ExceptionBanner`, `EmptyState`, mobile nav |
+| Size   | `lg`         | `18px` | `--icon-lg`           | `Alert` & `Toast` glyphs centered inside `32px` (`--icon-well-md`) porcelain discs                                                         |
+| Size   | `xl`         | `20px` | `--icon-xl`           | Feature headers, empty-state emblems, prominent toolbar badges                                                                             |
+| Gap    | `tight`      | `4px`  | `--icon-gap-tight`    | Micro badges, breadcrumbs, dense table inline cues                                                                                         |
+| Gap    | `compact`    | `6px`  | `--icon-gap-compact`  | `StatusBadge`, compact `Button sm`, filter pills                                                                                           |
+| Gap    | `default`    | `8px`  | `--icon-gap-default`  | `Button default`/`lg`, menu rows, navigation items                                                                                         |
+| Gap    | `relaxed`    | `12px` | `--icon-gap-relaxed`  | `Alert`, `Toast`, `ExceptionBanner`, `EmptyState` icon-to-copy spacing                                                                     |
+| Well   | `sm`         | `24px` | `--icon-well-sm`      | Compact indicator wells, dense list leading badges                                                                                         |
+| Well   | `md`         | `32px` | `--icon-well-md`      | `Alert` and `Toast` Crisp Porcelain White circular floating discs (`18px` `--icon-lg` glyph)                                               |
+| Well   | `lg`         | `36px` | `--icon-well-lg`      | `EmptyState` and KPI spotlight icon containers                                                                                             |
+| Stroke | `default`    | `1.75` | — (SVG `strokeWidth`) | Default Lucide/outline iconography (`1.75`–`2.0` matched to `Inter` stroke weight)                                                         |
+| Stroke | `emphasis`   | `2.25` | — (SVG `strokeWidth`) | Checkmark and affirmative indicator emphasis                                                                                               |
 
 - **Alignment Helpers (`globals.css`)**: Single-line controls (`Button`, `StatusBadge`, `Select`, single-line nav) and compact `32px` porcelain disc chambers (`Alert`, `Toast`) use `items-center` + `shrink-0` (`.erp-icon-text`); multi-line or wrapping inline icon rows (`ExceptionBanner`, `MetricStrip` `line-clamp-2`, wrapping nav) use `.erp-icon-text-start` (`items-start` + optical cap-height offset).
 

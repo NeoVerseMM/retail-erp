@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 /// Standalone mobile-owned design tokens for the Retail ERP Flutter Customer App
-/// (`ADR-0023` — Clean Native Material 3 Baseline, decoupled from Web Liquid Mist
-/// and `packages/design-tokens`).
+/// (**Indigo Ledger Mobile Design System** — `ADR-0023`, 100% opaque native
+/// Material 3, decoupled from Web Liquid Mist and `packages/design-tokens`).
 abstract final class AppSpacing {
   static const double xs = 4;
   static const double sm = 8;
@@ -15,9 +15,9 @@ abstract final class AppSpacing {
 
 abstract final class AppRadius {
   static const double xs = 6;
-  static const double sm = 10;
-  static const double md = 14;
-  static const double lg = 18;
+  static const double sm = 12;
+  static const double md = 16;
+  static const double lg = 20;
   static const double xl = 24;
   static const double xxl = 28;
   static const double pill = 9999;
@@ -106,97 +106,109 @@ abstract final class AppMotion {
 }
 
 abstract final class AppPalette {
-  // Light tokens — Clean opaque neutral surfaces + Duwun Star Royal Indigo (#2D43D6)
-  static const Color lightCanvas = Color(0xFFF8F9FC);
+  // Light tokens — Indigo Ledger: cool-mist tonal canvas, borderless white grouped
+  // surfaces, and Duwun Star Royal Indigo (#2D43D6) signature brand identity.
+  static const Color lightCanvas = Color(0xFFF3F5F9);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceSubtle = Color(0xFFF2F4F9);
+  static const Color lightSurfaceSubtle = Color(0xFFEBEEF5);
   static const Color lightSurfaceElevated = Color(0xFFFFFFFF);
   static const Color lightSegmentSelectedBg = Color(0xFFFFFFFF);
-  static const Color lightBorder = Color(0xFFDADDE8);
-  static const Color lightControlBorder = Color(0xFF6C768D);
+  static const Color lightBorder = Color(0xFFE2E6F0);
+  static const Color lightControlBorder = Color(0xFF646E85);
   static const Color lightPrimary = Color(0xFF2D43D6);
+  static const Color lightPrimaryDeep = Color(0xFF1E2FA3);
   static const Color lightOnPrimary = Color(0xFFFFFFFF);
+  static const Color lightHeroMuted = Color(0xFFDCE3FF);
+  static const Color lightHeroBadgeBg = Color(0xFF20319E);
+  static const Color lightHeroSettledStart = Color(0xFF1B3B82);
+  static const Color lightHeroSettledEnd = Color(0xFF135D4A);
+  static const Color lightHeroSettledBadgeBg = Color(0xFF104B3C);
   static const Color lightAccent = Color(0xFF2D43D6);
-  static const Color lightAccentTeal = Color(0xFF2A97A6);
-  static const Color lightAccentSoft = Color(0xFFEEF1FF);
+  static const Color lightAccentTeal = Color(0xFF1A7F8E);
+  static const Color lightAccentSoft = Color(0xFFEAEFFF);
   static const Color lightAccentSoftBorder = Color(0xFFC5D0FA);
-  static const Color lightLoyalty = Color(0xFFC93400);
-  static const Color lightLoyaltySoft = Color(0xFFFFF4E5);
-  static const Color lightLoyaltyBorder = Color(0xFFFFCC80);
-  static const Color lightWarning = Color(0xFFC93400);
-  static const Color lightWarningSoft = Color(0xFFFFF4E5);
-  static const Color lightWarningBorder = Color(0xFFFFCC80);
-  static const Color lightSuccess = Color(0xFF16793A);
-  static const Color lightSuccessSoft = Color(0xFFEAF9EE);
-  static const Color lightSuccessBorder = Color(0xFFA3E6B4);
-  static const Color lightDanger = Color(0xFFD70015);
-  static const Color lightDangerSolid = Color(0xFFD70015);
+  static const Color lightLoyalty = Color(0xFFA84300);
+  static const Color lightLoyaltySoft = Color(0xFFFFF3E6);
+  static const Color lightLoyaltyBorder = Color(0xFFFFCC99);
+  static const Color lightWarning = Color(0xFFA84300);
+  static const Color lightWarningSoft = Color(0xFFFFF3E6);
+  static const Color lightWarningBorder = Color(0xFFFFCC99);
+  static const Color lightSuccess = Color(0xFF126E38);
+  static const Color lightSuccessSoft = Color(0xFFE9F8EF);
+  static const Color lightSuccessBorder = Color(0xFFA3E4BE);
+  static const Color lightDanger = Color(0xFFC41E22);
+  static const Color lightDangerSolid = Color(0xFFC41E22);
   static const Color lightOnDanger = Color(0xFFFFFFFF);
-  static const Color lightDangerSoft = Color(0xFFFFECEB);
-  static const Color lightDangerBorder = Color(0xFFFFB3AE);
-  static const Color lightNeutralBorder = Color(0xFFDADDE8);
-  static const Color lightTextPrimary = Color(0xFF0D1B31);
-  static const Color lightTextSecondary = Color(0xFF283347);
-  static const Color lightTextMuted = Color(0xFF58637A);
-  static const Color lightScrim = Color(0x730D1B31);
-  static const Color lightIconSuccess = Color(0xFF34C759);
-  static const Color lightIconWarning = Color(0xFFFF9500);
-  static const Color lightIconDanger = Color(0xFFFF3B30);
-  static const Color lightIconInfo = Color(0xFF007AFF);
-  static const Color lightIconTeal = Color(0xFF007AFF);
-  static const Color lightIconPurple = Color(0xFFFF9500);
-  static const Color hcLightIconSuccess = Color(0xFF16793A);
-  static const Color hcLightIconWarning = Color(0xFFC93400);
-  static const Color hcLightIconDanger = Color(0xFFD70015);
-  static const Color hcLightIconInfo = Color(0xFF0040DD);
-  static const Color hcLightIconTeal = Color(0xFF0040DD);
-  static const Color hcLightIconPurple = Color(0xFFC93400);
+  static const Color lightDangerSoft = Color(0xFFFDECEC);
+  static const Color lightDangerBorder = Color(0xFFFAB5B7);
+  static const Color lightNeutralBorder = Color(0xFFE2E6F0);
+  static const Color lightTextPrimary = Color(0xFF111625);
+  static const Color lightTextSecondary = Color(0xFF475166);
+  static const Color lightTextMuted = Color(0xFF5E687E);
+  static const Color lightScrim = Color(0x73111625);
+  static const Color lightIconSuccess = Color(0xFF16793A);
+  static const Color lightIconWarning = Color(0xFFB84C00);
+  static const Color lightIconDanger = Color(0xFFC41E22);
+  static const Color lightIconInfo = Color(0xFF2D43D6);
+  static const Color lightIconTeal = Color(0xFF1A7F8E);
+  static const Color lightIconPurple = Color(0xFFA84300);
+  static const Color hcLightSuccess = Color(0xFF0F5E2F);
+  static const Color hcLightWarning = Color(0xFF993B00);
+  static const Color hcLightDanger = Color(0xFFB3191D);
+  static const Color hcLightInfo = Color(0xFF1E2FA3);
+  static const Color hcLightTextMuted = Color(0xFF3E485C);
 
-  // Dark tokens — Neutral True Dark elevation + Periwinkle Sky accent
-  static const Color darkCanvas = Color(0xFF09090B);
-  static const Color darkSurface = Color(0xFF18181B);
-  static const Color darkSurfaceSubtle = Color(0xFF202024);
-  static const Color darkSurfaceElevated = Color(0xFF252529);
-  static const Color darkSegmentSelectedBg = Color(0xFF2A2A30);
-  static const Color darkBorder = Color(0xFF303036);
-  static const Color darkControlBorder = Color(0xFF6B6B75);
+  // Dark tokens — Indigo Ledger True Dark tonal hierarchy + Periwinkle accent
+  static const Color darkCanvas = Color(0xFF0B0D12);
+  static const Color darkSurface = Color(0xFF151821);
+  static const Color darkSurfaceSubtle = Color(0xFF1E2230);
+  static const Color darkSurfaceElevated = Color(0xFF222736);
+  static const Color darkSegmentSelectedBg = Color(0xFF282E40);
+  static const Color darkBorder = Color(0xFF252A38);
+  static const Color darkControlBorder = Color(0xFF7B8499);
   static const Color darkPrimary = Color(0xFF2D43D6);
+  static const Color darkPrimaryDeep = Color(0xFF1A2575);
   static const Color darkOnPrimary = Color(0xFFFFFFFF);
-  static const Color darkAccent = Color(0xFF8AB4FF);
-  static const Color darkAccentTeal = Color(0xFF3CC2CC);
-  static const Color darkAccentSoft = Color(0xFF161D31);
-  static const Color darkAccentSoftBorder = Color(0xFF2D3D66);
-  static const Color darkLoyalty = Color(0xFFFF9F0A);
-  static const Color darkLoyaltySoft = Color(0xFF291A06);
-  static const Color darkLoyaltyBorder = Color(0xFF78490A);
-  static const Color darkWarning = Color(0xFFFF9F0A);
-  static const Color darkWarningSoft = Color(0xFF291A06);
-  static const Color darkWarningBorder = Color(0xFF78490A);
-  static const Color darkSuccess = Color(0xFF30D158);
-  static const Color darkSuccessSoft = Color(0xFF0F2615);
-  static const Color darkSuccessBorder = Color(0xFF1D5E32);
-  static const Color darkDanger = Color(0xFFFF453A);
-  static const Color darkDangerSolid = Color(0xFFD70015);
+  static const Color darkHeroMuted = Color(0xFFD6E0FF);
+  static const Color darkHeroBadgeBg = Color(0xFF1B2880);
+  static const Color darkHeroSettledStart = Color(0xFF1D3575);
+  static const Color darkHeroSettledEnd = Color(0xFF114D3D);
+  static const Color darkHeroSettledBadgeBg = Color(0xFF0D3F32);
+  static const Color darkAccent = Color(0xFF8EA8FF);
+  static const Color darkAccentTeal = Color(0xFF45CDD6);
+  static const Color darkAccentSoft = Color(0xFF1B2340);
+  static const Color darkAccentSoftBorder = Color(0xFF32437A);
+  static const Color darkLoyalty = Color(0xFFFFB347);
+  static const Color darkLoyaltySoft = Color(0xFF2B1D0B);
+  static const Color darkLoyaltyBorder = Color(0xFF7A4D10);
+  static const Color darkWarning = Color(0xFFFFB347);
+  static const Color darkWarningSoft = Color(0xFF2B1D0B);
+  static const Color darkWarningBorder = Color(0xFF7A4D10);
+  static const Color darkSuccess = Color(0xFF4ADE80);
+  static const Color darkSuccessSoft = Color(0xFF102819);
+  static const Color darkSuccessBorder = Color(0xFF1E6338);
+  static const Color darkDanger = Color(0xFFFF6B6B);
+  static const Color darkDangerSolid = Color(0xFFC41E22);
   static const Color darkOnDanger = Color(0xFFFFFFFF);
-  static const Color darkDangerSoft = Color(0xFF291110);
-  static const Color darkDangerBorder = Color(0xFF7A2024);
-  static const Color darkNeutralBorder = Color(0xFF3A3A42);
-  static const Color darkTextPrimary = Color(0xFFFAFAFA);
-  static const Color darkTextSecondary = Color(0xFFC4C4CC);
-  static const Color darkTextMuted = Color(0xFF9A9AA4);
-  static const Color darkScrim = Color(0xAD09090B);
-  static const Color darkIconSuccess = Color(0xFF30D158);
-  static const Color darkIconWarning = Color(0xFFFF9F0A);
-  static const Color darkIconDanger = Color(0xFFFF453A);
-  static const Color darkIconInfo = Color(0xFF0A84FF);
-  static const Color darkIconTeal = Color(0xFF0A84FF);
-  static const Color darkIconPurple = Color(0xFFFF9F0A);
-  static const Color hcDarkIconSuccess = Color(0xFF30DB5B);
-  static const Color hcDarkIconWarning = Color(0xFFFFB340);
-  static const Color hcDarkIconDanger = Color(0xFFFF6961);
-  static const Color hcDarkIconInfo = Color(0xFF409CFF);
-  static const Color hcDarkIconTeal = Color(0xFF409CFF);
-  static const Color hcDarkIconPurple = Color(0xFFFFB340);
+  static const Color darkDangerSoft = Color(0xFF2D1416);
+  static const Color darkDangerBorder = Color(0xFF7A2429);
+  static const Color darkNeutralBorder = Color(0xFF33394A);
+  static const Color darkTextPrimary = Color(0xFFF5F7FB);
+  static const Color darkTextSecondary = Color(0xFFB2BACB);
+  static const Color darkTextMuted = Color(0xFF8B95AA);
+  static const Color darkScrim = Color(0xAD090B12);
+  static const Color darkIconSuccess = Color(0xFF4ADE80);
+  static const Color darkIconWarning = Color(0xFFFFB347);
+  static const Color darkIconDanger = Color(0xFFFF6B6B);
+  static const Color darkIconInfo = Color(0xFF8EA8FF);
+  static const Color darkIconTeal = Color(0xFF45CDD6);
+  static const Color darkIconPurple = Color(0xFFFFB347);
+  static const Color hcDarkAccent = Color(0xFFA6BCFF);
+  static const Color hcDarkSuccess = Color(0xFF6EE798);
+  static const Color hcDarkWarning = Color(0xFFFFC266);
+  static const Color hcDarkDanger = Color(0xFFFF8585);
+  static const Color hcDarkTextMuted = Color(0xFFC2CADB);
+  static const Color hcDarkControlBorder = Color(0xFFD0D6E4);
 }
 
 @immutable
@@ -209,7 +221,13 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     required this.border,
     required this.controlBorder,
     required this.primary,
+    required this.primaryDeep,
     required this.onPrimary,
+    required this.heroMuted,
+    required this.heroBadgeBg,
+    required this.heroSettledStart,
+    required this.heroSettledEnd,
+    required this.heroSettledBadgeBg,
     required this.accent,
     required this.accentTeal,
     required this.accentSoft,
@@ -248,7 +266,13 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   final Color border;
   final Color controlBorder;
   final Color primary;
+  final Color primaryDeep;
   final Color onPrimary;
+  final Color heroMuted;
+  final Color heroBadgeBg;
+  final Color heroSettledStart;
+  final Color heroSettledEnd;
+  final Color heroSettledBadgeBg;
   final Color accent;
   final Color accentTeal;
   final Color accentSoft;
@@ -287,7 +311,13 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     border: AppPalette.lightBorder,
     controlBorder: AppPalette.lightControlBorder,
     primary: AppPalette.lightPrimary,
+    primaryDeep: AppPalette.lightPrimaryDeep,
     onPrimary: AppPalette.lightOnPrimary,
+    heroMuted: AppPalette.lightHeroMuted,
+    heroBadgeBg: AppPalette.lightHeroBadgeBg,
+    heroSettledStart: AppPalette.lightHeroSettledStart,
+    heroSettledEnd: AppPalette.lightHeroSettledEnd,
+    heroSettledBadgeBg: AppPalette.lightHeroSettledBadgeBg,
     accent: AppPalette.lightAccent,
     accentTeal: AppPalette.lightAccentTeal,
     accentSoft: AppPalette.lightAccentSoft,
@@ -327,7 +357,13 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     border: AppPalette.darkBorder,
     controlBorder: AppPalette.darkControlBorder,
     primary: AppPalette.darkPrimary,
+    primaryDeep: AppPalette.darkPrimaryDeep,
     onPrimary: AppPalette.darkOnPrimary,
+    heroMuted: AppPalette.darkHeroMuted,
+    heroBadgeBg: AppPalette.darkHeroBadgeBg,
+    heroSettledStart: AppPalette.darkHeroSettledStart,
+    heroSettledEnd: AppPalette.darkHeroSettledEnd,
+    heroSettledBadgeBg: AppPalette.darkHeroSettledBadgeBg,
     accent: AppPalette.darkAccent,
     accentTeal: AppPalette.darkAccentTeal,
     accentSoft: AppPalette.darkAccentSoft,
@@ -367,35 +403,41 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     border: AppPalette.lightControlBorder,
     controlBorder: AppPalette.lightTextPrimary,
     primary: AppPalette.lightPrimary,
+    primaryDeep: AppPalette.lightPrimaryDeep,
     onPrimary: AppPalette.lightOnPrimary,
+    heroMuted: AppPalette.lightOnPrimary,
+    heroBadgeBg: AppPalette.lightPrimaryDeep,
+    heroSettledStart: AppPalette.lightHeroSettledEnd,
+    heroSettledEnd: AppPalette.lightHeroSettledEnd,
+    heroSettledBadgeBg: AppPalette.lightHeroSettledBadgeBg,
     accent: AppPalette.lightAccent,
     accentTeal: AppPalette.lightAccentTeal,
     accentSoft: AppPalette.lightAccentSoft,
     accentSoftBorder: AppPalette.lightAccent,
-    loyalty: AppPalette.lightLoyalty,
+    loyalty: AppPalette.hcLightWarning,
     loyaltySoft: AppPalette.lightLoyaltySoft,
-    loyaltyBorder: AppPalette.lightLoyalty,
-    warning: AppPalette.lightWarning,
+    loyaltyBorder: AppPalette.hcLightWarning,
+    warning: AppPalette.hcLightWarning,
     warningSoft: AppPalette.lightWarningSoft,
-    warningBorder: AppPalette.lightWarning,
-    success: AppPalette.lightSuccess,
+    warningBorder: AppPalette.hcLightWarning,
+    success: AppPalette.hcLightSuccess,
     successSoft: AppPalette.lightSuccessSoft,
-    successBorder: AppPalette.lightSuccess,
-    danger: AppPalette.lightDanger,
-    dangerSolid: AppPalette.lightDangerSolid,
+    successBorder: AppPalette.hcLightSuccess,
+    danger: AppPalette.hcLightDanger,
+    dangerSolid: AppPalette.hcLightDanger,
     onDanger: AppPalette.lightOnDanger,
     dangerSoft: AppPalette.lightDangerSoft,
-    dangerBorder: AppPalette.lightDanger,
+    dangerBorder: AppPalette.hcLightDanger,
     neutralBorder: AppPalette.lightControlBorder,
     textPrimary: AppPalette.lightTextPrimary,
     textSecondary: AppPalette.lightTextPrimary,
-    textMuted: AppPalette.lightTextSecondary,
-    iconSuccess: AppPalette.hcLightIconSuccess,
-    iconWarning: AppPalette.hcLightIconWarning,
-    iconDanger: AppPalette.hcLightIconDanger,
-    iconInfo: AppPalette.hcLightIconInfo,
-    iconTeal: AppPalette.hcLightIconTeal,
-    iconPurple: AppPalette.hcLightIconPurple,
+    textMuted: AppPalette.hcLightTextMuted,
+    iconSuccess: AppPalette.hcLightSuccess,
+    iconWarning: AppPalette.hcLightWarning,
+    iconDanger: AppPalette.hcLightDanger,
+    iconInfo: AppPalette.hcLightInfo,
+    iconTeal: AppPalette.hcLightInfo,
+    iconPurple: AppPalette.hcLightWarning,
     isHighContrast: true,
   );
 
@@ -405,37 +447,43 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     surfaceSubtle: AppPalette.darkSurfaceSubtle,
     surfaceElevated: AppPalette.darkSurfaceElevated,
     border: AppPalette.darkControlBorder,
-    controlBorder: AppPalette.darkTextSecondary,
+    controlBorder: AppPalette.hcDarkControlBorder,
     primary: AppPalette.darkPrimary,
+    primaryDeep: AppPalette.darkPrimaryDeep,
     onPrimary: AppPalette.darkOnPrimary,
-    accent: AppPalette.darkAccent,
+    heroMuted: AppPalette.darkOnPrimary,
+    heroBadgeBg: AppPalette.darkPrimaryDeep,
+    heroSettledStart: AppPalette.darkHeroSettledEnd,
+    heroSettledEnd: AppPalette.darkHeroSettledEnd,
+    heroSettledBadgeBg: AppPalette.darkHeroSettledBadgeBg,
+    accent: AppPalette.hcDarkAccent,
     accentTeal: AppPalette.darkAccentTeal,
     accentSoft: AppPalette.darkAccentSoft,
-    accentSoftBorder: AppPalette.darkAccent,
-    loyalty: AppPalette.darkLoyalty,
+    accentSoftBorder: AppPalette.hcDarkAccent,
+    loyalty: AppPalette.hcDarkWarning,
     loyaltySoft: AppPalette.darkLoyaltySoft,
-    loyaltyBorder: AppPalette.darkLoyalty,
-    warning: AppPalette.darkWarning,
+    loyaltyBorder: AppPalette.hcDarkWarning,
+    warning: AppPalette.hcDarkWarning,
     warningSoft: AppPalette.darkWarningSoft,
-    warningBorder: AppPalette.darkWarning,
-    success: AppPalette.darkSuccess,
+    warningBorder: AppPalette.hcDarkWarning,
+    success: AppPalette.hcDarkSuccess,
     successSoft: AppPalette.darkSuccessSoft,
-    successBorder: AppPalette.darkSuccess,
-    danger: AppPalette.darkDanger,
+    successBorder: AppPalette.hcDarkSuccess,
+    danger: AppPalette.hcDarkDanger,
     dangerSolid: AppPalette.darkDangerSolid,
     onDanger: AppPalette.darkOnDanger,
     dangerSoft: AppPalette.darkDangerSoft,
-    dangerBorder: AppPalette.darkDanger,
+    dangerBorder: AppPalette.hcDarkDanger,
     neutralBorder: AppPalette.darkControlBorder,
-    textPrimary: AppPalette.darkTextPrimary,
+    textPrimary: Color(0xFFFFFFFF),
     textSecondary: AppPalette.darkTextPrimary,
-    textMuted: AppPalette.darkTextSecondary,
-    iconSuccess: AppPalette.hcDarkIconSuccess,
-    iconWarning: AppPalette.hcDarkIconWarning,
-    iconDanger: AppPalette.hcDarkIconDanger,
-    iconInfo: AppPalette.hcDarkIconInfo,
-    iconTeal: AppPalette.hcDarkIconTeal,
-    iconPurple: AppPalette.hcDarkIconPurple,
+    textMuted: AppPalette.hcDarkTextMuted,
+    iconSuccess: AppPalette.hcDarkSuccess,
+    iconWarning: AppPalette.hcDarkWarning,
+    iconDanger: AppPalette.hcDarkDanger,
+    iconInfo: AppPalette.hcDarkAccent,
+    iconTeal: AppPalette.hcDarkAccent,
+    iconPurple: AppPalette.hcDarkWarning,
     isHighContrast: true,
   );
 
@@ -448,7 +496,13 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     Color? border,
     Color? controlBorder,
     Color? primary,
+    Color? primaryDeep,
     Color? onPrimary,
+    Color? heroMuted,
+    Color? heroBadgeBg,
+    Color? heroSettledStart,
+    Color? heroSettledEnd,
+    Color? heroSettledBadgeBg,
     Color? accent,
     Color? accentTeal,
     Color? accentSoft,
@@ -487,7 +541,13 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       border: border ?? this.border,
       controlBorder: controlBorder ?? this.controlBorder,
       primary: primary ?? this.primary,
+      primaryDeep: primaryDeep ?? this.primaryDeep,
       onPrimary: onPrimary ?? this.onPrimary,
+      heroMuted: heroMuted ?? this.heroMuted,
+      heroBadgeBg: heroBadgeBg ?? this.heroBadgeBg,
+      heroSettledStart: heroSettledStart ?? this.heroSettledStart,
+      heroSettledEnd: heroSettledEnd ?? this.heroSettledEnd,
+      heroSettledBadgeBg: heroSettledBadgeBg ?? this.heroSettledBadgeBg,
       accent: accent ?? this.accent,
       accentTeal: accentTeal ?? this.accentTeal,
       accentSoft: accentSoft ?? this.accentSoft,
@@ -531,7 +591,13 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       border: Color.lerp(border, other.border, t)!,
       controlBorder: Color.lerp(controlBorder, other.controlBorder, t)!,
       primary: Color.lerp(primary, other.primary, t)!,
+      primaryDeep: Color.lerp(primaryDeep, other.primaryDeep, t)!,
       onPrimary: Color.lerp(onPrimary, other.onPrimary, t)!,
+      heroMuted: Color.lerp(heroMuted, other.heroMuted, t)!,
+      heroBadgeBg: Color.lerp(heroBadgeBg, other.heroBadgeBg, t)!,
+      heroSettledStart: Color.lerp(heroSettledStart, other.heroSettledStart, t)!,
+      heroSettledEnd: Color.lerp(heroSettledEnd, other.heroSettledEnd, t)!,
+      heroSettledBadgeBg: Color.lerp(heroSettledBadgeBg, other.heroSettledBadgeBg, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
       accentTeal: Color.lerp(accentTeal, other.accentTeal, t)!,
       accentSoft: Color.lerp(accentSoft, other.accentSoft, t)!,
@@ -620,29 +686,40 @@ abstract final class AppTypography {
 
   static TextStyle displayHero(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: 24,
-    lineHeight: 30,
+    fontSize: 28,
+    lineHeight: 34,
     roleMyLineHeight: 1.6,
     fontWeight: FontWeight.w700,
-    letterSpacing: -0.5,
+    letterSpacing: -0.6,
     tabular: true,
     myanmar: myanmar,
   );
 
   static TextStyle pageTitle(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: 20,
-    lineHeight: 26,
+    fontSize: 22,
+    lineHeight: 28,
     roleMyLineHeight: 1.6,
-    fontWeight: FontWeight.w600,
-    letterSpacing: -0.3,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.4,
     tabular: false,
     myanmar: myanmar,
   );
 
   static TextStyle sectionTitle(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: 15,
+    fontSize: 16,
+    lineHeight: 22,
+    roleMyLineHeight: 1.6,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.2,
+    tabular: false,
+    myanmar: myanmar,
+  );
+
+  static TextStyle subsectionTitle(Color color, {bool myanmar = false}) => _role(
+    color: color,
+    fontSize: 14.5,
     lineHeight: 20,
     roleMyLineHeight: 1.6,
     fontWeight: FontWeight.w600,
@@ -651,20 +728,9 @@ abstract final class AppTypography {
     myanmar: myanmar,
   );
 
-  static TextStyle subsectionTitle(Color color, {bool myanmar = false}) => _role(
-    color: color,
-    fontSize: 14,
-    lineHeight: 20,
-    roleMyLineHeight: 1.6,
-    fontWeight: FontWeight.w600,
-    letterSpacing: -0.05,
-    tabular: false,
-    myanmar: myanmar,
-  );
-
   static TextStyle bodyLarge(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: 15,
+    fontSize: 15.5,
     lineHeight: 22,
     roleMyLineHeight: 1.6,
     fontWeight: FontWeight.w400,
@@ -675,8 +741,8 @@ abstract final class AppTypography {
 
   static TextStyle body(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: 13.5,
-    lineHeight: 18,
+    fontSize: 14.5,
+    lineHeight: 20,
     roleMyLineHeight: 1.6,
     fontWeight: FontWeight.w400,
     letterSpacing: 0,
@@ -686,8 +752,8 @@ abstract final class AppTypography {
 
   static TextStyle bodyStrong(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: 13.5,
-    lineHeight: 18,
+    fontSize: 14.5,
+    lineHeight: 20,
     roleMyLineHeight: 1.6,
     fontWeight: FontWeight.w600,
     letterSpacing: 0,
@@ -697,22 +763,22 @@ abstract final class AppTypography {
 
   static TextStyle label(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 12.5,
+    lineHeight: 17,
     roleMyLineHeight: 1.6,
     fontWeight: FontWeight.w600,
-    letterSpacing: 0.15,
+    letterSpacing: 0.1,
     tabular: false,
     myanmar: myanmar,
   );
 
   static TextStyle caption(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 12.5,
+    lineHeight: 17,
     roleMyLineHeight: 1.6,
     fontWeight: FontWeight.w400,
-    letterSpacing: 0.05,
+    letterSpacing: 0,
     tabular: true,
     myanmar: myanmar,
   );
@@ -723,15 +789,15 @@ abstract final class AppTypography {
     lineHeight: 17,
     roleMyLineHeight: 1.6,
     fontWeight: FontWeight.w400,
-    letterSpacing: 0.05,
+    letterSpacing: 0,
     tabular: false,
     myanmar: myanmar,
   );
 
   static TextStyle financialAmount(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: 16,
-    lineHeight: 22,
+    fontSize: 15.5,
+    lineHeight: 21,
     roleMyLineHeight: 1.6,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.2,
@@ -745,15 +811,15 @@ abstract final class AppTypography {
     lineHeight: 16,
     roleMyLineHeight: 1.6,
     fontWeight: FontWeight.w600,
-    letterSpacing: 0.2,
+    letterSpacing: 0.15,
     tabular: false,
     myanmar: myanmar,
   );
 
   static TextStyle tableCell(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 13.5,
+    lineHeight: 19,
     roleMyLineHeight: 1.6,
     fontWeight: FontWeight.w400,
     letterSpacing: 0,
@@ -763,22 +829,22 @@ abstract final class AppTypography {
 
   static TextStyle navigationLabel(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: 13,
-    lineHeight: 17,
+    fontSize: 12.5,
+    lineHeight: 16,
     roleMyLineHeight: 1.6,
     fontWeight: FontWeight.w500,
-    letterSpacing: 0.05,
+    letterSpacing: 0,
     tabular: false,
     myanmar: myanmar,
   );
 
   static TextStyle buttonLabel(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 19,
     roleMyLineHeight: 1.6,
     fontWeight: FontWeight.w600,
-    letterSpacing: 0.05,
+    letterSpacing: 0,
     tabular: false,
     myanmar: myanmar,
   );

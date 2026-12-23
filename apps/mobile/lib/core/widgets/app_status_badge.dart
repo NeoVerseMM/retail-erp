@@ -12,8 +12,10 @@ typedef AppL10nStatusLabel = String Function(AppL10n l10n);
 
 typedef _StatusBadgeSpec = ({AppStatusTone tone, IconData icon, AppL10nStatusLabel labelBuilder});
 
-/// Shared `DESIGN.md` capsule pill combining an icon and text label (never color
-/// alone) with semantic tones, accessible contrast, and Myanmar script safety.
+/// Shared Indigo Ledger capsule pill (`DESIGN.md`) combining a filled semantic
+/// icon and localized Title Case text on a soft tinted borderless fill
+/// (upgrading automatically to a crisp `1 dp` border under High Contrast) with
+/// WCAG 2.1 AA contrast and Myanmar script safety.
 class AppStatusBadge extends StatelessWidget {
   const AppStatusBadge({
     super.key,
@@ -239,21 +241,46 @@ class AppStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final highContrast = context.isHighContrast;
     final resolvedLabel = labelBuilder != null ? labelBuilder!(context.l10n) : label;
     final hasMyanmar = context.isMyanmarLocale || _myanmarScriptPattern.hasMatch(resolvedLabel);
-    // Option A2 (Neutral-First Precision): calm neutral pill surface + 1px hairline +
-    // high-contrast primary text while the filled micro-glyph carries the semantic tone.
-    final Color iconColor = switch (tone) {
-      AppStatusTone.neutral => colors.textMuted,
-      AppStatusTone.info => colors.iconInfo,
-      AppStatusTone.success => colors.iconSuccess,
-      AppStatusTone.warning => colors.iconWarning,
-      AppStatusTone.danger => colors.iconDanger,
-      AppStatusTone.loyalty => colors.iconPurple,
+
+    final ({Color bg, Color fg, Color border}) palette = switch (tone) {
+      AppStatusTone.neutral => (
+        bg: colors.surfaceSubtle,
+        fg: colors.textSecondary,
+        border: colors.controlBorder,
+      ),
+      AppStatusTone.info => (
+        bg: colors.accentSoft,
+        fg: colors.accent,
+        border: colors.accentSoftBorder,
+      ),
+      AppStatusTone.success => (
+        bg: colors.successSoft,
+        fg: colors.success,
+        border: colors.successBorder,
+      ),
+      AppStatusTone.warning => (
+        bg: colors.warningSoft,
+        fg: colors.warning,
+        border: colors.warningBorder,
+      ),
+      AppStatusTone.danger => (
+        bg: colors.dangerSoft,
+        fg: colors.danger,
+        border: colors.dangerBorder,
+      ),
+      AppStatusTone.loyalty => (
+        bg: colors.loyaltySoft,
+        fg: colors.loyalty,
+        border: colors.loyaltyBorder,
+      ),
     };
+
     final EdgeInsets padding = switch (size) {
-      AppStatusBadgeSize.sm => EdgeInsets.symmetric(horizontal: 8, vertical: hasMyanmar ? 3 : 2.5),
-      AppStatusBadgeSize.md => EdgeInsets.symmetric(horizontal: 10, vertical: hasMyanmar ? 4.5 : 4),
+      AppStatusBadgeSize.sm => EdgeInsets.symmetric(horizontal: 9, vertical: hasMyanmar ? 3.5 : 3),
+      AppStatusBadgeSize.md => EdgeInsets.symmetric(horizontal: 11, vertical: hasMyanmar ? 5 : 4.5),
     };
     final double iconSize = switch (size) {
       AppStatusBadgeSize.sm => 13,
@@ -269,24 +296,21 @@ class AppStatusBadge extends StatelessWidget {
       curve: AppMotion.curve(context, AppMotion.curveStandard),
       padding: padding,
       decoration: BoxDecoration(
-        color: colors.surfaceSubtle,
+        color: palette.bg,
         borderRadius: BorderRadius.circular(AppRadius.badge),
-        border: Border.all(color: colors.border, width: 1),
+        border: highContrast ? Border.all(color: palette.border, width: 1) : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
-          Icon(icon, size: iconSize, color: iconColor),
+          Icon(icon, size: iconSize, color: palette.fg),
           SizedBox(width: gap),
           Flexible(
             child: Text(
               resolvedLabel,
               style: AppTypography.withMyanmarSafety(
-                AppTypography.label(
-                  colors.textPrimary,
-                  myanmar: hasMyanmar,
-                ).copyWith(fontWeight: FontWeight.w500),
+                AppTypography.label(palette.fg, myanmar: hasMyanmar),
                 forceLineHeight: hasMyanmar,
               ),
               softWrap: true,

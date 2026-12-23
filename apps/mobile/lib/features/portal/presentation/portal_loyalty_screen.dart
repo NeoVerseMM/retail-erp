@@ -52,11 +52,12 @@ class PortalLoyaltyScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final loyaltyAsync = ref.watch(portalLoyaltyProvider);
     final colors = context.appColors;
+    final highContrast = context.isHighContrast;
     final l10n = context.l10n;
     final isMyanmar = context.isMyanmarLocale;
     final horizontalPadding = AppBreakpoints.isTabletOrWider(MediaQuery.sizeOf(context).width)
-        ? AppSpacing.lg
-        : AppSpacing.md;
+        ? AppSpacing.xl
+        : AppSpacing.lg;
 
     final summary = loyaltyAsync.asData?.value;
     if (summary == null) {
@@ -64,7 +65,12 @@ class PortalLoyaltyScreen extends ConsumerWidget {
         onRefresh: () => _handleRefresh(context, ref, l10n),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: AppSpacing.lg),
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            AppSpacing.sm,
+            horizontalPadding,
+            AppSpacing.xxl,
+          ),
           children: <Widget>[
             if (loyaltyAsync.isLoading)
               AppLoadingState(message: l10n.loadingLoyaltyLedger)
@@ -87,7 +93,12 @@ class PortalLoyaltyScreen extends ConsumerWidget {
       onRefresh: () => _handleRefresh(context, ref, l10n),
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: AppSpacing.lg),
+        padding: EdgeInsets.fromLTRB(
+          horizontalPadding,
+          AppSpacing.sm,
+          horizontalPadding,
+          AppSpacing.xxl,
+        ),
         itemCount: itemCount,
         itemBuilder: (context, index) {
           if (index == 0) {
@@ -95,33 +106,35 @@ class PortalLoyaltyScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 AppCard(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  borderRadius: AppRadius.dialog,
+                  padding: const EdgeInsets.all(AppSpacing.xl),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Row(
                         children: <Widget>[
-                          ExcludeSemantics(
-                            child: Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                color: colors.iconPurple.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(AppRadius.metricIcon),
-                              ),
-                              child: Icon(Icons.stars_outlined, color: colors.iconPurple, size: 18),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
                           Expanded(
                             child: Text(
                               l10n.availableLoyaltyBalanceLabel,
-                              style: AppTypography.label(colors.textSecondary, myanmar: isMyanmar),
+                              style: AppTypography.label(colors.textMuted, myanmar: isMyanmar),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          ExcludeSemantics(
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: colors.loyaltySoft,
+                                shape: BoxShape.circle,
+                              ),
+                              alignment: Alignment.center,
+                              child: Icon(Icons.stars_rounded, color: colors.loyalty, size: 21),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: AppSpacing.sm),
+                      const SizedBox(height: AppSpacing.xs),
                       Text(
                         MoneyFormatter.formatPoints(
                           summary.currentBalance,
@@ -129,52 +142,84 @@ class PortalLoyaltyScreen extends ConsumerWidget {
                         ),
                         style: AppTypography.displayHero(colors.textPrimary, myanmar: isMyanmar),
                       ),
+                      const SizedBox(height: AppSpacing.lg),
+                      Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: highContrast ? colors.controlBorder : colors.border,
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final textScale = MediaQuery.textScalerOf(context).scale(1);
+                          final stack = textScale > 1.35 || constraints.maxWidth < 300;
+                          final earned = Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                l10n.lifetimeEarnedLabel,
+                                style: AppTypography.caption(colors.textMuted, myanmar: isMyanmar),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                MoneyFormatter.formatPoints(
+                                  summary.lifetimeEarned,
+                                  showPlusSign: true,
+                                  unitLabel: l10n.pointsUnitLabel,
+                                ),
+                                style: AppTypography.financialAmount(
+                                  colors.success,
+                                  myanmar: isMyanmar,
+                                ),
+                              ),
+                            ],
+                          );
+                          final redeemed = Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                l10n.lifetimeRedeemedLabel,
+                                style: AppTypography.caption(colors.textMuted, myanmar: isMyanmar),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                MoneyFormatter.formatPoints(
+                                  summary.lifetimeRedeemed,
+                                  unitLabel: l10n.pointsUnitLabel,
+                                ),
+                                style: AppTypography.financialAmount(
+                                  colors.textPrimary,
+                                  myanmar: isMyanmar,
+                                ),
+                              ),
+                            ],
+                          );
+                          if (stack) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                earned,
+                                const SizedBox(height: AppSpacing.md),
+                                redeemed,
+                              ],
+                            );
+                          }
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Expanded(child: earned),
+                              const SizedBox(width: AppSpacing.md),
+                              Expanded(child: redeemed),
+                            ],
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final textScale = MediaQuery.textScalerOf(context).scale(1);
-                    final stack = textScale > 1.35 || constraints.maxWidth < 340;
-                    final earned = AppMetricTile(
-                      label: l10n.lifetimeEarnedLabel,
-                      value: MoneyFormatter.formatPoints(
-                        summary.lifetimeEarned,
-                        unitLabel: l10n.pointsUnitLabel,
-                      ),
-                      icon: Icons.trending_up,
-                    );
-                    final redeemed = AppMetricTile(
-                      label: l10n.lifetimeRedeemedLabel,
-                      value: MoneyFormatter.formatPoints(
-                        summary.lifetimeRedeemed,
-                        unitLabel: l10n.pointsUnitLabel,
-                      ),
-                      icon: Icons.redeem_outlined,
-                    );
-                    if (stack) {
-                      return Column(
-                        children: <Widget>[
-                          earned,
-                          const SizedBox(height: AppSpacing.sm),
-                          redeemed,
-                        ],
-                      );
-                    }
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Expanded(child: earned),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(child: redeemed),
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.xl),
                 AppSectionHeader(title: l10n.pointsLedgerTitle),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.sm),
                 if (txs.isEmpty)
                   AppEmptyState(
                     icon: Icons.stars_outlined,
@@ -188,7 +233,7 @@ class PortalLoyaltyScreen extends ConsumerWidget {
           final txIndex = index - 1;
           if (txIndex == txs.length) {
             return Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              padding: const EdgeInsets.only(top: AppSpacing.md),
               child: AppButton(
                 label: l10n.loadMoreLabel,
                 icon: Icons.expand_more_rounded,
@@ -200,9 +245,10 @@ class PortalLoyaltyScreen extends ConsumerWidget {
             );
           }
 
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: _LoyaltyTransactionCard(tx: txs[txIndex], isMyanmar: isMyanmar),
+          return _LoyaltyTransactionRow(
+            tx: txs[txIndex],
+            isMyanmar: isMyanmar,
+            groupPosition: AppCardGroupPosition.forIndex(txIndex, txs.length),
           );
         },
       ),
@@ -210,11 +256,16 @@ class PortalLoyaltyScreen extends ConsumerWidget {
   }
 }
 
-class _LoyaltyTransactionCard extends StatelessWidget {
-  const _LoyaltyTransactionCard({required this.tx, required this.isMyanmar});
+class _LoyaltyTransactionRow extends StatelessWidget {
+  const _LoyaltyTransactionRow({
+    required this.tx,
+    required this.isMyanmar,
+    required this.groupPosition,
+  });
 
   final PortalLoyaltyTransaction tx;
   final bool isMyanmar;
+  final AppCardGroupPosition groupPosition;
 
   @override
   Widget build(BuildContext context) {
@@ -251,7 +302,7 @@ class _LoyaltyTransactionCard extends StatelessWidget {
           rowCrossAxisAlignment: CrossAxisAlignment.center,
           leading: Text(
             '$refTypeLabel • ${DateFormatter.formatDateTime(tx.createdAt)}',
-            style: AppTypography.caption(colors.textSecondary, myanmar: isMyanmar),
+            style: AppTypography.caption(colors.textMuted, myanmar: isMyanmar),
           ),
           trailing: Text(
             '${l10n.balanceAfterLabel}: ${MoneyFormatter.formatPoints(tx.balanceAfter, unitLabel: l10n.pointsUnitLabel)}',
@@ -259,7 +310,7 @@ class _LoyaltyTransactionCard extends StatelessWidget {
           ),
         ),
         if (tx.notes != null && tx.notes!.trim().isNotEmpty) ...<Widget>[
-          const SizedBox(height: 2),
+          const SizedBox(height: 3),
           Text(
             tx.notes!,
             style: AppTypography.withMyanmarSafety(
@@ -272,7 +323,9 @@ class _LoyaltyTransactionCard extends StatelessWidget {
 
     return MergeSemantics(
       child: AppCard(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        groupPosition: groupPosition,
+        dividerIndent: isLargeText ? AppSpacing.md : 58,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         child: isLargeText
             ? detailsColumn
             : Row(
@@ -280,16 +333,17 @@ class _LoyaltyTransactionCard extends StatelessWidget {
                 children: <Widget>[
                   ExcludeSemantics(
                     child: Container(
-                      width: 36,
-                      height: 36,
+                      width: 34,
+                      height: 34,
                       decoration: BoxDecoration(
-                        color: colors.surfaceSubtle,
-                        borderRadius: BorderRadius.circular(AppRadius.metricIcon),
+                        color: isNeg ? colors.dangerSoft : colors.successSoft,
+                        shape: BoxShape.circle,
                       ),
+                      alignment: Alignment.center,
                       child: Icon(
                         isNeg ? Icons.north_east_rounded : Icons.south_west_rounded,
-                        size: 18,
-                        color: colors.textSecondary,
+                        size: 17,
+                        color: isNeg ? colors.danger : colors.success,
                       ),
                     ),
                   ),

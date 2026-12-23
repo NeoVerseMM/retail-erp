@@ -242,6 +242,8 @@ class AppL10n {
     required this.clearFiltersAction,
     required this.signOutLabel,
     required this.accountSectionLabel,
+    required this.copyWalletTooltip,
+    required this.walletCopiedMessage,
   });
 
   final AppLocaleCode localeCode;
@@ -459,6 +461,8 @@ class AppL10n {
   final String clearFiltersAction;
   final String signOutLabel;
   final String accountSectionLabel;
+  final String copyWalletTooltip;
+  final String walletCopiedMessage;
 
   static const LocalizationsDelegate<AppL10n> delegate = _AppL10nDelegate();
 
@@ -777,6 +781,8 @@ class AppL10n {
     clearFiltersAction: 'Clear Search',
     signOutLabel: 'Sign Out',
     accountSectionLabel: 'Signed-In Account',
+    copyWalletTooltip: 'Copy wallet number',
+    walletCopiedMessage: 'Wallet number copied to clipboard.',
   );
 
   static const AppL10n my = AppL10n._(
@@ -996,5 +1002,7 @@ class AppL10n {
     clearFiltersAction: 'ရှာဖွေမှု ရှင်းမည်',
     signOutLabel: 'အကောင့်မှ ထွက်မည်',
     accountSectionLabel: 'ဝင်ရောက်ထားသော အကောင့်',
+    copyWalletTooltip: 'အကောင့်နံပါတ် ကူးယူမည်',
+    walletCopiedMessage: 'အကောင့်နံပါတ်ကို ကူးယူပြီးပါပြီ။',
   );
 }

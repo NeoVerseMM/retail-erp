@@ -42,8 +42,9 @@ class AppMoneyText extends StatelessWidget {
   }
 }
 
-/// Shared `DESIGN.md` KPI card with icon badge, label, tabular financial
-/// value, optional hint line, and disclosure chevron when interactive (`onTap != null`).
+/// Shared Indigo Ledger KPI card (`DESIGN.md`) with circular tinted icon badge,
+/// label, tabular financial value, optional hint line, and disclosure chevron
+/// when interactive (`onTap != null`).
 class AppMetricTile extends StatelessWidget {
   const AppMetricTile({
     super.key,
@@ -73,8 +74,8 @@ class AppMetricTile extends StatelessWidget {
     final labelMyanmar = isMyanmar || _myanmarScriptPattern.hasMatch(label);
     final valueMyanmar = isMyanmar || _myanmarScriptPattern.hasMatch(value);
     final hintMyanmar = hint != null && (isMyanmar || _myanmarScriptPattern.hasMatch(hint!));
-    final fg = accentColor ?? colors.textSecondary;
-    final bg = softBackgroundColor ?? colors.surfaceSubtle;
+    final fg = accentColor ?? colors.accent;
+    final bg = softBackgroundColor ?? colors.accentSoft;
     final resolvedValueStyle = AppTypography.withMyanmarSafety(
       valueStyle ?? AppTypography.financialAmount(colors.textPrimary, myanmar: valueMyanmar),
       forceLineHeight: valueMyanmar,
@@ -88,32 +89,27 @@ class AppMetricTile extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Container(
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: BorderRadius.circular(AppRadius.metricIcon),
-                ),
-                child: Icon(icon, size: 15, color: fg),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  label,
-                  style: AppTypography.label(colors.textSecondary, myanmar: labelMyanmar),
+              ExcludeSemantics(
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+                  alignment: Alignment.center,
+                  child: Icon(icon, size: 16, color: fg),
                 ),
               ),
-              if (onTap != null) ...<Widget>[
-                const SizedBox(width: AppSpacing.xs),
+              const Spacer(),
+              if (onTap != null)
                 Icon(Icons.chevron_right_rounded, size: 18, color: colors.textMuted),
-              ],
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.sm),
+          Text(label, style: AppTypography.caption(colors.textMuted, myanmar: labelMyanmar)),
+          const SizedBox(height: 2),
           Text(value, style: resolvedValueStyle),
           if (hint != null) ...<Widget>[
             const SizedBox(height: 2),
-            Text(hint!, style: AppTypography.caption(colors.textMuted, myanmar: hintMyanmar)),
+            Text(hint!, style: AppTypography.helperText(colors.textMuted, myanmar: hintMyanmar)),
           ],
         ],
       ),

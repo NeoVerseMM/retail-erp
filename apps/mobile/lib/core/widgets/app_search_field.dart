@@ -4,9 +4,10 @@ import '../l10n/app_l10n.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
-/// Shared pill-shaped search field (`DESIGN.md` Global Rounded Geometry)
-/// enforcing capsule borders, aligned search icon, comfortable internal padding,
-/// circular clear button, and explicit screen-reader semantics.
+/// Shared Indigo Ledger pill-shaped search field (`DESIGN.md`) using a calm
+/// borderless `surfaceSubtle` fill (upgrading automatically to `controlBorder`
+/// under High Contrast), aligned search glyph, circular clear button, runtime
+/// `EN <-> MY` script detection, and explicit screen-reader semantics.
 class AppSearchField extends StatefulWidget {
   const AppSearchField({
     super.key,
@@ -113,11 +114,10 @@ class _AppSearchFieldState extends State<AppSearchField> {
         isMyanmar || AppSearchField._myanmarScriptPattern.hasMatch(effectiveHintText);
     final effectiveClearTooltip = widget.clearTooltip ?? context.l10n.clearSearchTooltip;
     final pillRadius = BorderRadius.circular(AppRadius.search);
-    final restingBorderColor = highContrast ? colors.controlBorder : colors.border;
-    final outline = OutlineInputBorder(
-      borderRadius: pillRadius,
-      borderSide: BorderSide(color: restingBorderColor),
-    );
+    final BorderSide restingSide = highContrast
+        ? BorderSide(color: colors.controlBorder, width: 1)
+        : BorderSide.none;
+    final outline = OutlineInputBorder(borderRadius: pillRadius, borderSide: restingSide);
 
     return TextFormField(
       controller: widget.controller,
@@ -132,8 +132,9 @@ class _AppSearchFieldState extends State<AppSearchField> {
         hintStyle: AppTypography.body(colors.textMuted, myanmar: hintMyanmar),
         filled: true,
         fillColor: colors.surfaceSubtle,
+        constraints: const BoxConstraints(minHeight: AppTouchTarget.minSize),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        prefixIcon: Icon(Icons.search, size: 18, color: colors.textMuted),
+        prefixIcon: Icon(Icons.search_rounded, size: 20, color: colors.textMuted),
         prefixIconConstraints: const BoxConstraints(
           minWidth: AppTouchTarget.minSize,
           minHeight: AppTouchTarget.minSize,
@@ -161,7 +162,9 @@ class _AppSearchFieldState extends State<AppSearchField> {
         enabledBorder: outline,
         disabledBorder: OutlineInputBorder(
           borderRadius: pillRadius,
-          borderSide: BorderSide(color: restingBorderColor.withValues(alpha: 0.5)),
+          borderSide: highContrast
+              ? BorderSide(color: colors.controlBorder.withValues(alpha: 0.5))
+              : BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: pillRadius,

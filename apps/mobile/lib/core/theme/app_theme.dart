@@ -80,23 +80,22 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.card),
-          side: BorderSide(color: colors.border, width: 1),
+          side: isHighContrast
+              ? BorderSide(color: colors.controlBorder, width: 1)
+              : BorderSide.none,
         ),
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: colors.surface,
+        backgroundColor: colors.canvas,
         foregroundColor: colors.textPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
-        titleSpacing: 14,
-        titleTextStyle: AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
-        shape: Border(
-          bottom: BorderSide(
-            color: isHighContrast ? colors.controlBorder : colors.border,
-            width: 1,
-          ),
-        ),
+        titleSpacing: AppSpacing.lg,
+        titleTextStyle: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMyanmar),
+        shape: isHighContrast
+            ? Border(bottom: BorderSide(color: colors.controlBorder, width: 1))
+            : null,
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: colors.surface,
@@ -111,7 +110,7 @@ abstract final class AppTheme {
           if (states.contains(WidgetState.selected)) {
             return IconThemeData(color: colors.accent, size: 22);
           }
-          return IconThemeData(color: colors.textSecondary, size: 22);
+          return IconThemeData(color: colors.textMuted, size: 22);
         }),
         labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((states) {
           if (states.contains(WidgetState.selected)) {
@@ -120,7 +119,7 @@ abstract final class AppTheme {
               myanmar: isMyanmar,
             ).copyWith(fontWeight: FontWeight.w600);
           }
-          return AppTypography.navigationLabel(colors.textSecondary, myanmar: isMyanmar);
+          return AppTypography.navigationLabel(colors.textMuted, myanmar: isMyanmar);
         }),
       ),
       navigationRailTheme: NavigationRailThemeData(
@@ -130,13 +129,13 @@ abstract final class AppTheme {
         indicatorShape: AppRadius.pillShape,
         labelType: NavigationRailLabelType.all,
         selectedIconTheme: IconThemeData(color: colors.accent, size: 22),
-        unselectedIconTheme: IconThemeData(color: colors.textSecondary, size: 22),
+        unselectedIconTheme: IconThemeData(color: colors.textMuted, size: 22),
         selectedLabelTextStyle: AppTypography.navigationLabel(
           colors.accent,
           myanmar: isMyanmar,
         ).copyWith(fontWeight: FontWeight.w600),
         unselectedLabelTextStyle: AppTypography.navigationLabel(
-          colors.textSecondary,
+          colors.textMuted,
           myanmar: isMyanmar,
         ),
       ),
@@ -146,14 +145,14 @@ abstract final class AppTheme {
           if (states.contains(WidgetState.selected)) {
             return colors.accentSoft;
           }
-          return colors.surfaceSubtle;
+          return colors.surface;
         }),
-        backgroundColor: colors.surfaceSubtle,
+        backgroundColor: colors.surface,
         selectedColor: colors.accentSoft,
         secondarySelectedColor: colors.accentSoft,
         checkmarkColor: colors.accent,
         deleteIconColor: colors.textSecondary,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         labelPadding: const EdgeInsets.symmetric(horizontal: 4),
         shape: AppRadius.pillShape,
         side: WidgetStateBorderSide.resolveWith((states) {
@@ -167,7 +166,7 @@ abstract final class AppTheme {
             if (states.contains(WidgetState.selected)) {
               return colors.accent;
             }
-            return colors.textPrimary;
+            return colors.textSecondary;
           }),
         ),
         secondaryLabelStyle: AppTypography.label(colors.accent, myanmar: isMyanmar),
@@ -198,22 +197,25 @@ abstract final class AppTheme {
       ),
       dividerTheme: DividerThemeData(color: colors.border, thickness: 1, space: 1),
       inputDecorationTheme: InputDecorationTheme(
-        isDense: true,
         filled: true,
-        fillColor: colors.surfaceSubtle,
-        constraints: const BoxConstraints(minHeight: AppTouchTarget.minSize),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        fillColor: colors.surface,
+        constraints: const BoxConstraints(minHeight: 52),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         prefixIconConstraints: const BoxConstraints(
-          minWidth: 42,
+          minWidth: 44,
           minHeight: AppTouchTarget.minSize,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.control),
-          borderSide: BorderSide(color: colors.border),
+          borderSide: isHighContrast
+              ? BorderSide(color: colors.controlBorder, width: 1)
+              : BorderSide(color: colors.border, width: 1),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.control),
-          borderSide: BorderSide(color: colors.border),
+          borderSide: isHighContrast
+              ? BorderSide(color: colors.controlBorder, width: 1)
+              : BorderSide(color: colors.border, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.control),
@@ -221,7 +223,7 @@ abstract final class AppTheme {
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.control),
-          borderSide: BorderSide(color: colors.danger),
+          borderSide: BorderSide(color: colors.danger, width: 1),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.control),
@@ -253,11 +255,13 @@ abstract final class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: colors.surface,
         elevation: 8,
-        shadowColor: isDark ? const Color(0x99000000) : const Color(0x260D1B31),
+        shadowColor: isDark ? const Color(0x99000000) : const Color(0x26111625),
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.dialog),
-          side: BorderSide(color: colors.border),
+          side: isHighContrast
+              ? BorderSide(color: colors.controlBorder, width: 1)
+              : BorderSide.none,
         ),
       ),
       drawerTheme: DrawerThemeData(
@@ -270,11 +274,11 @@ abstract final class AppTheme {
       popupMenuTheme: PopupMenuThemeData(
         color: colors.surfaceElevated,
         elevation: 8,
-        shadowColor: isDark ? const Color(0x99000000) : const Color(0x260D1B31),
+        shadowColor: isDark ? const Color(0x99000000) : const Color(0x26111625),
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.card),
-          side: BorderSide(color: colors.border),
+          side: BorderSide(color: isHighContrast ? colors.controlBorder : colors.border),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
@@ -285,7 +289,7 @@ abstract final class AppTheme {
         actionTextColor: colors.accent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.card),
-          side: BorderSide(color: colors.border),
+          side: BorderSide(color: isHighContrast ? colors.controlBorder : colors.border),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -294,7 +298,7 @@ abstract final class AppTheme {
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: colors.primary,
         foregroundColor: colors.onPrimary,
-        elevation: 3,
+        elevation: 2,
         shape: AppRadius.pillShape,
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(

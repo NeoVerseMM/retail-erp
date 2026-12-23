@@ -175,8 +175,16 @@ export function AdminUtilityBar({
 
   return (
     <>
-      <header className="erp-mist-bar sticky top-0 z-30 border-b px-2.5 sm:px-3.5 lg:px-4 print-hidden">
-        <div className="flex min-h-10 items-center justify-between gap-2 py-1">
+      <header
+        className={`erp-mist-bar sticky top-0 z-30 border-b px-2.5 sm:px-3.5 lg:px-4 print-hidden ${
+          isDrawer ? "lg:rounded-t-[var(--radius-md)]" : ""
+        }`}
+      >
+        <div
+          className={`flex min-h-10 items-center justify-between gap-2 py-1 ${
+            isDrawer ? "lg:min-h-12" : ""
+          }`}
+        >
           {/* Left cluster: menu trigger / collapse + page title + inline badge slot */}
           <div
             data-testid="header-left-cluster"

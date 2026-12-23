@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_l10n.dart';
@@ -45,6 +46,7 @@ class AppReceiptShopHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final highContrast = context.isHighContrast;
     final l10n = context.l10n;
     final isMyanmar = context.isMyanmarLocale;
 
@@ -65,7 +67,7 @@ class AppReceiptShopHeader extends StatelessWidget {
         AppBilingualName(
           primary: shopTitle,
           secondary: shopSecondary,
-          primaryStyle: AppTypography.body(colors.textSecondary, myanmar: true),
+          primaryStyle: AppTypography.bodyStrong(colors.textPrimary, myanmar: true),
           secondaryStyle: AppTypography.caption(colors.textMuted, myanmar: true),
         ),
         if (distinctTagline != null) ...[
@@ -90,11 +92,11 @@ class AppReceiptShopHeader extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
             decoration: BoxDecoration(
               color: colors.surfaceSubtle,
-              borderRadius: BorderRadius.circular(AppRadius.control),
-              border: Border.all(color: colors.border),
+              borderRadius: BorderRadius.circular(AppRadius.metricIcon),
+              border: highContrast ? Border.all(color: colors.controlBorder) : null,
             ),
             child: Text(
               cleanHeaderNote,
@@ -131,6 +133,30 @@ class AppReceiptWalletCard extends StatelessWidget {
     return '${phone.trim()} ($trimmedName)';
   }
 
+  Future<void> _copyWalletPhone(BuildContext context, String phone) async {
+    await Clipboard.setData(ClipboardData(text: phone.trim()));
+    if (!context.mounted) return;
+    await HapticFeedback.lightImpact();
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            l10n.walletCopiedMessage,
+            style: AppTypography.withMyanmarSafety(
+              AppTypography.body(colors.textPrimary, myanmar: context.isMyanmarLocale),
+              forceLineHeight: context.isMyanmarLocale,
+            ),
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final kbz = kbzPayPhone?.trim();
@@ -142,33 +168,141 @@ class AppReceiptWalletCard extends StatelessWidget {
     }
 
     final colors = context.appColors;
+    final highContrast = context.isHighContrast;
     final l10n = context.l10n;
     final titleText = title ?? l10n.walletInfoTitle;
     final titleMyanmar = context.isMyanmarLocale || _myanmarScriptPattern.hasMatch(titleText);
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: colors.surfaceSubtle,
         borderRadius: BorderRadius.circular(AppRadius.control),
-        border: Border.all(color: colors.border, width: 1),
+        border: highContrast ? Border.all(color: colors.controlBorder, width: 1) : null,
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            titleText,
-            style: AppTypography.withMyanmarSafety(
-              AppTypography.subsectionTitle(colors.textPrimary, myanmar: titleMyanmar),
-              forceLineHeight: titleMyanmar,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 6),
+            child: Text(
+              titleText,
+              style: AppTypography.withMyanmarSafety(
+                AppTypography.subsectionTitle(colors.textPrimary, myanmar: titleMyanmar),
+                forceLineHeight: titleMyanmar,
+              ),
             ),
           ),
-          const SizedBox(height: AppSpacing.xs),
           if (hasKbz)
-            AppKeyValueRow(label: l10n.kbzPayLabel, value: _formatWalletValue(kbz, kbzPayName)),
+            _WalletCopyRow(
+              badgeLetter: 'K',
+              badgeBg: colors.accentSoft,
+              badgeFg: colors.accent,
+              label: l10n.kbzPayLabel,
+              formattedValue: _formatWalletValue(kbz, kbzPayName),
+              tooltip: l10n.copyWalletTooltip,
+              onTap: () => _copyWalletPhone(context, kbz),
+            ),
+          if (hasKbz && hasWave)
+            Divider(
+              height: 1,
+              thickness: 1,
+              indent: 60,
+              endIndent: AppSpacing.lg,
+              color: highContrast ? colors.controlBorder : colors.border,
+            ),
           if (hasWave)
-            AppKeyValueRow(label: l10n.wavePayLabel, value: _formatWalletValue(wave, wavePayName)),
+            _WalletCopyRow(
+              badgeLetter: 'W',
+              badgeBg: colors.warningSoft,
+              badgeFg: colors.warning,
+              label: l10n.wavePayLabel,
+              formattedValue: _formatWalletValue(wave, wavePayName),
+              tooltip: l10n.copyWalletTooltip,
+              onTap: () => _copyWalletPhone(context, wave),
+            ),
         ],
+      ),
+    );
+  }
+}
+
+class _WalletCopyRow extends StatelessWidget {
+  const _WalletCopyRow({
+    required this.badgeLetter,
+    required this.badgeBg,
+    required this.badgeFg,
+    required this.label,
+    required this.formattedValue,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final String badgeLetter;
+  final Color badgeBg;
+  final Color badgeFg;
+  final String label;
+  final String formattedValue;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final isMyanmar = context.isMyanmarLocale;
+    final valueMyanmar = isMyanmar || _myanmarScriptPattern.hasMatch(formattedValue);
+
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: true,
+        hint: tooltip,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouchTarget.minSize),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: <Widget>[
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(color: badgeBg, shape: BoxShape.circle),
+                      alignment: Alignment.center,
+                      child: Text(badgeLetter, style: AppTypography.label(badgeFg)),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          label,
+                          style: AppTypography.caption(colors.textMuted, myanmar: isMyanmar),
+                        ),
+                        Text(
+                          formattedValue,
+                          style: AppTypography.withMyanmarSafety(
+                            AppTypography.bodyStrong(colors.textPrimary, myanmar: valueMyanmar),
+                            forceLineHeight: valueMyanmar,
+                          ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  ExcludeSemantics(
+                    child: Icon(Icons.content_copy_rounded, size: 17, color: colors.accent),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

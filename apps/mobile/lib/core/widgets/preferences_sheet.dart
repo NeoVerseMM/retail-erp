@@ -14,22 +14,72 @@ import 'app_button.dart';
 import 'app_feedback.dart';
 import 'diagnostics_sheet.dart';
 
+String _extractInitials(String? fullName) {
+  final trimmed = fullName?.trim();
+  if (trimmed == null || trimmed.isEmpty) {
+    return '';
+  }
+  final parts = trimmed.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList(growable: false);
+  if (parts.isEmpty) return '';
+  final latin = RegExp(r'[A-Za-z0-9]');
+  final latinLetters = parts
+      .map((p) => p.split('').firstWhere((ch) => latin.hasMatch(ch), orElse: () => ''))
+      .where((c) => c.isNotEmpty)
+      .toList(growable: false);
+  if (latinLetters.length >= 2) {
+    return '${latinLetters.first}${latinLetters.last}'.toUpperCase();
+  }
+  if (latinLetters.length == 1) {
+    return latinLetters.first.toUpperCase();
+  }
+  return '';
+}
+
 /// Accessible AppBar icon button (`>= 48 x 48 dp`) opening [PreferencesSheet].
+/// When [monogramName] yields Latin initials, renders a clean circular avatar
+/// badge (`accentSoft` / `accent`, `>= 6.3:1` contrast); otherwise renders a
+/// clean circular tune icon button on `colors.surface`.
 class PreferencesAppBarButton extends StatelessWidget {
-  const PreferencesAppBarButton({super.key, this.isReleaseMode = kReleaseMode});
+  const PreferencesAppBarButton({super.key, this.isReleaseMode = kReleaseMode, this.monogramName});
 
   final bool isReleaseMode;
+  final String? monogramName;
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: context.l10n.preferencesTooltip,
-      constraints: const BoxConstraints(
-        minWidth: AppTouchTarget.minSize,
-        minHeight: AppTouchTarget.minSize,
+    final colors = context.appColors;
+    final highContrast = context.isHighContrast;
+    final initials = _extractInitials(monogramName);
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
+      child: IconButton(
+        tooltip: context.l10n.preferencesTooltip,
+        constraints: const BoxConstraints(
+          minWidth: AppTouchTarget.minSize,
+          minHeight: AppTouchTarget.minSize,
+        ),
+        padding: EdgeInsets.zero,
+        onPressed: () => showPreferencesSheet(context, isReleaseMode: isReleaseMode),
+        icon: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: initials.isNotEmpty ? colors.accentSoft : colors.surface,
+            shape: BoxShape.circle,
+            border: highContrast
+                ? Border.all(
+                    color: initials.isNotEmpty ? colors.accent : colors.controlBorder,
+                    width: 1,
+                  )
+                : null,
+          ),
+          alignment: Alignment.center,
+          child: initials.isNotEmpty
+              ? Text(initials, style: AppTypography.label(colors.accent))
+              : Icon(Icons.tune_outlined, size: 20, color: colors.textPrimary),
+        ),
       ),
-      onPressed: () => showPreferencesSheet(context, isReleaseMode: isReleaseMode),
-      icon: const Icon(Icons.tune_outlined),
     );
   }
 }
@@ -56,6 +106,7 @@ class PreferencesSheet extends ConsumerWidget {
     final hasActiveSession = session != null && session.actorType == AppActorType.customer;
     final l10n = context.l10n;
     final colors = context.appColors;
+    final highContrast = context.isHighContrast;
     final isMyanmar = context.isMyanmarLocale;
 
     final String? accountName = hasActiveSession
@@ -63,6 +114,7 @@ class PreferencesSheet extends ConsumerWidget {
               ? session.customer!.name.trim()
               : session.user.fullName.trim())
         : null;
+    final String accountInitials = _extractInitials(accountName);
     final List<String> accountMetaParts = hasActiveSession
         ? <String>[
             if (session.customer?.code.trim().isNotEmpty ?? false) session.customer!.code.trim(),
@@ -106,7 +158,7 @@ class PreferencesSheet extends ConsumerWidget {
               style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMyanmar),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.sm),
           Wrap(
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.sm,
@@ -148,7 +200,7 @@ class PreferencesSheet extends ConsumerWidget {
               style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMyanmar),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.sm),
           Wrap(
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.sm,
@@ -174,37 +226,32 @@ class PreferencesSheet extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          const Divider(),
-          const SizedBox(height: AppSpacing.sm),
+          Divider(color: highContrast ? colors.controlBorder : colors.border),
+          const SizedBox(height: AppSpacing.md),
           if (hasActiveSession && accountName != null && accountName.isNotEmpty) ...<Widget>[
             DecoratedBox(
               decoration: BoxDecoration(
                 color: colors.surfaceSubtle,
                 borderRadius: BorderRadius.circular(AppRadius.control),
-                border: Border.all(color: colors.border, width: 1),
+                border: highContrast ? Border.all(color: colors.controlBorder, width: 1) : null,
               ),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 12),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
                     ExcludeSemantics(
                       child: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: colors.surface,
-                          borderRadius: BorderRadius.circular(AppRadius.metricIcon),
-                          border: Border.all(color: colors.border, width: 1),
-                        ),
-                        child: Icon(
-                          Icons.person_outline_rounded,
-                          size: 18,
-                          color: colors.textSecondary,
-                        ),
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(color: colors.accentSoft, shape: BoxShape.circle),
+                        alignment: Alignment.center,
+                        child: accountInitials.isNotEmpty
+                            ? Text(accountInitials, style: AppTypography.label(colors.accent))
+                            : Icon(Icons.person_outline_rounded, size: 20, color: colors.accent),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
+                    const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -234,7 +281,7 @@ class PreferencesSheet extends ConsumerWidget {
                 ),
               ),
             ),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacing.md),
           ],
           AppButton(
             label: isReleaseMode ? l10n.supportInfoTitle : l10n.serverAndErrorLogsLabel,
@@ -248,7 +295,7 @@ class PreferencesSheet extends ConsumerWidget {
             AppButton(
               label: l10n.signOutLabel,
               icon: Icons.logout_rounded,
-              variant: AppButtonVariant.secondary,
+              variant: AppButtonVariant.softDanger,
               fullWidth: true,
               onPressed: () {
                 Navigator.of(context).pop();

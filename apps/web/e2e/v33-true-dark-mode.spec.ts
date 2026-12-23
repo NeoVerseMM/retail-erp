@@ -123,7 +123,7 @@ test.describe("Liquid Mist v3.3 — True Dark Mode Refinement & Light Mode Prote
     expect(light.primaryHover).toBe("#2235b5");
     expect(light.accentSoft).toBe("#eef1ff");
 
-    // Verify Light active nav remains unchanged (#f2f4f9 fill + #0d1b31 label)
+    // Verify Light active nav uses Option B elevated porcelain pill (#ffffff fill + #0d1b31 label, no accent bar)
     const activeNavColors = await page.evaluate(() => {
       const el = document.querySelector(
         '[data-testid="erp-drawer-sidebar"] a[aria-current="page"]',
@@ -133,7 +133,7 @@ test.describe("Liquid Mist v3.3 — True Dark Mode Refinement & Light Mode Prote
       return { bg: cs.backgroundColor, color: cs.color };
     });
     expect(activeNavColors).toEqual({
-      bg: "rgb(242, 244, 249)",
+      bg: "rgb(255, 255, 255)",
       color: "rgb(13, 27, 49)",
     });
   });
@@ -166,7 +166,7 @@ test.describe("Liquid Mist v3.3 — True Dark Mode Refinement & Light Mode Prote
     expect(dark.tableRowHover).toBe("#202024");
     expect(dark.segmentSelected).toBe("#2a2a30");
 
-    // Verify Dark active nav uses restrained dark-indigo tint (#161d31) + Periwinkle Sky (#8ab4ff)
+    // Verify Dark active nav uses Option B recessed graphite pill (#1b1b20 fill + #fafafa label, no accent bar)
     const activeNavColors = await page.evaluate(() => {
       const el = document.querySelector(
         '[data-testid="erp-drawer-sidebar"] a[aria-current="page"]',
@@ -176,8 +176,8 @@ test.describe("Liquid Mist v3.3 — True Dark Mode Refinement & Light Mode Prote
       return { bg: cs.backgroundColor, color: cs.color };
     });
     expect(activeNavColors).toEqual({
-      bg: "rgb(22, 29, 49)",
-      color: "rgb(138, 180, 255)",
+      bg: "rgb(27, 27, 32)",
+      color: "rgb(250, 250, 250)",
     });
 
     // Verify ADR-0011 blur cap & zero overflow across desktop & mobile in Dark EN

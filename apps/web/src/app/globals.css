@@ -74,9 +74,12 @@
   --t1-seg-thumb-bg: linear-gradient(180deg, #ffffff 0%, #f7f9fe 100%);
   --t1-seg-thumb-shadow: inset 0 1px 0 rgb(255 255 255 / 0.98), 0 1px 3px rgb(13 27 49 / 0.08);
   --t1-chip-active-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 1px 3px rgb(13 27 49 / 0.14);
-  --t1-nav-active-bg: var(--bg-surface-muted);
-  --t1-nav-active-border: var(--border-subtle);
-  --t1-nav-active-shadow: inset 0 1px 0 rgb(255 255 255 / 0.78), 0 1px 2px rgb(13 27 49 / 0.035);
+  --t1-shell-rail-bg: #f4f6fa;
+  --t1-workspace-sheet-shadow: 0 1px 3px rgb(13 27 49 / 0.04);
+  --t1-nav-hover-bg: rgb(13 27 49 / 0.045);
+  --t1-nav-active-bg: #ffffff;
+  --t1-nav-active-border: #dfe4f0;
+  --t1-nav-active-shadow: 0 1px 2px rgb(13 27 49 / 0.04);
   --t1-input-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8), 0 1px 1.5px rgb(13 27 49 / 0.03);
   --t1-popover-track-bg: color-mix(in oklab, var(--bg-surface-muted) 88%, var(--border-subtle));
   --t1-popover-track-border: color-mix(in oklab, var(--border-subtle) 80%, transparent);
@@ -128,9 +131,12 @@ html.dark,
   --t1-seg-thumb-bg: linear-gradient(180deg, #33333c 0%, #292931 100%);
   --t1-seg-thumb-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 3px rgb(0 0 0 / 0.22);
   --t1-chip-active-shadow: inset 0 1px 0 rgb(138 180 255 / 0.18);
-  --t1-nav-active-bg: var(--accent-soft-bg);
-  --t1-nav-active-border: var(--accent-soft-border);
-  --t1-nav-active-shadow: inset 0 1px 0 rgb(138 180 255 / 0.16);
+  --t1-shell-rail-bg: #0e0e11;
+  --t1-workspace-sheet-shadow: none;
+  --t1-nav-hover-bg: rgb(255 255 255 / 0.055);
+  --t1-nav-active-bg: #1b1b20;
+  --t1-nav-active-border: #2a2a33;
+  --t1-nav-active-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
   --t1-input-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
   --t1-popover-track-bg: rgb(14 14 18 / 0.86);
   --t1-popover-track-border: rgb(255 255 255 / 0.08);
@@ -183,9 +189,12 @@ html.dark,
     --t1-seg-thumb-bg: linear-gradient(180deg, #33333c 0%, #292931 100%);
     --t1-seg-thumb-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 3px rgb(0 0 0 / 0.22);
     --t1-chip-active-shadow: inset 0 1px 0 rgb(138 180 255 / 0.18);
-    --t1-nav-active-bg: var(--accent-soft-bg);
-    --t1-nav-active-border: var(--accent-soft-border);
-    --t1-nav-active-shadow: inset 0 1px 0 rgb(138 180 255 / 0.16);
+    --t1-shell-rail-bg: #0e0e11;
+    --t1-workspace-sheet-shadow: none;
+    --t1-nav-hover-bg: rgb(255 255 255 / 0.055);
+    --t1-nav-active-bg: #1b1b20;
+    --t1-nav-active-border: #2a2a33;
+    --t1-nav-active-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
     --t1-input-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
     --t1-popover-track-bg: rgb(14 14 18 / 0.86);
     --t1-popover-track-border: rgb(255 255 255 / 0.08);
@@ -260,9 +269,12 @@ html.dark [data-theme-preview="light"],
   --t1-seg-thumb-bg: linear-gradient(180deg, #ffffff 0%, #f7f9fe 100%);
   --t1-seg-thumb-shadow: inset 0 1px 0 rgb(255 255 255 / 0.98), 0 1px 3px rgb(13 27 49 / 0.08);
   --t1-chip-active-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 1px 3px rgb(13 27 49 / 0.14);
-  --t1-nav-active-bg: var(--bg-surface-muted);
-  --t1-nav-active-border: var(--border-subtle);
-  --t1-nav-active-shadow: inset 0 1px 0 rgb(255 255 255 / 0.78), 0 1px 2px rgb(13 27 49 / 0.035);
+  --t1-shell-rail-bg: #f4f6fa;
+  --t1-workspace-sheet-shadow: 0 1px 3px rgb(13 27 49 / 0.04);
+  --t1-nav-hover-bg: rgb(13 27 49 / 0.045);
+  --t1-nav-active-bg: #ffffff;
+  --t1-nav-active-border: #dfe4f0;
+  --t1-nav-active-shadow: 0 1px 2px rgb(13 27 49 / 0.04);
   --t1-input-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8), 0 1px 1.5px rgb(13 27 49 / 0.03);
   --t1-popover-track-bg: color-mix(in oklab, var(--bg-surface-muted) 88%, var(--border-subtle));
   --t1-popover-track-border: color-mix(in oklab, var(--border-subtle) 80%, transparent);
@@ -903,6 +915,47 @@ body {
   box-shadow: none;
 }
 
+/* Option B · Recessed Architectural Rail (no accent bar; 0 backdrop-filter per ADR-0011 <= 2 blur budget) */
+.erp-sidebar-float {
+  background-color: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.erp-workspace-frame {
+  min-width: 0;
+  flex: 1 1 0%;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 1024px) {
+  .erp-shell-rail-layout {
+    background-color: var(--t1-shell-rail-bg);
+  }
+
+  .erp-workspace-frame {
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-canvas);
+    box-shadow: var(--t1-workspace-sheet-shadow);
+    overflow-x: clip;
+  }
+}
+
+.erp-sidebar-tree {
+  margin-inline-start: 1.0625rem;
+  padding-inline-start: 0.6875rem;
+  border-inline-start: 1px solid var(--border-subtle);
+}
+
+.erp-sidebar-divider {
+  width: 1.375rem;
+  height: 1px;
+  margin-inline: auto;
+  background-color: var(--border-subtle);
+}
+
 .erp-nav-active {
   background-color: var(--t1-nav-active-bg);
   color: var(--text-primary);
@@ -914,13 +967,13 @@ body {
 html.dark .erp-nav-active,
 [data-theme-preview="dark"] .erp-nav-active {
   background-color: var(--t1-nav-active-bg);
-  color: var(--accent-interactive);
+  color: var(--text-primary);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="LIGHT"]) .erp-nav-active {
     background-color: var(--t1-nav-active-bg);
-    color: var(--accent-interactive);
+    color: var(--text-primary);
   }
 }
 
@@ -1402,6 +1455,7 @@ html.dark [data-theme-preview="light"] .erp-nav-active,
   inset: 0;
   z-index: -1;
   pointer-events: none;
+  border-radius: inherit;
   background-color: var(--bg-topbar);
 }
 
@@ -1626,6 +1680,26 @@ main:has(~ dialog:modal[open]) dialog:modal[open]:not([data-modal-top="true"])::
   box-shadow: none;
 }
 
+[data-mist-fallback="high-contrast"] .erp-shell-rail-layout {
+  background-color: var(--bg-surface-solid);
+}
+
+[data-mist-fallback="high-contrast"] .erp-sidebar-float {
+  background-color: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+[data-mist-fallback="high-contrast"] .erp-workspace-frame {
+  border-color: var(--border-default);
+  box-shadow: none;
+}
+
+[data-mist-fallback="high-contrast"] .erp-nav-active {
+  background-color: var(--bg-surface-muted);
+  box-shadow: inset 0 0 0 1px var(--border-default);
+}
+
 [data-mist-fallback="reduced-transparency"] .erp-mist-bar::after,
 [data-mist-fallback="high-contrast"] .erp-mist-bar::after,
 [data-mist-fallback="true"] .erp-mist-bar::after,
@@ -1716,6 +1790,26 @@ html.dark [data-mist-fallback="high-contrast"],
     box-shadow: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+
+  .erp-shell-rail-layout {
+    background-color: var(--bg-surface-solid);
+  }
+
+  .erp-sidebar-float {
+    background-color: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .erp-workspace-frame {
+    border-color: var(--border-default);
+    box-shadow: none;
+  }
+
+  .erp-nav-active {
+    background-color: var(--bg-surface-muted);
+    box-shadow: inset 0 0 0 1px var(--border-default);
   }
 
   .erp-btn-primary,
@@ -1862,6 +1956,7 @@ html.dark [data-mist-fallback="high-contrast"],
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .erp-sidebar-float,
   .erp-switch,
   .erp-switch-thumb {
     transition-duration: 0ms;
@@ -2213,6 +2308,8 @@ dialog:modal {
   .erp-surface-elevated,
   .erp-surface-bar,
   .erp-surface-sidebar,
+  .erp-sidebar-float,
+  .erp-workspace-frame,
   .erp-mist-bar::before,
   .erp-mist-floating,
   .erp-mist-overlay,
@@ -2262,6 +2359,14 @@ dialog:modal {
 
   .erp-status-badge {
     border: 1px solid CanvasText;
+  }
+
+  .erp-sidebar-divider {
+    background-color: ButtonBorder;
+  }
+
+  .erp-sidebar-tree {
+    border-inline-start-color: ButtonBorder;
   }
 }
 
@@ -2916,10 +3021,23 @@ html.dark .erp-disc-porcelain,
 /* Print layout for POS receipts & invoices */
 @media print {
   .print-hidden,
+  .erp-sidebar-float,
   .erp-mist-bar::after,
   .erp-modal-rim,
   .erp-lg-canvas {
     display: none !important;
+  }
+
+  .erp-shell-rail-layout {
+    background: #ffffff !important;
+  }
+
+  .erp-workspace-frame {
+    border: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    overflow: visible !important;
   }
 
   .print-only {

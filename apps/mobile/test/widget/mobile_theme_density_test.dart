@@ -157,13 +157,13 @@ void main() {
       expect(AppPalette.lightPrimary, const Color(0xFF2D43D6));
       expect(AppPalette.darkPrimary, const Color(0xFF2D43D6));
       expect(AppPalette.lightAccent, const Color(0xFF2D43D6));
-      expect(AppPalette.darkAccent, const Color(0xFF8AB4FF));
-      expect(AppPalette.lightCanvas, const Color(0xFFF8F9FC));
+      expect(AppPalette.darkAccent, const Color(0xFF8EA8FF));
+      expect(AppPalette.lightCanvas, const Color(0xFFF3F5F9));
       expect(AppPalette.lightSurface, const Color(0xFFFFFFFF));
-      expect(AppPalette.darkCanvas, const Color(0xFF09090B));
-      expect(AppPalette.darkSurface, const Color(0xFF18181B));
-      expect(AppPalette.darkSurfaceSubtle, const Color(0xFF202024));
-      expect(AppPalette.darkSurfaceElevated, const Color(0xFF252529));
+      expect(AppPalette.darkCanvas, const Color(0xFF0B0D12));
+      expect(AppPalette.darkSurface, const Color(0xFF151821));
+      expect(AppPalette.darkSurfaceSubtle, const Color(0xFF1E2230));
+      expect(AppPalette.darkSurfaceElevated, const Color(0xFF222736));
 
       expect(AppPalette.darkCanvas, isNot(AppPalette.darkSurface));
       expect(AppPalette.darkSurface, isNot(AppPalette.darkSurfaceSubtle));
@@ -186,9 +186,9 @@ void main() {
       final darkMyTheme = AppTheme.dark(locale: AppLocaleCode.my);
 
       expect(lightTheme.colorScheme.primary, AppPalette.lightPrimary);
-      expect(lightTheme.scaffoldBackgroundColor, const Color(0xFFF8F9FC));
+      expect(lightTheme.scaffoldBackgroundColor, const Color(0xFFF3F5F9));
       expect(darkTheme.colorScheme.primary, AppPalette.darkPrimary);
-      expect(darkTheme.scaffoldBackgroundColor, const Color(0xFF09090B));
+      expect(darkTheme.scaffoldBackgroundColor, const Color(0xFF0B0D12));
       expect(lightTheme.navigationBarTheme.height, 68);
       expect(darkMyTheme.navigationBarTheme.height, 76);
     },
@@ -315,7 +315,7 @@ void main() {
     final lightTheme = AppTheme.light();
     expect(
       (lightTheme.cardTheme.shape! as RoundedRectangleBorder).borderRadius,
-      BorderRadius.circular(18),
+      BorderRadius.circular(20),
     );
     expect(
       (lightTheme.dialogTheme.shape! as RoundedRectangleBorder).borderRadius,

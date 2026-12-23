@@ -17,6 +17,7 @@ import { PageHeaderSlotProvider } from "@/components/erp-shell/page-header-conte
 import { RouteTransitionShell } from "@/components/erp-shell/route-transition-shell";
 import { ShopBrandMark } from "@/components/erp-shell/shop-brand-mark";
 import { TopMenuBar } from "@/components/erp-shell/top-menu-bar";
+import { getUserInitials } from "@/components/erp-shell/user-initials";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -220,7 +221,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
               tenantLogoUrl={shopLogoUrl}
             />
 
-            <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 py-3 sm:px-4 sm:py-3.5 lg:px-6">
+            <main className="w-full min-w-0 flex-1 px-3 py-3 sm:px-4 sm:py-3.5 lg:px-5">
               {subscriptionWarningAlert}
               {prefErrorAlert}
               <RouteTransitionShell>{children}</RouteTransitionShell>
@@ -244,8 +245,43 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
     );
   }
 
-  // Default: DRAWER layout with collapsible desktop sidebar + mobile swipe drawer
+  // Default: DRAWER layout with Option B recessed architectural rail (no accent bar) + mobile swipe drawer
   const isCollapsed = preferences.sidebarCollapsed;
+  const displayName = session.user.fullName.trim() || session.user.email || "";
+  const { initials: userInitials, isMyanmar: isMyanmarInitials } = getUserInitials(
+    session.user.fullName,
+    session.user.email,
+  );
+  const brandCaption = tenant.domainCode ? `${tenant.domainCode} · ${roleLabel}` : roleLabel;
+
+  const sidebarFooterContent = (
+    <>
+      <span
+        aria-hidden="true"
+        className="erp-btn-primary inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-circle)] border text-[var(--accent-primary-ink)]"
+      >
+        <span
+          className={
+            isMyanmarInitials
+              ? "erp-type-caption font-myanmar font-semibold text-[var(--accent-primary-ink)]"
+              : "erp-type-caption font-bold tracking-tight text-[var(--accent-primary-ink)]"
+          }
+        >
+          {userInitials}
+        </span>
+      </span>
+      {!isCollapsed ? (
+        <span className="min-w-0 flex-1">
+          <span className="erp-type-navigation-label block truncate font-semibold text-[var(--text-primary)]">
+            {displayName}
+          </span>
+          <span className="erp-type-caption block truncate text-[var(--text-muted)]">
+            {roleLabel}
+          </span>
+        </span>
+      ) : null}
+    </>
+  );
 
   return (
     <TenantPaymentMethodsProvider paymentMethods={verifiedShopProfile?.paymentMethods}>
@@ -255,32 +291,53 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
           data-layout="DRAWER"
           className="flex min-h-dvh flex-col bg-transparent text-[var(--text-primary)]"
         >
-          <div className="flex min-w-0 flex-1">
+          <div className="erp-shell-rail-layout flex min-w-0 flex-1 print:p-0 lg:py-2 lg:pe-2 lg:ps-0">
             <aside
               data-testid="erp-drawer-sidebar"
               data-collapsed={isCollapsed ? "true" : "false"}
-              className={`erp-surface-sidebar hidden shrink-0 flex-col overflow-x-hidden border-r transition-[width] duration-[var(--motion-normal)] ease-[var(--ease-standard)] print-hidden lg:sticky lg:top-0 lg:flex lg:h-dvh ${
-                isCollapsed ? "w-13" : "w-48 xl:w-52"
+              className={`erp-sidebar-float hidden shrink-0 flex-col overflow-x-hidden transition-[width] duration-[var(--motion-normal)] ease-[var(--ease-standard)] print-hidden lg:sticky lg:top-2 lg:flex lg:h-[calc(100dvh-1rem)] lg:self-start ${
+                isCollapsed ? "w-[62px]" : "w-[244px]"
               }`}
             >
-              <div className="flex min-h-10 items-center border-b border-[var(--border-subtle)] px-2 py-1">
+              <div
+                className={`flex min-h-12 shrink-0 items-center py-1.5 ${
+                  isCollapsed ? "justify-center px-2" : "px-3.5"
+                }`}
+              >
                 <Link
                   href="/admin"
-                  className={`erp-type-navigation-label flex min-w-0 items-center gap-2 rounded-[var(--radius-control-web)] px-1 py-0.5 font-semibold text-[var(--text-primary)] ${
-                    isCollapsed ? "mx-auto justify-center" : ""
+                  className={`flex min-w-0 items-center gap-2.5 rounded-[var(--radius-control-web)] py-0.5 text-[var(--text-primary)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
+                    isCollapsed ? "justify-center px-0" : "flex-1 px-0.5"
                   }`}
                   title={tenantName}
+                  aria-label={isCollapsed ? tenantName : undefined}
                 >
-                  <ShopBrandMark name={tenantName} logoUrl={shopLogoUrl} size="sm" />
-                  {!isCollapsed ? <span className="truncate">{tenantName}</span> : null}
+                  <ShopBrandMark
+                    name={tenantName}
+                    logoUrl={shopLogoUrl}
+                    size="sm"
+                    className="size-7"
+                  />
+                  {!isCollapsed ? (
+                    <span className="min-w-0 flex-1">
+                      <span className="erp-type-navigation-label block truncate font-semibold text-[var(--text-primary)]">
+                        {tenantName}
+                      </span>
+                      <span className="erp-type-caption block truncate text-[var(--text-muted)]">
+                        {brandCaption}
+                      </span>
+                    </span>
+                  ) : null}
                 </Link>
               </div>
 
               <nav
                 aria-label={t("shell.primaryNavLabel")}
-                className="flex flex-1 flex-col overflow-y-auto px-1.5 py-2"
+                className={`flex flex-1 flex-col overflow-y-auto py-2.5 ${
+                  isCollapsed ? "px-2" : "px-2.5"
+                }`}
               >
-                <div className="space-y-3">
+                <div className={isCollapsed ? "space-y-2.5" : "space-y-4"}>
                   {sidebarNav.pinnedTop.length > 0 ? (
                     <ul className="space-y-0.5">
                       {sidebarNav.pinnedTop.map((mod) => {
@@ -294,25 +351,36 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                               title={t(`nav.${mod.key}`)}
                               aria-label={isCollapsed ? t(`nav.${mod.key}`) : undefined}
                               aria-current={active ? "page" : undefined}
-                              className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
-                                isCollapsed ? "justify-center" : ""
+                              className={`group erp-type-navigation-label relative flex min-h-[34px] items-center rounded-[var(--radius-control-web)] transition-[background-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
+                                isCollapsed
+                                  ? "mx-auto h-9 w-10 justify-center px-0 py-0"
+                                  : "w-full gap-2.5 px-2.5 py-1.5"
                               } ${
                                 active
                                   ? "erp-nav-active font-semibold"
-                                  : isPos
-                                    ? "font-semibold text-[var(--accent-interactive)] hover:bg-[var(--bg-surface-muted)]"
-                                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                                  : "text-[var(--text-secondary)] hover:bg-[var(--t1-nav-hover-bg)] hover:text-[var(--text-primary)]"
                               }`}
                             >
                               <Icon
-                                className={`size-3.5 shrink-0 ${
-                                  active || isPos ? "text-[var(--accent-interactive)]" : ""
+                                className={`size-4 shrink-0 transition-colors duration-[var(--motion-fast)] ${
+                                  active || isPos
+                                    ? "text-[var(--accent-interactive)]"
+                                    : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
                                 }`}
+                                strokeWidth={1.85}
                                 aria-hidden="true"
                               />
                               <span className={isCollapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>
                                 {t(`nav.${mod.key}`)}
                               </span>
+                              {isPos && !active && !isCollapsed ? (
+                                <span
+                                  aria-hidden="true"
+                                  className="erp-type-caption shrink-0 rounded-[var(--radius-pill)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-1.5 font-semibold text-[var(--accent-interactive)]"
+                                >
+                                  POS
+                                </span>
+                              ) : null}
                             </Link>
                           </li>
                         );
@@ -322,11 +390,17 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
 
                   {sidebarNav.clusters.map((cluster) => (
                     <div key={cluster.key} className="space-y-0.5">
-                      {!isCollapsed ? (
-                        <p className="erp-type-label px-2 pb-0.5 font-medium text-[var(--text-muted)]">
+                      {isCollapsed ? (
+                        <div
+                          className="erp-sidebar-divider my-2"
+                          role="separator"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <p className="erp-type-label px-2.5 pb-1 font-medium text-[var(--text-muted)]">
                           {t(`shell.clusters.${cluster.key}`)}
                         </p>
-                      ) : null}
+                      )}
                       <ul className="space-y-0.5">
                         {cluster.modules.map((mod) => {
                           const Icon = mod.icon;
@@ -338,19 +412,28 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                                 title={t(`nav.${mod.key}`)}
                                 aria-label={isCollapsed ? t(`nav.${mod.key}`) : undefined}
                                 aria-current={active ? "page" : undefined}
-                                className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
-                                  isCollapsed ? "justify-center" : ""
+                                className={`group erp-type-navigation-label relative flex min-h-[34px] items-center rounded-[var(--radius-control-web)] transition-[background-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
+                                  isCollapsed
+                                    ? "mx-auto h-9 w-10 justify-center px-0 py-0"
+                                    : "w-full gap-2.5 px-2.5 py-1.5"
                                 } ${
                                   active
                                     ? "erp-nav-active font-semibold"
-                                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                                    : "text-[var(--text-secondary)] hover:bg-[var(--t1-nav-hover-bg)] hover:text-[var(--text-primary)]"
                                 }`}
                               >
                                 <Icon
-                                  className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
+                                  className={`size-4 shrink-0 transition-colors duration-[var(--motion-fast)] ${
+                                    active
+                                      ? "text-[var(--accent-interactive)]"
+                                      : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
+                                  }`}
+                                  strokeWidth={1.85}
                                   aria-hidden="true"
                                 />
-                                <span className={isCollapsed ? "sr-only" : "truncate"}>
+                                <span
+                                  className={isCollapsed ? "sr-only" : "min-w-0 flex-1 truncate"}
+                                >
                                   {t(`nav.${mod.key}`)}
                                 </span>
                               </Link>
@@ -363,35 +446,51 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                 </div>
 
                 {sidebarNav.adminModules.length > 0 ? (
-                  <div className="mt-3 border-t border-[var(--border-subtle)] pt-2">
+                  <div
+                    className={
+                      isCollapsed ? "mt-2.5" : "mt-4 border-t border-[var(--border-subtle)] pt-3"
+                    }
+                  >
                     {isCollapsed ? (
-                      <ul className="space-y-0.5">
-                        {sidebarNav.adminModules.map((mod) => {
-                          const Icon = mod.icon;
-                          const active = mod.key === currentModule.key;
-                          return (
-                            <li key={mod.key}>
-                              <Link
-                                href={mod.href}
-                                title={t(`nav.${mod.key}`)}
-                                aria-label={t(`nav.${mod.key}`)}
-                                aria-current={active ? "page" : undefined}
-                                className={`erp-type-navigation-label relative flex items-center justify-center rounded-[var(--radius-control-web)] px-2 py-1.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
-                                  active
-                                    ? "erp-nav-active font-semibold"
-                                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
-                                }`}
-                              >
-                                <Icon
-                                  className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
-                                  aria-hidden="true"
-                                />
-                                <span className="sr-only">{t(`nav.${mod.key}`)}</span>
-                              </Link>
-                            </li>
-                          );
-                        })}
-                      </ul>
+                      <>
+                        <div
+                          className="erp-sidebar-divider my-2"
+                          role="separator"
+                          aria-hidden="true"
+                        />
+                        <ul className="space-y-0.5">
+                          {sidebarNav.adminModules.map((mod) => {
+                            const Icon = mod.icon;
+                            const active = mod.key === currentModule.key;
+                            return (
+                              <li key={mod.key}>
+                                <Link
+                                  href={mod.href}
+                                  title={t(`nav.${mod.key}`)}
+                                  aria-label={t(`nav.${mod.key}`)}
+                                  aria-current={active ? "page" : undefined}
+                                  className={`group erp-type-navigation-label relative mx-auto flex h-9 w-10 min-h-[34px] items-center justify-center rounded-[var(--radius-control-web)] px-0 py-0 transition-[background-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
+                                    active
+                                      ? "erp-nav-active font-semibold"
+                                      : "text-[var(--text-secondary)] hover:bg-[var(--t1-nav-hover-bg)] hover:text-[var(--text-primary)]"
+                                  }`}
+                                >
+                                  <Icon
+                                    className={`size-4 shrink-0 transition-colors duration-[var(--motion-fast)] ${
+                                      active
+                                        ? "text-[var(--accent-interactive)]"
+                                        : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
+                                    }`}
+                                    strokeWidth={1.85}
+                                    aria-hidden="true"
+                                  />
+                                  <span className="sr-only">{t(`nav.${mod.key}`)}</span>
+                                </Link>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </>
                     ) : (
                       <div className="space-y-0.5">
                         <button
@@ -404,26 +503,35 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                               open: !adminMenuOpen,
                             })
                           }
-                          className={`erp-type-navigation-label flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control-web)] px-2 py-1.5 font-medium transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
+                          className={`group erp-type-navigation-label flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-2.5 rounded-[var(--radius-control-web)] px-2.5 py-1.5 font-medium transition-[background-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
                             isAdminRoute && !adminMenuOpen
                               ? "erp-nav-active font-semibold"
-                              : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                              : "text-[var(--text-secondary)] hover:bg-[var(--t1-nav-hover-bg)] hover:text-[var(--text-primary)]"
                           }`}
                         >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <Settings className="size-3.5 shrink-0" aria-hidden="true" />
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <Settings
+                              className={`size-4 shrink-0 transition-colors duration-[var(--motion-fast)] ${
+                                isAdminRoute && !adminMenuOpen
+                                  ? "text-[var(--accent-interactive)]"
+                                  : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
+                              }`}
+                              strokeWidth={1.85}
+                              aria-hidden="true"
+                            />
                             <span className="truncate">{t("shell.settingsAndStaff")}</span>
                           </span>
                           <ChevronRight
-                            className={`size-3.5 shrink-0 opacity-75 transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
+                            className={`size-3.5 shrink-0 text-[var(--text-muted)] transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
                               adminMenuOpen ? "rotate-90" : ""
                             }`}
+                            strokeWidth={2}
                             aria-hidden="true"
                           />
                         </button>
 
                         {adminMenuOpen ? (
-                          <ul className="erp-enter-subtle space-y-0.5 pt-0.5 pl-1">
+                          <ul className="erp-enter-subtle erp-sidebar-tree mt-1 space-y-0.5">
                             {sidebarNav.adminModules.map((mod) => {
                               const Icon = mod.icon;
                               const active = mod.key === currentModule.key;
@@ -433,17 +541,24 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                                     href={mod.href}
                                     title={t(`nav.${mod.key}`)}
                                     aria-current={active ? "page" : undefined}
-                                    className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
+                                    className={`group erp-type-navigation-label relative flex min-h-[32px] items-center gap-2.5 rounded-[var(--radius-control-web)] px-2.5 py-1 transition-[background-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
                                       active
                                         ? "erp-nav-active font-semibold"
-                                        : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                                        : "text-[var(--text-secondary)] hover:bg-[var(--t1-nav-hover-bg)] hover:text-[var(--text-primary)]"
                                     }`}
                                   >
                                     <Icon
-                                      className={`size-3.5 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
+                                      className={`size-4 shrink-0 transition-colors duration-[var(--motion-fast)] ${
+                                        active
+                                          ? "text-[var(--accent-interactive)]"
+                                          : "text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
+                                      }`}
+                                      strokeWidth={1.85}
                                       aria-hidden="true"
                                     />
-                                    <span className="truncate">{t(`nav.${mod.key}`)}</span>
+                                    <span className="min-w-0 flex-1 truncate">
+                                      {t(`nav.${mod.key}`)}
+                                    </span>
                                   </Link>
                                 </li>
                               );
@@ -456,27 +571,42 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                 ) : null}
               </nav>
 
-              {!isCollapsed && activeMembership && posPinActive ? (
-                <div className="border-t border-[var(--border-subtle)] p-1.5">
-                  <div className="rounded-[var(--radius-sm)] px-2 py-1 text-[var(--text-muted)]">
-                    <p className="erp-type-navigation-label truncate font-semibold text-[var(--text-primary)]">
-                      {session.user.fullName}
-                    </p>
-                    <p className="erp-type-caption truncate text-[var(--text-muted)]">
-                      {roleLabel} · {session.user.email}
-                    </p>
+              <div
+                className={`shrink-0 border-t border-[var(--border-subtle)] ${
+                  isCollapsed ? "flex justify-center p-2" : "p-2.5"
+                }`}
+              >
+                {posPinActive ? (
+                  <div
+                    title={displayName}
+                    className={`flex min-w-0 items-center rounded-[var(--radius-control-web)] ${
+                      isCollapsed ? "justify-center p-1" : "gap-2.5 px-2 py-1.5"
+                    }`}
+                  >
+                    {sidebarFooterContent}
                   </div>
-                </div>
-              ) : null}
+                ) : (
+                  <Link
+                    href="/admin/profile"
+                    title={displayName}
+                    aria-label={isCollapsed ? `${displayName} — ${t("nav.profile")}` : undefined}
+                    className={`flex min-w-0 items-center rounded-[var(--radius-control-web)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-[var(--t1-nav-hover-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
+                      isCollapsed ? "justify-center p-1" : "gap-2.5 px-2 py-1.5"
+                    }`}
+                  >
+                    {sidebarFooterContent}
+                  </Link>
+                )}
+              </div>
             </aside>
 
-            <div className="flex min-w-0 flex-1 flex-col">
+            <div className="erp-workspace-frame">
               <AdminUtilityBar
                 activeModuleKey={currentModule.key}
                 onOpenCommandPalette={() => setPaletteOpen(true)}
                 onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
               />
-              <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 py-3 sm:px-4 sm:py-3.5 lg:px-6">
+              <main className="w-full min-w-0 flex-1 px-3 py-3 sm:px-4 sm:py-3.5 lg:px-5">
                 {subscriptionWarningAlert}
                 {prefErrorAlert}
                 <RouteTransitionShell>{children}</RouteTransitionShell>

@@ -351,6 +351,8 @@ class AppOfflineBanner extends StatelessWidget {
     final highContrast = context.isHighContrast;
     final discGlyphColor = highContrast ? const Color(0xFFC93400) : const Color(0xFFFF9500);
 
+    final isLargeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+
     return _SignatureFeedbackChamber(
       accentColor: colors.iconWarning,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
@@ -363,21 +365,23 @@ class AppOfflineBanner extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
-              _PorcelainFloatingDisc(
-                icon: Icons.cloud_off_rounded,
-                glyphColor: discGlyphColor,
-                haloColor: colors.iconWarning,
-                isDark: isDark,
-                highContrast: highContrast,
-                size: 32,
-                iconSize: 17,
-              ),
-              const SizedBox(width: AppSpacing.sm + 2),
+              if (!isLargeText) ...<Widget>[
+                _PorcelainFloatingDisc(
+                  icon: Icons.cloud_off_rounded,
+                  glyphColor: discGlyphColor,
+                  haloColor: colors.iconWarning,
+                  isDark: isDark,
+                  highContrast: highContrast,
+                  size: 32,
+                  iconSize: 17,
+                ),
+                const SizedBox(width: AppSpacing.sm + 2),
+              ],
               Expanded(
                 child: Text(
                   message,
                   style: AppTypography.withMyanmarSafety(
-                    AppTypography.bodyStrong(colors.textPrimary, myanmar: hasMyanmar),
+                    AppTypography.label(colors.textPrimary, myanmar: hasMyanmar),
                     forceLineHeight: hasMyanmar,
                   ),
                 ),
@@ -389,6 +393,7 @@ class AppOfflineBanner extends StatelessWidget {
           label: l10n.reconnectActionLabel,
           icon: Icons.refresh_rounded,
           variant: AppButtonVariant.secondary,
+          compact: true,
           isLoading: isReconnecting,
           onPressed: onReconnect,
         ),

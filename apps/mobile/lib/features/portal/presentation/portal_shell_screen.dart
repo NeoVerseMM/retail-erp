@@ -116,7 +116,10 @@ class PortalShellScreen extends ConsumerWidget {
     final colors = context.appColors;
     final highContrast = context.isHighContrast;
     final hasSubtitle = secondaryTitle != null && secondaryTitle.isNotEmpty;
-    final baseHeight = hasSubtitle ? (anyMyanmar ? 60.0 : 56.0) : (anyMyanmar ? 54.0 : 52.0);
+    final useLargeTabTitle = activeIndex != 0;
+    final baseHeight = useLargeTabTitle
+        ? (hasSubtitle ? (anyMyanmar ? 68.0 : 60.0) : (anyMyanmar ? 56.0 : 52.0))
+        : (hasSubtitle ? (anyMyanmar ? 62.0 : 56.0) : (anyMyanmar ? 54.0 : 52.0));
     final toolbarHeight = (baseHeight * effectiveTitleScale).ceilToDouble();
     final viewportWidth = MediaQuery.sizeOf(context).width;
     final useNavigationRail = AppBreakpoints.isDesktopOrWider(viewportWidth);
@@ -128,7 +131,7 @@ class PortalShellScreen extends ConsumerWidget {
         children: <Widget>[
           if (connectivity.isOffline)
             Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
+              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.xs, AppSpacing.lg, 0),
               child: AppOfflineBanner(
                 isReconnecting: connectivity.isReconnecting,
                 onReconnect: () => _reconnectActivePortal(context, ref),
@@ -136,7 +139,7 @@ class PortalShellScreen extends ConsumerWidget {
             ),
           if (hasPrefsError)
             Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
+              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.xs, AppSpacing.lg, 0),
               child: AppErrorBanner(
                 message: prefsError,
                 requestId: prefsErrorRequestId,
@@ -172,7 +175,9 @@ class PortalShellScreen extends ConsumerWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.withMyanmarSafety(
-                  AppTypography.sectionTitle(colors.textPrimary, myanmar: primaryMyanmar),
+                  useLargeTabTitle
+                      ? AppTypography.pageTitle(colors.textPrimary, myanmar: primaryMyanmar)
+                      : AppTypography.sectionTitle(colors.textPrimary, myanmar: primaryMyanmar),
                   forceLineHeight: primaryMyanmar,
                 ),
               ),
@@ -180,7 +185,7 @@ class PortalShellScreen extends ConsumerWidget {
                 Text(
                   secondaryTitle,
                   style: AppTypography.withMyanmarSafety(
-                    AppTypography.caption(colors.textSecondary, myanmar: secondaryMyanmar),
+                    AppTypography.caption(colors.textMuted, myanmar: secondaryMyanmar),
                     forceLineHeight: secondaryMyanmar,
                   ),
                   maxLines: 1,
@@ -189,7 +194,9 @@ class PortalShellScreen extends ConsumerWidget {
             ],
           ),
         ),
-        actions: const <Widget>[PreferencesAppBarButton()],
+        actions: <Widget>[
+          PreferencesAppBarButton(monogramName: activeIndex == 0 ? customerName : null),
+        ],
       ),
       body: useNavigationRail
           ? SafeArea(

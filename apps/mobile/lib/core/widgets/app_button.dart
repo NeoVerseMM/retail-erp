@@ -5,11 +5,11 @@ import '../theme/app_motion.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
-enum AppButtonVariant { primary, secondary, tertiary, destructive, ghost }
+enum AppButtonVariant { primary, secondary, tertiary, destructive, ghost, onHero, softDanger }
 
-/// Shared `DESIGN.md` flat tactile capsule button enforcing `>= 48 dp` accessible
-/// tap targets, `StadiumBorder` corners, compact density option, and accessible
-/// loading feedback without skeuomorphic glossy gradients or colored drop shadows.
+/// Shared Indigo Ledger tactile capsule button (`DESIGN.md`) enforcing
+/// `>= 48 dp` accessible tap targets, `StadiumBorder` corners, compact density
+/// option, and accessible loading feedback with zero glossy drop shadows.
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
@@ -101,13 +101,13 @@ class AppButton extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final highContrast = context.isHighContrast;
     final minSize = compact
-        ? (fullWidth ? const Size(double.infinity, 40) : const Size(AppTouchTarget.minSize, 38))
+        ? (fullWidth ? const Size(double.infinity, 44) : const Size(AppTouchTarget.minSize, 42))
         : (fullWidth
-              ? const Size(double.infinity, AppTouchTarget.minSize)
+              ? const Size(double.infinity, 52)
               : const Size(AppTouchTarget.minSize, AppTouchTarget.minSize));
     final buttonPadding = compact
-        ? const EdgeInsets.symmetric(horizontal: 14, vertical: 6)
-        : const EdgeInsets.symmetric(horizontal: 18, vertical: 10);
+        ? const EdgeInsets.symmetric(horizontal: 16, vertical: 8)
+        : const EdgeInsets.symmetric(horizontal: 20, vertical: 12);
 
     final Widget button = switch (variant) {
       AppButtonVariant.primary => FilledButton(
@@ -176,6 +176,39 @@ class AppButton extends StatelessWidget {
         ),
         child: buttonChild,
       ),
+      AppButtonVariant.softDanger => FilledButton(
+        onPressed: effectivePressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: colors.dangerSoft,
+          foregroundColor: colors.danger,
+          side: highContrast ? BorderSide(color: colors.danger, width: 1) : BorderSide.none,
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          minimumSize: minSize,
+          tapTargetSize: MaterialTapTargetSize.padded,
+          padding: buttonPadding,
+          shape: shape,
+          animationDuration: microDuration,
+          textStyle: buttonTextStyle(colors.danger),
+        ),
+        child: buttonChild,
+      ),
+      AppButtonVariant.onHero => FilledButton(
+        onPressed: effectivePressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: colors.onPrimary,
+          foregroundColor: colors.primaryDeep,
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          minimumSize: minSize,
+          tapTargetSize: MaterialTapTargetSize.padded,
+          padding: buttonPadding,
+          shape: shape,
+          animationDuration: microDuration,
+          textStyle: buttonTextStyle(colors.primaryDeep),
+        ),
+        child: buttonChild,
+      ),
       AppButtonVariant.ghost => TextButton(
         onPressed: effectivePressed,
         style: TextButton.styleFrom(
@@ -201,6 +234,8 @@ class AppButton extends StatelessWidget {
     AppButtonVariant.secondary => colors.textPrimary,
     AppButtonVariant.tertiary => colors.accent,
     AppButtonVariant.destructive => colors.onDanger,
+    AppButtonVariant.softDanger => colors.danger,
+    AppButtonVariant.onHero => colors.primaryDeep,
     AppButtonVariant.ghost => colors.accent,
   };
 }

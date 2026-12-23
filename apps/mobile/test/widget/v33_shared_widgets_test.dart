@@ -1,4 +1,5 @@
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -924,18 +925,18 @@ void main() {
           final Container smContainer = tester.widget<Container>(
             find.descendant(of: smBadgeFinder, matching: find.byType(Container)),
           );
-          expect(smContainer.padding, const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5));
+          expect(smContainer.padding, const EdgeInsets.symmetric(horizontal: 9, vertical: 3));
           final BoxDecoration smDecoration = smContainer.decoration! as BoxDecoration;
           expect(smDecoration.borderRadius, BorderRadius.circular(AppRadius.badge));
           expect(smDecoration.boxShadow, isNull);
           expect(smDecoration.gradient, isNull);
-          expect(smDecoration.color, AppSemanticColors.light.surfaceSubtle);
-          expect(smDecoration.border, Border.all(color: AppSemanticColors.light.border, width: 1));
+          expect(smDecoration.color, AppSemanticColors.light.successSoft);
+          expect(smDecoration.border, isNull);
           final Icon smIcon = tester.widget<Icon>(
             find.descendant(of: smBadgeFinder, matching: find.byType(Icon)),
           );
           expect(smIcon.size, 13);
-          expect(smIcon.color, AppSemanticColors.light.iconSuccess);
+          expect(smIcon.color, AppSemanticColors.light.success);
           final Row smRow = tester.widget<Row>(
             find.descendant(of: smBadgeFinder, matching: find.byType(Row)),
           );
@@ -949,12 +950,12 @@ void main() {
           final Container mdContainer = tester.widget<Container>(
             find.descendant(of: mdBadgeFinder, matching: find.byType(Container)),
           );
-          expect(mdContainer.padding, const EdgeInsets.symmetric(horizontal: 10, vertical: 4));
+          expect(mdContainer.padding, const EdgeInsets.symmetric(horizontal: 11, vertical: 4.5));
           final Icon mdIcon = tester.widget<Icon>(
             find.descendant(of: mdBadgeFinder, matching: find.byType(Icon)),
           );
           expect(mdIcon.size, 15);
-          expect(mdIcon.color, AppSemanticColors.light.iconInfo);
+          expect(mdIcon.color, AppSemanticColors.light.accent);
           await expectAccessible(tester);
 
           // MY Dark checks: Myanmar vertical padding safety + localized labels.
@@ -979,7 +980,7 @@ void main() {
           final Container mySmContainer = tester.widget<Container>(
             find.descendant(of: mySmBadgeFinder, matching: find.byType(Container)),
           );
-          expect(mySmContainer.padding, const EdgeInsets.symmetric(horizontal: 8, vertical: 3));
+          expect(mySmContainer.padding, const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5));
 
           final Finder myMdBadgeFinder = find.ancestor(
             of: find.text(AppL10n.my.statusMigrated),
@@ -988,7 +989,7 @@ void main() {
           final Container myMdContainer = tester.widget<Container>(
             find.descendant(of: myMdBadgeFinder, matching: find.byType(Container)),
           );
-          expect(myMdContainer.padding, const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5));
+          expect(myMdContainer.padding, const EdgeInsets.symmetric(horizontal: 11, vertical: 5));
           final Text myMdText = tester.widget<Text>(find.text(AppL10n.my.statusMigrated));
           expect(myMdText.style?.height, greaterThanOrEqualTo(1.6));
           await expectAccessible(tester);
@@ -1541,6 +1542,140 @@ void main() {
 
           await tester.tap(find.byIcon(Icons.close));
           await tester.pumpAndSettle();
+        }
+      },
+    );
+
+    testWidgets(
+      'Indigo Ledger AppCardGroupPosition, onHero/softDanger buttons, and tap-to-copy AppReceiptWalletCard work across Light, Dark, and High Contrast',
+      (WidgetTester tester) async {
+        String? copiedText;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (MethodCall call) async {
+            if (call.method == 'Clipboard.setData') {
+              copiedText = (call.arguments as Map<dynamic, dynamic>)['text'] as String?;
+            }
+            return null;
+          },
+        );
+        addTearDown(
+          () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(SystemChannels.platform, null),
+        );
+
+        final handle = tester.ensureSemantics();
+        try {
+          expect(AppCardGroupPosition.forIndex(0, 1), AppCardGroupPosition.standalone);
+          expect(AppCardGroupPosition.forIndex(0, 3), AppCardGroupPosition.first);
+          expect(AppCardGroupPosition.forIndex(1, 3), AppCardGroupPosition.middle);
+          expect(AppCardGroupPosition.forIndex(2, 3), AppCardGroupPosition.last);
+
+          for (final ({ThemeData theme, AppSemanticColors colors, bool highContrast}) entry
+              in <({ThemeData theme, AppSemanticColors colors, bool highContrast})>[
+                (theme: AppTheme.light(), colors: AppSemanticColors.light, highContrast: false),
+                (theme: AppTheme.dark(), colors: AppSemanticColors.dark, highContrast: false),
+                (
+                  theme: AppTheme.highContrastLight(),
+                  colors: AppSemanticColors.highContrastLight,
+                  highContrast: true,
+                ),
+              ]) {
+            await tester.pumpWidget(
+              MaterialApp(
+                themeAnimationDuration: Duration.zero,
+                theme: entry.theme,
+                localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                  AppL10n.delegate,
+                  ...GlobalMaterialLocalizations.delegates,
+                ],
+                supportedLocales: const <Locale>[Locale('en'), Locale('my')],
+                home: Scaffold(
+                  body: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        const AppCard(
+                          groupPosition: AppCardGroupPosition.first,
+                          child: Text('Grouped Row 1'),
+                        ),
+                        const AppCard(
+                          groupPosition: AppCardGroupPosition.middle,
+                          child: Text('Grouped Row 2'),
+                        ),
+                        const AppCard(
+                          groupPosition: AppCardGroupPosition.last,
+                          child: Text('Grouped Row 3'),
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          color: entry.colors.primary,
+                          padding: const EdgeInsets.all(12),
+                          child: AppButton(
+                            label: 'Hero Action',
+                            variant: AppButtonVariant.onHero,
+                            onPressed: () {},
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        AppButton(
+                          label: 'Sign Out',
+                          variant: AppButtonVariant.softDanger,
+                          onPressed: () {},
+                        ),
+                        const SizedBox(height: 12),
+                        const AppReceiptWalletCard(
+                          kbzPayPhone: '09798881200',
+                          kbzPayName: 'Duwun Star',
+                          wavePayPhone: '09450088120',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            final List<Material> groupedMaterials =
+                <String>['Grouped Row 1', 'Grouped Row 2', 'Grouped Row 3']
+                    .map(
+                      (label) => tester.widget<Material>(
+                        find.descendant(
+                          of: find.ancestor(of: find.text(label), matching: find.byType(AppCard)),
+                          matching: find.byType(Material),
+                        ),
+                      ),
+                    )
+                    .toList();
+
+            final firstShape = groupedMaterials[0].shape! as RoundedRectangleBorder;
+            final middleShape = groupedMaterials[1].shape! as RoundedRectangleBorder;
+            final lastShape = groupedMaterials[2].shape! as RoundedRectangleBorder;
+
+            expect(firstShape.borderRadius, const BorderRadius.vertical(top: Radius.circular(20)));
+            expect(middleShape.borderRadius, BorderRadius.zero);
+            expect(
+              lastShape.borderRadius,
+              const BorderRadius.vertical(bottom: Radius.circular(20)),
+            );
+            expect(
+              firstShape.side,
+              entry.highContrast ? BorderSide(color: entry.colors.controlBorder) : BorderSide.none,
+            );
+
+            await expectAccessible(tester);
+          }
+
+          // Tap KBZPay wallet row -> copies clean phone number to Clipboard + shows SnackBar.
+          copiedText = null;
+          await tester.tap(find.text('09798881200 (Duwun Star)'));
+          await tester.pumpAndSettle();
+          expect(copiedText, '09798881200');
+          expect(find.text(AppL10n.en.walletCopiedMessage), findsOneWidget);
+        } finally {
+          handle.dispose();
         }
       },
     );

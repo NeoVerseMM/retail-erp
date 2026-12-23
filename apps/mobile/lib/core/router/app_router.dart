@@ -166,14 +166,13 @@ class SplashScreen extends ConsumerWidget {
                 children: <Widget>[
                   ExcludeSemantics(
                     child: Container(
-                      width: 48,
-                      height: 48,
+                      width: 56,
+                      height: 56,
                       decoration: BoxDecoration(
-                        color: colors.accentSoft,
-                        border: Border.all(color: colors.accentSoftBorder, width: 1),
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
+                        color: colors.primary,
+                        borderRadius: BorderRadius.circular(AppRadius.control),
                       ),
-                      child: Icon(Icons.storefront_rounded, color: colors.accent, size: 24),
+                      child: Icon(Icons.storefront_rounded, color: colors.onPrimary, size: 28),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
@@ -277,14 +276,17 @@ class SplashScreen extends ConsumerWidget {
                         Center(
                           child: ExcludeSemantics(
                             child: Container(
-                              width: 48,
-                              height: 48,
+                              width: 56,
+                              height: 56,
                               decoration: BoxDecoration(
-                                color: colors.accentSoft,
-                                border: Border.all(color: colors.accentSoftBorder, width: 1),
-                                borderRadius: BorderRadius.circular(AppRadius.lg),
+                                color: colors.primary,
+                                borderRadius: BorderRadius.circular(AppRadius.control),
                               ),
-                              child: Icon(Icons.storefront_rounded, color: colors.accent, size: 24),
+                              child: Icon(
+                                Icons.storefront_rounded,
+                                color: colors.onPrimary,
+                                size: 28,
+                              ),
                             ),
                           ),
                         ),
