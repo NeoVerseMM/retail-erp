@@ -41,15 +41,19 @@ import type { PurchaseSummaryRecord } from "../domain/purchase.repository.js";
 import {
   CreatePurchaseDto,
   CreatePurchaseReturnDto,
+  CreateReorderDraftsDto,
+  CreateReorderDraftsResponseDto,
   CreateSupplierInvoiceDto,
   GoodsReceiptDto,
   ListPurchasesQueryDto,
+  ListReorderSuggestionsQueryDto,
   PaginatedPurchasesResponseDto,
   PurchaseDetailDto,
   PurchaseReturnDto,
   PurchaseSummaryDto,
   ReceivePurchaseDto,
   RecordPurchasePaymentDto,
+  ReorderQueueResponseDto,
   SupplierInvoiceDto,
 } from "./purchases.dto.js";
 
@@ -100,6 +104,8 @@ function toDetailDto(detail: SerializedPurchaseDetail): PurchaseDetailDto {
       ...ret,
       items: ret.items.map((item) => ({ ...item })),
     })),
+    threeWayMatch: { ...detail.threeWayMatch },
+    approvalPolicy: { ...detail.approvalPolicy },
   };
 }
 
@@ -124,6 +130,59 @@ export class PurchasesController {
     return {
       data: result.data.map(toSummaryDto),
       meta: result.meta,
+    };
+  }
+
+  @Get("reorder-suggestions")
+  @RequirePermissions("purchases.read")
+  @ApiOperation({
+    summary:
+      "Compute low-stock reorder suggestions grouped by branch and preferred supplier, factoring in open PO quantities",
+  })
+  @ApiOkResponse({ type: ReorderQueueResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async getReorderSuggestions(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Query() query: ListReorderSuggestionsQueryDto,
+  ): Promise<ReorderQueueResponseDto> {
+    const queue = await this.purchasesService.getReorderSuggestions(principal, query);
+    return {
+      summary: { ...queue.summary },
+      groups: queue.groups.map((g) => ({
+        ...g,
+        items: g.items.map((item) => ({ ...item })),
+      })),
+      unassignedItems: queue.unassignedItems.map((item) => ({ ...item })),
+      coveredItems: queue.coveredItems.map((item) => ({ ...item })),
+    };
+  }
+
+  @Post("reorder-suggestions/create-drafts")
+  @RequirePermissions("purchases.write")
+  @ApiOperation({
+    summary: "Idempotently generate one or more draft purchase orders from the Reorder Queue",
+  })
+  @ApiHeader({ name: "Idempotency-Key", required: true, description: "Unique request key" })
+  @ApiCreatedResponse({ type: CreateReorderDraftsResponseDto })
+  @ApiConflictResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
+  async createReorderDrafts(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Req() req: RequestWithContext,
+    @Res({ passthrough: true }) res: Response,
+    @Body() body: CreateReorderDraftsDto,
+  ): Promise<CreateReorderDraftsResponseDto> {
+    const idempotencyKey = extractRequiredIdempotencyKey(req);
+    const result = await this.purchasesService.createDraftPurchasesFromReorder(
+      principal,
+      idempotencyKey,
+      body,
+    );
+    res.status(result.statusCode);
+    return {
+      createdCount: result.data.createdCount,
+      createdPurchases: result.data.createdPurchases.map(toDetailDto),
     };
   }
 
@@ -247,6 +306,11 @@ export class PurchasesController {
   @RequirePermissions("purchases.write")
   @ApiOperation({ summary: "Idempotently record a supplier invoice linked to a purchase order" })
   @ApiHeader({ name: "Idempotency-Key", required: true, description: "Unique request key" })
+  @ApiHeader({
+    name: "X-Approval-Token",
+    required: false,
+    description: "Optional manager PIN approval token for THREE_WAY_MATCH_OVERRIDE",
+  })
   @ApiCreatedResponse({ type: SupplierInvoiceDto })
   @ApiConflictResponse({ type: ApiErrorResponseDto })
   @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
@@ -258,11 +322,17 @@ export class PurchasesController {
     @Body() body: CreateSupplierInvoiceDto,
   ): Promise<SupplierInvoiceDto> {
     const idempotencyKey = extractRequiredIdempotencyKey(req);
+    const rawHeaderToken = req.headers["x-approval-token"];
+    const headerToken = Array.isArray(rawHeaderToken) ? rawHeaderToken[0] : rawHeaderToken;
+    const approvalToken = headerToken?.trim() || body.approvalToken?.trim() || undefined;
     const result = await this.purchasesService.createSupplierInvoice(
       principal,
       id,
       idempotencyKey,
-      body,
+      {
+        ...body,
+        ...(approvalToken ? { approvalToken } : {}),
+      },
     );
     res.status(result.statusCode);
     return { ...result.data };

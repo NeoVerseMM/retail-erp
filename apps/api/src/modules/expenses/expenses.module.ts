@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { AccountingModule } from "../accounting/accounting.module.js";
 import { AttachmentsModule } from "../attachments/attachments.module.js";
 import { AuditLogsModule } from "../audit-logs/audit-logs.module.js";
 import { CashManagementModule } from "../cash-management/cash-management.module.js";
@@ -10,7 +11,13 @@ import { ExpenseCategoriesController } from "./presentation/expense-categories.c
 import { ExpensesController } from "./presentation/expenses.controller.js";
 
 @Module({
-  imports: [AttachmentsModule, AuditLogsModule, CashManagementModule, SettingsModule],
+  imports: [
+    AttachmentsModule,
+    AuditLogsModule,
+    CashManagementModule,
+    SettingsModule,
+    AccountingModule,
+  ],
   controllers: [ExpenseCategoriesController, ExpensesController],
   providers: [
     {

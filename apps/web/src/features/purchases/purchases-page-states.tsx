@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useI18n } from "@/i18n/i18n-provider";
 
-export type PurchasesTab = "orders" | "suppliers" | "payments";
+export type PurchasesTab = "orders" | "reorder" | "suppliers" | "payments";
 export type PoStatusFilter = "" | "DRAFT" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED";
 
 export class ApiHttpError extends Error {

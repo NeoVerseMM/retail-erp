@@ -39,6 +39,7 @@ import {
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { AccountingFacade } from "../../accounting/application/accounting.facade.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import { parseStatementDateBounds } from "../../suppliers/domain/supplier-statement.calculator.js";
 import { ApprovalsFacade } from "../../cash-management/application/approvals.facade.js";
@@ -231,6 +232,7 @@ export class InvoicesService {
     private readonly approvalsFacade: ApprovalsFacade,
     @Optional() private readonly settingsFacade?: SettingsFacade,
     @Optional() @Inject(TENANT_CALENDAR_PORT) private readonly calendarPort?: TenantCalendarPort,
+    @Optional() private readonly accountingFacade?: AccountingFacade,
   ) {}
 
   async listInvoices(
@@ -769,7 +771,7 @@ export class InvoicesService {
           const sortedDeductions = [...deductionByProduct.entries()].sort(([a], [b]) =>
             a.localeCompare(b),
           );
-          await this.inventoryFacade.applyBatchSaleOutMovementsInCurrentTx({
+          const saleOutResult = await this.inventoryFacade.applyBatchSaleOutMovementsInCurrentTx({
             tenantId: principal.tenantId,
             branchId: draft.branchId,
             referenceType: "INVOICE",
@@ -877,6 +879,20 @@ export class InvoicesService {
           if (!finalized) {
             throw new Error("Finalized invoice could not be reloaded.");
           }
+
+          await this.accountingFacade?.postInvoiceFinalizedInCurrentTx({
+            tenantId: principal.tenantId,
+            branchId: finalized.branchId,
+            actorId: principal.actorId,
+            requestId: principal.requestId,
+            invoiceId: finalized.id,
+            invoiceNumber: finalized.invoiceNumber ?? invoiceNumber,
+            entryDate: now,
+            grandTotal: finalized.grandTotal,
+            discountTotal: finalized.discountTotal,
+            taxTotal: finalized.taxTotal,
+            totalCogs: saleOutResult?.totalCost ?? "0.00",
+          });
 
           await this.auditLogsFacade.recordInCurrentTx({
             tenantId: principal.tenantId,
@@ -1002,12 +1018,25 @@ export class InvoicesService {
             });
           }
 
+          const voidedAt = new Date();
           const voided = await this.invoiceRepo.markInvoiceVoided({
             invoiceId: locked.id,
             saleId: locked.saleId,
-            voidedAt: new Date(),
+            voidedAt,
             voidedById: principal.actorId,
             voidReason: reason.trim(),
+          });
+
+          await this.accountingFacade?.reverseSourceEntryInCurrentTx({
+            tenantId: principal.tenantId,
+            actorId: principal.actorId,
+            requestId: principal.requestId,
+            originalSourceType: "INVOICE",
+            originalSourceId: voided.id,
+            reversalSourceType: "INVOICE_VOID",
+            reversalDate: voidedAt,
+            referenceNo: voided.invoiceNumber ?? voided.id,
+            reason: reason.trim(),
           });
 
           await this.auditLogsFacade.recordInCurrentTx({
@@ -1191,8 +1220,9 @@ export class InvoicesService {
             maxDeductibleRefund: plan.netSettlementAmount,
           });
 
+          let restockCostDec = toDecimal("0");
           for (const restock of plan.restockInstructions) {
-            await this.inventoryFacade.applyStockMovementInCurrentTx({
+            const movementRes = await this.inventoryFacade.applyStockMovementInCurrentTx({
               tenantId: principal.tenantId,
               branchId: snapshot.branchId,
               productId: restock.productId,
@@ -1205,6 +1235,11 @@ export class InvoicesService {
               referenceId: returnId,
               actorId: principal.actorId,
             });
+            if (movementRes?.movement?.unitCost) {
+              restockCostDec = restockCostDec.plus(
+                toDecimal(restock.baseQuantity).times(toDecimal(movementRes.movement.unitCost)),
+              );
+            }
           }
 
           const returnNumber = await this.numberSequencePort.nextSequenceNumber(
@@ -1290,6 +1325,28 @@ export class InvoicesService {
               approvedById: approval.approvedById,
             });
           }
+
+          const totalTaxRefund = plan.lines.reduce(
+            (acc, line) => acc.plus(toDecimal(line.taxRefundAmount)),
+            toDecimal("0"),
+          );
+          await this.accountingFacade?.postSalesReturnInCurrentTx({
+            tenantId: principal.tenantId,
+            branchId: snapshot.branchId,
+            actorId: principal.actorId,
+            requestId: principal.requestId,
+            returnId: created.id,
+            returnNumber: created.returnNumber,
+            entryDate: created.createdAt,
+            totalRefundAmount: created.totalRefundAmount,
+            taxRefundAmount: roundMoney(totalTaxRefund, 2),
+            arCreditApplied: created.arCreditApplied,
+            netSettlementAmount: created.netSettlementAmount,
+            loyaltyRefundDeduction: created.loyaltyRefundDeduction,
+            settlementType: created.settlementType,
+            refundPaymentMethod: created.refundPaymentMethod,
+            restockCost: roundMoney(restockCostDec, 2),
+          });
 
           await this.auditLogsFacade.recordInCurrentTx({
             tenantId: principal.tenantId,

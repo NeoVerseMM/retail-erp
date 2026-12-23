@@ -21,7 +21,8 @@ type ApprovalAction =
   | "SALES_RETURN"
   | "PAYMENT_REVERSAL"
   | "CREDIT_LIMIT_OVERRIDE"
-  | "RECEIPT_REPRINT";
+  | "RECEIPT_REPRINT"
+  | "THREE_WAY_MATCH_OVERRIDE";
 type ManagerApprovalResponseDto = components["schemas"]["ManagerApprovalResponseDto"];
 
 interface ManagerApprovalModalProps {

@@ -75,15 +75,18 @@ async function main(): Promise<void> {
         businessClients.set(businessUrl, entry);
       }
 
-      const result = await entry.client.$transaction(async (tx) => {
-        await tx.$executeRaw`
+      const result = await entry.client.$transaction(
+        async (tx) => {
+          await tx.$executeRaw`
           SELECT
             set_config('app.current_tenant_id', ${tenant.id}, true),
             set_config('app.actor_type', 'SYSTEM', true),
             set_config('app.current_customer_id', '', true)
         `;
-        return syncTenantRbacOnTx(tx, tenant.id);
-      });
+          return syncTenantRbacOnTx(tx, tenant.id);
+        },
+        { maxWait: 15_000, timeout: 60_000 },
+      );
 
       syncedCount += 1;
       console.log(

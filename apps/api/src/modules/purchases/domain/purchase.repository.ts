@@ -1,4 +1,5 @@
 import type { LockedPurchaseState, LockedSupplierInvoiceState } from "./purchase-calculator.js";
+import type { ReorderCandidateInput } from "./reorder-planner.js";
 import type {
   LockedSupplierInvoiceForPayment,
   PlannedPurchaseBalanceUpdate,
@@ -272,6 +273,13 @@ export interface ResolvedPurchaseDraftContext {
   }>;
 }
 
+export interface ListReorderCandidatesFilter {
+  readonly branchId?: string;
+  readonly allowedBranchIds?: readonly string[];
+  readonly supplierId?: string;
+  readonly search?: string;
+}
+
 export interface PurchaseRepositoryPort {
   list(filter: ListPurchasesFilter): Promise<{
     readonly items: readonly PurchaseSummaryRecord[];
@@ -320,7 +328,13 @@ export interface PurchaseRepositoryPort {
     tenantId: string,
     purchaseId: string,
   ): Promise<
-    (LockedPurchaseState & { readonly branchId: string; readonly supplierId: string }) | null
+    | (LockedPurchaseState & {
+        readonly branchId: string;
+        readonly supplierId: string;
+        readonly createdById: string;
+        readonly taxTotal: string;
+      })
+    | null
   >;
   applyReceiveUpdate(input: {
     readonly tenantId: string;
@@ -401,6 +415,17 @@ export interface PurchaseRepositoryPort {
   >;
   sumNonVoidedInvoicesForPurchase(purchaseId: string): Promise<string>;
   goodsReceiptBelongsToPurchase(goodsReceiptId: string, purchaseId: string): Promise<boolean>;
+  findGoodsReceiptMatchData?(
+    goodsReceiptId: string,
+    purchaseId: string,
+  ): Promise<{
+    readonly items: ReadonlyArray<{
+      readonly purchaseItemId: string;
+      readonly receivedQuantity: string;
+      readonly unitCost: string;
+    }>;
+    readonly existingInvoicedTotal: string;
+  } | null>;
   createSupplierInvoice(input: {
     readonly id: string;
     readonly tenantId: string;
@@ -518,6 +543,9 @@ export interface PurchaseRepositoryPort {
     readonly invoiceUpdates: readonly PlannedSupplierInvoiceUpdate[];
     readonly purchaseUpdates: readonly PlannedPurchaseBalanceUpdate[];
   }): Promise<SupplierPaymentRecord>;
+  listReorderCandidates?(
+    filter: ListReorderCandidatesFilter,
+  ): Promise<readonly ReorderCandidateInput[]>;
 }
 
 export const PURCHASE_REPOSITORY_PORT = Symbol("PURCHASE_REPOSITORY_PORT");

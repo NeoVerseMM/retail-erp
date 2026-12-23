@@ -19,6 +19,12 @@ import {
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import {
+  CONTROLS_MAKER_CHECKER_SETTING_KEY,
+  normalizeMakerCheckerSettingValue,
+  normalizeThreeWayMatchSettingValue,
+  PROCUREMENT_THREE_WAY_MATCH_SETTING_KEY,
+} from "../domain/internal-controls-config.js";
+import {
   DEFAULT_PAYMENT_METHODS_CONFIG,
   mergeAndValidatePaymentMethods,
   normalizePaymentMethodsSettingValue,
@@ -49,6 +55,8 @@ export const ALLOWED_SETTING_KEYS = [
   "payments.methods",
   "pos.require_manager_pin_for_override",
   "invoices.void_window_hours",
+  PROCUREMENT_THREE_WAY_MATCH_SETTING_KEY,
+  CONTROLS_MAKER_CHECKER_SETTING_KEY,
 ] as const;
 
 export type AllowedSettingKey = (typeof ALLOWED_SETTING_KEYS)[number];
@@ -217,6 +225,26 @@ function validateAndNormalizeSetting(
       return {
         key: "invoices.void_window_hours",
         normalizedValue: { hours },
+      };
+    }
+
+    case PROCUREMENT_THREE_WAY_MATCH_SETTING_KEY: {
+      return {
+        key: PROCUREMENT_THREE_WAY_MATCH_SETTING_KEY,
+        normalizedValue: normalizeThreeWayMatchSettingValue(value) as unknown as Record<
+          string,
+          unknown
+        >,
+      };
+    }
+
+    case CONTROLS_MAKER_CHECKER_SETTING_KEY: {
+      return {
+        key: CONTROLS_MAKER_CHECKER_SETTING_KEY,
+        normalizedValue: normalizeMakerCheckerSettingValue(value) as unknown as Record<
+          string,
+          unknown
+        >,
       };
     }
   }

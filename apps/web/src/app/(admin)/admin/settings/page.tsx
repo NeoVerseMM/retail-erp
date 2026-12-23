@@ -81,9 +81,10 @@ function readSettingBoolean(
   entries: readonly SettingEntryDto[],
   key: string,
   fallback: boolean,
+  field = "enabled",
 ): boolean {
   const entry = entries.find((item) => item.key === key);
-  const raw = entry?.value?.["enabled"];
+  const raw = entry?.value?.[field];
   return typeof raw === "boolean" ? raw : fallback;
 }
 
@@ -144,6 +145,14 @@ export default function AdminSettingsPage() {
     defaultTaxRate?: string;
     receiptFooterNote?: string;
     voidWindowHours?: string;
+    threeWayRequireGrn?: boolean;
+    threeWayTolerancePercent?: string;
+    threeWayToleranceAmount?: string;
+    makerCheckerEnabled?: boolean;
+    makerCheckerEnforcePurchase?: boolean;
+    makerCheckerPurchaseThreshold?: string;
+    makerCheckerEnforceStockAdjustment?: boolean;
+    makerCheckerEnforceStockCount?: boolean;
   }>({});
 
   // Number sequence edit dialog state
@@ -418,6 +427,65 @@ export default function AdminSettingsPage() {
     String(
       readSettingNumber(serverSettings?.settings ?? [], "invoices.void_window_hours", "hours", 24),
     );
+  const threeWayRequireGrn =
+    settingsDraft.threeWayRequireGrn ??
+    readSettingBoolean(
+      serverSettings?.settings ?? [],
+      "procurement.three_way_match",
+      false,
+      "requireGrnBeforeBill",
+    );
+  const threeWayTolerancePercent =
+    settingsDraft.threeWayTolerancePercent ??
+    readSettingString(
+      serverSettings?.settings ?? [],
+      "procurement.three_way_match",
+      "tolerancePercent",
+      "0.00",
+    );
+  const threeWayToleranceAmount =
+    settingsDraft.threeWayToleranceAmount ??
+    readSettingString(
+      serverSettings?.settings ?? [],
+      "procurement.three_way_match",
+      "toleranceAmount",
+      "0.00",
+    );
+  const makerCheckerEnabled =
+    settingsDraft.makerCheckerEnabled ??
+    readSettingBoolean(serverSettings?.settings ?? [], "controls.maker_checker", false, "enabled");
+  const makerCheckerEnforcePurchase =
+    settingsDraft.makerCheckerEnforcePurchase ??
+    readSettingBoolean(
+      serverSettings?.settings ?? [],
+      "controls.maker_checker",
+      true,
+      "enforcePurchaseApproval",
+    );
+  const makerCheckerPurchaseThreshold =
+    settingsDraft.makerCheckerPurchaseThreshold ??
+    readSettingString(
+      serverSettings?.settings ?? [],
+      "controls.maker_checker",
+      "purchaseApprovalThreshold",
+      "0.00",
+    );
+  const makerCheckerEnforceStockAdjustment =
+    settingsDraft.makerCheckerEnforceStockAdjustment ??
+    readSettingBoolean(
+      serverSettings?.settings ?? [],
+      "controls.maker_checker",
+      true,
+      "enforceStockAdjustmentApproval",
+    );
+  const makerCheckerEnforceStockCount =
+    settingsDraft.makerCheckerEnforceStockCount ??
+    readSettingBoolean(
+      serverSettings?.settings ?? [],
+      "controls.maker_checker",
+      true,
+      "enforceStockCountApproval",
+    );
 
   const branchesQuery = useQuery({
     queryKey: queryKeys.branches.options(session?.tenant?.id),
@@ -505,6 +573,24 @@ export default function AdminSettingsPage() {
         {
           key: "invoices.void_window_hours",
           value: { hours: parsedHours },
+        },
+        {
+          key: "procurement.three_way_match",
+          value: {
+            requireGrnBeforeBill: threeWayRequireGrn,
+            tolerancePercent: threeWayTolerancePercent.trim() || "0.00",
+            toleranceAmount: threeWayToleranceAmount.trim() || "0.00",
+          },
+        },
+        {
+          key: "controls.maker_checker",
+          value: {
+            enabled: makerCheckerEnabled,
+            enforcePurchaseApproval: makerCheckerEnforcePurchase,
+            purchaseApprovalThreshold: makerCheckerPurchaseThreshold.trim() || "0.00",
+            enforceStockAdjustmentApproval: makerCheckerEnforceStockAdjustment,
+            enforceStockCountApproval: makerCheckerEnforceStockCount,
+          },
         },
       ];
 
@@ -1611,6 +1697,196 @@ export default function AdminSettingsPage() {
                         </label>
                       </div>
                       <p className="erp-type-helper-text">{t("common.quantityScaleHelper")}</p>
+                    </div>
+
+                    {/* Internal Controls: Three-Way Match & Maker-Checker */}
+                    <div
+                      className="space-y-3 border-t border-[var(--border-subtle)] pt-3"
+                      data-testid="internal-controls-settings"
+                    >
+                      <p className="erp-type-label text-[var(--text-muted)]">
+                        {t("settings.internalControlsHeading")}
+                      </p>
+
+                      <div className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-sm)] p-3">
+                        <div className="space-y-0.5">
+                          <p className="erp-type-body-strong text-[var(--text-primary)]">
+                            {t("settings.threeWayMatchHeading")}
+                          </p>
+                          <p className="erp-type-helper-text text-[var(--text-secondary)]">
+                            {t("settings.threeWayMatchDesc")}
+                          </p>
+                        </div>
+
+                        <label
+                          htmlFor="set-three-way-require-grn"
+                          className="erp-type-body flex cursor-pointer items-center gap-2"
+                        >
+                          <Checkbox
+                            id="set-three-way-require-grn"
+                            checked={threeWayRequireGrn}
+                            disabled={!canWriteSettings}
+                            onChange={(e) =>
+                              setSettingsDraft((prev) => ({
+                                ...prev,
+                                threeWayRequireGrn: e.target.checked,
+                              }))
+                            }
+                          />
+                          <span>{t("settings.threeWayMatchRequireGrnLabel")}</span>
+                        </label>
+
+                        <div className="grid gap-2.5 sm:grid-cols-2">
+                          <div className="space-y-1">
+                            <Label htmlFor="set-three-way-tol-pct">
+                              {t("settings.threeWayMatchTolerancePercentLabel")}
+                            </Label>
+                            <Input
+                              id="set-three-way-tol-pct"
+                              name="threeWayTolerancePercent"
+                              inputMode="decimal"
+                              disabled={!canWriteSettings}
+                              value={threeWayTolerancePercent}
+                              onChange={(e) =>
+                                setSettingsDraft((prev) => ({
+                                  ...prev,
+                                  threeWayTolerancePercent: e.target.value,
+                                }))
+                              }
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor="set-three-way-tol-amt">
+                              {t("settings.threeWayMatchToleranceAmountLabel", {
+                                currency: currencyCode.trim().toUpperCase() || "MMK",
+                              })}
+                            </Label>
+                            <Input
+                              id="set-three-way-tol-amt"
+                              name="threeWayToleranceAmount"
+                              inputMode="decimal"
+                              disabled={!canWriteSettings}
+                              value={threeWayToleranceAmount}
+                              onChange={(e) =>
+                                setSettingsDraft((prev) => ({
+                                  ...prev,
+                                  threeWayToleranceAmount: e.target.value,
+                                }))
+                              }
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-sm)] p-3">
+                        <div className="space-y-0.5">
+                          <p className="erp-type-body-strong text-[var(--text-primary)]">
+                            {t("settings.makerCheckerHeading")}
+                          </p>
+                          <p className="erp-type-helper-text text-[var(--text-secondary)]">
+                            {t("settings.makerCheckerDesc")}
+                          </p>
+                        </div>
+
+                        <label
+                          htmlFor="set-maker-checker-enabled"
+                          className="erp-type-body flex cursor-pointer items-center gap-2"
+                        >
+                          <Checkbox
+                            id="set-maker-checker-enabled"
+                            checked={makerCheckerEnabled}
+                            disabled={!canWriteSettings}
+                            onChange={(e) =>
+                              setSettingsDraft((prev) => ({
+                                ...prev,
+                                makerCheckerEnabled: e.target.checked,
+                              }))
+                            }
+                          />
+                          <span>{t("settings.makerCheckerEnabledLabel")}</span>
+                        </label>
+
+                        {makerCheckerEnabled ? (
+                          <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-2.5">
+                            <div className="grid gap-2 sm:grid-cols-2">
+                              <label
+                                htmlFor="set-mc-purchase"
+                                className="erp-type-body flex cursor-pointer items-center gap-2"
+                              >
+                                <Checkbox
+                                  id="set-mc-purchase"
+                                  checked={makerCheckerEnforcePurchase}
+                                  disabled={!canWriteSettings}
+                                  onChange={(e) =>
+                                    setSettingsDraft((prev) => ({
+                                      ...prev,
+                                      makerCheckerEnforcePurchase: e.target.checked,
+                                    }))
+                                  }
+                                />
+                                <span>{t("settings.makerCheckerPurchaseLabel")}</span>
+                              </label>
+                              <label
+                                htmlFor="set-mc-adj"
+                                className="erp-type-body flex cursor-pointer items-center gap-2"
+                              >
+                                <Checkbox
+                                  id="set-mc-adj"
+                                  checked={makerCheckerEnforceStockAdjustment}
+                                  disabled={!canWriteSettings}
+                                  onChange={(e) =>
+                                    setSettingsDraft((prev) => ({
+                                      ...prev,
+                                      makerCheckerEnforceStockAdjustment: e.target.checked,
+                                    }))
+                                  }
+                                />
+                                <span>{t("settings.makerCheckerStockAdjustmentLabel")}</span>
+                              </label>
+                              <label
+                                htmlFor="set-mc-count"
+                                className="erp-type-body flex cursor-pointer items-center gap-2 sm:col-span-2"
+                              >
+                                <Checkbox
+                                  id="set-mc-count"
+                                  checked={makerCheckerEnforceStockCount}
+                                  disabled={!canWriteSettings}
+                                  onChange={(e) =>
+                                    setSettingsDraft((prev) => ({
+                                      ...prev,
+                                      makerCheckerEnforceStockCount: e.target.checked,
+                                    }))
+                                  }
+                                />
+                                <span>{t("settings.makerCheckerStockCountLabel")}</span>
+                              </label>
+                            </div>
+
+                            {makerCheckerEnforcePurchase ? (
+                              <div className="max-w-xs space-y-1">
+                                <Label htmlFor="set-mc-po-threshold">
+                                  {t("settings.makerCheckerPurchaseThresholdLabel", {
+                                    currency: currencyCode.trim().toUpperCase() || "MMK",
+                                  })}
+                                </Label>
+                                <Input
+                                  id="set-mc-po-threshold"
+                                  name="makerCheckerPurchaseThreshold"
+                                  inputMode="decimal"
+                                  disabled={!canWriteSettings}
+                                  value={makerCheckerPurchaseThreshold}
+                                  onChange={(e) =>
+                                    setSettingsDraft((prev) => ({
+                                      ...prev,
+                                      makerCheckerPurchaseThreshold: e.target.value,
+                                    }))
+                                  }
+                                />
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
                   </form>
                 )}

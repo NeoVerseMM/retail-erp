@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { AccountingModule } from "../accounting/accounting.module.js";
 import { AttachmentsModule } from "../attachments/attachments.module.js";
 import { AuditLogsModule } from "../audit-logs/audit-logs.module.js";
 import { CashManagementModule } from "../cash-management/cash-management.module.js";
@@ -23,6 +24,7 @@ import { SalesReturnsController } from "./presentation/sales-returns.controller.
     AuditLogsModule,
     CashManagementModule,
     SettingsModule,
+    AccountingModule,
   ],
   controllers: [InvoicesController, SalesReturnsController],
   providers: [

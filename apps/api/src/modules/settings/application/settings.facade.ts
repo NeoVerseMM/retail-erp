@@ -1,6 +1,14 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { ValidationDomainError } from "../../../common/domain/domain-error.js";
 import {
+  CONTROLS_MAKER_CHECKER_SETTING_KEY,
+  type MakerCheckerConfig,
+  parseMakerCheckerConfig,
+  parseThreeWayMatchConfig,
+  PROCUREMENT_THREE_WAY_MATCH_SETTING_KEY,
+  type ThreeWayMatchConfig,
+} from "../domain/internal-controls-config.js";
+import {
   isPaymentMethodEnabled,
   PAYMENT_METHODS_SETTING_KEY,
   parsePaymentMethodsConfig,
@@ -64,6 +72,16 @@ export class SettingsFacade {
   async getPaymentMethodsInCurrentTx(): Promise<readonly PaymentMethodConfigItem[]> {
     const row = await this.settingRepo.findByKey(PAYMENT_METHODS_SETTING_KEY);
     return parsePaymentMethodsConfig(row?.value ?? null);
+  }
+
+  async getThreeWayMatchConfigInCurrentTx(): Promise<ThreeWayMatchConfig> {
+    const row = await this.settingRepo.findByKey(PROCUREMENT_THREE_WAY_MATCH_SETTING_KEY);
+    return parseThreeWayMatchConfig(row?.value ?? null);
+  }
+
+  async getMakerCheckerConfigInCurrentTx(): Promise<MakerCheckerConfig> {
+    const row = await this.settingRepo.findByKey(CONTROLS_MAKER_CHECKER_SETTING_KEY);
+    return parseMakerCheckerConfig(row?.value ?? null);
   }
 
   async getReceiptShopBrandingInCurrentTx(): Promise<PublicReceiptShopBranding> {

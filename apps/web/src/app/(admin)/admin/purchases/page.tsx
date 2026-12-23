@@ -28,6 +28,7 @@ import {
   type PurchasesTab,
 } from "@/features/purchases/purchases-page-states";
 import { PurchasesRouteSuspenseFallback } from "@/features/purchases/purchases-route-fallback";
+import { ReorderQueueTab } from "@/features/purchases/reorder-queue-tab";
 import { myanmarScriptClassName } from "@/i18n/helpers";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, toApiClientError } from "@/lib/api";
@@ -37,7 +38,7 @@ import { appendReturnTo, buildReturnTo } from "@/lib/navigation-context";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useAuth } from "@/providers/auth-provider";
 
-const VALID_TABS: readonly PurchasesTab[] = ["orders", "suppliers", "payments"];
+const VALID_TABS: readonly PurchasesTab[] = ["orders", "reorder", "suppliers", "payments"];
 const VALID_PO_STATUSES: readonly PoStatusFilter[] = [
   "",
   "DRAFT",
@@ -324,7 +325,7 @@ function PurchasesPageContent() {
                 </Button>
               ) : null
             ) : canWrite ? (
-              activeTab === "orders" ? (
+              activeTab === "orders" || activeTab === "reorder" ? (
                 <Button asChild size="sm" className="gap-1.5">
                   <Link href={newPoHref} data-testid="purchases-new-po-button">
                     <Plus className="size-4" aria-hidden="true" />
@@ -446,6 +447,11 @@ function PurchasesPageContent() {
               testId: "purchases-tab-orders",
             },
             {
+              id: "reorder",
+              label: t("purchases.tabReorder"),
+              testId: "purchases-tab-reorder",
+            },
+            {
               id: "suppliers",
               label: t("purchases.tabSuppliers"),
               count: suppliers.length,
@@ -478,7 +484,13 @@ function PurchasesPageContent() {
           }
         />
 
-        {activeTab === "payments" ? (
+        {activeTab === "reorder" ? (
+          <ReorderQueueTab
+            canWrite={canWrite}
+            currentReturnTo={currentReturnTo}
+            suppliers={suppliers}
+          />
+        ) : activeTab === "payments" ? (
           <>
             <h2 id="supplier-payments-heading" className="sr-only">
               {t("purchases.paymentsHeading")}

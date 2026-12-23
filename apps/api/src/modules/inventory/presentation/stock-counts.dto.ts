@@ -364,6 +364,12 @@ export class StockCountSummaryDto {
   @ApiPropertyOptional({ type: Number, nullable: true })
   readonly varianceLines!: number | null;
 
+  @ApiProperty({
+    description:
+      "Server-evaluated maker-checker flag: true when current user created or submitted this stock count and tenant policy forbids self-approval.",
+  })
+  readonly makerCheckerBlocked!: boolean;
+
   @ApiProperty({ format: "date-time" })
   readonly createdAt!: string;
 

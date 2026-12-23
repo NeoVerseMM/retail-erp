@@ -397,4 +397,90 @@ describe("SettingsService shop profile & setting key validation", () => {
       currencyScale: 0,
     });
   });
+
+  it("validates and normalizes procurement.three_way_match and controls.maker_checker via updateSettings", async () => {
+    const findByKey = vi.fn().mockResolvedValue(null);
+    const upsertSetting = vi.fn().mockImplementation(async (input) => ({
+      id: "01930000-0000-7000-8000-000000000780",
+      key: input.key,
+      value: input.value,
+      updatedById: input.updatedById,
+      updatedAt: new Date("2026-12-23T00:00:00Z"),
+    }));
+    const getSnapshot = vi.fn().mockResolvedValue({
+      tenantId: staffPrincipal.tenantId,
+      defaultCurrency: "MMK",
+      currencyScale: 0,
+      quantityScale: 2,
+      timezone: "Asia/Yangon",
+      settings: [],
+    });
+
+    const { service, auditLogsFacade } = createTestSettingsService({
+      findByKey,
+      upsertSetting,
+      getSnapshot,
+    });
+
+    await service.updateSettings(staffPrincipal, [
+      {
+        key: "procurement.three_way_match",
+        value: { requireGrnBeforeBill: true, tolerancePercent: "2.5", toleranceAmount: "5000" },
+      },
+      {
+        key: "controls.maker_checker",
+        value: {
+          enabled: true,
+          enforcePurchaseApproval: true,
+          purchaseApprovalThreshold: "250000",
+          enforceStockAdjustmentApproval: true,
+          enforceStockCountApproval: false,
+        },
+      },
+    ]);
+
+    expect(upsertSetting).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        key: "procurement.three_way_match",
+        value: {
+          requireGrnBeforeBill: true,
+          tolerancePercent: "2.50",
+          toleranceAmount: "5000.00",
+        },
+      }),
+    );
+    expect(upsertSetting).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        key: "controls.maker_checker",
+        value: {
+          enabled: true,
+          enforcePurchaseApproval: true,
+          purchaseApprovalThreshold: "250000.00",
+          enforceStockAdjustmentApproval: true,
+          enforceStockCountApproval: false,
+        },
+      }),
+    );
+    expect(auditLogsFacade.recordInCurrentTx).toHaveBeenCalledTimes(2);
+
+    await expect(
+      service.updateSettings(staffPrincipal, [
+        {
+          key: "procurement.three_way_match",
+          value: { requireGrnBeforeBill: true, tolerancePercent: "150", toleranceAmount: "0" },
+        },
+      ]),
+    ).rejects.toMatchObject({ code: "INVALID_SETTING_VALUE", statusCode: 422 });
+
+    await expect(
+      service.updateSettings(staffPrincipal, [
+        {
+          key: "controls.maker_checker",
+          value: { enabled: true, purchaseApprovalThreshold: "-10" },
+        },
+      ]),
+    ).rejects.toMatchObject({ code: "INVALID_SETTING_VALUE", statusCode: 422 });
+  });
 });

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   computeDerivedDueDate,
   extractCreditLimitExceededDetails,
+  extractThreeWayMatchOverrideDetails,
   previewOldestFirstAllocations,
 } from "./credit-helpers";
 
@@ -127,6 +128,55 @@ describe("credit-helpers", () => {
         }),
       ).toBeNull();
       expect(extractCreditLimitExceededDetails(null)).toBeNull();
+    });
+  });
+
+  describe("extractThreeWayMatchOverrideDetails", () => {
+    it("extracts variance fields and totalAmount from THREE_WAY_MATCH_VARIANCE_EXCEEDED error envelope", () => {
+      const error = {
+        statusCode: 422,
+        code: "THREE_WAY_MATCH_VARIANCE_EXCEEDED",
+        message: "Supplier invoice exceeds received goods value.",
+        details: [
+          { field: "scope", message: "PURCHASE", code: "THREE_WAY_MATCH_VARIANCE_EXCEEDED" },
+          {
+            field: "receivedValue",
+            message: "50000.00",
+            code: "THREE_WAY_MATCH_VARIANCE_EXCEEDED",
+          },
+          {
+            field: "projectedInvoicedTotal",
+            message: "60000.00",
+            code: "THREE_WAY_MATCH_VARIANCE_EXCEEDED",
+          },
+          {
+            field: "varianceAmount",
+            message: "10000.00",
+            code: "THREE_WAY_MATCH_VARIANCE_EXCEEDED",
+          },
+          { field: "totalAmount", message: "60000.00", code: "THREE_WAY_MATCH_VARIANCE_EXCEEDED" },
+        ],
+      };
+
+      expect(extractThreeWayMatchOverrideDetails(error)).toEqual({
+        scope: "PURCHASE",
+        receivedValue: "50000.00",
+        projectedInvoicedTotal: "60000.00",
+        varianceAmount: "10000.00",
+        totalAmount: "60000.00",
+        message: "Supplier invoice exceeds received goods value.",
+      });
+    });
+
+    it("returns null for unrelated errors or incomplete details", () => {
+      expect(
+        extractThreeWayMatchOverrideDetails({
+          code: "THREE_WAY_MATCH_GRN_REQUIRED",
+          message: "GRN required",
+          details: [],
+        }),
+      ).toBeNull();
+      expect(extractThreeWayMatchOverrideDetails(null)).toBeNull();
     });
   });
 });

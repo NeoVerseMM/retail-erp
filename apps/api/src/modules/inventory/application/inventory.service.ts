@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { formatBaseQuantity, toDecimal } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
@@ -22,11 +22,18 @@ import {
 } from "../../../common/domain/branch-scope.js";
 import {
   ConflictDomainError,
+  ForbiddenDomainError,
   NotFoundDomainError,
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { AccountingFacade } from "../../accounting/application/accounting.facade.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { SettingsFacade } from "../../settings/application/settings.facade.js";
+import {
+  DEFAULT_MAKER_CHECKER_CONFIG,
+  requiresStockAdjustmentMakerChecker,
+} from "../../settings/domain/internal-controls-config.js";
 import {
   calculateBaseUnitCostFromPurchaseUnit,
   convertToBaseQuantity,
@@ -75,9 +82,13 @@ export interface StockAdjustmentResponsePayload {
   readonly createdById: string;
   readonly createdByName: string | null;
   readonly createdAt: string;
+  readonly makerCheckerBlocked: boolean;
 }
 
-export function serializeAdjustment(record: StockAdjustmentRecord): StockAdjustmentResponsePayload {
+export function serializeAdjustment(
+  record: StockAdjustmentRecord,
+  options?: { readonly makerCheckerBlocked?: boolean },
+): StockAdjustmentResponsePayload {
   return {
     id: record.id,
     tenantId: record.tenantId,
@@ -111,6 +122,7 @@ export function serializeAdjustment(record: StockAdjustmentRecord): StockAdjustm
     createdById: record.createdById,
     createdByName: record.createdByName,
     createdAt: record.createdAt.toISOString(),
+    makerCheckerBlocked: options?.makerCheckerBlocked ?? false,
   };
 }
 
@@ -123,7 +135,17 @@ export class InventoryService {
     @Inject(IDEMPOTENCY_PORT) private readonly idempotencyPort: IdempotencyPort,
     private readonly inventoryFacade: InventoryFacade,
     private readonly auditLogsFacade: AuditLogsFacade,
+    @Optional() private readonly settingsFacade?: SettingsFacade,
+    @Optional() private readonly accountingFacade?: AccountingFacade,
   ) {}
+
+  private async isMakerCheckerEnforcedInCurrentTx(): Promise<boolean> {
+    if (!this.settingsFacade) {
+      return requiresStockAdjustmentMakerChecker(DEFAULT_MAKER_CHECKER_CONFIG);
+    }
+    const config = await this.settingsFacade.getMakerCheckerConfigInCurrentTx();
+    return requiresStockAdjustmentMakerChecker(config);
+  }
 
   async listInventory(
     principal: StaffTenantContext,
@@ -197,17 +219,27 @@ export class InventoryService {
   ) {
     const branchScope = resolveScopedBranchFilter(principal, query.branchId);
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const result = await this.inventoryRepo.listStockAdjustments({
-        page: query.page,
-        limit: query.limit,
-        sortOrder: query.sortOrder,
-        ...branchScope,
-        productId: query.productId,
-        reasonCode: query.reasonCode,
-        status: query.status,
-      });
+      const [result, enforceMakerChecker] = await Promise.all([
+        this.inventoryRepo.listStockAdjustments({
+          page: query.page,
+          limit: query.limit,
+          sortOrder: query.sortOrder,
+          ...branchScope,
+          productId: query.productId,
+          reasonCode: query.reasonCode,
+          status: query.status,
+        }),
+        this.isMakerCheckerEnforcedInCurrentTx(),
+      ]);
       return {
-        data: result.items,
+        data: result.items.map((item) =>
+          serializeAdjustment(item, {
+            makerCheckerBlocked:
+              enforceMakerChecker &&
+              item.status === "PENDING_APPROVAL" &&
+              item.createdById === principal.actorId,
+          }),
+        ),
         meta: buildPaginationMeta(query.page, query.limit, result.totalItems),
       };
     });
@@ -228,9 +260,11 @@ export class InventoryService {
     },
   ): Promise<IdempotentExecutionResult<StockAdjustmentResponsePayload>> {
     assertBranchAccess(principal, input.branchId);
-    const canApproveImmediately =
-      hasBranchPermission(principal, input.branchId, "inventory.adjust.approve") &&
-      input.submitForApproval !== true;
+    const hasApprovePermission = hasBranchPermission(
+      principal,
+      input.branchId,
+      "inventory.adjust.approve",
+    );
 
     return this.unitOfWork.runInTenantTransaction(principal, () =>
       this.idempotencyPort.executeIdempotent({
@@ -241,7 +275,12 @@ export class InventoryService {
         payload: input,
         successStatusCode: 201,
         work: async () => {
-          await this.inventoryRepo.assertActiveBranchExists(input.branchId);
+          const [enforceMakerChecker] = await Promise.all([
+            this.isMakerCheckerEnforcedInCurrentTx(),
+            this.inventoryRepo.assertActiveBranchExists(input.branchId),
+          ]);
+          const canApproveImmediately =
+            hasApprovePermission && input.submitForApproval !== true && !enforceMakerChecker;
 
           const unitResolution = await this.inventoryRepo.resolveProductUnit(
             input.productId,
@@ -297,6 +336,7 @@ export class InventoryService {
 
           let balanceAfter: string | null = null;
           let averageCostAfter: string | null = null;
+          let recordedMovementUnitCost: string | null = null;
 
           if (canApproveImmediately) {
             // Lock inventory -> products inside InventoryFacade BEFORE acquiring number_sequences lock
@@ -314,6 +354,7 @@ export class InventoryService {
             });
             balanceAfter = movementResult.balanceAfter;
             averageCostAfter = movementResult.averageCostAfter;
+            recordedMovementUnitCost = movementResult.movement.unitCost;
           }
 
           const adjustmentNumber = await this.numberSequencePort.nextSequenceNumber(
@@ -341,6 +382,21 @@ export class InventoryService {
             createdById: principal.actorId,
           });
 
+          if (canApproveImmediately && recordedMovementUnitCost !== null) {
+            await this.accountingFacade?.postStockAdjustmentInCurrentTx({
+              tenantId: principal.tenantId,
+              branchId: adjustment.branchId,
+              actorId: principal.actorId,
+              requestId: principal.requestId,
+              adjustmentId: adjustment.id,
+              adjustmentNumber: adjustment.adjustmentNumber,
+              reasonCode: adjustment.reasonCode,
+              quantityDelta: adjustment.quantityDelta,
+              unitCost: recordedMovementUnitCost,
+              entryDate: now,
+            });
+          }
+
           await this.auditLogsFacade.recordInCurrentTx({
             tenantId: principal.tenantId,
             actorId: principal.actorId,
@@ -364,7 +420,12 @@ export class InventoryService {
             requestId: principal.requestId,
           });
 
-          return serializeAdjustment(adjustment);
+          return serializeAdjustment(adjustment, {
+            makerCheckerBlocked:
+              enforceMakerChecker &&
+              adjustment.status === "PENDING_APPROVAL" &&
+              adjustment.createdById === principal.actorId,
+          });
         },
       }),
     );
@@ -401,6 +462,16 @@ export class InventoryService {
             );
           }
 
+          if (
+            (await this.isMakerCheckerEnforcedInCurrentTx()) &&
+            existing.createdById === principal.actorId
+          ) {
+            throw new ForbiddenDomainError(
+              "Maker-checker control requires a different authorized approver than the stock adjustment creator.",
+              "MAKER_CHECKER_SELF_APPROVAL_FORBIDDEN",
+            );
+          }
+
           const deltaDecimal = toDecimal(existing.quantityDelta);
           const isInbound = deltaDecimal.gt(0);
 
@@ -423,6 +494,19 @@ export class InventoryService {
             status: "APPROVED",
             actorId: principal.actorId,
             decidedAt,
+          });
+
+          await this.accountingFacade?.postStockAdjustmentInCurrentTx({
+            tenantId: principal.tenantId,
+            branchId: updated.branchId,
+            actorId: principal.actorId,
+            requestId: principal.requestId,
+            adjustmentId: updated.id,
+            adjustmentNumber: updated.adjustmentNumber,
+            reasonCode: updated.reasonCode,
+            quantityDelta: updated.quantityDelta,
+            unitCost: movementResult.movement.unitCost,
+            entryDate: decidedAt,
           });
 
           await this.auditLogsFacade.recordInCurrentTx({

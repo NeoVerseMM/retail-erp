@@ -1,20 +1,23 @@
 import { Injectable } from "@nestjs/common";
-import { formatBaseQuantity } from "@retail-erp/shared-utils";
+import { buildMyanmarSearchVariants, formatBaseQuantity } from "@retail-erp/shared-utils";
 import {
   ConflictDomainError,
   NotFoundDomainError,
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
+import { toSqlLikeContainsPattern } from "../../../common/infrastructure/database/sql-like.util.js";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma-business/client.js";
 import type {
   LockedPurchaseState,
   LockedSupplierInvoiceState,
 } from "../domain/purchase-calculator.js";
+import type { ReorderCandidateInput } from "../domain/reorder-planner.js";
 import type {
   GoodsReceiptRecord,
   ListGoodsReceiptsFilter,
   ListPurchasesFilter,
+  ListReorderCandidatesFilter,
   ListSupplierInvoicesFilter,
   ListSupplierPaymentsFilter,
   PurchaseDetailRecord,
@@ -619,7 +622,13 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
     tenantId: string,
     purchaseId: string,
   ): Promise<
-    (LockedPurchaseState & { readonly branchId: string; readonly supplierId: string }) | null
+    | (LockedPurchaseState & {
+        readonly branchId: string;
+        readonly supplierId: string;
+        readonly createdById: string;
+        readonly taxTotal: string;
+      })
+    | null
   > {
     const tx = this.unitOfWork.getActiveTransaction();
 
@@ -629,10 +638,12 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
         id: string;
         branch_id: string;
         supplier_id: string;
+        created_by_id: string;
         status: LockedPurchaseState["status"];
         approved_at: Date | null;
         subtotal: Prisma.Decimal;
         discount_amount: Prisma.Decimal;
+        tax_total: Prisma.Decimal;
         total_amount: Prisma.Decimal;
         paid_amount: Prisma.Decimal;
         returned_amount: Prisma.Decimal;
@@ -644,10 +655,12 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
         id,
         branch_id,
         supplier_id,
+        created_by_id,
         status,
         approved_at,
         subtotal,
         discount_amount,
+        tax_total,
         total_amount,
         paid_amount,
         returned_amount,
@@ -707,10 +720,12 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
       id: purchaseRow.id,
       branchId: purchaseRow.branch_id,
       supplierId: purchaseRow.supplier_id,
+      createdById: purchaseRow.created_by_id,
       status: purchaseRow.status,
       approvedAt: purchaseRow.approved_at,
       subtotal: new Prisma.Decimal(purchaseRow.subtotal).toFixed(2),
       discountAmount: new Prisma.Decimal(purchaseRow.discount_amount).toFixed(2),
+      taxTotal: new Prisma.Decimal(purchaseRow.tax_total).toFixed(2),
       totalAmount: new Prisma.Decimal(purchaseRow.total_amount).toFixed(2),
       paidAmount: new Prisma.Decimal(purchaseRow.paid_amount).toFixed(2),
       returnedAmount: new Prisma.Decimal(purchaseRow.returned_amount).toFixed(2),
@@ -1153,6 +1168,51 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
       select: { purchaseId: true },
     });
     return row !== null && row.purchaseId === purchaseId;
+  }
+
+  async findGoodsReceiptMatchData(
+    goodsReceiptId: string,
+    purchaseId: string,
+  ): Promise<{
+    readonly items: ReadonlyArray<{
+      readonly purchaseItemId: string;
+      readonly receivedQuantity: string;
+      readonly unitCost: string;
+    }>;
+    readonly existingInvoicedTotal: string;
+  } | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const grn = await tx.goodsReceipt.findUnique({
+      where: { id: goodsReceiptId },
+      select: {
+        purchaseId: true,
+        items: {
+          select: {
+            purchaseItemId: true,
+            receivedQuantity: true,
+            unitCost: true,
+          },
+        },
+      },
+    });
+    if (!grn || grn.purchaseId !== purchaseId) {
+      return null;
+    }
+    const agg = await tx.supplierInvoice.aggregate({
+      where: {
+        goodsReceiptId,
+        status: { not: "VOIDED" },
+      },
+      _sum: { totalAmount: true },
+    });
+    return {
+      items: grn.items.map((item) => ({
+        purchaseItemId: item.purchaseItemId,
+        receivedQuantity: new Prisma.Decimal(item.receivedQuantity).toFixed(4),
+        unitCost: new Prisma.Decimal(item.unitCost).toFixed(2),
+      })),
+      existingInvoicedTotal: (agg._sum.totalAmount ?? new Prisma.Decimal(0)).toFixed(2),
+    };
   }
 
   async createSupplierInvoice(input: {
@@ -1808,5 +1868,224 @@ export class PrismaPurchaseRepository implements PurchaseRepositoryPort {
       throw new Error("Created supplier payment could not be reloaded.");
     }
     return created;
+  }
+
+  async listReorderCandidates(
+    filter: ListReorderCandidatesFilter,
+  ): Promise<readonly ReorderCandidateInput[]> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const conditions: Prisma.Sql[] = [
+      Prisma.sql`b.is_active = true`,
+      Prisma.sql`p.is_active = true`,
+      Prisma.sql`p.archived_at IS NULL`,
+      Prisma.sql`p.reorder_level > 0`,
+      Prisma.sql`(inv.quantity_on_hand - inv.reserved_quantity) <= p.reorder_level`,
+    ];
+
+    if (filter.branchId) {
+      conditions.push(Prisma.sql`inv.branch_id = ${filter.branchId}::uuid`);
+    } else if (filter.allowedBranchIds && filter.allowedBranchIds.length > 0) {
+      conditions.push(
+        Prisma.sql`inv.branch_id IN (${Prisma.join(
+          filter.allowedBranchIds.map((id) => Prisma.sql`${id}::uuid`),
+        )})`,
+      );
+    } else if (filter.allowedBranchIds && filter.allowedBranchIds.length === 0) {
+      return [];
+    }
+
+    const search = filter.search?.trim();
+    const searchVariants = search ? buildMyanmarSearchVariants(search) : [];
+    if (searchVariants.length > 0) {
+      const variantClauses = searchVariants.map((variant) => {
+        const pattern = toSqlLikeContainsPattern(variant);
+        return Prisma.sql`(p.sku ILIKE ${pattern} ESCAPE '\\' OR p.name ILIKE ${pattern} ESCAPE '\\' OR COALESCE(p.name_secondary, '') ILIKE ${pattern} ESCAPE '\\' OR COALESCE(p.barcode, '') ILIKE ${pattern} ESCAPE '\\')`;
+      });
+      conditions.push(Prisma.sql`(${Prisma.join(variantClauses, " OR ")})`);
+    }
+
+    const whereSql = Prisma.join(conditions, " AND ");
+    const lowStockRows = await tx.$queryRaw<
+      Array<{
+        branch_id: string;
+        branch_code: string;
+        branch_name: string;
+        branch_name_secondary: string | null;
+        product_id: string;
+        sku: string;
+        product_name: string;
+        product_name_secondary: string | null;
+        base_unit_id: string;
+        base_unit_code: string;
+        base_unit_allows_decimal: boolean;
+        quantity_on_hand: Prisma.Decimal;
+        reserved_quantity: Prisma.Decimal;
+        reorder_level: Prisma.Decimal;
+        average_cost: Prisma.Decimal;
+      }>
+    >`
+      SELECT
+        inv.branch_id,
+        b.code AS branch_code,
+        b.name AS branch_name,
+        b.name_secondary AS branch_name_secondary,
+        inv.product_id,
+        p.sku,
+        p.name AS product_name,
+        p.name_secondary AS product_name_secondary,
+        p.base_unit_id,
+        u.code AS base_unit_code,
+        u.allows_decimal AS base_unit_allows_decimal,
+        inv.quantity_on_hand,
+        inv.reserved_quantity,
+        p.reorder_level,
+        p.average_cost
+      FROM business.inventory AS inv
+      JOIN business.branches AS b
+        ON b.tenant_id = inv.tenant_id
+       AND b.id = inv.branch_id
+      JOIN business.products AS p
+        ON p.tenant_id = inv.tenant_id
+       AND p.id = inv.product_id
+      JOIN business.units AS u
+        ON u.tenant_id = p.tenant_id
+       AND u.id = p.base_unit_id
+      WHERE ${whereSql}
+      ORDER BY b.code ASC, (inv.quantity_on_hand - inv.reserved_quantity) ASC, p.sku ASC
+      LIMIT 500
+    `;
+
+    if (lowStockRows.length === 0) {
+      return [];
+    }
+
+    const productIds = Array.from(new Set(lowStockRows.map((row) => row.product_id)));
+    const branchIds = Array.from(new Set(lowStockRows.map((row) => row.branch_id)));
+
+    const [openPoRows, purchaseUnitRows, supplierProductRows] = await Promise.all([
+      tx.$queryRaw<
+        Array<{
+          branch_id: string;
+          product_id: string;
+          open_base_qty: Prisma.Decimal;
+        }>
+      >`
+        SELECT
+          po.branch_id,
+          pi.product_id,
+          COALESCE(
+            SUM(GREATEST(pi.ordered_quantity - pi.received_quantity, 0) * pi.conversion_factor),
+            0
+          ) AS open_base_qty
+        FROM business.purchases AS po
+        JOIN business.purchase_items AS pi
+          ON pi.tenant_id = po.tenant_id
+         AND pi.purchase_id = po.id
+        WHERE po.status IN ('DRAFT', 'PARTIALLY_RECEIVED')
+          AND po.branch_id IN (${Prisma.join(branchIds.map((id) => Prisma.sql`${id}::uuid`))})
+          AND pi.product_id IN (${Prisma.join(productIds.map((id) => Prisma.sql`${id}::uuid`))})
+        GROUP BY po.branch_id, pi.product_id
+      `,
+      tx.productUnitConversion.findMany({
+        where: {
+          productId: { in: productIds },
+          isDefaultPurchaseUnit: true,
+        },
+        select: {
+          productId: true,
+          unitId: true,
+          factorToBase: true,
+          unit: { select: { code: true, allowsDecimal: true } },
+        },
+      }),
+      tx.supplierProduct.findMany({
+        where: {
+          productId: { in: productIds },
+          isActive: true,
+          supplier: { isActive: true, archivedAt: null },
+        },
+        include: {
+          supplier: { select: { id: true, code: true, name: true } },
+        },
+        orderBy: [{ isPreferred: "desc" }, { updatedAt: "desc" }],
+      }),
+    ]);
+
+    const openPoByKey = new Map<string, string>();
+    for (const row of openPoRows) {
+      openPoByKey.set(
+        `${row.branch_id}:${row.product_id}`,
+        new Prisma.Decimal(row.open_base_qty).toFixed(4),
+      );
+    }
+
+    const purchaseUnitByProductId = new Map(
+      purchaseUnitRows.map((row) => [
+        row.productId,
+        {
+          unitId: row.unitId,
+          unitCode: row.unit.code,
+          allowsDecimal: row.unit.allowsDecimal,
+          factorToBase: new Prisma.Decimal(row.factorToBase).toFixed(6),
+        },
+      ]),
+    );
+
+    const preferredSupplierByProductId = new Map<
+      string,
+      NonNullable<ReorderCandidateInput["preferredSupplier"]>
+    >();
+    for (const link of supplierProductRows) {
+      if (filter.supplierId && link.supplierId !== filter.supplierId) {
+        continue;
+      }
+      if (!preferredSupplierByProductId.has(link.productId)) {
+        preferredSupplierByProductId.set(link.productId, {
+          supplierId: link.supplier.id,
+          supplierCode: link.supplier.code,
+          supplierName: link.supplier.name,
+          supplierProductCode: link.supplierProductCode,
+          lastPurchasePrice: link.lastPurchasePrice
+            ? new Prisma.Decimal(link.lastPurchasePrice).toFixed(4)
+            : null,
+          leadTimeDays: link.leadTimeDays,
+          isPreferred: link.isPreferred,
+        });
+      }
+    }
+
+    const candidates: ReorderCandidateInput[] = [];
+    for (const row of lowStockRows) {
+      const supplier = preferredSupplierByProductId.get(row.product_id) ?? null;
+      if (filter.supplierId && !supplier) {
+        continue;
+      }
+      const purchaseUnit = purchaseUnitByProductId.get(row.product_id);
+      candidates.push({
+        branchId: row.branch_id,
+        branchCode: row.branch_code,
+        branchName: row.branch_name,
+        branchNameSecondary: row.branch_name_secondary,
+        productId: row.product_id,
+        sku: row.sku,
+        productName: row.product_name,
+        productNameSecondary: row.product_name_secondary,
+        baseUnitId: row.base_unit_id,
+        baseUnitCode: row.base_unit_code,
+        baseUnitAllowsDecimal: row.base_unit_allows_decimal,
+        purchaseUnitId: purchaseUnit?.unitId ?? null,
+        purchaseUnitCode: purchaseUnit?.unitCode ?? null,
+        purchaseUnitAllowsDecimal: purchaseUnit?.allowsDecimal ?? null,
+        purchaseUnitConversionFactor: purchaseUnit?.factorToBase ?? null,
+        quantityOnHand: new Prisma.Decimal(row.quantity_on_hand).toFixed(4),
+        reservedQuantity: new Prisma.Decimal(row.reserved_quantity).toFixed(4),
+        openOnOrderBaseQuantity: openPoByKey.get(`${row.branch_id}:${row.product_id}`) ?? "0.0000",
+        reorderLevel: new Prisma.Decimal(row.reorder_level).toFixed(4),
+        averageCost: new Prisma.Decimal(row.average_cost).toFixed(4),
+        preferredSupplier: supplier,
+      });
+    }
+
+    return candidates;
   }
 }

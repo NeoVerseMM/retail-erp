@@ -179,3 +179,75 @@ export function extractCreditLimitExceededDetails(
     message,
   };
 }
+
+export interface ThreeWayMatchOverrideDetails {
+  readonly scope: string;
+  readonly receivedValue: string;
+  readonly projectedInvoicedTotal: string;
+  readonly varianceAmount: string;
+  readonly totalAmount: string;
+  readonly message: string;
+}
+
+export function extractThreeWayMatchOverrideDetails(
+  error: unknown,
+): ThreeWayMatchOverrideDetails | null {
+  if (typeof error !== "object" || error === null) {
+    return null;
+  }
+
+  const candidate = error as {
+    readonly code?: unknown;
+    readonly message?: unknown;
+    readonly details?: unknown;
+  };
+
+  if (candidate.code !== "THREE_WAY_MATCH_VARIANCE_EXCEEDED" || !Array.isArray(candidate.details)) {
+    return null;
+  }
+
+  let scope = "PURCHASE";
+  let receivedValue: string | null = null;
+  let projectedInvoicedTotal: string | null = null;
+  let varianceAmount: string | null = null;
+  let totalAmount: string | null = null;
+
+  for (const item of candidate.details) {
+    if (typeof item !== "object" || item === null) {
+      continue;
+    }
+    const detail = item as { readonly field?: unknown; readonly message?: unknown };
+    if (typeof detail.message !== "string") {
+      continue;
+    }
+    if (detail.field === "scope") {
+      scope = detail.message;
+    } else if (detail.field === "receivedValue") {
+      receivedValue = detail.message;
+    } else if (detail.field === "projectedInvoicedTotal") {
+      projectedInvoicedTotal = detail.message;
+    } else if (detail.field === "varianceAmount") {
+      varianceAmount = detail.message;
+    } else if (detail.field === "totalAmount") {
+      totalAmount = detail.message;
+    }
+  }
+
+  if (!receivedValue || !projectedInvoicedTotal || !varianceAmount || !totalAmount) {
+    return null;
+  }
+
+  const message =
+    typeof candidate.message === "string" && candidate.message.trim().length > 0
+      ? candidate.message
+      : `Supplier invoice variance (${varianceAmount}) exceeds Three-Way Match tolerance.`;
+
+  return {
+    scope,
+    receivedValue,
+    projectedInvoicedTotal,
+    varianceAmount,
+    totalAmount,
+    message,
+  };
+}

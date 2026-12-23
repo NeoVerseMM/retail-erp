@@ -7,6 +7,7 @@ import type {
 } from "../../../common/application/unit-of-work.port.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import type { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import type { SettingsFacade } from "../../settings/application/settings.facade.js";
 import type { InventoryRepositoryPort } from "../domain/inventory.repository.js";
 import type {
   StockCountLineRecord,
@@ -260,5 +261,83 @@ describe("StockCountsService.approveStockCount", () => {
     ).rejects.toMatchObject({ code: "STOCK_COUNT_RECOUNT_PENDING" });
     expect(stockCountRepo.markLineSkipped).not.toHaveBeenCalled();
     expect(inventoryFacade.applyStockMovementInCurrentTx).not.toHaveBeenCalled();
+  });
+
+  it("enforces maker-checker segregation of duties on stock count approval and reports makerCheckerBlocked", async () => {
+    const makerPrincipal = makePrincipal();
+    const checkerPrincipal: StaffTenantContext = {
+      ...makerPrincipal,
+      actorId: "01930000-0000-7000-8000-000000000099",
+    };
+
+    const unitOfWork: UnitOfWorkPort = {
+      async runInTenantTransaction(ctx, work) {
+        return work({ tenantId: ctx.tenantId, requestId: ctx.requestId });
+      },
+    };
+    const idempotencyPort: IdempotencyPort = {
+      async executeIdempotent(params) {
+        const data = await params.work();
+        return { statusCode: params.successStatusCode, data, replayed: false };
+      },
+    };
+    const settingsFacade = {
+      getMakerCheckerConfigInCurrentTx: vi.fn().mockResolvedValue({
+        enabled: true,
+        enforcePurchaseApproval: true,
+        purchaseApprovalThreshold: "0.00",
+        enforceStockAdjustmentApproval: true,
+        enforceStockCountApproval: true,
+      }),
+    } as unknown as SettingsFacade;
+    const stockCountRepo = {
+      lockStockCountById: vi.fn().mockResolvedValue(
+        makeSummary({
+          createdById: makerPrincipal.actorId,
+          submittedById: makerPrincipal.actorId,
+        }),
+      ),
+      findStockCountSummaryById: vi
+        .fn()
+        .mockResolvedValueOnce(
+          makeSummary({
+            createdById: makerPrincipal.actorId,
+            submittedById: makerPrincipal.actorId,
+          }),
+        )
+        .mockResolvedValueOnce(makeSummary({ status: "APPROVED" })),
+      listStockCountLines: vi.fn().mockResolvedValue({ items: [], totalItems: 0 }),
+      listAllLinesForApproval: vi.fn().mockResolvedValue([]),
+      updateStockCountStatus: vi.fn().mockResolvedValue(undefined),
+    } as unknown as StockCountRepositoryPort;
+    const auditLogsFacade = {
+      recordInCurrentTx: vi.fn().mockResolvedValue(undefined),
+    } as unknown as AuditLogsFacade;
+
+    const service = new StockCountsService(
+      unitOfWork,
+      stockCountRepo,
+      {} as InventoryRepositoryPort,
+      {} as NumberSequencePort,
+      idempotencyPort,
+      { applyStockMovementInCurrentTx: vi.fn() } as unknown as InventoryFacade,
+      auditLogsFacade,
+      settingsFacade,
+    );
+
+    const detail = await service.getStockCountDetail(makerPrincipal, "count-1");
+    expect(detail.makerCheckerBlocked).toBe(true);
+
+    await expect(
+      service.approveStockCount(makerPrincipal, "idem-self", "count-1", {}),
+    ).rejects.toMatchObject({ code: "MAKER_CHECKER_SELF_APPROVAL_FORBIDDEN", statusCode: 403 });
+
+    const approved = await service.approveStockCount(
+      checkerPrincipal,
+      "idem-checker",
+      "count-1",
+      {},
+    );
+    expect(approved.data.status).toBe("APPROVED");
   });
 });

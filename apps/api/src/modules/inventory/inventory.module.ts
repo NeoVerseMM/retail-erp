@@ -1,5 +1,7 @@
 import { Module } from "@nestjs/common";
+import { AccountingModule } from "../accounting/accounting.module.js";
 import { AuditLogsModule } from "../audit-logs/audit-logs.module.js";
+import { SettingsModule } from "../settings/settings.module.js";
 import { InventoryFacade } from "./application/inventory.facade.js";
 import { InventoryService } from "./application/inventory.service.js";
 import { StockCountsService } from "./application/stock-counts.service.js";
@@ -11,7 +13,7 @@ import { InventoryController } from "./presentation/inventory.controller.js";
 import { StockCountsController } from "./presentation/stock-counts.controller.js";
 
 @Module({
-  imports: [AuditLogsModule],
+  imports: [AuditLogsModule, SettingsModule, AccountingModule],
   controllers: [InventoryController, StockCountsController],
   providers: [
     PrismaInventoryRepository,

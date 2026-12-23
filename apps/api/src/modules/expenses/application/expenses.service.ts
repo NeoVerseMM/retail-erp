@@ -35,6 +35,7 @@ import {
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { AccountingFacade } from "../../accounting/application/accounting.facade.js";
 import { AttachmentsFacade } from "../../attachments/application/attachments.facade.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import { CashManagementFacade } from "../../cash-management/application/cash-management.facade.js";
@@ -152,6 +153,7 @@ export class ExpensesService {
     private readonly auditLogs: AuditLogsFacade,
     private readonly cashFacade: CashManagementFacade,
     @Optional() private readonly settingsFacade?: SettingsFacade,
+    @Optional() private readonly accountingFacade?: AccountingFacade,
   ) {}
 
   async listCategories(
@@ -500,6 +502,19 @@ export class ExpensesService {
             });
           }
 
+          await this.accountingFacade?.postExpenseInCurrentTx({
+            tenantId: principal.tenantId,
+            branchId: created.branchId,
+            actorId: principal.actorId,
+            requestId: principal.requestId,
+            expenseId: created.id,
+            expenseNumber: created.expenseNumber,
+            categoryName: created.categoryName,
+            paymentMethod: created.paymentMethod,
+            amount: created.amount,
+            entryDate: created.incurredAt,
+          });
+
           await this.auditLogs.recordInCurrentTx({
             tenantId: principal.tenantId,
             actorId: principal.actorId,
@@ -596,6 +611,18 @@ export class ExpensesService {
               reason: `Voided expense ${locked.expenseNumber}: ${reason}`,
             });
           }
+
+          await this.accountingFacade?.reverseSourceEntryInCurrentTx({
+            tenantId: principal.tenantId,
+            actorId: principal.actorId,
+            requestId: principal.requestId,
+            originalSourceType: "EXPENSE",
+            originalSourceId: voided.id,
+            reversalSourceType: "EXPENSE_VOID",
+            reversalDate: voidedAt,
+            referenceNo: voided.expenseNumber,
+            reason,
+          });
 
           await this.auditLogs.recordInCurrentTx({
             tenantId: principal.tenantId,

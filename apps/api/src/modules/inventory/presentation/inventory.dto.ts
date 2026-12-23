@@ -395,6 +395,12 @@ export class StockAdjustmentItemDto {
 
   @ApiProperty({ format: "date-time" })
   readonly createdAt!: string;
+
+  @ApiProperty({
+    description:
+      "Server-evaluated maker-checker flag: true when current user created this pending adjustment and tenant policy forbids self-approval.",
+  })
+  readonly makerCheckerBlocked!: boolean;
 }
 
 export class PaginatedStockAdjustmentsResponseDto {

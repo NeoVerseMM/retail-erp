@@ -392,7 +392,7 @@ export function StockAdjustmentDetailPage({ adjustmentId }: StockAdjustmentDetai
                 type="button"
                 size="sm"
                 data-testid={`approve-adj-${adjustment.adjustmentNumber}`}
-                disabled={approveMutation.isPending}
+                disabled={approveMutation.isPending || adjustment.makerCheckerBlocked}
                 onClick={() => approveMutation.mutate()}
                 className="gap-1"
               >
@@ -403,6 +403,13 @@ export function StockAdjustmentDetailPage({ adjustmentId }: StockAdjustmentDetai
           ) : null
         }
       />
+
+      {adjustment.makerCheckerBlocked && adjustment.status === "PENDING_APPROVAL" ? (
+        <Alert data-testid="adjustment-maker-checker-notice">
+          <AlertTitle>{t("controls.makerCheckerBlockedTitle")}</AlertTitle>
+          <AlertDescription>{t("controls.makerCheckerSelfApproveAdjustmentHint")}</AlertDescription>
+        </Alert>
+      ) : null}
 
       {actionError ? (
         <Alert variant="destructive" role="alert">

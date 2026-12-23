@@ -600,7 +600,7 @@ export function StockCountDetailPage({ stockCountId }: StockCountDetailPageProps
                 type="button"
                 size="sm"
                 data-testid="approve-stock-count-button"
-                disabled={approveMutation.isPending}
+                disabled={approveMutation.isPending || summary.makerCheckerBlocked}
                 onClick={() => setApproveOpen(true)}
                 className="gap-1.5"
               >
@@ -611,6 +611,13 @@ export function StockCountDetailPage({ stockCountId }: StockCountDetailPageProps
           </div>
         }
       />
+
+      {summary.makerCheckerBlocked && summary.status === "SUBMITTED" ? (
+        <Alert data-testid="stock-count-maker-checker-notice">
+          <AlertTitle>{t("controls.makerCheckerBlockedTitle")}</AlertTitle>
+          <AlertDescription>{t("controls.makerCheckerSelfApproveStockCountHint")}</AlertDescription>
+        </Alert>
+      ) : null}
 
       {actionError ? (
         <Alert variant="destructive" role="alert">

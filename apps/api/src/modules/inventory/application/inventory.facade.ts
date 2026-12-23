@@ -173,9 +173,9 @@ export class InventoryFacade {
       readonly productId: string;
       readonly baseQuantity: string;
     }>;
-  }): Promise<void> {
+  }): Promise<{ readonly totalCost: string }> {
     if (input.deductions.length === 0) {
-      return;
+      return { totalCost: "0.00" };
     }
 
     const sortedDeductions = [...input.deductions].sort((a, b) =>
@@ -186,8 +186,9 @@ export class InventoryFacade {
       !this.inventoryRepo.ensureAndLockBatchStockState ||
       !this.inventoryRepo.applyBatchBalanceUpdatesAndMovements
     ) {
+      let totalCostDec = toDecimal("0");
       for (const item of sortedDeductions) {
-        await this.applyStockMovementInCurrentTx({
+        const res = await this.applyStockMovementInCurrentTx({
           tenantId: input.tenantId,
           branchId: input.branchId,
           productId: item.productId,
@@ -202,8 +203,11 @@ export class InventoryFacade {
             ? { allowNegativeStock: input.allowNegativeStock }
             : {}),
         });
+        totalCostDec = totalCostDec.plus(
+          toDecimal(item.baseQuantity).times(toDecimal(res.movement.unitCost)),
+        );
       }
-      return;
+      return { totalCost: roundMoney(totalCostDec, 2) };
     }
 
     const lockedMap = await this.inventoryRepo.ensureAndLockBatchStockState(
@@ -285,5 +289,11 @@ export class InventoryFacade {
       updates,
       movements,
     });
+
+    const totalCostDec = movements.reduce(
+      (acc, m) => acc.plus(toDecimal(m.quantityDelta).abs().times(toDecimal(m.unitCost))),
+      toDecimal("0"),
+    );
+    return { totalCost: roundMoney(totalCostDec, 2) };
   }
 }

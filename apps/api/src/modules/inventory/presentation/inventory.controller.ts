@@ -33,7 +33,7 @@ import {
 import { ApiErrorResponseDto } from "../../../common/presentation/dto/common.dto.js";
 import type { RequestWithContext } from "../../../common/presentation/http-request.types.js";
 import { extractRequiredIdempotencyKey } from "../../../common/presentation/idempotency.helper.js";
-import { InventoryService, serializeAdjustment } from "../application/inventory.service.js";
+import { InventoryService } from "../application/inventory.service.js";
 import {
   CreateStockAdjustmentDto,
   ListInventoryMovementsQueryDto,
@@ -101,11 +101,7 @@ export class InventoryController {
     @CurrentPrincipal() principal: StaffTenantContext,
     @Query() query: ListStockAdjustmentsQueryDto,
   ): Promise<PaginatedStockAdjustmentsResponseDto> {
-    const result = await this.inventoryService.listStockAdjustments(principal, query);
-    return {
-      data: result.data.map(serializeAdjustment),
-      meta: result.meta,
-    };
+    return this.inventoryService.listStockAdjustments(principal, query);
   }
 
   @Post("stock-adjustments")

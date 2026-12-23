@@ -147,6 +147,16 @@ export const CORE_PERMISSION_CATALOG: readonly PermissionDefinition[] = [
   },
   { code: "expenses.write", module: "expenses", description: "Record shop operating expenses" },
   { code: "reports.read", module: "reports", description: "Access business financial reports" },
+  {
+    code: "accounting.read",
+    module: "accounting",
+    description: "View chart of accounts, journal entries, and statutory financial statements",
+  },
+  {
+    code: "accounting.write",
+    module: "accounting",
+    description: "Manage chart of accounts and post or reverse manual journal entries",
+  },
 ] as const;
 
 export interface SystemRoleTemplate {
@@ -171,7 +181,8 @@ export const SYSTEM_ROLE_TEMPLATES: readonly SystemRoleTemplate[] = [
       (item) =>
         item.code !== "roles.write" &&
         item.code !== "settings.write" &&
-        item.code !== "pos.terminals.manage",
+        item.code !== "pos.terminals.manage" &&
+        item.code !== "accounting.write",
     ).map((item) => item.code),
   },
   {
@@ -328,6 +339,11 @@ export const RBAC_BACKFILL_RULES: readonly RbacBackfillRule[] = [
     grant: "cash.settings.manage",
     systemRoleNameOnly: "Manager",
   },
+  {
+    id: "20261223_accounting_read_for_manager",
+    grant: "accounting.read",
+    systemRoleNameOnly: "Manager",
+  },
 ] as const;
 
 export const DEFAULT_SEQUENCE_TEMPLATES = [
@@ -346,6 +362,7 @@ export const DEFAULT_SEQUENCE_TEMPLATES = [
   { entityType: "DAILY_CLOSING", prefix: "DC-" },
   { entityType: "STOCK_COUNT", prefix: "SC-" },
   { entityType: "SUPPLIER_PAYMENT", prefix: "SPAY-" },
+  { entityType: "JOURNAL_ENTRY", prefix: "JE-" },
 ] as const;
 
 export interface DefaultUnitTemplate {

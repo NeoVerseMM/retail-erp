@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { v7 as uuidv7 } from "uuid";
 import {
   UNIT_OF_WORK_PORT,
@@ -9,6 +9,7 @@ import { ConflictDomainError, ForbiddenDomainError } from "../../../common/domai
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { SettingsFacade } from "../../settings/application/settings.facade.js";
 import {
   APPROVAL_ACTION_PERMISSION_MAP,
   type ApprovalActionType,
@@ -40,6 +41,7 @@ export class ApprovalsFacade {
     private readonly posAccessFacade: PosAccessFacade,
     private readonly passwordHasher: PasswordHasherService,
     private readonly auditLogsFacade: AuditLogsFacade,
+    @Optional() private readonly settingsFacade?: SettingsFacade,
   ) {}
 
   async listEligibleApprovers(
@@ -63,13 +65,19 @@ export class ApprovalsFacade {
           ? APPROVAL_ACTION_PERMISSION_MAP[input.action]
           : null;
 
-    const candidateMembershipIds = await this.unitOfWork.runInTenantTransaction(
-      principal,
-      async () => {
+    const { candidateMembershipIds, enforceIndependentChecker } =
+      await this.unitOfWork.runInTenantTransaction(principal, async () => {
         await this.repo.assertActiveBranchExists(principal.tenantId, input.branchId);
+        const makerChecker = this.settingsFacade
+          ? await this.settingsFacade.getMakerCheckerConfigInCurrentTx()
+          : null;
+        const enforceIndependent = Boolean(makerChecker?.enabled);
         const creds = await this.repo.listActiveCredentialMemberships(principal.tenantId);
         if (creds.length === 0) {
-          return [] as string[];
+          return {
+            candidateMembershipIds: [] as string[],
+            enforceIndependentChecker: enforceIndependent,
+          };
         }
         const membershipIds = creds.map((c) => c.membershipId);
         if (this.repo.getBatchStaffBranchAuthz) {
@@ -78,13 +86,16 @@ export class ApprovalsFacade {
             membershipIds,
             input.branchId,
           );
-          return membershipIds.filter((id) => {
-            const authz = authzByMembership.get(id);
-            if (!authz || !authz.hasBranchAccess) {
-              return false;
-            }
-            return !requiredPermission || authz.permissions.includes(requiredPermission);
-          });
+          return {
+            candidateMembershipIds: membershipIds.filter((id) => {
+              const authz = authzByMembership.get(id);
+              if (!authz || !authz.hasBranchAccess) {
+                return false;
+              }
+              return !requiredPermission || authz.permissions.includes(requiredPermission);
+            }),
+            enforceIndependentChecker: enforceIndependent,
+          };
         }
 
         const matched: string[] = [];
@@ -102,9 +113,8 @@ export class ApprovalsFacade {
           }
           matched.push(membershipId);
         }
-        return matched;
-      },
-    );
+        return { candidateMembershipIds: matched, enforceIndependentChecker: enforceIndependent };
+      });
 
     if (candidateMembershipIds.length === 0) {
       return [];
@@ -124,6 +134,9 @@ export class ApprovalsFacade {
     for (const membershipId of candidateMembershipIds) {
       const member = memberships.get(membershipId);
       if (!member || !member.isActive || member.status !== "ACTIVE") {
+        continue;
+      }
+      if (enforceIndependentChecker && member.userId === principal.actorId) {
         continue;
       }
       eligible.push({
@@ -193,6 +206,17 @@ export class ApprovalsFacade {
           throw new ForbiddenDomainError(
             `Approver does not hold required permission "${requiredPermission}".`,
             "INSUFFICIENT_APPROVER_PERMISSION",
+          );
+        }
+
+        const makerChecker = this.settingsFacade
+          ? await this.settingsFacade.getMakerCheckerConfigInCurrentTx()
+          : null;
+
+        if (makerChecker?.enabled && approver.userId === principal.actorId) {
+          throw new ForbiddenDomainError(
+            "Maker-checker control requires a different authorized approver than the requester.",
+            "MAKER_CHECKER_SELF_APPROVAL_FORBIDDEN",
           );
         }
 

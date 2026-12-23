@@ -1,0 +1,437 @@
+import { randomUUID } from "node:crypto";
+import { type INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import { Pool } from "pg";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { AppModule } from "../src/app.module.js";
+import { configureApp } from "../src/app.setup.js";
+import { PlatformPrismaService } from "../src/common/infrastructure/database/platform-prisma.service.js";
+import { generateTotpCode } from "../src/common/infrastructure/security/totp-mfa.service.js";
+import { resolveIntegrationTestDatabaseUrls } from "./test-env.js";
+
+const { businessDatabaseUrl: RUNTIME_DB_URL } = resolveIntegrationTestDatabaseUrls(
+  "accounting-general-ledger.rls",
+);
+
+const ADMIN_SEED_PASSWORD = process.env["SEED_ADMIN_PASSWORD"] ?? "DevAdmin#2026!";
+
+describe("ADR-0024 — Double-Entry General Ledger, Auto-Postings, Financial Statements & RLS", () => {
+  let app: INestApplication;
+  let pgPool: Pool;
+  const runSuffix = `gl-${Date.now().toString(36)}-${Math.floor(Math.random() * 1000)}`;
+
+  let ownerAToken = "";
+  let ownerBToken = "";
+  let tenantAId = "";
+  let branchAId = "";
+  let pcsUnitId = "";
+  let productId = "";
+  let walkInCustomerId = "";
+  let supplierId = "";
+  let expenseCategoryId = "";
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleRef.createNestApplication();
+    configureApp(app);
+    await app.init();
+
+    pgPool = new Pool({ connectionString: RUNTIME_DB_URL });
+
+    await app.get(PlatformPrismaService).user.updateMany({
+      where: { email: "superadmin@retail-erp.local" },
+      data: { lastTotpCounter: null },
+    });
+
+    const totpSecret = process.env["SEED_SUPERADMIN_TOTP_SECRET"] ?? "JBSWY3DPEHPK3PXP";
+    const platformLogin = await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .send({
+        email: "superadmin@retail-erp.local",
+        password: ADMIN_SEED_PASSWORD,
+        surface: "platform",
+        mfaCode: generateTotpCode(totpSecret),
+      })
+      .expect(200);
+    const platformToken = platformLogin.body.accessToken as string;
+
+    const ownerAEmail = `gl-owner-a-${runSuffix}@example.local`;
+    const ownerBEmail = `gl-owner-b-${runSuffix}@example.local`;
+
+    const createARes = await request(app.getHttpServer())
+      .post("/api/v1/platform/tenants")
+      .set("Authorization", `Bearer ${platformToken}`)
+      .send({
+        slug: `gl-alpha-${runSuffix}`,
+        name: `Alpha GL Shop ${runSuffix}`,
+        defaultCurrency: "MMK",
+        currencyScale: 0,
+        timezone: "Asia/Yangon",
+        status: "ACTIVE",
+        planCode: "starter",
+        mainBranchName: "Alpha Main",
+        ownerEmail: ownerAEmail,
+        ownerFullName: "Alpha Owner",
+        ownerPassword: "TenantPassword#2026!",
+      })
+      .expect(201);
+    tenantAId = createARes.body.id as string;
+    const tenantADomainCode = createARes.body.domainCode as string;
+
+    const createBRes = await request(app.getHttpServer())
+      .post("/api/v1/platform/tenants")
+      .set("Authorization", `Bearer ${platformToken}`)
+      .send({
+        slug: `gl-beta-${runSuffix}`,
+        name: `Beta GL Shop ${runSuffix}`,
+        defaultCurrency: "MMK",
+        currencyScale: 0,
+        timezone: "Asia/Yangon",
+        status: "ACTIVE",
+        planCode: "starter",
+        mainBranchName: "Beta Main",
+        ownerEmail: ownerBEmail,
+        ownerFullName: "Beta Owner",
+        ownerPassword: "TenantPassword#2026!",
+      })
+      .expect(201);
+    const tenantBDomainCode = createBRes.body.domainCode as string;
+
+    const loginA = await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .send({
+        domainCode: tenantADomainCode,
+        email: ownerAEmail,
+        password: "TenantPassword#2026!",
+      })
+      .expect(200);
+    ownerAToken = loginA.body.accessToken as string;
+
+    const loginB = await request(app.getHttpServer())
+      .post("/api/v1/auth/staff/login")
+      .send({
+        domainCode: tenantBDomainCode,
+        email: ownerBEmail,
+        password: "TenantPassword#2026!",
+      })
+      .expect(200);
+    ownerBToken = loginB.body.accessToken as string;
+
+    const branchesRes = await request(app.getHttpServer())
+      .get("/api/v1/branches")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    branchAId = branchesRes.body.data[0].id as string;
+
+    const unitsRes = await request(app.getHttpServer())
+      .get("/api/v1/units")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    const unitList = (Array.isArray(unitsRes.body) ? unitsRes.body : unitsRes.body.data) as Array<{
+      id: string;
+      code: string;
+    }>;
+    pcsUnitId = unitList.find((u) => u.code === "PCS")!.id;
+
+    const custRes = await request(app.getHttpServer())
+      .get("/api/v1/customers")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    walkInCustomerId = (custRes.body.data as Array<{ id: string; isWalkIn: boolean }>).find(
+      (c) => c.isWalkIn,
+    )!.id;
+
+    const prodRes = await request(app.getHttpServer())
+      .post("/api/v1/products")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({
+        sku: `GL-SKU-${runSuffix}`,
+        name: "LED Panel 18W",
+        baseUnitId: pcsUnitId,
+        defaultSellingPrice: "15000.00",
+        reorderLevel: "5.0000",
+      })
+      .expect(201);
+    productId = prodRes.body.id as string;
+
+    const supRes = await request(app.getHttpServer())
+      .post("/api/v1/suppliers")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({
+        code: `SUP-${runSuffix.slice(-6).toUpperCase()}`,
+        name: "Yangon Electrical Supply",
+      })
+      .expect(201);
+    supplierId = supRes.body.id as string;
+
+    const catRes = await request(app.getHttpServer())
+      .post("/api/v1/expense-categories")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({ name: "Shop Rent" })
+      .expect(201);
+    expenseCategoryId = catRes.body.id as string;
+  }, 60_000);
+
+  afterAll(async () => {
+    await pgPool?.end();
+    await app?.close();
+  });
+
+  it("auto-provisions COA, posts automatic double-entry journals across ERP operations, reconciles Trial Balance / Balance Sheet / Cash Flow, and enforces RLS + immutability", async () => {
+    // 1. Default COA auto-provisioned with 15 canonical accounts
+    const coaRes = await request(app.getHttpServer())
+      .get("/api/v1/accounting/accounts")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    const accounts = coaRes.body.data as Array<{ id: string; code: string; isSystem: boolean }>;
+    expect(accounts.length).toBeGreaterThanOrEqual(15);
+
+    const cashAccount = accounts.find((a) => a.code === "1010")!;
+    const equityAccount = accounts.find((a) => a.code === "3000")!;
+    expect(cashAccount).toBeDefined();
+    expect(equityAccount).toBeDefined();
+
+    // System account deactivation rejected
+    await request(app.getHttpServer())
+      .patch(`/api/v1/accounting/accounts/${cashAccount.id}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({ isActive: false })
+      .expect(409);
+
+    // Custom account creation succeeds
+    const customAccRes = await request(app.getHttpServer())
+      .post("/api/v1/accounting/accounts")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({
+        code: "1500",
+        name: "Store Fixtures & Shelving",
+        accountType: "ASSET",
+        cashFlowCategory: "INVESTING",
+      })
+      .expect(201);
+    const customAccountId = customAccRes.body.id as string;
+
+    // 2. Manual Journal: Owner injects 1,000,000 Cash (Financing inflow)
+    const manualJeRes = await request(app.getHttpServer())
+      .post("/api/v1/accounting/journal-entries")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", `gl-cap-${randomUUID()}`)
+      .send({
+        branchId: branchAId,
+        memo: "Owner initial cash capital",
+        lines: [
+          { accountId: cashAccount.id, debit: "1000000.00", description: "Cash deposit" },
+          { accountId: equityAccount.id, credit: "1000000.00", description: "Owner equity" },
+        ],
+      })
+      .expect(201);
+    const capitalJeId = manualJeRes.body.id as string;
+    expect(manualJeRes.body.totalDebit).toBe("1000000.00");
+
+    // 3. Purchase PO -> Approve -> Receive GRN (10 PCS @ 10,000 = 100,000 Dr Inventory / Cr AP)
+    const poRes = await request(app.getHttpServer())
+      .post("/api/v1/purchases")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({
+        branchId: branchAId,
+        supplierId,
+        items: [{ productId, unitId: pcsUnitId, orderedQuantity: "10", unitCost: "10000" }],
+      })
+      .expect(201);
+    const poId = poRes.body.id as string;
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/purchases/${poId}/receive`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", `gl-grn-${randomUUID()}`)
+      .send({})
+      .expect(200);
+
+    // 4. Pay Supplier 40,000 Cash (Dr AP 40,000 / Cr Cash 40,000)
+    await request(app.getHttpServer())
+      .post(`/api/v1/purchases/${poId}/payments`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", `gl-pay-sup-${randomUUID()}`)
+      .send({
+        paymentMethod: "CASH",
+        amount: "40000",
+      })
+      .expect(201);
+
+    // 5. Sale Checkout: Sell 4 PCS @ 15,000 = 60,000 Cash (COGS = 4 * 10,000 = 40,000)
+    await request(app.getHttpServer())
+      .post("/api/v1/sales/checkout")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", `gl-pos-${randomUUID()}`)
+      .send({
+        branchId: branchAId,
+        customerId: walkInCustomerId,
+        channel: "BACKOFFICE",
+        items: [{ productId, unitId: pcsUnitId, quantity: "4" }],
+        payments: [{ paymentMethod: "CASH", amount: "60000" }],
+      })
+      .expect(201);
+
+    // 6. Operating Expense: 15,000 Cash -> then Void another 5,000 Cash expense
+    const nowIso = new Date().toISOString();
+    await request(app.getHttpServer())
+      .post("/api/v1/expenses")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", `gl-exp1-${randomUUID()}`)
+      .send({
+        branchId: branchAId,
+        categoryId: expenseCategoryId,
+        paymentMethod: "CASH",
+        amount: "15000",
+        incurredAt: nowIso,
+        description: "Electricity bill",
+      })
+      .expect(201);
+
+    const voidExpRes = await request(app.getHttpServer())
+      .post("/api/v1/expenses")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", `gl-exp2-${randomUUID()}`)
+      .send({
+        branchId: branchAId,
+        categoryId: expenseCategoryId,
+        paymentMethod: "CASH",
+        amount: "5000",
+        incurredAt: nowIso,
+        description: "Duplicate entry to void",
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/expenses/${voidExpRes.body.id}/void`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", `gl-exp2-void-${randomUUID()}`)
+      .send({ reason: "Entered twice" })
+      .expect(200);
+
+    // 7. Manual Journal + Reversal (buy 50,000 shelving, then reverse it)
+    const shelvingJeRes = await request(app.getHttpServer())
+      .post("/api/v1/accounting/journal-entries")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", `gl-shv-${randomUUID()}`)
+      .send({
+        branchId: branchAId,
+        memo: "Shelving purchase test",
+        lines: [
+          { accountId: customAccountId, debit: "50000.00" },
+          { accountId: cashAccount.id, credit: "50000.00" },
+        ],
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/accounting/journal-entries/${shelvingJeRes.body.id}/reverse`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", `gl-shv-rev-${randomUUID()}`)
+      .send({ reason: "Cancelled fixture order" })
+      .expect(201);
+
+    // 8. Verify Trial Balance, Balance Sheet, Cash Flow, and Account Ledger!
+    // Expected Balances:
+    //   Cash (1010) = 1,000,000 - 40,000 + 60,000 - 15,000 = 1,005,000.00
+    //   Inventory (1200) = 100,000 - 40,000 = 60,000.00
+    //   Total Assets = 1,065,000.00
+    //   AP (2000) = 100,000 - 40,000 = 60,000.00
+    //   Equity (3000) = 1,000,000.00
+    //   Net Income = 60,000 Revenue - 40,000 COGS - 15,000 Expense = 5,000.00
+    //   Total Liabilities + Equity = 60,000 + 1,005,000 = 1,065,000.00!
+    const tbRes = await request(app.getHttpServer())
+      .get("/api/v1/accounting/reports/trial-balance")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(tbRes.body.isBalanced).toBe(true);
+    expect(tbRes.body.totalEndingDebit).toBe(tbRes.body.totalEndingCredit);
+
+    const bsRes = await request(app.getHttpServer())
+      .get("/api/v1/accounting/reports/balance-sheet")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(bsRes.body.isBalanced).toBe(true);
+    expect(bsRes.body.totalAssets).toBe("1065000.00");
+    expect(bsRes.body.totalLiabilities).toBe("60000.00");
+    expect(bsRes.body.currentPeriodNetIncome).toBe("5000.00");
+    expect(bsRes.body.totalEquity).toBe("1005000.00");
+    expect(bsRes.body.totalLiabilitiesAndEquity).toBe("1065000.00");
+
+    const cfRes = await request(app.getHttpServer())
+      .get("/api/v1/accounting/reports/cash-flow")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(cfRes.body.isReconciled).toBe(true);
+    expect(cfRes.body.openingCashBalance).toBe("0.00");
+    expect(cfRes.body.netFinancingCashFlow).toBe("1000000.00");
+    expect(cfRes.body.netOperatingCashFlow).toBe("5000.00");
+    expect(cfRes.body.netInvestingCashFlow).toBe("0.00");
+    expect(cfRes.body.closingCashBalance).toBe("1005000.00");
+    expect(cfRes.body.actualEndingCashBalance).toBe("1005000.00");
+
+    const ledgerRes = await request(app.getHttpServer())
+      .get(`/api/v1/accounting/accounts/${cashAccount.id}/ledger`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(ledgerRes.body.closingBalance).toBe("1005000.00");
+    expect(ledgerRes.body.data.length).toBeGreaterThanOrEqual(5);
+
+    // 9. Cross-Tenant Isolation (Tenant B cannot see Tenant A's journal entries or custom account)
+    await request(app.getHttpServer())
+      .get(`/api/v1/accounting/journal-entries/${capitalJeId}`)
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .expect(404);
+
+    await request(app.getHttpServer())
+      .get(`/api/v1/accounting/accounts/${customAccountId}/ledger`)
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .expect(404);
+
+    const tenantBBsRes = await request(app.getHttpServer())
+      .get("/api/v1/accounting/reports/balance-sheet")
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .expect(200);
+    expect(tenantBBsRes.body.totalAssets).toBe("0.00");
+
+    // 10. Direct PostgreSQL RLS & Immutability verification via retail_erp_app (NOBYPASSRLS)
+    const client = await pgPool.connect();
+    try {
+      // Unset tenant context fails closed (0 rows)
+      const unsetRes = await client.query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM "business"."journal_entries"`,
+      );
+      expect(unsetRes.rows[0]?.count).toBe("0");
+
+      // Under Tenant A STAFF context, attempting DELETE or UPDATE on journal_lines or financial fields on journal_entries must fail
+      await client.query("BEGIN");
+      await client.query(`SELECT set_config('app.current_tenant_id', $1, true)`, [tenantAId]);
+      await client.query(`SELECT set_config('app.actor_type', 'STAFF', true)`);
+
+      await expect(
+        client.query(`DELETE FROM "business"."journal_lines" WHERE "journal_entry_id" = $1::uuid`, [
+          capitalJeId,
+        ]),
+      ).rejects.toThrow();
+      await client.query("ROLLBACK");
+
+      await client.query("BEGIN");
+      await client.query(`SELECT set_config('app.current_tenant_id', $1, true)`, [tenantAId]);
+      await client.query(`SELECT set_config('app.actor_type', 'STAFF', true)`);
+
+      await expect(
+        client.query(
+          `UPDATE "business"."journal_entries" SET "memo" = 'Tampered' WHERE "id" = $1::uuid`,
+          [capitalJeId],
+        ),
+      ).rejects.toThrow(/immutable/i);
+      await client.query("ROLLBACK");
+    } finally {
+      client.release();
+    }
+  }, 60_000);
+});

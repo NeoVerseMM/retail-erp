@@ -14,7 +14,8 @@ export type NumberSequenceEntityType =
   | "DAILY_CLOSING"
   | "STOCK_COUNT"
   | "SUPPLIER_PAYMENT"
-  | "CUSTOMER";
+  | "CUSTOMER"
+  | "JOURNAL_ENTRY";
 
 export interface NumberSequencePort {
   nextSequenceNumber(

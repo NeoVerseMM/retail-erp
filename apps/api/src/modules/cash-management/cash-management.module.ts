@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { PasswordHasherService } from "../../common/infrastructure/security/password-hasher.service.js";
 import { AuditLogsModule } from "../audit-logs/audit-logs.module.js";
+import { SettingsModule } from "../settings/settings.module.js";
 import { ApprovalsFacade } from "./application/approvals.facade.js";
 import { CashManagementFacade } from "./application/cash-management.facade.js";
 import { CashManagementService } from "./application/cash-management.service.js";
@@ -15,7 +16,7 @@ import { DailyClosingsController } from "./presentation/daily-closings.controlle
 import { PosTerminalsController } from "./presentation/pos-terminals.controller.js";
 
 @Module({
-  imports: [AuditLogsModule],
+  imports: [AuditLogsModule, SettingsModule],
   controllers: [
     CashDrawersController,
     PosTerminalsController,

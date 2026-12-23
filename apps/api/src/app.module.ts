@@ -8,6 +8,7 @@ import { CsrfOriginGuard } from "./common/presentation/guards/csrf-origin.guard.
 import { IdentityThrottlerGuard } from "./common/presentation/guards/identity-throttler.guard.js";
 import { JwtAuthGuard } from "./common/presentation/guards/jwt-auth.guard.js";
 import { PermissionGuard } from "./common/presentation/guards/permission.guard.js";
+import { AccountingModule } from "./modules/accounting/accounting.module.js";
 import { AttachmentsModule } from "./modules/attachments/attachments.module.js";
 import { AuditLogsModule } from "./modules/audit-logs/audit-logs.module.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
@@ -63,6 +64,7 @@ import { UsersModule } from "./modules/users/users.module.js";
     DatabaseModule,
     HealthModule,
     AuditLogsModule,
+    AccountingModule,
     PlatformModule,
     AuthModule,
     BranchesModule,

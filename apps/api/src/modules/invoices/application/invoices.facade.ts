@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import {
   QUANTITY_SCALE,
   addMoney,
@@ -26,6 +26,7 @@ import {
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { AccountingFacade } from "../../accounting/application/accounting.facade.js";
 import { AttachmentsFacade } from "../../attachments/application/attachments.facade.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import { ApprovalsFacade } from "../../cash-management/application/approvals.facade.js";
@@ -62,6 +63,7 @@ export class InvoicesFacade {
     private readonly auditLogsFacade: AuditLogsFacade,
     private readonly attachmentsFacade: AttachmentsFacade,
     private readonly approvalsFacade: ApprovalsFacade,
+    @Optional() private readonly accountingFacade?: AccountingFacade,
   ) {}
 
   async calculateCartPreviewInCurrentTx(
@@ -290,7 +292,7 @@ export class InvoicesFacade {
     const sortedDeductions = [...deductionByProduct.entries()].sort(([a], [b]) =>
       a.localeCompare(b),
     );
-    await this.inventoryFacade.applyBatchSaleOutMovementsInCurrentTx({
+    const saleOutResult = await this.inventoryFacade.applyBatchSaleOutMovementsInCurrentTx({
       tenantId: input.principal.tenantId,
       branchId: input.branchId,
       referenceType: "INVOICE",
@@ -386,6 +388,20 @@ export class InvoicesFacade {
     if (!invoice) {
       throw new Error("Finalized invoice could not be reloaded.");
     }
+
+    await this.accountingFacade?.postInvoiceFinalizedInCurrentTx({
+      tenantId: input.principal.tenantId,
+      branchId: invoice.branchId,
+      actorId: input.principal.actorId,
+      requestId: input.principal.requestId,
+      invoiceId: invoice.id,
+      invoiceNumber: invoice.invoiceNumber ?? invoiceNumber,
+      entryDate: now,
+      grandTotal: invoice.grandTotal,
+      discountTotal: invoice.discountTotal,
+      taxTotal: invoice.taxTotal,
+      totalCogs: saleOutResult?.totalCost ?? "0.00",
+    });
 
     await this.auditLogsFacade.recordInCurrentTx({
       tenantId: input.principal.tenantId,

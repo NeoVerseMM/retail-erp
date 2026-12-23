@@ -12,6 +12,7 @@ export type ModuleKey =
   | "customers"
   | "loyalty"
   | "expenses"
+  | "accounting"
   | "reports"
   | "branches"
   | "users"

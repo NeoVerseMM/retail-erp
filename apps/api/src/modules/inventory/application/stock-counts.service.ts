@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { compareDecimal, formatBaseQuantity, toDecimal } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
@@ -27,7 +27,13 @@ import {
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { AccountingFacade } from "../../accounting/application/accounting.facade.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { SettingsFacade } from "../../settings/application/settings.facade.js";
+import {
+  DEFAULT_MAKER_CHECKER_CONFIG,
+  requiresStockCountMakerChecker,
+} from "../../settings/domain/internal-controls-config.js";
 import {
   INVENTORY_REPOSITORY_PORT,
   type InventoryRepositoryPort,
@@ -86,6 +92,7 @@ export interface StockCountSummaryResponsePayload {
   readonly skippedLines: number;
   readonly adjustedLines: number;
   readonly varianceLines: number | null;
+  readonly makerCheckerBlocked: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -155,6 +162,7 @@ function shouldMaskBlindValues(
 function serializeSummary(
   summary: StockCountSummaryRecord,
   blindMasked: boolean,
+  makerCheckerBlocked = false,
 ): StockCountSummaryResponsePayload {
   return {
     id: summary.id,
@@ -191,6 +199,7 @@ function serializeSummary(
     skippedLines: summary.skippedLines,
     adjustedLines: summary.adjustedLines,
     varianceLines: blindMasked ? null : summary.varianceLines,
+    makerCheckerBlocked,
     createdAt: summary.createdAt.toISOString(),
     updatedAt: summary.updatedAt.toISOString(),
   };
@@ -270,7 +279,29 @@ export class StockCountsService {
     @Inject(IDEMPOTENCY_PORT) private readonly idempotencyPort: IdempotencyPort,
     private readonly inventoryFacade: InventoryFacade,
     private readonly auditLogsFacade: AuditLogsFacade,
+    @Optional() private readonly settingsFacade?: SettingsFacade,
+    @Optional() private readonly accountingFacade?: AccountingFacade,
   ) {}
+
+  private async isMakerCheckerEnforcedInCurrentTx(): Promise<boolean> {
+    if (!this.settingsFacade) {
+      return requiresStockCountMakerChecker(DEFAULT_MAKER_CHECKER_CONFIG);
+    }
+    const config = await this.settingsFacade.getMakerCheckerConfigInCurrentTx();
+    return requiresStockCountMakerChecker(config);
+  }
+
+  private computeMakerCheckerBlocked(
+    summary: StockCountSummaryRecord,
+    actorId: string,
+    enforceMakerChecker: boolean,
+  ): boolean {
+    return (
+      enforceMakerChecker &&
+      summary.status === "SUBMITTED" &&
+      (summary.createdById === actorId || summary.submittedById === actorId)
+    );
+  }
 
   async getSuggestions(
     principal: StaffTenantContext,
@@ -298,18 +329,25 @@ export class StockCountsService {
   ) {
     const branchScope = resolveScopedBranchFilter(principal, query.branchId);
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const result = await this.stockCountRepo.listStockCounts({
-        page: query.page,
-        limit: query.limit,
-        sortOrder: query.sortOrder,
-        ...branchScope,
-        status: query.status,
-        countType: query.countType,
-        search: query.search,
-      });
+      const [result, enforceMakerChecker] = await Promise.all([
+        this.stockCountRepo.listStockCounts({
+          page: query.page,
+          limit: query.limit,
+          sortOrder: query.sortOrder,
+          ...branchScope,
+          status: query.status,
+          countType: query.countType,
+          search: query.search,
+        }),
+        this.isMakerCheckerEnforcedInCurrentTx(),
+      ]);
       return {
         data: result.items.map((item) =>
-          serializeSummary(item, shouldMaskBlindValues(principal, item)),
+          serializeSummary(
+            item,
+            shouldMaskBlindValues(principal, item),
+            this.computeMakerCheckerBlocked(item, principal.actorId, enforceMakerChecker),
+          ),
         ),
         meta: buildPaginationMeta(query.page, query.limit, result.totalItems),
       };
@@ -419,8 +457,15 @@ export class StockCountsService {
     stockCountId: string,
   ): Promise<StockCountSummaryResponsePayload> {
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const summary = await this.requireAccessibleSummary(principal, stockCountId);
-      return serializeSummary(summary, shouldMaskBlindValues(principal, summary));
+      const [summary, enforceMakerChecker] = await Promise.all([
+        this.requireAccessibleSummary(principal, stockCountId),
+        this.isMakerCheckerEnforcedInCurrentTx(),
+      ]);
+      return serializeSummary(
+        summary,
+        shouldMaskBlindValues(principal, summary),
+        this.computeMakerCheckerBlocked(summary, principal.actorId, enforceMakerChecker),
+      );
     });
   }
 
@@ -632,11 +677,18 @@ export class StockCountsService {
         requestId: principal.requestId,
       });
 
-      const refreshed = await this.stockCountRepo.findStockCountSummaryById(stockCountId);
+      const [refreshed, enforceMakerChecker] = await Promise.all([
+        this.stockCountRepo.findStockCountSummaryById(stockCountId),
+        this.isMakerCheckerEnforcedInCurrentTx(),
+      ]);
       if (!refreshed) {
         throw new NotFoundDomainError("Stock count not found.", "STOCK_COUNT_NOT_FOUND");
       }
-      return serializeSummary(refreshed, shouldMaskBlindValues(principal, refreshed));
+      return serializeSummary(
+        refreshed,
+        shouldMaskBlindValues(principal, refreshed),
+        this.computeMakerCheckerBlocked(refreshed, principal.actorId, enforceMakerChecker),
+      );
     });
   }
 
@@ -697,11 +749,18 @@ export class StockCountsService {
         requestId: principal.requestId,
       });
 
-      const refreshed = await this.stockCountRepo.findStockCountSummaryById(stockCountId);
+      const [refreshed, enforceMakerChecker] = await Promise.all([
+        this.stockCountRepo.findStockCountSummaryById(stockCountId),
+        this.isMakerCheckerEnforcedInCurrentTx(),
+      ]);
       if (!refreshed) {
         throw new NotFoundDomainError("Stock count not found.", "STOCK_COUNT_NOT_FOUND");
       }
-      return serializeSummary(refreshed, shouldMaskBlindValues(principal, refreshed));
+      return serializeSummary(
+        refreshed,
+        shouldMaskBlindValues(principal, refreshed),
+        this.computeMakerCheckerBlocked(refreshed, principal.actorId, enforceMakerChecker),
+      );
     });
   }
 
@@ -738,6 +797,17 @@ export class StockCountsService {
               throw new ConflictDomainError(
                 `Stock count "${summary.countNumber}" must be SUBMITTED before approval (current: ${summary.status}).`,
                 "STOCK_COUNT_NOT_SUBMITTED",
+              );
+            }
+
+            if (
+              (await this.isMakerCheckerEnforcedInCurrentTx()) &&
+              (summary.createdById === principal.actorId ||
+                summary.submittedById === principal.actorId)
+            ) {
+              throw new ForbiddenDomainError(
+                "Maker-checker control requires a different authorized approver than the staff member who created or submitted this stock count.",
+                "MAKER_CHECKER_SELF_APPROVAL_FORBIDDEN",
               );
             }
 
@@ -801,8 +871,9 @@ export class StockCountsService {
                 : undefined;
 
             // Pass 1: apply all stock movements before allocating sequence numbers
+            const movementUnitCostByAdjustmentId = new Map<string, string>();
             for (const { line, adjustmentId } of varianceAdjustments) {
-              await this.inventoryFacade.applyStockMovementInCurrentTx({
+              const movementRes = await this.inventoryFacade.applyStockMovementInCurrentTx({
                 tenantId: principal.tenantId,
                 branchId: summary.branchId,
                 productId: line.productId,
@@ -815,7 +886,18 @@ export class StockCountsService {
                 referenceId: adjustmentId,
                 actorId: principal.actorId,
               });
+              movementUnitCostByAdjustmentId.set(
+                adjustmentId,
+                movementRes?.movement?.unitCost ?? line.unitCostSnapshot,
+              );
             }
+
+            const glPostings: Array<{
+              readonly adjustmentId: string;
+              readonly adjustmentNumber: string;
+              readonly quantityDelta: string;
+              readonly unitCost: string;
+            }> = [];
 
             // Pass 2: allocate ADJUSTMENT numbers, create adjustment rows, and mark lines adjusted
             if (
@@ -878,6 +960,13 @@ export class StockCountsService {
                 });
                 adjustedLineIds.push(line.id);
                 createdAdjustmentIds.push(adjustmentId);
+                glPostings.push({
+                  adjustmentId,
+                  adjustmentNumber,
+                  quantityDelta: line.varianceBaseQuantity!,
+                  unitCost:
+                    movementUnitCostByAdjustmentId.get(adjustmentId) ?? line.unitCostSnapshot,
+                });
               }
 
               await this.inventoryRepo.createManyStockAdjustments(adjustmentRows);
@@ -918,7 +1007,29 @@ export class StockCountsService {
 
                 await this.stockCountRepo.markLineAdjusted(line.id);
                 createdAdjustmentIds.push(adjustmentId);
+                glPostings.push({
+                  adjustmentId,
+                  adjustmentNumber,
+                  quantityDelta: line.varianceBaseQuantity!,
+                  unitCost:
+                    movementUnitCostByAdjustmentId.get(adjustmentId) ?? line.unitCostSnapshot,
+                });
               }
+            }
+
+            for (const glPost of glPostings) {
+              await this.accountingFacade?.postStockAdjustmentInCurrentTx({
+                tenantId: principal.tenantId,
+                branchId: summary.branchId,
+                actorId: principal.actorId,
+                requestId: principal.requestId,
+                adjustmentId: glPost.adjustmentId,
+                adjustmentNumber: glPost.adjustmentNumber,
+                reasonCode: "COUNT_CORRECTION",
+                quantityDelta: glPost.quantityDelta,
+                unitCost: glPost.unitCost,
+                entryDate: now,
+              });
             }
 
             await this.stockCountRepo.updateStockCountStatus({
@@ -1008,11 +1119,18 @@ export class StockCountsService {
         requestId: principal.requestId,
       });
 
-      const refreshed = await this.stockCountRepo.findStockCountSummaryById(stockCountId);
+      const [refreshed, enforceMakerChecker] = await Promise.all([
+        this.stockCountRepo.findStockCountSummaryById(stockCountId),
+        this.isMakerCheckerEnforcedInCurrentTx(),
+      ]);
       if (!refreshed) {
         throw new NotFoundDomainError("Stock count not found.", "STOCK_COUNT_NOT_FOUND");
       }
-      return serializeSummary(refreshed, shouldMaskBlindValues(principal, refreshed));
+      return serializeSummary(
+        refreshed,
+        shouldMaskBlindValues(principal, refreshed),
+        this.computeMakerCheckerBlocked(refreshed, principal.actorId, enforceMakerChecker),
+      );
     });
   }
 

@@ -25,6 +25,7 @@ import {
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { AccountingFacade } from "../../accounting/application/accounting.facade.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import { ApprovalsFacade } from "../../cash-management/application/approvals.facade.js";
 import { CashManagementFacade } from "../../cash-management/application/cash-management.facade.js";
@@ -131,6 +132,7 @@ export class PaymentsService {
     private readonly cashFacade: CashManagementFacade,
     private readonly approvalsFacade: ApprovalsFacade,
     @Optional() private readonly settingsFacade?: SettingsFacade,
+    @Optional() private readonly accountingFacade?: AccountingFacade,
   ) {}
 
   async listPayments(
@@ -380,6 +382,19 @@ export class PaymentsService {
           allocatedAmount: alloc.allocatedAmount,
         };
       }),
+    });
+
+    await this.accountingFacade?.postCustomerPaymentInCurrentTx({
+      tenantId: principal.tenantId,
+      branchId: created.branchId,
+      actorId: principal.actorId,
+      requestId: principal.requestId,
+      paymentId: created.id,
+      paymentNumber: created.paymentNumber,
+      paymentMethod: created.paymentMethod,
+      amount: created.amount,
+      unallocatedAmount: created.unallocatedAmount,
+      entryDate: created.paidAt,
     });
 
     await this.auditLogsFacade.recordInCurrentTx({
@@ -696,6 +711,18 @@ export class PaymentsService {
               approvedById: approval.approvedById,
             });
           }
+
+          await this.accountingFacade?.reverseSourceEntryInCurrentTx({
+            tenantId: principal.tenantId,
+            actorId: principal.actorId,
+            requestId: principal.requestId,
+            originalSourceType: "CUSTOMER_PAYMENT",
+            originalSourceId: updated.id,
+            reversalSourceType: "CUSTOMER_PAYMENT_REVERSAL",
+            reversalDate: reversedAt,
+            referenceNo: updated.paymentNumber,
+            reason: reason.trim(),
+          });
 
           await this.auditLogsFacade.recordInCurrentTx({
             tenantId: principal.tenantId,

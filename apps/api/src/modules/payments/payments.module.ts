@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { AccountingModule } from "../accounting/accounting.module.js";
 import { AuditLogsModule } from "../audit-logs/audit-logs.module.js";
 import { CashManagementModule } from "../cash-management/cash-management.module.js";
 import { LoyaltyModule } from "../loyalty/loyalty.module.js";
@@ -10,7 +11,7 @@ import { PrismaPaymentRepository } from "./infrastructure/prisma-payment.reposit
 import { PaymentsController } from "./presentation/payments.controller.js";
 
 @Module({
-  imports: [AuditLogsModule, LoyaltyModule, CashManagementModule, SettingsModule],
+  imports: [AuditLogsModule, LoyaltyModule, CashManagementModule, SettingsModule, AccountingModule],
   controllers: [PaymentsController],
   providers: [
     PrismaPaymentRepository,

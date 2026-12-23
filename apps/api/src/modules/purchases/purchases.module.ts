@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { AccountingModule } from "../accounting/accounting.module.js";
 import { AuditLogsModule } from "../audit-logs/audit-logs.module.js";
 import { CashManagementModule } from "../cash-management/cash-management.module.js";
 import { InventoryModule } from "../inventory/inventory.module.js";
@@ -12,7 +13,13 @@ import { SupplierInvoicesController } from "./presentation/supplier-invoices.con
 import { SupplierPaymentsController } from "./presentation/supplier-payments.controller.js";
 
 @Module({
-  imports: [AuditLogsModule, InventoryModule, CashManagementModule, SettingsModule],
+  imports: [
+    AuditLogsModule,
+    InventoryModule,
+    CashManagementModule,
+    SettingsModule,
+    AccountingModule,
+  ],
   controllers: [
     PurchasesController,
     GoodsReceiptsController,

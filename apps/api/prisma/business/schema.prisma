@@ -57,6 +57,7 @@ enum SequenceEntityType {
   STOCK_COUNT
   SUPPLIER_PAYMENT
   CUSTOMER
+  JOURNAL_ENTRY
 
   @@schema("business")
 }
@@ -423,6 +424,8 @@ model Branch {
   dailyClosings             DailyClosing[]
   stockCounts               StockCount[]
   documentPrintLogs         DocumentPrintLog[]
+  journalEntries            JournalEntry[]
+  journalLines              JournalLine[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -2290,5 +2293,153 @@ model DocumentPrintLog {
   @@index([tenantId, documentType, documentId, printedAt(sort: Desc)])
   @@index([tenantId, branchId, printedAt(sort: Desc)])
   @@map("document_print_logs")
+  @@schema("business")
+}
+
+// =============================================================================
+// ADR-0024: Double-Entry General Ledger (Chart of Accounts & Journal Entries)
+// =============================================================================
+
+enum GlAccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+
+  @@schema("business")
+}
+
+enum GlNormalBalance {
+  DEBIT
+  CREDIT
+
+  @@schema("business")
+}
+
+enum GlCashFlowCategory {
+  NONE
+  OPERATING
+  INVESTING
+  FINANCING
+  CASH_EQUIVALENT
+
+  @@schema("business")
+}
+
+enum JournalEntryStatus {
+  POSTED
+  REVERSED
+
+  @@schema("business")
+}
+
+enum JournalSourceType {
+  MANUAL
+  INVOICE
+  INVOICE_VOID
+  SALES_RETURN
+  CUSTOMER_PAYMENT
+  CUSTOMER_PAYMENT_REVERSAL
+  GOODS_RECEIPT
+  PURCHASE_PAYMENT
+  SUPPLIER_PAYMENT
+  PURCHASE_RETURN
+  EXPENSE
+  EXPENSE_VOID
+  STOCK_ADJUSTMENT
+  REVERSAL
+
+  @@schema("business")
+}
+
+model GlAccount {
+  id               String             @id @db.Uuid
+  tenantId         String             @map("tenant_id") @db.Uuid
+  code             String             @db.VarChar(24)
+  name             String             @db.VarChar(120)
+  nameSecondary    String?            @map("name_secondary") @db.VarChar(120)
+  accountType      GlAccountType      @map("account_type")
+  normalBalance    GlNormalBalance    @map("normal_balance")
+  cashFlowCategory GlCashFlowCategory @default(NONE) @map("cash_flow_category")
+  systemRole       String?            @map("system_role") @db.VarChar(48)
+  parentId         String?            @map("parent_id") @db.Uuid
+  isSystem         Boolean            @default(false) @map("is_system")
+  isActive         Boolean            @default(true) @map("is_active")
+  description      String?            @db.Text
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  parent       GlAccount?    @relation("GlAccountHierarchy", fields: [tenantId, parentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Cascade)
+  children     GlAccount[]   @relation("GlAccountHierarchy")
+  journalLines JournalLine[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@index([tenantId, accountType, code])
+  @@index([tenantId, isActive, code])
+  @@index([tenantId, parentId])
+  @@map("gl_accounts")
+  @@schema("business")
+}
+
+model JournalEntry {
+  id                String             @id @db.Uuid
+  tenantId          String             @map("tenant_id") @db.Uuid
+  branchId          String?            @map("branch_id") @db.Uuid
+  entryNumber       String             @map("entry_number") @db.VarChar(64)
+  entryDate         DateTime           @map("entry_date") @db.Timestamptz(6)
+  status            JournalEntryStatus @default(POSTED)
+  sourceType        JournalSourceType  @map("source_type")
+  sourceId          String?            @map("source_id") @db.Uuid
+  referenceNo       String?            @map("reference_no") @db.VarChar(120)
+  memo              String             @db.Text
+  totalDebit        Decimal            @map("total_debit") @db.Decimal(18, 2)
+  totalCredit       Decimal            @map("total_credit") @db.Decimal(18, 2)
+  reversedEntryId   String?            @map("reversed_entry_id") @db.Uuid
+  reversedByEntryId String?            @map("reversed_by_entry_id") @db.Uuid
+  reversedAt        DateTime?          @map("reversed_at") @db.Timestamptz(6)
+  reversedById      String?            @map("reversed_by_id") @db.Uuid
+  idempotencyKey    String?            @map("idempotency_key") @db.VarChar(128)
+  createdById       String             @map("created_by_id") @db.Uuid
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch        Branch?        @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Cascade)
+  reversedEntry JournalEntry?  @relation("JournalEntryReversal", fields: [tenantId, reversedEntryId], references: [tenantId, id], onDelete: Restrict, onUpdate: Cascade)
+  reversals     JournalEntry[] @relation("JournalEntryReversal")
+  lines         JournalLine[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, entryNumber])
+  @@index([tenantId, entryDate(sort: Desc), createdAt(sort: Desc)])
+  @@index([tenantId, branchId, entryDate(sort: Desc)])
+  @@index([tenantId, sourceType, sourceId])
+  @@index([tenantId, status, entryDate(sort: Desc)])
+  @@map("journal_entries")
+  @@schema("business")
+}
+
+model JournalLine {
+  id             String   @id @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  journalEntryId String   @map("journal_entry_id") @db.Uuid
+  accountId      String   @map("account_id") @db.Uuid
+  branchId       String?  @map("branch_id") @db.Uuid
+  lineNo         Int      @map("line_no")
+  debit          Decimal  @default(0) @db.Decimal(18, 2)
+  credit         Decimal  @default(0) @db.Decimal(18, 2)
+  description    String?  @db.VarChar(240)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  journalEntry JournalEntry @relation(fields: [tenantId, journalEntryId], references: [tenantId, id], onDelete: Restrict, onUpdate: Cascade)
+  account      GlAccount    @relation(fields: [tenantId, accountId], references: [tenantId, id], onDelete: Restrict, onUpdate: Cascade)
+  branch       Branch?      @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, journalEntryId, lineNo])
+  @@index([tenantId, accountId, createdAt(sort: Desc)])
+  @@index([tenantId, branchId, accountId])
+  @@index([tenantId, journalEntryId])
+  @@map("journal_lines")
   @@schema("business")
 }

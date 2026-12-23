@@ -1,6 +1,7 @@
 import {
   Banknote,
   BarChart3,
+  BookOpen,
   Boxes,
   Building2,
   ClipboardList,
@@ -125,6 +126,13 @@ export const ERP_MODULES: readonly ErpModuleDefinition[] = [
     isAllowed: (hasPermission) => hasPermission("expenses.write") || hasPermission("reports.read"),
   },
   {
+    key: "accounting",
+    href: "/admin/accounting",
+    domain: "finance",
+    icon: BookOpen,
+    isAllowed: (hasPermission) => hasPermission("accounting.read"),
+  },
+  {
     key: "reports",
     href: "/admin/reports",
     domain: "finance",
@@ -197,6 +205,7 @@ export interface NavigationVisibilityOptions {
 }
 
 export const DISALLOWED_POS_PIN_ROUTE_PREFIXES = [
+  "/admin/accounting",
   "/admin/branches",
   "/admin/users",
   "/admin/roles",
@@ -294,7 +303,7 @@ const SIDEBAR_CLUSTER_LAYOUT: readonly {
   },
   {
     key: "peopleFinance",
-    moduleKeys: ["customers", "loyalty", "expenses", "reports"],
+    moduleKeys: ["customers", "loyalty", "expenses", "accounting", "reports"],
   },
 ];
 

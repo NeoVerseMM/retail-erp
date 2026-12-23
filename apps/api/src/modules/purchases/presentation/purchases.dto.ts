@@ -1,7 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { MONEY_INPUT_PATTERN, QUANTITY_INPUT_PATTERN } from "@retail-erp/shared-utils";
-import { Type } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsBoolean,
@@ -23,6 +24,11 @@ import {
   PaginationQueryDto,
 } from "../../../common/presentation/dto/common.dto.js";
 import { TrimString } from "../../../common/presentation/dto/trim.decorator.js";
+import {
+  REORDER_SUGGESTION_STATUSES,
+  type ReorderSuggestionStatus,
+} from "../domain/reorder-planner.js";
+import { THREE_WAY_MATCH_STATUSES, type ThreeWayMatchStatus } from "../domain/three-way-match.js";
 import type {
   PurchaseStatusValue,
   SupplierInvoiceStatusValue,
@@ -623,6 +629,17 @@ export class CreateSupplierInvoiceDto {
   @IsString()
   @MaxLength(1000)
   readonly notes?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    maxLength: 256,
+    description:
+      "Optional single-use manager PIN approval token (THREE_WAY_MATCH_OVERRIDE) when supplier bill exceeds received GRN tolerance.",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(256)
+  readonly approvalToken?: string | null;
 }
 
 export class SupplierInvoiceDto {
@@ -848,6 +865,55 @@ export class PurchaseReturnDto {
   readonly items!: PurchaseReturnItemDto[];
 }
 
+export class ThreeWayMatchSummaryDto {
+  @ApiProperty({ enum: THREE_WAY_MATCH_STATUSES })
+  readonly status!: ThreeWayMatchStatus;
+
+  @ApiProperty({ example: "99000.00" })
+  readonly orderedTotal!: string;
+
+  @ApiProperty({ example: "49500.00" })
+  readonly receivedValue!: string;
+
+  @ApiProperty({ example: "49500.00" })
+  readonly invoicedTotal!: string;
+
+  @ApiProperty({ example: "0.00" })
+  readonly unbilledReceivedValue!: string;
+
+  @ApiProperty({ example: "0.00" })
+  readonly varianceAmount!: string;
+
+  @ApiPropertyOptional({ type: String, example: "0.00", nullable: true })
+  readonly variancePercent!: string | null;
+
+  @ApiProperty()
+  readonly withinTolerance!: boolean;
+
+  @ApiProperty()
+  readonly requireGrnBeforeBill!: boolean;
+
+  @ApiProperty({ example: "0.00" })
+  readonly tolerancePercent!: string;
+
+  @ApiProperty({ example: "0.00" })
+  readonly toleranceAmount!: string;
+}
+
+export class PurchaseApprovalPolicyDto {
+  @ApiProperty()
+  readonly makerCheckerEnabled!: boolean;
+
+  @ApiProperty()
+  readonly requiresIndependentApproval!: boolean;
+
+  @ApiProperty()
+  readonly selfApprovalBlocked!: boolean;
+
+  @ApiProperty({ example: "0.00" })
+  readonly thresholdAmount!: string;
+}
+
 export class PurchaseDetailDto extends PurchaseSummaryDto {
   @ApiProperty({ type: [PurchaseItemDto] })
   readonly items!: PurchaseItemDto[];
@@ -863,6 +929,12 @@ export class PurchaseDetailDto extends PurchaseSummaryDto {
 
   @ApiProperty({ type: [PurchaseReturnDto] })
   readonly returns!: PurchaseReturnDto[];
+
+  @ApiProperty({ type: ThreeWayMatchSummaryDto })
+  readonly threeWayMatch!: ThreeWayMatchSummaryDto;
+
+  @ApiProperty({ type: PurchaseApprovalPolicyDto })
+  readonly approvalPolicy!: PurchaseApprovalPolicyDto;
 }
 
 export class PaginatedPurchasesResponseDto {
@@ -1050,4 +1122,264 @@ export class PaginatedSupplierPaymentsResponseDto {
 
   @ApiProperty({ type: PaginationMetaDto })
   readonly meta!: PaginationMetaDto;
+}
+
+export class ListReorderSuggestionsQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly branchId?: string;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly supplierId?: string;
+
+  @ApiPropertyOptional({ example: "WIRE" })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(120)
+  readonly search?: string;
+
+  @ApiPropertyOptional({ type: Boolean, default: false })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === "true")
+  @IsBoolean()
+  readonly includeCovered?: boolean;
+}
+
+export class ReorderSuggestionItemDto {
+  @ApiProperty({ format: "uuid" })
+  readonly branchId!: string;
+
+  @ApiProperty({ example: "MAIN" })
+  readonly branchCode!: string;
+
+  @ApiProperty({ example: "Main Shop" })
+  readonly branchName!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly branchNameSecondary!: string | null;
+
+  @ApiProperty({ format: "uuid" })
+  readonly productId!: string;
+
+  @ApiProperty({ example: "WIRE-2.5MM" })
+  readonly sku!: string;
+
+  @ApiProperty({ example: "THW Electrical Wire 2.5mm" })
+  readonly productName!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly productNameSecondary!: string | null;
+
+  @ApiProperty({ format: "uuid" })
+  readonly baseUnitId!: string;
+
+  @ApiProperty({ example: "MTR" })
+  readonly baseUnitCode!: string;
+
+  @ApiProperty({ example: "40.0000" })
+  readonly quantityOnHand!: string;
+
+  @ApiProperty({ example: "10.0000" })
+  readonly reservedQuantity!: string;
+
+  @ApiProperty({ example: "30.0000" })
+  readonly availableQuantity!: string;
+
+  @ApiProperty({ example: "0.0000" })
+  readonly openOnOrderQuantity!: string;
+
+  @ApiProperty({ example: "30.0000" })
+  readonly projectedQuantity!: string;
+
+  @ApiProperty({ example: "100.0000" })
+  readonly reorderLevel!: string;
+
+  @ApiProperty({ example: "70.0000" })
+  readonly shortfallQuantity!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly suggestedUnitId!: string;
+
+  @ApiProperty({ example: "ROLL" })
+  readonly suggestedUnitCode!: string;
+
+  @ApiProperty()
+  readonly suggestedUnitAllowsDecimal!: boolean;
+
+  @ApiProperty({ example: "90.000000" })
+  readonly suggestedConversionFactor!: string;
+
+  @ApiProperty({ example: "2.0000" })
+  readonly suggestedOrderQuantity!: string;
+
+  @ApiProperty({ example: "180.0000000000" })
+  readonly suggestedBaseQuantity!: string;
+
+  @ApiProperty({ example: "49500.00" })
+  readonly suggestedUnitCost!: string;
+
+  @ApiProperty({ example: "99000.00" })
+  readonly estimatedLineTotal!: string;
+
+  @ApiProperty({ enum: REORDER_SUGGESTION_STATUSES })
+  readonly status!: ReorderSuggestionStatus;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly supplierId!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly supplierCode!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly supplierName!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly supplierProductCode!: string | null;
+
+  @ApiProperty()
+  readonly isPreferredSupplier!: boolean;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  readonly leadTimeDays!: number | null;
+}
+
+export class ReorderSupplierGroupDto {
+  @ApiProperty({ format: "uuid" })
+  readonly branchId!: string;
+
+  @ApiProperty({ example: "MAIN" })
+  readonly branchCode!: string;
+
+  @ApiProperty({ example: "Main Shop" })
+  readonly branchName!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly branchNameSecondary!: string | null;
+
+  @ApiProperty({ format: "uuid" })
+  readonly supplierId!: string;
+
+  @ApiProperty({ example: "SUP-0001" })
+  readonly supplierCode!: string;
+
+  @ApiProperty({ example: "Yangon Electrical Wholesale" })
+  readonly supplierName!: string;
+
+  @ApiProperty()
+  readonly itemCount!: number;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  readonly maxLeadTimeDays!: number | null;
+
+  @ApiProperty({ example: "99000.00" })
+  readonly estimatedTotalAmount!: string;
+
+  @ApiProperty({ type: [ReorderSuggestionItemDto] })
+  readonly items!: ReorderSuggestionItemDto[];
+}
+
+export class ReorderQueueSummaryDto {
+  @ApiProperty()
+  readonly totalLowStockItems!: number;
+
+  @ApiProperty()
+  readonly readyToOrderItems!: number;
+
+  @ApiProperty()
+  readonly missingSupplierItems!: number;
+
+  @ApiProperty()
+  readonly coveredByOpenPoItems!: number;
+
+  @ApiProperty()
+  readonly supplierGroupCount!: number;
+
+  @ApiProperty({ example: "99000.00" })
+  readonly estimatedTotalAmount!: string;
+}
+
+export class ReorderQueueResponseDto {
+  @ApiProperty({ type: ReorderQueueSummaryDto })
+  readonly summary!: ReorderQueueSummaryDto;
+
+  @ApiProperty({ type: [ReorderSupplierGroupDto] })
+  readonly groups!: ReorderSupplierGroupDto[];
+
+  @ApiProperty({ type: [ReorderSuggestionItemDto] })
+  readonly unassignedItems!: ReorderSuggestionItemDto[];
+
+  @ApiProperty({ type: [ReorderSuggestionItemDto] })
+  readonly coveredItems!: ReorderSuggestionItemDto[];
+}
+
+export class CreateReorderDraftLineDto {
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly productId!: string;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly unitId?: string;
+
+  @ApiProperty({ example: "2.0000" })
+  @IsString()
+  @Matches(QUANTITY_PATTERN, {
+    message: "orderedQuantity must be a positive decimal with up to 4 fractional digits.",
+  })
+  readonly orderedQuantity!: string;
+
+  @ApiProperty({ example: "49500.00" })
+  @IsString()
+  @Matches(MONEY_PATTERN, {
+    message: "unitCost must be a non-negative decimal with up to 2 fractional digits.",
+  })
+  readonly unitCost!: string;
+}
+
+export class CreateReorderDraftGroupDto {
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly branchId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly supplierId!: string;
+
+  @ApiPropertyOptional({ nullable: true, maxLength: 1000 })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(1000)
+  readonly notes?: string | null;
+
+  @ApiProperty({ type: [CreateReorderDraftLineDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => CreateReorderDraftLineDto)
+  readonly items!: CreateReorderDraftLineDto[];
+}
+
+export class CreateReorderDraftsDto {
+  @ApiProperty({ type: [CreateReorderDraftGroupDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => CreateReorderDraftGroupDto)
+  readonly drafts!: CreateReorderDraftGroupDto[];
+}
+
+export class CreateReorderDraftsResponseDto {
+  @ApiProperty()
+  readonly createdCount!: number;
+
+  @ApiProperty({ type: [PurchaseDetailDto] })
+  readonly createdPurchases!: PurchaseDetailDto[];
 }

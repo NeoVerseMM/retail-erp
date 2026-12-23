@@ -38,7 +38,12 @@ import { useTenantPaymentMethods } from "@/lib/use-tenant-payment-methods";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 import { useToast } from "@/providers/toast-provider";
-import { computeDerivedDueDate } from "./credit-helpers";
+import { ManagerApprovalModal } from "@/features/cash/manager-approval-modal";
+import {
+  computeDerivedDueDate,
+  extractThreeWayMatchOverrideDetails,
+  type ThreeWayMatchOverrideDetails,
+} from "./credit-helpers";
 import {
   ApiHttpError,
   buildPurchasesListHref,
@@ -106,6 +111,8 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
   const [returnReason, setReturnReason] = useState("");
   const [returnInvoiceId, setReturnInvoiceId] = useState("");
   const [returnInputs, setReturnInputs] = useState<Record<string, string>>({});
+  const [pendingThreeWayOverride, setPendingThreeWayOverride] =
+    useState<ThreeWayMatchOverrideDetails | null>(null);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
 
   const purchaseDetailQuery = useQuery({
@@ -258,7 +265,7 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
   });
 
   const createSupplierInvoiceMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (approvalToken?: string) => {
       if (!detail || !sinvSubtotal.trim()) {
         throw new Error(t("purchases.errors.enterInvoiceSubtotal"));
       }
@@ -271,7 +278,7 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
       ) {
         throw new Error(t("purchases.errors.invalidCreditTermDays"));
       }
-      const body = {
+      const baseBody = {
         goodsReceiptId: sinvGrnId || null,
         supplierReferenceNo: sinvRefNo.trim() || null,
         ...(parsedCreditDays !== undefined ? { creditTermDays: parsedCreditDays } : {}),
@@ -279,20 +286,36 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
         discountAmount: sinvDiscount.trim() || "0.00",
         taxTotal: sinvTax.trim() || "0.00",
       };
+      const body = {
+        ...baseBody,
+        ...(approvalToken ? { approvalToken } : {}),
+      };
       const { data, error } = await apiClient.POST("/api/v1/purchases/{id}/invoices", {
         params: {
           path: { id: detail.id },
-          header: { "Idempotency-Key": idempotency.getKey("invoice", { id: detail.id, ...body }) },
+          header: {
+            "Idempotency-Key": idempotency.getKey("invoice", { id: detail.id, ...baseBody }),
+          },
         },
         body,
       });
       if (error || !data) {
+        const overrideDetails = extractThreeWayMatchOverrideDetails(error);
+        if (overrideDetails && !approvalToken) {
+          setPendingThreeWayOverride(overrideDetails);
+          return null;
+        }
         throw new Error(extractApiErrorMessage(error, t("purchases.errors.createSupplierInvoice")));
       }
       return data;
     },
     onSuccess: (created) => {
+      if (!created) {
+        setFeedbackError(null);
+        return;
+      }
       idempotency.clear("invoice");
+      setPendingThreeWayOverride(null);
       setSinvGrnId("");
       setSinvRefNo("");
       setSinvCreditTermDays("");
@@ -839,15 +862,32 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
 
           {(detail.status === "DRAFT" || detail.status === "PARTIALLY_RECEIVED") &&
           !detail.approvedAt ? (
-            <Alert>
-              <AlertTitle>{t("purchases.approvalRequiredTitle")}</AlertTitle>
+            <Alert data-testid="po-approval-alert">
+              <AlertTitle>
+                {detail.approvalPolicy.selfApprovalBlocked
+                  ? t("controls.makerCheckerBlockedTitle")
+                  : t("purchases.approvalRequiredTitle")}
+              </AlertTitle>
               <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                <span>{t("purchases.approvalRequiredDesc")}</span>
+                <span>
+                  {detail.approvalPolicy.selfApprovalBlocked
+                    ? t("controls.makerCheckerSelfApprovePoHint", {
+                        threshold: formatMoneyDisplay(
+                          detail.approvalPolicy.thresholdAmount,
+                          currencyScale,
+                          currency,
+                        ),
+                      })
+                    : t("purchases.approvalRequiredDesc")}
+                </span>
                 {canApprove ? (
                   <Button
                     type="button"
                     size="sm"
-                    disabled={approvePurchaseMutation.isPending}
+                    data-testid="approve-po-button"
+                    disabled={
+                      approvePurchaseMutation.isPending || detail.approvalPolicy.selfApprovalBlocked
+                    }
                     onClick={() => {
                       triggerLockedMutation(
                         actionSubmitLock,
@@ -1023,6 +1063,96 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
           <CardDescription>{t("purchases.stage2CreditSubtitle")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
+          {/* Authoritative server-computed Three-Way Match summary */}
+          <div
+            className="erp-surface-subtle space-y-2 rounded-[var(--radius-md)] p-3"
+            data-testid="po-three-way-match-summary"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="erp-type-body-strong text-[var(--text-primary)]">
+                  {t("purchases.threeWayMatch.title")}
+                </span>
+                <StatusBadge status={detail.threeWayMatch.status} size="sm" />
+              </div>
+              <span className="erp-type-caption text-[var(--text-muted)] tabular-nums">
+                {detail.threeWayMatch.requireGrnBeforeBill
+                  ? t("purchases.threeWayMatch.policyStrictNote", {
+                      percent: detail.threeWayMatch.tolerancePercent,
+                      amount: formatMoneyDisplay(
+                        detail.threeWayMatch.toleranceAmount,
+                        currencyScale,
+                        currency,
+                      ),
+                    })
+                  : t("purchases.threeWayMatch.policyAdvisoryNote", {
+                      percent: detail.threeWayMatch.tolerancePercent,
+                      amount: formatMoneyDisplay(
+                        detail.threeWayMatch.toleranceAmount,
+                        currencyScale,
+                        currency,
+                      ),
+                    })}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              <div className="space-y-0.5">
+                <p className="erp-type-caption text-[var(--text-muted)]">
+                  {t("purchases.threeWayMatch.orderedLabel")}
+                </p>
+                <p className="erp-type-body-strong text-[var(--text-primary)] tabular-nums">
+                  {formatMoneyDisplay(detail.threeWayMatch.orderedTotal, currencyScale, currency)}
+                </p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="erp-type-caption text-[var(--text-muted)]">
+                  {t("purchases.threeWayMatch.receivedValueLabel")}
+                </p>
+                <p className="erp-type-body-strong text-[var(--text-primary)] tabular-nums">
+                  {formatMoneyDisplay(detail.threeWayMatch.receivedValue, currencyScale, currency)}
+                </p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="erp-type-caption text-[var(--text-muted)]">
+                  {t("purchases.threeWayMatch.invoicedLabel")}
+                </p>
+                <p className="erp-type-body-strong text-[var(--text-primary)] tabular-nums">
+                  {formatMoneyDisplay(detail.threeWayMatch.invoicedTotal, currencyScale, currency)}
+                </p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="erp-type-caption text-[var(--text-muted)]">
+                  {t("purchases.threeWayMatch.unbilledReceivedLabel")}
+                </p>
+                <p className="erp-type-body-strong text-[var(--text-secondary)] tabular-nums">
+                  {formatMoneyDisplay(
+                    detail.threeWayMatch.unbilledReceivedValue,
+                    currencyScale,
+                    currency,
+                  )}
+                </p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="erp-type-caption text-[var(--text-muted)]">{t("table.variance")}</p>
+                <p
+                  className={`erp-type-body-strong tabular-nums ${
+                    detail.threeWayMatch.status === "VARIANCE_EXCEEDED"
+                      ? "text-[var(--status-danger-fg)]"
+                      : detail.threeWayMatch.status === "VARIANCE_WITHIN_TOLERANCE"
+                        ? "text-[var(--status-warning-fg)]"
+                        : "text-[var(--text-primary)]"
+                  }`}
+                >
+                  {formatMoneyDisplay(detail.threeWayMatch.varianceAmount, currencyScale, currency)}{" "}
+                  <span className="erp-type-caption font-normal text-[var(--text-muted)]">
+                    ({detail.threeWayMatch.variancePercent}%)
+                  </span>
+                </p>
+              </div>
+            </div>
+          </div>
+
           {detail.supplierInvoices.length > 0 ? (
             <ResponsiveTableWrapper headingId="po-supplier-invoices-heading" mode="scroll" flush>
               <table className="responsive-table">
@@ -1576,6 +1706,45 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
           </CardContent>
         </Card>
       ) : null}
+
+      <ManagerApprovalModal
+        open={Boolean(pendingThreeWayOverride)}
+        onClose={() => setPendingThreeWayOverride(null)}
+        action="THREE_WAY_MATCH_OVERRIDE"
+        branchId={detail.branchId}
+        binding={{
+          purchaseId: detail.id,
+          goodsReceiptId: sinvGrnId.trim(),
+          totalAmount: pendingThreeWayOverride?.totalAmount ?? "0.00",
+        }}
+        title={t("purchases.threeWayMatch.overrideModalTitle")}
+        description={
+          pendingThreeWayOverride
+            ? t("purchases.threeWayMatch.overrideModalDesc", {
+                projected: formatMoneyDisplay(
+                  pendingThreeWayOverride.projectedInvoicedTotal,
+                  currencyScale,
+                  currency,
+                ),
+                received: formatMoneyDisplay(
+                  pendingThreeWayOverride.receivedValue,
+                  currencyScale,
+                  currency,
+                ),
+                variance: formatMoneyDisplay(
+                  pendingThreeWayOverride.varianceAmount,
+                  currencyScale,
+                  currency,
+                ),
+              })
+            : ""
+        }
+        defaultReason={t("purchases.threeWayMatch.overrideDefaultReason")}
+        onApproved={async (approval) => {
+          setPendingThreeWayOverride(null);
+          await createSupplierInvoiceMutation.mutateAsync(approval.approvalToken);
+        }}
+      />
     </div>
   );
 }

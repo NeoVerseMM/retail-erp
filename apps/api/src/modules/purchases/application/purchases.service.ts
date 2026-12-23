@@ -1,5 +1,5 @@
 import { Inject, Injectable, Optional } from "@nestjs/common";
-import { compareDecimal } from "@retail-erp/shared-utils";
+import { addMoney, compareDecimal } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import {
   IDEMPOTENCY_PORT,
@@ -26,14 +26,31 @@ import {
 } from "../../../common/domain/branch-scope.js";
 import {
   ConflictDomainError,
+  ForbiddenDomainError,
   NotFoundDomainError,
   ValidationDomainError,
 } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import { AccountingFacade } from "../../accounting/application/accounting.facade.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
+import { ApprovalsFacade } from "../../cash-management/application/approvals.facade.js";
 import { CashManagementFacade } from "../../cash-management/application/cash-management.facade.js";
 import { InventoryFacade } from "../../inventory/application/inventory.facade.js";
 import { SettingsFacade } from "../../settings/application/settings.facade.js";
+import {
+  DEFAULT_MAKER_CHECKER_CONFIG,
+  DEFAULT_THREE_WAY_MATCH_CONFIG,
+  type MakerCheckerConfig,
+  requiresPurchaseMakerChecker,
+  type ThreeWayMatchConfig,
+} from "../../settings/domain/internal-controls-config.js";
+import { planReorderSuggestions, type PlannedReorderQueue } from "../domain/reorder-planner.js";
+import {
+  computeReceivedValueForGoodsReceipt,
+  evaluateCandidateSupplierInvoiceMatch,
+  evaluatePurchaseThreeWayMatch,
+  type ThreeWayMatchSummary,
+} from "../domain/three-way-match.js";
 import {
   calculatePaymentUpdate,
   calculatePurchaseDraft,
@@ -193,6 +210,13 @@ export interface SerializedPurchaseDetail {
     readonly createdAt: string;
   }>;
   readonly returns: ReadonlyArray<SerializedPurchaseReturn>;
+  readonly threeWayMatch: ThreeWayMatchSummary;
+  readonly approvalPolicy: {
+    readonly makerCheckerEnabled: boolean;
+    readonly requiresIndependentApproval: boolean;
+    readonly selfApprovalBlocked: boolean;
+    readonly thresholdAmount: string;
+  };
 }
 
 export interface SerializedSupplierPayment {
@@ -253,7 +277,44 @@ export function serializePurchaseReturn(record: PurchaseReturnRecord): Serialize
   };
 }
 
-export function serializePurchaseDetail(detail: PurchaseDetailRecord): SerializedPurchaseDetail {
+export function serializePurchaseDetail(
+  detail: PurchaseDetailRecord,
+  options?: {
+    readonly threeWayMatchPolicy?: ThreeWayMatchConfig;
+    readonly makerCheckerConfig?: MakerCheckerConfig;
+    readonly actorId?: string;
+    readonly currencyScale?: number;
+  },
+): SerializedPurchaseDetail {
+  const threeWayMatchPolicy = options?.threeWayMatchPolicy ?? DEFAULT_THREE_WAY_MATCH_CONFIG;
+  const makerCheckerConfig = options?.makerCheckerConfig ?? DEFAULT_MAKER_CHECKER_CONFIG;
+  const nonVoidedInvoicedTotal = detail.supplierInvoices
+    .filter((inv) => inv.status !== "VOIDED")
+    .reduce((acc, inv) => addMoney(acc, inv.totalAmount, 2), "0.00");
+
+  const threeWayMatch = evaluatePurchaseThreeWayMatch({
+    purchase: {
+      subtotal: detail.subtotal,
+      discountAmount: detail.discountAmount,
+      taxTotal: detail.taxTotal,
+      totalAmount: detail.totalAmount,
+      items: detail.items,
+    },
+    invoicedTotal: nonVoidedInvoicedTotal,
+    policy: threeWayMatchPolicy,
+    currencyScale: options?.currencyScale,
+  });
+
+  const requiresIndependentApproval = requiresPurchaseMakerChecker(
+    makerCheckerConfig,
+    detail.totalAmount,
+  );
+  const selfApprovalBlocked =
+    requiresIndependentApproval &&
+    detail.approvedAt === null &&
+    detail.status !== "CANCELLED" &&
+    options?.actorId === detail.createdById;
+
   return {
     id: detail.id,
     tenantId: detail.tenantId,
@@ -303,6 +364,13 @@ export function serializePurchaseDetail(detail: PurchaseDetailRecord): Serialize
       createdAt: payment.createdAt.toISOString(),
     })),
     returns: detail.returns.map(serializePurchaseReturn),
+    threeWayMatch,
+    approvalPolicy: {
+      makerCheckerEnabled: makerCheckerConfig.enabled,
+      requiresIndependentApproval,
+      selfApprovalBlocked,
+      thresholdAmount: makerCheckerConfig.purchaseApprovalThreshold,
+    },
   };
 }
 
@@ -318,7 +386,43 @@ export class PurchasesService {
     private readonly auditLogsFacade: AuditLogsFacade,
     private readonly cashFacade: CashManagementFacade,
     @Optional() private readonly settingsFacade?: SettingsFacade,
+    @Optional() private readonly approvalsFacade?: ApprovalsFacade,
+    @Optional() private readonly accountingFacade?: AccountingFacade,
   ) {}
+
+  private async getThreeWayMatchConfigInCurrentTx(): Promise<ThreeWayMatchConfig> {
+    if (!this.settingsFacade) {
+      return DEFAULT_THREE_WAY_MATCH_CONFIG;
+    }
+    return this.settingsFacade.getThreeWayMatchConfigInCurrentTx();
+  }
+
+  private async getMakerCheckerConfigInCurrentTx(): Promise<MakerCheckerConfig> {
+    if (!this.settingsFacade) {
+      return DEFAULT_MAKER_CHECKER_CONFIG;
+    }
+    return this.settingsFacade.getMakerCheckerConfigInCurrentTx();
+  }
+
+  private async serializeDetailWithPoliciesInCurrentTx(
+    principal: StaffTenantContext,
+    detail: PurchaseDetailRecord,
+    currencyScale?: number,
+  ): Promise<SerializedPurchaseDetail> {
+    const [threeWayMatchPolicy, makerCheckerConfig, resolvedScale] = await Promise.all([
+      this.getThreeWayMatchConfigInCurrentTx(),
+      this.getMakerCheckerConfigInCurrentTx(),
+      currencyScale !== undefined
+        ? Promise.resolve(currencyScale)
+        : this.calendarPort.getTenantCalendar(principal.tenantId).then((c) => c.currencyScale),
+    ]);
+    return serializePurchaseDetail(detail, {
+      threeWayMatchPolicy,
+      makerCheckerConfig,
+      actorId: principal.actorId,
+      currencyScale: resolvedScale,
+    });
+  }
 
   async listPurchases(
     principal: StaffTenantContext,
@@ -360,7 +464,7 @@ export class PurchasesService {
         throw new NotFoundDomainError(`Purchase "${purchaseId}" not found.`, "PURCHASE_NOT_FOUND");
       }
       assertBranchAccess(principal, detail.branchId);
-      return serializePurchaseDetail(detail);
+      return this.serializeDetailWithPoliciesInCurrentTx(principal, detail);
     });
   }
 
@@ -432,9 +536,15 @@ export class PurchasesService {
         input.branchId,
       );
 
+      const makerCheckerConfig = await this.getMakerCheckerConfigInCurrentTx();
+      const requiresIndependent = requiresPurchaseMakerChecker(
+        makerCheckerConfig,
+        computed.totalAmount,
+      );
       const canAutoApprove =
         hasBranchPermission(principal, input.branchId, "purchases.approve") &&
-        input.submitForApproval !== true;
+        input.submitForApproval !== true &&
+        !requiresIndependent;
       const approvalTimestamp = canAutoApprove ? new Date() : null;
 
       const created = await this.purchaseRepo.createDraft({
@@ -484,7 +594,7 @@ export class PurchasesService {
         requestId: principal.requestId,
       });
 
-      return serializePurchaseDetail(created);
+      return this.serializeDetailWithPoliciesInCurrentTx(principal, created, currencyScale);
     });
   }
 
@@ -595,6 +705,21 @@ export class PurchasesService {
             })),
           });
 
+          const receivedGrnTotal = plan.instructions.reduce(
+            (acc, entry) => addMoney(acc, entry.lineTotal, 2),
+            "0.00",
+          );
+          await this.accountingFacade?.postGoodsReceiptInCurrentTx({
+            tenantId: principal.tenantId,
+            branchId: locked.branchId,
+            actorId: principal.actorId,
+            requestId: principal.requestId,
+            goodsReceiptId,
+            receiptNumber,
+            entryDate: receivedAt,
+            receivedValue: receivedGrnTotal,
+          });
+
           await this.auditLogsFacade.recordInCurrentTx({
             tenantId: principal.tenantId,
             actorId: principal.actorId,
@@ -618,7 +743,7 @@ export class PurchasesService {
             requestId: principal.requestId,
           });
 
-          return serializePurchaseDetail(updated);
+          return this.serializeDetailWithPoliciesInCurrentTx(principal, updated, currencyScale);
         },
       });
     });
@@ -667,7 +792,7 @@ export class PurchasesService {
         requestId: principal.requestId,
       });
 
-      return serializePurchaseDetail(cancelled);
+      return this.serializeDetailWithPoliciesInCurrentTx(principal, cancelled);
     });
   }
 
@@ -700,6 +825,17 @@ export class PurchasesService {
         );
       }
 
+      const makerCheckerConfig = await this.getMakerCheckerConfigInCurrentTx();
+      if (
+        requiresPurchaseMakerChecker(makerCheckerConfig, locked.totalAmount) &&
+        locked.createdById === principal.actorId
+      ) {
+        throw new ForbiddenDomainError(
+          "Maker-checker control requires a different authorized approver than the purchase order creator.",
+          "MAKER_CHECKER_SELF_APPROVAL_FORBIDDEN",
+        );
+      }
+
       const approvedAt = new Date();
       const approved = await this.purchaseRepo.markApproved(
         locked.id,
@@ -722,7 +858,7 @@ export class PurchasesService {
         requestId: principal.requestId,
       });
 
-      return serializePurchaseDetail(approved);
+      return this.serializeDetailWithPoliciesInCurrentTx(principal, approved);
     });
   }
 
@@ -866,6 +1002,19 @@ export class PurchasesService {
             });
           }
 
+          await this.accountingFacade?.postSupplierPaymentInCurrentTx({
+            tenantId: principal.tenantId,
+            branchId: locked.branchId,
+            actorId: principal.actorId,
+            requestId: principal.requestId,
+            sourceType: "PURCHASE_PAYMENT",
+            sourceId: paymentId,
+            paymentRef: updated.purchaseNumber,
+            paymentMethod: input.paymentMethod,
+            amount: paymentUpdate.normalizedAmount,
+            entryDate: paidAt,
+          });
+
           await this.auditLogsFacade.recordInCurrentTx({
             tenantId: principal.tenantId,
             actorId: principal.actorId,
@@ -888,7 +1037,11 @@ export class PurchasesService {
             requestId: principal.requestId,
           });
 
-          return serializePurchaseDetail(updated);
+          return this.serializeDetailWithPoliciesInCurrentTx(
+            principal,
+            updated,
+            calendar.currencyScale,
+          );
         },
       });
     });
@@ -1012,6 +1165,7 @@ export class PurchasesService {
       readonly discountAmount?: string;
       readonly taxTotal?: string;
       readonly notes?: string | null;
+      readonly approvalToken?: string | null;
     },
   ): Promise<IdempotentExecutionResult<SerializedSupplierInvoice>> {
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
@@ -1026,7 +1180,18 @@ export class PurchasesService {
         actorId: principal.actorId,
         endpoint: `POST /api/v1/purchases/${purchaseId}/invoices`,
         idempotencyKey,
-        payload: { purchaseId, ...input },
+        payload: {
+          purchaseId,
+          goodsReceiptId: input.goodsReceiptId ?? null,
+          supplierReferenceNo: input.supplierReferenceNo ?? null,
+          invoiceDate: input.invoiceDate ?? null,
+          creditTermDays: input.creditTermDays ?? null,
+          dueDate: input.dueDate ?? null,
+          subtotal: input.subtotal,
+          discountAmount: input.discountAmount ?? null,
+          taxTotal: input.taxTotal ?? null,
+          notes: input.notes ?? null,
+        },
         successStatusCode: 201,
         work: async () => {
           const locked = await this.purchaseRepo.lockPurchaseForMutation(
@@ -1041,17 +1206,47 @@ export class PurchasesService {
           }
           assertBranchAccess(principal, locked.branchId);
 
+          const [calendar, threeWayPolicy] = await Promise.all([
+            this.calendarPort.getTenantCalendar(principal.tenantId),
+            this.getThreeWayMatchConfigInCurrentTx(),
+          ]);
+
           const cleanGrnId = input.goodsReceiptId?.trim() || null;
+          let linkedGrnMatch: {
+            readonly receivedValue: string;
+            readonly existingInvoicedTotal: string;
+          } | null = null;
           if (cleanGrnId) {
-            const belongs = await this.purchaseRepo.goodsReceiptBelongsToPurchase(
-              cleanGrnId,
-              locked.id,
-            );
-            if (!belongs) {
-              throw new ValidationDomainError(
-                `Goods receipt "${cleanGrnId}" does not belong to this purchase order.`,
-                "GOODS_RECEIPT_MISMATCH",
+            if (this.purchaseRepo.findGoodsReceiptMatchData) {
+              const grnData = await this.purchaseRepo.findGoodsReceiptMatchData(
+                cleanGrnId,
+                locked.id,
               );
+              if (!grnData) {
+                throw new ValidationDomainError(
+                  `Goods receipt "${cleanGrnId}" does not belong to this purchase order.`,
+                  "GOODS_RECEIPT_MISMATCH",
+                );
+              }
+              linkedGrnMatch = {
+                receivedValue: computeReceivedValueForGoodsReceipt(
+                  locked,
+                  grnData.items,
+                  calendar.currencyScale,
+                ),
+                existingInvoicedTotal: grnData.existingInvoicedTotal,
+              };
+            } else {
+              const belongs = await this.purchaseRepo.goodsReceiptBelongsToPurchase(
+                cleanGrnId,
+                locked.id,
+              );
+              if (!belongs) {
+                throw new ValidationDomainError(
+                  `Goods receipt "${cleanGrnId}" does not belong to this purchase order.`,
+                  "GOODS_RECEIPT_MISMATCH",
+                );
+              }
             }
           }
 
@@ -1070,6 +1265,85 @@ export class PurchasesService {
               taxTotal: input.taxTotal,
             },
           );
+
+          const matchEvaluation = evaluateCandidateSupplierInvoiceMatch({
+            purchase: locked,
+            existingPurchaseInvoicedTotal: existingNonVoidedInvoicedTotal,
+            candidateInvoiceTotal: computed.totalAmount,
+            linkedGrn: linkedGrnMatch,
+            policy: threeWayPolicy,
+            currencyScale: calendar.currencyScale,
+          });
+
+          if (matchEvaluation.requiresGrnFirst) {
+            throw new ValidationDomainError(
+              "Three-Way Match policy requires goods to be received (GRN) before recording a supplier invoice.",
+              "THREE_WAY_MATCH_GRN_REQUIRED",
+            );
+          }
+
+          const invoiceId = uuidv7();
+          let overrideApproval: {
+            readonly approvedById: string;
+            readonly consumedApprovalId: string;
+          } | null = null;
+
+          if (matchEvaluation.requiresOverride) {
+            if (!input.approvalToken?.trim()) {
+              throw new ValidationDomainError(
+                `Supplier invoice exceeds received goods value (${matchEvaluation.referenceReceivedValue}) by ${matchEvaluation.varianceAmount}, exceeding Three-Way Match tolerance.`,
+                "THREE_WAY_MATCH_VARIANCE_EXCEEDED",
+                [
+                  {
+                    field: "scope",
+                    message: matchEvaluation.scope,
+                    code: "THREE_WAY_MATCH_VARIANCE_EXCEEDED",
+                  },
+                  {
+                    field: "receivedValue",
+                    message: matchEvaluation.referenceReceivedValue,
+                    code: "THREE_WAY_MATCH_VARIANCE_EXCEEDED",
+                  },
+                  {
+                    field: "projectedInvoicedTotal",
+                    message: matchEvaluation.projectedInvoicedTotal,
+                    code: "THREE_WAY_MATCH_VARIANCE_EXCEEDED",
+                  },
+                  {
+                    field: "varianceAmount",
+                    message: matchEvaluation.varianceAmount,
+                    code: "THREE_WAY_MATCH_VARIANCE_EXCEEDED",
+                  },
+                  {
+                    field: "totalAmount",
+                    message: computed.totalAmount,
+                    code: "THREE_WAY_MATCH_VARIANCE_EXCEEDED",
+                  },
+                ],
+              );
+            }
+            if (!this.approvalsFacade) {
+              throw new ValidationDomainError(
+                "Manager approval service is unavailable to verify Three-Way Match override.",
+                "THREE_WAY_MATCH_VARIANCE_EXCEEDED",
+              );
+            }
+            overrideApproval = await this.approvalsFacade.consumeExplicitApprovalInCurrentTx(
+              principal,
+              {
+                action: "THREE_WAY_MATCH_OVERRIDE",
+                branchId: locked.branchId,
+                binding: {
+                  purchaseId: locked.id,
+                  goodsReceiptId: cleanGrnId ?? "",
+                  totalAmount: computed.totalAmount,
+                },
+                approvalToken: input.approvalToken,
+                consumedEntityType: "SUPPLIER_INVOICE",
+                consumedEntityId: invoiceId,
+              },
+            );
+          }
 
           const invoiceNumber = await this.numberSequencePort.nextSequenceNumber(
             principal.tenantId,
@@ -1094,7 +1368,7 @@ export class PurchasesService {
           }
 
           const created = await this.purchaseRepo.createSupplierInvoice({
-            id: uuidv7(),
+            id: invoiceId,
             tenantId: principal.tenantId,
             branchId: locked.branchId,
             supplierId: locked.supplierId,
@@ -1130,6 +1404,20 @@ export class PurchasesService {
               goodsReceiptId: created.goodsReceiptId,
               totalAmount: created.totalAmount,
               status: created.status,
+              threeWayMatch: {
+                status: matchEvaluation.status,
+                scope: matchEvaluation.scope,
+                referenceReceivedValue: matchEvaluation.referenceReceivedValue,
+                projectedInvoicedTotal: matchEvaluation.projectedInvoicedTotal,
+                varianceAmount: matchEvaluation.varianceAmount,
+                variancePercent: matchEvaluation.variancePercent,
+                ...(overrideApproval
+                  ? {
+                      overrideApprovalId: overrideApproval.consumedApprovalId,
+                      overrideApprovedById: overrideApproval.approvedById,
+                    }
+                  : {}),
+              },
             },
             requestId: principal.requestId,
           });
@@ -1331,6 +1619,17 @@ export class PurchasesService {
               taxRefundAmount: line.taxRefundAmount,
               lineTotal: line.lineTotal,
             })),
+          });
+
+          await this.accountingFacade?.postPurchaseReturnInCurrentTx({
+            tenantId: principal.tenantId,
+            branchId: locked.branchId,
+            actorId: principal.actorId,
+            requestId: principal.requestId,
+            returnId: created.id,
+            returnNumber: created.returnNumber,
+            entryDate: returnedAt,
+            totalReturnAmount: created.totalReturnAmount,
           });
 
           await this.auditLogsFacade.recordInCurrentTx({
@@ -1569,6 +1868,19 @@ export class PurchasesService {
             });
           }
 
+          await this.accountingFacade?.postSupplierPaymentInCurrentTx({
+            tenantId: principal.tenantId,
+            branchId: created.branchId,
+            actorId: principal.actorId,
+            requestId: principal.requestId,
+            sourceType: "SUPPLIER_PAYMENT",
+            sourceId: created.id,
+            paymentRef: created.paymentNumber,
+            paymentMethod: created.paymentMethod,
+            amount: created.totalAmount,
+            entryDate: paidAt,
+          });
+
           await this.auditLogsFacade.recordInCurrentTx({
             tenantId: principal.tenantId,
             actorId: principal.actorId,
@@ -1595,5 +1907,194 @@ export class PurchasesService {
         },
       });
     });
+  }
+
+  async getReorderSuggestions(
+    principal: StaffTenantContext,
+    query: {
+      readonly branchId?: string;
+      readonly supplierId?: string;
+      readonly search?: string;
+      readonly includeCovered?: boolean;
+    },
+  ): Promise<PlannedReorderQueue> {
+    const branchScope = resolveScopedBranchFilter(principal, query.branchId);
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const [{ currencyScale }, candidates] = await Promise.all([
+        this.calendarPort.getTenantCalendar(principal.tenantId),
+        this.purchaseRepo.listReorderCandidates
+          ? this.purchaseRepo.listReorderCandidates({
+              ...branchScope,
+              supplierId: query.supplierId,
+              search: query.search,
+            })
+          : Promise.resolve([]),
+      ]);
+
+      return planReorderSuggestions(candidates, {
+        currencyScale,
+        includeCovered: query.includeCovered ?? false,
+      });
+    });
+  }
+
+  async createDraftPurchasesFromReorder(
+    principal: StaffTenantContext,
+    idempotencyKey: string,
+    input: {
+      readonly drafts: ReadonlyArray<{
+        readonly branchId: string;
+        readonly supplierId: string;
+        readonly notes?: string | null;
+        readonly items: ReadonlyArray<{
+          readonly productId: string;
+          readonly unitId?: string;
+          readonly orderedQuantity: string;
+          readonly unitCost: string;
+        }>;
+      }>;
+    },
+  ): Promise<
+    IdempotentExecutionResult<{
+      readonly createdCount: number;
+      readonly createdPurchases: readonly SerializedPurchaseDetail[];
+    }>
+  > {
+    if (input.drafts.length === 0) {
+      throw new ValidationDomainError(
+        "At least one reorder draft group must be provided.",
+        "EMPTY_REORDER_DRAFTS",
+      );
+    }
+    for (const draft of input.drafts) {
+      assertBranchAccess(principal, draft.branchId);
+    }
+
+    return this.unitOfWork.runInTenantTransaction(principal, () =>
+      this.idempotencyPort.executeIdempotent({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        endpoint: "POST /api/v1/purchases/reorder-suggestions/create-drafts",
+        idempotencyKey,
+        payload: input,
+        successStatusCode: 201,
+        work: async () => {
+          const [{ currencyScale }, threeWayMatchPolicy, makerCheckerConfig] = await Promise.all([
+            this.calendarPort.getTenantCalendar(principal.tenantId),
+            this.getThreeWayMatchConfigInCurrentTx(),
+            this.getMakerCheckerConfigInCurrentTx(),
+          ]);
+
+          const createdPurchases: SerializedPurchaseDetail[] = [];
+          const purchasedAt = new Date();
+
+          for (const draft of input.drafts) {
+            const refs = await this.purchaseRepo.resolveDraftReferences({
+              branchId: draft.branchId,
+              supplierId: draft.supplierId,
+              lines: draft.items.map((item) => ({
+                productId: item.productId,
+                unitId: item.unitId,
+              })),
+            });
+
+            const computed = calculatePurchaseDraft(
+              draft.items.map((item, idx) => {
+                const resolved = refs.lines[idx];
+                if (!resolved) {
+                  throw new Error("Resolved purchase line missing.");
+                }
+                return {
+                  productId: resolved.productId,
+                  unitId: resolved.unitId,
+                  unitAllowsDecimal: resolved.unitAllowsDecimal,
+                  orderedQuantity: item.orderedQuantity,
+                  conversionFactor: resolved.conversionFactor,
+                  unitCost: item.unitCost,
+                };
+              }),
+              undefined,
+              currencyScale,
+            );
+
+            const dueAt =
+              refs.supplierPaymentTermsDays > 0
+                ? new Date(
+                    purchasedAt.getTime() + refs.supplierPaymentTermsDays * 24 * 60 * 60 * 1000,
+                  )
+                : null;
+
+            const purchaseNumber = await this.numberSequencePort.nextSequenceNumber(
+              principal.tenantId,
+              "PURCHASE",
+              draft.branchId,
+            );
+
+            // Reorder drafts always start as DRAFT awaiting review & approval
+            const created = await this.purchaseRepo.createDraft({
+              id: uuidv7(),
+              tenantId: principal.tenantId,
+              branchId: draft.branchId,
+              supplierId: draft.supplierId,
+              purchaseNumber,
+              purchasedAt,
+              dueAt,
+              subtotal: computed.subtotal,
+              discountAmount: computed.discountAmount,
+              taxTotal: computed.taxTotal,
+              totalAmount: computed.totalAmount,
+              outstandingAmount: computed.outstandingAmount,
+              notes: draft.notes?.trim() ? draft.notes.trim() : "Generated from Reorder Queue",
+              approvedById: null,
+              approvedAt: null,
+              createdById: principal.actorId,
+              items: computed.lines.map((line) => ({
+                id: uuidv7(),
+                productId: line.productId,
+                unitId: line.unitId,
+                orderedQuantity: line.orderedQuantity,
+                conversionFactor: line.conversionFactor,
+                baseQuantity: line.baseQuantity,
+                unitCost: line.unitCost,
+                taxAmount: line.taxAmount,
+                lineTotal: line.lineTotal,
+              })),
+            });
+
+            await this.auditLogsFacade.recordInCurrentTx({
+              tenantId: principal.tenantId,
+              actorId: principal.actorId,
+              actorType: "STAFF",
+              action: "PURCHASE_CREATED_FROM_REORDER",
+              entityType: "PURCHASE",
+              entityId: created.id,
+              newValues: {
+                purchaseNumber: created.purchaseNumber,
+                branchId: created.branchId,
+                supplierId: created.supplierId,
+                itemCount: created.items.length,
+                totalAmount: created.totalAmount,
+                status: created.status,
+              },
+              requestId: principal.requestId,
+            });
+
+            createdPurchases.push(
+              serializePurchaseDetail(created, {
+                threeWayMatchPolicy,
+                makerCheckerConfig,
+                actorId: principal.actorId,
+                currencyScale,
+              }),
+            );
+          }
+
+          return {
+            createdCount: createdPurchases.length,
+            createdPurchases,
+          };
+        },
+      }),
+    );
   }
 }

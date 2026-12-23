@@ -142,6 +142,637 @@ paths:
       summary: List immutable tenant audit log entries
       tags:
         - Audit Logs
+  /api/v1/accounting/accounts:
+    get:
+      operationId: AccountingController_listAccounts_v1
+      parameters:
+        - name: accountType
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - ASSET
+              - LIABILITY
+              - EQUITY
+              - REVENUE
+              - EXPENSE
+        - name: isActive
+          required: false
+          in: query
+          schema:
+            type: boolean
+        - name: search
+          required: false
+          in: query
+          schema:
+            maxLength: 120
+            type: string
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GlAccountListResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: List Chart of Accounts with live balances
+      tags:
+        - Accounting & General Ledger
+    post:
+      operationId: AccountingController_createAccount_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGlAccountDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GlAccountDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Create a custom Chart of Accounts entry
+      tags:
+        - Accounting & General Ledger
+  /api/v1/accounting/accounts/{id}:
+    patch:
+      operationId: AccountingController_updateAccount_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGlAccountDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GlAccountDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Update a Chart of Accounts entry
+      tags:
+        - Accounting & General Ledger
+  /api/v1/accounting/accounts/{id}/ledger:
+    get:
+      operationId: AccountingController_getAccountLedger_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: number
+        - name: sortOrder
+          required: false
+          in: query
+          schema:
+            default: desc
+            type: string
+            enum:
+              - asc
+              - desc
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: fromDate
+          required: false
+          in: query
+          schema:
+            example: 2026-12-01
+            type: string
+        - name: toDate
+          required: false
+          in: query
+          schema:
+            example: 2026-12-31
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountLedgerResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: View paginated General Ledger running-balance history for an account
+      tags:
+        - Accounting & General Ledger
+  /api/v1/accounting/journal-entries:
+    get:
+      operationId: AccountingController_listJournalEntries_v1
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: number
+        - name: sortOrder
+          required: false
+          in: query
+          schema:
+            default: desc
+            type: string
+            enum:
+              - asc
+              - desc
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: sourceType
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - MANUAL
+              - INVOICE
+              - INVOICE_VOID
+              - SALES_RETURN
+              - CUSTOMER_PAYMENT
+              - CUSTOMER_PAYMENT_REVERSAL
+              - GOODS_RECEIPT
+              - PURCHASE_PAYMENT
+              - SUPPLIER_PAYMENT
+              - PURCHASE_RETURN
+              - EXPENSE
+              - EXPENSE_VOID
+              - STOCK_ADJUSTMENT
+              - REVERSAL
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - POSTED
+              - REVERSED
+        - name: accountId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: fromDate
+          required: false
+          in: query
+          schema:
+            example: 2026-12-01
+            type: string
+        - name: toDate
+          required: false
+          in: query
+          schema:
+            example: 2026-12-31
+            type: string
+        - name: search
+          required: false
+          in: query
+          schema:
+            maxLength: 120
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedJournalEntriesResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: List double-entry journal entries
+      tags:
+        - Accounting & General Ledger
+    post:
+      operationId: AccountingController_createManualJournalEntry_v1
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateManualJournalEntryDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalEntryDetailDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Post a balanced manual double-entry journal entry
+      tags:
+        - Accounting & General Ledger
+  /api/v1/accounting/journal-entries/{id}:
+    get:
+      operationId: AccountingController_getJournalEntry_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalEntryDetailDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get full detail and balanced lines of a journal entry
+      tags:
+        - Accounting & General Ledger
+  /api/v1/accounting/journal-entries/{id}/reverse:
+    post:
+      operationId: AccountingController_reverseJournalEntry_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReverseJournalEntryDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalEntryDetailDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Create an immutable reversing journal entry for a posted entry
+      tags:
+        - Accounting & General Ledger
+  /api/v1/accounting/reports/trial-balance:
+    get:
+      operationId: AccountingController_getTrialBalance_v1
+      parameters:
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: fromDate
+          required: false
+          in: query
+          schema:
+            example: 2026-12-01
+            type: string
+        - name: asOfDate
+          required: false
+          in: query
+          schema:
+            example: 2026-12-31
+            type: string
+        - name: includeZero
+          required: false
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrialBalanceResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Generate Trial Balance from double-entry General Ledger
+      tags:
+        - Accounting & General Ledger
+  /api/v1/accounting/reports/balance-sheet:
+    get:
+      operationId: AccountingController_getBalanceSheet_v1
+      parameters:
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: asOfDate
+          required: false
+          in: query
+          schema:
+            example: 2026-12-31
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BalanceSheetResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Generate Balance Sheet (Assets = Liabilities + Equity)
+      tags:
+        - Accounting & General Ledger
+  /api/v1/accounting/reports/cash-flow:
+    get:
+      operationId: AccountingController_getCashFlowStatement_v1
+      parameters:
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: fromDate
+          required: false
+          in: query
+          schema:
+            example: 2026-12-01
+            type: string
+        - name: toDate
+          required: false
+          in: query
+          schema:
+            example: 2026-12-31
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashFlowStatementResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Generate Direct-Method Cash Flow Statement reconciled to GL cash
+      tags:
+        - Accounting & General Ledger
   /api/v1/platform/overview:
     get:
       operationId: PlatformController_getOverview_v1
@@ -1910,6 +2541,7 @@ paths:
               - RECEIPT_REPRINT
               - CASH_DROP
               - OPENING_FLOAT_OVERRIDE
+              - THREE_WAY_MATCH_OVERRIDE
               - DISCOUNT_OVERRIDE
       responses:
         "200":
@@ -2171,6 +2803,280 @@ paths:
         adjustments
       tags:
         - Daily Closings
+  /api/v1/settings:
+    get:
+      operationId: SettingsController_getSettings_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantSettingsResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get tenant settings and default currency configuration
+      tags:
+        - Tenant Settings
+    patch:
+      operationId: SettingsController_updateSettings_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSettingsDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantSettingsResponseDto"
+      security:
+        - bearer: []
+      summary: Update allowlisted tenant settings
+      tags:
+        - Tenant Settings
+  /api/v1/settings/shop-profile:
+    get:
+      operationId: SettingsController_getShopProfile_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopProfileResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get tenant shop profile, branding, and e-wallet receiver details for
+        POS and receipts
+      tags:
+        - Tenant Settings
+    patch:
+      operationId: SettingsController_updateShopProfile_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateShopProfileDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopProfileResponseDto"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Update tenant shop branding, timezone, e-wallet details, and receipt
+        notes
+      tags:
+        - Tenant Settings
+  /api/v1/number-sequences:
+    get:
+      operationId: NumberSequencesController_listSequences_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NumberSequenceDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: List tenant document number sequences and reset policies
+      tags:
+        - Tenant Settings
+  /api/v1/number-sequences/{id}:
+    patch:
+      operationId: NumberSequencesController_updateSequence_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateNumberSequenceDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSequenceDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Update document sequence prefix, reset period, or minimum next value
+      tags:
+        - Tenant Settings
+  /api/v1/settings/billing:
+    get:
+      operationId: TenantBillingController_getBillingOverview_v1
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantBillingOverviewResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Get the active shop's subscription plan, expiry/grace status,
+        branch/user quota usage, and SaaS billing invoices
+      tags:
+        - Tenant Settings
+  /api/v1/settings/billing/invoices/{id}/payment-proof:
+    post:
+      operationId: TenantBillingController_submitPaymentProof_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitTenantPaymentProofDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantBillingInvoiceDto"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Submit KBZPay, WavePay, MMQR, or bank transfer payment proof for an
+        open SaaS subscription invoice
+      tags:
+        - Tenant Settings
   /api/v1/branches:
     get:
       operationId: BranchesController_listBranches_v1
@@ -3124,280 +4030,6 @@ paths:
       summary: Accept a tenant staff invitation with an authenticated user account
       tags:
         - Authentication & Sessions
-  /api/v1/settings:
-    get:
-      operationId: SettingsController_getSettings_v1
-      parameters: []
-      responses:
-        "200":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TenantSettingsResponseDto"
-        "401":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "403":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-      security:
-        - bearer: []
-      summary: Get tenant settings and default currency configuration
-      tags:
-        - Tenant Settings
-    patch:
-      operationId: SettingsController_updateSettings_v1
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateSettingsDto"
-      responses:
-        "200":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TenantSettingsResponseDto"
-      security:
-        - bearer: []
-      summary: Update allowlisted tenant settings
-      tags:
-        - Tenant Settings
-  /api/v1/settings/shop-profile:
-    get:
-      operationId: SettingsController_getShopProfile_v1
-      parameters: []
-      responses:
-        "200":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ShopProfileResponseDto"
-        "401":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "403":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-      security:
-        - bearer: []
-      summary: Get tenant shop profile, branding, and e-wallet receiver details for
-        POS and receipts
-      tags:
-        - Tenant Settings
-    patch:
-      operationId: SettingsController_updateShopProfile_v1
-      parameters: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateShopProfileDto"
-      responses:
-        "200":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ShopProfileResponseDto"
-        "400":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "401":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "403":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-      security:
-        - bearer: []
-      summary: Update tenant shop branding, timezone, e-wallet details, and receipt
-        notes
-      tags:
-        - Tenant Settings
-  /api/v1/number-sequences:
-    get:
-      operationId: NumberSequencesController_listSequences_v1
-      parameters: []
-      responses:
-        "200":
-          description: ""
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/NumberSequenceDto"
-        "401":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "403":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-      security:
-        - bearer: []
-      summary: List tenant document number sequences and reset policies
-      tags:
-        - Tenant Settings
-  /api/v1/number-sequences/{id}:
-    patch:
-      operationId: NumberSequencesController_updateSequence_v1
-      parameters:
-        - name: id
-          required: true
-          in: path
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateNumberSequenceDto"
-      responses:
-        "200":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/NumberSequenceDto"
-        "403":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "404":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "409":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "422":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-      security:
-        - bearer: []
-      summary: Update document sequence prefix, reset period, or minimum next value
-      tags:
-        - Tenant Settings
-  /api/v1/settings/billing:
-    get:
-      operationId: TenantBillingController_getBillingOverview_v1
-      parameters: []
-      responses:
-        "200":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TenantBillingOverviewResponseDto"
-        "401":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "403":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-      security:
-        - bearer: []
-      summary: Get the active shop's subscription plan, expiry/grace status,
-        branch/user quota usage, and SaaS billing invoices
-      tags:
-        - Tenant Settings
-  /api/v1/settings/billing/invoices/{id}/payment-proof:
-    post:
-      operationId: TenantBillingController_submitPaymentProof_v1
-      parameters:
-        - name: id
-          required: true
-          in: path
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SubmitTenantPaymentProofDto"
-      responses:
-        "201":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TenantBillingInvoiceDto"
-        "404":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "409":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-        "422":
-          description: ""
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorEnvelope"
-      security:
-        - bearer: []
-      summary: Submit KBZPay, WavePay, MMQR, or bank transfer payment proof for an
-        open SaaS subscription invoice
-      tags:
-        - Tenant Settings
   /api/v1/customers:
     get:
       operationId: CustomersController_listCustomers_v1
@@ -6070,6 +6702,101 @@ paths:
       summary: Create a draft purchase order
       tags:
         - Procurement — Purchases & AP
+  /api/v1/purchases/reorder-suggestions:
+    get:
+      operationId: PurchasesController_getReorderSuggestions_v1
+      parameters:
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: supplierId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: search
+          required: false
+          in: query
+          schema:
+            maxLength: 120
+            example: WIRE
+            type: string
+        - name: includeCovered
+          required: false
+          in: query
+          schema:
+            default: false
+            type: boolean
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderQueueResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Compute low-stock reorder suggestions grouped by branch and preferred
+        supplier, factoring in open PO quantities
+      tags:
+        - Procurement — Purchases & AP
+  /api/v1/purchases/reorder-suggestions/create-drafts:
+    post:
+      operationId: PurchasesController_createReorderDrafts_v1
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          description: Unique request key
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReorderDraftsDto"
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateReorderDraftsResponseDto"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Idempotently generate one or more draft purchase orders from the
+        Reorder Queue
+      tags:
+        - Procurement — Purchases & AP
   /api/v1/purchases/{id}:
     get:
       operationId: PurchasesController_getPurchase_v1
@@ -6283,6 +7010,12 @@ paths:
         - name: id
           required: true
           in: path
+          schema:
+            type: string
+        - name: X-Approval-Token
+          in: header
+          description: Optional manager PIN approval token for THREE_WAY_MATCH_OVERRIDE
+          required: false
           schema:
             type: string
         - name: Idempotency-Key
@@ -10084,6 +10817,822 @@ components:
       required:
         - data
         - meta
+    GlAccountDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        nameSecondary:
+          type:
+            - string
+            - "null"
+        accountType:
+          enum: &a1
+            - ASSET
+            - LIABILITY
+            - EQUITY
+            - REVENUE
+            - EXPENSE
+          type: string
+        normalBalance:
+          enum: &a2
+            - DEBIT
+            - CREDIT
+          type: string
+        cashFlowCategory:
+          enum: &a3
+            - NONE
+            - OPERATING
+            - INVESTING
+            - FINANCING
+            - CASH_EQUIVALENT
+          type: string
+        systemRole:
+          type:
+            - string
+            - "null"
+        parentId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        isSystem:
+          type: boolean
+        isActive:
+          type: boolean
+        description:
+          type:
+            - string
+            - "null"
+        debitTotal:
+          type: string
+          example: "150000.00"
+        creditTotal:
+          type: string
+          example: "25000.00"
+        currentBalance:
+          type: string
+          example: "125000.00"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - code
+        - name
+        - accountType
+        - normalBalance
+        - cashFlowCategory
+        - isSystem
+        - isActive
+        - debitTotal
+        - creditTotal
+        - currentBalance
+        - createdAt
+        - updatedAt
+    GlAccountListResponseDto:
+      type: object
+      properties:
+        currency:
+          type: string
+        currencyScale:
+          type: number
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/GlAccountDto"
+      required:
+        - currency
+        - currencyScale
+        - data
+    CreateGlAccountDto:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 2
+          maxLength: 24
+          example: "6200"
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+          example: Marketing & Advertising Expense
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          maxLength: 120
+        accountType:
+          enum: *a1
+          type: string
+        normalBalance:
+          enum: *a2
+          type: string
+        cashFlowCategory:
+          enum: *a3
+          type: string
+        parentId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        description:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+      required:
+        - code
+        - name
+        - accountType
+    UpdateGlAccountDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          maxLength: 120
+        cashFlowCategory:
+          enum: *a3
+          type: string
+        isActive:
+          type: boolean
+        description:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+    AccountLedgerLineDto:
+      type: object
+      properties:
+        lineId:
+          type: string
+          format: uuid
+        journalEntryId:
+          type: string
+          format: uuid
+        entryNumber:
+          type: string
+        entryDate:
+          type: string
+          format: date-time
+        status:
+          enum: &a4
+            - POSTED
+            - REVERSED
+          type: string
+        sourceType:
+          enum: &a5
+            - MANUAL
+            - INVOICE
+            - INVOICE_VOID
+            - SALES_RETURN
+            - CUSTOMER_PAYMENT
+            - CUSTOMER_PAYMENT_REVERSAL
+            - GOODS_RECEIPT
+            - PURCHASE_PAYMENT
+            - SUPPLIER_PAYMENT
+            - PURCHASE_RETURN
+            - EXPENSE
+            - EXPENSE_VOID
+            - STOCK_ADJUSTMENT
+            - REVERSAL
+          type: string
+        referenceNo:
+          type:
+            - string
+            - "null"
+        memo:
+          type: string
+        branchId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        branchCode:
+          type:
+            - string
+            - "null"
+        debit:
+          type: string
+        credit:
+          type: string
+        description:
+          type:
+            - string
+            - "null"
+        runningBalance:
+          type:
+            - string
+            - "null"
+      required:
+        - lineId
+        - journalEntryId
+        - entryNumber
+        - entryDate
+        - status
+        - sourceType
+        - memo
+        - debit
+        - credit
+    AccountLedgerResponseDto:
+      type: object
+      properties:
+        currency:
+          type: string
+        currencyScale:
+          type: number
+        account:
+          $ref: "#/components/schemas/GlAccountDto"
+        fromDate:
+          type:
+            - string
+            - "null"
+        toDate:
+          type:
+            - string
+            - "null"
+        openingBalance:
+          type: string
+        periodDebitTotal:
+          type: string
+        periodCreditTotal:
+          type: string
+        closingBalance:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountLedgerLineDto"
+        meta:
+          $ref: "#/components/schemas/PaginationMetaDto"
+      required:
+        - currency
+        - currencyScale
+        - account
+        - openingBalance
+        - periodDebitTotal
+        - periodCreditTotal
+        - closingBalance
+        - data
+        - meta
+    JournalEntrySummaryDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branchId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        branchCode:
+          type:
+            - string
+            - "null"
+        branchName:
+          type:
+            - string
+            - "null"
+        entryNumber:
+          type: string
+        entryDate:
+          type: string
+          format: date-time
+        status:
+          enum: *a4
+          type: string
+        sourceType:
+          enum: *a5
+          type: string
+        sourceId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        referenceNo:
+          type:
+            - string
+            - "null"
+        memo:
+          type: string
+        totalDebit:
+          type: string
+        totalCredit:
+          type: string
+        reversedEntryId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        reversedByEntryId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        reversedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        reversedById:
+          type:
+            - string
+            - "null"
+          format: uuid
+        lineCount:
+          type: number
+        createdById:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - entryNumber
+        - entryDate
+        - status
+        - sourceType
+        - memo
+        - totalDebit
+        - totalCredit
+        - lineCount
+        - createdById
+        - createdAt
+    PaginatedJournalEntriesResponseDto:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/JournalEntrySummaryDto"
+        meta:
+          $ref: "#/components/schemas/PaginationMetaDto"
+      required:
+        - data
+        - meta
+    JournalLineDetailDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        lineNo:
+          type: number
+        accountId:
+          type: string
+          format: uuid
+        accountCode:
+          type: string
+        accountName:
+          type: string
+        accountNameSecondary:
+          type:
+            - string
+            - "null"
+        accountType:
+          enum: *a1
+          type: string
+        branchId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        branchCode:
+          type:
+            - string
+            - "null"
+        debit:
+          type: string
+        credit:
+          type: string
+        description:
+          type:
+            - string
+            - "null"
+      required:
+        - id
+        - lineNo
+        - accountId
+        - accountCode
+        - accountName
+        - accountType
+        - debit
+        - credit
+    JournalEntryDetailDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branchId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        branchCode:
+          type:
+            - string
+            - "null"
+        branchName:
+          type:
+            - string
+            - "null"
+        entryNumber:
+          type: string
+        entryDate:
+          type: string
+          format: date-time
+        status:
+          enum: *a4
+          type: string
+        sourceType:
+          enum: *a5
+          type: string
+        sourceId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        referenceNo:
+          type:
+            - string
+            - "null"
+        memo:
+          type: string
+        totalDebit:
+          type: string
+        totalCredit:
+          type: string
+        reversedEntryId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        reversedByEntryId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        reversedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        reversedById:
+          type:
+            - string
+            - "null"
+          format: uuid
+        lineCount:
+          type: number
+        createdById:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/JournalLineDetailDto"
+      required:
+        - id
+        - entryNumber
+        - entryDate
+        - status
+        - sourceType
+        - memo
+        - totalDebit
+        - totalCredit
+        - lineCount
+        - createdById
+        - createdAt
+        - lines
+    CreateManualJournalLineDto:
+      type: object
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        debit:
+          type: string
+          example: "50000.00"
+        credit:
+          type: string
+          example: "0.00"
+        description:
+          type:
+            - string
+            - "null"
+          maxLength: 240
+      required:
+        - accountId
+    CreateManualJournalEntryDto:
+      type: object
+      properties:
+        branchId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        entryDate:
+          type: string
+          maxLength: 40
+          example: 2026-12-23
+        referenceNo:
+          type:
+            - string
+            - "null"
+          maxLength: 120
+        memo:
+          type: string
+          minLength: 2
+          maxLength: 500
+          example: Owner initial cash injection
+        lines:
+          minItems: 2
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateManualJournalLineDto"
+      required:
+        - memo
+        - lines
+    ReverseJournalEntryDto:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          example: Entered wrong amount; posting corrected entry.
+      required:
+        - reason
+    TrialBalanceRowDto:
+      type: object
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        nameSecondary:
+          type:
+            - string
+            - "null"
+        accountType:
+          enum: *a1
+          type: string
+        normalBalance:
+          enum: *a2
+          type: string
+        openingDebit:
+          type: string
+        openingCredit:
+          type: string
+        periodDebit:
+          type: string
+        periodCredit:
+          type: string
+        endingDebit:
+          type: string
+        endingCredit:
+          type: string
+      required:
+        - accountId
+        - code
+        - name
+        - accountType
+        - normalBalance
+        - openingDebit
+        - openingCredit
+        - periodDebit
+        - periodCredit
+        - endingDebit
+        - endingCredit
+    TrialBalanceResponseDto:
+      type: object
+      properties:
+        currency:
+          type: string
+        currencyScale:
+          type: number
+        fromDate:
+          type:
+            - string
+            - "null"
+        asOfDate:
+          type: string
+        branchId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        totalOpeningDebit:
+          type: string
+        totalOpeningCredit:
+          type: string
+        totalPeriodDebit:
+          type: string
+        totalPeriodCredit:
+          type: string
+        totalEndingDebit:
+          type: string
+        totalEndingCredit:
+          type: string
+        isBalanced:
+          type: boolean
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrialBalanceRowDto"
+      required:
+        - currency
+        - currencyScale
+        - asOfDate
+        - totalOpeningDebit
+        - totalOpeningCredit
+        - totalPeriodDebit
+        - totalPeriodCredit
+        - totalEndingDebit
+        - totalEndingCredit
+        - isBalanced
+        - rows
+    BalanceSheetLineDto:
+      type: object
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        nameSecondary:
+          type:
+            - string
+            - "null"
+        normalBalance:
+          enum: *a2
+          type: string
+        balance:
+          type: string
+      required:
+        - accountId
+        - code
+        - name
+        - normalBalance
+        - balance
+    BalanceSheetResponseDto:
+      type: object
+      properties:
+        currency:
+          type: string
+        currencyScale:
+          type: number
+        asOfDate:
+          type: string
+        branchId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        assets:
+          type: array
+          items:
+            $ref: "#/components/schemas/BalanceSheetLineDto"
+        liabilities:
+          type: array
+          items:
+            $ref: "#/components/schemas/BalanceSheetLineDto"
+        equity:
+          type: array
+          items:
+            $ref: "#/components/schemas/BalanceSheetLineDto"
+        currentPeriodNetIncome:
+          type: string
+        totalAssets:
+          type: string
+        totalLiabilities:
+          type: string
+        totalEquity:
+          type: string
+        totalLiabilitiesAndEquity:
+          type: string
+        isBalanced:
+          type: boolean
+      required:
+        - currency
+        - currencyScale
+        - asOfDate
+        - assets
+        - liabilities
+        - equity
+        - currentPeriodNetIncome
+        - totalAssets
+        - totalLiabilities
+        - totalEquity
+        - totalLiabilitiesAndEquity
+        - isBalanced
+    CashFlowActivityItemDto:
+      type: object
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        accountCode:
+          type: string
+        accountName:
+          type: string
+        accountNameSecondary:
+          type:
+            - string
+            - "null"
+        netCashFlow:
+          type: string
+      required:
+        - accountId
+        - accountCode
+        - accountName
+        - netCashFlow
+    CashFlowStatementResponseDto:
+      type: object
+      properties:
+        currency:
+          type: string
+        currencyScale:
+          type: number
+        fromDate:
+          type: string
+        toDate:
+          type: string
+        branchId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        openingCashBalance:
+          type: string
+        operatingActivities:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashFlowActivityItemDto"
+        investingActivities:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashFlowActivityItemDto"
+        financingActivities:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashFlowActivityItemDto"
+        netOperatingCashFlow:
+          type: string
+        netInvestingCashFlow:
+          type: string
+        netFinancingCashFlow:
+          type: string
+        netCashChange:
+          type: string
+        closingCashBalance:
+          type: string
+        actualEndingCashBalance:
+          type: string
+        isReconciled:
+          type: boolean
+      required:
+        - currency
+        - currencyScale
+        - fromDate
+        - toDate
+        - openingCashBalance
+        - operatingActivities
+        - investingActivities
+        - financingActivities
+        - netOperatingCashFlow
+        - netInvestingCashFlow
+        - netFinancingCashFlow
+        - netCashChange
+        - closingCashBalance
+        - actualEndingCashBalance
+        - isReconciled
     PlatformOverviewTotalsDto:
       type: object
       properties:
@@ -10320,14 +11869,14 @@ components:
           example: 15
         status:
           type: string
-          enum: &a4
+          enum: &a9
             - TRIAL
             - ACTIVE
             - PAST_DUE
             - SUSPENDED
             - CANCELLED
         billingCycle:
-          enum: &a2
+          enum: &a7
             - MONTHLY
             - ANNUAL
           type: string
@@ -10373,7 +11922,7 @@ components:
           type: string
           example: duwunstaruat
         status:
-          enum: &a3
+          enum: &a8
             - ACTIVE
             - PROVISIONING
             - READ_ONLY
@@ -10421,7 +11970,7 @@ components:
           example: Pilot Electronics & Electrical Shop
         status:
           type: string
-          enum: &a1
+          enum: &a6
             - TRIAL
             - ACTIVE
             - PAST_DUE
@@ -10518,7 +12067,7 @@ components:
           example: Asia/Yangon
         status:
           default: ACTIVE
-          enum: *a1
+          enum: *a6
           type: string
         planCode:
           type: string
@@ -10526,7 +12075,7 @@ components:
           maxLength: 64
           example: starter
         billingCycle:
-          enum: *a2
+          enum: *a7
           type: string
           default: MONTHLY
         trialDays:
@@ -10653,7 +12202,7 @@ components:
       type: object
       properties:
         status:
-          enum: *a1
+          enum: *a6
           type: string
         reason:
           type: string
@@ -10665,7 +12214,7 @@ components:
       type: object
       properties:
         status:
-          enum: *a3
+          enum: *a8
           type: string
           example: READ_ONLY
         dbKey:
@@ -10701,7 +12250,7 @@ components:
           type: string
           example: duwunstar_pool_01
         status:
-          enum: *a3
+          enum: *a8
           type: string
         createdAt:
           type: string
@@ -10827,10 +12376,10 @@ components:
           maxLength: 64
           example: starter
         status:
-          enum: *a4
+          enum: *a9
           type: string
         billingCycle:
-          enum: *a2
+          enum: *a7
           type: string
         gracePeriodDays:
           type: number
@@ -11271,7 +12820,7 @@ components:
           example: MMK
         paymentMethod:
           type: string
-          enum: &a6
+          enum: &a11
             - KBZPAY
             - WAVEPAY
             - MMQR
@@ -11298,7 +12847,7 @@ components:
           format: date-time
         status:
           type: string
-          enum: &a15
+          enum: &a16
             - SUBMITTED
             - CONFIRMED
             - REJECTED
@@ -11378,7 +12927,7 @@ components:
           example: Starter Retail Plan
         billingCycle:
           type: string
-          enum: &a5
+          enum: &a10
             - MONTHLY
             - ANNUAL
         currency:
@@ -11398,7 +12947,7 @@ components:
           format: date-time
         status:
           type: string
-          enum: &a16
+          enum: &a17
             - OPEN
             - PENDING_VERIFICATION
             - PAID
@@ -11494,7 +13043,7 @@ components:
           example: starter
         billingCycle:
           default: MONTHLY
-          enum: *a5
+          enum: *a10
           type: string
         amount:
           type: string
@@ -11531,7 +13080,7 @@ components:
       type: object
       properties:
         paymentMethod:
-          enum: *a6
+          enum: *a11
           type: string
           example: KBZPAY
         referenceNumber:
@@ -11816,7 +13365,7 @@ components:
             - PAST_DUE
             - SUSPENDED
         workspaceMode:
-          enum: &a7
+          enum: &a12
             - LIVE
             - UAT
             - DEMO
@@ -11897,7 +13446,7 @@ components:
             - PAST_DUE
             - SUSPENDED
         workspaceMode:
-          enum: *a7
+          enum: *a12
           type: string
           example: LIVE
         organizationGroupSlug:
@@ -11939,26 +13488,26 @@ components:
       type: object
       properties:
         navigationLayout:
-          enum: &a10
+          enum: &a18
             - DRAWER
             - TOP_MENU
           type: string
           example: DRAWER
         themeMode:
-          enum: &a11
+          enum: &a19
             - LIGHT
             - DARK
             - SYSTEM
           type: string
           example: LIGHT
         locale:
-          enum: &a12
+          enum: &a20
             - EN
             - MY
           type: string
           example: EN
         tableDensity:
-          enum: &a13
+          enum: &a21
             - COMFORTABLE
             - COMPACT
           type: string
@@ -11980,14 +13529,14 @@ components:
       type: object
       properties:
         themeMode:
-          enum: &a17
+          enum: &a22
             - LIGHT
             - DARK
             - SYSTEM
           type: string
           example: LIGHT
         locale:
-          enum: &a18
+          enum: &a23
             - EN
             - MY
           type: string
@@ -13114,7 +14663,7 @@ components:
       type: object
       properties:
         action:
-          enum: &a8
+          enum: &a13
             - SALE_VOID
             - SALES_RETURN
             - PAYMENT_REVERSAL
@@ -13122,6 +14671,7 @@ components:
             - RECEIPT_REPRINT
             - CASH_DROP
             - OPENING_FLOAT_OVERRIDE
+            - THREE_WAY_MATCH_OVERRIDE
           type: string
         branchId:
           type: string
@@ -13168,7 +14718,7 @@ components:
         approvedByName:
           type: string
         action:
-          enum: *a8
+          enum: *a13
           type: string
         bindingHash:
           type: string
@@ -13629,7 +15179,7 @@ components:
           type: string
           example: 2026-11-26
         status:
-          enum: &a9
+          enum: &a14
             - OPEN
             - CONFIRMED
             - REOPENED
@@ -13826,7 +15376,7 @@ components:
           type: string
           example: 2026-11-26
         status:
-          enum: *a9
+          enum: *a14
           type: string
         currencyCode:
           type: string
@@ -13974,6 +15524,743 @@ components:
           example: Need to record forgotten supplier cash payment
       required:
         - reason
+    SettingEntryDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        key:
+          type: string
+          example: finance.currency
+        value:
+          type: object
+          additionalProperties: true
+        updatedById:
+          type:
+            - string
+            - "null"
+          format: uuid
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - key
+        - value
+        - updatedAt
+    TenantSettingsResponseDto:
+      type: object
+      properties:
+        tenantId:
+          type: string
+          format: uuid
+        defaultCurrency:
+          type: string
+          example: MMK
+        currencyScale:
+          type: number
+          example: 0
+        quantityScale:
+          type: number
+          example: 2
+          minimum: 0
+          maximum: 4
+        timezone:
+          type: string
+          example: Asia/Yangon
+        settings:
+          type: array
+          items:
+            $ref: "#/components/schemas/SettingEntryDto"
+      required:
+        - tenantId
+        - defaultCurrency
+        - currencyScale
+        - quantityScale
+        - timezone
+        - settings
+    SettingUpdateItemDto:
+      type: object
+      properties:
+        key:
+          type: string
+          enum:
+            - finance.currency
+            - inventory.allow_negative_stock
+            - inventory.quantity_scale
+            - tax.default_rate_percent
+            - receipt.footer_note
+            - shop.profile
+            - payments.methods
+            - pos.require_manager_pin_for_override
+            - invoices.void_window_hours
+            - procurement.three_way_match
+            - controls.maker_checker
+          example: finance.currency
+        value:
+          type: object
+          additionalProperties: true
+          example:
+            currency: MMK
+            scale: 0
+      required:
+        - key
+        - value
+    UpdateSettingsDto:
+      type: object
+      properties:
+        settings:
+          minItems: 1
+          maxItems: 20
+          type: array
+          items:
+            $ref: "#/components/schemas/SettingUpdateItemDto"
+      required:
+        - settings
+    PaymentMethodSettingDto:
+      type: object
+      properties:
+        method:
+          enum: &a15
+            - CASH
+            - MMQR
+            - KPAY
+            - BANK_TRANSFER
+            - CARD
+            - CREDIT_NOTE
+            - OTHER
+          type: string
+          example: BANK_TRANSFER
+        enabled:
+          type: boolean
+          example: true
+        label:
+          type: string
+          example: ""
+      required:
+        - method
+        - enabled
+        - label
+    ShopSubscriptionNoticeDto:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - TRIAL
+            - ACTIVE
+            - PAST_DUE
+            - SUSPENDED
+            - CANCELLED
+        planName:
+          type: string
+          example: Starter Retail Plan
+        billingCycle:
+          type: string
+          enum:
+            - MONTHLY
+            - ANNUAL
+        endsAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        daysUntilExpiry:
+          type:
+            - number
+            - "null"
+        graceDaysRemaining:
+          type:
+            - number
+            - "null"
+        warningLevel:
+          type: string
+          enum:
+            - NONE
+            - EXPIRING_SOON
+            - PAST_DUE
+            - SUSPENDED
+        openInvoicesCount:
+          type: number
+          example: 1
+      required:
+        - status
+        - planName
+        - billingCycle
+        - warningLevel
+        - openInvoicesCount
+    ShopProfileResponseDto:
+      type: object
+      properties:
+        tenantId:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          example: duwun-star
+        name:
+          type: string
+          example: Duwun Star
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          example: ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်
+        workspaceMode:
+          enum:
+            - LIVE
+            - UAT
+            - DEMO
+          type: string
+          example: LIVE
+        defaultCurrency:
+          type: string
+          example: MMK
+        currencyScale:
+          type: number
+          example: 0
+        quantityScale:
+          type: number
+          example: 2
+          minimum: 0
+          maximum: 4
+        timezone:
+          type: string
+          example: Asia/Yangon
+        tagline:
+          type: string
+          example: ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်
+        phone:
+          type: string
+          example: "09250001000"
+        email:
+          type: string
+          example: sales@duwun-star.local
+        address:
+          type: string
+          example: No. 42, Electrical Market Road, Yangon
+        taxId:
+          type: string
+          example: ""
+        facebookPage:
+          type: string
+          example: facebook.com/DuwunStarElectrical
+        kbzPayPhone:
+          type: string
+          example: "09250001000"
+        kbzPayName:
+          type: string
+          example: Duwun Star Electrical
+        wavePayPhone:
+          type: string
+          example: "09250001000"
+        wavePayName:
+          type: string
+          example: Duwun Star Electrical
+        receiptHeaderNote:
+          type: string
+          example: Genuine Electrical Supplies
+        receiptFooterNote:
+          type: string
+          example: Thank you for shopping with Duwun Star!
+        logoUrl:
+          type: string
+          example: ""
+        paymentMethods:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentMethodSettingDto"
+        subscriptionNotice:
+          anyOf:
+            - $ref: "#/components/schemas/ShopSubscriptionNoticeDto"
+            - type: "null"
+      required:
+        - tenantId
+        - slug
+        - name
+        - workspaceMode
+        - defaultCurrency
+        - currencyScale
+        - quantityScale
+        - timezone
+        - tagline
+        - phone
+        - email
+        - address
+        - taxId
+        - facebookPage
+        - kbzPayPhone
+        - kbzPayName
+        - wavePayPhone
+        - wavePayName
+        - receiptHeaderNote
+        - receiptFooterNote
+        - logoUrl
+        - paymentMethods
+    UpdatePaymentMethodItemDto:
+      type: object
+      properties:
+        method:
+          enum: *a15
+          type: string
+          example: BANK_TRANSFER
+        enabled:
+          type: boolean
+          example: true
+        label:
+          type: string
+          maxLength: 40
+          example: AYA Pay
+      required:
+        - method
+    UpdateShopProfileDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+          example: Duwun Star
+        nameSecondary:
+          type:
+            - string
+            - "null"
+          maxLength: 160
+          example: ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+          example: Asia/Yangon
+        tagline:
+          type: string
+          maxLength: 160
+        phone:
+          type: string
+          maxLength: 40
+        email:
+          type: string
+          maxLength: 255
+        address:
+          type: string
+          maxLength: 300
+        taxId:
+          type: string
+          maxLength: 64
+        facebookPage:
+          type: string
+          maxLength: 200
+        kbzPayPhone:
+          type: string
+          maxLength: 40
+        kbzPayName:
+          type: string
+          maxLength: 120
+        wavePayPhone:
+          type: string
+          maxLength: 40
+        wavePayName:
+          type: string
+          maxLength: 120
+        receiptHeaderNote:
+          type: string
+          maxLength: 500
+        receiptFooterNote:
+          type: string
+          maxLength: 500
+        logoUrl:
+          type: string
+          maxLength: 150000
+        paymentMethods:
+          minItems: 1
+          maxItems: 7
+          type: array
+          items:
+            $ref: "#/components/schemas/UpdatePaymentMethodItemDto"
+    NumberSequenceDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branchId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        entityType:
+          type: string
+          example: INVOICE
+        prefix:
+          type: string
+          example: INV-2026-
+        nextValue:
+          type: number
+          example: 1
+        resetPeriod:
+          enum:
+            - YEARLY
+            - NONE
+          type: string
+        currentPeriodKey:
+          type: string
+          example: "2026"
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - entityType
+        - prefix
+        - nextValue
+        - resetPeriod
+        - currentPeriodKey
+        - updatedAt
+    UpdateNumberSequenceDto:
+      type: object
+      properties:
+        prefix:
+          type: string
+          pattern: ^[A-Za-z0-9-]{2,20}$
+          example: INV-2026-
+        resetPeriod:
+          enum:
+            - YEARLY
+            - NONE
+          type: string
+        nextValue:
+          type: number
+          minimum: 1
+    TenantBillingSubscriptionDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        planCode:
+          type: string
+          example: starter
+        planName:
+          type: string
+          example: Starter Retail Plan
+        monthlyPrice:
+          type: string
+          example: "29000.00"
+        annualPrice:
+          type:
+            - string
+            - "null"
+          example: "290000.00"
+        status:
+          type: string
+          enum:
+            - TRIAL
+            - ACTIVE
+            - PAST_DUE
+            - SUSPENDED
+            - CANCELLED
+        billingCycle:
+          type: string
+          enum: *a10
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        gracePeriodDays:
+          type: number
+          example: 7
+        pastDueSince:
+          type:
+            - string
+            - "null"
+          format: date-time
+        daysUntilExpiry:
+          type:
+            - number
+            - "null"
+        graceDaysRemaining:
+          type:
+            - number
+            - "null"
+        warningLevel:
+          type: string
+          enum:
+            - NONE
+            - EXPIRING_SOON
+            - PAST_DUE
+            - SUSPENDED
+      required:
+        - id
+        - planCode
+        - planName
+        - monthlyPrice
+        - status
+        - billingCycle
+        - startsAt
+        - gracePeriodDays
+        - warningLevel
+    TenantBillingUsageDto:
+      type: object
+      properties:
+        activeUsersCount:
+          type: number
+        pendingInvitationsCount:
+          type: number
+        maxUsers:
+          type:
+            - number
+            - "null"
+        activeBranchesCount:
+          type: number
+        maxBranches:
+          type:
+            - number
+            - "null"
+      required:
+        - activeUsersCount
+        - pendingInvitationsCount
+        - activeBranchesCount
+    TenantBillingPaymentDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          example: "29000.00"
+        currency:
+          type: string
+          example: MMK
+        paymentMethod:
+          type: string
+          enum: *a11
+        referenceNumber:
+          type: string
+          example: KBZ-20261217-123456
+        payerName:
+          type:
+            - string
+            - "null"
+        payerPhone:
+          type:
+            - string
+            - "null"
+        proofNote:
+          type:
+            - string
+            - "null"
+        paidAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: *a16
+        verifiedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        rejectionReason:
+          type:
+            - string
+            - "null"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - invoiceId
+        - amount
+        - currency
+        - paymentMethod
+        - referenceNumber
+        - paidAt
+        - status
+        - createdAt
+    TenantBillingInvoiceDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        invoiceNumber:
+          type: string
+          example: SUB-202612-0001
+        planCode:
+          type: string
+          example: starter
+        planName:
+          type: string
+          example: Starter Retail Plan
+        billingCycle:
+          type: string
+          enum: *a10
+        currency:
+          type: string
+          example: MMK
+        amount:
+          type: string
+          example: "29000.00"
+        periodStart:
+          type: string
+          format: date-time
+        periodEnd:
+          type: string
+          format: date-time
+        dueDate:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: *a17
+        notes:
+          type:
+            - string
+            - "null"
+        paidAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        voidedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantBillingPaymentDto"
+      required:
+        - id
+        - invoiceNumber
+        - planCode
+        - planName
+        - billingCycle
+        - currency
+        - amount
+        - periodStart
+        - periodEnd
+        - dueDate
+        - status
+        - createdAt
+        - payments
+    PlatformPaymentInstructionsDto:
+      type: object
+      properties:
+        kbzPayPhone:
+          type:
+            - string
+            - "null"
+        kbzPayName:
+          type:
+            - string
+            - "null"
+        wavePayPhone:
+          type:
+            - string
+            - "null"
+        wavePayName:
+          type:
+            - string
+            - "null"
+        bankName:
+          type:
+            - string
+            - "null"
+        bankAccountNumber:
+          type:
+            - string
+            - "null"
+        bankAccountName:
+          type:
+            - string
+            - "null"
+        supportPhone:
+          type:
+            - string
+            - "null"
+        note:
+          type:
+            - string
+            - "null"
+    TenantBillingOverviewResponseDto:
+      type: object
+      properties:
+        tenantId:
+          type: string
+          format: uuid
+        tenantName:
+          type: string
+        domainCode:
+          type: string
+        currency:
+          type: string
+        currencyScale:
+          type: number
+        subscription:
+          anyOf:
+            - $ref: "#/components/schemas/TenantBillingSubscriptionDto"
+            - type: "null"
+        usage:
+          $ref: "#/components/schemas/TenantBillingUsageDto"
+        invoices:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantBillingInvoiceDto"
+        paymentInstructions:
+          $ref: "#/components/schemas/PlatformPaymentInstructionsDto"
+      required:
+        - tenantId
+        - tenantName
+        - domainCode
+        - currency
+        - currencyScale
+        - usage
+        - invoices
+        - paymentInstructions
+    SubmitTenantPaymentProofDto:
+      type: object
+      properties:
+        paymentMethod:
+          enum: *a11
+          type: string
+          example: KBZPAY
+        referenceNumber:
+          type: string
+          minLength: 2
+          maxLength: 120
+          example: KBZ-20261217-123456
+        payerName:
+          type: string
+          maxLength: 160
+          example: U Aung Kyaw
+        payerPhone:
+          type: string
+          maxLength: 32
+          example: "09250001001"
+        proofNote:
+          type: string
+          maxLength: 500
+          example: Paid via KBZPay merchant scan
+        paidAt:
+          type: string
+          format: date-time
+      required:
+        - paymentMethod
+        - referenceNumber
     BranchItemDto:
       type: object
       properties:
@@ -14316,16 +16603,16 @@ components:
       type: object
       properties:
         navigationLayout:
-          enum: *a10
+          enum: *a18
           type: string
         themeMode:
-          enum: *a11
+          enum: *a19
           type: string
         locale:
-          enum: *a12
+          enum: *a20
           type: string
         tableDensity:
-          enum: *a13
+          enum: *a21
           type: string
         sidebarCollapsed:
           type: boolean
@@ -14608,741 +16895,6 @@ components:
         - tenantSlug
         - tenantName
         - status
-    SettingEntryDto:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        key:
-          type: string
-          example: finance.currency
-        value:
-          type: object
-          additionalProperties: true
-        updatedById:
-          type:
-            - string
-            - "null"
-          format: uuid
-        updatedAt:
-          type: string
-          format: date-time
-      required:
-        - id
-        - key
-        - value
-        - updatedAt
-    TenantSettingsResponseDto:
-      type: object
-      properties:
-        tenantId:
-          type: string
-          format: uuid
-        defaultCurrency:
-          type: string
-          example: MMK
-        currencyScale:
-          type: number
-          example: 0
-        quantityScale:
-          type: number
-          example: 2
-          minimum: 0
-          maximum: 4
-        timezone:
-          type: string
-          example: Asia/Yangon
-        settings:
-          type: array
-          items:
-            $ref: "#/components/schemas/SettingEntryDto"
-      required:
-        - tenantId
-        - defaultCurrency
-        - currencyScale
-        - quantityScale
-        - timezone
-        - settings
-    SettingUpdateItemDto:
-      type: object
-      properties:
-        key:
-          type: string
-          enum:
-            - finance.currency
-            - inventory.allow_negative_stock
-            - inventory.quantity_scale
-            - tax.default_rate_percent
-            - receipt.footer_note
-            - shop.profile
-            - payments.methods
-            - pos.require_manager_pin_for_override
-            - invoices.void_window_hours
-          example: finance.currency
-        value:
-          type: object
-          additionalProperties: true
-          example:
-            currency: MMK
-            scale: 0
-      required:
-        - key
-        - value
-    UpdateSettingsDto:
-      type: object
-      properties:
-        settings:
-          minItems: 1
-          maxItems: 20
-          type: array
-          items:
-            $ref: "#/components/schemas/SettingUpdateItemDto"
-      required:
-        - settings
-    PaymentMethodSettingDto:
-      type: object
-      properties:
-        method:
-          enum: &a14
-            - CASH
-            - MMQR
-            - KPAY
-            - BANK_TRANSFER
-            - CARD
-            - CREDIT_NOTE
-            - OTHER
-          type: string
-          example: BANK_TRANSFER
-        enabled:
-          type: boolean
-          example: true
-        label:
-          type: string
-          example: ""
-      required:
-        - method
-        - enabled
-        - label
-    ShopSubscriptionNoticeDto:
-      type: object
-      properties:
-        status:
-          type: string
-          enum:
-            - TRIAL
-            - ACTIVE
-            - PAST_DUE
-            - SUSPENDED
-            - CANCELLED
-        planName:
-          type: string
-          example: Starter Retail Plan
-        billingCycle:
-          type: string
-          enum:
-            - MONTHLY
-            - ANNUAL
-        endsAt:
-          type:
-            - string
-            - "null"
-          format: date-time
-        daysUntilExpiry:
-          type:
-            - number
-            - "null"
-        graceDaysRemaining:
-          type:
-            - number
-            - "null"
-        warningLevel:
-          type: string
-          enum:
-            - NONE
-            - EXPIRING_SOON
-            - PAST_DUE
-            - SUSPENDED
-        openInvoicesCount:
-          type: number
-          example: 1
-      required:
-        - status
-        - planName
-        - billingCycle
-        - warningLevel
-        - openInvoicesCount
-    ShopProfileResponseDto:
-      type: object
-      properties:
-        tenantId:
-          type: string
-          format: uuid
-        slug:
-          type: string
-          example: duwun-star
-        name:
-          type: string
-          example: Duwun Star
-        nameSecondary:
-          type:
-            - string
-            - "null"
-          example: ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်
-        workspaceMode:
-          enum:
-            - LIVE
-            - UAT
-            - DEMO
-          type: string
-          example: LIVE
-        defaultCurrency:
-          type: string
-          example: MMK
-        currencyScale:
-          type: number
-          example: 0
-        quantityScale:
-          type: number
-          example: 2
-          minimum: 0
-          maximum: 4
-        timezone:
-          type: string
-          example: Asia/Yangon
-        tagline:
-          type: string
-          example: ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်
-        phone:
-          type: string
-          example: "09250001000"
-        email:
-          type: string
-          example: sales@duwun-star.local
-        address:
-          type: string
-          example: No. 42, Electrical Market Road, Yangon
-        taxId:
-          type: string
-          example: ""
-        facebookPage:
-          type: string
-          example: facebook.com/DuwunStarElectrical
-        kbzPayPhone:
-          type: string
-          example: "09250001000"
-        kbzPayName:
-          type: string
-          example: Duwun Star Electrical
-        wavePayPhone:
-          type: string
-          example: "09250001000"
-        wavePayName:
-          type: string
-          example: Duwun Star Electrical
-        receiptHeaderNote:
-          type: string
-          example: Genuine Electrical Supplies
-        receiptFooterNote:
-          type: string
-          example: Thank you for shopping with Duwun Star!
-        logoUrl:
-          type: string
-          example: ""
-        paymentMethods:
-          type: array
-          items:
-            $ref: "#/components/schemas/PaymentMethodSettingDto"
-        subscriptionNotice:
-          anyOf:
-            - $ref: "#/components/schemas/ShopSubscriptionNoticeDto"
-            - type: "null"
-      required:
-        - tenantId
-        - slug
-        - name
-        - workspaceMode
-        - defaultCurrency
-        - currencyScale
-        - quantityScale
-        - timezone
-        - tagline
-        - phone
-        - email
-        - address
-        - taxId
-        - facebookPage
-        - kbzPayPhone
-        - kbzPayName
-        - wavePayPhone
-        - wavePayName
-        - receiptHeaderNote
-        - receiptFooterNote
-        - logoUrl
-        - paymentMethods
-    UpdatePaymentMethodItemDto:
-      type: object
-      properties:
-        method:
-          enum: *a14
-          type: string
-          example: BANK_TRANSFER
-        enabled:
-          type: boolean
-          example: true
-        label:
-          type: string
-          maxLength: 40
-          example: AYA Pay
-      required:
-        - method
-    UpdateShopProfileDto:
-      type: object
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 160
-          example: Duwun Star
-        nameSecondary:
-          type:
-            - string
-            - "null"
-          maxLength: 160
-          example: ဓူဝံကြယ် လျှပ်စစ်နှင့် အီလက်ထရောနစ် ပစ္စည်းဆိုင်
-        timezone:
-          type: string
-          minLength: 1
-          maxLength: 64
-          example: Asia/Yangon
-        tagline:
-          type: string
-          maxLength: 160
-        phone:
-          type: string
-          maxLength: 40
-        email:
-          type: string
-          maxLength: 255
-        address:
-          type: string
-          maxLength: 300
-        taxId:
-          type: string
-          maxLength: 64
-        facebookPage:
-          type: string
-          maxLength: 200
-        kbzPayPhone:
-          type: string
-          maxLength: 40
-        kbzPayName:
-          type: string
-          maxLength: 120
-        wavePayPhone:
-          type: string
-          maxLength: 40
-        wavePayName:
-          type: string
-          maxLength: 120
-        receiptHeaderNote:
-          type: string
-          maxLength: 500
-        receiptFooterNote:
-          type: string
-          maxLength: 500
-        logoUrl:
-          type: string
-          maxLength: 150000
-        paymentMethods:
-          minItems: 1
-          maxItems: 7
-          type: array
-          items:
-            $ref: "#/components/schemas/UpdatePaymentMethodItemDto"
-    NumberSequenceDto:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        branchId:
-          type:
-            - string
-            - "null"
-          format: uuid
-        entityType:
-          type: string
-          example: INVOICE
-        prefix:
-          type: string
-          example: INV-2026-
-        nextValue:
-          type: number
-          example: 1
-        resetPeriod:
-          enum:
-            - YEARLY
-            - NONE
-          type: string
-        currentPeriodKey:
-          type: string
-          example: "2026"
-        updatedAt:
-          type: string
-          format: date-time
-      required:
-        - id
-        - entityType
-        - prefix
-        - nextValue
-        - resetPeriod
-        - currentPeriodKey
-        - updatedAt
-    UpdateNumberSequenceDto:
-      type: object
-      properties:
-        prefix:
-          type: string
-          pattern: ^[A-Za-z0-9-]{2,20}$
-          example: INV-2026-
-        resetPeriod:
-          enum:
-            - YEARLY
-            - NONE
-          type: string
-        nextValue:
-          type: number
-          minimum: 1
-    TenantBillingSubscriptionDto:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        planCode:
-          type: string
-          example: starter
-        planName:
-          type: string
-          example: Starter Retail Plan
-        monthlyPrice:
-          type: string
-          example: "29000.00"
-        annualPrice:
-          type:
-            - string
-            - "null"
-          example: "290000.00"
-        status:
-          type: string
-          enum:
-            - TRIAL
-            - ACTIVE
-            - PAST_DUE
-            - SUSPENDED
-            - CANCELLED
-        billingCycle:
-          type: string
-          enum: *a5
-        startsAt:
-          type: string
-          format: date-time
-        endsAt:
-          type:
-            - string
-            - "null"
-          format: date-time
-        gracePeriodDays:
-          type: number
-          example: 7
-        pastDueSince:
-          type:
-            - string
-            - "null"
-          format: date-time
-        daysUntilExpiry:
-          type:
-            - number
-            - "null"
-        graceDaysRemaining:
-          type:
-            - number
-            - "null"
-        warningLevel:
-          type: string
-          enum:
-            - NONE
-            - EXPIRING_SOON
-            - PAST_DUE
-            - SUSPENDED
-      required:
-        - id
-        - planCode
-        - planName
-        - monthlyPrice
-        - status
-        - billingCycle
-        - startsAt
-        - gracePeriodDays
-        - warningLevel
-    TenantBillingUsageDto:
-      type: object
-      properties:
-        activeUsersCount:
-          type: number
-        pendingInvitationsCount:
-          type: number
-        maxUsers:
-          type:
-            - number
-            - "null"
-        activeBranchesCount:
-          type: number
-        maxBranches:
-          type:
-            - number
-            - "null"
-      required:
-        - activeUsersCount
-        - pendingInvitationsCount
-        - activeBranchesCount
-    TenantBillingPaymentDto:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        invoiceId:
-          type: string
-          format: uuid
-        amount:
-          type: string
-          example: "29000.00"
-        currency:
-          type: string
-          example: MMK
-        paymentMethod:
-          type: string
-          enum: *a6
-        referenceNumber:
-          type: string
-          example: KBZ-20261217-123456
-        payerName:
-          type:
-            - string
-            - "null"
-        payerPhone:
-          type:
-            - string
-            - "null"
-        proofNote:
-          type:
-            - string
-            - "null"
-        paidAt:
-          type: string
-          format: date-time
-        status:
-          type: string
-          enum: *a15
-        verifiedAt:
-          type:
-            - string
-            - "null"
-          format: date-time
-        rejectionReason:
-          type:
-            - string
-            - "null"
-        createdAt:
-          type: string
-          format: date-time
-      required:
-        - id
-        - invoiceId
-        - amount
-        - currency
-        - paymentMethod
-        - referenceNumber
-        - paidAt
-        - status
-        - createdAt
-    TenantBillingInvoiceDto:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        invoiceNumber:
-          type: string
-          example: SUB-202612-0001
-        planCode:
-          type: string
-          example: starter
-        planName:
-          type: string
-          example: Starter Retail Plan
-        billingCycle:
-          type: string
-          enum: *a5
-        currency:
-          type: string
-          example: MMK
-        amount:
-          type: string
-          example: "29000.00"
-        periodStart:
-          type: string
-          format: date-time
-        periodEnd:
-          type: string
-          format: date-time
-        dueDate:
-          type: string
-          format: date-time
-        status:
-          type: string
-          enum: *a16
-        notes:
-          type:
-            - string
-            - "null"
-        paidAt:
-          type:
-            - string
-            - "null"
-          format: date-time
-        voidedAt:
-          type:
-            - string
-            - "null"
-          format: date-time
-        createdAt:
-          type: string
-          format: date-time
-        payments:
-          type: array
-          items:
-            $ref: "#/components/schemas/TenantBillingPaymentDto"
-      required:
-        - id
-        - invoiceNumber
-        - planCode
-        - planName
-        - billingCycle
-        - currency
-        - amount
-        - periodStart
-        - periodEnd
-        - dueDate
-        - status
-        - createdAt
-        - payments
-    PlatformPaymentInstructionsDto:
-      type: object
-      properties:
-        kbzPayPhone:
-          type:
-            - string
-            - "null"
-        kbzPayName:
-          type:
-            - string
-            - "null"
-        wavePayPhone:
-          type:
-            - string
-            - "null"
-        wavePayName:
-          type:
-            - string
-            - "null"
-        bankName:
-          type:
-            - string
-            - "null"
-        bankAccountNumber:
-          type:
-            - string
-            - "null"
-        bankAccountName:
-          type:
-            - string
-            - "null"
-        supportPhone:
-          type:
-            - string
-            - "null"
-        note:
-          type:
-            - string
-            - "null"
-    TenantBillingOverviewResponseDto:
-      type: object
-      properties:
-        tenantId:
-          type: string
-          format: uuid
-        tenantName:
-          type: string
-        domainCode:
-          type: string
-        currency:
-          type: string
-        currencyScale:
-          type: number
-        subscription:
-          anyOf:
-            - $ref: "#/components/schemas/TenantBillingSubscriptionDto"
-            - type: "null"
-        usage:
-          $ref: "#/components/schemas/TenantBillingUsageDto"
-        invoices:
-          type: array
-          items:
-            $ref: "#/components/schemas/TenantBillingInvoiceDto"
-        paymentInstructions:
-          $ref: "#/components/schemas/PlatformPaymentInstructionsDto"
-      required:
-        - tenantId
-        - tenantName
-        - domainCode
-        - currency
-        - currencyScale
-        - usage
-        - invoices
-        - paymentInstructions
-    SubmitTenantPaymentProofDto:
-      type: object
-      properties:
-        paymentMethod:
-          enum: *a6
-          type: string
-          example: KBZPAY
-        referenceNumber:
-          type: string
-          minLength: 2
-          maxLength: 120
-          example: KBZ-20261217-123456
-        payerName:
-          type: string
-          maxLength: 160
-          example: U Aung Kyaw
-        payerPhone:
-          type: string
-          maxLength: 32
-          example: "09250001001"
-        proofNote:
-          type: string
-          maxLength: 500
-          example: Paid via KBZPay merchant scan
-        paidAt:
-          type: string
-          format: date-time
-      required:
-        - paymentMethod
-        - referenceNumber
     CustomerPortalAccountDto:
       type: object
       properties:
@@ -15840,10 +17392,10 @@ components:
       type: object
       properties:
         themeMode:
-          enum: *a17
+          enum: *a22
           type: string
         locale:
-          enum: *a18
+          enum: *a23
           type: string
     PortalInvoiceSummaryDto:
       type: object
@@ -15863,7 +17415,7 @@ components:
           type: string
         status:
           type: string
-          enum: &a19
+          enum: &a24
             - FINALIZED
             - MIGRATED
             - VOIDED
@@ -16013,7 +17565,7 @@ components:
           type: string
         status:
           type: string
-          enum: *a19
+          enum: *a24
         issuedAt:
           type: string
           format: date-time
@@ -17190,7 +18742,7 @@ components:
       type: object
       properties:
         purpose:
-          enum: &a20
+          enum: &a25
             - IMPORT
             - EXPENSE
             - RECEIPT
@@ -17225,7 +18777,7 @@ components:
         byteSize:
           type: number
         purpose:
-          enum: *a20
+          enum: *a25
           type: string
         status:
           type: string
@@ -17531,7 +19083,7 @@ components:
           type: string
           example: ADJ-2026-00001
         reasonCode:
-          enum: &a21
+          enum: &a26
             - DAMAGE
             - SHRINKAGE
             - COUNT_CORRECTION
@@ -17617,6 +19169,11 @@ components:
         createdAt:
           type: string
           format: date-time
+        makerCheckerBlocked:
+          type: boolean
+          description: "Server-evaluated maker-checker flag: true when current user
+            created this pending adjustment and tenant policy forbids
+            self-approval."
       required:
         - id
         - tenantId
@@ -17632,6 +19189,7 @@ components:
         - quantityDelta
         - createdById
         - createdAt
+        - makerCheckerBlocked
     PaginatedStockAdjustmentsResponseDto:
       type: object
       properties:
@@ -17658,7 +19216,7 @@ components:
           format: uuid
           description: Optional base or conversion unitId. Defaults to product base unit.
         reasonCode:
-          enum: *a21
+          enum: *a26
           type: string
         quantityDelta:
           type: string
@@ -17781,7 +19339,7 @@ components:
           type: string
           example: SC-2026-00001
         countType:
-          enum: &a22
+          enum: &a27
             - FULL
             - CYCLE
             - CATEGORY
@@ -17884,6 +19442,11 @@ components:
           type:
             - number
             - "null"
+        makerCheckerBlocked:
+          type: boolean
+          description: "Server-evaluated maker-checker flag: true when current user
+            created or submitted this stock count and tenant policy forbids
+            self-approval."
         createdAt:
           type: string
           format: date-time
@@ -17908,6 +19471,7 @@ components:
         - recountLines
         - skippedLines
         - adjustedLines
+        - makerCheckerBlocked
         - createdAt
         - updatedAt
     PaginatedStockCountsResponseDto:
@@ -17929,7 +19493,7 @@ components:
           type: string
           format: uuid
         countType:
-          enum: *a22
+          enum: *a27
           type: string
         isBlind:
           type: boolean
@@ -18662,7 +20226,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: &a23
+          enum: &a28
             - DRAFT
             - PARTIALLY_RECEIVED
             - RECEIVED
@@ -18768,6 +20332,287 @@ components:
       required:
         - data
         - meta
+    ReorderQueueSummaryDto:
+      type: object
+      properties:
+        totalLowStockItems:
+          type: number
+        readyToOrderItems:
+          type: number
+        missingSupplierItems:
+          type: number
+        coveredByOpenPoItems:
+          type: number
+        supplierGroupCount:
+          type: number
+        estimatedTotalAmount:
+          type: string
+          example: "99000.00"
+      required:
+        - totalLowStockItems
+        - readyToOrderItems
+        - missingSupplierItems
+        - coveredByOpenPoItems
+        - supplierGroupCount
+        - estimatedTotalAmount
+    ReorderSuggestionItemDto:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchCode:
+          type: string
+          example: MAIN
+        branchName:
+          type: string
+          example: Main Shop
+        branchNameSecondary:
+          type:
+            - string
+            - "null"
+        productId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+          example: WIRE-2.5MM
+        productName:
+          type: string
+          example: THW Electrical Wire 2.5mm
+        productNameSecondary:
+          type:
+            - string
+            - "null"
+        baseUnitId:
+          type: string
+          format: uuid
+        baseUnitCode:
+          type: string
+          example: MTR
+        quantityOnHand:
+          type: string
+          example: "40.0000"
+        reservedQuantity:
+          type: string
+          example: "10.0000"
+        availableQuantity:
+          type: string
+          example: "30.0000"
+        openOnOrderQuantity:
+          type: string
+          example: "0.0000"
+        projectedQuantity:
+          type: string
+          example: "30.0000"
+        reorderLevel:
+          type: string
+          example: "100.0000"
+        shortfallQuantity:
+          type: string
+          example: "70.0000"
+        suggestedUnitId:
+          type: string
+          format: uuid
+        suggestedUnitCode:
+          type: string
+          example: ROLL
+        suggestedUnitAllowsDecimal:
+          type: boolean
+        suggestedConversionFactor:
+          type: string
+          example: "90.000000"
+        suggestedOrderQuantity:
+          type: string
+          example: "2.0000"
+        suggestedBaseQuantity:
+          type: string
+          example: "180.0000000000"
+        suggestedUnitCost:
+          type: string
+          example: "49500.00"
+        estimatedLineTotal:
+          type: string
+          example: "99000.00"
+        status:
+          enum:
+            - READY_TO_ORDER
+            - MISSING_SUPPLIER
+            - COVERED_BY_OPEN_PO
+          type: string
+        supplierId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        supplierCode:
+          type:
+            - string
+            - "null"
+        supplierName:
+          type:
+            - string
+            - "null"
+        supplierProductCode:
+          type:
+            - string
+            - "null"
+        isPreferredSupplier:
+          type: boolean
+        leadTimeDays:
+          type:
+            - number
+            - "null"
+      required:
+        - branchId
+        - branchCode
+        - branchName
+        - productId
+        - sku
+        - productName
+        - baseUnitId
+        - baseUnitCode
+        - quantityOnHand
+        - reservedQuantity
+        - availableQuantity
+        - openOnOrderQuantity
+        - projectedQuantity
+        - reorderLevel
+        - shortfallQuantity
+        - suggestedUnitId
+        - suggestedUnitCode
+        - suggestedUnitAllowsDecimal
+        - suggestedConversionFactor
+        - suggestedOrderQuantity
+        - suggestedBaseQuantity
+        - suggestedUnitCost
+        - estimatedLineTotal
+        - status
+        - isPreferredSupplier
+    ReorderSupplierGroupDto:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchCode:
+          type: string
+          example: MAIN
+        branchName:
+          type: string
+          example: Main Shop
+        branchNameSecondary:
+          type:
+            - string
+            - "null"
+        supplierId:
+          type: string
+          format: uuid
+        supplierCode:
+          type: string
+          example: SUP-0001
+        supplierName:
+          type: string
+          example: Yangon Electrical Wholesale
+        itemCount:
+          type: number
+        maxLeadTimeDays:
+          type:
+            - number
+            - "null"
+        estimatedTotalAmount:
+          type: string
+          example: "99000.00"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReorderSuggestionItemDto"
+      required:
+        - branchId
+        - branchCode
+        - branchName
+        - supplierId
+        - supplierCode
+        - supplierName
+        - itemCount
+        - estimatedTotalAmount
+        - items
+    ReorderQueueResponseDto:
+      type: object
+      properties:
+        summary:
+          $ref: "#/components/schemas/ReorderQueueSummaryDto"
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReorderSupplierGroupDto"
+        unassignedItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReorderSuggestionItemDto"
+        coveredItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReorderSuggestionItemDto"
+      required:
+        - summary
+        - groups
+        - unassignedItems
+        - coveredItems
+    CreateReorderDraftLineDto:
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        unitId:
+          type: string
+          format: uuid
+        orderedQuantity:
+          type: string
+          example: "2.0000"
+        unitCost:
+          type: string
+          example: "49500.00"
+      required:
+        - productId
+        - orderedQuantity
+        - unitCost
+    CreateReorderDraftGroupDto:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        supplierId:
+          type: string
+          format: uuid
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+        items:
+          minItems: 1
+          maxItems: 100
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateReorderDraftLineDto"
+      required:
+        - branchId
+        - supplierId
+        - items
+    CreateReorderDraftsDto:
+      type: object
+      properties:
+        drafts:
+          minItems: 1
+          maxItems: 20
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateReorderDraftGroupDto"
+      required:
+        - drafts
     PurchaseItemDto:
       type: object
       properties:
@@ -19105,7 +20950,7 @@ components:
             - "null"
           format: uuid
         paymentMethod:
-          enum: &a24
+          enum: &a29
             - CASH
             - MMQR
             - KPAY
@@ -19274,6 +21119,75 @@ components:
         - createdById
         - createdAt
         - items
+    ThreeWayMatchSummaryDto:
+      type: object
+      properties:
+        status:
+          enum:
+            - NO_GRN
+            - MATCHED
+            - UNDER_BILLED
+            - VARIANCE_WITHIN_TOLERANCE
+            - VARIANCE_EXCEEDED
+          type: string
+        orderedTotal:
+          type: string
+          example: "99000.00"
+        receivedValue:
+          type: string
+          example: "49500.00"
+        invoicedTotal:
+          type: string
+          example: "49500.00"
+        unbilledReceivedValue:
+          type: string
+          example: "0.00"
+        varianceAmount:
+          type: string
+          example: "0.00"
+        variancePercent:
+          type:
+            - string
+            - "null"
+          example: "0.00"
+        withinTolerance:
+          type: boolean
+        requireGrnBeforeBill:
+          type: boolean
+        tolerancePercent:
+          type: string
+          example: "0.00"
+        toleranceAmount:
+          type: string
+          example: "0.00"
+      required:
+        - status
+        - orderedTotal
+        - receivedValue
+        - invoicedTotal
+        - unbilledReceivedValue
+        - varianceAmount
+        - withinTolerance
+        - requireGrnBeforeBill
+        - tolerancePercent
+        - toleranceAmount
+    PurchaseApprovalPolicyDto:
+      type: object
+      properties:
+        makerCheckerEnabled:
+          type: boolean
+        requiresIndependentApproval:
+          type: boolean
+        selfApprovalBlocked:
+          type: boolean
+        thresholdAmount:
+          type: string
+          example: "0.00"
+      required:
+        - makerCheckerEnabled
+        - requiresIndependentApproval
+        - selfApprovalBlocked
+        - thresholdAmount
     PurchaseDetailDto:
       type: object
       properties:
@@ -19305,7 +21219,7 @@ components:
           type: string
           example: PO-2026-00001
         status:
-          enum: *a23
+          enum: *a28
           type: string
         purchasedAt:
           type: string
@@ -19392,6 +21306,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PurchaseReturnDto"
+        threeWayMatch:
+          $ref: "#/components/schemas/ThreeWayMatchSummaryDto"
+        approvalPolicy:
+          $ref: "#/components/schemas/PurchaseApprovalPolicyDto"
       required:
         - id
         - tenantId
@@ -19420,6 +21338,20 @@ components:
         - supplierInvoices
         - payments
         - returns
+        - threeWayMatch
+        - approvalPolicy
+    CreateReorderDraftsResponseDto:
+      type: object
+      properties:
+        createdCount:
+          type: number
+        createdPurchases:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseDetailDto"
+      required:
+        - createdCount
+        - createdPurchases
     CreatePurchaseLineDto:
       type: object
       properties:
@@ -19524,7 +21456,7 @@ components:
             - "null"
           format: uuid
         paymentMethod:
-          enum: *a24
+          enum: *a29
           type: string
         amount:
           type: string
@@ -19594,6 +21526,14 @@ components:
             - string
             - "null"
           maxLength: 1000
+        approvalToken:
+          type:
+            - string
+            - "null"
+          maxLength: 256
+          description: Optional single-use manager PIN approval token
+            (THREE_WAY_MATCH_OVERRIDE) when supplier bill exceeds received GRN
+            tolerance.
       required:
         - subtotal
     CreatePurchaseReturnLineDto:
@@ -19722,7 +21662,7 @@ components:
           type: string
           example: SPAY-2026-00001
         paymentMethod:
-          enum: *a24
+          enum: *a29
           type: string
         cashierSessionId:
           type:
@@ -19803,7 +21743,7 @@ components:
           type: string
           format: uuid
         paymentMethod:
-          enum: *a24
+          enum: *a29
           type: string
         totalAmount:
           type: string
@@ -19897,7 +21837,7 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: &a25
+          enum: &a30
             - CASH
             - MMQR
             - KPAY
@@ -20019,7 +21959,7 @@ components:
           type: string
           format: uuid
         paymentMethod:
-          enum: *a25
+          enum: *a30
           type: string
           example: CASH
         amount:
@@ -20110,7 +22050,7 @@ components:
         programId:
           type: string
         ruleType:
-          enum: &a26
+          enum: &a31
             - EARN_ON_PAID
             - REDEEM_VALUE
             - BONUS
@@ -20179,7 +22119,7 @@ components:
       type: object
       properties:
         ruleType:
-          enum: *a26
+          enum: *a31
           type: string
         minEligibleAmount:
           type: string
@@ -20324,10 +22264,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a25
+          enum: *a30
           type: string
         paymentStatus:
-          enum: &a27
+          enum: &a32
             - POSTED
             - REVERSED
           type: string
@@ -20445,10 +22385,10 @@ components:
           type: string
           example: PAY-2026-00001
         paymentMethod:
-          enum: *a25
+          enum: *a30
           type: string
         paymentStatus:
-          enum: *a27
+          enum: *a32
           type: string
         branchId:
           type: string
@@ -20608,7 +22548,7 @@ components:
           type: string
           format: uuid
         documentType:
-          enum: &a28
+          enum: &a33
             - INVOICE
             - RECEIPT
             - DAILY_CLOSING
@@ -20679,7 +22619,7 @@ components:
           type: string
           format: uuid
         documentType:
-          enum: *a28
+          enum: *a33
           type: string
         documentId:
           type: string
@@ -20748,13 +22688,13 @@ components:
             - string
             - "null"
         sourceType:
-          enum: &a30
+          enum: &a35
             - LIVE_SALE
             - HISTORICAL_MANUAL
             - HISTORICAL_IMPORT
           type: string
         status:
-          enum: &a31
+          enum: &a36
             - DRAFT
             - FINALIZED
             - MIGRATED
@@ -20850,7 +22790,7 @@ components:
       type: object
       properties:
         discountType:
-          enum: &a29
+          enum: &a34
             - FIXED
             - PERCENTAGE
           type: string
@@ -21017,7 +22957,7 @@ components:
           type: string
           format: uuid
         discountType:
-          enum: *a29
+          enum: *a34
           type: string
         discountValue:
           type: string
@@ -21093,7 +23033,7 @@ components:
           type: string
           example: "1500.00"
         settlementType:
-          enum: &a32
+          enum: &a37
             - CASH_REFUND
             - CREDIT_NOTE
           type: string
@@ -21148,10 +23088,10 @@ components:
             - string
             - "null"
         sourceType:
-          enum: *a30
+          enum: *a35
           type: string
         status:
-          enum: *a31
+          enum: *a36
           type: string
         issuedAt:
           type: string
@@ -21430,10 +23370,10 @@ components:
             - string
             - "null"
         sourceType:
-          enum: *a30
+          enum: *a35
           type: string
         status:
-          enum: *a31
+          enum: *a36
           type: string
         branchId:
           type: string
@@ -21640,7 +23580,7 @@ components:
       type: object
       properties:
         paymentMethod:
-          enum: *a25
+          enum: *a30
           type: string
           example: CASH
         amount:
@@ -21813,7 +23753,7 @@ components:
           type: string
           example: "0.00"
         settlementType:
-          enum: *a32
+          enum: *a37
           type: string
         refundPaymentMethod:
           type:
@@ -21910,7 +23850,7 @@ components:
           maxLength: 500
           example: Damaged LED drivers returned by contractor
         settlementType:
-          enum: *a32
+          enum: *a37
           type: string
           example: CREDIT_NOTE
         refundPaymentMethod:
@@ -22275,7 +24215,7 @@ components:
           type: string
           example: SAL-2026-00001
         channel:
-          enum: &a33
+          enum: &a38
             - POS
             - BACKOFFICE
           type: string
@@ -22370,7 +24310,7 @@ components:
           type: string
           format: uuid
         channel:
-          enum: *a33
+          enum: *a38
           type: string
         invoiceDiscount:
           anyOf:
@@ -22425,7 +24365,7 @@ components:
             - "null"
           format: uuid
         channel:
-          enum: *a33
+          enum: *a38
           type: string
         dueAt:
           type:
@@ -22481,7 +24421,7 @@ components:
       type: object
       properties:
         importType:
-          enum: &a34
+          enum: &a39
             - PRODUCTS
             - OPENING_STOCK
             - CUSTOMERS
@@ -22512,7 +24452,7 @@ components:
           type: string
           format: uuid
         importType:
-          enum: *a34
+          enum: *a39
           type: string
         attachmentId:
           type:
@@ -24754,7 +26694,7 @@ components:
       type: object
       properties:
         jobType:
-          enum: &a35
+          enum: &a40
             - REPORT_EXPORT
             - IMPORT_COMMIT
             - LOYALTY_EXPIRY_SWEEP
@@ -24774,7 +26714,7 @@ components:
           type: string
           format: uuid
         jobType:
-          enum: *a35
+          enum: *a40
           type: string
         status:
           enum:
