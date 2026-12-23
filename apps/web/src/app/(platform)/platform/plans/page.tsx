@@ -351,7 +351,7 @@ export default function PlatformPlansPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="new-plan-branches">{t("platform.maxBranchesLabel")}</Label>
               <Input
@@ -436,7 +436,7 @@ export default function PlatformPlansPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label htmlFor="edit-plan-branches">{t("platform.maxBranchesLabel")}</Label>
                 <Input

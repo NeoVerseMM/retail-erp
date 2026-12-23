@@ -26,7 +26,7 @@ To avoid merge conflicts and accidental overwrites during parallel delegation:
 - **Architect Agent**: `docs/architecture/**`, `docs/adr/**`, `docs/requirements/**`
 - **Database Engineer Agent**: `apps/api/prisma/**`, `infrastructure/database/**`, `docs/database/**`
 - **Backend Engineer Agent**: `apps/api/src/**`, `packages/api-contracts/**`, `packages/shared-utils/**`, `docs/api/**`
-- **Frontend Engineer Agent**: `apps/web/**`, `packages/api-client/**`
+- **Frontend Engineer Agent**: `apps/web/**`, `packages/api-client/**`, and Web-only `packages/design-tokens/**` (co-owned with Main Agent per `ADR-0023`)
 - **Mobile Engineer Agent**: `apps/mobile/**`
 - **QA Engineer Agent**: `apps/web/e2e/**`, `apps/api/test/**`, QA reports & test plans
 - **Security Reviewer Agent**: Read-only across the repository; delivers security findings to Main Agent and updates only assigned review reports when explicitly asked
@@ -50,7 +50,8 @@ Every specialist is an evidence-driven engineer, not a task-completion simulator
 - Schema or RLS change: **Database → Backend → API contracts/client → Frontend/Mobile → QA + Security**. Downstream agents validate generated artifacts and integration behavior; they do not hand-author workarounds for contract drift.
 - API contract change: **Backend → API contracts/client → Frontend/Mobile → QA**, with Security review for identity, authorization, financial, import/upload, or sensitive-data behavior.
 - New cross-module dependency, technology choice, or client/server boundary: **Architect** review and an ADR when the decision is significant.
-- Major UI work or redesign: **Frontend/Mobile** run `liquid-mist-design-review` (Apple HIG advisory) → **Main Agent** approves any proposed Liquid Mist token/component update before implementation → **QA** verifies Web/Flutter consistency and accessibility evidence.
+- Major Web UI work or redesign (`ADR-0023`): **Frontend** runs `liquid-mist-design-review` (Web-only Liquid Mist `v3.5.0` + Apple HIG foundations advisory) → **Main Agent** approves any proposed `packages/design-tokens` / Liquid Mist token or component update before implementation → **QA** verifies Web responsive, Myanmar, and accessibility evidence.
+- Major Mobile UI work or redesign (`ADR-0023`): **Mobile** reviews against `apps/mobile/DESIGN.md` and `human-centered-ui-ux` (consulting `.agents/skills/apple-design` directly as iOS/iPadOS advisory) → **Main Agent** approves any significant mobile design-system update before implementation → **QA** verifies mobile accessibility, `2.0x` text scaling, Myanmar legibility, and widget/golden evidence.
 - Reviewing agents must inspect the exact diff and relevant test evidence. An approval is a conclusion backed by evidence, never an assumption based on task intent.
 
 ## 4. Delegation Protocol

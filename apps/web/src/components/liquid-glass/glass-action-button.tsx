@@ -99,7 +99,7 @@ export function GlassActionButton({
       data-action-state={activeState}
       onClick={() => void handleClick()}
       className={cn(
-        "erp-lg-host erp-type-button-label group relative inline-flex min-h-[max(2.25rem,var(--target-size))] max-w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[var(--radius-pill)] border ps-3.5 pe-4.5 py-1.5 leading-none whitespace-nowrap text-[var(--accent-primary-ink)] transition-[transform,scale,opacity] duration-[var(--motion-micro)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-55",
+        "erp-lg-host erp-type-button-label group relative inline-flex min-h-[max(2.25rem,var(--target-size))] max-w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[var(--radius-pill)] border ps-3.5 pe-4.5 py-1.5 whitespace-nowrap text-[var(--accent-primary-ink)] transition-[transform,scale,opacity] duration-[var(--motion-micro)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-55",
         activeState === "done"
           ? "erp-btn-success"
           : variant === "destructive"
@@ -116,14 +116,14 @@ export function GlassActionButton({
         {activeState === "pending" ? (
           <Loader2 className="animate-spin" />
         ) : activeState === "done" ? (
-          <Check className="erp-lg-check-draw" strokeWidth={2.5} />
+          <Check className="erp-lg-check-draw" strokeWidth={2.25} />
         ) : (
           (icon ?? (
             <ArrowRight className="transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)] group-hover:translate-x-0.5" />
           ))
         )}
       </span>
-      <span className="relative z-10 leading-none">{currentLabel}</span>
+      <span className="relative z-10">{currentLabel}</span>
       <span className="sr-only" role="status" aria-live="polite">
         {activeState === "pending" ? pendingLabel : activeState === "done" ? doneLabel : ""}
       </span>

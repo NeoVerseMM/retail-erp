@@ -1,10 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
-import { IsBoolean, IsIn, IsOptional } from "class-validator";
+import { IsBoolean, IsIn, IsOptional, IsString, MaxLength } from "class-validator";
 import {
   PaginationMetaDto,
   PaginationQueryDto,
 } from "../../../common/presentation/dto/common.dto.js";
+import { TrimString } from "../../../common/presentation/dto/trim.decorator.js";
 
 const PORTAL_VISIBLE_INVOICE_STATUSES = ["FINALIZED", "MIGRATED", "VOIDED"] as const;
 const PORTAL_THEME_MODES = ["LIGHT", "DARK", "SYSTEM"] as const;
@@ -106,6 +107,32 @@ export class PortalListInvoicesQueryDto extends PaginationQueryDto {
   @Transform(({ value }) => value === true || value === "true")
   @IsBoolean()
   readonly unpaidOnly: boolean = false;
+
+  @ApiPropertyOptional({
+    example: "INV-2026",
+    maxLength: 120,
+    description:
+      "Optional case-insensitive search across invoice number, original invoice number, and notes.",
+  })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(120)
+  readonly search?: string;
+}
+
+export class PortalListReceiptsQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({
+    example: "RCP-2026",
+    maxLength: 120,
+    description:
+      "Optional case-insensitive search across receipt number, payment number, reference number, and notes.",
+  })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(120)
+  readonly search?: string;
 }
 
 export class PortalInvoiceSummaryDto {
@@ -298,6 +325,39 @@ export class PortalReceiptDetailDto extends PortalReceiptSummaryDto {
 
   @ApiProperty()
   readonly unallocatedAmount!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly tenantName?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly tenantNameSecondary?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly shopTagline?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly shopPhone?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly shopAddress?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly receiptHeaderNote?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly footerNote?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly kbzPayPhone?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly kbzPayName?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly wavePayPhone?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly wavePayName?: string | null;
 
   @ApiProperty({ type: [PortalReceiptAllocationDto] })
   readonly allocations!: PortalReceiptAllocationDto[];

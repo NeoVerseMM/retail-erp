@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { generateFlutterTokensDart, generateWebTokensCss } from "./generators.js";
+import { generateWebTokensCss } from "./generators.js";
 
 interface GeneratedArtifact {
   readonly label: string;
@@ -21,11 +21,6 @@ function buildArtifacts(): readonly GeneratedArtifact[] {
       label: "packages/design-tokens/generated/tokens.css",
       absolutePath: resolve(repoRoot, "packages/design-tokens/generated/tokens.css"),
       content: generateWebTokensCss(),
-    },
-    {
-      label: "apps/mobile/lib/core/theme/app_tokens.g.dart",
-      absolutePath: resolve(repoRoot, "apps/mobile/lib/core/theme/app_tokens.g.dart"),
-      content: generateFlutterTokensDart(),
     },
   ];
 }
@@ -66,7 +61,7 @@ function main(): void {
       return;
     }
 
-    process.stdout.write("All generated Web and Flutter design token artifacts are in sync.\n");
+    process.stdout.write("All generated Web design token artifacts are in sync.\n");
     return;
   }
 

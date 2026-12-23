@@ -29,7 +29,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
     return (
       <div className={cn("group relative flex w-full min-w-0 items-center", containerClassName)}>
         <Search
-          className="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-[var(--text-muted)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] group-focus-within:text-[var(--accent-interactive)]"
+          className="pointer-events-none absolute top-1/2 left-3.5 size-3.5 shrink-0 -translate-y-1/2 text-[var(--text-muted)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] group-focus-within:text-[var(--accent-interactive)]"
           aria-hidden="true"
         />
         <input
@@ -50,7 +50,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
             aria-label={clearLabel}
             className="erp-pin-dot absolute top-1/2 right-1.5 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-[background-color,color,transform,scale,opacity] duration-[var(--motion-micro)] ease-[var(--ease-standard)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
           >
-            <X className="size-3.5" aria-hidden="true" />
+            <X className="size-3.5 shrink-0" aria-hidden="true" />
           </button>
         ) : null}
       </div>

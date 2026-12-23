@@ -103,16 +103,16 @@ class _PortalInvoicesScreenState extends ConsumerState<PortalInvoicesScreen> {
     final scale = tenant?.currencyScale ?? MoneyFormatter.defaultMoneyScale;
     final colors = context.appColors;
     final l10n = context.l10n;
-    final mediaPadding = MediaQuery.paddingOf(context);
     final isMyanmar = context.isMyanmarLocale;
     final isLargeText = MediaQuery.textScalerOf(context).scale(1) > 1.35;
     final horizontalPadding = AppBreakpoints.isTabletOrWider(MediaQuery.sizeOf(context).width)
         ? AppSpacing.lg
         : AppSpacing.md;
 
-    final pageState = invoicesAsync.asData?.value;
+    final pageState = invoicesAsync.value;
     final items = pageState?.items ?? const <PortalInvoiceSummary>[];
-    final hasLoadedItems = !invoicesAsync.isLoading && !invoicesAsync.hasError && items.isNotEmpty;
+    final isReloading = invoicesAsync.isLoading && invoicesAsync.hasValue;
+    final hasLoadedItems = !invoicesAsync.hasError && items.isNotEmpty;
     final filteredItems = hasLoadedItems
         ? items
               .where(
@@ -120,7 +120,8 @@ class _PortalInvoicesScreenState extends ConsumerState<PortalInvoicesScreen> {
               )
               .toList(growable: false)
         : const <PortalInvoiceSummary>[];
-    final showLoadMore = hasLoadedItems && (pageState?.hasMore ?? false);
+    final showLoadMore =
+        !invoicesAsync.isLoading && hasLoadedItems && (pageState?.hasMore ?? false);
     final itemCount = 1 + filteredItems.length + (showLoadMore ? 1 : 0);
 
     final filterChips = <Widget>[
@@ -142,16 +143,10 @@ class _PortalInvoicesScreenState extends ConsumerState<PortalInvoicesScreen> {
     ];
 
     return RefreshIndicator(
-      edgeOffset: mediaPadding.top,
       onRefresh: () => _handleRefresh(context, l10n),
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(
-          horizontalPadding,
-          mediaPadding.top + AppSpacing.sm,
-          horizontalPadding,
-          mediaPadding.bottom + AppSpacing.lg,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: AppSpacing.lg),
         itemCount: itemCount,
         itemBuilder: (context, index) {
           if (index == 0) {
@@ -185,10 +180,26 @@ class _PortalInvoicesScreenState extends ConsumerState<PortalInvoicesScreen> {
                       ],
                     ),
                   ),
+                if (isReloading) ...<Widget>[
+                  const SizedBox(height: AppSpacing.xs),
+                  Semantics(
+                    liveRegion: true,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      child: LinearProgressIndicator(
+                        minHeight: 3,
+                        value: AppMotion.shouldReduceMotion(context) ? 0.72 : null,
+                        semanticsLabel: l10n.loadingYourInvoices,
+                        color: colors.accent,
+                        backgroundColor: colors.accentSoft,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.xs),
                 if (invoicesAsync.isLoading && !invoicesAsync.hasValue)
                   AppLoadingState(message: l10n.loadingYourInvoices)
-                else if (invoicesAsync.hasError && !invoicesAsync.hasValue)
+                else if (invoicesAsync.hasError && !invoicesAsync.isLoading)
                   AppErrorBanner(
                     message: localizeError(
                       invoicesAsync.error!,
@@ -198,7 +209,7 @@ class _PortalInvoicesScreenState extends ConsumerState<PortalInvoicesScreen> {
                     requestId: extractErrorRequestId(invoicesAsync.error),
                     onRetry: () => ref.read(portalInvoicesProvider.notifier).refresh(),
                   )
-                else if (items.isEmpty)
+                else if (!invoicesAsync.isLoading && items.isEmpty)
                   AppEmptyState(
                     icon: Icons.receipt_long_outlined,
                     title: l10n.noMatchingInvoicesTitle,
@@ -206,7 +217,9 @@ class _PortalInvoicesScreenState extends ConsumerState<PortalInvoicesScreen> {
                         ? l10n.noInvoicesYetMessage
                         : l10n.noFilteredInvoicesMessage,
                   )
-                else if (_query.trim().isNotEmpty && filteredItems.isEmpty)
+                else if (!invoicesAsync.isLoading &&
+                    _query.trim().isNotEmpty &&
+                    filteredItems.isEmpty)
                   AppEmptyState(
                     icon: Icons.search_off_rounded,
                     title: l10n.noMatchingInvoicesTitle,
@@ -326,6 +339,20 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
 
   final String invoiceId;
 
+  String _formatDiscountLabel(PortalInvoiceDiscount discount, AppL10n l10n) {
+    final baseLabel = l10n.discountTypeLabel(discount.discountType);
+    final normalizedType = discount.discountType.trim().toUpperCase();
+    if (normalizedType == 'PERCENTAGE' &&
+        MoneyFormatter.isGreaterThanZero(discount.discountValue)) {
+      final compactValue = MoneyFormatter.formatDecimalCompact(
+        discount.discountValue,
+        maxDecimals: 2,
+      );
+      return '$baseLabel ($compactValue%)';
+    }
+    return baseLabel;
+  }
+
   Future<void> _handleRefresh(BuildContext context, WidgetRef ref, AppL10n l10n) async {
     try {
       final failure = await ref.read(portalInvoiceDetailProvider(invoiceId).notifier).refresh();
@@ -357,102 +384,90 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
     final horizontalPadding = isTabletOrWider ? AppSpacing.lg : AppSpacing.md;
 
     return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: AppGlassAppBar(
+      appBar: AppBar(
         toolbarHeight: isMyanmar ? 60.0 : kToolbarHeight,
-        title: Text(l10n.invoiceDetailTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.34,
+          child: Text(l10n.invoiceDetailTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
       ),
-      body: Builder(
-        builder: (bodyContext) {
-          final mediaPadding = MediaQuery.paddingOf(bodyContext);
-          return SafeArea(
-            top: false,
-            bottom: false,
-            child: detailAsync.when(
-              loading: () => Padding(
-                padding: EdgeInsets.only(top: mediaPadding.top),
-                child: AppLoadingState(message: l10n.loadingInvoiceDetails),
-              ),
-              error: (err, _) => RefreshIndicator(
-                edgeOffset: mediaPadding.top,
-                onRefresh: () => _handleRefresh(context, ref, l10n),
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    mediaPadding.top + AppSpacing.lg,
-                    AppSpacing.lg,
-                    mediaPadding.bottom + AppSpacing.lg,
-                  ),
-                  children: <Widget>[
-                    AppErrorBanner(
-                      message: localizeError(err, l10n, fallback: l10n.unableLoadInvoiceDetail),
-                      requestId: extractErrorRequestId(err),
-                      onRetry: () =>
-                          ref.read(portalInvoiceDetailProvider(invoiceId).notifier).refresh(),
-                    ),
-                  ],
+      body: SafeArea(
+        top: false,
+        child: detailAsync.when(
+          loading: () => AppLoadingState(message: l10n.loadingInvoiceDetails),
+          error: (err, _) => RefreshIndicator(
+            onRefresh: () => _handleRefresh(context, ref, l10n),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              children: <Widget>[
+                AppErrorBanner(
+                  message: localizeError(err, l10n, fallback: l10n.unableLoadInvoiceDetail),
+                  requestId: extractErrorRequestId(err),
+                  onRetry: () =>
+                      ref.read(portalInvoiceDetailProvider(invoiceId).notifier).refresh(),
                 ),
-              ),
-              data: (detail) => SelectionArea(
-                child: RefreshIndicator(
-                  edgeOffset: mediaPadding.top,
-                  onRefresh: () => _handleRefresh(context, ref, l10n),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: isTabletOrWider ? 840 : double.infinity,
-                      ),
-                      child: ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: EdgeInsets.fromLTRB(
-                          horizontalPadding,
-                          mediaPadding.top + AppSpacing.md,
-                          horizontalPadding,
-                          mediaPadding.bottom + AppSpacing.lg,
-                        ),
-                        children: <Widget>[
-                          AppCard(
-                            padding: const EdgeInsets.all(AppSpacing.lg),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+              ],
+            ),
+          ),
+          data: (detail) => SelectionArea(
+            child: RefreshIndicator(
+              onRefresh: () => _handleRefresh(context, ref, l10n),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: isTabletOrWider ? 840 : double.infinity),
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: horizontalPadding,
+                      vertical: AppSpacing.lg,
+                    ),
+                    children: <Widget>[
+                      AppCard(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            AppResponsiveHeader(
+                              rowCrossAxisAlignment: CrossAxisAlignment.center,
+                              leading: Text(
+                                detail.displayNumber,
+                                style: AppTypography.pageTitle(
+                                  colors.textPrimary,
+                                  myanmar: isMyanmar,
+                                ),
+                              ),
+                              trailing: AppStatusBadge.invoiceStatus(
+                                detail.status,
+                                size: AppStatusBadgeSize.md,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            AppMoneyText(
+                              amount: detail.grandTotal,
+                              currency: currency,
+                              scale: scale,
+                              style: AppTypography.displayHero(
+                                colors.textPrimary,
+                                myanmar: isMyanmar,
+                              ),
+                            ),
+                            if (tenant != null) ...<Widget>[
+                              const SizedBox(height: AppSpacing.xs),
+                              AppBilingualName(
+                                primary: tenant.name,
+                                secondary: tenant.nameSecondary,
+                                primaryStyle: AppTypography.body(
+                                  colors.textSecondary,
+                                  myanmar: true,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: AppSpacing.xs),
+                            Wrap(
+                              spacing: AppSpacing.md,
+                              runSpacing: 2,
                               children: <Widget>[
-                                AppResponsiveHeader(
-                                  rowCrossAxisAlignment: CrossAxisAlignment.center,
-                                  leading: Text(
-                                    detail.displayNumber,
-                                    style: AppTypography.pageTitle(
-                                      colors.textPrimary,
-                                      myanmar: isMyanmar,
-                                    ),
-                                  ),
-                                  trailing: AppStatusBadge.invoiceStatus(
-                                    detail.status,
-                                    size: AppStatusBadgeSize.md,
-                                  ),
-                                ),
-                                const SizedBox(height: AppSpacing.xs),
-                                AppMoneyText(
-                                  amount: detail.grandTotal,
-                                  currency: currency,
-                                  scale: scale,
-                                  style: AppTypography.displayHero(
-                                    colors.textPrimary,
-                                    myanmar: isMyanmar,
-                                  ),
-                                ),
-                                if (tenant != null) ...<Widget>[
-                                  const SizedBox(height: AppSpacing.xs),
-                                  AppBilingualName(
-                                    primary: tenant.name,
-                                    secondary: tenant.nameSecondary,
-                                    primaryStyle: AppTypography.body(
-                                      colors.textSecondary,
-                                      myanmar: true,
-                                    ),
-                                  ),
-                                ],
-                                const SizedBox(height: AppSpacing.xs),
                                 Text(
                                   '${l10n.issuedLabel} ${DateFormatter.formatDateTime(detail.issuedAt)}',
                                   style: AppTypography.caption(
@@ -460,173 +475,244 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
                                     myanmar: isMyanmar,
                                   ),
                                 ),
-                                const SizedBox(height: AppSpacing.md),
-                                DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: colors.surfaceSubtle,
-                                    borderRadius: BorderRadius.circular(AppRadius.control),
-                                    border: Border.all(color: colors.border, width: 1),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(AppSpacing.md),
-                                    child: Column(
-                                      children: <Widget>[
-                                        AppKeyValueRow(
-                                          label: l10n.subtotalLabel,
-                                          value: MoneyFormatter.formatMoney(
-                                            detail.subtotal,
-                                            scale: scale,
-                                            currency: currency,
-                                          ),
-                                        ),
-                                        if (MoneyFormatter.isGreaterThanZero(detail.discountTotal))
-                                          AppKeyValueRow(
-                                            label: l10n.discountLabel,
-                                            value: MoneyFormatter.formatMoney(
-                                              detail.discountTotal,
-                                              scale: scale,
-                                              currency: currency,
-                                            ),
-                                          ),
-                                        if (MoneyFormatter.isGreaterThanZero(detail.taxTotal))
-                                          AppKeyValueRow(
-                                            label: l10n.taxLabel,
-                                            value: MoneyFormatter.formatMoney(
-                                              detail.taxTotal,
-                                              scale: scale,
-                                              currency: currency,
-                                            ),
-                                          ),
-                                        AppKeyValueRow(
-                                          label: l10n.grandTotalLabel,
-                                          value: MoneyFormatter.formatMoney(
-                                            detail.grandTotal,
-                                            scale: scale,
-                                            currency: currency,
-                                          ),
-                                        ),
-                                        AppKeyValueRow(
-                                          label: l10n.paidTotalLabel,
-                                          value: MoneyFormatter.formatMoney(
-                                            detail.paidTotal,
-                                            scale: scale,
-                                            currency: currency,
-                                          ),
-                                        ),
-                                        const Padding(
-                                          padding: EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                                          child: Divider(height: 1),
-                                        ),
-                                        AppKeyValueRow(
-                                          label: l10n.outstandingDueLabel,
-                                          value: MoneyFormatter.formatMoney(
-                                            detail.outstandingAmount,
-                                            scale: scale,
-                                            currency: currency,
-                                          ),
-                                          valueStyle: AppTypography.bodyStrong(
-                                            MoneyFormatter.isGreaterThanZero(
-                                                  detail.outstandingAmount,
-                                                )
-                                                ? colors.danger
-                                                : colors.success,
-                                            myanmar: isMyanmar,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                if (detail.notes != null &&
-                                    detail.notes!.trim().isNotEmpty) ...<Widget>[
-                                  const SizedBox(height: AppSpacing.sm),
+                                if (detail.dueAt != null && detail.dueAt!.trim().isNotEmpty)
                                   Text(
-                                    '${l10n.notesPrefix}: ${detail.notes}',
-                                    style: AppTypography.withMyanmarSafety(
-                                      AppTypography.caption(colors.textSecondary, myanmar: true),
+                                    '${l10n.dueDateLabel} ${DateFormatter.formatDate(detail.dueAt)}',
+                                    style: AppTypography.caption(
+                                      colors.textSecondary,
+                                      myanmar: isMyanmar,
                                     ),
                                   ),
-                                ],
                               ],
                             ),
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          AppSectionHeader(title: l10n.lineItemsTitle),
-                          const SizedBox(height: 6),
-                          if (detail.items.isEmpty)
-                            AppEmptyState(
-                              icon: Icons.list_alt_outlined,
-                              title: l10n.noItemizedLinesTitle,
-                              message: l10n.noMigratedLinesMessage,
-                            )
-                          else
-                            AppCard(
-                              padding: const EdgeInsets.all(AppSpacing.md),
-                              child: Column(
-                                children: <Widget>[
-                                  for (var i = 0; i < detail.items.length; i++) ...<Widget>[
-                                    if (i > 0) const Divider(height: 16),
-                                    Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: <Widget>[
-                                        Text(
-                                          detail.items[i].descriptionSnapshot,
-                                          style: AppTypography.withMyanmarSafety(
-                                            AppTypography.subsectionTitle(
-                                              colors.textPrimary,
-                                              myanmar: true,
-                                            ),
-                                          ),
+                            const SizedBox(height: AppSpacing.md),
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: colors.surfaceSubtle,
+                                borderRadius: BorderRadius.circular(AppRadius.control),
+                                border: Border.all(color: colors.border, width: 1),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(AppSpacing.md),
+                                child: Column(
+                                  children: <Widget>[
+                                    AppKeyValueRow(
+                                      label: l10n.subtotalLabel,
+                                      value: MoneyFormatter.formatMoney(
+                                        detail.subtotal,
+                                        scale: scale,
+                                        currency: currency,
+                                      ),
+                                    ),
+                                    if (MoneyFormatter.isGreaterThanZero(detail.discountTotal))
+                                      AppKeyValueRow(
+                                        label: l10n.discountLabel,
+                                        value: MoneyFormatter.formatMoney(
+                                          detail.discountTotal,
+                                          scale: scale,
+                                          currency: currency,
                                         ),
-                                        const SizedBox(height: 2),
-                                        AppKeyValueRow(
-                                          label:
-                                              '${MoneyFormatter.formatDecimalCompact(detail.items[i].quantity, maxDecimals: 4)} × ${MoneyFormatter.formatMoney(detail.items[i].unitPrice, scale: scale, currency: currency)}',
-                                          value: MoneyFormatter.formatMoney(
-                                            detail.items[i].lineTotal,
-                                            scale: scale,
-                                            currency: currency,
-                                          ),
+                                      ),
+                                    if (MoneyFormatter.isGreaterThanZero(detail.taxTotal))
+                                      AppKeyValueRow(
+                                        label: l10n.taxLabel,
+                                        value: MoneyFormatter.formatMoney(
+                                          detail.taxTotal,
+                                          scale: scale,
+                                          currency: currency,
                                         ),
-                                      ],
+                                      ),
+                                    AppKeyValueRow(
+                                      label: l10n.grandTotalLabel,
+                                      value: MoneyFormatter.formatMoney(
+                                        detail.grandTotal,
+                                        scale: scale,
+                                        currency: currency,
+                                      ),
+                                    ),
+                                    AppKeyValueRow(
+                                      label: l10n.paidTotalLabel,
+                                      value: MoneyFormatter.formatMoney(
+                                        detail.paidTotal,
+                                        scale: scale,
+                                        currency: currency,
+                                      ),
+                                    ),
+                                    if (MoneyFormatter.isGreaterThanZero(detail.creditedTotal))
+                                      AppKeyValueRow(
+                                        label: l10n.creditedTotalLabel,
+                                        value: MoneyFormatter.formatMoney(
+                                          detail.creditedTotal,
+                                          scale: scale,
+                                          currency: currency,
+                                        ),
+                                      ),
+                                    if (MoneyFormatter.isGreaterThanZero(detail.returnedTotal))
+                                      AppKeyValueRow(
+                                        label: l10n.returnedTotalLabel,
+                                        value: MoneyFormatter.formatMoney(
+                                          detail.returnedTotal,
+                                          scale: scale,
+                                          currency: currency,
+                                        ),
+                                      ),
+                                    const Padding(
+                                      padding: EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                                      child: Divider(height: 1),
+                                    ),
+                                    AppKeyValueRow(
+                                      label: l10n.outstandingDueLabel,
+                                      value: MoneyFormatter.formatMoney(
+                                        detail.outstandingAmount,
+                                        scale: scale,
+                                        currency: currency,
+                                      ),
+                                      valueStyle: AppTypography.bodyStrong(
+                                        MoneyFormatter.isGreaterThanZero(detail.outstandingAmount)
+                                            ? colors.danger
+                                            : colors.success,
+                                        myanmar: isMyanmar,
+                                      ),
                                     ),
                                   ],
-                                ],
+                                ),
                               ),
                             ),
-                          if (detail.allocations.isNotEmpty) ...<Widget>[
-                            const SizedBox(height: AppSpacing.md),
-                            AppSectionHeader(title: l10n.paymentHistoryTitle),
-                            const SizedBox(height: 6),
-                            AppCard(
-                              padding: const EdgeInsets.all(AppSpacing.md),
-                              child: Column(
-                                children: <Widget>[
-                                  for (var i = 0; i < detail.allocations.length; i++) ...<Widget>[
-                                    if (i > 0) const Divider(height: 16),
+                            if (detail.notes != null &&
+                                detail.notes!.trim().isNotEmpty) ...<Widget>[
+                              const SizedBox(height: AppSpacing.sm),
+                              Text(
+                                '${l10n.notesPrefix}: ${detail.notes}',
+                                style: AppTypography.withMyanmarSafety(
+                                  AppTypography.caption(colors.textSecondary, myanmar: true),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      AppSectionHeader(title: l10n.lineItemsTitle),
+                      const SizedBox(height: 6),
+                      if (detail.items.isEmpty)
+                        AppEmptyState(
+                          icon: Icons.list_alt_outlined,
+                          title: l10n.noItemizedLinesTitle,
+                          message: l10n.noMigratedLinesMessage,
+                        )
+                      else
+                        AppCard(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          child: Column(
+                            children: <Widget>[
+                              for (var i = 0; i < detail.items.length; i++) ...<Widget>[
+                                if (i > 0) const Divider(height: 16),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      detail.items[i].descriptionSnapshot,
+                                      style: AppTypography.withMyanmarSafety(
+                                        AppTypography.subsectionTitle(
+                                          colors.textPrimary,
+                                          myanmar: true,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
                                     AppKeyValueRow(
                                       label:
-                                          '${detail.allocations[i].paymentNumber} (${detail.allocations[i].resolvePaymentMethodDisplay(l10n.paymentOptionLabel)}) • ${DateFormatter.formatDate(detail.allocations[i].paidAt)}',
+                                          '${MoneyFormatter.formatDecimalCompact(detail.items[i].quantity, maxDecimals: 4)} × ${MoneyFormatter.formatMoney(detail.items[i].unitPrice, scale: scale, currency: currency)}',
                                       value: MoneyFormatter.formatMoney(
-                                        detail.allocations[i].allocatedAmount,
+                                        detail.items[i].lineTotal,
                                         scale: scale,
                                         currency: currency,
                                       ),
                                     ),
                                   ],
-                                ],
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      if (detail.discounts.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: AppSpacing.md),
+                        AppSectionHeader(title: l10n.discountsTitle),
+                        const SizedBox(height: 6),
+                        AppCard(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              for (var i = 0; i < detail.discounts.length; i++) ...<Widget>[
+                                if (i > 0) const Divider(height: 16),
+                                Builder(
+                                  builder: (context) {
+                                    final discount = detail.discounts[i];
+                                    final reason = discount.reason?.trim();
+                                    return Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: <Widget>[
+                                        AppKeyValueRow(
+                                          label: _formatDiscountLabel(discount, l10n),
+                                          value: MoneyFormatter.formatMoney(
+                                            discount.computedAmount,
+                                            scale: scale,
+                                            currency: currency,
+                                          ),
+                                        ),
+                                        if (reason != null && reason.isNotEmpty) ...<Widget>[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            reason,
+                                            style: AppTypography.withMyanmarSafety(
+                                              AppTypography.caption(
+                                                colors.textSecondary,
+                                                myanmar: true,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                      if (detail.allocations.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: AppSpacing.md),
+                        AppSectionHeader(title: l10n.paymentHistoryTitle),
+                        const SizedBox(height: 6),
+                        AppCard(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          child: Column(
+                            children: <Widget>[
+                              for (var i = 0; i < detail.allocations.length; i++) ...<Widget>[
+                                if (i > 0) const Divider(height: 16),
+                                AppKeyValueRow(
+                                  label:
+                                      '${detail.allocations[i].paymentNumber} (${detail.allocations[i].resolvePaymentMethodDisplay(l10n.paymentOptionLabel)}) • ${DateFormatter.formatDate(detail.allocations[i].paidAt)}',
+                                  value: MoneyFormatter.formatMoney(
+                                    detail.allocations[i].allocatedAmount,
+                                    scale: scale,
+                                    currency: currency,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }

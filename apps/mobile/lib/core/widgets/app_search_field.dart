@@ -105,7 +105,7 @@ class _AppSearchFieldState extends State<AppSearchField> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final highContrast = MediaQuery.highContrastOf(context);
+    final highContrast = context.isHighContrast;
     final isMyanmar = context.isMyanmarLocale;
     final textMyanmar = isMyanmar || _hasMyanmarValue;
     final effectiveHintText = widget.hintText ?? widget.label;

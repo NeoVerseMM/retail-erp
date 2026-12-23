@@ -246,9 +246,12 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
               <div className="flex min-w-0 items-center gap-3">
                 <span
                   aria-hidden="true"
-                  className="erp-toast-icon-well inline-flex size-[34px] shrink-0 items-center justify-center rounded-full"
+                  className="erp-toast-icon-well inline-flex size-8 shrink-0 items-center justify-center rounded-full"
                 >
-                  <AppleSemanticFillGlyph kind={TOAST_FILL_KIND[item.variant]} />
+                  <AppleSemanticFillGlyph
+                    kind={TOAST_FILL_KIND[item.variant]}
+                    className="size-[18px]"
+                  />
                 </span>
                 <div className="min-w-0">
                   <p className="erp-type-body-strong text-[var(--text-primary)]">{item.title}</p>
@@ -279,9 +282,9 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
                   disabled={item.closing}
                   onClick={() => dismissToast(item.id)}
                   aria-label={t("settings.toastDismissNotification", { title: item.title })}
-                  className="inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-[background-color,color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-90 hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+                  className="inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)] transition-[background-color,color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-90 hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                 >
-                  <X className="size-4" aria-hidden="true" />
+                  <X className="size-3.5 shrink-0" aria-hidden="true" />
                 </button>
               </div>
             </div>

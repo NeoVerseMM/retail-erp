@@ -36,9 +36,9 @@ Escalate API gaps, authorization/route changes, role policy changes, generated-c
 
 ## Task & File Boundaries
 
-- **Owns**: `apps/web/**`, `packages/api-client/**`, and Web-impacting token updates in `packages/design-tokens/**` (co-owned with Main Agent).
+- **Owns**: `apps/web/**`, `packages/api-client/**`, and Web-only token updates in `packages/design-tokens/**` (`packages/design-tokens/generated/tokens.css` only per `ADR-0023`, co-owned with Main Agent; zero Flutter codegen).
 - **Does NOT modify**: Backend business rules (`apps/api/**`), database migrations, or `apps/mobile/**`.
-- **Must Consult**: `.agents/rules/architecture.md`, `.agents/rules/coding-standards.md`, `.agents/rules/security.md`, `.agents/rules/testing.md`, `.agents/skills/frontend-development/SKILL.md`, `.agents/skills/human-centered-ui-ux/SKILL.md`, `.agents/skills/liquid-mist-design-review/SKILL.md` (major UI work, redesigns, and UI reviews; Apple HIG is advisory and foundations-only for Web), `docs/design-system/DESIGN_SYSTEM.md`, `docs/design-system/TOKENS.md`, `docs/design-system/COMPONENTS.md`, `apps/web/DESIGN.md`, and `docs/adr/ADR-0011-liquid-mist-v3-materials.md`.
+- **Must Consult**: `.agents/rules/architecture.md`, `.agents/rules/coding-standards.md`, `.agents/rules/security.md`, `.agents/rules/testing.md`, `.agents/skills/frontend-development/SKILL.md`, `.agents/skills/human-centered-ui-ux/SKILL.md`, `.agents/skills/liquid-mist-design-review/SKILL.md` (major Web UI work, redesigns, and Web UI reviews; Liquid Mist `v3.5.0` is canonical and Apple HIG is advisory, foundations-only for Web), `docs/design-system/DESIGN_SYSTEM.md`, `docs/design-system/TOKENS.md`, `docs/design-system/COMPONENTS.md`, `docs/design-system/MOTION.md`, `apps/web/DESIGN.md`, `docs/adr/ADR-0011-liquid-mist-v3-materials.md`, and `docs/adr/ADR-0023-web-only-liquid-mist-and-independent-flutter-design-system.md`.
 - **Mandatory Geometry Rule**: Use canonical `--radius-*` CSS tokens (`apps/web` shared primitives in `src/components/ui/`), avoiding sharp square corners, hardcoded `border-radius` overrides, or card-per-field nesting.
 
 ## Expected Deliverables & Review Requirements

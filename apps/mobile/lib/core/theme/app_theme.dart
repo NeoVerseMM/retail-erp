@@ -8,45 +8,41 @@ extension AppThemeBuildContext on BuildContext {
   AppSemanticColors get appColors =>
       Theme.of(this).extension<AppSemanticColors>() ?? AppSemanticColors.light;
 
-  AppMaterialTokens get appMaterials =>
-      Theme.of(this).extension<AppMaterialTokens>() ?? AppMaterialTokens.light;
+  bool get isHighContrast => appColors.isHighContrast || MediaQuery.highContrastOf(this);
 
   bool get isMyanmarLocale => Localizations.maybeLocaleOf(this)?.languageCode == 'my';
 }
 
 abstract final class AppTheme {
-  static ThemeData light({AppLocaleCode locale = AppLocaleCode.en}) => _buildTheme(
-    Brightness.light,
-    AppSemanticColors.light,
-    AppMaterialTokens.light,
-    locale: locale,
-  );
+  static ThemeData light({AppLocaleCode locale = AppLocaleCode.en}) =>
+      _buildTheme(Brightness.light, AppSemanticColors.light, locale: locale);
 
   static ThemeData dark({AppLocaleCode locale = AppLocaleCode.en}) =>
-      _buildTheme(Brightness.dark, AppSemanticColors.dark, AppMaterialTokens.dark, locale: locale);
+      _buildTheme(Brightness.dark, AppSemanticColors.dark, locale: locale);
 
   static ThemeData highContrastLight({AppLocaleCode locale = AppLocaleCode.en}) => _buildTheme(
     Brightness.light,
     AppSemanticColors.highContrastLight,
-    AppMaterialTokens.highContrastLight,
     locale: locale,
+    highContrast: true,
   );
 
   static ThemeData highContrastDark({AppLocaleCode locale = AppLocaleCode.en}) => _buildTheme(
     Brightness.dark,
     AppSemanticColors.highContrastDark,
-    AppMaterialTokens.highContrastDark,
     locale: locale,
+    highContrast: true,
   );
 
   static ThemeData _buildTheme(
     Brightness brightness,
-    AppSemanticColors colors,
-    AppMaterialTokens materials, {
+    AppSemanticColors colors, {
     AppLocaleCode locale = AppLocaleCode.en,
+    bool highContrast = false,
   }) {
     final isDark = brightness == Brightness.dark;
     final isMyanmar = locale == AppLocaleCode.my;
+    final isHighContrast = highContrast || colors.isHighContrast;
     final colorScheme = ColorScheme(
       brightness: brightness,
       primary: colors.primary,
@@ -70,14 +66,14 @@ abstract final class AppTheme {
       materialTapTargetSize: MaterialTapTargetSize.padded,
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: <TargetPlatform, PageTransitionsBuilder>{
-          TargetPlatform.iOS: LiquidMistPageTransitionsBuilder(),
-          TargetPlatform.android: LiquidMistPageTransitionsBuilder(),
-          TargetPlatform.macOS: LiquidMistPageTransitionsBuilder(),
+          TargetPlatform.iOS: AppPageTransitionsBuilder(),
+          TargetPlatform.android: AppPageTransitionsBuilder(),
+          TargetPlatform.macOS: AppPageTransitionsBuilder(),
         },
       ),
       colorScheme: colorScheme,
       scaffoldBackgroundColor: colors.canvas,
-      extensions: <ThemeExtension<dynamic>>[colors, materials],
+      extensions: <ThemeExtension<dynamic>>[colors],
       cardTheme: CardThemeData(
         color: colors.surface,
         elevation: 0,
@@ -95,27 +91,54 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         titleSpacing: 14,
         titleTextStyle: AppTypography.pageTitle(colors.textPrimary, myanmar: isMyanmar),
-        shape: Border(bottom: BorderSide(color: colors.border, width: 1)),
+        shape: Border(
+          bottom: BorderSide(
+            color: isHighContrast ? colors.controlBorder : colors.border,
+            width: 1,
+          ),
+        ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: colors.surface,
+        elevation: 0,
         surfaceTintColor: Colors.transparent,
         indicatorColor: colors.accentSoft,
         indicatorShape: AppRadius.pillShape,
-        height: isMyanmar ? 72 : 62,
+        height: isMyanmar ? 76 : 68,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        labelPadding: const EdgeInsets.fromLTRB(2, 4, 2, 0),
         iconTheme: WidgetStateProperty.resolveWith<IconThemeData>((states) {
           if (states.contains(WidgetState.selected)) {
             return IconThemeData(color: colors.accent, size: 22);
           }
-          return IconThemeData(color: colors.textMuted, size: 22);
+          return IconThemeData(color: colors.textSecondary, size: 22);
         }),
         labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((states) {
           if (states.contains(WidgetState.selected)) {
-            return AppTypography.navigationLabel(colors.accent, myanmar: isMyanmar);
+            return AppTypography.navigationLabel(
+              colors.accent,
+              myanmar: isMyanmar,
+            ).copyWith(fontWeight: FontWeight.w600);
           }
-          return AppTypography.navigationLabel(colors.textMuted, myanmar: isMyanmar);
+          return AppTypography.navigationLabel(colors.textSecondary, myanmar: isMyanmar);
         }),
+      ),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: colors.surface,
+        elevation: 0,
+        indicatorColor: colors.accentSoft,
+        indicatorShape: AppRadius.pillShape,
+        labelType: NavigationRailLabelType.all,
+        selectedIconTheme: IconThemeData(color: colors.accent, size: 22),
+        unselectedIconTheme: IconThemeData(color: colors.textSecondary, size: 22),
+        selectedLabelTextStyle: AppTypography.navigationLabel(
+          colors.accent,
+          myanmar: isMyanmar,
+        ).copyWith(fontWeight: FontWeight.w600),
+        unselectedLabelTextStyle: AppTypography.navigationLabel(
+          colors.textSecondary,
+          myanmar: isMyanmar,
+        ),
       ),
       chipTheme: ChipThemeData(
         brightness: brightness,
@@ -137,10 +160,7 @@ abstract final class AppTheme {
           if (states.contains(WidgetState.selected)) {
             return BorderSide(color: colors.accent, width: 1.5);
           }
-          return BorderSide(
-            color: materials.reduceTransparency ? colors.controlBorder : colors.border,
-            width: 1,
-          );
+          return BorderSide(color: isHighContrast ? colors.controlBorder : colors.border, width: 1);
         }),
         labelStyle: AppTypography.label(colors.textPrimary, myanmar: isMyanmar).copyWith(
           color: WidgetStateColor.resolveWith((states) {
@@ -213,7 +233,11 @@ abstract final class AppTheme {
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: colors.surfaceElevated,
+        modalBackgroundColor: colors.surfaceElevated,
+        modalBarrierColor: isDark ? AppPalette.darkScrim : AppPalette.lightScrim,
         surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        modalElevation: 0,
         clipBehavior: Clip.antiAlias,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),

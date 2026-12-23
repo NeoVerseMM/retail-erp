@@ -31,10 +31,8 @@ export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
         <span
           aria-hidden="true"
           className={cn(
-            "pointer-events-none block size-4 rounded-[var(--radius-circle)] shadow-xs transition-[transform,width] duration-[var(--motion-micro)] ease-[var(--ease-standard)] group-enabled:group-active:w-[1.125rem]",
-            checked
-              ? "translate-x-5 group-enabled:group-active:translate-x-[1.125rem] bg-[var(--accent-primary-ink)]"
-              : "translate-x-0.5 bg-[var(--text-secondary)]",
+            "erp-switch-thumb pointer-events-none block rounded-[var(--radius-pill)]",
+            checked ? "erp-switch-thumb-checked" : "erp-switch-thumb-unchecked",
           )}
         />
       </button>

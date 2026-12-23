@@ -19,6 +19,7 @@ class AppLoadingState extends StatelessWidget {
     final colors = context.appColors;
     final resolvedMessage = message ?? context.l10n.loadingLabel;
     final hasMyanmar = context.isMyanmarLocale || _myanmarScriptPattern.hasMatch(resolvedMessage);
+    final reduceMotion = AppMotion.shouldReduceMotion(context);
     return Center(
       child: Semantics(
         container: true,
@@ -28,7 +29,7 @@ class AppLoadingState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              CircularProgressIndicator(color: colors.accent),
+              CircularProgressIndicator(value: reduceMotion ? 0.72 : null, color: colors.accent),
               const SizedBox(height: AppSpacing.md),
               Text(
                 resolvedMessage,
@@ -178,7 +179,7 @@ class _SignatureFeedbackChamber extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final highContrast = MediaQuery.highContrastOf(context);
+    final highContrast = context.isHighContrast;
     final borderColor = highContrast
         ? accentColor
         : Color.alphaBlend(accentColor.withValues(alpha: isDark ? 0.28 : 0.26), colors.border);
@@ -254,7 +255,7 @@ class AppErrorBanner extends StatelessWidget {
     final trimmedRequestId = requestId?.trim();
     final hasRequestId = trimmedRequestId != null && trimmedRequestId.isNotEmpty;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final highContrast = MediaQuery.highContrastOf(context);
+    final highContrast = context.isHighContrast;
     final discGlyphColor = highContrast ? const Color(0xFFD70015) : const Color(0xFFFF3B30);
 
     final messageText = Text(
@@ -331,8 +332,8 @@ class AppErrorBanner extends StatelessWidget {
   }
 }
 
-/// Non-blocking opaque Liquid Mist offline/reconnecting strip (`ADR-0011` Wave 3A)
-/// displayed inside [PortalShellScreen] without obstructing cached tab navigation.
+/// Non-blocking opaque offline/reconnecting strip displayed inside
+/// [PortalShellScreen] without obstructing cached tab navigation.
 class AppOfflineBanner extends StatelessWidget {
   const AppOfflineBanner({super.key, required this.onReconnect, this.isReconnecting = false});
 
@@ -347,7 +348,7 @@ class AppOfflineBanner extends StatelessWidget {
     final message = l10n.offlineBannerMessage;
     final hasMyanmar = isMyanmar || _myanmarScriptPattern.hasMatch(message);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final highContrast = MediaQuery.highContrastOf(context);
+    final highContrast = context.isHighContrast;
     final discGlyphColor = highContrast ? const Color(0xFFC93400) : const Color(0xFFFF9500);
 
     return _SignatureFeedbackChamber(

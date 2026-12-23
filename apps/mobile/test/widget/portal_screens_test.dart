@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:retail_erp_mobile/app.dart';
 import 'package:retail_erp_mobile/core/di/core_providers.dart';
+import 'package:retail_erp_mobile/core/format/date_formatter.dart';
+import 'package:retail_erp_mobile/core/l10n/app_l10n.dart';
+import 'package:retail_erp_mobile/core/preferences/preferences_models.dart';
 import 'package:retail_erp_mobile/core/router/app_router.dart';
 import 'package:retail_erp_mobile/core/security/token_storage.dart';
 import 'package:retail_erp_mobile/features/auth/domain/auth_models.dart';
@@ -559,6 +562,183 @@ void main() {
       expect(find.text('REVERSE'), findsNothing);
       expect(find.textContaining('PAYMENT_ALLOCATION'), findsNothing);
       expect(find.textContaining('EXPIRY_SWEEP'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'PortalInvoiceDetailScreen renders dueAt, creditedTotal, returnedTotal, and discounts cleanly in EN & MY at 2.0x scale',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final handle = tester.ensureSemantics();
+      try {
+        for (final locale in const <AppLocaleCode>[AppLocaleCode.en, AppLocaleCode.my]) {
+          final l10n = AppL10n.forLocale(locale);
+          final authRepo = MockAuthRepository();
+          final portalRepo = MockPortalRepository();
+          stubPortal(authRepo, portalRepo);
+
+          when(() => authRepo.restoreSession()).thenAnswer(
+            (_) async => AuthSession(
+              actorType: AppActorType.customer,
+              audience: 'retail-erp:portal',
+              user: const AuthUser(id: 'cu-1', fullName: 'Min Aung', phone: '09123456789'),
+              tenant: const AuthTenant(
+                id: 't-1',
+                slug: 'duwun-star',
+                domainCode: 'DUWUNSTAR',
+                name: 'Demo Electronics',
+                status: 'ACTIVE',
+                defaultCurrency: 'MMK',
+                currencyScale: 0,
+                timezone: 'Asia/Yangon',
+              ),
+              customer: const AuthCustomerSummary(
+                id: 'c-1',
+                code: 'CUST-001',
+                name: 'Min Aung',
+                phone: '09123456789',
+              ),
+              portalPreferences: PortalPreferences(
+                themeMode: AppThemePreference.light,
+                locale: locale,
+              ),
+            ),
+          );
+          when(() => portalRepo.getProfile()).thenAnswer(
+            (_) async => PortalProfile(
+              customerId: 'c-1',
+              customerUserId: 'cu-1',
+              tenantId: 't-1',
+              tenantSlug: 'demo-shop',
+              tenantName: 'Demo Electronics',
+              defaultCurrency: 'MMK',
+              currencyScale: 0,
+              code: 'CUST-001',
+              name: 'Min Aung',
+              phone: '09123456789',
+              creditLimit: '500000.0000',
+              outstandingArBalance: '40000.0000',
+              loyaltyBalance: '340.0000',
+              isActive: true,
+              preferences: PortalPreferences(themeMode: AppThemePreference.light, locale: locale),
+            ),
+          );
+          when(() => portalRepo.getInvoiceDetail('inv-1')).thenAnswer(
+            (_) async => const PortalInvoiceDetail(
+              id: 'inv-1',
+              invoiceNumber: 'INV-2026-0001',
+              sourceType: 'LIVE_SALE',
+              status: 'FINALIZED',
+              issuedAt: '2026-11-20T10:00:00.000Z',
+              dueAt: '2026-12-20T00:00:00.000Z',
+              subtotal: '200000.0000',
+              discountTotal: '25000.0000',
+              taxTotal: '0.0000',
+              grandTotal: '175000.0000',
+              paidTotal: '100000.0000',
+              creditedTotal: '15000.0000',
+              returnedTotal: '20000.0000',
+              outstandingAmount: '40000.0000',
+              items: <PortalInvoiceItem>[
+                PortalInvoiceItem(
+                  id: 'item-1',
+                  descriptionSnapshot: 'LED Panel 24W',
+                  quantity: '8.0000',
+                  unitPrice: '25000.0000',
+                  discountAmount: '0.0000',
+                  taxRate: '0.00',
+                  taxAmount: '0.0000',
+                  lineTotal: '200000.0000',
+                ),
+              ],
+              discounts: <PortalInvoiceDiscount>[
+                PortalInvoiceDiscount(
+                  id: 'disc-1',
+                  discountType: 'PERCENTAGE',
+                  discountValue: '10.00',
+                  computedAmount: '20000.0000',
+                  reason: 'ဖောက်သည်အထူး လျှော့ဈေး',
+                ),
+                PortalInvoiceDiscount(
+                  id: 'disc-2',
+                  discountType: 'FIXED',
+                  discountValue: '5000.0000',
+                  computedAmount: '5000.0000',
+                  reason: 'Bulk cable bundle',
+                ),
+              ],
+            ),
+          );
+
+          tester.platformDispatcher.platformBrightnessTestValue = locale == AppLocaleCode.my
+              ? Brightness.dark
+              : Brightness.light;
+          await tester.pumpWidget(
+            ProviderScope(
+              key: ValueKey<String>('inv-detail-financials-${locale.apiValue}'),
+              overrides: [
+                authRepositoryProvider.overrideWithValue(authRepo),
+                portalRepositoryProvider.overrideWithValue(portalRepo),
+                tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+              ],
+              child: const MediaQuery(
+                data: MediaQueryData(textScaler: TextScaler.linear(2.0)),
+                child: RetailErpApp(),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.text(l10n.portalNavInvoices).last);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('INV-2026-0001').first);
+          await tester.pumpAndSettle();
+
+          final expectedDue =
+              '${l10n.dueDateLabel} ${DateFormatter.formatDate('2026-12-20T00:00:00.000Z')}';
+          expect(find.text(expectedDue), findsOneWidget);
+
+          final detailList = find.byType(ListView).first;
+          await tester.dragUntilVisible(
+            find.text(l10n.creditedTotalLabel),
+            detailList,
+            const Offset(0, -180),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text(l10n.creditedTotalLabel), findsOneWidget);
+          expect(find.text('15,000 MMK'), findsOneWidget);
+
+          await tester.dragUntilVisible(
+            find.text(l10n.returnedTotalLabel),
+            detailList,
+            const Offset(0, -180),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text(l10n.returnedTotalLabel), findsOneWidget);
+          expect(find.text('20,000 MMK'), findsWidgets);
+
+          await tester.dragUntilVisible(
+            find.text(l10n.discountsTitle),
+            detailList,
+            const Offset(0, -240),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text(l10n.discountsTitle), findsOneWidget);
+          expect(find.text('${l10n.discountTypeLabel('PERCENTAGE')} (10%)'), findsOneWidget);
+          expect(find.text('ဖောက်သည်အထူး လျှော့ဈေး'), findsOneWidget);
+          expect(find.text(l10n.discountTypeLabel('FIXED')), findsOneWidget);
+          expect(find.text('Bulk cable bundle'), findsOneWidget);
+          expect(find.text('5,000 MMK'), findsOneWidget);
+          expect(find.text('PERCENTAGE'), findsNothing);
+          expect(find.text('FIXED'), findsNothing);
+          await expectAccessible(tester);
+        }
+      } finally {
+        handle.dispose();
+      }
     },
   );
 }

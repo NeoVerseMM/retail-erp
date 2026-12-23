@@ -2,6 +2,10 @@ import {
   DESIGN_SYSTEM_VERSION,
   breakpoints,
   breakpointTiers,
+  iconography,
+  layoutGrid,
+  liquidGlass,
+  microSpacing,
   motion,
   motionDistanceCatalog,
   motionDurationCatalog,
@@ -50,11 +54,13 @@ describe("design system explorer helpers", () => {
     }
   });
 
-  it("verifies every alpha-composited Liquid Mist v3.3.0 material pair passes WCAG AA", () => {
+  it("verifies every alpha-composited Liquid Mist v3.5.0 material pair passes WCAG AA", () => {
     for (const mode of ["light", "dark"] as const) {
       const materialResults = buildMaterialContrastAudit(mode);
       expect(materialResults.length).toBeGreaterThanOrEqual(9);
       for (const entry of materialResults) {
+        expect(entry.webBlurPx).toBeGreaterThan(0);
+        expect(entry.webBlurPx).toBeLessThanOrEqual(16);
         expect(entry.ratio).toBeGreaterThanOrEqual(4.5);
         expect(entry.passes, `${mode} ${entry.tier} ${entry.label} (${entry.ratioFormatted})`).toBe(
           true,
@@ -63,15 +69,19 @@ describe("design system explorer helpers", () => {
     }
   });
 
-  it("verifies complete component governance specs, 4px grid, and Myanmar typography floor", () => {
+  it("verifies complete Web component governance specs, 4px grid, and Myanmar typography floor", () => {
     const integrity = evaluateDesignSystemIntegrity();
-    expect(DESIGN_SYSTEM_VERSION).toBe("3.4.0");
+    expect(DESIGN_SYSTEM_VERSION).toBe("3.5.0");
     expect(integrity.allSpecsComplete).toBe(true);
     expect(integrity.incompleteIds).toEqual([]);
     expect(integrity.componentCount).toBeGreaterThanOrEqual(10);
     expect(integrity.principleCount).toBeGreaterThanOrEqual(6);
     expect(integrity.spacingGridValid).toBe(true);
-    expect(integrity.mobileTouchFloorDp).toBeGreaterThanOrEqual(48);
+    expect(integrity.microSpacingValid).toBe(true);
+    expect(integrity.iconographyValid).toBe(true);
+    expect(integrity.layoutGridColumns).toBe(24);
+    expect(integrity.webFineTouchPx).toBe(24);
+    expect(integrity.webCoarseTouchPx).toBeGreaterThanOrEqual(44);
     expect(integrity.myanmarLineHeight).toBeGreaterThanOrEqual(1.6);
     expect(integrity.typographyRoleCount).toBe(15);
     expect(integrity.breakpointTierCount).toBe(5);
@@ -133,6 +143,34 @@ describe("design system explorer helpers", () => {
     expect(radii.sheet).toBe(radii["2xl"]);
   });
 
+  it("verifies the canonical Web-only Liquid Glass v3.5.0 optical token contract", () => {
+    expect(DESIGN_SYSTEM_VERSION).toBe("3.5.0");
+    expect(Object.keys(liquidGlass.saturationBoost)).toEqual([
+      "webChrome",
+      "webFloating",
+      "webOverlay",
+    ]);
+    expect(liquidGlass.saturationBoost.webChrome).toBe(1.4);
+    expect(liquidGlass.saturationBoost.webFloating).toBe(1.45);
+    expect(liquidGlass.saturationBoost.webOverlay).toBe(1.45);
+
+    expect(liquidGlass.scrollEdgeHeightPx).toBe(14);
+
+    expect(liquidGlass.timing.segmentedGlideMs).toBe(420);
+    expect(liquidGlass.timing.popupOpenMs).toBe(230);
+    expect(liquidGlass.timing.popupCloseMs).toBe(185);
+    expect(liquidGlass.timing.popupCloseMs).toBeLessThan(liquidGlass.timing.popupOpenMs);
+    expect(liquidGlass.timing.segmentedEase.css).toBe("cubic-bezier(0.22, 1, 0.36, 1)");
+    expect(liquidGlass.timing.popupOpenEase.css).toBe("cubic-bezier(0.22, 1.12, 0.36, 1)");
+    expect(liquidGlass.timing.popupCloseEase.css).toBe("cubic-bezier(0.22, 1, 0.36, 1)");
+
+    expect(liquidGlass.rim.light.topAlpha).toBe(0.92);
+    expect(liquidGlass.rim.light.edgeAlpha).toBe(0.34);
+    expect(liquidGlass.rim.dark.topAlpha).toBe(0.24);
+    expect(liquidGlass.rim.dark.edgeAlpha).toBe(0.14);
+    expect(liquidGlass.rim.light.topAlpha).toBeGreaterThan(liquidGlass.rim.dark.topAlpha);
+  });
+
   it("verifies the canonical Liquid Mist Motion duration, easing, distance, and scale catalogs", () => {
     expect(motionDurationCatalog).toHaveLength(7);
     expect(motionDurationCatalog.map((token) => token.id)).toEqual([
@@ -155,6 +193,17 @@ describe("design system explorer helpers", () => {
     expect(new Set(motionEasingCatalog.map((spec) => spec.cssValue)).size).toBe(4);
     expect(motionDistanceCatalog).toHaveLength(3);
     expect(motionDistanceCatalog.map((spec) => spec.px)).toEqual([2, 4, 8]);
+  });
+
+  it("verifies v3.5.0 microSpacing, iconography, and 24-column layoutGrid tokens", () => {
+    expect(microSpacing).toEqual({ px2: 2, px6: 6, px10: 10 });
+    expect(iconography.size).toEqual({ xs: 12, sm: 14, md: 16, lg: 18, xl: 20 });
+    expect(iconography.gap).toEqual({ tight: 4, compact: 6, default: 8, relaxed: 12 });
+    expect(iconography.well).toEqual({ sm: 24, md: 32, lg: 36 });
+    expect(iconography.stroke).toEqual({ default: 1.75, emphasis: 2.25 });
+    expect(layoutGrid.columns).toBe(24);
+    expect(layoutGrid.guttersPx).toEqual({ compact: 12, standard: 16, wide: 24 });
+    expect(layoutGrid.maxWidthPx).toEqual({ workspace: 1600, console: 1440 });
   });
 
   it("clears prior manual schemeOverride on global theme round-trip (LIGHT -> ds-scheme-dark -> global DARK -> global LIGHT)", () => {

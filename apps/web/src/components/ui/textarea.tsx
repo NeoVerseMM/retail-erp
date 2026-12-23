@@ -55,7 +55,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
     }
 
     return (
-      <div className={cn("min-w-0 space-y-1", wrapperClassName)}>
+      <div className={cn("min-w-0 space-y-1.5", wrapperClassName)}>
         {textareaElement}
         <p
           id={messageId}

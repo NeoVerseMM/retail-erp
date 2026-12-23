@@ -41,11 +41,11 @@ function ToneGlyph({ tone }: { readonly tone: FleetTone | "success" }) {
     <span
       aria-hidden="true"
       className={cn(
-        "inline-flex size-8.5 shrink-0 items-center justify-center rounded-[11px]",
+        "inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)]",
         well,
       )}
     >
-      <AppleSemanticFillGlyph kind={tone} className="size-4" />
+      <AppleSemanticFillGlyph kind={tone} className="size-4 shrink-0" />
     </span>
   );
 }
@@ -248,8 +248,8 @@ export function FleetHealthRingCard({ overview }: { readonly overview: PlatformO
               />
             ))}
           </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="erp-type-financial-amount text-[var(--text-primary)] tabular-nums">
+          <div className="absolute inset-0 flex flex-col items-center justify-center px-4 text-center">
+            <span className="erp-type-section-title font-bold text-[var(--text-primary)] tabular-nums">
               {totals.totalTenants}
             </span>
             <span className="erp-type-caption mt-0.5">{t("platform.metricTotalShops")}</span>
@@ -317,9 +317,9 @@ export function FleetHealthRingCard({ overview }: { readonly overview: PlatformO
         <div className="flex min-w-0 items-center gap-2.5">
           <span
             aria-hidden="true"
-            className="inline-flex size-7 shrink-0 items-center justify-center rounded-[9px] bg-[var(--status-info-bg)] text-[var(--accent-interactive)]"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--status-info-bg)] text-[var(--accent-interactive)]"
           >
-            <Users className="size-3.5" />
+            <Users className="size-4 shrink-0" />
           </span>
           <div className="min-w-0">
             <p className="erp-type-label truncate text-[var(--text-primary)] tabular-nums">
@@ -431,7 +431,7 @@ export function FleetAttentionCard({
         description={t("platform.fleet.attentionDesc")}
         action={
           items.length > 0 ? (
-            <span className="erp-type-caption inline-grid h-5 min-w-5.5 place-items-center rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-1.5 font-medium text-[var(--status-warning-fg)] tabular-nums">
+            <span className="erp-type-caption inline-grid h-5 min-w-5 place-items-center rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-1.5 font-medium text-[var(--status-warning-fg)] tabular-nums">
               {items.length}
             </span>
           ) : null
@@ -482,7 +482,7 @@ export function FleetAttentionCard({
                     {view.value}
                   </span>
                   <ChevronRight
-                    className="size-4 text-[var(--text-muted)] transition-transform duration-[var(--motion-fast)] group-hover:translate-x-0.5 group-hover:text-[var(--accent-interactive)]"
+                    className="size-4 shrink-0 text-[var(--text-muted)] transition-transform duration-[var(--motion-fast)] group-hover:translate-x-0.5 group-hover:text-[var(--accent-interactive)]"
                     aria-hidden="true"
                   />
                 </Link>
@@ -675,11 +675,11 @@ export function FleetActivityCard({
                   <span
                     aria-hidden="true"
                     className={cn(
-                      "inline-flex size-7.5 shrink-0 items-center justify-center rounded-full",
+                      "inline-flex size-8 shrink-0 items-center justify-center rounded-full",
                       iconTone,
                     )}
                   >
-                    <Icon className="size-3.5" />
+                    <Icon className="size-4 shrink-0" />
                   </span>
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="erp-type-body text-[var(--text-primary)]">

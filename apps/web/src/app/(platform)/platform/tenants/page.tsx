@@ -77,7 +77,6 @@ export default function PlatformTenantsPage() {
       <Card variant="worklist">
         <FilterToolbar
           embedded
-          className="px-4 py-3"
           searchValue={searchInput}
           onSearchChange={(val) => {
             setSearchInput(val);
@@ -121,7 +120,7 @@ export default function PlatformTenantsPage() {
         ) : tenants.length === 0 ? (
           <div className="p-4">
             <EmptyState
-              icon={<Building2 className="size-6" aria-hidden="true" />}
+              icon={<Building2 className="size-4" aria-hidden="true" />}
               title={t("platform.noShopsTitle")}
               description={t("platform.noShopsDesc")}
               secondaryAction={

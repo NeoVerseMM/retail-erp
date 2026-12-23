@@ -17,7 +17,7 @@ import {
 
 test.describe.configure({ mode: "default" });
 
-test.describe("Liquid Mist v3.3 — Tier 1 & 2: /admin/design-system Explorer v3.3 Showcase", () => {
+test.describe("Liquid Mist v3.5 — Tier 1 & 2: /admin/design-system Web Explorer Showcase", () => {
   let context: BrowserContext;
   let page: Page;
   let apiRequest: APIRequestContext;
@@ -35,13 +35,13 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: /admin/design-system Explorer v3
     await apiRequest?.dispose();
   });
 
-  test("Tier 1: Explorer declares v3.4.0 and showcases all 15 distinct semantic typography roles + live EN/MY comparison", async () => {
+  test("Tier 1: Explorer declares v3.5.0 and showcases all 15 distinct semantic typography roles + live EN/MY comparison", async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await navigateAdminRoute(page, "/admin/design-system");
     await expect(page.getByTestId("design-system-page")).toBeVisible();
     await page.getByTestId("ds-tab-foundations").click();
 
-    await expect(page.getByText("v3.4.0 · WCAG AA")).toBeVisible();
+    await expect(page.getByText("v3.5.0 · WCAG AA")).toBeVisible();
 
     // Verify EN + MY + mixed-script typography documentation with exact word-boundary Inter
     const mainText = await page.locator("main").innerText();
@@ -188,10 +188,25 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: /admin/design-system Explorer v3
     await page.getByTestId("ds-trigger-toast-btn").click();
     await expect(page.getByTestId("erp-toast-info")).toBeVisible();
 
+    // Verify Web-only Patterns & Governance contract (ADR-0023)
+    await page.getByTestId("ds-tab-patterns").click();
+    await expect(page.getByTestId("ds-web-component-catalog")).toBeVisible();
+    const patternsText = await page.getByTestId("ds-panel-patterns").innerText();
+    expect(patternsText).toContain("Web Component Governance Catalog");
+    expect(patternsText).not.toContain("Mobile Implementation");
+    expect(patternsText).not.toContain("Flutter σ");
+
+    await page.getByTestId("ds-tab-governance").click();
+    await expect(page.getByTestId("ds-platform-boundary-note")).toBeVisible();
+    const governanceText = await page.getByTestId("ds-panel-governance").innerText();
+    expect(governanceText).toContain("ADR-0023");
+    expect(governanceText).toContain("generated/tokens.css");
+
     // Check every Explorer tab for zero overflow at desktop and mobile viewports
     const tabIds = [
       "ds-tab-foundations",
       "ds-tab-geometry",
+      "ds-tab-motion",
       "ds-tab-components",
       "ds-tab-patterns",
       "ds-tab-governance",

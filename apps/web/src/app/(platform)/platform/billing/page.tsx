@@ -451,7 +451,7 @@ function PlatformBillingContent() {
               onClick={() => sweepMutation.mutate(true)}
               data-testid="billing-sweep-dry-run-btn"
             >
-              <Clock3 className="size-3.5" aria-hidden="true" />
+              <Clock3 className="size-3.5 shrink-0" aria-hidden="true" />
               <span>{t("platform.billingSweepPreviewBtn")}</span>
             </Button>
             <Button
@@ -463,7 +463,7 @@ function PlatformBillingContent() {
               data-testid="billing-sweep-run-btn"
             >
               <RefreshCw
-                className={`size-3.5 ${sweepMutation.isPending ? "animate-spin" : ""}`}
+                className={`size-3.5 shrink-0 ${sweepMutation.isPending ? "animate-spin" : ""}`}
                 aria-hidden="true"
               />
               <span>{t("platform.billingSweepRunBtn")}</span>
@@ -474,7 +474,7 @@ function PlatformBillingContent() {
               onClick={() => setIssueOpen(true)}
               data-testid="billing-issue-invoice-btn"
             >
-              <Plus className="size-4" aria-hidden="true" />
+              <Plus className="size-3.5 shrink-0" aria-hidden="true" />
               <span>{t("platform.billingIssueInvoiceBtn")}</span>
             </Button>
           </>
@@ -671,7 +671,7 @@ function PlatformBillingContent() {
                             onClick={() => confirmPaymentMutation.mutate(pendingPay.id)}
                             data-testid={`confirm-payment-btn-${inv.invoiceNumber}`}
                           >
-                            <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                            <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
                             <span>{t("platform.billingConfirmBtn")}</span>
                           </Button>
                           <Button
@@ -687,7 +687,7 @@ function PlatformBillingContent() {
                             }}
                             data-testid={`reject-payment-btn-${inv.invoiceNumber}`}
                           >
-                            <XCircle className="size-3.5" aria-hidden="true" />
+                            <XCircle className="size-3.5 shrink-0" aria-hidden="true" />
                             <span>{t("platform.billingRejectBtn")}</span>
                           </Button>
                         </div>
@@ -710,7 +710,6 @@ function PlatformBillingContent() {
         />
         <FilterToolbar
           embedded
-          className="px-4 py-3"
           searchValue={searchInput}
           onSearchChange={(val) => {
             setSearchInput(val);
@@ -753,7 +752,7 @@ function PlatformBillingContent() {
         ) : invoices.length === 0 ? (
           <div className="p-4">
             <EmptyState
-              icon={<ReceiptText className="size-6" aria-hidden="true" />}
+              icon={<ReceiptText className="size-4" aria-hidden="true" />}
               title={t("platform.billingEmptyTitle")}
               description={t("platform.billingEmptyDesc")}
               actionLabel={t("platform.billingIssueInvoiceBtn")}

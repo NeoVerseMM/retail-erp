@@ -5994,6 +5994,17 @@ export interface components {
             notes?: string | null;
             referenceNo?: string | null;
             unallocatedAmount: string;
+            tenantName?: string | null;
+            tenantNameSecondary?: string | null;
+            shopTagline?: string | null;
+            shopPhone?: string | null;
+            shopAddress?: string | null;
+            receiptHeaderNote?: string | null;
+            footerNote?: string | null;
+            kbzPayPhone?: string | null;
+            kbzPayName?: string | null;
+            wavePayPhone?: string | null;
+            wavePayName?: string | null;
             allocations: components["schemas"]["PortalReceiptAllocationDto"][];
         };
         PortalLoyaltyTransactionDto: {
@@ -13410,6 +13421,8 @@ export interface operations {
                 sortOrder?: "asc" | "desc";
                 status?: "FINALIZED" | "MIGRATED" | "VOIDED";
                 unpaidOnly?: boolean;
+                /** @description Optional case-insensitive search across invoice number, original invoice number, and notes. */
+                search?: string;
             };
             header?: never;
             path?: never;
@@ -13478,6 +13491,8 @@ export interface operations {
                 page?: number;
                 limit?: number;
                 sortOrder?: "asc" | "desc";
+                /** @description Optional case-insensitive search across receipt number, payment number, reference number, and notes. */
+                search?: string;
             };
             header?: never;
             path?: never;

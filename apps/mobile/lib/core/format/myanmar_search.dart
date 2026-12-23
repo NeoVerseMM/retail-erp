@@ -5,6 +5,28 @@ const String _myanmarWa = '\u101d'; // ဝ (Myanmar letter wa)
 const String _dotThenAsat = '\u1037\u103a'; // င့် (NFC canonical diacritic order)
 const String _asatThenDot = '\u103a\u1037'; // င့် (keyboard/non-NFC diacritic order)
 const int _maxPositionalWaVariants = 3;
+const int _myanmarDigitZeroCodeUnit = 0x1040;
+const int _myanmarDigitNineCodeUnit = 0x1049;
+const int _asciiDigitZeroCodeUnit = 0x30;
+
+/// Converts Unicode Myanmar digits `U+1040..U+1049` (`၀`–`၉`) to ASCII
+/// `'0'..'9'`, preserving all other characters unchanged.
+String normalizeMyanmarDigits(String input) {
+  if (input.isEmpty) {
+    return input;
+  }
+  StringBuffer? buffer;
+  for (var i = 0; i < input.length; i++) {
+    final unit = input.codeUnitAt(i);
+    if (unit >= _myanmarDigitZeroCodeUnit && unit <= _myanmarDigitNineCodeUnit) {
+      buffer ??= StringBuffer(input.substring(0, i));
+      buffer.writeCharCode(_asciiDigitZeroCodeUnit + (unit - _myanmarDigitZeroCodeUnit));
+    } else if (buffer != null) {
+      buffer.writeCharCode(unit);
+    }
+  }
+  return buffer == null ? input : buffer.toString();
+}
 
 /// Trims outer whitespace while preserving user-entered Myanmar characters.
 String normalizeBilingualText(String value) => value.trim();

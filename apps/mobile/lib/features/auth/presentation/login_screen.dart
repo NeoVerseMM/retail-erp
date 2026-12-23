@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/errors/app_failure.dart';
+import '../../../core/format/myanmar_search.dart';
 import '../../../core/l10n/app_l10n.dart';
 import '../../../core/preferences/preferences_controller.dart';
 import '../../../core/preferences/preferences_models.dart';
@@ -11,6 +12,21 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_widgets.dart';
 import 'auth_controller.dart';
+
+/// Normalizes Unicode Myanmar digits (`၀`–`၉`) to ASCII (`0`–`9`) on input
+/// while preserving all other characters and cursor offsets.
+class MyanmarDigitsNormalizingFormatter extends TextInputFormatter {
+  const MyanmarDigitsNormalizingFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final normalized = normalizeMyanmarDigits(newValue.text);
+    if (normalized == newValue.text) {
+      return newValue;
+    }
+    return newValue.copyWith(text: normalized, composing: TextRange.empty);
+  }
+}
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key, this.isReleaseMode = kReleaseMode});
@@ -22,6 +38,8 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
+  static final RegExp _passcodePattern = RegExp(r'^\d{6,12}$');
+
   final _formKey = GlobalKey<FormState>();
 
   final _phoneController = TextEditingController();
@@ -42,9 +60,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       return;
     }
     FocusScope.of(context).unfocus();
+    final normalizedPhone = normalizeMyanmarDigits(_phoneController.text).trim();
+    final normalizedPasscode = normalizeMyanmarDigits(_passcodeController.text).trim();
     await ref
         .read(authControllerProvider.notifier)
-        .portalLogin(phone: _phoneController.text, passcode: _passcodeController.text);
+        .portalLogin(phone: normalizedPhone, passcode: normalizedPasscode);
   }
 
   @override
@@ -222,11 +242,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             enabled: !isBusy,
                             keyboardType: TextInputType.phone,
                             textInputAction: TextInputAction.next,
+                            inputFormatters: <TextInputFormatter>[
+                              const MyanmarDigitsNormalizingFormatter(),
+                              LengthLimitingTextInputFormatter(32),
+                            ],
                             prefixIcon: const Icon(Icons.phone_outlined, size: 18),
                             autofillHints: const <String>[AutofillHints.telephoneNumber],
                             validator: (value) {
-                              final trimmed = value?.trim() ?? '';
-                              if (trimmed.length < 6) {
+                              final trimmed = normalizeMyanmarDigits(value ?? '').trim();
+                              if (trimmed.length < 6 || trimmed.length > 32) {
                                 return l10n.phoneInvalidError;
                               }
                               return null;
@@ -242,7 +266,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             keyboardType: TextInputType.number,
                             textInputAction: TextInputAction.done,
                             inputFormatters: <TextInputFormatter>[
+                              const MyanmarDigitsNormalizingFormatter(),
                               FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(12),
                             ],
                             prefixIcon: const Icon(Icons.pin_outlined, size: 18),
                             suffixIcon: IconButton(
@@ -267,8 +293,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ),
                             onFieldSubmitted: (_) => _submit(),
                             validator: (value) {
-                              final trimmed = value?.trim() ?? '';
-                              if (trimmed.length < 6) {
+                              final trimmed = normalizeMyanmarDigits(value ?? '').trim();
+                              if (trimmed.length < 6 ||
+                                  trimmed.length > 12 ||
+                                  !_passcodePattern.hasMatch(trimmed)) {
                                 return l10n.passcodeInvalidError;
                               }
                               return null;

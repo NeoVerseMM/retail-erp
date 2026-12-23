@@ -3,13 +3,14 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_tokens.dart';
 
-/// Calm, performance-first Liquid Mist page transition:
+/// Calm, performance-first native Material 3 page transition:
 /// - Forward: subtle opacity settle + 4 dp vertical travel over `AppMotion.page` (260 ms)
 ///   with `AppMotion.curveEnter`.
 /// - Reverse: crisp opacity exit over `AppMotion.fast` (160 ms) with `AppMotion.curveExit`.
+/// - Reduced Motion (`AppMotion.shouldReduceMotion`): skips opacity/translate motion cleanly.
 /// - Interactive iOS swipe-back gestures follow the finger horizontally 1:1.
-class LiquidMistPageTransitionsBuilder extends PageTransitionsBuilder {
-  const LiquidMistPageTransitionsBuilder();
+class AppPageTransitionsBuilder extends PageTransitionsBuilder {
+  const AppPageTransitionsBuilder();
 
   @override
   Widget buildTransitions<T>(
@@ -26,18 +27,18 @@ class LiquidMistPageTransitionsBuilder extends PageTransitionsBuilder {
       ).animate(animation);
       return SlideTransition(position: slideAnimation, child: child);
     }
-    return buildLiquidMistRouteTransition(context: context, animation: animation, child: child);
+    return buildAppRouteTransition(context: context, animation: animation, child: child);
   }
 }
 
 /// Shared compositor-only route transition builder used by both
-/// [LiquidMistPageTransitionsBuilder] and `go_router` [CustomTransitionPage] routes.
-Widget buildLiquidMistRouteTransition({
+/// [AppPageTransitionsBuilder] and `go_router` [CustomTransitionPage] routes.
+Widget buildAppRouteTransition({
   required BuildContext context,
   required Animation<double> animation,
   required Widget child,
 }) {
-  if (animation.status == AnimationStatus.completed) {
+  if (AppMotion.shouldReduceMotion(context) || animation.status == AnimationStatus.completed) {
     return child;
   }
 
@@ -84,6 +85,14 @@ class _AppPressScaleState extends State<AppPressScale> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.shouldReduceMotion(context) && _pressed) {
+      _pressed = false;
+    }
+  }
+
+  @override
   void didUpdateWidget(covariant AppPressScale oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!widget.enabled && _pressed) {
@@ -93,7 +102,7 @@ class _AppPressScaleState extends State<AppPressScale> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled) {
+    if (!widget.enabled || AppMotion.shouldReduceMotion(context)) {
       return widget.child;
     }
     return Listener(
@@ -103,17 +112,18 @@ class _AppPressScaleState extends State<AppPressScale> {
       onPointerCancel: (_) => _setPressed(false),
       child: AnimatedScale(
         scale: _pressed ? AppMotion.scalePress : 1.0,
-        duration: AppMotion.micro,
-        curve: AppMotion.curveStandard,
+        duration: AppMotion.duration(context, AppMotion.micro),
+        curve: AppMotion.curve(context, AppMotion.curveStandard),
         child: widget.child,
       ),
     );
   }
 }
 
-/// Creates a `go_router` [CustomTransitionPage] aligned to Liquid Mist motion
-/// durations (`AppMotion.page` enter / `AppMotion.fast` exit).
-Page<T> buildLiquidMistPage<T>({
+/// Creates a `go_router` [CustomTransitionPage] aligned to mobile motion durations
+/// (`AppMotion.page` enter / `AppMotion.fast` exit, collapsing to `Duration.zero`
+/// under `AppMotion.shouldReduceMotion`).
+Page<T> buildAppPage<T>({
   required BuildContext context,
   required LocalKey key,
   required Widget child,
@@ -121,8 +131,8 @@ Page<T> buildLiquidMistPage<T>({
   return CustomTransitionPage<T>(
     key: key,
     child: child,
-    transitionDuration: AppMotion.page,
-    reverseTransitionDuration: AppMotion.fast,
+    transitionDuration: AppMotion.duration(context, AppMotion.page),
+    reverseTransitionDuration: AppMotion.duration(context, AppMotion.fast),
     transitionsBuilder:
         (
           BuildContext ctx,
@@ -130,11 +140,7 @@ Page<T> buildLiquidMistPage<T>({
           Animation<double> secondaryAnimation,
           Widget pageChild,
         ) {
-          return buildLiquidMistRouteTransition(
-            context: ctx,
-            animation: animation,
-            child: pageChild,
-          );
+          return buildAppRouteTransition(context: ctx, animation: animation, child: pageChild);
         },
   );
 }

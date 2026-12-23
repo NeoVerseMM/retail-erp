@@ -1969,7 +1969,7 @@ export default function PosPage() {
   const renderGrandTotalAmount = (withStatus: boolean) =>
     totalsState === "calculated" && effectivePreview ? (
       <span className="inline-flex items-baseline font-sans whitespace-nowrap tabular-nums">
-        <span className="erp-type-financial-amount leading-tight text-[var(--text-primary)]">
+        <span className="erp-type-financial-amount text-[var(--text-primary)]">
           {formatMoneyDisplay(effectivePreview.grandTotal, currencyScale, "")}
         </span>{" "}
         <span className="erp-type-caption ml-1 font-medium text-[var(--text-muted)]">
@@ -1978,7 +1978,7 @@ export default function PosPage() {
       </span>
     ) : totalsState === "empty" ? (
       <span className="inline-flex items-baseline font-sans whitespace-nowrap tabular-nums">
-        <span className="erp-type-financial-amount leading-tight text-[var(--text-muted)]">
+        <span className="erp-type-financial-amount text-[var(--text-muted)]">
           {formatMoneyDisplay("0", currencyScale, "")}
         </span>{" "}
         <span className="erp-type-caption ml-1 font-medium text-[var(--text-muted)]">
@@ -1990,13 +1990,13 @@ export default function PosPage() {
         <span className="inline-flex items-baseline font-sans whitespace-nowrap text-[var(--text-muted)] tabular-nums">
           {effectivePreview ? (
             <>
-              <span className="erp-type-financial-amount leading-tight text-inherit">
+              <span className="erp-type-financial-amount text-inherit">
                 {formatMoneyDisplay(effectivePreview.grandTotal, currencyScale, "")}
               </span>{" "}
               <span className="erp-type-caption ml-1 font-medium text-inherit">{currency}</span>
             </>
           ) : (
-            <span className="erp-type-financial-amount leading-tight text-inherit">—</span>
+            <span className="erp-type-financial-amount text-inherit">—</span>
           )}
         </span>
         {withStatus ? (
@@ -2074,7 +2074,7 @@ export default function PosPage() {
                       >
                         {t("pos.parkedCarts")}
                       </span>
-                      <span className="rounded-[var(--radius-pill)] bg-[var(--accent-interactive)] px-1.5 py-0.5 text-[11px] leading-none font-semibold text-white tabular-nums">
+                      <span className="erp-type-label rounded-[var(--radius-pill)] bg-[var(--accent-interactive)] px-1.5 py-0.5 text-white tabular-nums">
                         {heldCarts.length}
                       </span>
                     </button>
@@ -2210,7 +2210,7 @@ export default function PosPage() {
               className="flex h-full min-h-[160px] flex-col items-center justify-center gap-1.5 px-4 py-6 text-center"
             >
               <div className="inline-flex size-9 items-center justify-center rounded-[var(--radius-circle)] bg-[var(--bg-surface-muted)] text-[var(--text-muted)]">
-                <ShoppingCart className="size-4" aria-hidden="true" />
+                <ShoppingCart className="size-4 shrink-0" aria-hidden="true" />
               </div>
               <p className="erp-type-body-strong text-[var(--text-primary)]">
                 {t("pos.emptyCartTitle")}
@@ -2221,7 +2221,7 @@ export default function PosPage() {
             </div>
           ) : (
             <>
-              <div className="flex items-center justify-between gap-2 bg-[var(--bg-surface-muted)]/35 px-3 py-1.5 text-[11px] text-[var(--text-muted)] @[365px]/cart:px-3.5">
+              <div className="erp-type-caption flex items-center justify-between gap-2 bg-[var(--bg-surface-muted)]/35 px-3 py-1.5 text-[var(--text-muted)] @[365px]/cart:px-3.5">
                 <span className="truncate">{t("pos.swipeToDeleteHint")}</span>
                 <span className="hidden shrink-0 @[330px]/cart:inline">
                   {t("pos.tapPriceToEditHint")}
@@ -2683,7 +2683,7 @@ export default function PosPage() {
                             }}
                             className="erp-compact-hit inline-flex size-6 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)]/70 transition-colors hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] [@media(pointer:coarse)]:size-[26px]"
                           >
-                            <X className="size-3.5" aria-hidden="true" />
+                            <X className="size-3.5 shrink-0" aria-hidden="true" />
                           </button>
                         ) : null}
                       </div>
@@ -2781,12 +2781,12 @@ export default function PosPage() {
                           }`}
                         >
                           {isWarning ? (
-                            <AlertTriangle className="size-3.5" strokeWidth={2.5} />
+                            <AlertTriangle className="size-3.5 shrink-0" />
                           ) : (
-                            <Check className="size-3.5" strokeWidth={3} />
+                            <Check className="size-3.5 shrink-0" strokeWidth={2.25} />
                           )}
                         </span>
-                        <span className="truncate text-[13px] leading-none font-semibold tracking-[-0.005em]">
+                        <span className="erp-type-navigation-label truncate font-semibold text-current">
                           {primaryLabel}
                         </span>
                       </div>
@@ -2795,9 +2795,7 @@ export default function PosPage() {
                         <span className="pos-change-amount leading-none font-bold tracking-[-0.025em]">
                           {formatMoneyDisplay(primaryAmount, currencyScale, "")}
                         </span>{" "}
-                        <span className="text-[11.5px] leading-none font-semibold tracking-[0.02em] opacity-80">
-                          {currency}
-                        </span>
+                        <span className="erp-type-label text-current opacity-80">{currency}</span>
                       </div>
                     </div>
 
@@ -2861,7 +2859,7 @@ export default function PosPage() {
                       onClick={() => setOverrideModalOpen(true)}
                     >
                       <KeyRound
-                        className="size-3 text-[var(--icon-signal-warning)]"
+                        className="size-3 shrink-0 text-[var(--icon-signal-warning)]"
                         aria-hidden="true"
                       />
                       <span>{t("pos.requestManagerOverride")}</span>
@@ -3058,7 +3056,7 @@ export default function PosPage() {
                     className="erp-type-label h-6.5 min-h-[max(1.5rem,var(--target-size))] shrink-0 gap-1 border-[var(--status-danger-border)] bg-[var(--bg-surface)] px-2.5 text-[var(--text-primary)] [@media(min-height:760px)]:h-7"
                   >
                     <Banknote
-                      className="size-3.5 text-[var(--accent-interactive)]"
+                      className="size-3.5 shrink-0 text-[var(--accent-interactive)]"
                       aria-hidden="true"
                     />
                     <span>{drawerGateCopy.actionLabel}</span>
@@ -3186,7 +3184,7 @@ export default function PosPage() {
                     onClick={() => setMovementCashDialog(true)}
                     className="h-7 min-h-[max(1.75rem,var(--target-size))] gap-1 px-2"
                   >
-                    <Plus className="size-3" aria-hidden="true" />
+                    <Plus className="size-3 shrink-0" aria-hidden="true" />
                     <span>{t("pos.cashMovementShort")}</span>
                   </Button>
                   <Button
@@ -3199,7 +3197,7 @@ export default function PosPage() {
                     onClick={() => setCloseCashDialog(true)}
                     className="h-7 min-h-[max(1.75rem,var(--target-size))] gap-1 px-2"
                   >
-                    <Clock className="size-3" aria-hidden="true" />
+                    <Clock className="size-3 shrink-0" aria-hidden="true" />
                     <span>{t("pos.closeHandoverShort")}</span>
                   </Button>
                 </>
@@ -3213,7 +3211,7 @@ export default function PosPage() {
                     onClick={() => router.push("/admin/cash?tab=sessions")}
                     className="h-7 min-h-[max(1.75rem,var(--target-size))] gap-1 px-2"
                   >
-                    <Banknote className="size-3.5" aria-hidden="true" />
+                    <Banknote className="size-3.5 shrink-0" aria-hidden="true" />
                     <span>{t("cash.manageOpenSessionsButton")}</span>
                   </Button>
                 ) : canOperateCashSession ? (
@@ -3225,7 +3223,7 @@ export default function PosPage() {
                     onClick={() => router.push("/admin/cash")}
                     className="h-7 min-h-[max(1.75rem,var(--target-size))] gap-1 px-2"
                   >
-                    <Banknote className="size-3.5" aria-hidden="true" />
+                    <Banknote className="size-3.5 shrink-0" aria-hidden="true" />
                     <span>{t("cash.viewCashDrawerButton")}</span>
                   </Button>
                 ) : null
@@ -3240,7 +3238,10 @@ export default function PosPage() {
                   onClick={() => setOpenCashDialog(true)}
                   className="h-7 min-h-[max(1.75rem,var(--target-size))] gap-1 px-2.5"
                 >
-                  <Banknote className="size-3.5 text-[var(--text-secondary)]" aria-hidden="true" />
+                  <Banknote
+                    className="size-3.5 shrink-0 text-[var(--text-secondary)]"
+                    aria-hidden="true"
+                  />
                   <span>{t("pos.openSessionShort")}</span>
                 </Button>
               ) : null}
@@ -3288,7 +3289,7 @@ export default function PosPage() {
                     }}
                     className="h-7 min-h-[max(1.75rem,var(--target-size))] gap-1 px-2 text-[var(--accent-interactive)]"
                   >
-                    <ArrowLeftRight className="size-3.5" aria-hidden="true" />
+                    <ArrowLeftRight className="size-3.5 shrink-0" aria-hidden="true" />
                     <span>{t("counter.switchStaffButton")}</span>
                   </Button>
                 ) : null}
@@ -3314,7 +3315,7 @@ export default function PosPage() {
                 onClick={drawerGateCopy.onAction}
               >
                 <Banknote
-                  className="size-3.5 text-[var(--icon-signal-danger)]"
+                  className="size-3.5 shrink-0 text-[var(--icon-signal-danger)]"
                   aria-hidden="true"
                 />
                 <span>{drawerGateCopy.actionLabel}</span>
@@ -3346,7 +3347,10 @@ export default function PosPage() {
               disabled={branchStockQuery.isFetching}
               onClick={() => void branchStockQuery.refetch()}
             >
-              <RefreshCw className="size-3.5 text-[var(--icon-signal-danger)]" aria-hidden="true" />
+              <RefreshCw
+                className="size-3.5 shrink-0 text-[var(--icon-signal-danger)]"
+                aria-hidden="true"
+              />
               <span>{t("actions.retry")}</span>
             </Button>
           }
@@ -3439,7 +3443,7 @@ export default function PosPage() {
                     className="h-8 min-h-[max(2rem,var(--target-size))] shrink-0 gap-1.5 px-3"
                     data-testid="pos-scan-barcode-btn"
                   >
-                    <AppleBarcodeFillIcon className="size-3.5 text-[var(--icon-signal-success)]" />
+                    <AppleBarcodeFillIcon className="size-3.5 shrink-0 text-[var(--icon-signal-success)]" />
                     <span className="hidden sm:inline">{t("actions.scan")}</span>
                   </Button>
 
@@ -3464,7 +3468,7 @@ export default function PosPage() {
                           : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                       }`}
                     >
-                      <LayoutGrid className="size-3.5" aria-hidden="true" />
+                      <LayoutGrid className="size-3.5 shrink-0" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
@@ -3479,7 +3483,7 @@ export default function PosPage() {
                           : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                       }`}
                     >
-                      <List className="size-3.5" aria-hidden="true" />
+                      <List className="size-3.5 shrink-0" aria-hidden="true" />
                     </button>
                   </div>
                 </search>
@@ -3689,7 +3693,7 @@ export default function PosPage() {
               onClick={() => setOverrideAuthMode("PIN")}
               className="erp-type-button-label inline-flex min-h-[max(2rem,var(--target-size))] items-center justify-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 transition-colors"
             >
-              <KeyRound className="size-3.5" aria-hidden="true" />
+              <KeyRound className="size-3.5 shrink-0" aria-hidden="true" />
               <span>{t("pos.overrideMethodPin")}</span>
             </button>
             <button

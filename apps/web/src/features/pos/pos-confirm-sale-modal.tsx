@@ -67,28 +67,30 @@ export function PosConfirmSaleModal({
           </p>
           <p
             data-testid="pos-confirm-hero-total"
-            className="mt-1 font-sans text-[1.75rem] leading-tight font-extrabold tracking-[-0.025em] text-[var(--text-primary)] tabular-nums"
+            className="erp-type-display-hero mt-1 text-[var(--text-primary)] tabular-nums"
           >
             {formatMoneyDisplay(grandTotal, currencyScale, "")}{" "}
-            <span className="text-sm font-semibold text-[var(--text-muted)]">{currency}</span>
+            <span className="erp-type-caption font-semibold text-[var(--text-muted)]">
+              {currency}
+            </span>
           </p>
 
           {changeDue ? (
             <div
               data-testid="pos-confirm-change-pill"
-              className="mt-2.5 inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3 py-1 text-xs font-bold text-[var(--status-success-fg)] tabular-nums"
+              className="erp-type-label mt-2.5 inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3 py-1 font-bold text-[var(--status-success-fg)] tabular-nums"
             >
               <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
               <span>{t("pos.changeToReturn")}:</span>
               <span>{formatMoneyDisplay(changeDue, currencyScale, currency)}</span>
             </div>
           ) : isSettledExact ? (
-            <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3 py-1 text-xs font-semibold text-[var(--status-success-fg)]">
+            <div className="erp-type-label mt-2.5 inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3 py-1 font-semibold text-[var(--status-success-fg)]">
               <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
               <span>{t("pos.settledExact")}</span>
             </div>
           ) : balanceDue ? (
-            <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-1 text-xs font-bold text-[var(--status-warning-fg)] tabular-nums">
+            <div className="erp-type-label mt-2.5 inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-1 font-bold text-[var(--status-warning-fg)] tabular-nums">
               <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
               <span>{t("pos.balanceDue")}:</span>
               <span>{formatMoneyDisplay(balanceDue, currencyScale, currency)}</span>
@@ -97,7 +99,7 @@ export function PosConfirmSaleModal({
         </div>
 
         {/* Receipt Summary Ledger */}
-        <dl className="space-y-2 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-3 text-[13px]">
+        <dl className="erp-type-table-cell space-y-2 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-3">
           <div className="flex items-center justify-between gap-3">
             <dt className="text-[var(--text-secondary)]">{t("table.customer")}</dt>
             <dd className="min-w-0 truncate font-semibold text-[var(--text-primary)]">

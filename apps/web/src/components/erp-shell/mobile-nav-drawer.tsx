@@ -164,7 +164,7 @@ export function MobileNavDrawer({
               aria-label={t("shell.closeNavMenu")}
               className="inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-circle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
             >
-              <X className="size-4" aria-hidden="true" />
+              <X className="size-4 shrink-0" aria-hidden="true" />
             </button>
           </div>
 
@@ -190,17 +190,17 @@ export function MobileNavDrawer({
                               data-erp-control="true"
                               aria-current={active ? "page" : undefined}
                               onClick={() => dialogRef.current?.close("navigate")}
-                              className={`erp-type-body relative flex min-h-10 items-center gap-2.5 rounded-[var(--radius-control-web)] px-2.5 py-2 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
+                              className={`erp-type-body relative flex min-h-[44px] items-start gap-2.5 rounded-[var(--radius-control-web)] px-2.5 py-3 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
                                 active
                                   ? "erp-nav-active font-semibold"
                                   : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                               }`}
                             >
                               <Icon
-                                className={`size-4 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
+                                className={`mt-0.5 size-4 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
                                 aria-hidden="true"
                               />
-                              <span className="line-clamp-2">{t(`nav.${mod.key}`)}</span>
+                              <span className="min-w-0 line-clamp-2">{t(`nav.${mod.key}`)}</span>
                             </Link>
                           </li>
                         );
@@ -218,7 +218,7 @@ export function MobileNavDrawer({
                   className="flex min-h-[44px] items-center gap-2.5 rounded-[var(--radius-control-web)] px-2.5 py-1.5 text-left transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-[var(--bg-surface-muted)]"
                 >
                   <UserCircle
-                    className="size-5 shrink-0 text-[var(--text-secondary)]"
+                    className="size-4 shrink-0 text-[var(--text-secondary)]"
                     aria-hidden="true"
                   />
                   <span className="min-w-0">

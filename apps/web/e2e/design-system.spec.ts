@@ -102,7 +102,7 @@ async function assertOperationalSurfacesOpaque(page: Page): Promise<void> {
   expect(blurredDataCount).toBe(0);
 }
 
-test("Liquid Mist v3.3.0 Design System Explorer, Typography, Responsive Tiers, Accessibility Fallbacks, Material Audit & Scoped Blur Budget", async ({
+test("Liquid Mist v3.5.0 Web Design System Explorer, Typography, Responsive Tiers, Accessibility Fallbacks, Material Audit & Scoped Blur Budget", async ({
   page,
   request: apiRequest,
 }) => {
@@ -114,7 +114,7 @@ test("Liquid Mist v3.3.0 Design System Explorer, Typography, Responsive Tiers, A
 
   await page.goto("/admin/design-system");
   await expect(page.getByTestId("design-system-page")).toBeVisible();
-  await expect(page.getByText("v3.4.0 · WCAG AA")).toBeVisible();
+  await expect(page.getByText("v3.5.0 · WCAG AA")).toBeVisible();
 
   await expect(page.locator('[data-testid^="foundation-swatch-"]')).toHaveCount(5);
 
@@ -432,14 +432,29 @@ test("Liquid Mist v3.3.0 Design System Explorer, Typography, Responsive Tiers, A
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("ds-preview-modal")).toBeHidden();
 
-  // Zero tab clipping & zero horizontal overflow at 1440x900, 768x1024, and 390x844 across all 5 tabs
+  // Verify Web-only Component Governance Catalog & ADR-0023 Platform Boundary (zero Flutter/Dart token drift)
+  await page.getByTestId("ds-tab-patterns").click();
+  await expect(page.getByTestId("ds-web-component-catalog")).toBeVisible();
+  const patternsText = await page.getByTestId("ds-panel-patterns").innerText();
+  expect(patternsText).toContain("Web Component Governance Catalog");
+  expect(patternsText).toContain("Purpose & A11y Requirements");
+  expect(patternsText).not.toContain("Mobile Implementation");
+
+  await page.getByTestId("ds-tab-governance").click();
+  await expect(page.getByTestId("ds-platform-boundary-note")).toBeVisible();
+  const governanceText = await page.getByTestId("ds-panel-governance").innerText();
+  expect(governanceText).toContain("ADR-0023");
+  expect(governanceText).toContain("generated/tokens.css");
+  expect(governanceText).not.toContain("flutter analyze");
+
+  // Zero tab clipping & zero horizontal overflow at 1440x900, 768x1024, and 390x844 across all 6 tabs
   for (const vp of [
     { width: 1440, height: 900 },
     { width: 768, height: 1024 },
     { width: 390, height: 844 },
   ]) {
     await page.setViewportSize(vp);
-    await expect(page.getByText("v3.4.0 · WCAG AA")).toBeVisible();
+    await expect(page.getByText("v3.5.0 · WCAG AA")).toBeVisible();
 
     const tabOverflow = await page.getByTestId("design-system-tablist").evaluate((tablist) => {
       const tabs = Array.from(tablist.querySelectorAll<HTMLElement>('[role="tab"]'));
@@ -457,6 +472,7 @@ test("Liquid Mist v3.3.0 Design System Explorer, Typography, Responsive Tiers, A
     for (const tabTestId of [
       "ds-tab-foundations",
       "ds-tab-geometry",
+      "ds-tab-motion",
       "ds-tab-components",
       "ds-tab-patterns",
       "ds-tab-governance",

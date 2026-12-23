@@ -97,6 +97,8 @@ export interface PortalReceiptSummaryRecord {
 export interface PortalReceiptDetailRecord extends PortalReceiptSummaryRecord {
   readonly referenceNo: string | null;
   readonly unallocatedAmount: string;
+  readonly tenantName: string | null;
+  readonly tenantNameSecondary: string | null;
   readonly allocations: ReadonlyArray<{
     readonly invoiceId: string;
     readonly invoiceNumber: string | null;
@@ -138,6 +140,7 @@ export interface CustomerPortalRepositoryPort {
     readonly sortOrder: "asc" | "desc";
     readonly status?: "FINALIZED" | "MIGRATED" | "VOIDED";
     readonly unpaidOnly: boolean;
+    readonly search?: string;
   }): Promise<{
     readonly items: readonly PortalInvoiceSummaryRecord[];
     readonly totalItems: number;
@@ -153,6 +156,7 @@ export interface CustomerPortalRepositoryPort {
     readonly page: number;
     readonly limit: number;
     readonly sortOrder: "asc" | "desc";
+    readonly search?: string;
   }): Promise<{
     readonly items: readonly PortalReceiptSummaryRecord[];
     readonly totalItems: number;

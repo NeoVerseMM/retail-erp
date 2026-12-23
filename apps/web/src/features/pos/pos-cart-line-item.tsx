@@ -266,7 +266,7 @@ export const PosCartLineItem = memo(function PosCartLineItem({
           onClick={() => onRemoveLine(row.key)}
           className="erp-compact-hit inline-flex size-6 shrink-0 items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-muted)]/70 transition-colors hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
         >
-          <X className="size-3.5" aria-hidden="true" />
+          <X className="size-3.5 shrink-0" aria-hidden="true" />
         </button>
       </div>
     );
@@ -337,7 +337,7 @@ export const PosCartLineItem = memo(function PosCartLineItem({
             aria-label={`${labels.editLineDetails} #${index + 1}`}
             title={`${labels.catalogPriceLabel}: ${formatMoneyDisplay(catalogPriceForUnit, currencyScale, currency)}`}
             onClick={() => onToggleEdit(row.key)}
-            className={`erp-compact-hit inline-flex h-7 min-w-0 items-center gap-1.5 rounded-[var(--radius-pill)] border px-2.5 text-[11.5px] leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus-ring)] ${
+            className={`erp-compact-hit erp-type-caption inline-flex h-7 min-w-0 items-center gap-1.5 rounded-[var(--radius-pill)] border px-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus-ring)] ${
               negotiatedPct
                 ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
                 : isEditing
@@ -383,9 +383,9 @@ export const PosCartLineItem = memo(function PosCartLineItem({
               }`}
             >
               {isAtMinQty ? (
-                <Trash2 className="size-3.5" aria-hidden="true" />
+                <Trash2 className="size-3.5 shrink-0" aria-hidden="true" />
               ) : (
-                <Minus className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
+                <Minus className="size-3.5 shrink-0" aria-hidden="true" />
               )}
             </button>
             <span
@@ -401,7 +401,7 @@ export const PosCartLineItem = memo(function PosCartLineItem({
               onChange={(event) =>
                 onUpdateLine(row.key, { quantity: normalizeMyanmarDigits(event.target.value) })
               }
-              className="h-[26px] w-8 rounded-md border-0 bg-transparent px-0.5 text-center text-[13px] font-bold text-[var(--text-primary)] tabular-nums focus:bg-[var(--accent-soft-bg)] focus:text-[var(--accent-interactive)] focus:outline-none @[365px]/cart:w-9"
+              className="erp-type-body-strong h-[26px] w-8 rounded-md border-0 bg-transparent px-0.5 text-center font-bold text-[var(--text-primary)] tabular-nums focus:bg-[var(--accent-soft-bg)] focus:text-[var(--accent-interactive)] focus:outline-none @[365px]/cart:w-9"
               required
             />
             <span
@@ -416,7 +416,7 @@ export const PosCartLineItem = memo(function PosCartLineItem({
               onClick={() => onUpdateLine(row.key, { quantity: stepQuantity(row.quantity, 1) })}
               className="erp-compact-hit inline-flex size-[26px] shrink-0 items-center justify-center rounded-full text-[var(--text-primary)] transition-[background-color,color,transform] duration-[var(--motion-micro)] active:scale-90 hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
             >
-              <Plus className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
+              <Plus className="size-3.5 shrink-0" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -456,7 +456,7 @@ export const PosCartLineItem = memo(function PosCartLineItem({
                 })
               }
               placeholder={catalogPriceForUnit || "0"}
-              className="h-8 min-h-[max(2rem,var(--target-size))] min-w-[5.25rem] flex-1 rounded-[var(--radius-pill)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-right text-[12.5px] font-semibold text-[var(--text-primary)] tabular-nums placeholder:text-[var(--text-muted)] focus:border-[var(--accent-interactive)] focus:outline-none"
+              className="erp-type-table-cell h-8 min-h-[max(2rem,var(--target-size))] min-w-[5.25rem] flex-1 rounded-[var(--radius-pill)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-right font-semibold text-[var(--text-primary)] tabular-nums placeholder:text-[var(--text-muted)] focus:border-[var(--accent-interactive)] focus:outline-none"
             />
 
             <button

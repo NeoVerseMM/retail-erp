@@ -271,6 +271,30 @@ class PortalInvoiceAllocation {
   );
 }
 
+class PortalInvoiceDiscount {
+  const PortalInvoiceDiscount({
+    required this.id,
+    required this.discountType,
+    required this.discountValue,
+    required this.computedAmount,
+    this.reason,
+  });
+
+  final String id;
+  final String discountType;
+  final String discountValue;
+  final String computedAmount;
+  final String? reason;
+
+  factory PortalInvoiceDiscount.fromJson(Map<String, dynamic> json) => PortalInvoiceDiscount(
+    id: json['id'] as String? ?? '',
+    discountType: json['discountType'] as String? ?? '',
+    discountValue: json['discountValue'] as String? ?? '0',
+    computedAmount: json['computedAmount'] as String? ?? '0',
+    reason: json['reason'] as String?,
+  );
+}
+
 class PortalInvoiceDetail extends PortalInvoiceSummary {
   const PortalInvoiceDetail({
     required super.id,
@@ -290,16 +314,19 @@ class PortalInvoiceDetail extends PortalInvoiceSummary {
     super.dueAt,
     this.notes,
     this.items = const <PortalInvoiceItem>[],
+    this.discounts = const <PortalInvoiceDiscount>[],
     this.allocations = const <PortalInvoiceAllocation>[],
   });
 
   final String? notes;
   final List<PortalInvoiceItem> items;
+  final List<PortalInvoiceDiscount> discounts;
   final List<PortalInvoiceAllocation> allocations;
 
   factory PortalInvoiceDetail.fromJson(Map<String, dynamic> json) {
     final summary = PortalInvoiceSummary.fromJson(json);
     final rawItems = json['items'] as List<dynamic>? ?? const <dynamic>[];
+    final rawDiscounts = json['discounts'] as List<dynamic>? ?? const <dynamic>[];
     final rawAllocs = json['allocations'] as List<dynamic>? ?? const <dynamic>[];
     return PortalInvoiceDetail(
       id: summary.id,
@@ -321,6 +348,10 @@ class PortalInvoiceDetail extends PortalInvoiceSummary {
       items: rawItems
           .whereType<Map<String, dynamic>>()
           .map(PortalInvoiceItem.fromJson)
+          .toList(growable: false),
+      discounts: rawDiscounts
+          .whereType<Map<String, dynamic>>()
+          .map(PortalInvoiceDiscount.fromJson)
           .toList(growable: false),
       allocations: rawAllocs
           .whereType<Map<String, dynamic>>()

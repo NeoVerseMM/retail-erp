@@ -59,7 +59,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Verify cross-platform design token sync
+      - name: Verify Web design token sync
         run: pnpm --filter @retail-erp/design-tokens check:sync
 
       - name: Verify Web i18n literals

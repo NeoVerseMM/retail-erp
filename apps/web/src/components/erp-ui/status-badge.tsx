@@ -203,13 +203,18 @@ const TONE_ICON_CLASSES: Record<StatusTone, string> = {
 };
 
 const SIZE_CLASSES: Record<StatusBadgeSize, string> = {
-  sm: "px-2 py-0.5 font-medium",
+  sm: "erp-type-label px-2 py-0.5 font-medium",
   md: "erp-type-navigation-label px-2.5 py-1 font-medium",
 };
 
 const ICON_SIZE_CLASSES: Record<StatusBadgeSize, string> = {
   sm: "size-3.5 shrink-0",
   md: "size-4 shrink-0",
+};
+
+const CUSTOM_ICON_SIZE_CLASSES: Record<StatusBadgeSize, string> = {
+  sm: "[&>svg]:size-3.5 [&>svg]:shrink-0",
+  md: "[&>svg]:size-4 [&>svg]:shrink-0",
 };
 
 const STATUS_MICRO_GLYPH_PATHS: Record<StatusIconKind, string> = {
@@ -365,7 +370,11 @@ export function StatusBadge({
         ? createElement(
             "span",
             {
-              className: cn("inline-flex shrink-0 items-center", TONE_ICON_CLASSES[resolved.tone]),
+              className: cn(
+                "inline-flex shrink-0 items-center",
+                CUSTOM_ICON_SIZE_CLASSES[size],
+                TONE_ICON_CLASSES[resolved.tone],
+              ),
               "aria-hidden": true,
             },
             icon,
@@ -378,9 +387,9 @@ export function StatusBadge({
       "data-status-tone": resolved.tone,
       "data-status-size": size,
       className: cn(
-        "erp-type-label erp-status-badge inline-flex items-center gap-1.5 rounded-[var(--radius-badge)] border whitespace-nowrap",
-        BADGE_SURFACE_CLASS,
+        "erp-status-badge inline-flex items-center gap-1.5 rounded-[var(--radius-badge)] border whitespace-nowrap",
         SIZE_CLASSES[size],
+        BADGE_SURFACE_CLASS,
         myanmarScriptClassName(resolved.label),
         className,
       ),

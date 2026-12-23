@@ -20,7 +20,7 @@ import 'app_text_field.dart';
 enum _LogFilter { all, errors, http }
 
 Future<void> showDiagnosticsSheet(BuildContext context, {bool isReleaseMode = kReleaseMode}) {
-  return showAppGlassModalBottomSheet<void>(
+  return showAppModalBottomSheet<void>(
     context: context,
     builder: (_) => DiagnosticsSheet(isReleaseMode: isReleaseMode),
   );

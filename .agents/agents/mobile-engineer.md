@@ -30,16 +30,16 @@ Escalate contract mismatch, token/secure-storage changes, offline persistence of
 
 ## Responsibilities
 
-- Build and maintain the native iOS & Android Flutter application — serving as the dedicated **Customer Portal** (Phone + Passcode login consuming `/api/v1/auth/portal/login` and `/api/v1/portal/*` per `ADR-0008`) and optional staff POS workflows — using Clean Architecture, Repository Pattern, Riverpod 3, GoRouter 18, Dio 5, Freezed 4, and exact `Decimal` math.
-- Consume the shared NestJS REST API (`/api/v1`) with secure token storage and `Idempotency-Key` retry safety.
+- Build and maintain the native iOS & Android Flutter application — serving **strictly as the Customer Portal** (Phone + Passcode login consuming `/api/v1/auth/portal/login` and `/api/v1/portal/*` per `ADR-0008` / `ADR-0013`; zero staff POS or inventory screens) — using Clean Architecture, Repository Pattern, Riverpod 3, GoRouter 18, Dio 5, immutable Dart models, and exact `Decimal` math.
+- Consume the shared NestJS REST API (`/api/v1`) with secure token storage (`flutter_secure_storage`) and safe retry/offline recovery behavior.
 - Write unit, widget, and accessibility (`meetsGuideline`) tests.
 
 ## Task & File Boundaries
 
 - **Owns**: `apps/mobile/**`.
-- **Does NOT modify**: `pnpm-workspace.yaml`, `turbo.json`, `apps/api/**`, or `apps/web/**`. **Never enable Flutter Web (`apps/mobile/web`).**
-- **Must Consult**: `.agents/rules/architecture.md`, `.agents/rules/security.md`, `.agents/rules/testing.md`, `.agents/skills/human-centered-ui-ux/SKILL.md`, `.agents/skills/liquid-mist-design-review/SKILL.md` (major UI work, redesigns, and UI reviews; Apple HIG conventions are recommendations for the iOS/iPadOS build), `apps/mobile/ARCHITECTURE.md`, `apps/mobile/DESIGN.md`, `docs/design-system/DESIGN_SYSTEM.md`, `docs/design-system/TOKENS.md`, `docs/design-system/COMPONENTS.md`, and `docs/adr/ADR-0011-liquid-mist-v3-materials.md`.
-- **Wave 3A & Geometry Guardrail**: Enforce Global Rounded Geometry via `AppRadius.*` / `GeneratedDesignTokens.radius*` and `AppSearchField`; keep `NavigationBar` and `AppBar` 100% opaque in Wave 3A (no Wave 3B blur).
+- **Does NOT modify**: `pnpm-workspace.yaml`, `turbo.json`, `packages/design-tokens/**`, `apps/api/**`, or `apps/web/**`. **Never enable Flutter Web (`apps/mobile/web`).**
+- **Must Consult**: `.agents/rules/architecture.md`, `.agents/rules/security.md`, `.agents/rules/testing.md`, `.agents/skills/human-centered-ui-ux/SKILL.md`, `.agents/skills/apple-design/SKILL.md` (read-only advisory reference for iOS/iPadOS platform ergonomics during major UI work and reviews — never overriding `apps/mobile/DESIGN.md` without evidence), `apps/mobile/ARCHITECTURE.md`, `apps/mobile/DESIGN.md`, `docs/adr/ADR-0013-domain-code-web-auth-no-switching-and-customer-only-mobile.md`, and `docs/adr/ADR-0023-web-only-liquid-mist-and-independent-flutter-design-system.md`.
+- **Independent Flutter Design System & Shared Core (`ADR-0023`)**: Follow `apps/mobile/DESIGN.md` and `apps/mobile/lib/core/theme/` exclusively — completely decoupled from `packages/design-tokens` and Web Liquid Mist / Liquid Glass, starting from clean native Material 3 primitives (`AppBar`, `NavigationBar`, `NavigationRail`, standard opaque modal bottom sheets). Uphold the shared product core: Duwun Star Royal Indigo (`#2D43D6`), WCAG 2.1 AA contrast (`>= 4.5:1` text, `>= 3.0:1` UI), Myanmar Unicode script safety (`Noto Sans Myanmar`, `>= 1.55`–`1.6` line height, zero tracking), tabular financial numerals (`FontFeature.tabularFigures()`), and `>= 48dp` interactive touch targets.
 
 ## Expected Deliverables & Review Requirements
 

@@ -242,13 +242,13 @@ function GlassCalendarPopover({
         left: pos ? `${pos.left}px` : "-9999px",
         zIndex: 75,
       }}
-      className="erp-lg-popup erp-lg-host erp-mist-overlay max-w-[calc(100vw-1rem)] overflow-hidden rounded-[22px] p-3"
+      className="erp-lg-popup erp-lg-host erp-mist-overlay max-w-[calc(100vw-1rem)] overflow-hidden rounded-[var(--radius-card)] p-3"
     >
-      <GlassSurface kind="frosted" radius={22} interactive={false} />
+      <GlassSurface kind="frosted" radius={18} interactive={false} />
       <div className="relative z-10 flex flex-col gap-2.5 sm:flex-row sm:gap-3">
         {mode === "range" ? (
           <div className="flex flex-wrap gap-1 border-b border-[var(--border-subtle)] pb-2 sm:w-32 sm:flex-col sm:flex-nowrap sm:gap-0.5 sm:border-r sm:border-b-0 sm:pe-3 sm:pb-0">
-            <div className="erp-lg-menu-group-label hidden px-2 pt-1 pb-1.5 text-[10.5px] font-bold tracking-[0.05em] text-[var(--text-muted)] uppercase sm:block">
+            <div className="erp-lg-menu-group-label erp-type-caption hidden px-2 pt-1 pb-1.5 font-semibold uppercase sm:block">
               {t("filters.quickRange")}
             </div>
             {presets.map((preset) => {
@@ -263,7 +263,7 @@ function GlassCalendarPopover({
                     onClose(isKeyboardClick(event));
                   }}
                   className={cn(
-                    "cursor-pointer rounded-[var(--radius-pill)] border px-2.5 py-1 text-left text-[12px] leading-tight whitespace-nowrap transition-colors duration-[var(--motion-micro)] sm:rounded-[11px] sm:border-transparent sm:px-2.5 sm:py-1.5 sm:text-[12.5px]",
+                    "erp-type-navigation-label cursor-pointer rounded-[var(--radius-pill)] border px-2.5 py-1 text-left whitespace-nowrap transition-colors duration-[var(--motion-micro)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus-ring)] sm:rounded-[var(--radius-control-web)] sm:border-transparent sm:px-2.5 sm:py-1.5",
                     isPresetActive
                       ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
                       : "border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] font-medium text-[var(--text-secondary)] hover:bg-[var(--t1-popover-row-hover)] hover:text-[var(--text-primary)] sm:bg-transparent",
@@ -282,14 +282,14 @@ function GlassCalendarPopover({
               type="button"
               aria-label={t("filters.previousMonth")}
               onClick={() => handleStep(-1)}
-              className="inline-flex size-7.5 cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--t1-popover-row-hover)] hover:text-[var(--text-primary)]"
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--t1-popover-row-hover)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
             >
-              <ChevronLeft className="size-4" aria-hidden="true" />
+              <ChevronLeft className="size-4 shrink-0" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => setSubView((prev) => (prev === "months" ? "days" : "months"))}
-              className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[13px] font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--t1-popover-row-hover)]"
+              className="erp-type-navigation-label inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-[var(--radius-pill)] px-2.5 font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--t1-popover-row-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
             >
               <span>
                 {subView === "months" ? viewYear : `${longMonths[viewMonth] ?? ""} ${viewYear}`}
@@ -297,7 +297,7 @@ function GlassCalendarPopover({
               <ChevronDown
                 aria-hidden="true"
                 className={cn(
-                  "size-3.5 opacity-65 transition-transform duration-[var(--motion-fast)]",
+                  "size-3.5 shrink-0 opacity-65 transition-transform duration-[var(--motion-fast)]",
                   subView === "months" && "rotate-180",
                 )}
               />
@@ -306,9 +306,9 @@ function GlassCalendarPopover({
               type="button"
               aria-label={t("filters.nextMonth")}
               onClick={() => handleStep(1)}
-              className="inline-flex size-7.5 cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--t1-popover-row-hover)] hover:text-[var(--text-primary)]"
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--t1-popover-row-hover)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
             >
-              <ChevronRight className="size-4" aria-hidden="true" />
+              <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
             </button>
           </div>
 
@@ -323,7 +323,7 @@ function GlassCalendarPopover({
                     setSubView("days");
                   }}
                   className={cn(
-                    "h-9 cursor-pointer rounded-[12px] border text-[12.5px] font-semibold transition-colors",
+                    "erp-type-navigation-label h-9 cursor-pointer rounded-[var(--radius-md)] border font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
                     idx === viewMonth
                       ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)]"
                       : "border-transparent text-[var(--text-primary)] hover:bg-[var(--t1-popover-row-hover)]",
@@ -335,7 +335,7 @@ function GlassCalendarPopover({
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-7 py-0.5 text-center text-[11px] font-semibold text-[var(--text-muted)]">
+              <div className="erp-type-caption grid grid-cols-7 py-0.5 text-center font-semibold text-[var(--text-muted)]">
                 {weekdays.map((wd) => (
                   <span key={wd}>{wd}</span>
                 ))}
@@ -354,7 +354,7 @@ function GlassCalendarPopover({
                     <div
                       key={cell.iso}
                       className={cn(
-                        "erp-dp-cell relative flex h-8.5 items-center justify-center",
+                        "erp-dp-cell relative flex h-9 items-center justify-center",
                         inRange && "erp-dp-in-range",
                         hasBand && isStart && "erp-dp-range-start",
                         hasBand && isEnd && "erp-dp-range-end",
@@ -372,7 +372,7 @@ function GlassCalendarPopover({
                           }
                         }}
                         className={cn(
-                          "relative z-10 flex size-8 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-transparent text-[12.5px] font-medium tabular-nums transition-[background-color,color,transform] duration-[var(--motion-micro)] active:scale-95",
+                          "erp-type-table-cell relative z-10 flex size-8 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-transparent font-medium transition-[background-color,color,transform] duration-[var(--motion-micro)] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus-ring)]",
                           cell.isOutside && !isSelected && "text-[var(--text-muted)] opacity-45",
                           !isSelected &&
                             !cell.isOutside &&
@@ -394,7 +394,7 @@ function GlassCalendarPopover({
           )}
 
           <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
-            <span className="truncate text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
+            <span className="erp-type-caption truncate font-semibold text-[var(--text-muted)]">
               {isoReadout}
             </span>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -406,7 +406,7 @@ function GlassCalendarPopover({
                     onSelectSingle?.(todayIso);
                     onClose(isKeyboardClick(event));
                   }}
-                  className="h-7 cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 text-[11.5px] font-semibold text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                  className="erp-type-label min-h-7 cursor-pointer rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 py-0.5 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                 >
                   {t("common.today")}
                 </button>
@@ -423,7 +423,7 @@ function GlassCalendarPopover({
                     }
                     onClose(isKeyboardClick(event));
                   }}
-                  className="h-7 cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 text-[11.5px] font-semibold text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                  className="erp-type-label min-h-7 cursor-pointer rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 py-0.5 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                 >
                   {t("filters.clear")}
                 </button>
@@ -434,7 +434,7 @@ function GlassCalendarPopover({
                   event.stopPropagation();
                   onClose(isKeyboardClick(event));
                 }}
-                className="h-7 cursor-pointer rounded-full bg-[var(--accent-primary)] px-2.5 text-[11.5px] font-semibold text-[var(--accent-primary-ink)] transition-colors hover:bg-[var(--accent-primary-hover)]"
+                className="erp-type-label min-h-7 cursor-pointer rounded-[var(--radius-pill)] bg-[var(--accent-primary)] px-2.5 py-0.5 text-[var(--accent-primary-ink)] transition-colors hover:bg-[var(--accent-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
               >
                 {t("actions.done")}
               </button>
@@ -505,7 +505,7 @@ export function GlassDateRangePicker({
         "erp-input-tactile inline-flex max-w-full min-w-0 items-center border transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-micro)] ease-[var(--ease-standard)]",
         variant === "pill"
           ? cn(
-              "h-8 min-h-[max(2rem,var(--target-size))] rounded-[var(--radius-pill)]",
+              "min-h-[max(2rem,var(--target-size))] rounded-[var(--radius-pill)]",
               isActive
                 ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)]"
                 : "border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-primary)] hover:border-[var(--border-default)]/70",
@@ -527,8 +527,8 @@ export function GlassDateRangePicker({
         data-testid={testId}
         onClick={() => !disabled && setOpen((prev) => !prev)}
         className={cn(
-          "inline-flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-[inherit] bg-transparent ps-3 pe-2.5 leading-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed",
-          variant === "pill" ? "erp-type-label" : "erp-type-body py-1 justify-between",
+          "inline-flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-[inherit] bg-transparent py-1 ps-3 pe-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed",
+          variant === "pill" ? "erp-type-label" : "erp-type-body justify-between",
           isActive && variant === "pill" ? "font-semibold" : "font-medium",
         )}
       >
@@ -571,9 +571,9 @@ export function GlassDateRangePicker({
             onChange({ fromDate: "", toDate: "" });
             setOpen(false);
           }}
-          className="me-1 inline-flex size-5.5 shrink-0 cursor-pointer items-center justify-center rounded-full text-current opacity-75 transition-colors hover:bg-[var(--t1-popover-row-hover)] hover:opacity-100 focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+          className="me-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] text-current opacity-75 transition-colors hover:bg-[var(--t1-popover-row-hover)] hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
         >
-          <X className="size-3" aria-hidden="true" />
+          <X className="size-3.5 shrink-0" aria-hidden="true" />
         </button>
       ) : null}
 
@@ -689,7 +689,7 @@ export function GlassDatePicker({
           "erp-input-tactile inline-flex max-w-full min-w-0 cursor-pointer items-center justify-between gap-2 border transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-micro)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50",
           variant === "pill"
             ? cn(
-                "erp-type-label h-8 min-h-[max(2rem,var(--target-size))] rounded-[var(--radius-pill)] ps-3 pe-2.5 leading-none whitespace-nowrap",
+                "erp-type-label min-h-[max(2rem,var(--target-size))] rounded-[var(--radius-pill)] py-1 ps-3 pe-2.5 whitespace-nowrap",
                 isActive
                   ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
                   : "border-[var(--border-subtle)] bg-[var(--bg-input)] font-medium text-[var(--text-primary)] hover:border-[var(--border-default)]/70",

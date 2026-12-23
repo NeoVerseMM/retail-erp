@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { compositedContrastRatio, contrastRatio, relativeLuminance } from "./contrast.js";
-import { generateFlutterTokensDart, generateWebTokensCss } from "./generators.js";
+import { generateWebTokensCss } from "./generators.js";
 import {
   breakpoints,
   breakpointTiers,
@@ -11,8 +11,12 @@ import {
   DESIGN_SYSTEM_VERSION,
   designPrinciples,
   foundationSwatches,
+  iconography,
   iconSignals,
+  layoutGrid,
+  liquidGlass,
   materials,
+  microSpacing,
   motion,
   motionDistanceCatalog,
   motionDurationCatalog,
@@ -156,7 +160,7 @@ describe("@retail-erp/design-tokens", () => {
     expect(materials.light.scrim.baseHex).toBe("#0D1B31");
   });
 
-  it("enforces Liquid Mist True Dark neutral charcoal semantic tokens, Apple Dark signals, and Web/Flutter parity", () => {
+  it("enforces Liquid Mist True Dark neutral charcoal semantic tokens, Apple Dark signals, and Web CSS output", () => {
     expect(semanticColors.dark).toEqual({
       canvas: "#09090B",
       surface: "#18181B",
@@ -217,7 +221,6 @@ describe("@retail-erp/design-tokens", () => {
     expect(surfacePresets.dark.segmentSelectedBg).toBe("#2a2a30");
 
     const css = generateWebTokensCss();
-    const dart = generateFlutterTokensDart();
     expect(css).toContain("--bg-canvas: #09090b;");
     expect(css).toContain("--bg-surface: #18181b;");
     expect(css).toContain("--bg-surface-muted: #202024;");
@@ -229,13 +232,6 @@ describe("@retail-erp/design-tokens", () => {
     expect(css).toContain("--icon-signal-danger: #ff3b30;");
     expect(css).toContain("--icon-signal-info: #007aff;");
     expect(css).toContain("--status-danger-on-solid: #ffffff;");
-    expect(dart).toContain("static const Color darkCanvas = Color(0xFF09090B);");
-    expect(dart).toContain("static const Color darkSurface = Color(0xFF18181B);");
-    expect(dart).toContain("static const Color darkSurfaceSubtle = Color(0xFF202024);");
-    expect(dart).toContain("static const Color darkSurfaceElevated = Color(0xFF252529);");
-    expect(dart).toContain("static const Color darkAccent = Color(0xFF8AB4FF);");
-    expect(dart).toContain("static const Color lightIconSuccess = Color(0xFF34C759);");
-    expect(dart).toContain("static const Color darkIconWarning = Color(0xFFFF9F0A);");
   });
 
   it("enforces 4-based spatial scale, 8-step rounded geometry radii, accessible touch floors, and Myanmar safe line height", () => {
@@ -266,12 +262,12 @@ describe("@retail-erp/design-tokens", () => {
     expect(radii.sheet).toBe(radii["2xl"]);
     expect(radii.badge).toBe(radii.pill);
     expect(radiusTokenCatalog).toHaveLength(8);
+    expect(touchTargets.webFinePx).toBeGreaterThanOrEqual(24);
     expect(touchTargets.webCoarsePx).toBeGreaterThanOrEqual(44);
-    expect(touchTargets.mobileMinDp).toBeGreaterThanOrEqual(48);
     expect(typography.myanmarLineHeight).toBeGreaterThanOrEqual(1.55);
   });
 
-  it("includes complete principles and cross-platform component governance specs", () => {
+  it("includes complete principles and Web-only Liquid Mist v3.5.0 component governance specs", () => {
     expect(designPrinciples.length).toBeGreaterThanOrEqual(5);
     expect(componentSpecs.length).toBeGreaterThanOrEqual(8);
     for (const spec of componentSpecs) {
@@ -279,13 +275,21 @@ describe("@retail-erp/design-tokens", () => {
       expect(spec.whenToUse.trim().length).toBeGreaterThan(10);
       expect(spec.whenToAvoid.trim().length).toBeGreaterThan(10);
       expect(spec.webSymbol.trim().length).toBeGreaterThan(0);
-      expect(spec.mobileSymbol.trim().length).toBeGreaterThan(0);
       expect(spec.a11yRequirements.length).toBeGreaterThan(0);
+      const combined = [
+        spec.name,
+        spec.purpose,
+        spec.whenToUse,
+        spec.whenToAvoid,
+        ...spec.a11yRequirements,
+        ...spec.variants,
+      ].join(" ");
+      expect(combined).not.toMatch(/AppGlassSurface|AppButton|AppRadius|Flutter|sigma/i);
     }
   });
 
   it("exposes the 5 approved foundation swatches with >= 3:1 Ocean Teal chart contrast", () => {
-    expect(DESIGN_SYSTEM_VERSION).toBe("3.4.0");
+    expect(DESIGN_SYSTEM_VERSION).toBe("3.5.0");
     expect(foundationSwatches.map((swatch) => swatch.hex)).toEqual([
       "#2D43D6",
       "#8AB4FF",
@@ -358,8 +362,9 @@ describe("@retail-erp/design-tokens", () => {
     expect(breakpointTiers).toHaveLength(5);
   });
 
-  it("emits Prettier-safe CSS variables and dart-format-safe Dart constants for all 15 roles and 5 breakpoints", () => {
+  it("emits Prettier-safe Web CSS variables for all 15 roles, 5 breakpoints, and motion tokens", () => {
     const css = generateWebTokensCss();
+    expect(css).toContain("Web-only Liquid Mist v3.5.0, ADR-0023");
     expect(css).toContain("--bp-sm: 640px;");
     expect(css).toContain("--bp-md: 768px;");
     expect(css).toContain("--bp-lg: 1024px;");
@@ -371,18 +376,6 @@ describe("@retail-erp/design-tokens", () => {
     expect(css).toContain("--type-table-cell-size: 0.8125rem;");
     expect(css).toContain("--type-label-size: 0.75rem;");
     expect(css).toContain("--type-button-label-weight: 600;");
-    for (const line of css.split("\n")) {
-      expect(line.length, `CSS line exceeds 100 chars: ${line}`).toBeLessThanOrEqual(100);
-    }
-
-    const dart = generateFlutterTokensDart();
-    expect(dart).toContain("static const String latinFontFamily = 'Inter';");
-    expect(dart).toContain("static const String myanmarFontFamily = 'NotoSansMyanmar';");
-    expect(dart).toContain("static const double breakpointSm = 640;");
-    expect(dart).toContain("static const double breakpointWide = 1440;");
-    expect(dart).toContain("static const double typePageTitleSize = 20;");
-    expect(dart).toContain("static const FontWeight typeNavigationLabelWeight = FontWeight.w500;");
-    expect(dart).toContain("static const bool typeFinancialAmountTabular = true;");
     expect(css).toContain("--motion-instant: 0ms;");
     expect(css).toContain("--motion-micro: 120ms;");
     expect(css).toContain("--motion-fast: 160ms;");
@@ -398,26 +391,14 @@ describe("@retail-erp/design-tokens", () => {
     expect(css).toContain("--motion-distance-sm: 4px;");
     expect(css).toContain("--motion-distance-md: 8px;");
     expect(css).toContain("--motion-scale-press: 0.985;");
-    expect(dart).toContain("static const Duration motionInstant = Duration.zero;");
-    expect(dart).toContain("static const Duration motionMicro = Duration(milliseconds: 120);");
-    expect(dart).toContain("static const Duration motionFast = Duration(milliseconds: 160);");
-    expect(dart).toContain("static const Duration motionFeedback = Duration(milliseconds: 180);");
-    expect(dart).toContain("static const Duration motionNormal = Duration(milliseconds: 200);");
-    expect(dart).toContain("static const Duration motionModerate = Duration(milliseconds: 240);");
-    expect(dart).toContain("static const Duration motionPage = Duration(milliseconds: 260);");
-    expect(dart).toContain("static const Curve easeStandard = Cubic(0.2, 0, 0, 1);");
-    expect(dart).toContain("static const Curve easeEnter = Cubic(0, 0, 0.2, 1);");
-    expect(dart).toContain("static const Curve easeExit = Cubic(0.4, 0, 1, 1);");
-    expect(dart).toContain("static const double motionDistanceSm = 4;");
-    for (const line of dart.split("\n")) {
-      expect(line.length, `Dart line exceeds 80 chars: ${line}`).toBeLessThanOrEqual(80);
+    for (const line of css.split("\n")) {
+      expect(line.length, `CSS line exceeds 100 chars: ${line}`).toBeLessThanOrEqual(100);
     }
   });
 
   it("enforces bounded blur caps and >= 4.5:1 alpha-composited WCAG AA contrast for Liquid Mist materials", () => {
     expect(materials.maxActiveBlurRegions).toBeLessThanOrEqual(2);
     expect(materials.webMaxBlurPx).toBeLessThanOrEqual(16);
-    expect(materials.flutterMaxBlurSigma).toBeLessThanOrEqual(14);
 
     for (const [modeName, scheme] of [
       ["light", semanticColors.light],
@@ -444,10 +425,6 @@ describe("@retail-erp/design-tokens", () => {
         expect(layer.webBlurPx, `${modeName}.${layerName}.webBlurPx`).toBeLessThanOrEqual(
           materials.webMaxBlurPx,
         );
-        expect(
-          layer.flutterBlurSigma,
-          `${modeName}.${layerName}.flutterBlurSigma`,
-        ).toBeLessThanOrEqual(materials.flutterMaxBlurSigma);
 
         for (const [underlayName, underlayHex] of underlays) {
           for (const [textName, textHex] of textTokens) {
@@ -493,17 +470,119 @@ describe("@retail-erp/design-tokens", () => {
     expect(motion.scales.subtleEnter).toBeLessThan(1);
   });
 
-  it("keeps generated Web CSS and Flutter Dart token artifacts synchronized with zero drift", () => {
+  it("enforces bounded Liquid Mist v3.5.0 optical chrome tokens and emits all Web CSS tokens", () => {
+    for (const [key, boost] of Object.entries(liquidGlass.saturationBoost)) {
+      expect(boost, `liquidGlass.saturationBoost.${key}`).toBeGreaterThanOrEqual(1.1);
+      expect(boost, `liquidGlass.saturationBoost.${key}`).toBeLessThanOrEqual(1.6);
+    }
+
+    expect(liquidGlass.scrollEdgeHeightPx).toBe(14);
+    expect(liquidGlass.scrollEdgeHeightPx).toBeGreaterThanOrEqual(8);
+    expect(liquidGlass.scrollEdgeHeightPx).toBeLessThanOrEqual(24);
+
+    expect(liquidGlass.timing.segmentedGlideMs).toBeGreaterThan(0);
+    expect(liquidGlass.timing.popupOpenMs).toBeGreaterThan(0);
+    expect(liquidGlass.timing.popupCloseMs).toBeGreaterThan(0);
+    expect(liquidGlass.timing.segmentedEase.cubic).toHaveLength(4);
+    expect(liquidGlass.timing.popupOpenEase.cubic).toHaveLength(4);
+    expect(liquidGlass.timing.popupCloseEase.cubic).toHaveLength(4);
+
+    for (const mode of ["light", "dark"] as const) {
+      expect(liquidGlass.rim[mode].topAlpha).toBeGreaterThan(0);
+      expect(liquidGlass.rim[mode].topAlpha).toBeLessThanOrEqual(1);
+      expect(liquidGlass.rim[mode].edgeAlpha).toBeGreaterThan(0);
+      expect(liquidGlass.rim[mode].edgeAlpha).toBeLessThanOrEqual(1);
+    }
+
+    const css = generateWebTokensCss();
+    expect(css).toContain("--lg-sat-chrome: 1.4;");
+    expect(css).toContain("--lg-sat-floating: 1.45;");
+    expect(css).toContain("--lg-sat-overlay: 1.45;");
+    expect(css).toContain("--lg-scroll-edge-height: 14px;");
+    expect(css).toContain("--lg-seg-duration: 420ms;");
+    expect(css).toContain("--lg-seg-ease: cubic-bezier(0.22, 1, 0.36, 1);");
+    expect(css).toContain("--lg-popup-open: 230ms;");
+    expect(css).toContain("--lg-popup-close: 185ms;");
+    expect(css).toContain("--lg-popup-ease-open: cubic-bezier(0.22, 1.12, 0.36, 1);");
+    expect(css).toContain("--lg-popup-ease-close: cubic-bezier(0.22, 1, 0.36, 1);");
+    expect(css).toContain("--lg-rim-top-alpha: 0.92;");
+    expect(css).toContain("--lg-rim-edge-alpha: 0.34;");
+    expect(css).toContain("--lg-rim-top-alpha: 0.24;");
+    expect(css).toContain("--lg-rim-edge-alpha: 0.14;");
+    expect(css).toContain('[data-theme="DARK"],');
+    expect(css).toContain(
+      "@media (prefers-reduced-motion: reduce) {\n  :root {\n    --lg-seg-duration: 0ms;\n    --lg-popup-open: 0ms;\n    --lg-popup-close: 0ms;\n  }\n}",
+    );
+  });
+
+  it("defines microSpacing, iconography, and layoutGrid token contracts and emits their Web CSS custom properties", () => {
+    expect(microSpacing).toEqual({
+      px2: 2,
+      px6: 6,
+      px10: 10,
+    });
+    expect(microSpacing.px2).toBeLessThan(microSpacing.px6);
+    expect(microSpacing.px6).toBeLessThan(microSpacing.px10);
+
+    expect(iconography).toEqual({
+      size: { xs: 12, sm: 14, md: 16, lg: 18, xl: 20 },
+      gap: { tight: 4, compact: 6, default: 8, relaxed: 12 },
+      well: { sm: 24, md: 32, lg: 36 },
+      stroke: { default: 1.75, emphasis: 2.25 },
+    });
+    expect(iconography.size.xs).toBeLessThan(iconography.size.sm);
+    expect(iconography.size.sm).toBeLessThan(iconography.size.md);
+    expect(iconography.size.md).toBeLessThan(iconography.size.lg);
+    expect(iconography.size.lg).toBeLessThan(iconography.size.xl);
+    expect(iconography.gap.tight).toBeLessThan(iconography.gap.compact);
+    expect(iconography.gap.compact).toBeLessThan(iconography.gap.default);
+    expect(iconography.gap.default).toBeLessThan(iconography.gap.relaxed);
+    expect(iconography.well.sm).toBeLessThan(iconography.well.md);
+    expect(iconography.well.md).toBeLessThan(iconography.well.lg);
+    expect(iconography.stroke.default).toBeLessThan(iconography.stroke.emphasis);
+
+    expect(layoutGrid).toEqual({
+      columns: 24,
+      guttersPx: { compact: 12, standard: 16, wide: 24 },
+      maxWidthPx: { workspace: 1600, console: 1440 },
+    });
+    expect(layoutGrid.guttersPx.compact).toBeLessThan(layoutGrid.guttersPx.standard);
+    expect(layoutGrid.guttersPx.standard).toBeLessThan(layoutGrid.guttersPx.wide);
+    expect(layoutGrid.maxWidthPx.console).toBeLessThan(layoutGrid.maxWidthPx.workspace);
+
+    const css = generateWebTokensCss();
+    expect(css).toContain("--space-2xs: 2px;");
+    expect(css).toContain("--space-1-5: 6px;");
+    expect(css).toContain("--space-2-5: 10px;");
+    expect(css).toContain("--icon-xs: 0.75rem;");
+    expect(css).toContain("--icon-sm: 0.875rem;");
+    expect(css).toContain("--icon-md: 1rem;");
+    expect(css).toContain("--icon-lg: 1.125rem;");
+    expect(css).toContain("--icon-xl: 1.25rem;");
+    expect(css).toContain("--icon-gap-tight: 0.25rem;");
+    expect(css).toContain("--icon-gap-compact: 0.375rem;");
+    expect(css).toContain("--icon-gap-default: 0.5rem;");
+    expect(css).toContain("--icon-gap-relaxed: 0.75rem;");
+    expect(css).toContain("--icon-well-sm: 1.5rem;");
+    expect(css).toContain("--icon-well-md: 2rem;");
+    expect(css).toContain("--icon-well-lg: 2.25rem;");
+    expect(css).toContain("--grid-columns: 24;");
+    expect(css).toContain("--grid-gutter-compact: 0.75rem;");
+    expect(css).toContain("--grid-gutter-standard: 1rem;");
+    expect(css).toContain("--grid-gutter-wide: 1.5rem;");
+    expect(css).toContain("--layout-max-workspace: 1600px;");
+    expect(css).toContain("--layout-max-console: 1440px;");
+  });
+
+  it("keeps generated Web CSS token artifact synchronized with zero drift", () => {
     const cssOnDisk = readFileSync(
       resolve(REPO_ROOT, "packages/design-tokens/generated/tokens.css"),
       "utf8",
     );
-    const dartOnDisk = readFileSync(
-      resolve(REPO_ROOT, "apps/mobile/lib/core/theme/app_tokens.g.dart"),
-      "utf8",
-    );
 
     expect(cssOnDisk).toBe(generateWebTokensCss());
-    expect(dartOnDisk).toBe(generateFlutterTokensDart());
+    expect(cssOnDisk).toContain("--space-2xs: 2px;");
+    expect(cssOnDisk).toContain("--icon-md: 1rem;");
+    expect(cssOnDisk).toContain("--grid-columns: 24;");
   });
 });

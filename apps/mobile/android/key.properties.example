@@ -1,0 +1,20 @@
+# Android Release Keystore Configuration Template
+#
+# Local usage:
+#   1. Copy this file to `apps/mobile/android/key.properties` (gitignored).
+#   2. Replace the placeholder values below with your release keystore values.
+#   3. Never commit `key.properties`, `*.jks`, or `*.keystore` files to Git.
+#
+# CI/CD usage:
+#   Provide these values via secret environment variables instead of a file:
+#     ANDROID_KEYSTORE_PATH
+#     ANDROID_KEYSTORE_PASSWORD
+#     ANDROID_KEY_ALIAS
+#     ANDROID_KEY_PASSWORD
+#
+# `storeFile` may be an absolute path or a path relative to `apps/mobile/android/`.
+
+storePassword=REPLACE_WITH_KEYSTORE_PASSWORD
+keyPassword=REPLACE_WITH_KEY_PASSWORD
+keyAlias=REPLACE_WITH_KEY_ALIAS
+storeFile=/absolute/path/to/upload-keystore.jks

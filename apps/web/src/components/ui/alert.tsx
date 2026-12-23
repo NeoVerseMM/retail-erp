@@ -7,7 +7,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const alertVariants = cva(
-  "erp-alert relative w-full rounded-[var(--radius-card)] border py-3 pe-3.5 text-[var(--text-primary)]",
+  "erp-alert relative w-full rounded-[var(--radius-card)] border px-3.5 py-3 text-[var(--text-primary)]",
   {
     variants: {
       variant: {
@@ -53,28 +53,24 @@ export function Alert({
     <div
       role="alert"
       data-alert-variant={resolvedVariant}
-      className={cn(
-        alertVariants({ variant: resolvedVariant }),
-        hideIcon ? "ps-3.5" : "ps-[3.5rem] sm:ps-[3.875rem]",
-        className,
-      )}
+      className={cn(alertVariants({ variant: resolvedVariant }), className)}
       {...props}
     >
       {!hideIcon ? (
         <span
           aria-hidden="true"
-          className="erp-alert-icon-well pointer-events-none absolute start-3 top-1/2 inline-flex size-[34px] -translate-y-1/2 items-center justify-center rounded-full sm:start-3.5"
+          className="erp-alert-icon-well pointer-events-none inline-flex size-8 shrink-0 items-center justify-center rounded-full"
         >
-          <AppleSemanticFillGlyph kind={ALERT_FILL_KIND[resolvedVariant]} />
+          <AppleSemanticFillGlyph kind={ALERT_FILL_KIND[resolvedVariant]} className="size-[18px]" />
         </span>
       ) : null}
       {action ? (
-        <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
           <div className="min-w-[min(100%,15rem)] basis-60 flex-1">{children}</div>
           <div className="max-w-full shrink-0">{action}</div>
         </div>
       ) : (
-        <div className="w-full min-w-0">{children}</div>
+        <div className="min-w-0 flex-1">{children}</div>
       )}
     </div>
   );
@@ -83,10 +79,7 @@ export function Alert({
 export function AlertTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn(
-        "erp-type-body-strong mb-0.5 tracking-[-0.01em] text-[var(--text-primary)]",
-        className,
-      )}
+      className={cn("erp-type-body-strong mb-0.5 last:mb-0 text-[var(--text-primary)]", className)}
       {...props}
     />
   );
@@ -97,6 +90,10 @@ export function AlertDescription({
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>) {
   return (
-    <div className={cn("erp-type-table-cell text-[var(--text-secondary)]", className)} {...props} />
+    <div
+      data-alert-description=""
+      className={cn("erp-type-body text-[var(--text-secondary)]", className)}
+      {...props}
+    />
   );
 }

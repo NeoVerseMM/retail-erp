@@ -7,7 +7,11 @@ import {
   componentSpecs,
   designPrinciples,
   foundationSwatches,
+  iconography,
+  layoutGrid,
+  liquidGlass,
   materials,
+  microSpacing,
   motion,
   radii,
   semanticColors,
@@ -26,13 +30,13 @@ import {
   Download,
   Ellipsis,
   Layers,
+  LayoutGrid,
   Palette,
   Pencil,
   Printer,
   Share2,
   ShieldCheck,
   SlidersHorizontal,
-  Smartphone,
   Trash2,
   X,
 } from "lucide-react";
@@ -142,7 +146,7 @@ const MIST_TIER_META: Record<
     id: "floating",
     label: "Floating Pill",
     className: "erp-mist-floating",
-    summary: "Flutter Wave 3A floating POS cart bar & docked pills",
+    summary: "Floating POS cart bars, utility action pills & docked controls",
   },
   overlay: {
     id: "overlay",
@@ -167,7 +171,7 @@ const TAB_ITEMS: ReadonlyArray<{
   { id: "geometry", labelEn: "Rounded Geometry", labelMy: "ထောင့်ဝိုင်း ဒီဇိုင်းစနစ်" },
   { id: "motion", labelEn: "Motion", labelMy: "လှုပ်ရှားမှုစနစ်" },
   { id: "components", labelEn: "Live Components", labelMy: "UI အစိတ်အပိုင်းများ" },
-  { id: "patterns", labelEn: "Patterns & Cross-Platform", labelMy: "Web နှင့် Mobile တွဲဖက်ပုံစံ" },
+  { id: "patterns", labelEn: "Patterns & Catalog", labelMy: "ပုံစံနှင့် အစိတ်အပိုင်းစာရင်း" },
   { id: "governance", labelEn: "Guidelines & Governance", labelMy: "စံနှုန်းနှင့် ထိန်းသိမ်းမှု" },
 ];
 
@@ -175,38 +179,32 @@ const STATE_MATRIX_ROWS = [
   {
     state: "Loading",
     web: "TableSkeleton / disabled submit spinner",
-    mobile: "AppLoadingState + inline progress indicator",
-    recovery: "Non-blocking feedback preserves surrounding chrome",
+    recovery: "Non-blocking feedback preserves surrounding chrome and filters",
   },
   {
     state: "Empty",
     web: "EmptyState with reset filter / primary create CTA",
-    mobile: "AppEmptyState with clear next action",
-    recovery: "One-tap reset filters or add record",
+    recovery: "One-click reset filters or create the first record",
   },
   {
     state: "Partial Data",
-    web: "Server-computed subtotal / outstanding pills",
-    mobile: "AppBilingualName hides duplicate/missing secondary labels",
-    recovery: "Never infers business math client-side",
+    web: "Server-computed subtotal / outstanding pills & QuantityDisplay",
+    recovery: "Never infers pricing, tax, or stock math client-side",
   },
   {
     state: "Permission Denied",
     web: "PermissionDeniedAlert citing missing RBAC code",
-    mobile: "Feature tiles & routes gated by server permissions",
-    recovery: "Safe fallback navigation without broken controls",
+    recovery: "Safe fallback navigation without broken controls or leaked actions",
   },
   {
     state: "Error / Retry",
     web: "Alert (variant='destructive') + Retry query button",
-    mobile: "AppErrorBanner with Retry action & Diagnostics Logs link",
-    recovery: "Preserves entered form state so operator never re-types",
+    recovery: "Preserves entered form state so staff never re-type",
   },
   {
-    state: "Offline Queue",
-    web: "Idempotency-Key retries on checkout submission",
-    mobile: "AppOfflineSyncBanner + durable queue with Idempotency-Key",
-    recovery: "Safe single-click Sync Now without double-charging",
+    state: "Idempotent Checkout",
+    web: "Idempotency-Key header + disabled pending submit button",
+    recovery: "Safe single-click retry on transient network faults without double-charging",
   },
 ] as const;
 
@@ -424,7 +422,7 @@ export function DesignSystemExplorer() {
               <CardDescription>
                 {isMy
                   ? "Royal Indigo, Periwinkle Sky, Ocean Teal, Cool Mist နှင့် Deep Slate စနစ်သုံး အရောင်အခြေခံ ၅ မျိုး။"
-                  : "Core 5-color brand, accent, border, and ink foundation powering Web ERP and Flutter Mobile."}
+                  : "Core 5-color brand, accent, border, and ink foundation powering the Web Staff Admin ERP (Royal Indigo #2D43D6 shared as the Duwun Star brand anchor)."}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -559,7 +557,7 @@ export function DesignSystemExplorer() {
                       />
                       <span className="erp-type-caption font-mono text-[var(--text-secondary)] tabular-nums">
                         {mistMode === "standard"
-                          ? `Web ${activeTierTokens.webBlurPx}px · σ${activeTierTokens.flutterBlurSigma}`
+                          ? `Blur ${activeTierTokens.webBlurPx}px`
                           : "Opaque Fallback (0px)"}
                       </span>
                     </div>
@@ -582,6 +580,12 @@ export function DesignSystemExplorer() {
               <div className="grid gap-2.5 md:grid-cols-3">
                 {MIST_TIER_OPTIONS.map((tierOption) => {
                   const layer = materials[schemeMode][tierOption.id];
+                  const tierSat =
+                    tierOption.id === "chrome"
+                      ? liquidGlass.saturationBoost.webChrome
+                      : tierOption.id === "floating"
+                        ? liquidGlass.saturationBoost.webFloating
+                        : liquidGlass.saturationBoost.webOverlay;
                   return (
                     <div
                       key={tierOption.id}
@@ -596,18 +600,59 @@ export function DesignSystemExplorer() {
                         </code>
                       </div>
                       <p className="erp-type-caption mt-1 font-mono text-[var(--text-secondary)] tabular-nums">
-                        α={layer.alpha} · Web {layer.webBlurPx}px · Flutter σ
-                        {layer.flutterBlurSigma}
+                        α={layer.alpha} · Blur {layer.webBlurPx}px · sat {tierSat}×
                       </p>
                     </div>
                   );
                 })}
               </div>
 
+              <div
+                data-testid="ds-liquid-glass-v35-tokens"
+                className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
+              >
+                <div className="erp-surface-subtle rounded-[var(--radius-control)] p-2.5">
+                  <p className="erp-type-label text-[var(--text-primary)]">
+                    Saturation Boost (--lg-sat-*)
+                  </p>
+                  <p className="erp-type-caption mt-1 font-mono text-[var(--text-secondary)] tabular-nums">
+                    Chrome {liquidGlass.saturationBoost.webChrome}× · Float{" "}
+                    {liquidGlass.saturationBoost.webFloating}× · Overlay{" "}
+                    {liquidGlass.saturationBoost.webOverlay}×
+                  </p>
+                </div>
+                <div className="erp-surface-subtle rounded-[var(--radius-control)] p-2.5">
+                  <p className="erp-type-label text-[var(--text-primary)]">
+                    Scroll-Edge Feather (--lg-scroll-edge-height)
+                  </p>
+                  <p className="erp-type-caption mt-1 font-mono text-[var(--text-secondary)] tabular-nums">
+                    {liquidGlass.scrollEdgeHeightPx}px gradient fade · 0 extra blur
+                  </p>
+                </div>
+                <div className="erp-surface-subtle rounded-[var(--radius-control)] p-2.5">
+                  <p className="erp-type-label text-[var(--text-primary)]">
+                    Specular Rim Alpha ({schemeMode})
+                  </p>
+                  <p className="erp-type-caption mt-1 font-mono text-[var(--text-secondary)] tabular-nums">
+                    Top {liquidGlass.rim[schemeMode].topAlpha} (--lg-rim-top-alpha) · Edge{" "}
+                    {liquidGlass.rim[schemeMode].edgeAlpha}
+                  </p>
+                </div>
+                <div className="erp-surface-subtle rounded-[var(--radius-control)] p-2.5">
+                  <p className="erp-type-label text-[var(--text-primary)]">
+                    Optical Tempo (--lg-seg / --lg-popup)
+                  </p>
+                  <p className="erp-type-caption mt-1 font-mono text-[var(--text-secondary)] tabular-nums">
+                    Segment {liquidGlass.timing.segmentedGlideMs}ms · Popup{" "}
+                    {liquidGlass.timing.popupOpenMs}ms / {liquidGlass.timing.popupCloseMs}ms
+                  </p>
+                </div>
+              </div>
+
               <p className="erp-surface-subtle erp-type-caption rounded-[var(--radius-control-web)] px-3 py-2 font-mono text-[var(--text-secondary)]">
-                Guardrails: Web blur &le; {materials.webMaxBlurPx}px · Flutter &sigma; &le;{" "}
-                {materials.flutterMaxBlurSigma} · Max {materials.maxActiveBlurRegions} active blur
-                regions/viewport · Never animate backdrop-filter
+                Guardrails: Max blur &le; {materials.webMaxBlurPx}px · Max{" "}
+                {materials.maxActiveBlurRegions} active blur regions/viewport · Never animate
+                backdrop-filter · Opaque fallback on reduced transparency
               </p>
             </CardContent>
           </Card>
@@ -616,7 +661,10 @@ export function DesignSystemExplorer() {
             <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle className="flex items-center gap-1.5">
-                  <Palette className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+                  <Palette
+                    className="size-4 shrink-0 text-[var(--accent-interactive)]"
+                    aria-hidden="true"
+                  />
                   <span>
                     {isMy
                       ? "အရောင်တိုကင်များနှင့် WCAG AA Contrast စစ်ဆေးမှု"
@@ -625,8 +673,8 @@ export function DesignSystemExplorer() {
                 </CardTitle>
                 <CardDescription>
                   {isMy
-                    ? "packages/design-tokens မှ Web (tokens.css) နှင့် Mobile (app_tokens.g.dart) သို့ တိုက်ရိုက်ထုတ်ပေးထားသော တိုကင်များ။"
-                    : "Single canonical token set compiled to Web CSS custom properties and Flutter Material 3 Color constants."}
+                    ? "packages/design-tokens မှ Web CSS custom properties (generated/tokens.css) သို့ တိုက်ရိုက်ထုတ်ပေးထားသော တိုကင်များ။"
+                    : "Single canonical Web token set compiled from packages/design-tokens to generated/tokens.css CSS custom properties."}
                 </CardDescription>
               </div>
               <StatusBadge
@@ -643,7 +691,7 @@ export function DesignSystemExplorer() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="erp-type-subsection-title text-[var(--text-primary)]">
-                      Liquid Mist True Dark — Neutral Surface Hierarchy (Web ↔ Flutter Parity)
+                      Liquid Mist True Dark — Neutral Surface Hierarchy (Web CSS Tokens)
                     </p>
                     <code className="erp-type-caption font-mono text-[var(--accent-interactive)]">
                       #09090B → #111114 → #18181B → #202024 → #252529
@@ -654,7 +702,7 @@ export function DesignSystemExplorer() {
                       {
                         label: "Canvas",
                         hex: semanticColors.dark.canvas,
-                        token: "--bg-canvas · darkCanvas",
+                        token: "--bg-canvas",
                       },
                       {
                         label: "Sidebar",
@@ -664,22 +712,22 @@ export function DesignSystemExplorer() {
                       {
                         label: "Surface",
                         hex: semanticColors.dark.surface,
-                        token: "--bg-surface · darkSurface",
+                        token: "--bg-surface",
                       },
                       {
                         label: "Subtle",
                         hex: semanticColors.dark.surfaceSubtle,
-                        token: "--bg-surface-muted · darkSurfaceSubtle",
+                        token: "--bg-surface-muted",
                       },
                       {
                         label: "Elevated",
                         hex: semanticColors.dark.surfaceElevated,
-                        token: "--bg-surface-elevated · darkSurfaceElevated",
+                        token: "--bg-surface-elevated",
                       },
                       {
                         label: "Nav Active",
                         hex: semanticColors.dark.accentSoft,
-                        token: "--accent-soft-bg · darkAccentSoft",
+                        token: "--accent-soft-bg",
                       },
                     ].map((tier) => (
                       <div
@@ -757,8 +805,7 @@ export function DesignSystemExplorer() {
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="erp-type-label text-inherit opacity-85">
-                            {entry.tierLabel} · Web {entry.webBlurPx}px / Flutter σ
-                            {entry.flutterBlurSigma}
+                            {entry.tierLabel} · Blur {entry.webBlurPx}px
                           </p>
                           <p className="erp-type-body-strong mt-0.5 text-inherit">{entry.label}</p>
                           <p className="erp-type-caption mt-0.5 font-mono text-inherit opacity-90">
@@ -791,7 +838,7 @@ export function DesignSystemExplorer() {
             <CardHeader>
               <CardTitle>
                 {isMy
-                  ? "v3.3 စာလုံးပုံစံ ၁၅ မျိုး (Inter + Noto Sans Myanmar) နှင့် ကိန်းဂဏန်းညီညာမှု"
+                  ? `v${DESIGN_SYSTEM_VERSION} စာလုံးပုံစံ ၁၅ မျိုး (Inter + Noto Sans Myanmar) နှင့် ကိန်းဂဏန်းညီညာမှု`
                   : "Typography Scale (15 Semantic Roles), EN/MY Script Parity & Tabular Numerals"}
               </CardTitle>
               <CardDescription>
@@ -936,8 +983,8 @@ export function DesignSystemExplorer() {
                     : "4px Spatial Grid, Radii, Motion & Touch Floors"}
                 </CardTitle>
                 <CardDescription>
-                  Consistent rhythm from compact Web desktop grids to {touchTargets.mobileMinDp}dp
-                  mobile touch targets.
+                  Consistent rhythm from compact desktop grids ({touchTargets.webFinePx}px fine
+                  pointer) to {touchTargets.webCoarsePx}px coarse touch targets.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -957,6 +1004,40 @@ export function DesignSystemExplorer() {
                     </div>
                   ))}
                 </div>
+                <div
+                  data-testid="ds-micro-spacing-tokens"
+                  className="space-y-1.5 border-t border-[var(--border-subtle)] pt-2.5"
+                >
+                  <p className="erp-type-label text-[var(--text-secondary)]">
+                    {isMy ? "အသေးစိတ် Optical Micro-Spacers" : "Optical Micro-Spacers (2 / 6 / 10px)"}
+                  </p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(
+                      [
+                        { key: "px2", cssVar: "--space-2xs", px: microSpacing.px2 },
+                        { key: "px6", cssVar: "--space-1-5", px: microSpacing.px6 },
+                        { key: "px10", cssVar: "--space-2-5", px: microSpacing.px10 },
+                      ] as const
+                    ).map((item) => (
+                      <div
+                        key={item.key}
+                        className="erp-surface-subtle rounded-[var(--radius-control-web)] p-2"
+                      >
+                        <div className="flex items-baseline justify-between gap-1">
+                          <span className="erp-type-body-strong font-mono text-[var(--text-primary)] tabular-nums">
+                            {item.px}px
+                          </span>
+                          <span className="erp-type-caption font-mono text-[var(--text-muted)]">
+                            {item.key}
+                          </span>
+                        </div>
+                        <p className="erp-type-caption mt-0.5 truncate font-mono text-[var(--accent-interactive)]">
+                          {item.cssVar}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <div className="erp-surface-subtle rounded-[var(--radius-control)] p-2.5">
                     <p className="erp-type-body-strong text-[var(--text-primary)]">Radii</p>
@@ -974,7 +1055,7 @@ export function DesignSystemExplorer() {
                       {motion.instantMs}/{motion.microMs}/{motion.fastMs}/{motion.feedbackMs}/
                       {motion.normalMs}/{motion.moderateMs}/{motion.pageMs}ms · 4 curves
                       <br />
-                      Mobile min: {touchTargets.mobileMinDp}dp
+                      Pointer: {touchTargets.webFinePx}px fine · {touchTargets.webCoarsePx}px coarse
                     </p>
                   </div>
                 </div>
@@ -1051,6 +1132,175 @@ export function DesignSystemExplorer() {
             </Card>
           </div>
 
+          {/* Iconography Scale, Alignment & 24-Column Responsive Grid */}
+          <div className="grid gap-3.5 lg:grid-cols-12">
+            <Card variant="surface" className="lg:col-span-6" data-testid="ds-iconography-showcase">
+              <CardHeader>
+                <CardTitle>
+                  {isMy
+                    ? "အိုင်ကွန် အရွယ်အစားစနစ်နှင့် တန်းညှိမှု စည်းမျဉ်း"
+                    : "Iconography Scale & Optical Alignment"}
+                </CardTitle>
+                <CardDescription>
+                  {isMy
+                    ? "Lucide အိုင်ကွန် ၅ ဆင့် (12–20px)၊ အကွာအဝေး၊ well အရွယ်အစားနှင့် shrink-0 တန်းညှိမှု စံနှုန်းများ။"
+                    : `Standardized 5-step icon scale (${iconography.size.xs}–${iconography.size.xl}px), wells (${iconography.well.sm}/${iconography.well.md}/${iconography.well.lg}px), and stroke ${iconography.stroke.default}/${iconography.stroke.emphasis}.`}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                  {(
+                    [
+                      { key: "xs", px: iconography.size.xs, iconClass: "size-3" },
+                      { key: "sm", px: iconography.size.sm, iconClass: "size-3.5" },
+                      { key: "md", px: iconography.size.md, iconClass: "size-4" },
+                      { key: "lg", px: iconography.size.lg, iconClass: "size-[18px]" },
+                      { key: "xl", px: iconography.size.xl, iconClass: "size-5" },
+                    ] as const
+                  ).map((step) => (
+                    <div
+                      key={step.key}
+                      className="erp-surface-subtle flex flex-col items-center justify-between gap-1.5 rounded-[var(--radius-control-web)] p-2.5 text-center"
+                    >
+                      <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--accent-interactive)]">
+                        <Layers className={`${step.iconClass} shrink-0`} aria-hidden="true" />
+                      </span>
+                      <div>
+                        <p className="erp-type-label font-mono text-[var(--text-primary)]">
+                          {step.key}
+                        </p>
+                        <p className="erp-type-caption font-mono text-[var(--text-muted)] tabular-nums">
+                          {step.px}px
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-control)] p-2.5">
+                    <p className="erp-type-body-strong text-[var(--text-primary)]">
+                      {isMy ? "Gaps, Wells နှင့် Stroke" : "Gaps, Wells & Stroke"}
+                    </p>
+                    <p className="erp-type-caption font-mono text-[var(--text-secondary)] tabular-nums">
+                      Gap: {iconography.gap.tight}/{iconography.gap.compact}/
+                      {iconography.gap.default}/{iconography.gap.relaxed}px
+                      <br />
+                      Well: {iconography.well.sm}/{iconography.well.md}/{iconography.well.lg}px ·
+                      Stroke: {iconography.stroke.default}/{iconography.stroke.emphasis}
+                    </p>
+                  </div>
+                  <div className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-control)] p-2.5">
+                    <p className="erp-type-body-strong text-[var(--text-primary)]">
+                      {isMy ? "တန်းညှိမှု စည်းမျဉ်း" : "Alignment Utilities"}
+                    </p>
+                    <div className="space-y-1">
+                      <p className="erp-icon-text erp-type-caption text-[var(--text-secondary)]">
+                        <CheckCircle2
+                          className="size-3.5 text-[var(--status-success-fg)]"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          <code className="font-mono">.erp-icon-text</code> single-line center
+                        </span>
+                      </p>
+                      <p className="erp-icon-text-start erp-type-caption text-[var(--text-secondary)]">
+                        <CheckCircle2
+                          className="size-3.5 text-[var(--accent-interactive)]"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          <code className="font-mono">.erp-icon-text-start</code> top-anchored
+                          multi-line + <code className="font-mono">shrink-0</code>
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card variant="surface" className="lg:col-span-6" data-testid="ds-layout-grid-showcase">
+              <CardHeader>
+                <CardTitle>
+                  {isMy
+                    ? "၂၄ ကော်လံ အကွက်ချစနစ်နှင့် Gutter အကွာအဝေး"
+                    : `${layoutGrid.columns}-Column Layout Grid & Gutters`}
+                </CardTitle>
+                <CardDescription>
+                  {isMy
+                    ? ".erp-grid-24 ဖြင့် 1 → 12 → 24 ကော်လံသို့ မျက်နှာပြင်အလိုက် အလိုအလျောက် ပြောင်းလဲသည်။"
+                    : "Adaptive .erp-grid-24 canvas scaling from 1 col (<768px) to 12 cols (md) and 24 cols (lg+)."}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="erp-surface-subtle rounded-[var(--radius-control-web)] p-2.5">
+                    <p className="erp-type-label text-[var(--text-secondary)]">Columns</p>
+                    <p className="erp-type-body-strong mt-0.5 font-mono text-[var(--text-primary)] tabular-nums">
+                      {layoutGrid.columns} cols
+                    </p>
+                    <p className="erp-type-caption font-mono text-[var(--text-muted)]">
+                      --grid-columns
+                    </p>
+                  </div>
+                  <div className="erp-surface-subtle rounded-[var(--radius-control-web)] p-2.5">
+                    <p className="erp-type-label text-[var(--text-secondary)]">Gutters</p>
+                    <p className="erp-type-body-strong mt-0.5 font-mono text-[var(--text-primary)] tabular-nums">
+                      {layoutGrid.guttersPx.compact}/{layoutGrid.guttersPx.standard}/
+                      {layoutGrid.guttersPx.wide}px
+                    </p>
+                    <p className="erp-type-caption font-mono text-[var(--text-muted)]">
+                      compact / std / wide
+                    </p>
+                  </div>
+                  <div className="erp-surface-subtle rounded-[var(--radius-control-web)] p-2.5">
+                    <p className="erp-type-label text-[var(--text-secondary)]">Max Width</p>
+                    <p className="erp-type-body-strong mt-0.5 font-mono text-[var(--text-primary)] tabular-nums">
+                      {layoutGrid.maxWidthPx.workspace}/{layoutGrid.maxWidthPx.console}
+                    </p>
+                    <p className="erp-type-caption font-mono text-[var(--text-muted)]">
+                      ERP / Console px
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <p className="erp-type-label text-[var(--text-secondary)]">
+                    Live <code className="font-mono">.erp-grid-24</code> Splits (14+10 &amp; 8+8+8)
+                  </p>
+                  <div className="erp-grid-24">
+                    <div className="erp-surface-subtle col-span-1 min-w-0 rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] px-2.5 py-2 md:col-span-7 lg:col-span-14">
+                      <p className="erp-type-caption font-mono text-[var(--accent-interactive)]">
+                        14 / 24 · Primary Worklist
+                      </p>
+                    </div>
+                    <div className="erp-surface-subtle col-span-1 min-w-0 rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] px-2.5 py-2 md:col-span-5 lg:col-span-10">
+                      <p className="erp-type-caption font-mono text-[var(--text-secondary)]">
+                        10 / 24 · Summary Rail
+                      </p>
+                    </div>
+                    <div className="erp-surface-subtle col-span-1 min-w-0 rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] px-2.5 py-2 md:col-span-4 lg:col-span-8">
+                      <p className="erp-type-caption font-mono text-[var(--text-secondary)]">
+                        8 / 24
+                      </p>
+                    </div>
+                    <div className="erp-surface-subtle col-span-1 min-w-0 rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] px-2.5 py-2 md:col-span-4 lg:col-span-8">
+                      <p className="erp-type-caption font-mono text-[var(--text-secondary)]">
+                        8 / 24
+                      </p>
+                    </div>
+                    <div className="erp-surface-subtle col-span-1 min-w-0 rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] px-2.5 py-2 md:col-span-4 lg:col-span-8">
+                      <p className="erp-type-caption font-mono text-[var(--text-secondary)]">
+                        8 / 24
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
           {/* Dedicated Accessibility Specimens */}
           <Card variant="surface" data-testid="ds-accessibility-specimens">
             <CardHeader>
@@ -1096,8 +1346,8 @@ export function DesignSystemExplorer() {
                   Pointer &amp; Touch Target Floors
                 </p>
                 <p className="erp-type-helper-text text-[var(--text-secondary)]">
-                  Fine desktop pointer floor {touchTargets.webFinePx}px, coarse web touch floor{" "}
-                  {touchTargets.webCoarsePx}px, Flutter mobile minimum {touchTargets.mobileMinDp}dp.
+                  WCAG 2.2 fine desktop pointer floor {touchTargets.webFinePx}px and coarse touch
+                  viewport floor {touchTargets.webCoarsePx}px (tablet/phone Web POS).
                 </p>
                 <div className="flex flex-wrap items-end gap-3 pt-1">
                   <div className="flex flex-col items-center gap-1">
@@ -1112,12 +1362,6 @@ export function DesignSystemExplorer() {
                     </span>
                     <span className="erp-type-caption text-[var(--text-muted)]">Coarse px</span>
                   </div>
-                  <div className="flex flex-col items-center gap-1">
-                    <span className="erp-type-caption inline-flex size-12 items-center justify-center rounded-[var(--radius-md)] border border-[var(--accent-interactive)] bg-[var(--accent-soft-bg)] font-mono text-[var(--accent-interactive)]">
-                      {touchTargets.mobileMinDp}
-                    </span>
-                    <span className="erp-type-caption text-[var(--text-muted)]">Mobile dp</span>
-                  </div>
                 </div>
               </div>
 
@@ -1126,11 +1370,14 @@ export function DesignSystemExplorer() {
                 className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-control)] p-3"
               >
                 <p className="erp-type-subsection-title text-[var(--text-primary)]">
-                  Reduced Transparency, High Contrast &amp; Forced Colors
+                  Reduced Motion, Reduced Transparency, High Contrast &amp; Forced Colors
                 </p>
                 <p className="erp-type-helper-text text-[var(--text-secondary)]">
-                  Smooth motion tokens ({motion.microMs}ms–{motion.pageMs}ms) stay active across
-                  controls and overlays; mist surfaces switch to solid{" "}
+                  <code className="font-mono">prefers-reduced-motion: reduce</code> collapses{" "}
+                  <code className="font-mono">--lg-seg-duration</code>,{" "}
+                  <code className="font-mono">--lg-popup-open</code>,{" "}
+                  <code className="font-mono">--lg-popup-close</code>, Switch stretch, and WebGL2
+                  pointer catchlight tracking; mist surfaces switch to solid{" "}
                   <code className="font-mono">--bg-surface-solid</code> under{" "}
                   <code className="font-mono">prefers-reduced-transparency</code>,{" "}
                   <code className="font-mono">prefers-contrast: more</code>, and{" "}
@@ -2486,7 +2733,7 @@ export function DesignSystemExplorer() {
                 </GlassButtonGroup>
               </div>
 
-              <div className="erp-mist-stage-backdrop relative overflow-hidden rounded-[22px] border border-[var(--border-subtle)] p-4 sm:p-5">
+              <div className="erp-mist-stage-backdrop relative overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border-subtle)] p-4 sm:p-5">
                 <div className="grid gap-3 sm:grid-cols-3">
                   <GlassCard className="flex flex-col justify-between gap-3 p-4">
                     <div className="flex items-center justify-between gap-2">
@@ -2495,7 +2742,7 @@ export function DesignSystemExplorer() {
                       </span>
                       <StatusBadge label="+18.4%" tone="success" />
                     </div>
-                    <p className="erp-type-kpi-value tabular-nums text-[var(--text-primary)]">
+                    <p className="erp-type-financial-amount tabular-nums text-[var(--text-primary)]">
                       12,480,500
                     </p>
                     <p className="erp-type-caption text-[var(--text-secondary)]">
@@ -2510,7 +2757,7 @@ export function DesignSystemExplorer() {
                       </span>
                       <StatusBadge label="Attention" tone="warning" />
                     </div>
-                    <p className="erp-type-kpi-value tabular-nums text-[var(--text-primary)]">
+                    <p className="erp-type-financial-amount tabular-nums text-[var(--text-primary)]">
                       14 SKUs
                     </p>
                     <p className="erp-type-caption text-[var(--text-secondary)]">
@@ -2525,7 +2772,7 @@ export function DesignSystemExplorer() {
                       </span>
                       <StatusBadge label="3 Overdue" tone="danger" />
                     </div>
-                    <p className="erp-type-kpi-value tabular-nums text-[var(--text-primary)]">
+                    <p className="erp-type-financial-amount tabular-nums text-[var(--text-primary)]">
                       3,552,500
                     </p>
                     <p className="erp-type-caption text-[var(--text-secondary)]">
@@ -2555,7 +2802,7 @@ export function DesignSystemExplorer() {
         </section>
       ) : null}
 
-      {/* TAB 3: Patterns & Cross-Platform */}
+      {/* TAB 3: Patterns & Web Component Governance Catalog */}
       {activeTab === "patterns" ? (
         <section
           id="ds-panel-patterns"
@@ -2565,29 +2812,30 @@ export function DesignSystemExplorer() {
           className="space-y-3.5 rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-[var(--text-primary)] sm:p-4"
           data-testid="ds-panel-patterns"
         >
-          <Card variant="surface">
+          <Card variant="surface" data-testid="ds-web-component-catalog">
             <CardHeader>
               <CardTitle className="flex items-center gap-1.5">
-                <Smartphone
-                  className="size-4 text-[var(--accent-interactive)]"
+                <LayoutGrid
+                  className="size-4 shrink-0 text-[var(--accent-interactive)]"
                   aria-hidden="true"
                 />
                 <span>
                   {isMy
-                    ? "Web ERP နှင့် Flutter Mobile တွဲဖက်အသုံးပြုပုံ ဇယား"
-                    : "Web Admin ERP ↔ Flutter Mobile Component Parity Matrix"}
+                    ? `Liquid Mist v${DESIGN_SYSTEM_VERSION} Web UI အစိတ်အပိုင်း ထိန်းသိမ်းမှုဇယား`
+                    : `Web Component Governance Catalog (Liquid Mist v${DESIGN_SYSTEM_VERSION})`}
                 </span>
               </CardTitle>
               <CardDescription>
-                One shared design vocabulary adapting naturally to desktop mouse/keyboard density
-                and native mobile touch targets.
+                {isMy
+                  ? "Staff Admin ERP Web Portal (apps/web) အတွက် စံသတ်မှတ်ထားသော UI အစိတ်အပိုင်းများ၊ အခြေအနေများနှင့် Accessibility စံနှုန်းများ။"
+                  : "Canonical Staff Admin ERP Web Portal component primitives in apps/web — mapping implementation paths, variants & states, and accessibility requirements."}
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <ResponsiveTableWrapper headingId="ds-parity-heading" mode="scroll">
-                <table className="responsive-table" aria-label="Cross-platform component parity">
-                  <caption id="ds-parity-heading" className="sr-only">
-                    Web and Mobile Design System Component Mapping
+              <ResponsiveTableWrapper headingId="ds-component-catalog-heading" mode="scroll">
+                <table className="responsive-table" aria-label="Web component governance catalog">
+                  <caption id="ds-component-catalog-heading" className="sr-only">
+                    Web Liquid Mist Component Governance Catalog
                   </caption>
                   <thead>
                     <tr>
@@ -2596,11 +2844,8 @@ export function DesignSystemExplorer() {
                         Web Implementation (
                         <code className="erp-type-caption font-mono">apps/web</code>)
                       </th>
-                      <th>
-                        Mobile Implementation (
-                        <code className="erp-type-caption font-mono">apps/mobile</code>)
-                      </th>
-                      <th>Supported Variants</th>
+                      <th>Variants &amp; States</th>
+                      <th>Purpose &amp; A11y Requirements</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -2612,11 +2857,14 @@ export function DesignSystemExplorer() {
                         <td className="erp-type-table-cell font-mono text-[var(--text-secondary)]">
                           {spec.webSymbol}
                         </td>
-                        <td className="erp-type-table-cell font-mono text-[var(--text-secondary)]">
-                          {spec.mobileSymbol}
-                        </td>
                         <td className="erp-type-table-cell text-[var(--text-secondary)]">
                           {spec.variants.join(", ")}
+                        </td>
+                        <td className="erp-type-table-cell space-y-1 text-[var(--text-secondary)]">
+                          <p className="text-[var(--text-primary)]">{spec.purpose}</p>
+                          <p className="erp-type-caption text-[var(--text-muted)]">
+                            A11y: {spec.a11yRequirements.join(" · ")}
+                          </p>
                         </td>
                       </tr>
                     ))}
@@ -2628,9 +2876,14 @@ export function DesignSystemExplorer() {
 
           <Card variant="worklist">
             <CardHeader>
-              <CardTitle>Mandatory Operational State Matrix</CardTitle>
+              <CardTitle>
+                {isMy
+                  ? "မဖြစ်မနေ ထည့်သွင်းရမည့် Web လုပ်ငန်းအခြေအနေ ၆ မျိုး"
+                  : "Mandatory Operational State Matrix"}
+              </CardTitle>
               <CardDescription>
-                Every Web and Mobile workflow must handle all 6 lifecycle states before release.
+                Every Staff Admin ERP Web workflow must handle all 6 operational lifecycle states
+                before release.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -2642,12 +2895,10 @@ export function DesignSystemExplorer() {
                   >
                     <p className="erp-type-body-strong text-[var(--text-primary)]">{row.state}</p>
                     <p className="erp-type-body mt-1 text-[var(--text-secondary)]">
-                      <span className="font-semibold text-[var(--text-primary)]">Web:</span>{" "}
+                      <span className="font-semibold text-[var(--text-primary)]">
+                        Web Primitive:
+                      </span>{" "}
                       {row.web}
-                    </p>
-                    <p className="erp-type-body mt-0.5 text-[var(--text-secondary)]">
-                      <span className="font-semibold text-[var(--text-primary)]">Mobile:</span>{" "}
-                      {row.mobile}
                     </p>
                     <p className="erp-type-helper-text mt-1 text-[var(--accent-interactive)]">
                       Recovery: {row.recovery}
@@ -2673,7 +2924,10 @@ export function DesignSystemExplorer() {
           <Card variant="surface">
             <CardHeader>
               <CardTitle className="flex items-center gap-1.5">
-                <Compass className="size-4 text-[var(--text-secondary)]" aria-hidden="true" />
+                <Compass
+                  className="size-4 shrink-0 text-[var(--text-secondary)]"
+                  aria-hidden="true"
+                />
                 <span>Core Product-Design Principles</span>
               </CardTitle>
               <CardDescription>
@@ -2706,7 +2960,10 @@ export function DesignSystemExplorer() {
           <Card variant="surface">
             <CardHeader>
               <CardTitle className="flex items-center gap-1.5">
-                <Layers className="size-4 text-[var(--text-secondary)]" aria-hidden="true" />
+                <Layers
+                  className="size-4 shrink-0 text-[var(--text-secondary)]"
+                  aria-hidden="true"
+                />
                 <span>Component Decision Contracts (When to Use / Avoid)</span>
               </CardTitle>
               <CardDescription>
@@ -2749,42 +3006,66 @@ export function DesignSystemExplorer() {
             </CardContent>
           </Card>
 
-          <Card variant="inspector">
+          <Card variant="inspector" data-testid="ds-governance-release-checklist">
             <CardHeader>
               <CardTitle className="flex items-center gap-1.5">
-                <ShieldCheck className="size-4 text-[var(--text-secondary)]" aria-hidden="true" />
-                <span>Token Contribution &amp; Sync Governance</span>
+                <ShieldCheck
+                  className="size-4 shrink-0 text-[var(--text-secondary)]"
+                  aria-hidden="true"
+                />
+                <span>
+                  {isMy
+                    ? "Token ထိန်းသိမ်းမှု၊ Platform နယ်နိမိတ်နှင့် ထုတ်ဝေရေး စစ်ဆေးချက်"
+                    : "Token Contribution, Platform Boundary & Release Checklist"}
+                </span>
               </CardTitle>
               <CardDescription>
                 Required CI gates keeping{" "}
-                <code className="erp-type-caption font-mono">packages/design-tokens</code>,{" "}
-                <code className="erp-type-caption font-mono">apps/web</code>, and{" "}
-                <code className="erp-type-caption font-mono">apps/mobile</code> in lockstep (
-                <code className="erp-type-caption font-mono">ADR-0010</code> &amp;{" "}
+                <code className="erp-type-caption font-mono">packages/design-tokens</code> and{" "}
+                <code className="erp-type-caption font-mono">apps/web</code> in lockstep (
+                <code className="erp-type-caption font-mono">ADR-0010</code>,{" "}
                 <code className="erp-type-caption font-mono">ADR-0011</code> Scoped Material
-                Contract).
+                Contract &amp; <code className="erp-type-caption font-mono">ADR-0023</code> Web-Only
+                Liquid Mist).
               </CardDescription>
             </CardHeader>
-            <CardContent className="erp-type-caption space-y-1.5 font-mono text-[var(--text-secondary)]">
-              <p>1. Edit canonical values in packages/design-tokens/src/tokens.ts</p>
-              <p>
-                2. Run pnpm --filter @retail-erp/design-tokens generate (updates tokens.css &amp;
-                app_tokens.g.dart)
-              </p>
-              <p>
-                3. Enforce Scoped Material Contract: opaque operational ledgers, &le;{" "}
-                {materials.maxActiveBlurRegions} active blur layers/viewport, Web &le;{" "}
-                {materials.webMaxBlurPx}px, Flutter &sigma; &le; {materials.flutterMaxBlurSigma}
-              </p>
-              <p>
-                4. Run pnpm --filter @retail-erp/design-tokens check:sync &amp; pnpm turbo run test
-                (opaque + alpha-composited WCAG AA gate)
-              </p>
-              <p>5. Run dart format, flutter analyze, and flutter test in apps/mobile</p>
-              <p>
-                6. Enforce Global Rounded Geometry: use canonical --radius-* / AppRadius.* tokens (0
-                sharp square corners or hardcoded border-radius)
-              </p>
+            <CardContent className="space-y-3">
+              <div
+                data-testid="ds-platform-boundary-note"
+                className="erp-surface-subtle rounded-[var(--radius-control)] border border-[var(--border-subtle)] p-3"
+              >
+                <p className="erp-type-body-strong text-[var(--text-primary)]">
+                  {isMy
+                    ? "Platform နယ်နိမိတ် (ADR-0023)"
+                    : `Platform Boundary (Liquid Mist v${DESIGN_SYSTEM_VERSION} · ADR-0023)`}
+                </p>
+                <p className="erp-type-helper-text mt-1 text-[var(--text-secondary)]">
+                  {isMy
+                    ? `Liquid Mist v${DESIGN_SYSTEM_VERSION} သည် Staff Admin ERP Web Portal (apps/web) အတွက်သာ သီးသန့်ဖြစ်ပြီး (ADR-0023)၊ Flutter Mobile (apps/mobile) သည် ကိုယ်ပိုင် Native Mobile Design System (apps/mobile/DESIGN.md) ကို သီးခြားထိန်းသိမ်းထားကာ Duwun Star Royal Indigo (#2D43D6) နှင့် WCAG AA / မြန်မာစာ / tabular numeral စံနှုန်းများကိုသာ တူညီစွာ မျှဝေသုံးစွဲသည်။`
+                    : `Liquid Mist v${DESIGN_SYSTEM_VERSION} governs the Staff Admin ERP Web Portal (apps/web) exclusively (ADR-0023); Flutter Mobile (apps/mobile) maintains a separate native mobile design system (apps/mobile/DESIGN.md) sharing only Duwun Star Royal Indigo (#2D43D6) and core WCAG AA / Myanmar / tabular numeral guardrails.`}
+                </p>
+              </div>
+              <div className="erp-type-caption space-y-1.5 font-mono text-[var(--text-secondary)]">
+                <p>1. Edit canonical Web values in packages/design-tokens/src/tokens.ts</p>
+                <p>
+                  2. Run pnpm --filter @retail-erp/design-tokens generate (updates
+                  generated/tokens.css)
+                </p>
+                <p>
+                  3. Enforce Scoped Material Contract: opaque operational ledgers, &le;{" "}
+                  {materials.maxActiveBlurRegions} active blur layers/viewport, max blur &le;{" "}
+                  {materials.webMaxBlurPx}px
+                </p>
+                <p>
+                  4. Run pnpm --filter @retail-erp/design-tokens check:sync &amp; pnpm turbo run
+                  test (opaque + alpha-composited WCAG AA gate)
+                </p>
+                <p>5. Run pnpm --filter @retail-erp/web typecheck, lint, i18n:check, and test</p>
+                <p>
+                  6. Enforce Global Rounded Geometry: use canonical --radius-* CSS tokens (0 sharp
+                  square corners or hardcoded border-radius)
+                </p>
+              </div>
             </CardContent>
           </Card>
         </section>

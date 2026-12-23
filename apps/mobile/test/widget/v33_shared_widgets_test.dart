@@ -170,7 +170,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  group('Liquid Mist v3.3 — M4 Shared Widgets & Screen Refinements', () {
+  group('Mobile Material 3 Baseline — Shared Widgets & Screen Refinements', () {
     testWidgets(
       'AppButtonVariant.tertiary & buttonLabel typography work across Light/Dark/HighContrast with >=48dp targets',
       (WidgetTester tester) async {
@@ -496,13 +496,13 @@ void main() {
     );
 
     testWidgets(
-      'PortalShellScreen uses centered maxWidth 480 AppFloatingNavCapsule + 840dp constraint at 820x1180 and NavigationRail at 1024x768',
+      'PortalShellScreen uses native NavigationBar + 840dp constraint at 820x1180 and NavigationRail at 1024x768 with zero BackdropFilters',
       (WidgetTester tester) async {
         final authRepo = _MockAuthRepository();
         final portalRepo = _MockPortalRepository();
         _stubPortal(authRepo, portalRepo);
 
-        // Tablet portrait (820x1180): Wave 3B centered AppFloatingNavCapsule (maxWidth 480) + 840dp ConstrainedBox.
+        // Tablet portrait (820x1180): native Material 3 NavigationBar + AppBar + 840dp ConstrainedBox.
         tester.view.physicalSize = const Size(820, 1180);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
@@ -519,41 +519,27 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(AppFloatingNavCapsule), findsOneWidget);
-        expect(find.byType(NavigationBar), findsNothing);
+        expect(find.byType(AppBar), findsOneWidget);
+        expect(find.byType(NavigationBar), findsOneWidget);
         expect(find.byType(NavigationRail), findsNothing);
-        expect(
-          find.descendant(
-            of: find.byType(AppFloatingNavCapsule),
-            matching: find.byWidgetPredicate(
-              (w) => w is ConstrainedBox && w.constraints.maxWidth == 480,
-            ),
-          ),
-          findsOneWidget,
-        );
-        final Finder capsuleSurface = find.descendant(
-          of: find.byType(AppFloatingNavCapsule),
-          matching: find.byType(AppGlassSurface),
-        );
-        expect(tester.getSize(capsuleSurface).width, 480.0);
         expect(
           find.byWidgetPredicate((w) => w is ConstrainedBox && w.constraints.maxWidth == 840),
           findsOneWidget,
         );
-        expect(find.byType(BackdropFilter), findsNWidgets(2));
+        expect(find.byType(BackdropFilter), findsNothing);
 
-        // Wide tablet landscape (1024x768): adapts to opaque NavigationRail + 840dp ConstrainedBox (1 BackdropFilter).
+        // Wide tablet landscape (1024x768): adapts to opaque NavigationRail + 840dp ConstrainedBox (0 BackdropFilters).
         tester.view.physicalSize = const Size(1024, 768);
         await tester.pumpAndSettle();
 
+        expect(find.byType(AppBar), findsOneWidget);
         expect(find.byType(NavigationRail), findsOneWidget);
-        expect(find.byType(AppFloatingNavCapsule), findsNothing);
         expect(find.byType(NavigationBar), findsNothing);
         expect(
           find.byWidgetPredicate((w) => w is ConstrainedBox && w.constraints.maxWidth == 840),
           findsOneWidget,
         );
-        expect(find.byType(BackdropFilter), findsOneWidget);
+        expect(find.byType(BackdropFilter), findsNothing);
       },
     );
 
@@ -600,7 +586,7 @@ void main() {
     });
   });
 
-  group('Liquid Mist v3.3 — Tier 5 Adversarial Regression Guards', () {
+  group('Mobile Material 3 Baseline — Adversarial Regression Guards', () {
     testWidgets(
       'AppTextField & AppSearchField dynamically update EditableText style.height to 1.6 on runtime EN -> MY transition without parent rebuild',
       (WidgetTester tester) async {
@@ -755,7 +741,7 @@ void main() {
     );
 
     testWidgets(
-      'PortalShellScreen keeps NavigationRail compact (<= 220dp) at 1024x768 MY 2.0x and prevents AppFloatingNavCapsule label clipping at 320x568 MY 2.0x',
+      'PortalShellScreen keeps NavigationRail compact (<= 220dp) at 1024x768 MY 2.0x and prevents NavigationBar label clipping at 320x568 MY 2.0x',
       (WidgetTester tester) async {
         final handle = tester.ensureSemantics();
         try {
@@ -790,23 +776,21 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(tester.takeException(), isNull);
+          expect(find.byType(BackdropFilter), findsNothing);
           final Finder railFinder = find.byType(NavigationRail);
           expect(railFinder, findsOneWidget);
           expect(tester.getSize(railFinder).width, lessThanOrEqualTo(220.0));
           await expectAccessible(tester);
 
-          // 2. Narrow phone 320x568 MY 2.0x: renders AppFloatingNavCapsule with >= 48x48dp targets & zero label clipping.
+          // 2. Narrow phone 320x568 MY 2.0x: renders native NavigationBar with >= 48x48dp targets & zero label clipping.
           tester.view.physicalSize = const Size(320, 568);
           await tester.pumpAndSettle();
 
           expect(tester.takeException(), isNull);
-          final Finder capsuleFinder = find.byType(AppFloatingNavCapsule);
-          expect(capsuleFinder, findsOneWidget);
-          expect(
-            find.descendant(of: capsuleFinder, matching: find.byType(BackdropFilter)),
-            findsOneWidget,
-          );
-          final Rect capsuleRect = tester.getRect(capsuleFinder);
+          expect(find.byType(BackdropFilter), findsNothing);
+          final Finder navBarFinder = find.byType(NavigationBar);
+          expect(navBarFinder, findsOneWidget);
+          final Rect navBarRect = tester.getRect(navBarFinder);
 
           for (final String label in <String>[
             AppL10n.my.portalNavOverview,
@@ -815,19 +799,19 @@ void main() {
             AppL10n.my.portalNavLoyalty,
           ]) {
             final Finder labelFinder = find.descendant(
-              of: capsuleFinder,
+              of: navBarFinder,
               matching: find.text(label),
             );
             final Rect labelRect = tester.getRect(labelFinder);
             expect(
               labelRect.top,
-              greaterThanOrEqualTo(capsuleRect.top),
-              reason: '$label top inside floating capsule',
+              greaterThanOrEqualTo(navBarRect.top),
+              reason: '$label top inside NavigationBar',
             );
             expect(
               labelRect.bottom,
-              lessThanOrEqualTo(capsuleRect.bottom),
-              reason: '$label bottom inside floating capsule',
+              lessThanOrEqualTo(navBarRect.bottom),
+              reason: '$label bottom inside NavigationBar',
             );
             expect(
               labelRect.bottom,
@@ -835,11 +819,11 @@ void main() {
               reason: '$label must not clip below 568.0 viewport',
             );
 
-            final Finder itemInkWell = find.ancestor(
+            final Finder destinationFinder = find.ancestor(
               of: labelFinder,
-              matching: find.byType(InkWell),
+              matching: find.byType(NavigationDestination),
             );
-            final Size targetSize = tester.getSize(itemInkWell);
+            final Size targetSize = tester.getSize(destinationFinder);
             expect(
               targetSize.width,
               greaterThanOrEqualTo(48.0),
@@ -1334,11 +1318,11 @@ void main() {
     );
 
     testWidgets(
-      'Wave 3B a11y audit guards: clamped 1.34x AppGlassAppBar title, clean sibling suffixIcon semantics, Dark progress/chip contrast, highContrast search border, loading liveRegion, and tab hints',
+      'Material 3 a11y audit guards: clamped 1.34x AppBar title, clean sibling suffixIcon semantics, Dark progress/chip contrast, highContrast search border, loading liveRegion, and native NavigationBar semantics',
       (WidgetTester tester) async {
         final handle = tester.ensureSemantics();
         try {
-          // M1: Dark mode progressIndicatorTheme uses Periwinkle Sky accent (8.48:1) & selected chip uses 1.5dp accent border
+          // Dark mode progressIndicatorTheme uses Periwinkle Sky accent (8.48:1) & selected chip uses 1.5dp accent border
           final ThemeData darkTheme = AppTheme.dark();
           expect(darkTheme.progressIndicatorTheme.color, AppSemanticColors.dark.accent);
           final WidgetStateBorderSide? chipSide =
@@ -1360,7 +1344,12 @@ void main() {
               home: MediaQuery(
                 data: const MediaQueryData(textScaler: TextScaler.linear(2.0), highContrast: true),
                 child: Scaffold(
-                  appBar: const AppGlassAppBar(title: Text('Invoice Detail')),
+                  appBar: AppBar(
+                    title: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.34,
+                      child: const Text('Invoice Detail'),
+                    ),
+                  ),
                   body: SingleChildScrollView(
                     padding: const EdgeInsets.all(16),
                     child: Column(
@@ -1385,21 +1374,24 @@ void main() {
                       ],
                     ),
                   ),
-                  bottomNavigationBar: AppFloatingNavCapsule(
-                    selectedIndex: 0,
-                    onDestinationSelected: (_) {},
-                    destinations: const <AppFloatingNavDestination>[
-                      AppFloatingNavDestination(
-                        icon: Icons.home_outlined,
-                        selectedIcon: Icons.home_rounded,
-                        label: 'Overview',
-                      ),
-                      AppFloatingNavDestination(
-                        icon: Icons.receipt_long_outlined,
-                        selectedIcon: Icons.receipt_long_rounded,
-                        label: 'Invoices',
-                      ),
-                    ],
+                  bottomNavigationBar: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.25,
+                    child: NavigationBar(
+                      selectedIndex: 0,
+                      onDestinationSelected: (_) {},
+                      destinations: const <NavigationDestination>[
+                        NavigationDestination(
+                          icon: Icon(Icons.home_outlined),
+                          selectedIcon: Icon(Icons.home_rounded),
+                          label: 'Overview',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.receipt_long_outlined),
+                          selectedIcon: Icon(Icons.receipt_long_rounded),
+                          label: 'Invoices',
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1407,11 +1399,13 @@ void main() {
           );
           await tester.pump();
 
-          // H1: AppGlassAppBar clamps title text scaling to <= 1.34 even at 2.0x outer TextScaler
+          expect(find.byType(BackdropFilter), findsNothing);
+
+          // Clamped AppBar title text scaling stays <= 1.34 even at 2.0x outer TextScaler
           final BuildContext titleContext = tester.element(find.text('Invoice Detail'));
           expect(MediaQuery.textScalerOf(titleContext).scale(1), closeTo(1.34, 0.001));
 
-          // M1: High-contrast AppSearchField resting border upgrades to controlBorder
+          // High-contrast AppSearchField resting border upgrades to controlBorder
           final TextField searchTextField = tester.widget<TextField>(
             find.descendant(of: find.byType(AppSearchField), matching: find.byType(TextField)),
           );
@@ -1419,7 +1413,7 @@ void main() {
               searchTextField.decoration?.enabledBorder as OutlineInputBorder?;
           expect(searchBorder?.borderSide.color, AppSemanticColors.dark.controlBorder);
 
-          // H2: Zero custom outer Semantics(textField: true) wrapper around TextFormField + suffixIcon
+          // Zero custom outer Semantics(textField: true) wrapper around TextFormField + suffixIcon
           expect(
             find.descendant(
               of: find.byType(AppSearchField),
@@ -1450,29 +1444,103 @@ void main() {
           expect(toggleSemantics.flagsCollection.isTextField, isFalse);
           expect(toggleSemantics.parent?.parent?.flagsCollection.isTextField ?? false, isFalse);
 
-          // L1: Loading AppButton announces liveRegion loading value safely even without AppL10n.delegate
+          // Loading AppButton announces liveRegion loading value safely even without AppL10n.delegate
           final SemanticsNode loadingBtnSemantics = tester.getSemantics(
             find.ancestor(of: find.text('Sign In'), matching: find.byType(Semantics)).first,
           );
           expect(loadingBtnSemantics.flagsCollection.isLiveRegion, isTrue);
           expect(loadingBtnSemantics.value, 'Loading...');
 
-          // L2: AppFloatingNavCapsule destinations expose localized "Tab 1 of 2" positional hint
-          final SemanticsNode navTabSemantics = tester.getSemantics(
+          // Native Material 3 NavigationBar clamps label scaling to 1.25 and exposes destination labels cleanly
+          final BuildContext navLabelContext = tester.element(find.text('Overview'));
+          expect(MediaQuery.textScalerOf(navLabelContext).scale(1), closeTo(1.25, 0.001));
+          expect(find.byType(NavigationBar), findsOneWidget);
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'AppBottomSheetScaffold and showAppModalBottomSheet render opaque Material 3 surfaces with 28dp corners and zero BackdropFilters across all 4 themes',
+      (WidgetTester tester) async {
+        for (final ({ThemeData theme, AppSemanticColors colors, bool expectControlBorder}) entry
+            in <({ThemeData theme, AppSemanticColors colors, bool expectControlBorder})>[
+              (
+                theme: AppTheme.light(),
+                colors: AppSemanticColors.light,
+                expectControlBorder: false,
+              ),
+              (theme: AppTheme.dark(), colors: AppSemanticColors.dark, expectControlBorder: false),
+              (
+                theme: AppTheme.highContrastLight(),
+                colors: AppSemanticColors.highContrastLight,
+                expectControlBorder: true,
+              ),
+              (
+                theme: AppTheme.highContrastDark(),
+                colors: AppSemanticColors.highContrastDark,
+                expectControlBorder: true,
+              ),
+            ]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              themeAnimationDuration: Duration.zero,
+              theme: entry.theme,
+              localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                AppL10n.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              supportedLocales: const <Locale>[Locale('en'), Locale('my')],
+              home: Scaffold(
+                body: Builder(
+                  builder: (BuildContext context) => Center(
+                    child: AppButton(
+                      label: 'Open Sheet',
+                      onPressed: () {
+                        showAppModalBottomSheet<void>(
+                          context: context,
+                          builder: (_) => const AppBottomSheetScaffold(
+                            title: 'Opaque Sheet',
+                            child: Text('Clean Material 3 Content'),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.text('Open Sheet'));
+          await tester.pumpAndSettle();
+
+          expect(find.text('Clean Material 3 Content'), findsOneWidget);
+          expect(find.byType(BackdropFilter), findsNothing);
+
+          final Material sheetMaterial = tester.widget<Material>(
             find
                 .descendant(
-                  of: find.byType(AppFloatingNavCapsule),
-                  matching: find.ancestor(
-                    of: find.text('Overview'),
-                    matching: find.byType(MergeSemantics),
-                  ),
+                  of: find.byType(AppBottomSheetScaffold),
+                  matching: find.byType(Material),
                 )
                 .first,
           );
-          expect(navTabSemantics.hint, contains('1'));
-          expect(navTabSemantics.hint, contains('2'));
-        } finally {
-          handle.dispose();
+          expect(sheetMaterial.color, entry.colors.surfaceElevated);
+          final RoundedRectangleBorder shape = sheetMaterial.shape! as RoundedRectangleBorder;
+          expect(
+            shape.borderRadius,
+            const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+          );
+          expect(
+            shape.side.color,
+            entry.expectControlBorder ? entry.colors.controlBorder : entry.colors.border,
+          );
+
+          await tester.tap(find.byIcon(Icons.close));
+          await tester.pumpAndSettle();
         }
       },
     );

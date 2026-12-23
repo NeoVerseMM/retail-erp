@@ -1,8 +1,11 @@
 # ADR-0020: Apple HIG Design Skill as an Advisory Reviewer — Liquid Mist Remains Canonical
 
-**Status:** Accepted  
+**Status:** Accepted (Amended by [ADR-0023](./ADR-0023-web-only-liquid-mist-and-independent-flutter-design-system.md) — `liquid-mist-design-review` scoped to Web; Apple HIG advisory retained for both Web and Flutter iOS/iPadOS)  
 **Date:** 2026-12-04  
 **Extends:** [ADR-0010](./ADR-0010-unified-cross-platform-design-system-and-tokens.md), [ADR-0011](./ADR-0011-liquid-mist-v3-materials.md), [ADR-0019](./ADR-0019-liquid-mist-v3-2-product-ux-refinement.md)
+
+> [!NOTE]
+> **Status Update (`ADR-0023`, 2026-12-22):** Under [ADR-0023](./ADR-0023-web-only-liquid-mist-and-independent-flutter-design-system.md), Liquid Mist `v3.5.0` and `.agents/skills/liquid-mist-design-review/` govern `apps/web` exclusively (Web ↔ Flutter Liquid Mist consistency clauses superseded). The vendored read-only `.agents/skills/apple-design/` skill remains active as an **advisory** reviewer for both platforms: via `liquid-mist-design-review` for `apps/web` (foundations/principles only) and directly alongside `apps/mobile/DESIGN.md` for iOS/iPadOS guidance on `apps/mobile`. The original historical decision text is preserved below.
 
 ## Context
 

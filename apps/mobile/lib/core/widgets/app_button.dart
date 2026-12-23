@@ -41,6 +41,7 @@ class AppButton extends StatelessWidget {
     final effectivePressed = isLoading ? null : onPressed;
     final iconSize = compact ? 16.0 : 18.0;
     final iconGap = compact ? 6.0 : AppSpacing.sm;
+    final reduceMotion = AppMotion.shouldReduceMotion(context);
     final microDuration = AppMotion.duration(context, AppMotion.micro);
 
     TextStyle buttonTextStyle(Color fg) => AppTypography.withMyanmarSafety(
@@ -49,13 +50,16 @@ class AppButton extends StatelessWidget {
     );
 
     final Widget? leadingWidget = isLoading
-        ? SizedBox(
+        ? ExcludeSemantics(
             key: const ValueKey<String>('loading'),
-            width: iconSize,
-            height: iconSize,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              valueColor: AlwaysStoppedAnimation<Color>(_foregroundFor(colors)),
+            child: SizedBox(
+              width: iconSize,
+              height: iconSize,
+              child: CircularProgressIndicator(
+                value: reduceMotion ? 0.72 : null,
+                strokeWidth: 2,
+                valueColor: AlwaysStoppedAnimation<Color>(_foregroundFor(colors)),
+              ),
             ),
           )
         : icon != null
@@ -95,7 +99,7 @@ class AppButton extends StatelessWidget {
 
     const shape = AppRadius.pillShape;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final highContrast = MediaQuery.highContrastOf(context);
+    final highContrast = context.isHighContrast;
     final minSize = compact
         ? (fullWidth ? const Size(double.infinity, 40) : const Size(AppTouchTarget.minSize, 38))
         : (fullWidth

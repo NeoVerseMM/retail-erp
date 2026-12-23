@@ -22,13 +22,11 @@ class PortalOverviewScreen extends ConsumerWidget {
     final invoicesAsync = ref.watch(portalRecentInvoicesProvider);
     final colors = context.appColors;
     final l10n = context.l10n;
-    final mediaPadding = MediaQuery.paddingOf(context);
     final horizontalPadding = AppBreakpoints.isTabletOrWider(MediaQuery.sizeOf(context).width)
         ? AppSpacing.lg
         : AppSpacing.md;
 
     return RefreshIndicator(
-      edgeOffset: mediaPadding.top,
       onRefresh: () async {
         try {
           final results = await Future.wait(<Future<AppFailure?>>[
@@ -54,12 +52,7 @@ class PortalOverviewScreen extends ConsumerWidget {
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(
-          horizontalPadding,
-          mediaPadding.top + AppSpacing.md,
-          horizontalPadding,
-          mediaPadding.bottom + AppSpacing.lg,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: AppSpacing.lg),
         children: <Widget>[
           profileAsync.when(
             loading: () => AppLoadingState(message: l10n.loadingOverview),

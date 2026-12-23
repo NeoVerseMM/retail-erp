@@ -21,8 +21,11 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div className="erp-surface-subtle flex flex-col items-center justify-center rounded-[var(--radius-card)] px-4 py-6 text-center">
-      <div className="mb-2 flex size-9 items-center justify-center rounded-[var(--radius-circle)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] shadow-2xs">
-        {icon ?? <Inbox className="size-4" aria-hidden="true" />}
+      <div
+        aria-hidden="true"
+        className="mb-2 flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-circle)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] shadow-2xs [&>svg]:size-4 [&>svg]:shrink-0"
+      >
+        {icon ?? <Inbox className="size-4 shrink-0" aria-hidden="true" />}
       </div>
       <h3 className="erp-type-subsection-title text-[var(--text-primary)]">{title}</h3>
       {description ? (

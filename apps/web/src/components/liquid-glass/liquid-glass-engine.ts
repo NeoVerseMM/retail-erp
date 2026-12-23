@@ -1,5 +1,5 @@
 /**
- * Duwun Star Retail ERP — Liquid Glass v3.4 Shared WebGL2 Optical Lens Engine.
+ * Duwun Star Retail ERP — Liquid Glass v3.5 Shared WebGL2 Optical Lens Engine.
  *
  * Single offscreen WebGL2 context blitting into each surface's lightweight 2D `<canvas>`
  * so any number of glass controls never hit browser WebGL context limits and consume
@@ -368,6 +368,42 @@ export function resolveGlassOptics(kind: GlassMaterialKind): {
     default:
       return { bevel: 14, refract: 10, frost: 0 };
   }
+}
+
+/**
+ * Checks whether `prefers-reduced-motion: reduce` is active.
+ * Accepts an optional `matchMedia` implementation for pure deterministic testing.
+ */
+export function prefersReducedMotion(
+  matchMediaFn?: ((query: string) => { readonly matches: boolean }) | null,
+): boolean {
+  const matcher =
+    matchMediaFn !== undefined
+      ? matchMediaFn
+      : typeof window !== "undefined" && typeof window.matchMedia === "function"
+        ? window.matchMedia.bind(window)
+        : null;
+  if (!matcher) {
+    return false;
+  }
+  return Boolean(matcher("(prefers-reduced-motion: reduce)").matches);
+}
+
+/**
+ * Resolves whether a `GlassSurface` should attach interactive pointer catchlight/tilt
+ * listeners. Always returns `false` for static `card` surfaces, explicitly non-interactive
+ * surfaces, or when `prefers-reduced-motion: reduce` is active (static glass frames still paint).
+ */
+export function shouldEnableGlassPointerMotion(
+  kind: GlassMaterialKind,
+  interactive?: boolean,
+  reducedMotion?: boolean,
+): boolean {
+  const requested = interactive ?? kind !== "card";
+  if (!requested) {
+    return false;
+  }
+  return !(reducedMotion ?? prefersReducedMotion());
 }
 
 /**

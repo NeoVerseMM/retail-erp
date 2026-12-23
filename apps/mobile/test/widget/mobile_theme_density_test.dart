@@ -189,8 +189,8 @@ void main() {
       expect(lightTheme.scaffoldBackgroundColor, const Color(0xFFF8F9FC));
       expect(darkTheme.colorScheme.primary, AppPalette.darkPrimary);
       expect(darkTheme.scaffoldBackgroundColor, const Color(0xFF09090B));
-      expect(lightTheme.navigationBarTheme.height, 62);
-      expect(darkMyTheme.navigationBarTheme.height, 72);
+      expect(lightTheme.navigationBarTheme.height, 68);
+      expect(darkMyTheme.navigationBarTheme.height, 76);
     },
   );
 
@@ -253,32 +253,38 @@ void main() {
   );
 
   testWidgets(
-    'AppGlassSurface renders bounded BackdropFilter and falls back opaque on highContrast',
+    'Material 3 AppTheme and AppBottomSheetScaffold render opaque surfaces with zero BackdropFilters',
     (tester) async {
-      Future<void> pumpGlass({bool highContrast = false}) {
-        return tester.pumpWidget(
+      for (final ThemeData theme in <ThemeData>[
+        AppTheme.light(),
+        AppTheme.dark(),
+        AppTheme.highContrastLight(),
+        AppTheme.highContrastDark(),
+      ]) {
+        await tester.pumpWidget(
           MaterialApp(
-            theme: AppTheme.light(),
-            home: MediaQuery(
-              data: MediaQueryData(highContrast: highContrast),
-              child: const Scaffold(
-                body: Center(
-                  child: AppGlassSurface(
-                    tier: AppGlassTier.floating,
-                    child: Padding(padding: EdgeInsets.all(12), child: Text('Glass Card')),
-                  ),
-                ),
+            themeAnimationDuration: Duration.zero,
+            theme: theme,
+            home: Scaffold(
+              appBar: AppBar(title: const Text('Customer Portal')),
+              body: const Center(child: AppCard(child: Text('Opaque Content Card'))),
+              bottomNavigationBar: NavigationBar(
+                selectedIndex: 0,
+                onDestinationSelected: (_) {},
+                destinations: const <NavigationDestination>[
+                  NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Overview'),
+                  NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'Invoices'),
+                ],
               ),
             ),
           ),
         );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AppBar), findsOneWidget);
+        expect(find.byType(NavigationBar), findsOneWidget);
+        expect(find.byType(BackdropFilter), findsNothing);
       }
-
-      await pumpGlass();
-      expect(find.byType(BackdropFilter), findsOneWidget);
-
-      await pumpGlass(highContrast: true);
-      expect(find.byType(BackdropFilter), findsNothing);
     },
   );
 

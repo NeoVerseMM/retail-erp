@@ -64,6 +64,66 @@ jobs:
             exit 1
           fi
 
+      - name: Verify Android release signing & manifest security guards
+        if: steps.check_flutter.outputs.initialized == 'true'
+        run: |
+          GRADLE_FILE="apps/mobile/android/app/build.gradle.kts"
+          MANIFEST_FILE="apps/mobile/android/app/src/main/AndroidManifest.xml"
+
+          if [ ! -f "$GRADLE_FILE" ]; then
+            echo "::error::Missing $GRADLE_FILE"
+            exit 1
+          fi
+          NORMALIZED_GRADLE=$(sed 's|//.*||' "$GRADLE_FILE" | tr '\n' ' ')
+          if printf '%s\n' "$NORMALIZED_GRADLE" | grep -Eq 'signingConfig[[:space:]]*=[[:space:]]*signingConfigs\.getByName\("debug"\)'; then
+            echo "::error::Unconditional debug signing detected in $GRADLE_FILE release buildType."
+            exit 1
+          fi
+          if ! grep -Fq 'create("release")' "$GRADLE_FILE" || ! grep -Fq 'requireReleaseSigning' "$GRADLE_FILE"; then
+            echo "::error::Release signing configuration or fail-closed guard missing in $GRADLE_FILE."
+            exit 1
+          fi
+
+          if [ ! -f "$MANIFEST_FILE" ]; then
+            echo "::error::Missing $MANIFEST_FILE"
+            exit 1
+          fi
+          if ! grep -Fq 'android:allowBackup="false"' "$MANIFEST_FILE"; then
+            echo "::error::android:allowBackup=\"false\" missing in $MANIFEST_FILE."
+            exit 1
+          fi
+          if ! grep -Fq 'android:usesCleartextTraffic="false"' "$MANIFEST_FILE"; then
+            echo "::error::android:usesCleartextTraffic=\"false\" missing in $MANIFEST_FILE."
+            exit 1
+          fi
+
+          MAIN_ACTIVITY_FILE="apps/mobile/android/app/src/main/kotlin/com/retailerp/retail_erp_mobile/MainActivity.kt"
+          APP_DELEGATE_FILE="apps/mobile/ios/Runner/AppDelegate.swift"
+
+          if [ ! -f "$MAIN_ACTIVITY_FILE" ]; then
+            echo "::error::Missing $MAIN_ACTIVITY_FILE"
+            exit 1
+          fi
+          if ! grep -Fq 'FLAG_SECURE' "$MAIN_ACTIVITY_FILE"; then
+            echo "::error::FLAG_SECURE screen-capture protection missing in $MAIN_ACTIVITY_FILE."
+            exit 1
+          fi
+
+          if [ ! -f "$APP_DELEGATE_FILE" ]; then
+            echo "::error::Missing $APP_DELEGATE_FILE"
+            exit 1
+          fi
+          if ! grep -Fq 'willResignActiveNotification' "$APP_DELEGATE_FILE" || ! grep -Fq 'privacyOverlayView' "$APP_DELEGATE_FILE"; then
+            echo "::error::iOS background privacy overlay guard missing in $APP_DELEGATE_FILE."
+            exit 1
+          fi
+
+          TRACKED_KEYSTORES=$(git ls-files apps/mobile | grep -E '(^|/)key\.properties$|\.(jks|keystore|p12|pfx)$' || true)
+          if [ -n "$TRACKED_KEYSTORES" ]; then
+            echo "::error::Tracked mobile signing secret(s) detected: $TRACKED_KEYSTORES"
+            exit 1
+          fi
+
       - name: Flutter pub get, format check, analyze & test
         if: steps.check_flutter.outputs.initialized == 'true'
         working-directory: apps/mobile

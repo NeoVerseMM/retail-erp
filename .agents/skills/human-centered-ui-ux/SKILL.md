@@ -16,7 +16,10 @@ For every changed screen or flow, establish:
 - the permissions and authoritative API data that determine the UI; and
 - a compact state matrix: loading, empty, partial data, permission denied, error/retry, success, and offline/retry where mobile supports it.
 
-Prefer evidence from the current product, APIs, and user tasks over visual-fashion assumptions. Use external galleries such as Dribbble only to study composition, density, or visual tone—never as a specification or a screen to reproduce. The repository design systems (`apps/web/DESIGN.md`, `apps/mobile/DESIGN.md`) are the source of truth. For an independent Apple HIG-backed review (accessibility, interaction, motion, craft), use `.agents/skills/liquid-mist-design-review/SKILL.md`; its findings are advisory and never override Liquid Mist without an explicit, approved update.
+Prefer evidence from the current product, APIs, and user tasks over visual-fashion assumptions. Use external galleries such as Dribbble only to study composition, density, or visual tone—never as a specification or a screen to reproduce. Per `ADR-0023`, the two client platforms maintain separate canonical design systems sharing Duwun Star Royal Indigo (`#2D43D6`), WCAG 2.1 AA contrast, Myanmar Unicode safety (`Noto Sans Myanmar`, `>= 1.55`–`1.6` line height, zero tracking), tabular financial numerals, `>= 48dp` mobile touch floor, and server-authoritative business logic:
+
+- **Web (`apps/web`)**: Governed by **Web-Only Liquid Mist `v3.5.0`** (`docs/design-system/`, `packages/design-tokens` -> `tokens.css`, `apps/web/DESIGN.md`). For an independent Apple HIG-backed review (foundations/principles only), use `.agents/skills/liquid-mist-design-review/SKILL.md`; its findings are advisory and never override Liquid Mist without an explicit, approved update.
+- **Mobile (`apps/mobile`)**: Governed by its own independent native Flutter design system (`apps/mobile/DESIGN.md`, starting from clean native Material 3 — decoupled completely from `packages/design-tokens` and Liquid Mist / Liquid Glass). For iOS/iPadOS ergonomics review, consult `.agents/skills/apple-design/SKILL.md` directly as an advisory reference; its findings never override `apps/mobile/DESIGN.md` without evidence.
 
 ## Product-Design Rules
 
@@ -30,7 +33,7 @@ Prefer evidence from the current product, APIs, and user tasks over visual-fashi
 
 Reject or revise UI that contains any of the following without a task-specific reason:
 
-- generic hero copy, decorative charts, stock illustrations, unscoped/decorative gradients or glass surfaces on operational data/ledgers, or animations that do not improve comprehension (floating chrome & overlays must follow `docs/adr/ADR-0011-liquid-mist-v3-materials.md` with `<= 2` active blur layers, opaque operational surfaces, and reduced-transparency/high-contrast opaque fallbacks);
+- generic hero copy, decorative charts, stock illustrations, unscoped/decorative gradients or glass surfaces on operational data/ledgers, or animations that do not improve comprehension (on `apps/web`, floating chrome & overlays must follow `docs/adr/ADR-0011-liquid-mist-v3-materials.md` with `<= 2` active blur layers, `<= 16px` blur cap, opaque operational surfaces, and reduced-transparency/high-contrast opaque fallbacks; on `apps/mobile`, avoid Liquid Mist / `BackdropFilter` chrome altogether and follow the standalone native Material 3 baseline in `apps/mobile/DESIGN.md` per `ADR-0023`);
 - a grid of visually identical cards when a worklist, summary band, table, or direct action would communicate better;
 - sharp `0px` square-cornered controls, excessive nested rounded containers, or wrapping individual form fields inside cards, badges, icon-only critical actions, vague labels, placeholder copy, or arbitrary accent colors;
 - client-computed business decisions, hidden error states, or UI affordances that imply authorization the API will deny.

@@ -35,8 +35,8 @@ export function FilterToolbar({
       className={cn(
         "flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
         embedded
-          ? "border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2"
-          : "erp-surface-card rounded-[20px] px-3 py-2",
+          ? "border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5"
+          : "erp-surface-card rounded-[var(--radius-card)] px-4 py-2.5",
         className,
       )}
     >
@@ -63,7 +63,7 @@ export function FilterToolbar({
 
       <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
         {summaryText ? (
-          <span className="erp-surface-subtle erp-type-caption inline-flex h-7 items-center rounded-[var(--radius-pill)] px-2.5 leading-none font-semibold whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
+          <span className="erp-surface-subtle erp-type-caption inline-flex min-h-7 items-center rounded-[var(--radius-pill)] px-2.5 py-0.5 font-semibold whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
             {summaryText}
           </span>
         ) : null}

@@ -37,19 +37,22 @@ const TONE_VALUE_CLASSES: Record<MetricStripTone, string> = {
   teal: "text-[var(--text-primary)]",
 };
 
+const ICON_WELL_BASE =
+  "inline-flex size-6 shrink-0 items-center justify-center rounded-[var(--radius-xs)] [&>svg]:size-3.5 [&>svg]:shrink-0";
+
 const TONE_ICON_CLASSES: Record<MetricStripTone, string> = {
-  neutral: "text-[var(--text-muted)]",
+  neutral: "bg-[var(--bg-surface-muted)] text-[var(--text-muted)]",
   accent:
-    "inline-flex size-6 items-center justify-center rounded-[7px] bg-[color-mix(in_oklab,var(--icon-signal-info)_14%,transparent)] text-[var(--icon-signal-info)]",
+    "bg-[color-mix(in_oklab,var(--icon-signal-info)_14%,transparent)] text-[var(--icon-signal-info)]",
   success:
-    "inline-flex size-6 items-center justify-center rounded-[7px] bg-[color-mix(in_oklab,var(--icon-signal-success)_14%,transparent)] text-[var(--icon-signal-success)]",
+    "bg-[color-mix(in_oklab,var(--icon-signal-success)_14%,transparent)] text-[var(--icon-signal-success)]",
   warning:
-    "inline-flex size-6 items-center justify-center rounded-[7px] bg-[color-mix(in_oklab,var(--icon-signal-warning)_15%,transparent)] text-[var(--icon-signal-warning)]",
+    "bg-[color-mix(in_oklab,var(--icon-signal-warning)_15%,transparent)] text-[var(--icon-signal-warning)]",
   danger:
-    "inline-flex size-6 items-center justify-center rounded-[7px] bg-[color-mix(in_oklab,var(--icon-signal-danger)_13%,transparent)] text-[var(--icon-signal-danger)]",
+    "bg-[color-mix(in_oklab,var(--icon-signal-danger)_13%,transparent)] text-[var(--icon-signal-danger)]",
   loyalty:
-    "inline-flex size-6 items-center justify-center rounded-[7px] bg-[color-mix(in_oklab,var(--icon-signal-purple)_14%,transparent)] text-[var(--icon-signal-purple)]",
-  teal: "inline-flex size-6 items-center justify-center rounded-[7px] bg-[color-mix(in_oklab,var(--icon-signal-teal)_14%,transparent)] text-[var(--icon-signal-teal)]",
+    "bg-[color-mix(in_oklab,var(--icon-signal-purple)_14%,transparent)] text-[var(--icon-signal-purple)]",
+  teal: "bg-[color-mix(in_oklab,var(--icon-signal-teal)_14%,transparent)] text-[var(--icon-signal-teal)]",
 };
 
 const TONE_DOT_CLASSES: Record<MetricStripTone, string> = {
@@ -74,13 +77,13 @@ function MetricCellBody({
 
   return (
     <div className="min-w-0 space-y-1">
-      <div className="flex min-w-0 items-center justify-between gap-1.5">
-        <div className="flex min-w-0 items-center gap-1.5">
+      <div className="flex min-w-0 items-start justify-between gap-1.5">
+        <div className="flex min-w-0 items-start gap-1.5">
           {showStatusDot ? (
             <span
               aria-hidden="true"
               className={cn(
-                "size-1.5 shrink-0 rounded-[var(--radius-pill)]",
+                "mt-1.5 size-1.5 shrink-0 rounded-[var(--radius-pill)]",
                 TONE_DOT_CLASSES[tone],
               )}
             />
@@ -90,22 +93,19 @@ function MetricCellBody({
           </p>
         </div>
         {item.icon ? (
-          <span
-            className={cn("shrink-0 [&>svg]:size-3.5", TONE_ICON_CLASSES[tone])}
-            aria-hidden="true"
-          >
+          <span className={cn(ICON_WELL_BASE, TONE_ICON_CLASSES[tone])} aria-hidden="true">
             {item.icon}
           </span>
         ) : interactive ? (
           <ArrowUpRight
-            className="size-3.5 shrink-0 text-[var(--text-muted)] opacity-0 transition-opacity duration-[var(--motion-fast)] group-hover:opacity-100"
+            className="mt-0.5 size-3.5 shrink-0 text-[var(--text-muted)] opacity-0 transition-opacity duration-[var(--motion-fast)] group-hover:opacity-100"
             aria-hidden="true"
           />
         ) : null}
       </div>
       <div
         className={cn(
-          "erp-metric-value flex min-w-0 items-baseline gap-1 tracking-tight",
+          "erp-metric-value flex min-w-0 items-baseline gap-1",
           TONE_VALUE_CLASSES[tone],
         )}
       >

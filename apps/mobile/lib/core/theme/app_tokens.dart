@@ -1,38 +1,37 @@
 import 'package:material_ui/material_ui.dart';
 
-part 'app_tokens.g.dart';
-
-/// Core design system tokens generated from `packages/design-tokens/src/tokens.ts`
-/// and matching `apps/mobile/DESIGN.md`.
+/// Standalone mobile-owned design tokens for the Retail ERP Flutter Customer App
+/// (`ADR-0023` — Clean Native Material 3 Baseline, decoupled from Web Liquid Mist
+/// and `packages/design-tokens`).
 abstract final class AppSpacing {
-  static const double xs = GeneratedDesignTokens.spaceXs;
-  static const double sm = GeneratedDesignTokens.spaceSm;
-  static const double md = GeneratedDesignTokens.spaceMd;
-  static const double lg = GeneratedDesignTokens.spaceLg;
-  static const double xl = GeneratedDesignTokens.spaceXl;
-  static const double xxl = GeneratedDesignTokens.spaceXxl;
-  static const double xxxl = GeneratedDesignTokens.spaceXxxl;
+  static const double xs = 4;
+  static const double sm = 8;
+  static const double md = 12;
+  static const double lg = 16;
+  static const double xl = 20;
+  static const double xxl = 24;
+  static const double xxxl = 32;
 }
 
 abstract final class AppRadius {
-  static const double xs = GeneratedDesignTokens.radiusXs;
-  static const double sm = GeneratedDesignTokens.radiusSm;
-  static const double md = GeneratedDesignTokens.radiusMd;
-  static const double lg = GeneratedDesignTokens.radiusLg;
-  static const double xl = GeneratedDesignTokens.radiusXl;
-  static const double xxl = GeneratedDesignTokens.radiusXxl;
-  static const double pill = GeneratedDesignTokens.radiusPill;
-  static const double circle = GeneratedDesignTokens.radiusCircle;
+  static const double xs = 6;
+  static const double sm = 10;
+  static const double md = 14;
+  static const double lg = 18;
+  static const double xl = 24;
+  static const double xxl = 28;
+  static const double pill = 9999;
+  static const double circle = 9999;
 
-  static const double checkbox = GeneratedDesignTokens.radiusCheckbox;
-  static const double metricIcon = GeneratedDesignTokens.radiusMetricIcon;
-  static const double control = GeneratedDesignTokens.radiusControl;
-  static const double button = GeneratedDesignTokens.radiusButton;
-  static const double search = GeneratedDesignTokens.radiusSearch;
-  static const double card = GeneratedDesignTokens.radiusCard;
-  static const double dialog = GeneratedDesignTokens.radiusDialog;
-  static const double sheet = GeneratedDesignTokens.radiusSheet;
-  static const double badge = GeneratedDesignTokens.radiusBadge;
+  static const double checkbox = xs;
+  static const double metricIcon = sm;
+  static const double control = md;
+  static const double button = pill;
+  static const double search = pill;
+  static const double card = lg;
+  static const double dialog = xl;
+  static const double sheet = xxl;
+  static const double badge = pill;
 
   static const OutlinedBorder circleShape = CircleBorder();
   static const OutlinedBorder pillShape = StadiumBorder();
@@ -41,11 +40,11 @@ abstract final class AppRadius {
 enum AppBreakpointTier { compact, sm, md, lg, wide }
 
 abstract final class AppBreakpoints {
-  static const double sm = GeneratedDesignTokens.breakpointSm;
-  static const double md = GeneratedDesignTokens.breakpointMd;
-  static const double lg = GeneratedDesignTokens.breakpointLg;
-  static const double xl = GeneratedDesignTokens.breakpointXl;
-  static const double wide = GeneratedDesignTokens.breakpointWide;
+  static const double sm = 640;
+  static const double md = 768;
+  static const double lg = 1024;
+  static const double xl = 1280;
+  static const double wide = 1440;
 
   static AppBreakpointTier tierForWidth(double width) {
     if (width >= wide) return AppBreakpointTier.wide;
@@ -61,132 +60,143 @@ abstract final class AppBreakpoints {
 }
 
 abstract final class AppTouchTarget {
-  static const double minSize = GeneratedDesignTokens.touchTargetMinSize;
+  static const double minSize = 48;
 }
 
 abstract final class AppMotion {
-  static const Duration instant = GeneratedDesignTokens.motionInstant;
-  static const Duration micro = GeneratedDesignTokens.motionMicro;
-  static const Duration fast = GeneratedDesignTokens.motionFast;
-  static const Duration feedback = GeneratedDesignTokens.motionFeedback;
-  static const Duration normal = GeneratedDesignTokens.motionNormal;
-  static const Duration moderate = GeneratedDesignTokens.motionModerate;
-  static const Duration page = GeneratedDesignTokens.motionPage;
-  static const Duration slow = GeneratedDesignTokens.motionSlow;
+  static const Duration instant = Duration.zero;
+  static const Duration micro = Duration(milliseconds: 120);
+  static const Duration fast = Duration(milliseconds: 160);
+  static const Duration feedback = Duration(milliseconds: 180);
+  static const Duration normal = Duration(milliseconds: 200);
+  static const Duration moderate = Duration(milliseconds: 240);
+  static const Duration page = Duration(milliseconds: 260);
+  static const Duration slow = Duration(milliseconds: 240);
 
-  static const Curve curveStandard = GeneratedDesignTokens.easeStandard;
-  static const Curve curveEnter = GeneratedDesignTokens.easeEnter;
-  static const Curve curveExit = GeneratedDesignTokens.easeExit;
-  static const Curve curveLinear = GeneratedDesignTokens.easeLinear;
+  static const Curve curveStandard = Cubic(0.2, 0, 0, 1);
+  static const Curve curveEnter = Cubic(0, 0, 0.2, 1);
+  static const Curve curveExit = Cubic(0.4, 0, 1, 1);
+  static const Curve curveLinear = Curves.linear;
 
-  static const double distanceMicro = GeneratedDesignTokens.motionDistanceMicro;
-  static const double distanceSm = GeneratedDesignTokens.motionDistanceSm;
-  static const double distanceMd = GeneratedDesignTokens.motionDistanceMd;
+  static const double distanceMicro = 2;
+  static const double distanceSm = 4;
+  static const double distanceMd = 8;
 
-  static const double scalePress = GeneratedDesignTokens.motionScalePress;
-  static const double scaleEnter = GeneratedDesignTokens.motionScaleEnter;
+  static const double scalePress = 0.985;
+  static const double scaleEnter = 0.98;
 
-  /// Returns [base] duration directly so Liquid Mist transitions remain active.
-  static Duration duration(BuildContext context, Duration base) => base;
+  /// Returns `true` when the platform Reduce Motion preference is active
+  /// (`UIAccessibility.isReduceMotionEnabled` on iOS, animator scale `0` on Android).
+  static bool shouldReduceMotion(BuildContext context) =>
+      MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
-  /// Returns [base] easing curve directly so Liquid Mist transitions remain active.
-  static Curve curve(BuildContext context, [Curve base = curveStandard]) => base;
+  /// Resolves [base] duration to [instant] (`Duration.zero`) under reduced motion.
+  static Duration duration(BuildContext context, Duration base) =>
+      shouldReduceMotion(context) ? instant : base;
 
-  /// Resolves Liquid Mist modal bottom-sheet animation timing (`moderate` enter / `fast` exit).
-  static AnimationStyle sheetAnimationStyle(BuildContext context) =>
-      const AnimationStyle(duration: moderate, reverseDuration: fast);
+  /// Resolves [base] easing curve to [curveLinear] under reduced motion.
+  static Curve curve(BuildContext context, [Curve base = curveStandard]) =>
+      shouldReduceMotion(context) ? curveLinear : base;
+
+  /// Resolves modal bottom-sheet animation timing (`moderate` enter / `fast` exit),
+  /// collapsing to `AnimationStyle.noAnimation` when reduced motion is enabled.
+  static AnimationStyle sheetAnimationStyle(BuildContext context) => shouldReduceMotion(context)
+      ? AnimationStyle.noAnimation
+      : const AnimationStyle(duration: moderate, reverseDuration: fast);
 }
 
 abstract final class AppPalette {
-  // Light tokens — Cool Mist surfaces + Royal Indigo primary
-  static const Color lightCanvas = GeneratedDesignTokens.lightCanvas;
-  static const Color lightSurface = GeneratedDesignTokens.lightSurface;
-  static const Color lightSurfaceSubtle = GeneratedDesignTokens.lightSurfaceSubtle;
-  static const Color lightSurfaceElevated = GeneratedDesignTokens.lightSurfaceElevated;
-  static const Color lightSegmentSelectedBg = GeneratedDesignTokens.lightSegmentSelectedBg;
-  static const Color lightBorder = GeneratedDesignTokens.lightBorder;
-  static const Color lightControlBorder = GeneratedDesignTokens.lightControlBorder;
-  static const Color lightPrimary = GeneratedDesignTokens.lightPrimary;
-  static const Color lightOnPrimary = GeneratedDesignTokens.lightOnPrimary;
-  static const Color lightAccent = GeneratedDesignTokens.lightAccent;
-  static const Color lightAccentTeal = GeneratedDesignTokens.lightAccentTeal;
-  static const Color lightAccentSoft = GeneratedDesignTokens.lightAccentSoft;
-  static const Color lightAccentSoftBorder = GeneratedDesignTokens.lightAccentSoftBorder;
-  static const Color lightLoyalty = GeneratedDesignTokens.lightLoyalty;
-  static const Color lightLoyaltySoft = GeneratedDesignTokens.lightLoyaltySoft;
-  static const Color lightLoyaltyBorder = GeneratedDesignTokens.lightLoyaltyBorder;
-  static const Color lightWarning = GeneratedDesignTokens.lightWarning;
-  static const Color lightWarningSoft = GeneratedDesignTokens.lightWarningSoft;
-  static const Color lightWarningBorder = GeneratedDesignTokens.lightWarningBorder;
-  static const Color lightSuccess = GeneratedDesignTokens.lightSuccess;
-  static const Color lightSuccessSoft = GeneratedDesignTokens.lightSuccessSoft;
-  static const Color lightSuccessBorder = GeneratedDesignTokens.lightSuccessBorder;
-  static const Color lightDanger = GeneratedDesignTokens.lightDanger;
-  static const Color lightDangerSolid = GeneratedDesignTokens.lightDangerSolid;
-  static const Color lightOnDanger = GeneratedDesignTokens.lightOnDanger;
-  static const Color lightDangerSoft = GeneratedDesignTokens.lightDangerSoft;
-  static const Color lightDangerBorder = GeneratedDesignTokens.lightDangerBorder;
-  static const Color lightNeutralBorder = GeneratedDesignTokens.lightNeutralBorder;
-  static const Color lightTextPrimary = GeneratedDesignTokens.lightTextPrimary;
-  static const Color lightTextSecondary = GeneratedDesignTokens.lightTextSecondary;
-  static const Color lightTextMuted = GeneratedDesignTokens.lightTextMuted;
-  static const Color lightIconSuccess = GeneratedDesignTokens.lightIconSuccess;
-  static const Color lightIconWarning = GeneratedDesignTokens.lightIconWarning;
-  static const Color lightIconDanger = GeneratedDesignTokens.lightIconDanger;
-  static const Color lightIconInfo = GeneratedDesignTokens.lightIconInfo;
-  static const Color lightIconTeal = GeneratedDesignTokens.lightIconTeal;
-  static const Color lightIconPurple = GeneratedDesignTokens.lightIconPurple;
-  static const Color hcLightIconSuccess = GeneratedDesignTokens.hcLightIconSuccess;
-  static const Color hcLightIconWarning = GeneratedDesignTokens.hcLightIconWarning;
-  static const Color hcLightIconDanger = GeneratedDesignTokens.hcLightIconDanger;
-  static const Color hcLightIconInfo = GeneratedDesignTokens.hcLightIconInfo;
-  static const Color hcLightIconTeal = GeneratedDesignTokens.hcLightIconTeal;
-  static const Color hcLightIconPurple = GeneratedDesignTokens.hcLightIconPurple;
+  // Light tokens — Clean opaque neutral surfaces + Duwun Star Royal Indigo (#2D43D6)
+  static const Color lightCanvas = Color(0xFFF8F9FC);
+  static const Color lightSurface = Color(0xFFFFFFFF);
+  static const Color lightSurfaceSubtle = Color(0xFFF2F4F9);
+  static const Color lightSurfaceElevated = Color(0xFFFFFFFF);
+  static const Color lightSegmentSelectedBg = Color(0xFFFFFFFF);
+  static const Color lightBorder = Color(0xFFDADDE8);
+  static const Color lightControlBorder = Color(0xFF6C768D);
+  static const Color lightPrimary = Color(0xFF2D43D6);
+  static const Color lightOnPrimary = Color(0xFFFFFFFF);
+  static const Color lightAccent = Color(0xFF2D43D6);
+  static const Color lightAccentTeal = Color(0xFF2A97A6);
+  static const Color lightAccentSoft = Color(0xFFEEF1FF);
+  static const Color lightAccentSoftBorder = Color(0xFFC5D0FA);
+  static const Color lightLoyalty = Color(0xFFC93400);
+  static const Color lightLoyaltySoft = Color(0xFFFFF4E5);
+  static const Color lightLoyaltyBorder = Color(0xFFFFCC80);
+  static const Color lightWarning = Color(0xFFC93400);
+  static const Color lightWarningSoft = Color(0xFFFFF4E5);
+  static const Color lightWarningBorder = Color(0xFFFFCC80);
+  static const Color lightSuccess = Color(0xFF16793A);
+  static const Color lightSuccessSoft = Color(0xFFEAF9EE);
+  static const Color lightSuccessBorder = Color(0xFFA3E6B4);
+  static const Color lightDanger = Color(0xFFD70015);
+  static const Color lightDangerSolid = Color(0xFFD70015);
+  static const Color lightOnDanger = Color(0xFFFFFFFF);
+  static const Color lightDangerSoft = Color(0xFFFFECEB);
+  static const Color lightDangerBorder = Color(0xFFFFB3AE);
+  static const Color lightNeutralBorder = Color(0xFFDADDE8);
+  static const Color lightTextPrimary = Color(0xFF0D1B31);
+  static const Color lightTextSecondary = Color(0xFF283347);
+  static const Color lightTextMuted = Color(0xFF58637A);
+  static const Color lightScrim = Color(0x730D1B31);
+  static const Color lightIconSuccess = Color(0xFF34C759);
+  static const Color lightIconWarning = Color(0xFFFF9500);
+  static const Color lightIconDanger = Color(0xFFFF3B30);
+  static const Color lightIconInfo = Color(0xFF007AFF);
+  static const Color lightIconTeal = Color(0xFF007AFF);
+  static const Color lightIconPurple = Color(0xFFFF9500);
+  static const Color hcLightIconSuccess = Color(0xFF16793A);
+  static const Color hcLightIconWarning = Color(0xFFC93400);
+  static const Color hcLightIconDanger = Color(0xFFD70015);
+  static const Color hcLightIconInfo = Color(0xFF0040DD);
+  static const Color hcLightIconTeal = Color(0xFF0040DD);
+  static const Color hcLightIconPurple = Color(0xFFC93400);
 
   // Dark tokens — Neutral True Dark elevation + Periwinkle Sky accent
-  static const Color darkCanvas = GeneratedDesignTokens.darkCanvas;
-  static const Color darkSurface = GeneratedDesignTokens.darkSurface;
-  static const Color darkSurfaceSubtle = GeneratedDesignTokens.darkSurfaceSubtle;
-  static const Color darkSurfaceElevated = GeneratedDesignTokens.darkSurfaceElevated;
-  static const Color darkSegmentSelectedBg = GeneratedDesignTokens.darkSegmentSelectedBg;
-  static const Color darkBorder = GeneratedDesignTokens.darkBorder;
-  static const Color darkControlBorder = GeneratedDesignTokens.darkControlBorder;
-  static const Color darkPrimary = GeneratedDesignTokens.darkPrimary;
-  static const Color darkOnPrimary = GeneratedDesignTokens.darkOnPrimary;
-  static const Color darkAccent = GeneratedDesignTokens.darkAccent;
-  static const Color darkAccentTeal = GeneratedDesignTokens.darkAccentTeal;
-  static const Color darkAccentSoft = GeneratedDesignTokens.darkAccentSoft;
-  static const Color darkAccentSoftBorder = GeneratedDesignTokens.darkAccentSoftBorder;
-  static const Color darkLoyalty = GeneratedDesignTokens.darkLoyalty;
-  static const Color darkLoyaltySoft = GeneratedDesignTokens.darkLoyaltySoft;
-  static const Color darkLoyaltyBorder = GeneratedDesignTokens.darkLoyaltyBorder;
-  static const Color darkWarning = GeneratedDesignTokens.darkWarning;
-  static const Color darkWarningSoft = GeneratedDesignTokens.darkWarningSoft;
-  static const Color darkWarningBorder = GeneratedDesignTokens.darkWarningBorder;
-  static const Color darkSuccess = GeneratedDesignTokens.darkSuccess;
-  static const Color darkSuccessSoft = GeneratedDesignTokens.darkSuccessSoft;
-  static const Color darkSuccessBorder = GeneratedDesignTokens.darkSuccessBorder;
-  static const Color darkDanger = GeneratedDesignTokens.darkDanger;
-  static const Color darkDangerSolid = GeneratedDesignTokens.darkDangerSolid;
-  static const Color darkOnDanger = GeneratedDesignTokens.darkOnDanger;
-  static const Color darkDangerSoft = GeneratedDesignTokens.darkDangerSoft;
-  static const Color darkDangerBorder = GeneratedDesignTokens.darkDangerBorder;
-  static const Color darkNeutralBorder = GeneratedDesignTokens.darkNeutralBorder;
-  static const Color darkTextPrimary = GeneratedDesignTokens.darkTextPrimary;
-  static const Color darkTextSecondary = GeneratedDesignTokens.darkTextSecondary;
-  static const Color darkTextMuted = GeneratedDesignTokens.darkTextMuted;
-  static const Color darkIconSuccess = GeneratedDesignTokens.darkIconSuccess;
-  static const Color darkIconWarning = GeneratedDesignTokens.darkIconWarning;
-  static const Color darkIconDanger = GeneratedDesignTokens.darkIconDanger;
-  static const Color darkIconInfo = GeneratedDesignTokens.darkIconInfo;
-  static const Color darkIconTeal = GeneratedDesignTokens.darkIconTeal;
-  static const Color darkIconPurple = GeneratedDesignTokens.darkIconPurple;
-  static const Color hcDarkIconSuccess = GeneratedDesignTokens.hcDarkIconSuccess;
-  static const Color hcDarkIconWarning = GeneratedDesignTokens.hcDarkIconWarning;
-  static const Color hcDarkIconDanger = GeneratedDesignTokens.hcDarkIconDanger;
-  static const Color hcDarkIconInfo = GeneratedDesignTokens.hcDarkIconInfo;
-  static const Color hcDarkIconTeal = GeneratedDesignTokens.hcDarkIconTeal;
-  static const Color hcDarkIconPurple = GeneratedDesignTokens.hcDarkIconPurple;
+  static const Color darkCanvas = Color(0xFF09090B);
+  static const Color darkSurface = Color(0xFF18181B);
+  static const Color darkSurfaceSubtle = Color(0xFF202024);
+  static const Color darkSurfaceElevated = Color(0xFF252529);
+  static const Color darkSegmentSelectedBg = Color(0xFF2A2A30);
+  static const Color darkBorder = Color(0xFF303036);
+  static const Color darkControlBorder = Color(0xFF6B6B75);
+  static const Color darkPrimary = Color(0xFF2D43D6);
+  static const Color darkOnPrimary = Color(0xFFFFFFFF);
+  static const Color darkAccent = Color(0xFF8AB4FF);
+  static const Color darkAccentTeal = Color(0xFF3CC2CC);
+  static const Color darkAccentSoft = Color(0xFF161D31);
+  static const Color darkAccentSoftBorder = Color(0xFF2D3D66);
+  static const Color darkLoyalty = Color(0xFFFF9F0A);
+  static const Color darkLoyaltySoft = Color(0xFF291A06);
+  static const Color darkLoyaltyBorder = Color(0xFF78490A);
+  static const Color darkWarning = Color(0xFFFF9F0A);
+  static const Color darkWarningSoft = Color(0xFF291A06);
+  static const Color darkWarningBorder = Color(0xFF78490A);
+  static const Color darkSuccess = Color(0xFF30D158);
+  static const Color darkSuccessSoft = Color(0xFF0F2615);
+  static const Color darkSuccessBorder = Color(0xFF1D5E32);
+  static const Color darkDanger = Color(0xFFFF453A);
+  static const Color darkDangerSolid = Color(0xFFD70015);
+  static const Color darkOnDanger = Color(0xFFFFFFFF);
+  static const Color darkDangerSoft = Color(0xFF291110);
+  static const Color darkDangerBorder = Color(0xFF7A2024);
+  static const Color darkNeutralBorder = Color(0xFF3A3A42);
+  static const Color darkTextPrimary = Color(0xFFFAFAFA);
+  static const Color darkTextSecondary = Color(0xFFC4C4CC);
+  static const Color darkTextMuted = Color(0xFF9A9AA4);
+  static const Color darkScrim = Color(0xAD09090B);
+  static const Color darkIconSuccess = Color(0xFF30D158);
+  static const Color darkIconWarning = Color(0xFFFF9F0A);
+  static const Color darkIconDanger = Color(0xFFFF453A);
+  static const Color darkIconInfo = Color(0xFF0A84FF);
+  static const Color darkIconTeal = Color(0xFF0A84FF);
+  static const Color darkIconPurple = Color(0xFFFF9F0A);
+  static const Color hcDarkIconSuccess = Color(0xFF30DB5B);
+  static const Color hcDarkIconWarning = Color(0xFFFFB340);
+  static const Color hcDarkIconDanger = Color(0xFFFF6961);
+  static const Color hcDarkIconInfo = Color(0xFF409CFF);
+  static const Color hcDarkIconTeal = Color(0xFF409CFF);
+  static const Color hcDarkIconPurple = Color(0xFFFFB340);
 }
 
 @immutable
@@ -228,6 +238,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     required this.iconInfo,
     required this.iconTeal,
     required this.iconPurple,
+    this.isHighContrast = false,
   });
 
   final Color canvas;
@@ -266,6 +277,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   final Color iconInfo;
   final Color iconTeal;
   final Color iconPurple;
+  final bool isHighContrast;
 
   static const AppSemanticColors light = AppSemanticColors(
     canvas: AppPalette.lightCanvas,
@@ -304,6 +316,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     iconInfo: AppPalette.lightIconInfo,
     iconTeal: AppPalette.lightIconTeal,
     iconPurple: AppPalette.lightIconPurple,
+    isHighContrast: false,
   );
 
   static const AppSemanticColors dark = AppSemanticColors(
@@ -343,6 +356,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     iconInfo: AppPalette.darkIconInfo,
     iconTeal: AppPalette.darkIconTeal,
     iconPurple: AppPalette.darkIconPurple,
+    isHighContrast: false,
   );
 
   static const AppSemanticColors highContrastLight = AppSemanticColors(
@@ -382,6 +396,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     iconInfo: AppPalette.hcLightIconInfo,
     iconTeal: AppPalette.hcLightIconTeal,
     iconPurple: AppPalette.hcLightIconPurple,
+    isHighContrast: true,
   );
 
   static const AppSemanticColors highContrastDark = AppSemanticColors(
@@ -421,6 +436,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     iconInfo: AppPalette.hcDarkIconInfo,
     iconTeal: AppPalette.hcDarkIconTeal,
     iconPurple: AppPalette.hcDarkIconPurple,
+    isHighContrast: true,
   );
 
   @override
@@ -461,6 +477,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     Color? iconInfo,
     Color? iconTeal,
     Color? iconPurple,
+    bool? isHighContrast,
   }) {
     return AppSemanticColors(
       canvas: canvas ?? this.canvas,
@@ -499,6 +516,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       iconInfo: iconInfo ?? this.iconInfo,
       iconTeal: iconTeal ?? this.iconTeal,
       iconPurple: iconPurple ?? this.iconPurple,
+      isHighContrast: isHighContrast ?? this.isHighContrast,
     );
   }
 
@@ -542,179 +560,22 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       iconInfo: Color.lerp(iconInfo, other.iconInfo, t)!,
       iconTeal: Color.lerp(iconTeal, other.iconTeal, t)!,
       iconPurple: Color.lerp(iconPurple, other.iconPurple, t)!,
-    );
-  }
-}
-
-@immutable
-class AppMaterialTokens extends ThemeExtension<AppMaterialTokens> {
-  const AppMaterialTokens({
-    required this.chromeBg,
-    required this.chromeBorder,
-    required this.chromeSpecular,
-    required this.chromeBlurSigma,
-    required this.floatingBg,
-    required this.floatingBorder,
-    required this.floatingSpecular,
-    required this.floatingBlurSigma,
-    required this.overlayBg,
-    required this.overlayBorder,
-    required this.overlaySpecular,
-    required this.overlayBlurSigma,
-    required this.scrimBg,
-    required this.reduceTransparency,
-  });
-
-  final Color chromeBg;
-  final Color chromeBorder;
-  final Color chromeSpecular;
-  final double chromeBlurSigma;
-  final Color floatingBg;
-  final Color floatingBorder;
-  final Color floatingSpecular;
-  final double floatingBlurSigma;
-  final Color overlayBg;
-  final Color overlayBorder;
-  final Color overlaySpecular;
-  final double overlayBlurSigma;
-  final Color scrimBg;
-  final bool reduceTransparency;
-
-  static const AppMaterialTokens light = AppMaterialTokens(
-    chromeBg: GeneratedDesignTokens.lightMistChromeBg,
-    chromeBorder: GeneratedDesignTokens.lightMistChromeBorder,
-    chromeSpecular: GeneratedDesignTokens.lightMistChromeSpecular,
-    chromeBlurSigma: GeneratedDesignTokens.mistBlurChromeSigma,
-    floatingBg: GeneratedDesignTokens.lightMistFloatingBg,
-    floatingBorder: GeneratedDesignTokens.lightMistFloatingBorder,
-    floatingSpecular: GeneratedDesignTokens.lightMistFloatingSpecular,
-    floatingBlurSigma: GeneratedDesignTokens.mistBlurFloatingSigma,
-    overlayBg: GeneratedDesignTokens.lightMistOverlayBg,
-    overlayBorder: GeneratedDesignTokens.lightMistOverlayBorder,
-    overlaySpecular: GeneratedDesignTokens.lightMistOverlaySpecular,
-    overlayBlurSigma: GeneratedDesignTokens.mistBlurOverlaySigma,
-    scrimBg: GeneratedDesignTokens.lightMistScrimBg,
-    reduceTransparency: false,
-  );
-
-  static const AppMaterialTokens dark = AppMaterialTokens(
-    chromeBg: GeneratedDesignTokens.darkMistChromeBg,
-    chromeBorder: GeneratedDesignTokens.darkMistChromeBorder,
-    chromeSpecular: GeneratedDesignTokens.darkMistChromeSpecular,
-    chromeBlurSigma: GeneratedDesignTokens.mistBlurChromeSigma,
-    floatingBg: GeneratedDesignTokens.darkMistFloatingBg,
-    floatingBorder: GeneratedDesignTokens.darkMistFloatingBorder,
-    floatingSpecular: GeneratedDesignTokens.darkMistFloatingSpecular,
-    floatingBlurSigma: GeneratedDesignTokens.mistBlurFloatingSigma,
-    overlayBg: GeneratedDesignTokens.darkMistOverlayBg,
-    overlayBorder: GeneratedDesignTokens.darkMistOverlayBorder,
-    overlaySpecular: GeneratedDesignTokens.darkMistOverlaySpecular,
-    overlayBlurSigma: GeneratedDesignTokens.mistBlurOverlaySigma,
-    scrimBg: GeneratedDesignTokens.darkMistScrimBg,
-    reduceTransparency: false,
-  );
-
-  static const AppMaterialTokens highContrastLight = AppMaterialTokens(
-    chromeBg: GeneratedDesignTokens.lightSurface,
-    chromeBorder: GeneratedDesignTokens.lightControlBorder,
-    chromeSpecular: GeneratedDesignTokens.lightSurface,
-    chromeBlurSigma: 0,
-    floatingBg: GeneratedDesignTokens.lightSurface,
-    floatingBorder: GeneratedDesignTokens.lightTextPrimary,
-    floatingSpecular: GeneratedDesignTokens.lightSurface,
-    floatingBlurSigma: 0,
-    overlayBg: GeneratedDesignTokens.lightSurface,
-    overlayBorder: GeneratedDesignTokens.lightTextPrimary,
-    overlaySpecular: GeneratedDesignTokens.lightSurface,
-    overlayBlurSigma: 0,
-    scrimBg: GeneratedDesignTokens.lightMistScrimBg,
-    reduceTransparency: true,
-  );
-
-  static const AppMaterialTokens highContrastDark = AppMaterialTokens(
-    chromeBg: GeneratedDesignTokens.darkSurface,
-    chromeBorder: GeneratedDesignTokens.darkControlBorder,
-    chromeSpecular: GeneratedDesignTokens.darkSurface,
-    chromeBlurSigma: 0,
-    floatingBg: GeneratedDesignTokens.darkSurfaceElevated,
-    floatingBorder: GeneratedDesignTokens.darkTextSecondary,
-    floatingSpecular: GeneratedDesignTokens.darkSurfaceElevated,
-    floatingBlurSigma: 0,
-    overlayBg: GeneratedDesignTokens.darkSurfaceElevated,
-    overlayBorder: GeneratedDesignTokens.darkTextSecondary,
-    overlaySpecular: GeneratedDesignTokens.darkSurfaceElevated,
-    overlayBlurSigma: 0,
-    scrimBg: GeneratedDesignTokens.darkMistScrimBg,
-    reduceTransparency: true,
-  );
-
-  @override
-  AppMaterialTokens copyWith({
-    Color? chromeBg,
-    Color? chromeBorder,
-    Color? chromeSpecular,
-    double? chromeBlurSigma,
-    Color? floatingBg,
-    Color? floatingBorder,
-    Color? floatingSpecular,
-    double? floatingBlurSigma,
-    Color? overlayBg,
-    Color? overlayBorder,
-    Color? overlaySpecular,
-    double? overlayBlurSigma,
-    Color? scrimBg,
-    bool? reduceTransparency,
-  }) {
-    return AppMaterialTokens(
-      chromeBg: chromeBg ?? this.chromeBg,
-      chromeBorder: chromeBorder ?? this.chromeBorder,
-      chromeSpecular: chromeSpecular ?? this.chromeSpecular,
-      chromeBlurSigma: chromeBlurSigma ?? this.chromeBlurSigma,
-      floatingBg: floatingBg ?? this.floatingBg,
-      floatingBorder: floatingBorder ?? this.floatingBorder,
-      floatingSpecular: floatingSpecular ?? this.floatingSpecular,
-      floatingBlurSigma: floatingBlurSigma ?? this.floatingBlurSigma,
-      overlayBg: overlayBg ?? this.overlayBg,
-      overlayBorder: overlayBorder ?? this.overlayBorder,
-      overlaySpecular: overlaySpecular ?? this.overlaySpecular,
-      overlayBlurSigma: overlayBlurSigma ?? this.overlayBlurSigma,
-      scrimBg: scrimBg ?? this.scrimBg,
-      reduceTransparency: reduceTransparency ?? this.reduceTransparency,
-    );
-  }
-
-  @override
-  AppMaterialTokens lerp(covariant ThemeExtension<AppMaterialTokens>? other, double t) {
-    if (other is! AppMaterialTokens) return this;
-    return AppMaterialTokens(
-      chromeBg: Color.lerp(chromeBg, other.chromeBg, t)!,
-      chromeBorder: Color.lerp(chromeBorder, other.chromeBorder, t)!,
-      chromeSpecular: Color.lerp(chromeSpecular, other.chromeSpecular, t)!,
-      chromeBlurSigma: t < 0.5 ? chromeBlurSigma : other.chromeBlurSigma,
-      floatingBg: Color.lerp(floatingBg, other.floatingBg, t)!,
-      floatingBorder: Color.lerp(floatingBorder, other.floatingBorder, t)!,
-      floatingSpecular: Color.lerp(floatingSpecular, other.floatingSpecular, t)!,
-      floatingBlurSigma: t < 0.5 ? floatingBlurSigma : other.floatingBlurSigma,
-      overlayBg: Color.lerp(overlayBg, other.overlayBg, t)!,
-      overlayBorder: Color.lerp(overlayBorder, other.overlayBorder, t)!,
-      overlaySpecular: Color.lerp(overlaySpecular, other.overlaySpecular, t)!,
-      overlayBlurSigma: t < 0.5 ? overlayBlurSigma : other.overlayBlurSigma,
-      scrimBg: Color.lerp(scrimBg, other.scrimBg, t)!,
-      reduceTransparency: t < 0.5 ? reduceTransparency : other.reduceTransparency,
+      isHighContrast: t < 0.5 ? isHighContrast : other.isHighContrast,
     );
   }
 }
 
 abstract final class AppTypography {
-  static const String latinFontFamily = GeneratedDesignTokens.latinFontFamily;
+  static const String latinFontFamily = 'Inter';
+  static const String myanmarFontFamily = 'NotoSansMyanmar';
   static const List<FontFeature> tabularFeatures = <FontFeature>[FontFeature.tabularFigures()];
   static const List<String> myanmarFontFallback = <String>[
-    GeneratedDesignTokens.myanmarFontFamily,
+    myanmarFontFamily,
     'Noto Sans Myanmar',
     'Pyidaungsu',
     'Myanmar Sangam MN',
   ];
-  static const double myanmarLineHeight = GeneratedDesignTokens.myanmarLineHeight;
+  static const double myanmarLineHeight = 1.6;
 
   /// Enforces relaxed Myanmar line height (`>= 1.6`), zero letter-spacing, and Myanmar Unicode
   /// font fallback so stacked Burmese consonants, pre-base vowels, and diacritics never clip.
@@ -759,166 +620,166 @@ abstract final class AppTypography {
 
   static TextStyle displayHero(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: GeneratedDesignTokens.typeDisplayHeroSize,
-    lineHeight: GeneratedDesignTokens.typeDisplayHeroLineHeight,
-    roleMyLineHeight: GeneratedDesignTokens.typeDisplayHeroMyLineHeight,
-    fontWeight: GeneratedDesignTokens.typeDisplayHeroWeight,
-    letterSpacing: GeneratedDesignTokens.typeDisplayHeroTracking,
-    tabular: GeneratedDesignTokens.typeDisplayHeroTabular,
+    fontSize: 24,
+    lineHeight: 30,
+    roleMyLineHeight: 1.6,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.5,
+    tabular: true,
     myanmar: myanmar,
   );
 
   static TextStyle pageTitle(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: GeneratedDesignTokens.typePageTitleSize,
-    lineHeight: GeneratedDesignTokens.typePageTitleLineHeight,
-    roleMyLineHeight: GeneratedDesignTokens.typePageTitleMyLineHeight,
-    fontWeight: GeneratedDesignTokens.typePageTitleWeight,
-    letterSpacing: GeneratedDesignTokens.typePageTitleTracking,
-    tabular: GeneratedDesignTokens.typePageTitleTabular,
+    fontSize: 20,
+    lineHeight: 26,
+    roleMyLineHeight: 1.6,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.3,
+    tabular: false,
     myanmar: myanmar,
   );
 
   static TextStyle sectionTitle(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: GeneratedDesignTokens.typeSectionTitleSize,
-    lineHeight: GeneratedDesignTokens.typeSectionTitleLineHeight,
-    roleMyLineHeight: GeneratedDesignTokens.typeSectionTitleMyLineHeight,
-    fontWeight: GeneratedDesignTokens.typeSectionTitleWeight,
-    letterSpacing: GeneratedDesignTokens.typeSectionTitleTracking,
-    tabular: GeneratedDesignTokens.typeSectionTitleTabular,
+    fontSize: 15,
+    lineHeight: 20,
+    roleMyLineHeight: 1.6,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.1,
+    tabular: false,
     myanmar: myanmar,
   );
 
   static TextStyle subsectionTitle(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: GeneratedDesignTokens.typeSubsectionTitleSize,
-    lineHeight: GeneratedDesignTokens.typeSubsectionTitleLineHeight,
-    roleMyLineHeight: GeneratedDesignTokens.typeSubsectionTitleMyLineHeight,
-    fontWeight: GeneratedDesignTokens.typeSubsectionTitleWeight,
-    letterSpacing: GeneratedDesignTokens.typeSubsectionTitleTracking,
-    tabular: GeneratedDesignTokens.typeSubsectionTitleTabular,
+    fontSize: 14,
+    lineHeight: 20,
+    roleMyLineHeight: 1.6,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.05,
+    tabular: false,
     myanmar: myanmar,
   );
 
   static TextStyle bodyLarge(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: GeneratedDesignTokens.typeBodyLargeSize,
-    lineHeight: GeneratedDesignTokens.typeBodyLargeLineHeight,
-    roleMyLineHeight: GeneratedDesignTokens.typeBodyLargeMyLineHeight,
-    fontWeight: GeneratedDesignTokens.typeBodyLargeWeight,
-    letterSpacing: GeneratedDesignTokens.typeBodyLargeTracking,
-    tabular: GeneratedDesignTokens.typeBodyLargeTabular,
+    fontSize: 15,
+    lineHeight: 22,
+    roleMyLineHeight: 1.6,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0,
+    tabular: false,
     myanmar: myanmar,
   );
 
   static TextStyle body(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: GeneratedDesignTokens.typeBodySize,
-    lineHeight: GeneratedDesignTokens.typeBodyLineHeight,
-    roleMyLineHeight: GeneratedDesignTokens.typeBodyMyLineHeight,
-    fontWeight: GeneratedDesignTokens.typeBodyWeight,
-    letterSpacing: GeneratedDesignTokens.typeBodyTracking,
-    tabular: GeneratedDesignTokens.typeBodyTabular,
+    fontSize: 13.5,
+    lineHeight: 18,
+    roleMyLineHeight: 1.6,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0,
+    tabular: false,
     myanmar: myanmar,
   );
 
   static TextStyle bodyStrong(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: GeneratedDesignTokens.typeBodyStrongSize,
-    lineHeight: GeneratedDesignTokens.typeBodyStrongLineHeight,
-    roleMyLineHeight: GeneratedDesignTokens.typeBodyStrongMyLineHeight,
-    fontWeight: GeneratedDesignTokens.typeBodyStrongWeight,
-    letterSpacing: GeneratedDesignTokens.typeBodyStrongTracking,
-    tabular: GeneratedDesignTokens.typeBodyStrongTabular,
+    fontSize: 13.5,
+    lineHeight: 18,
+    roleMyLineHeight: 1.6,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0,
+    tabular: true,
     myanmar: myanmar,
   );
 
   static TextStyle label(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: GeneratedDesignTokens.typeLabelSize,
-    lineHeight: GeneratedDesignTokens.typeLabelLineHeight,
-    roleMyLineHeight: GeneratedDesignTokens.typeLabelMyLineHeight,
-    fontWeight: GeneratedDesignTokens.typeLabelWeight,
-    letterSpacing: GeneratedDesignTokens.typeLabelTracking,
-    tabular: GeneratedDesignTokens.typeLabelTabular,
+    fontSize: 12,
+    lineHeight: 16,
+    roleMyLineHeight: 1.6,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.15,
+    tabular: false,
     myanmar: myanmar,
   );
 
   static TextStyle caption(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: GeneratedDesignTokens.typeCaptionSize,
-    lineHeight: GeneratedDesignTokens.typeCaptionLineHeight,
-    roleMyLineHeight: GeneratedDesignTokens.typeCaptionMyLineHeight,
-    fontWeight: GeneratedDesignTokens.typeCaptionWeight,
-    letterSpacing: GeneratedDesignTokens.typeCaptionTracking,
-    tabular: GeneratedDesignTokens.typeCaptionTabular,
+    fontSize: 12,
+    lineHeight: 16,
+    roleMyLineHeight: 1.6,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0.05,
+    tabular: true,
     myanmar: myanmar,
   );
 
   static TextStyle helperText(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: GeneratedDesignTokens.typeHelperTextSize,
-    lineHeight: GeneratedDesignTokens.typeHelperTextLineHeight,
-    roleMyLineHeight: GeneratedDesignTokens.typeHelperTextMyLineHeight,
-    fontWeight: GeneratedDesignTokens.typeHelperTextWeight,
-    letterSpacing: GeneratedDesignTokens.typeHelperTextTracking,
-    tabular: GeneratedDesignTokens.typeHelperTextTabular,
+    fontSize: 12,
+    lineHeight: 17,
+    roleMyLineHeight: 1.6,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0.05,
+    tabular: false,
     myanmar: myanmar,
   );
 
   static TextStyle financialAmount(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: GeneratedDesignTokens.typeFinancialAmountSize,
-    lineHeight: GeneratedDesignTokens.typeFinancialAmountLineHeight,
-    roleMyLineHeight: GeneratedDesignTokens.typeFinancialAmountMyLineHeight,
-    fontWeight: GeneratedDesignTokens.typeFinancialAmountWeight,
-    letterSpacing: GeneratedDesignTokens.typeFinancialAmountTracking,
-    tabular: GeneratedDesignTokens.typeFinancialAmountTabular,
+    fontSize: 16,
+    lineHeight: 22,
+    roleMyLineHeight: 1.6,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.2,
+    tabular: true,
     myanmar: myanmar,
   );
 
   static TextStyle tableHeader(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: GeneratedDesignTokens.typeTableHeaderSize,
-    lineHeight: GeneratedDesignTokens.typeTableHeaderLineHeight,
-    roleMyLineHeight: GeneratedDesignTokens.typeTableHeaderMyLineHeight,
-    fontWeight: GeneratedDesignTokens.typeTableHeaderWeight,
-    letterSpacing: GeneratedDesignTokens.typeTableHeaderTracking,
-    tabular: GeneratedDesignTokens.typeTableHeaderTabular,
+    fontSize: 12,
+    lineHeight: 16,
+    roleMyLineHeight: 1.6,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.2,
+    tabular: false,
     myanmar: myanmar,
   );
 
   static TextStyle tableCell(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: GeneratedDesignTokens.typeTableCellSize,
-    lineHeight: GeneratedDesignTokens.typeTableCellLineHeight,
-    roleMyLineHeight: GeneratedDesignTokens.typeTableCellMyLineHeight,
-    fontWeight: GeneratedDesignTokens.typeTableCellWeight,
-    letterSpacing: GeneratedDesignTokens.typeTableCellTracking,
-    tabular: GeneratedDesignTokens.typeTableCellTabular,
+    fontSize: 13,
+    lineHeight: 18,
+    roleMyLineHeight: 1.6,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0,
+    tabular: true,
     myanmar: myanmar,
   );
 
   static TextStyle navigationLabel(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: GeneratedDesignTokens.typeNavigationLabelSize,
-    lineHeight: GeneratedDesignTokens.typeNavigationLabelLineHeight,
-    roleMyLineHeight: GeneratedDesignTokens.typeNavigationLabelMyLineHeight,
-    fontWeight: GeneratedDesignTokens.typeNavigationLabelWeight,
-    letterSpacing: GeneratedDesignTokens.typeNavigationLabelTracking,
-    tabular: GeneratedDesignTokens.typeNavigationLabelTabular,
+    fontSize: 13,
+    lineHeight: 17,
+    roleMyLineHeight: 1.6,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0.05,
+    tabular: false,
     myanmar: myanmar,
   );
 
   static TextStyle buttonLabel(Color color, {bool myanmar = false}) => _role(
     color: color,
-    fontSize: GeneratedDesignTokens.typeButtonLabelSize,
-    lineHeight: GeneratedDesignTokens.typeButtonLabelLineHeight,
-    roleMyLineHeight: GeneratedDesignTokens.typeButtonLabelMyLineHeight,
-    fontWeight: GeneratedDesignTokens.typeButtonLabelWeight,
-    letterSpacing: GeneratedDesignTokens.typeButtonLabelTracking,
-    tabular: GeneratedDesignTokens.typeButtonLabelTabular,
+    fontSize: 13,
+    lineHeight: 18,
+    roleMyLineHeight: 1.6,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.05,
+    tabular: false,
     myanmar: myanmar,
   );
 }

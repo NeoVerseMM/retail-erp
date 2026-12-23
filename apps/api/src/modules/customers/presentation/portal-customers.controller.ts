@@ -23,6 +23,7 @@ import {
   PaginatedPortalReceiptsResponseDto,
   PortalInvoiceDetailDto,
   PortalListInvoicesQueryDto,
+  PortalListReceiptsQueryDto,
   PortalLoyaltyResponseDto,
   PortalPreferencesDto,
   PortalProfileResponseDto,
@@ -82,6 +83,7 @@ export class PortalCustomersController {
       sortOrder: query.sortOrder ?? "desc",
       status: query.status,
       unpaidOnly: query.unpaidOnly,
+      search: query.search,
     });
   }
 
@@ -103,12 +105,13 @@ export class PortalCustomersController {
   @ApiForbiddenResponse({ type: ApiErrorResponseDto })
   async listReceipts(
     @CurrentPrincipal() principal: CustomerTenantContext,
-    @Query() query: PaginationQueryDto,
+    @Query() query: PortalListReceiptsQueryDto,
   ): Promise<PaginatedPortalReceiptsResponseDto> {
     return this.portalService.listReceipts(principal, {
       page: query.page ?? 1,
       limit: query.limit ?? 20,
       sortOrder: query.sortOrder ?? "desc",
+      search: query.search,
     });
   }
 

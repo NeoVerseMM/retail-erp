@@ -5,7 +5,10 @@ import {
   compositedContrastRatio,
   contrastRatio,
   designPrinciples,
+  iconography,
+  layoutGrid,
   materials,
+  microSpacing,
   semanticColors,
   spacing,
   surfacePresets,
@@ -127,7 +130,6 @@ export interface MaterialContrastAuditEntry {
   readonly alpha: number;
   readonly compositedHex: string;
   readonly webBlurPx: number;
-  readonly flutterBlurSigma: number;
   readonly ratio: number;
   readonly ratioFormatted: string;
   readonly minimumRequired: number;
@@ -378,7 +380,6 @@ export function buildMaterialContrastAudit(
         alpha: layer.alpha,
         compositedHex,
         webBlurPx: layer.webBlurPx,
-        flutterBlurSigma: layer.flutterBlurSigma,
         ratio,
         ratioFormatted: badge.ratioFormatted,
         minimumRequired: 4.5,
@@ -397,7 +398,11 @@ export interface ComponentSpecIntegrityReport {
   readonly allSpecsComplete: boolean;
   readonly incompleteIds: readonly string[];
   readonly spacingGridValid: boolean;
-  readonly mobileTouchFloorDp: number;
+  readonly microSpacingValid: boolean;
+  readonly iconographyValid: boolean;
+  readonly layoutGridColumns: number;
+  readonly webFineTouchPx: number;
+  readonly webCoarseTouchPx: number;
   readonly myanmarLineHeight: number;
   readonly typographyRoleCount: number;
   readonly breakpointTierCount: number;
@@ -413,13 +418,26 @@ export function evaluateDesignSystemIntegrity(
         !spec.whenToUse.trim() ||
         !spec.whenToAvoid.trim() ||
         !spec.webSymbol.trim() ||
-        !spec.mobileSymbol.trim() ||
         spec.a11yRequirements.length === 0 ||
         spec.variants.length === 0,
     )
     .map((spec) => spec.id);
 
   const spacingGridValid = Object.values(spacing).every((px) => px > 0 && px % 4 === 0);
+  const microSpacingValid =
+    microSpacing.px2 === 2 && microSpacing.px6 === 6 && microSpacing.px10 === 10;
+  const iconographyValid =
+    iconography.size.xs < iconography.size.sm &&
+    iconography.size.sm < iconography.size.md &&
+    iconography.size.md < iconography.size.lg &&
+    iconography.size.lg < iconography.size.xl &&
+    iconography.gap.tight < iconography.gap.compact &&
+    iconography.gap.compact < iconography.gap.default &&
+    iconography.gap.default < iconography.gap.relaxed &&
+    iconography.well.sm < iconography.well.md &&
+    iconography.well.md < iconography.well.lg &&
+    iconography.stroke.default > 0 &&
+    iconography.stroke.default < iconography.stroke.emphasis;
 
   return {
     componentCount: specs.length,
@@ -427,7 +445,11 @@ export function evaluateDesignSystemIntegrity(
     allSpecsComplete: incompleteIds.length === 0,
     incompleteIds,
     spacingGridValid,
-    mobileTouchFloorDp: touchTargets.mobileMinDp,
+    microSpacingValid,
+    iconographyValid,
+    layoutGridColumns: layoutGrid.columns,
+    webFineTouchPx: touchTargets.webFinePx,
+    webCoarseTouchPx: touchTargets.webCoarsePx,
     myanmarLineHeight: typography.myanmarLineHeight,
     typographyRoleCount: Object.keys(typography.scale).length,
     breakpointTierCount: breakpointTiers.length,

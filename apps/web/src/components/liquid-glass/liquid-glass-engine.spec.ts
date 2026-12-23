@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  prefersReducedMotion,
   resolveGlassOptics,
   resolveGlassTint,
   shouldBypassLiquidGlass,
+  shouldEnableGlassPointerMotion,
 } from "./liquid-glass-engine";
 
-describe("Liquid Glass v3.4 Engine Helpers", () => {
+describe("Liquid Glass v3.5 Engine Helpers", () => {
   it("resolves vivid jewel-bright RGBA tints for primary, destructive, success, and card glass", () => {
     const darkPrimary = resolveGlassTint("primary", true);
     const lightPrimary = resolveGlassTint("primary", false);
@@ -47,5 +49,27 @@ describe("Liquid Glass v3.4 Engine Helpers", () => {
     } else {
       expect(typeof shouldBypassLiquidGlass(null)).toBe("boolean");
     }
+  });
+
+  it("detects prefers-reduced-motion cleanly and disables pointer catchlight motion", () => {
+    expect(prefersReducedMotion(null)).toBe(false);
+    expect(
+      prefersReducedMotion((query) => ({ matches: query === "(prefers-reduced-motion: reduce)" })),
+    ).toBe(true);
+    expect(prefersReducedMotion(() => ({ matches: false }))).toBe(false);
+
+    // Interactive floating/clear glass enables pointer catchlight only when motion is not reduced
+    expect(shouldEnableGlassPointerMotion("floating", undefined, false)).toBe(true);
+    expect(shouldEnableGlassPointerMotion("clear", undefined, false)).toBe(true);
+    expect(shouldEnableGlassPointerMotion("floating", undefined, true)).toBe(false);
+    expect(shouldEnableGlassPointerMotion("clear", undefined, true)).toBe(false);
+
+    // Static cards and explicitly non-interactive surfaces never attach pointer listeners
+    expect(shouldEnableGlassPointerMotion("card", undefined, false)).toBe(false);
+    expect(shouldEnableGlassPointerMotion("frosted", false, false)).toBe(false);
+
+    // Reduced motion overrides even an explicit interactive={true} prop
+    expect(shouldEnableGlassPointerMotion("card", true, false)).toBe(true);
+    expect(shouldEnableGlassPointerMotion("card", true, true)).toBe(false);
   });
 });

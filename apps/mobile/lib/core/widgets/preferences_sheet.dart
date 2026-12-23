@@ -35,7 +35,7 @@ class PreferencesAppBarButton extends StatelessWidget {
 }
 
 Future<void> showPreferencesSheet(BuildContext context, {bool isReleaseMode = kReleaseMode}) {
-  return showAppGlassModalBottomSheet<void>(
+  return showAppModalBottomSheet<void>(
     context: context,
     builder: (_) => PreferencesSheet(isReleaseMode: isReleaseMode),
   );

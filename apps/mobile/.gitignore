@@ -44,5 +44,12 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
+# Android release signing secrets (never commit keystores or key.properties)
+android/key.properties
+**/*.jks
+**/*.keystore
+**/*.p12
+**/*.pfx
+
 # Widget Preview related
 .widget_preview/

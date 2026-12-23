@@ -39,10 +39,12 @@ export function PlatformPageHeader({
           <span>{backLabel}</span>
         </Link>
       ) : null}
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-2 sm:items-center">
         <div className="grid min-w-0 gap-1">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h1 className="erp-type-page-title text-[var(--text-primary)]">{title}</h1>
+            <h1 className="erp-type-page-title min-w-0 py-1 break-words text-[var(--text-primary)]">
+              {title}
+            </h1>
             {badge ? <div className="flex flex-wrap items-center gap-1.5">{badge}</div> : null}
           </div>
           {subtitle ? (
@@ -71,7 +73,7 @@ export function PlatformCardHeader({
   return (
     <div
       className={cn(
-        "flex min-h-13 items-start justify-between gap-x-4 gap-y-2 px-4 py-3",
+        "flex min-h-13 items-start justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:py-3",
         ruled && "border-b border-[var(--border-subtle)]",
       )}
     >
@@ -101,7 +103,7 @@ export function PlatformTextLink({
       className="erp-type-label inline-flex shrink-0 items-center gap-0.5 font-medium text-[var(--accent-interactive)] hover:underline hover:underline-offset-4"
     >
       <span>{children}</span>
-      <ChevronRight className="size-3.5" aria-hidden="true" />
+      <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
     </Link>
   );
 }
@@ -156,16 +158,41 @@ export function PlatformKpiBand({
   readonly items: readonly PlatformKpiItem[];
   readonly footerItems?: readonly PlatformKpiFootItem[];
 }) {
+  const smCols = items.length <= 1 ? 1 : 2;
+  const lgCols = Math.min(Math.max(items.length, 1), 4);
+  const gridColsClass =
+    lgCols === 1
+      ? "grid-cols-1"
+      : lgCols === 2
+        ? "grid-cols-2"
+        : lgCols === 3
+          ? "grid-cols-2 lg:grid-cols-3"
+          : "grid-cols-2 lg:grid-cols-4";
+  const footerGridClass =
+    footerItems && footerItems.length === 1
+      ? "grid-cols-1"
+      : footerItems && footerItems.length === 2
+        ? "grid-cols-1 divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0"
+        : "grid-cols-1 divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0";
+
   const cellBorder = (index: number): string => {
-    if (index === 0) return "";
-    if (index === 1) return "border-l";
-    if (index === 2) return "border-t lg:border-t-0 lg:border-l";
-    return "border-t border-l lg:border-t-0";
+    const mobileTop = index >= smCols;
+    const mobileLeft = index % smCols !== 0;
+    const desktopTop = index >= lgCols;
+    const desktopLeft = index % lgCols !== 0;
+
+    return cn(
+      mobileTop && "border-t",
+      mobileLeft && "border-l",
+      mobileTop && !desktopTop && "lg:border-t-0",
+      mobileLeft && !desktopLeft && "lg:border-l-0",
+      !mobileLeft && desktopLeft && "lg:border-l",
+    );
   };
 
   return (
     <Card variant="worklist" aria-label={ariaLabel} data-testid={testId}>
-      <div className="grid grid-cols-2 lg:grid-cols-4">
+      <div className={cn("grid", gridColsClass)}>
         {items.map((item, index) => {
           const baseClass = cn(
             "erp-cq-host grid min-w-0 content-start gap-1 border-[var(--border-subtle)] px-4 py-3.5",
@@ -206,7 +233,12 @@ export function PlatformKpiBand({
       </div>
 
       {footerItems && footerItems.length > 0 ? (
-        <div className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <div
+          className={cn(
+            "grid divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]",
+            footerGridClass,
+          )}
+        >
           {footerItems.map((foot) => {
             const inner = (
               <>

@@ -3860,6 +3860,15 @@ paths:
           schema:
             default: false
             type: boolean
+        - name: search
+          required: false
+          in: query
+          description: Optional case-insensitive search across invoice number, original
+            invoice number, and notes.
+          schema:
+            maxLength: 120
+            example: INV-2026
+            type: string
       responses:
         "200":
           description: ""
@@ -3940,6 +3949,15 @@ paths:
             enum:
               - asc
               - desc
+        - name: search
+          required: false
+          in: query
+          description: Optional case-insensitive search across receipt number, payment
+            number, reference number, and notes.
+          schema:
+            maxLength: 120
+            example: RCP-2026
+            type: string
       responses:
         "200":
           description: ""
@@ -16161,6 +16179,50 @@ components:
             - "null"
         unallocatedAmount:
           type: string
+        tenantName:
+          type:
+            - string
+            - "null"
+        tenantNameSecondary:
+          type:
+            - string
+            - "null"
+        shopTagline:
+          type:
+            - string
+            - "null"
+        shopPhone:
+          type:
+            - string
+            - "null"
+        shopAddress:
+          type:
+            - string
+            - "null"
+        receiptHeaderNote:
+          type:
+            - string
+            - "null"
+        footerNote:
+          type:
+            - string
+            - "null"
+        kbzPayPhone:
+          type:
+            - string
+            - "null"
+        kbzPayName:
+          type:
+            - string
+            - "null"
+        wavePayPhone:
+          type:
+            - string
+            - "null"
+        wavePayName:
+          type:
+            - string
+            - "null"
         allocations:
           type: array
           items:

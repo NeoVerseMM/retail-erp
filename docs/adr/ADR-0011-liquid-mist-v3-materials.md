@@ -1,9 +1,12 @@
 # ADR-0011: Liquid Mist v3.0 — Scoped Material Contract & Accessibility Fallbacks
 
-**Status:** Accepted (`Liquid Mist v3.0.0` — Scoped Material Contract)  
+**Status:** Accepted — Web-only (Flutter mobile material & Wave 3A/3B clauses superseded by [ADR-0023](./ADR-0023-web-only-liquid-mist-and-independent-flutter-design-system.md))  
 **Date:** 2026-11-24  
 **Supersedes:** Blanket glassmorphism/blur prohibition clause of [ADR-0010](./ADR-0010-unified-cross-platform-design-system-and-tokens.md) _(ADR-0010 remains preserved as historical architectural record)_  
 **Extends:** [ADR-0001](./ADR-0001-monorepo-pnpm-turborepo-independent-flutter.md), [ADR-0008](./ADR-0008-web-admin-only-and-mobile-customer-portal.md), [ADR-0009](./ADR-0009-duwun-star-erp-ux-server-preferences-workspaces-and-i18n.md), [ADR-0010](./ADR-0010-unified-cross-platform-design-system-and-tokens.md)
+
+> [!NOTE]
+> **Status Update (`ADR-0023`, 2026-12-22):** All Flutter mobile (`apps/mobile`) Layer B Liquid Mist, `BackdropFilter`, and `sigma <= 14` clauses in this record are superseded by [ADR-0023](./ADR-0023-web-only-liquid-mist-and-independent-flutter-design-system.md). The Scoped Two-Layer Material Contract (`<= 2` active blur regions, `<= 16px` blur cap, 100% opaque operational data, and automatic opaque accessibility/print fallbacks) remains canonical exclusively for Web (`apps/web`). The original historical decision text is preserved below.
 
 ## Context
 

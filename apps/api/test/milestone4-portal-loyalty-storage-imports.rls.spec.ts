@@ -1304,4 +1304,431 @@ describe("Milestone 4 — Attachments, Portal, Loyalty, Historical Migration, Im
       .set("Authorization", `Bearer ${ownerBToken}`)
       .expect(404);
   });
+
+  it("6. Enforces Portal receipt branding allowlist, cross-tenant settings isolation, and Portal search RLS + DRAFT exclusion", async () => {
+    const minimalPngDataUrl = `data:image/png;base64,${MINIMAL_PNG.toString("base64")}`;
+
+    // Seed Tenant A shop.profile (public branding/wallets + private keys) and receipt.footer_note
+    const tenantAName = `Alpha M4 Electrical ${runSuffix}`;
+    const tenantANameSecondary = "အယ်လ်ဖာ လျှပ်စစ်ဆိုင်";
+    await request(app.getHttpServer())
+      .patch("/api/v1/settings/shop-profile")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({
+        name: tenantAName,
+        nameSecondary: tenantANameSecondary,
+        tagline: "Alpha Electrical & Lighting • Yangon",
+        phone: "09250001111",
+        address: "No. 42, Alpha Market Road, Yangon",
+        receiptHeaderNote: "Genuine Alpha Supplies",
+        receiptFooterNote: "Thank you for shopping with Alpha!",
+        kbzPayPhone: "09250001112",
+        kbzPayName: "Alpha KBZPay Official",
+        wavePayPhone: "09250001113",
+        wavePayName: "Alpha WavePay Official",
+        taxId: "TIN-ALPHA-PRIVATE-999",
+        email: "private-alpha@example.local",
+        facebookPage: "facebook.com/AlphaPrivateShop",
+        logoUrl: minimalPngDataUrl,
+      })
+      .expect(200);
+
+    // Seed distinct Tenant B shop.profile + receipt.footer_note to prove zero cross-tenant leakage
+    const tenantBName = `Beta M4 Electrical ${runSuffix}`;
+    const tenantBNameSecondary = "ဘီတာ လျှပ်စစ်ဆိုင်";
+    await request(app.getHttpServer())
+      .patch("/api/v1/settings/shop-profile")
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .send({
+        name: tenantBName,
+        nameSecondary: tenantBNameSecondary,
+        tagline: "BETA-ONLY-TAGLINE",
+        phone: "09999990001",
+        address: "No. 99, Beta Secret Street",
+        receiptHeaderNote: "BETA-HEADER-ONLY",
+        receiptFooterNote: "BETA-FOOTER-ONLY",
+        kbzPayPhone: "09999990002",
+        kbzPayName: "BETA-KBZ-ONLY",
+        wavePayPhone: "09999990003",
+        wavePayName: "BETA-WAVE-ONLY",
+        taxId: "TIN-BETA-PRIVATE-888",
+        email: "private-beta@example.local",
+        facebookPage: "facebook.com/BetaPrivateShop",
+        logoUrl: minimalPngDataUrl,
+      })
+      .expect(200);
+
+    // Provision Tenant B branch/drawer/cashier session/product/stock so Customer B1 has a real finalized invoice + receipt
+    const branchB1Id = (
+      await request(app.getHttpServer())
+        .get("/api/v1/branches")
+        .set("Authorization", `Bearer ${ownerBToken}`)
+        .expect(200)
+    ).body.data[0].id as string;
+
+    const drawerB1Id = (
+      await request(app.getHttpServer())
+        .post("/api/v1/cash/drawers")
+        .set("Authorization", `Bearer ${ownerBToken}`)
+        .send({
+          branchId: branchB1Id,
+          code: "M4-B-MAIN",
+          name: "Beta Counter Drawer",
+        })
+        .expect(201)
+    ).body.id as string;
+
+    await request(app.getHttpServer())
+      .post("/api/v1/cashier-sessions/open")
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchB1Id,
+        cashDrawerId: drawerB1Id,
+        openingFloatAmount: "50000",
+      })
+      .expect(201);
+
+    const unitsB = (
+      await request(app.getHttpServer())
+        .get("/api/v1/units")
+        .set("Authorization", `Bearer ${ownerBToken}`)
+        .expect(200)
+    ).body as Array<{ id: string; code: string }>;
+    const pcsUnitBId = unitsB.find((u) => u.code === "PCS")!.id;
+
+    const productBId = (
+      await request(app.getHttpServer())
+        .post("/api/v1/products")
+        .set("Authorization", `Bearer ${ownerBToken}`)
+        .send({
+          sku: `LED-B-M4-${runSuffix}`,
+          name: "Beta M4 LED 12W",
+          baseUnitId: pcsUnitBId,
+          defaultSellingPrice: "5000.00",
+          taxRate: "0.00",
+        })
+        .expect(201)
+    ).body.id as string;
+
+    await request(app.getHttpServer())
+      .post("/api/v1/stock-adjustments")
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchB1Id,
+        productId: productBId,
+        reasonCode: "OPENING",
+        quantityDelta: "20.0",
+        unitCost: "3000.0000",
+      })
+      .expect(201);
+
+    const sharedInvoiceToken = `SHARED-INV-RLS-${runSuffix}`;
+    const sharedReceiptRefPrefix = `REF-SHARED-${runSuffix}`;
+    const draftOnlyToken = `DRAFT-SECRET-${runSuffix}`;
+    const a2OnlyToken = `A2-PRIVATE-${runSuffix}`;
+    const b1OnlyToken = `B1-TENANTB-${runSuffix}`;
+
+    // Customer A1: finalized paid invoice with Myanmar letter ဝ (U+101D) + င့် (U+103A U+1037)
+    const saleA1Search = await request(app.getHttpServer())
+      .post("/api/v1/sales/checkout")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchA1Id,
+        customerId: custA1Id,
+        channel: "POS",
+        // Contains Myanmar letter ဝ (U+101D) and non-NFC င့် (U+103A U+1037)
+        notes: `\u101dယ်ယူ နှင\u103a\u1037 ${sharedInvoiceToken} A1-VISIBLE`,
+        items: [{ productId: ledProductId, unitId: pcsUnitId, quantity: "1" }],
+        payments: [
+          {
+            paymentMethod: "BANK_TRANSFER",
+            amount: "5000",
+            referenceNo: `${sharedReceiptRefPrefix}-A1`,
+            notes: `A1 receipt note ${runSuffix}`,
+          },
+        ],
+      })
+      .expect(201);
+    const invoiceA1SearchId = saleA1Search.body.invoice.id as string;
+    const receiptA1SearchId = saleA1Search.body.payments[0].receiptId as string;
+
+    // Customer A1: DRAFT invoice carrying both a DRAFT-only token and the shared token (must NEVER appear)
+    const draftA1Search = await request(app.getHttpServer())
+      .post("/api/v1/invoices")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({
+        branchId: branchA1Id,
+        customerId: custA1Id,
+        notes: `${draftOnlyToken} ${sharedInvoiceToken} \u101dယ်ယူ နှင\u103a\u1037`,
+        items: [{ productId: ledProductId, unitId: pcsUnitId, quantity: "1" }],
+      })
+      .expect(201);
+    const draftA1SearchId = draftA1Search.body.id as string;
+
+    // Customer A2 (same tenant): finalized paid invoice + receipt
+    const saleA2Search = await request(app.getHttpServer())
+      .post("/api/v1/sales/checkout")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchA1Id,
+        customerId: custA2Id,
+        channel: "POS",
+        notes: `${a2OnlyToken} ${sharedInvoiceToken}`,
+        items: [{ productId: ledProductId, unitId: pcsUnitId, quantity: "1" }],
+        payments: [
+          {
+            paymentMethod: "BANK_TRANSFER",
+            amount: "5000",
+            referenceNo: `${sharedReceiptRefPrefix}-A2`,
+            notes: `A2 receipt note ${runSuffix}`,
+          },
+        ],
+      })
+      .expect(201);
+    const invoiceA2SearchId = saleA2Search.body.invoice.id as string;
+    const invoiceA2SearchNumber = saleA2Search.body.invoice.invoiceNumber as string;
+    const receiptA2SearchId = saleA2Search.body.payments[0].receiptId as string;
+
+    // Customer B1 (Tenant B): finalized paid invoice + receipt
+    const saleB1Search = await request(app.getHttpServer())
+      .post("/api/v1/sales/checkout")
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .set("Idempotency-Key", randomUUID())
+      .send({
+        branchId: branchB1Id,
+        customerId: custB1Id,
+        channel: "POS",
+        notes: `${b1OnlyToken} ${sharedInvoiceToken}`,
+        items: [{ productId: productBId, unitId: pcsUnitBId, quantity: "1" }],
+        payments: [
+          {
+            paymentMethod: "BANK_TRANSFER",
+            amount: "5000",
+            referenceNo: `${sharedReceiptRefPrefix}-B1`,
+            notes: `B1 receipt note ${runSuffix}`,
+          },
+        ],
+      })
+      .expect(201);
+    const invoiceB1SearchId = saleB1Search.body.invoice.id as string;
+    const invoiceB1SearchNumber = saleB1Search.body.invoice.invoiceNumber as string;
+    const receiptB1SearchId = saleB1Search.body.payments[0].receiptId as string;
+
+    // --- 1) Portal receipt branding allowlist & cross-tenant settings isolation ---
+    const recDetailA1Res = await request(app.getHttpServer())
+      .get(`/api/v1/portal/receipts/${receiptA1SearchId}`)
+      .set("Authorization", `Bearer ${custA1PortalToken}`)
+      .expect(200);
+
+    expect(recDetailA1Res.body).toMatchObject({
+      id: receiptA1SearchId,
+      tenantName: tenantAName,
+      tenantNameSecondary: tenantANameSecondary,
+      shopTagline: "Alpha Electrical & Lighting • Yangon",
+      shopPhone: "09250001111",
+      shopAddress: "No. 42, Alpha Market Road, Yangon",
+      receiptHeaderNote: "Genuine Alpha Supplies",
+      footerNote: "Thank you for shopping with Alpha!",
+      kbzPayPhone: "09250001112",
+      kbzPayName: "Alpha KBZPay Official",
+      wavePayPhone: "09250001113",
+      wavePayName: "Alpha WavePay Official",
+    });
+
+    // Private shop.profile fields MUST NOT be exposed on portal receipt detail
+    expect(recDetailA1Res.body).not.toHaveProperty("taxId");
+    expect(recDetailA1Res.body).not.toHaveProperty("email");
+    expect(recDetailA1Res.body).not.toHaveProperty("facebookPage");
+    expect(recDetailA1Res.body).not.toHaveProperty("logoUrl");
+
+    const recDetailA1Json = JSON.stringify(recDetailA1Res.body);
+    expect(recDetailA1Json).not.toContain("TIN-ALPHA-PRIVATE-999");
+    expect(recDetailA1Json).not.toContain("private-alpha@example.local");
+    expect(recDetailA1Json).not.toContain("AlphaPrivateShop");
+    expect(recDetailA1Json).not.toContain("data:image/png;base64");
+
+    // Tenant B settings MUST NEVER blend into Tenant A's portal receipt
+    expect(recDetailA1Json).not.toContain("BETA-ONLY");
+    expect(recDetailA1Json).not.toContain("BETA-HEADER-ONLY");
+    expect(recDetailA1Json).not.toContain("BETA-FOOTER-ONLY");
+    expect(recDetailA1Json).not.toContain("BETA-KBZ-ONLY");
+    expect(recDetailA1Json).not.toContain("BETA-WAVE-ONLY");
+    expect(recDetailA1Json).not.toContain("09999990001");
+    expect(recDetailA1Json).not.toContain("TIN-BETA-PRIVATE-888");
+    expect(recDetailA1Json).not.toContain(tenantBName);
+
+    // Tenant B Customer B1 sees ONLY Tenant B's allowlisted branding and zero private/Tenant A fields
+    const recDetailB1Res = await request(app.getHttpServer())
+      .get(`/api/v1/portal/receipts/${receiptB1SearchId}`)
+      .set("Authorization", `Bearer ${custB1PortalToken}`)
+      .expect(200);
+    expect(recDetailB1Res.body).toMatchObject({
+      id: receiptB1SearchId,
+      tenantName: tenantBName,
+      tenantNameSecondary: tenantBNameSecondary,
+      shopTagline: "BETA-ONLY-TAGLINE",
+      shopPhone: "09999990001",
+      shopAddress: "No. 99, Beta Secret Street",
+      receiptHeaderNote: "BETA-HEADER-ONLY",
+      footerNote: "BETA-FOOTER-ONLY",
+      kbzPayPhone: "09999990002",
+      kbzPayName: "BETA-KBZ-ONLY",
+      wavePayPhone: "09999990003",
+      wavePayName: "BETA-WAVE-ONLY",
+    });
+    expect(recDetailB1Res.body).not.toHaveProperty("taxId");
+    expect(recDetailB1Res.body).not.toHaveProperty("email");
+    expect(recDetailB1Res.body).not.toHaveProperty("facebookPage");
+    expect(recDetailB1Res.body).not.toHaveProperty("logoUrl");
+    const recDetailB1Json = JSON.stringify(recDetailB1Res.body);
+    expect(recDetailB1Json).not.toContain("TIN-BETA-PRIVATE-888");
+    expect(recDetailB1Json).not.toContain("Alpha Electrical");
+    expect(recDetailB1Json).not.toContain(tenantAName);
+
+    // Customer A1 requesting Customer A2's receipt or Tenant B's receipt MUST return 404
+    await request(app.getHttpServer())
+      .get(`/api/v1/portal/receipts/${receiptA2SearchId}`)
+      .set("Authorization", `Bearer ${custA1PortalToken}`)
+      .expect(404);
+    await request(app.getHttpServer())
+      .get(`/api/v1/portal/receipts/${receiptB1SearchId}`)
+      .set("Authorization", `Bearer ${custA1PortalToken}`)
+      .expect(404);
+    await request(app.getHttpServer())
+      .get(`/api/v1/portal/receipts/${receiptA1SearchId}`)
+      .set("Authorization", `Bearer ${custB1PortalToken}`)
+      .expect(404);
+
+    // Direct PostgreSQL retail_erp_app check: CUSTOMER actor still sees 0 rows in business.settings
+    const settingsClient = await pgPool.connect();
+    try {
+      await settingsClient.query("BEGIN");
+      await settingsClient.query("SELECT set_config('app.current_tenant_id', $1, true)", [
+        tenantAId,
+      ]);
+      await settingsClient.query("SELECT set_config('app.actor_type', 'CUSTOMER', true)");
+      await settingsClient.query("SELECT set_config('app.current_customer_id', $1, true)", [
+        custA1Id,
+      ]);
+      const settingsRes = await settingsClient.query(
+        `SELECT count(*)::int AS cnt FROM "business"."settings"`,
+      );
+      expect(settingsRes.rows[0].cnt).toBe(0);
+      await settingsClient.query("ROLLBACK");
+    } finally {
+      settingsClient.release();
+    }
+
+    // --- 2) Portal invoices ?search= RLS, Myanmar variant equivalence & DRAFT isolation ---
+    // Shared token matches A1 finalized, A1 DRAFT, A2 finalized, and B1 finalized -> returns ONLY A1 finalized
+    const sharedInvSearchRes = await request(app.getHttpServer())
+      .get("/api/v1/portal/invoices")
+      .query({ search: sharedInvoiceToken })
+      .set("Authorization", `Bearer ${custA1PortalToken}`)
+      .expect(200);
+    const sharedInvIds = (sharedInvSearchRes.body.data as Array<{ id: string }>).map((i) => i.id);
+    expect(sharedInvIds).toEqual([invoiceA1SearchId]);
+    expect(sharedInvIds).not.toContain(draftA1SearchId);
+    expect(sharedInvIds).not.toContain(invoiceA2SearchId);
+    expect(sharedInvIds).not.toContain(invoiceB1SearchId);
+
+    // Myanmar Unicode variant query: digit ၀ (U+1040) <-> letter ဝ (U+101D) and င့် (U+1037 U+103A) <-> င့် (U+103A U+1037)
+    const myanmarVariantInvRes = await request(app.getHttpServer())
+      .get("/api/v1/portal/invoices")
+      .query({ search: `\u1040ယ်ယူ နှင\u1037\u103a ${sharedInvoiceToken}` })
+      .set("Authorization", `Bearer ${custA1PortalToken}`)
+      .expect(200);
+    expect((myanmarVariantInvRes.body.data as Array<{ id: string }>).map((i) => i.id)).toEqual([
+      invoiceA1SearchId,
+    ]);
+
+    // Exact search for Customer A1's own DRAFT invoice note -> 0 rows
+    const draftSearchRes = await request(app.getHttpServer())
+      .get("/api/v1/portal/invoices")
+      .query({ search: draftOnlyToken })
+      .set("Authorization", `Bearer ${custA1PortalToken}`)
+      .expect(200);
+    expect(draftSearchRes.body.data).toEqual([]);
+    expect(draftSearchRes.body.meta.totalItems).toBe(0);
+
+    // Exact searches for Customer A2's unique invoice number/notes and Tenant B's unique notes -> 0 rows
+    for (const forbiddenQuery of [a2OnlyToken, invoiceA2SearchNumber, b1OnlyToken]) {
+      const forbiddenInvRes = await request(app.getHttpServer())
+        .get("/api/v1/portal/invoices")
+        .query({ search: forbiddenQuery })
+        .set("Authorization", `Bearer ${custA1PortalToken}`)
+        .expect(200);
+      expect(forbiddenInvRes.body.data).toEqual([]);
+      expect(forbiddenInvRes.body.meta.totalItems).toBe(0);
+    }
+
+    // Searching by Tenant B's invoiceNumber (which collides with Tenant A's INV-*-00001 sequence) must NEVER leak Tenant B's row
+    const sameNumberInvRes = await request(app.getHttpServer())
+      .get("/api/v1/portal/invoices")
+      .query({ search: invoiceB1SearchNumber })
+      .set("Authorization", `Bearer ${custA1PortalToken}`)
+      .expect(200);
+    const sameNumberInvIds = (sameNumberInvRes.body.data as Array<{ id: string }>).map((i) => i.id);
+    expect(sameNumberInvIds).not.toContain(invoiceB1SearchId);
+    expect(sameNumberInvIds).not.toContain(invoiceA2SearchId);
+    expect(sameNumberInvIds).not.toContain(draftA1SearchId);
+
+    // --- 3) Portal receipts ?search= RLS isolation ---
+    // Fetch exact receipt numbers for A2 and B1 under their own portal tokens for negative search tests
+    const recDetailA2Res = await request(app.getHttpServer())
+      .get(`/api/v1/portal/receipts/${receiptA2SearchId}`)
+      .set("Authorization", `Bearer ${custA2PortalToken}`)
+      .expect(200);
+    const receiptA2Number = recDetailA2Res.body.receiptNumber as string;
+    const receiptB1Number = recDetailB1Res.body.receiptNumber as string;
+
+    // Shared referenceNo prefix matches A1, A2, and B1 -> Customer A1 sees ONLY A1's receipt
+    const sharedRecSearchA1 = await request(app.getHttpServer())
+      .get("/api/v1/portal/receipts")
+      .query({ search: sharedReceiptRefPrefix })
+      .set("Authorization", `Bearer ${custA1PortalToken}`)
+      .expect(200);
+    expect((sharedRecSearchA1.body.data as Array<{ id: string }>).map((r) => r.id)).toEqual([
+      receiptA1SearchId,
+    ]);
+
+    // Exact searches for Customer A2's receipt (referenceNo & receiptNumber) and Tenant B's unique referenceNo -> 0 rows
+    for (const forbiddenReceiptQuery of [
+      `${sharedReceiptRefPrefix}-A2`,
+      receiptA2Number,
+      `${sharedReceiptRefPrefix}-B1`,
+    ]) {
+      const forbiddenRecRes = await request(app.getHttpServer())
+        .get("/api/v1/portal/receipts")
+        .query({ search: forbiddenReceiptQuery })
+        .set("Authorization", `Bearer ${custA1PortalToken}`)
+        .expect(200);
+      expect(forbiddenRecRes.body.data).toEqual([]);
+      expect(forbiddenRecRes.body.meta.totalItems).toBe(0);
+    }
+
+    // Searching by Tenant B's receiptNumber (which collides with Tenant A's RCP-*-00001 sequence) must NEVER leak Tenant B's row
+    const sameNumberRecRes = await request(app.getHttpServer())
+      .get("/api/v1/portal/receipts")
+      .query({ search: receiptB1Number })
+      .set("Authorization", `Bearer ${custA1PortalToken}`)
+      .expect(200);
+    const sameNumberRecIds = (sameNumberRecRes.body.data as Array<{ id: string }>).map((r) => r.id);
+    expect(sameNumberRecIds).not.toContain(receiptB1SearchId);
+    expect(sameNumberRecIds).not.toContain(receiptA2SearchId);
+
+    // Shared prefix queried as Customer B1 returns ONLY Tenant B's receipt
+    const sharedRecSearchB1 = await request(app.getHttpServer())
+      .get("/api/v1/portal/receipts")
+      .query({ search: sharedReceiptRefPrefix })
+      .set("Authorization", `Bearer ${custB1PortalToken}`)
+      .expect(200);
+    expect((sharedRecSearchB1.body.data as Array<{ id: string }>).map((r) => r.id)).toEqual([
+      receiptB1SearchId,
+    ]);
+  });
 });

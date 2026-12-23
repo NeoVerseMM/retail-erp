@@ -192,7 +192,7 @@ export function AdminUtilityBar({
                 aria-label={t("shell.openNavMenu")}
                 className="size-7 shrink-0 lg:hidden"
               >
-                <Menu className="size-4" aria-hidden="true" />
+                <Menu className="size-4 shrink-0" aria-hidden="true" />
               </Button>
             ) : null}
 
@@ -218,9 +218,9 @@ export function AdminUtilityBar({
                 className="hidden size-7 shrink-0 lg:inline-flex"
               >
                 {preferences.sidebarCollapsed ? (
-                  <PanelLeftOpen className="size-4" aria-hidden="true" />
+                  <PanelLeftOpen className="size-4 shrink-0" aria-hidden="true" />
                 ) : (
-                  <PanelLeftClose className="size-4" aria-hidden="true" />
+                  <PanelLeftClose className="size-4 shrink-0" aria-hidden="true" />
                 )}
               </Button>
             ) : null}
@@ -300,15 +300,15 @@ export function AdminUtilityBar({
                 data-testid="header-user-menu-trigger"
                 aria-label={`${displayName} — ${t("shell.userMenuLabel")}`}
                 title={`${displayName} (${t("shell.userMenuLabel")})`}
-                className="erp-btn-primary inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] border text-[var(--accent-primary-ink)] transition-[background-color,box-shadow,transform] duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] sm:size-7.5"
+                className="erp-btn-primary inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] border text-[var(--accent-primary-ink)] transition-[background-color,box-shadow,transform] duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
               >
                 <span
                   data-testid="header-user-initials"
                   aria-hidden="true"
                   className={
                     isMyanmar
-                      ? "erp-type-label font-myanmar leading-none font-semibold text-[var(--accent-primary-ink)]"
-                      : "erp-type-label leading-none font-bold tracking-tight text-[var(--accent-primary-ink)]"
+                      ? "erp-type-label font-myanmar font-semibold text-[var(--accent-primary-ink)]"
+                      : "erp-type-label font-bold tracking-tight text-[var(--accent-primary-ink)]"
                   }
                 >
                   {initials}
@@ -323,9 +323,9 @@ export function AdminUtilityBar({
                 data-erp-popover-align="end"
                 style={popoverStyle}
                 data-testid="header-user-menu-popover"
-                className="erp-mist-overlay erp-lg-host max-h-[calc(100dvh-4.5rem)] w-[17.5rem] max-w-[calc(100vw-1rem)] space-y-1.5 overflow-y-auto rounded-[var(--radius-card)] p-2"
+                className="erp-mist-overlay erp-lg-host erp-user-popover max-h-[calc(100dvh-4.5rem)] w-[17.5rem] max-w-[calc(100vw-1rem)] space-y-1.5 overflow-y-auto rounded-[var(--radius-card)] p-2"
               >
-                <GlassSurface kind="frosted" radius={18} />
+                <GlassSurface kind="frosted" radius={18} interactive={false} />
                 {/* 1. Compact User Identity */}
                 <div className="flex items-center gap-2.5 px-2 py-1.5">
                   <span
@@ -335,8 +335,8 @@ export function AdminUtilityBar({
                     <span
                       className={
                         isMyanmar
-                          ? "erp-type-label font-myanmar leading-none font-semibold text-[var(--accent-primary-ink)]"
-                          : "erp-type-label leading-none font-bold tracking-tight text-[var(--accent-primary-ink)]"
+                          ? "erp-type-label font-myanmar font-semibold text-[var(--accent-primary-ink)]"
+                          : "erp-type-label font-bold tracking-tight text-[var(--accent-primary-ink)]"
                       }
                     >
                       {initials}

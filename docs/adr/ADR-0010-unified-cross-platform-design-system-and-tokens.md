@@ -1,8 +1,11 @@
 # ADR-0010: Unified Cross-Platform Design System & Token Pipeline
 
-**Status:** Accepted (`v2.1.0` Foundation Swatches Calibration)  
+**Status:** Accepted — Web-only (Material clause superseded by [ADR-0011](./ADR-0011-liquid-mist-v3-materials.md); Flutter codegen `app_tokens.g.dart` & cross-platform coupling superseded by [ADR-0023](./ADR-0023-web-only-liquid-mist-and-independent-flutter-design-system.md))  
 **Date:** 2026-11-24  
 **Amends / Extends:** [ADR-0001](./ADR-0001-monorepo-pnpm-turborepo-independent-flutter.md), [ADR-0008](./ADR-0008-web-admin-only-and-mobile-customer-portal.md), [ADR-0009](./ADR-0009-duwun-star-erp-ux-server-preferences-workspaces-and-i18n.md)
+
+> [!NOTE]
+> **Status Update (`ADR-0023`, 2026-12-22):** Cross-platform Flutter Dart generation (`app_tokens.g.dart`) and Web ↔ Flutter token coupling in this record are superseded by [ADR-0023](./ADR-0023-web-only-liquid-mist-and-independent-flutter-design-system.md). `@retail-erp/design-tokens` now emits `packages/design-tokens/generated/tokens.css` exclusively for Web (`apps/web`), while `apps/mobile` maintains an independent native mobile design system (`apps/mobile/DESIGN.md`). The original historical decision text is preserved below.
 
 ## Context
 

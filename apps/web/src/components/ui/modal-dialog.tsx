@@ -50,6 +50,7 @@ export function ModalDialog({
       data-testid={testId}
       {...closedByProps}
     >
+      <span aria-hidden="true" className="erp-modal-rim" />
       <div className="space-y-3 p-4">
         <div className="min-w-0 pb-1">
           <h2 id={headingId} className="erp-type-section-title py-1 text-[var(--text-primary)]">

@@ -101,7 +101,10 @@ export function CounterPinPad({
               <p className="erp-type-label text-[var(--text-muted)]">{selectedStaffLabel}</p>
               <p className="erp-type-subsection-title font-myanmar">{selectedStaffName}</p>
             </div>
-            <KeyRound className="size-5 text-[var(--accent-interactive)]" aria-hidden="true" />
+            <KeyRound
+              className="size-5 shrink-0 text-[var(--accent-interactive)]"
+              aria-hidden="true"
+            />
           </div>
         ) : (
           <p className="erp-type-helper-text">{selectStaffHint}</p>
@@ -135,7 +138,7 @@ export function CounterPinPad({
             disabled={!canInteract}
             data-testid={`counter-pin-key-${digit}`}
             onClick={() => handleDigitPress(digit)}
-            className="erp-type-display-hero flex min-h-[56px] cursor-pointer items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] font-mono transition-[background-color,color,transform,scale] duration-[var(--motion-micro)] ease-[var(--ease-standard)] hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] active:scale-[var(--motion-scale-press)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="erp-type-page-title flex min-h-[56px] cursor-pointer items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] font-mono tabular-nums transition-[background-color,color,transform,scale] duration-[var(--motion-micro)] ease-[var(--ease-standard)] hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] active:scale-[var(--motion-scale-press)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {digit}
           </button>
@@ -158,7 +161,7 @@ export function CounterPinPad({
           disabled={!canInteract}
           data-testid="counter-pin-key-0"
           onClick={() => handleDigitPress("0")}
-          className="erp-type-display-hero flex min-h-[56px] cursor-pointer items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] font-mono transition-[background-color,color,transform,scale] duration-[var(--motion-micro)] ease-[var(--ease-standard)] hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] active:scale-[var(--motion-scale-press)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="erp-type-page-title flex min-h-[56px] cursor-pointer items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] font-mono tabular-nums transition-[background-color,color,transform,scale] duration-[var(--motion-micro)] ease-[var(--ease-standard)] hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] active:scale-[var(--motion-scale-press)] disabled:cursor-not-allowed disabled:opacity-50"
         >
           0
         </button>

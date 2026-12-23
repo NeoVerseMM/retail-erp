@@ -111,7 +111,10 @@ export function ShopBillingSection({ tenantId, canWriteSettings }: ShopBillingSe
       <Card id="settings-billing">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <CreditCard className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+            <CreditCard
+              className="size-4 shrink-0 text-[var(--accent-interactive)]"
+              aria-hidden="true"
+            />
             <span>{t("settings.billingCardTitle")}</span>
           </CardTitle>
         </CardHeader>
@@ -147,7 +150,10 @@ export function ShopBillingSection({ tenantId, canWriteSettings }: ShopBillingSe
     <Card id="settings-billing" data-testid="settings-billing-section">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <CreditCard className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
+          <CreditCard
+            className="size-4 shrink-0 text-[var(--accent-interactive)]"
+            aria-hidden="true"
+          />
           <span>{t("settings.billingCardTitle")}</span>
         </CardTitle>
         <CardDescription>{t("settings.billingCardDesc")}</CardDescription>
@@ -209,7 +215,7 @@ export function ShopBillingSection({ tenantId, canWriteSettings }: ShopBillingSe
           <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/40 p-3.5">
             <div className="flex items-center justify-between">
               <span className="erp-type-caption flex items-center gap-1.5 text-[var(--text-muted)]">
-                <Users className="size-3.5" aria-hidden="true" />
+                <Users className="size-3.5 shrink-0" aria-hidden="true" />
                 {t("settings.billingStaffQuotaLabel")}
               </span>
               <span className="erp-type-subsection-title tabular-nums font-semibold">
@@ -220,7 +226,7 @@ export function ShopBillingSection({ tenantId, canWriteSettings }: ShopBillingSe
               <div
                 className={`h-full rounded-full transition-all ${
                   (userPct ?? 0) >= 90
-                    ? "bg-[var(--status-danger-ink)]"
+                    ? "bg-[var(--status-danger-fg)]"
                     : "bg-[var(--accent-interactive)]"
                 }`}
                 style={{ width: `${userPct ?? 0}%` }}
@@ -238,7 +244,7 @@ export function ShopBillingSection({ tenantId, canWriteSettings }: ShopBillingSe
           <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/40 p-3.5">
             <div className="flex items-center justify-between">
               <span className="erp-type-caption flex items-center gap-1.5 text-[var(--text-muted)]">
-                <Building2 className="size-3.5" aria-hidden="true" />
+                <Building2 className="size-3.5 shrink-0" aria-hidden="true" />
                 {t("settings.billingBranchQuotaLabel")}
               </span>
               <span className="erp-type-subsection-title tabular-nums font-semibold">
@@ -249,7 +255,7 @@ export function ShopBillingSection({ tenantId, canWriteSettings }: ShopBillingSe
               <div
                 className={`h-full rounded-full transition-all ${
                   (branchPct ?? 0) >= 90
-                    ? "bg-[var(--status-danger-ink)]"
+                    ? "bg-[var(--status-danger-fg)]"
                     : "bg-[var(--accent-interactive)]"
                 }`}
                 style={{ width: `${branchPct ?? 0}%` }}
@@ -262,11 +268,11 @@ export function ShopBillingSection({ tenantId, canWriteSettings }: ShopBillingSe
         </div>
 
         {hasInstructions ? (
-          <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 text-sm">
+          <div className="erp-type-body rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
             <p className="font-semibold text-[var(--text-primary)]">
               {t("settings.billingPaymentInstructionsTitle")}
             </p>
-            <div className="mt-1.5 grid grid-cols-1 gap-2 text-xs text-[var(--text-secondary)] sm:grid-cols-3">
+            <div className="erp-type-caption mt-1.5 grid grid-cols-1 gap-2 text-[var(--text-secondary)] sm:grid-cols-3">
               {instructions.kbzPayPhone ? (
                 <div>
                   <span className="font-medium text-[var(--text-primary)]">KBZPay: </span>
@@ -292,7 +298,9 @@ export function ShopBillingSection({ tenantId, canWriteSettings }: ShopBillingSe
               ) : null}
             </div>
             {instructions.note ? (
-              <p className="mt-1.5 text-xs text-[var(--text-muted)]">{instructions.note}</p>
+              <p className="erp-type-caption mt-1.5 text-[var(--text-muted)]">
+                {instructions.note}
+              </p>
             ) : null}
           </div>
         ) : null}
@@ -332,16 +340,24 @@ export function ShopBillingSection({ tenantId, canWriteSettings }: ShopBillingSe
                     return (
                       <tr key={inv.id} data-testid={`tenant-billing-invoice-${inv.invoiceNumber}`}>
                         <td data-label={t("settings.billingColInvoice")}>
-                          <div className="font-mono text-xs font-semibold">{inv.invoiceNumber}</div>
-                          <div className="text-xs text-[var(--text-muted)]">
+                          <div className="erp-type-table-cell font-mono font-semibold">
+                            {inv.invoiceNumber}
+                          </div>
+                          <div className="erp-type-caption text-[var(--text-muted)]">
                             {inv.planName} · {t(`status.${inv.billingCycle}` as never)}
                           </div>
                         </td>
-                        <td data-label={t("settings.billingColPeriod")} className="text-xs">
+                        <td
+                          data-label={t("settings.billingColPeriod")}
+                          className="erp-type-caption text-[var(--text-secondary)] tabular-nums"
+                        >
                           {formatDisplayDate(inv.periodStart, locale)} —{" "}
                           {formatDisplayDate(inv.periodEnd, locale)}
                         </td>
-                        <td data-label={t("settings.billingColDueDate")} className="text-xs">
+                        <td
+                          data-label={t("settings.billingColDueDate")}
+                          className="erp-type-caption text-[var(--text-secondary)] tabular-nums"
+                        >
                           {formatDisplayDate(inv.dueDate, locale)}
                         </td>
                         <td
@@ -358,13 +374,13 @@ export function ShopBillingSection({ tenantId, canWriteSettings }: ShopBillingSe
                           <div className="space-y-1">
                             <StatusBadge status={inv.status} size="sm" />
                             {latestPay?.status === "REJECTED" && latestPay.rejectionReason ? (
-                              <p className="text-[11px] text-[var(--status-danger-ink)]">
+                              <p className="erp-type-caption text-[var(--status-danger-fg)]">
                                 {t("settings.billingRejectedReasonPrefix", {
                                   reason: latestPay.rejectionReason,
                                 })}
                               </p>
                             ) : latestPay?.status === "SUBMITTED" ? (
-                              <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                              <p className="erp-type-caption font-mono text-[var(--text-muted)]">
                                 {latestPay.paymentMethod}: {latestPay.referenceNumber}
                               </p>
                             ) : null}
@@ -384,11 +400,11 @@ export function ShopBillingSection({ tenantId, canWriteSettings }: ShopBillingSe
                               }}
                               data-testid={`submit-proof-btn-${inv.invoiceNumber}`}
                             >
-                              <Send className="size-3.5" aria-hidden="true" />
+                              <Send className="size-3.5 shrink-0" aria-hidden="true" />
                               <span>{t("settings.billingSubmitProofBtn")}</span>
                             </Button>
                           ) : (
-                            <span className="text-xs text-[var(--text-muted)]">—</span>
+                            <span className="erp-type-caption text-[var(--text-muted)]">—</span>
                           )}
                         </td>
                       </tr>

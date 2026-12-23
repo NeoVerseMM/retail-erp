@@ -465,7 +465,9 @@ export function SalesReturnDetailPage({ returnId }: { readonly returnId: string 
                   ) : null}
                   <DetailField
                     label={t("detailNav.recordId")}
-                    value={<span className="font-mono text-xs break-all">{detail.id}</span>}
+                    value={
+                      <span className="erp-type-caption font-mono break-all">{detail.id}</span>
+                    }
                   />
                 </DetailSummaryGrid>
               </div>

@@ -220,7 +220,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
               tenantLogoUrl={shopLogoUrl}
             />
 
-            <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-2.5 py-2 sm:px-3.5 lg:px-4">
+            <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 py-3 sm:px-4 sm:py-3.5 lg:px-6">
               {subscriptionWarningAlert}
               {prefErrorAlert}
               <RouteTransitionShell>{children}</RouteTransitionShell>
@@ -338,7 +338,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                                 title={t(`nav.${mod.key}`)}
                                 aria-label={isCollapsed ? t(`nav.${mod.key}`) : undefined}
                                 aria-current={active ? "page" : undefined}
-                                className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
+                                className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
                                   isCollapsed ? "justify-center" : ""
                                 } ${
                                   active
@@ -376,7 +376,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                                 title={t(`nav.${mod.key}`)}
                                 aria-label={t(`nav.${mod.key}`)}
                                 aria-current={active ? "page" : undefined}
-                                className={`erp-type-navigation-label relative flex items-center justify-center rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
+                                className={`erp-type-navigation-label relative flex items-center justify-center rounded-[var(--radius-control-web)] px-2 py-1.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
                                   active
                                     ? "erp-nav-active font-semibold"
                                     : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -433,7 +433,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                                     href={mod.href}
                                     title={t(`nav.${mod.key}`)}
                                     aria-current={active ? "page" : undefined}
-                                    className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
+                                    className={`erp-type-navigation-label relative flex items-center gap-2 rounded-[var(--radius-control-web)] px-2 py-1.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
                                       active
                                         ? "erp-nav-active font-semibold"
                                         : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -476,7 +476,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                 onOpenCommandPalette={() => setPaletteOpen(true)}
                 onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
               />
-              <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-2.5 py-2 sm:px-3.5 lg:px-4">
+              <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-3 py-3 sm:px-4 sm:py-3.5 lg:px-6">
                 {subscriptionWarningAlert}
                 {prefErrorAlert}
                 <RouteTransitionShell>{children}</RouteTransitionShell>

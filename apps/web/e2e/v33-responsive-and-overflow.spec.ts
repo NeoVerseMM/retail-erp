@@ -127,7 +127,7 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: 5-Tier Breakpoints, PageHeader/B
         dsHeaderText,
         `PageHeader on /admin/design-system must render pages.designSystem.subtitle at ${vp.width}x${vp.height}`,
       ).toContain(
-        "Shared foundations, design tokens, accessible components, and cross-platform governance for Web and Mobile.",
+        "Web Liquid Mist foundations, design tokens, accessible components, and UI governance for the Staff Admin ERP.",
       );
     }
 

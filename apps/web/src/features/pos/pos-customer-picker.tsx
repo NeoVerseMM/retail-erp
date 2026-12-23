@@ -143,7 +143,7 @@ export function PosCustomerPicker({
           </span>
           <span className="flex shrink-0 items-center gap-1.5">
             {!isAssigned && metaLabel ? (
-              <span className="text-[11.5px] font-medium whitespace-nowrap text-[var(--text-muted)]">
+              <span className="erp-type-caption font-medium whitespace-nowrap text-[var(--text-muted)]">
                 {metaLabel}
               </span>
             ) : null}
@@ -157,7 +157,7 @@ export function PosCustomerPicker({
         {showAssignedMetaRow ? (
           <span className="flex w-full min-w-0 flex-wrap items-center gap-1.5 ps-5.5">
             {hasOpenAr ? (
-              <span className="erp-type-label inline-flex shrink-0 items-center rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-warning-fg)] tabular-nums">
+              <span className="erp-type-label inline-flex shrink-0 items-center rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-2 py-0.5 font-semibold text-[var(--status-warning-fg)] tabular-nums">
                 {t("pos.arBadge", {
                   amount: formatMoneyDisplay(activeAr, currencyScale, currency),
                 })}
@@ -165,7 +165,7 @@ export function PosCustomerPicker({
             ) : null}
             {metaLabel ? (
               <span
-                className={`inline-flex min-w-0 max-w-full items-center truncate rounded-[var(--radius-pill)] bg-[var(--bg-surface)]/70 px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-interactive)] tabular-nums ${myanmarScriptClassName(metaLabel) ?? ""}`}
+                className={`erp-type-label inline-flex min-w-0 max-w-full items-center truncate rounded-[var(--radius-pill)] bg-[var(--bg-surface)]/70 px-2 py-0.5 font-semibold text-[var(--accent-interactive)] tabular-nums ${myanmarScriptClassName(metaLabel) ?? ""}`}
               >
                 {metaLabel}
               </span>
@@ -214,7 +214,7 @@ export function PosCustomerPicker({
                 onClick={() => handleChoose(walkInCustomer)}
                 className="min-h-[max(1.75rem,var(--target-size))] shrink-0 gap-1"
               >
-                <UserCheck className="size-3.5" aria-hidden="true" />
+                <UserCheck className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>{t("common.walkInBadge")}</span>
               </Button>
             </div>

@@ -1,8 +1,9 @@
 # Example Review — Translating Apple HIG Findings into Liquid Mist
 
-Companion to [`../SKILL.md`](../SKILL.md). This review was produced during the integration task
-(2026-12-04) against real source files to show the protocol end to end. It is **advisory**: no
-code or token was changed. Line numbers refer to the files as read on that date.
+Companion to [`../SKILL.md`](../SKILL.md). This historical example review was produced during the
+initial integration task (2026-12-04) against real source files to show the protocol end to end.
+It is **advisory**: no code or token was changed. Line numbers refer to the files as read on that
+date. _(Note: Under [`ADR-0023`](../../../../docs/adr/ADR-0023-web-only-liquid-mist-and-independent-flutter-design-system.md), `liquid-mist-design-review` now governs `apps/web` exclusively; `apps/mobile` is reviewed against `apps/mobile/DESIGN.md` with `.agents/skills/apple-design/` consulted directly for iOS/iPadOS.)_
 
 ## Context (protocol step 1)
 

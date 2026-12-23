@@ -173,7 +173,7 @@ export function WorklistTabs<T extends string = string>({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "shrink-0 [&>svg]:size-3.5",
+                    "shrink-0 [&>svg]:size-3.5 [&>svg]:shrink-0",
                     isActive ? "text-[var(--accent-interactive)]" : "text-[var(--text-muted)]",
                   )}
                 >
@@ -341,7 +341,7 @@ function ExceptionGlyph({ tone }: { readonly tone: ExceptionBannerProps["tone"] 
         viewBox="0 0 16 16"
         fill="currentColor"
         aria-hidden="true"
-        className={cn("size-4 shrink-0", colorClass)}
+        className={cn("mt-0.5 size-4 shrink-0", colorClass)}
       >
         <path
           fillRule="evenodd"
@@ -359,7 +359,7 @@ function ExceptionGlyph({ tone }: { readonly tone: ExceptionBannerProps["tone"] 
         viewBox="0 0 16 16"
         fill="currentColor"
         aria-hidden="true"
-        className={cn("size-4 shrink-0", colorClass)}
+        className={cn("mt-0.5 size-4 shrink-0", colorClass)}
       >
         <path
           fillRule="evenodd"
@@ -376,7 +376,7 @@ function ExceptionGlyph({ tone }: { readonly tone: ExceptionBannerProps["tone"] 
       viewBox="0 0 16 16"
       fill="currentColor"
       aria-hidden="true"
-      className={cn("size-4 shrink-0", colorClass)}
+      className={cn("mt-0.5 size-4 shrink-0", colorClass)}
     >
       <path
         fillRule="evenodd"
@@ -405,7 +405,7 @@ export function ExceptionBanner({
         className,
       )}
     >
-      <div className="flex min-w-[min(100%,15rem)] basis-60 flex-1 items-center gap-2.5">
+      <div className="flex min-w-[min(100%,15rem)] basis-60 flex-1 items-start gap-2.5">
         <ExceptionGlyph tone={tone} />
         <p className="erp-type-body min-w-0 text-[var(--text-primary)]">
           <strong className="font-semibold">{title}</strong>

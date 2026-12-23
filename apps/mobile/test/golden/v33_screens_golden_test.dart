@@ -68,7 +68,7 @@ void main() {
     ),
   ];
 
-  group('Liquid Mist v3.3 Golden Baselines — Pre-Auth Screens', () {
+  group('Mobile Material 3 Golden Baselines — Pre-Auth Screens', () {
     for (final combo in combos) {
       testWidgets('SplashScreen & LoginScreen | ${combo.id}', (WidgetTester tester) async {
         tester.view.physicalSize = const Size(390, 844);
@@ -112,7 +112,7 @@ void main() {
     }
   });
 
-  group('Liquid Mist v3.3 Golden Baselines — Customer Portal Screens & Sheets', () {
+  group('Mobile Material 3 Golden Baselines — Customer Portal Screens & Sheets', () {
     for (final combo in combos) {
       testWidgets('Portal Screens & Sheets | ${combo.id}', (WidgetTester tester) async {
         tester.view.physicalSize = const Size(390, 844);

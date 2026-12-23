@@ -12,8 +12,8 @@ typedef AppL10nStatusLabel = String Function(AppL10n l10n);
 
 typedef _StatusBadgeSpec = ({AppStatusTone tone, IconData icon, AppL10nStatusLabel labelBuilder});
 
-/// Shared `DESIGN.md` pill combining an icon and text label (never color alone),
-/// matching Web `StatusBadge` geometry, borders, and semantic tones.
+/// Shared `DESIGN.md` capsule pill combining an icon and text label (never color
+/// alone) with semantic tones, accessible contrast, and Myanmar script safety.
 class AppStatusBadge extends StatelessWidget {
   const AppStatusBadge({
     super.key,

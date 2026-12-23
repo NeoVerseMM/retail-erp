@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -603,6 +605,120 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('LoyaltyEntry#26'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Switching invoice filter chips keeps prior items visible with non-blocking LinearProgressIndicator (no blank-list flash) and respects reduce motion',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final authRepo = _MockAuthRepository();
+      final portalRepo = _MockPortalRepository();
+      final prefsRepo = _MockPreferencesRepository();
+
+      when(() => authRepo.restoreSession()).thenAnswer((_) async => _customerSession());
+      when(() => portalRepo.getProfile()).thenAnswer((_) async => _profile());
+
+      final unpaidCompleter = Completer<PortalPaginatedList<PortalInvoiceSummary>>();
+      final voidedCompleter = Completer<PortalPaginatedList<PortalInvoiceSummary>>();
+
+      when(
+        () => portalRepo.listInvoices(
+          status: any(named: 'status'),
+          unpaidOnly: any(named: 'unpaidOnly'),
+          page: any(named: 'page'),
+          limit: any(named: 'limit'),
+        ),
+      ).thenAnswer((invocation) {
+        final unpaidOnly = invocation.namedArguments[#unpaidOnly] as bool? ?? false;
+        final status = invocation.namedArguments[#status] as String?;
+        if (unpaidOnly) {
+          return unpaidCompleter.future;
+        }
+        if (status == 'VOIDED') {
+          return voidedCompleter.future;
+        }
+        return Future<PortalPaginatedList<PortalInvoiceSummary>>.value(
+          PortalPaginatedList<PortalInvoiceSummary>(
+            items: <PortalInvoiceSummary>[_invoice(1)],
+            meta: const PortalPageMeta(
+              page: 1,
+              limit: 25,
+              totalItems: 30,
+              totalPages: 2,
+              hasNextPage: true,
+            ),
+          ),
+        );
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(authRepo),
+            portalRepositoryProvider.overrideWithValue(portalRepo),
+            preferencesRepositoryProvider.overrideWithValue(prefsRepo),
+            tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+          ],
+          child: const MediaQuery(
+            data: MediaQueryData(disableAnimations: true),
+            child: RetailErpApp(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(AppL10n.en.portalNavInvoices).last);
+      await tester.pumpAndSettle();
+
+      // Initially loaded with INV-2026-0001 and Load More button visible.
+      expect(find.text('INV-2026-0001'), findsOneWidget);
+      expect(find.text(AppL10n.en.loadMoreLabel), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+
+      // Tap Unpaid filter while request is pending -> NO blank flash, prior item stays visible,
+      // Load More is suppressed, and non-blocking LinearProgressIndicator renders with static 0.72 under reduce motion!
+      await tester.tap(find.widgetWithText(FilterChip, AppL10n.en.filterUnpaid));
+      await tester.pump();
+
+      expect(find.text('INV-2026-0001'), findsOneWidget);
+      expect(find.text(AppL10n.en.noMatchingInvoicesTitle), findsNothing);
+      expect(find.text(AppL10n.en.loadMoreLabel), findsNothing);
+      final indicatorFinder = find.descendant(
+        of: find.byType(PortalInvoicesScreen),
+        matching: find.byType(LinearProgressIndicator),
+      );
+      expect(indicatorFinder, findsOneWidget);
+      expect(tester.widget<LinearProgressIndicator>(indicatorFinder).value, 0.72);
+
+      // Complete Unpaid request -> progress bar clears and new unpaid invoice appears cleanly.
+      unpaidCompleter.complete(
+        PortalPaginatedList<PortalInvoiceSummary>.singlePage(<PortalInvoiceSummary>[_invoice(77)]),
+      );
+      await tester.pumpAndSettle();
+
+      expect(indicatorFinder, findsNothing);
+      expect(find.text('INV-2026-0077'), findsOneWidget);
+      expect(find.text('INV-2026-0001'), findsNothing);
+
+      // Switching to Voided filter and encountering a network error surfaces AppErrorBanner cleanly.
+      final voidedChip = find.widgetWithText(FilterChip, AppL10n.en.filterVoided);
+      await tester.ensureVisible(voidedChip);
+      await tester.pumpAndSettle();
+      await tester.tap(voidedChip);
+      await tester.pump();
+
+      expect(indicatorFinder, findsOneWidget);
+      expect(find.text('INV-2026-0077'), findsOneWidget);
+
+      voidedCompleter.completeError(const NetworkFailure(message: 'Network unavailable'));
+      await tester.pumpAndSettle();
+
+      expect(indicatorFinder, findsNothing);
+      expect(find.byType(AppErrorBanner), findsOneWidget);
     },
   );
 }

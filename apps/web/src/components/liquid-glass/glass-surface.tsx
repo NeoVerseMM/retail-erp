@@ -5,7 +5,9 @@ import { cn } from "@/lib/utils";
 import { paintGlassBackdrop, resolveEffectiveDarkMode } from "./dom-backdrop";
 import {
   getSharedLiquidGlassEngine,
+  prefersReducedMotion,
   shouldBypassLiquidGlass,
+  shouldEnableGlassPointerMotion,
   type GlassMaterialKind,
 } from "./liquid-glass-engine";
 
@@ -130,15 +132,21 @@ export function GlassSurface({
     };
     scheduleDrawRef.current = scheduleDraw;
 
+    let pointerListenersAttached = false;
+
+    const resetPointerState = () => {
+      hover = 0;
+      press = 0;
+      mouseX = -400;
+      mouseY = -400;
+    };
+
     const handlePointerEnter = () => {
       hover = 1;
       scheduleDraw();
     };
     const handlePointerLeave = () => {
-      hover = 0;
-      press = 0;
-      mouseX = -400;
-      mouseY = -400;
+      resetPointerState();
       scheduleDraw();
     };
     const handlePointerMove = (event: PointerEvent) => {
@@ -156,13 +164,59 @@ export function GlassSurface({
       scheduleDraw();
     };
 
-    if (isInteractive) {
+    const attachPointerListeners = () => {
+      if (pointerListenersAttached) {
+        return;
+      }
+      pointerListenersAttached = true;
       host.addEventListener("pointerenter", handlePointerEnter);
       host.addEventListener("pointerleave", handlePointerLeave);
       host.addEventListener("pointermove", handlePointerMove, { passive: true });
       host.addEventListener("pointerdown", handlePointerDown);
       host.addEventListener("pointerup", handlePointerUp);
       host.addEventListener("pointercancel", handlePointerUp);
+    };
+
+    const detachPointerListeners = () => {
+      if (!pointerListenersAttached) {
+        return;
+      }
+      pointerListenersAttached = false;
+      host.removeEventListener("pointerenter", handlePointerEnter);
+      host.removeEventListener("pointerleave", handlePointerLeave);
+      host.removeEventListener("pointermove", handlePointerMove);
+      host.removeEventListener("pointerdown", handlePointerDown);
+      host.removeEventListener("pointerup", handlePointerUp);
+      host.removeEventListener("pointercancel", handlePointerUp);
+    };
+
+    const motionQuery =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+
+    const syncPointerMotion = (reduced: boolean) => {
+      if (shouldEnableGlassPointerMotion(specRef.current.kind, isInteractive, reduced)) {
+        attachPointerListeners();
+      } else {
+        detachPointerListeners();
+        resetPointerState();
+      }
+    };
+
+    const handleMotionChange = (event: MediaQueryListEvent) => {
+      syncPointerMotion(event.matches);
+      scheduleDraw();
+    };
+
+    syncPointerMotion(motionQuery ? motionQuery.matches : prefersReducedMotion());
+
+    if (motionQuery) {
+      if (typeof motionQuery.addEventListener === "function") {
+        motionQuery.addEventListener("change", handleMotionChange);
+      } else if (typeof motionQuery.addListener === "function") {
+        motionQuery.addListener(handleMotionChange);
+      }
     }
 
     let resizeObserver: ResizeObserver | null = null;
@@ -212,13 +266,13 @@ export function GlassSurface({
         window.cancelAnimationFrame(rafId);
       }
       host.removeAttribute("data-lg-active");
-      if (isInteractive) {
-        host.removeEventListener("pointerenter", handlePointerEnter);
-        host.removeEventListener("pointerleave", handlePointerLeave);
-        host.removeEventListener("pointermove", handlePointerMove);
-        host.removeEventListener("pointerdown", handlePointerDown);
-        host.removeEventListener("pointerup", handlePointerUp);
-        host.removeEventListener("pointercancel", handlePointerUp);
+      detachPointerListeners();
+      if (motionQuery) {
+        if (typeof motionQuery.removeEventListener === "function") {
+          motionQuery.removeEventListener("change", handleMotionChange);
+        } else if (typeof motionQuery.removeListener === "function") {
+          motionQuery.removeListener(handleMotionChange);
+        }
       }
       if (trackScroll) {
         window.removeEventListener("scroll", scheduleDraw);

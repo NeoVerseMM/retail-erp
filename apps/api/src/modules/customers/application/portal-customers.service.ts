@@ -7,7 +7,11 @@ import {
 } from "../../../common/application/unit-of-work.port.js";
 import { NotFoundDomainError } from "../../../common/domain/domain-error.js";
 import type { CustomerTenantContext } from "../../../common/domain/tenant-context.js";
-import { SettingsFacade } from "../../settings/application/settings.facade.js";
+import {
+  EMPTY_PUBLIC_RECEIPT_SHOP_BRANDING,
+  type PublicReceiptShopBranding,
+  SettingsFacade,
+} from "../../settings/application/settings.facade.js";
 import {
   CUSTOMER_PORTAL_REPOSITORY_PORT,
   type CustomerPortalRepositoryPort,
@@ -95,8 +99,10 @@ export class PortalCustomersService {
       readonly sortOrder: "asc" | "desc";
       readonly status?: "FINALIZED" | "MIGRATED" | "VOIDED";
       readonly unpaidOnly: boolean;
+      readonly search?: string;
     },
   ) {
+    const search = query.search?.trim() || undefined;
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
       const result = await this.portalRepo.listOwnInvoices({
         customerId: principal.customerId,
@@ -105,6 +111,7 @@ export class PortalCustomersService {
         sortOrder: query.sortOrder,
         status: query.status,
         unpaidOnly: query.unpaidOnly,
+        search,
       });
 
       return {
@@ -138,14 +145,17 @@ export class PortalCustomersService {
       readonly page: number;
       readonly limit: number;
       readonly sortOrder: "asc" | "desc";
+      readonly search?: string;
     },
   ) {
+    const search = query.search?.trim() || undefined;
     const result = await this.unitOfWork.runInTenantTransaction(principal, async () =>
       this.portalRepo.listOwnReceipts({
         customerId: principal.customerId,
         page: query.page,
         limit: query.limit,
         sortOrder: query.sortOrder,
+        search,
       }),
     );
     const customLabels =
@@ -170,8 +180,8 @@ export class PortalCustomersService {
       }
       return found;
     });
-    const customLabels = await this.loadCustomPaymentMethodLabels(principal);
-    return this.serializeReceiptDetail(detail, customLabels);
+    const { customLabels, branding } = await this.loadReceiptDisplaySettings(principal);
+    return this.serializeReceiptDetail(detail, customLabels, branding);
   }
 
   async getLoyalty(
@@ -198,6 +208,14 @@ export class PortalCustomersService {
     });
   }
 
+  private buildCustomPaymentMethodLabelMap(
+    methods: ReadonlyArray<{ readonly method: string; readonly label: string }>,
+  ): ReadonlyMap<string, string> {
+    return new Map(
+      methods.filter((m) => m.label.trim().length > 0).map((m) => [m.method, m.label.trim()]),
+    );
+  }
+
   private async loadCustomPaymentMethodLabels(
     principal: CustomerTenantContext,
   ): Promise<ReadonlyMap<string, string>> {
@@ -213,9 +231,38 @@ export class PortalCustomersService {
       },
       () => this.settingsFacade!.getPaymentMethodsInCurrentTx(),
     );
-    return new Map(
-      methods.filter((m) => m.label.trim().length > 0).map((m) => [m.method, m.label.trim()]),
+    return this.buildCustomPaymentMethodLabelMap(methods);
+  }
+
+  private async loadReceiptDisplaySettings(principal: CustomerTenantContext): Promise<{
+    readonly customLabels: ReadonlyMap<string, string>;
+    readonly branding: PublicReceiptShopBranding;
+  }> {
+    if (!this.settingsFacade) {
+      return {
+        customLabels: new Map(),
+        branding: EMPTY_PUBLIC_RECEIPT_SHOP_BRANDING,
+      };
+    }
+
+    const { methods, branding } = await this.unitOfWork.runInTenantTransaction(
+      {
+        actorType: "SYSTEM",
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        requestId: principal.requestId,
+      },
+      async () => {
+        const paymentMethods = await this.settingsFacade!.getPaymentMethodsInCurrentTx();
+        const receiptBranding = await this.settingsFacade!.getReceiptShopBrandingInCurrentTx();
+        return { methods: paymentMethods, branding: receiptBranding };
+      },
     );
+
+    return {
+      customLabels: this.buildCustomPaymentMethodLabelMap(methods),
+      branding,
+    };
   }
 
   private serializeInvoiceSummary(item: PortalInvoiceSummaryRecord) {
@@ -257,11 +304,23 @@ export class PortalCustomersService {
   private serializeReceiptDetail(
     detail: PortalReceiptDetailRecord,
     customLabels: ReadonlyMap<string, string>,
+    branding: PublicReceiptShopBranding,
   ) {
     return {
       ...this.serializeReceiptSummary(detail, customLabels),
       referenceNo: detail.referenceNo,
       unallocatedAmount: detail.unallocatedAmount,
+      tenantName: detail.tenantName ?? null,
+      tenantNameSecondary: detail.tenantNameSecondary ?? null,
+      shopTagline: branding.shopTagline ?? null,
+      shopPhone: branding.shopPhone ?? null,
+      shopAddress: branding.shopAddress ?? null,
+      receiptHeaderNote: branding.receiptHeaderNote ?? null,
+      footerNote: branding.footerNote ?? null,
+      kbzPayPhone: branding.kbzPayPhone ?? null,
+      kbzPayName: branding.kbzPayName ?? null,
+      wavePayPhone: branding.wavePayPhone ?? null,
+      wavePayName: branding.wavePayName ?? null,
       allocations: detail.allocations.map((alloc) => ({ ...alloc })),
     };
   }

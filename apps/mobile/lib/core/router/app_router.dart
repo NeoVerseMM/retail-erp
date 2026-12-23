@@ -79,7 +79,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: ':id',
                     parentNavigatorKey: rootKey,
-                    pageBuilder: (context, state) => buildLiquidMistPage<void>(
+                    pageBuilder: (context, state) => buildAppPage<void>(
                       context: context,
                       key: state.pageKey,
                       child: PortalInvoiceDetailScreen(invoiceId: state.pathParameters['id'] ?? ''),
@@ -98,7 +98,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: ':id',
                     parentNavigatorKey: rootKey,
-                    pageBuilder: (context, state) => buildLiquidMistPage<void>(
+                    pageBuilder: (context, state) => buildAppPage<void>(
                       context: context,
                       key: state.pageKey,
                       child: PortalReceiptDetailScreen(receiptId: state.pathParameters['id'] ?? ''),

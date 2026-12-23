@@ -41,7 +41,7 @@ const GEOMETRY_RULES = [
     id: "no-sharp-corners",
     title: "Zero Sharp Square Corners",
     summary:
-      "Every interactive control, container, table frame, and overlay adopts a canonical radius token (--radius-* / AppRadius.*).",
+      "Every interactive control, container, table frame, and overlay adopts a canonical --radius-* CSS token.",
   },
   {
     id: "no-excessive-nesting",
@@ -56,10 +56,10 @@ const GEOMETRY_RULES = [
       "Reserve 9999px capsules for buttons, search, chips, tabs, segmented controls, and floating bars—not dense table cells.",
   },
   {
-    id: "cross-platform-parity",
-    title: "Web <-> Flutter Parity & Platform A11y",
+    id: "accessible-geometry-a11y",
+    title: "Consistent Light/Dark Geometry & A11y",
     summary:
-      "Keep identical visual geometry across Web CSS vars and Flutter Material 3 themes while respecting platform semantics and reduced transparency.",
+      "Preserve identical corner curvature across Light, True Dark, reduced transparency, and forced-colors modes while keeping 2px --focus-ring outlines aligned to each control radius.",
   },
 ] as const;
 
@@ -86,7 +86,7 @@ function RadiusTokenTile({ token }: { readonly token: RadiusTokenSpec }) {
           </code>
         </div>
         <p className="erp-type-caption truncate font-mono text-[var(--text-secondary)]">
-          {token.cssVar} · {token.dartConst}
+          {token.cssVar}
         </p>
         <p className="erp-type-helper-text text-[var(--text-muted)]">{token.usage}</p>
       </div>
@@ -532,7 +532,7 @@ function RoundedGeometrySpecimenStage({
             <div>
               <p className="erp-type-body-strong text-[var(--text-primary)]">POS Tender Sheet</p>
               <p className="erp-type-helper-text mt-0.5 text-[var(--text-secondary)]">
-                Matches Flutter AppBottomSheetScaffold (28dp top corners, opaque body).
+                Responsive Web sheet (--radius-sheet 28px top corners, 100% opaque body).
               </p>
             </div>
           </div>
@@ -615,7 +615,7 @@ export function RoundedGeometryShowcase({ isMy, onOpenModal }: RoundedGeometrySh
             </CardTitle>
             <CardDescription>
               {isMy
-                ? `Liquid Mist v${DESIGN_SYSTEM_VERSION} ထောင့်ဝိုင်းဒီဇိုင်းစနစ်အတွက် Web (--radius-*) နှင့် Flutter (AppRadius.*) တိုကင်များ။`
+                ? `Liquid Mist v${DESIGN_SYSTEM_VERSION} ထောင့်ဝိုင်းဒီဇိုင်းစနစ်အတွက် Web CSS (--radius-*) တိုကင် ၈ မျိုး။`
                 : `Liquid Mist v${DESIGN_SYSTEM_VERSION} iOS-inspired corner scale (${radii.xs}px -> ${radii["2xl"]}px, pill 9999px, circle 50%) eliminating sharp square corners.`}
             </CardDescription>
           </CardHeader>
@@ -637,7 +637,8 @@ export function RoundedGeometryShowcase({ isMy, onOpenModal }: RoundedGeometrySh
               {isMy ? "Rounded Geometry စည်းမျဉ်းများ" : "Mandatory Geometry Rules"}
             </CardTitle>
             <CardDescription>
-              Enforced across Web CSS tokens, Flutter Wave 3A, and UI code review.
+              Enforced across Web CSS tokens (generated/tokens.css), shared primitives, and UI code
+              review.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">

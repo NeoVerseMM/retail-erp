@@ -388,7 +388,7 @@ export default function PlatformAuditLogsAndHealthPage() {
               <p className="erp-type-caption font-medium text-[var(--text-secondary)]">
                 {t("platform.colMetadata")}
               </p>
-              <pre className="max-h-60 overflow-auto rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3 font-mono text-xs text-[var(--text-primary)]">
+              <pre className="erp-type-caption max-h-60 overflow-auto rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3 font-mono text-[var(--text-primary)]">
                 {JSON.stringify(selectedEntry.metadata, null, 2)}
               </pre>
             </div>

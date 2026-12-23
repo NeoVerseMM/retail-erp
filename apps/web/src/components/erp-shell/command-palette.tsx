@@ -149,17 +149,21 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   function renderIcon(icon: CommandItem["icon"]) {
     switch (icon) {
       case "layout":
-        return <LayoutGrid className="h-4 w-4 text-[var(--text-muted)]" />;
+        return (
+          <LayoutGrid className="size-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+        );
       case "theme":
         return preferences.themeMode === "DARK" ? (
-          <Moon className="h-4 w-4 text-[var(--text-muted)]" />
+          <Moon className="size-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
         ) : (
-          <Sun className="h-4 w-4 text-[var(--text-muted)]" />
+          <Sun className="size-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
         );
       case "locale":
-        return <Globe className="h-4 w-4 text-[var(--text-muted)]" />;
+        return <Globe className="size-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />;
       default:
-        return <ArrowRight className="h-4 w-4 text-[var(--text-muted)]" />;
+        return (
+          <ArrowRight className="size-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+        );
     }
   }
 
@@ -176,10 +180,10 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       {...closedByProps}
     >
       <GlassSurface kind="frosted" radius={24} />
-      <div className="space-y-2.5 p-3">
+      <div className="space-y-3 p-4">
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-2.5">
-          <div className="flex items-center gap-2">
-            <Search className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+          <div className="flex min-w-0 items-center gap-2">
+            <Search className="size-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
             <h2 id={headingId} className="erp-type-subsection-title text-[var(--text-primary)]">
               {t("shell.commandPaletteTitle")}
             </h2>
@@ -248,11 +252,13 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                       : "bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
                   }`}
                 >
-                  <span className="flex items-center gap-2">
+                  <span className="flex min-w-0 items-center gap-2">
                     {renderIcon(item.icon)}
-                    <span className="font-medium">{item.label}</span>
+                    <span className="min-w-0 font-medium break-words">{item.label}</span>
                   </span>
-                  <span className="erp-type-caption text-[var(--text-muted)]">{item.category}</span>
+                  <span className="erp-type-caption shrink-0 text-[var(--text-muted)]">
+                    {item.category}
+                  </span>
                 </button>
               );
             })

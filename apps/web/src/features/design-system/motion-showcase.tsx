@@ -107,59 +107,50 @@ const MINI_ROUTES = [
   },
 ] as const;
 
-const CROSS_PLATFORM_PARITY_ROWS = [
+const WEB_MOTION_TOKEN_ROWS = [
   {
     category: "Instant",
     webToken: "--motion-instant (0ms)",
-    flutterToken: "AppMotion.instant (0ms)",
     role: "Immediate non-animated state updates",
   },
   {
     category: "Micro",
     webToken: "--motion-micro (120ms)",
-    flutterToken: "AppMotion.micro (120ms)",
     role: "Button press, focus rings, clear icon swap",
   },
   {
     category: "Fast",
     webToken: "--motion-fast (160ms)",
-    flutterToken: "AppMotion.fast (160ms)",
     role: "Hover, switches, tabs, overlay exit",
   },
   {
     category: "Feedback",
     webToken: "--motion-feedback (180ms)",
-    flutterToken: "AppMotion.feedback (180ms)",
     role: "StatusBadge transitions, toasts, alerts",
   },
   {
     category: "Normal",
     webToken: "--motion-normal (200ms)",
-    flutterToken: "AppMotion.normal (200ms)",
     role: "Dialogs, segmented controls, theme cross-fade",
   },
   {
     category: "Moderate",
     webToken: "--motion-moderate (240ms)",
-    flutterToken: "AppMotion.moderate (240ms)",
-    role: "Popovers, dropdowns, modal bottom sheets",
+    role: "Popovers, dropdowns, and responsive sheets",
   },
   {
     category: "Page",
     webToken: "--motion-page (260ms)",
-    flutterToken: "AppMotion.page (260ms)",
-    role: "SPA content settle & push route transitions",
+    role: "SPA content settle & full-page route transitions",
   },
   {
     category: "Easings (4 curves)",
     webToken: "--ease-standard / --ease-enter / --ease-exit / --ease-linear",
-    flutterToken: "AppMotion.curveStandard / curveEnter / curveExit / curveLinear",
     role: "Emphasized consolidated into Standard cubic-bezier(0.2, 0, 0, 1)",
   },
   {
     category: "Distances & Scales",
     webToken: "--motion-distance-{micro,sm,md} (2/4/8px) · --motion-scale-{press,enter}",
-    flutterToken: "AppMotion.distance{Micro,Sm,Md} · AppMotion.scale{Press,Enter}",
     role: "Subtle compositor-only offsets; no bounce or large zoom",
   },
 ] as const;
@@ -383,8 +374,9 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
                 {isMy ? "Duration Scale တိုကင် ၇ ဆင့်" : "1. Duration Scale (7 Canonical Tokens)"}
               </CardTitle>
               <CardDescription>
-                Shared from <code className="font-mono">@retail-erp/design-tokens</code> across Web
-                CSS and Flutter Dart. Click Play to compare response speeds side by side.
+                Compiled from <code className="font-mono">@retail-erp/design-tokens</code> into Web
+                CSS custom properties (<code className="font-mono">--motion-*</code>). Click Play to
+                compare response speeds side by side.
               </CardDescription>
             </div>
             <Button
@@ -947,43 +939,37 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
         </Card>
       </div>
 
-      {/* 11. Web & Flutter Motion Token Comparison Table */}
-      <Card variant="surface" data-testid="ds-motion-parity-card">
+      {/* 10. Canonical Web Motion Token Reference */}
+      <Card variant="surface" data-testid="ds-motion-token-catalog-card">
         <CardHeader>
-          <CardTitle id="ds-motion-parity-heading" className="flex items-center gap-1.5">
+          <CardTitle id="ds-motion-token-catalog-heading" className="flex items-center gap-1.5">
             <ShieldCheck className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
             <span>
-              {isMy
-                ? "၁၁။ Web နှင့် Flutter Motion တိုကင် နှိုင်းယှဉ်ဇယား"
-                : "11. Web & Flutter Motion Token Parity Matrix"}
+              {isMy ? "၁၀။ Web Motion တိုကင် ဇယား" : "10. Canonical Web Motion Token Reference"}
             </span>
           </CardTitle>
           <CardDescription>
             Single source of truth in <code className="font-mono">packages/design-tokens</code>{" "}
-            generated into <code className="font-mono">tokens.css</code> and{" "}
-            <code className="font-mono">app_tokens.g.dart</code>.
+            compiled into <code className="font-mono">generated/tokens.css</code> for{" "}
+            <code className="font-mono">apps/web</code>.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <ResponsiveTableWrapper headingId="ds-motion-parity-heading">
+          <ResponsiveTableWrapper headingId="ds-motion-token-catalog-heading">
             <table className="responsive-table text-left">
               <thead>
                 <tr>
                   <th>Token / Layer</th>
-                  <th>Web (CSS / Next.js)</th>
-                  <th>Mobile (Dart / Flutter)</th>
+                  <th>Web CSS Custom Property (tokens.css)</th>
                   <th>Canonical Usage</th>
                 </tr>
               </thead>
               <tbody>
-                {CROSS_PLATFORM_PARITY_ROWS.map((row) => (
+                {WEB_MOTION_TOKEN_ROWS.map((row) => (
                   <tr key={row.category}>
                     <td className="font-medium text-[var(--text-primary)]">{row.category}</td>
                     <td className="erp-type-caption font-mono text-[var(--accent-interactive)]">
                       {row.webToken}
-                    </td>
-                    <td className="erp-type-caption font-mono text-[var(--text-secondary)]">
-                      {row.flutterToken}
                     </td>
                     <td className="erp-type-caption text-[var(--text-secondary)]">{row.role}</td>
                   </tr>

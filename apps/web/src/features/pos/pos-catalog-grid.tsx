@@ -229,7 +229,7 @@ const PosCatalogListRow = memo(function PosCatalogListRow({
         </p>
         {stockLabel !== null ? (
           <p
-            className={`mt-0.5 text-[11px] font-medium tabular-nums @[480px]/catalog:hidden ${
+            className={`erp-type-caption mt-0.5 font-medium tabular-nums @[480px]/catalog:hidden ${
               isOutOfStock
                 ? "text-[var(--status-danger-fg)]"
                 : isLowStock
@@ -243,7 +243,7 @@ const PosCatalogListRow = memo(function PosCatalogListRow({
       </div>
 
       <span
-        className={`hidden truncate text-right text-[11.5px] font-medium tabular-nums @[480px]/catalog:block ${
+        className={`erp-type-caption hidden truncate text-right font-medium tabular-nums @[480px]/catalog:block ${
           isOutOfStock
             ? "text-[var(--status-danger-fg)]"
             : isLowStock
@@ -254,9 +254,9 @@ const PosCatalogListRow = memo(function PosCatalogListRow({
         {stockLabel ?? "—"}
       </span>
 
-      <span className="text-right font-sans text-[13.5px] font-bold whitespace-nowrap text-[var(--text-primary)] tabular-nums">
+      <span className="erp-type-body-strong text-right font-bold whitespace-nowrap text-[var(--text-primary)] tabular-nums">
         {formattedPriceNumber}{" "}
-        <span className="text-[11px] font-medium text-[var(--text-muted)]">
+        <span className="erp-type-caption font-medium text-[var(--text-muted)]">
           /{defaultSale.unitCode}
         </span>
       </span>
@@ -274,7 +274,7 @@ const PosCatalogListRow = memo(function PosCatalogListRow({
         ) : (
           <span
             aria-hidden="true"
-            className="inline-flex size-7 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[14px] leading-none font-semibold text-[var(--text-secondary)]"
+            className="erp-type-table-cell inline-flex size-7 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] leading-none font-semibold text-[var(--text-secondary)]"
           >
             +
           </span>
@@ -386,7 +386,7 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
     <div className="@container/catalog space-y-3">
       {viewMode === "list" ? (
         <div className="pos-list-card" data-testid="pos-catalog-list">
-          <div className="hidden grid-cols-[minmax(0,1fr)_6.5rem_7.75rem_2.25rem] gap-3 border-b border-[var(--border-subtle)] px-3.5 py-2 text-[11px] font-semibold text-[var(--text-muted)] @[480px]/catalog:grid">
+          <div className="erp-type-label hidden grid-cols-[minmax(0,1fr)_6.5rem_7.75rem_2.25rem] gap-3 border-b border-[var(--border-subtle)] px-3.5 py-2 text-[var(--text-muted)] @[480px]/catalog:grid">
             <span>{productColumnLabel}</span>
             <span className="text-right">{stockColumnLabel}</span>
             <span className="text-right">{priceColumnLabel}</span>

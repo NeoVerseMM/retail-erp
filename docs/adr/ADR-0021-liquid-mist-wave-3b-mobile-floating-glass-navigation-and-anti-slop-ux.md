@@ -1,9 +1,12 @@
 # ADR-0021: Liquid Mist Wave 3B — Mobile Floating Liquid Glass Navigation Capsule & Anti-Slop Customer UX
 
-**Status:** Accepted (`Liquid Mist v3.3.0` — Mobile Wave 3B)  
+**Status:** Superseded in full by [ADR-0023](./ADR-0023-web-only-liquid-mist-and-independent-flutter-design-system.md) _(Originally Accepted 2026-12-07)_  
 **Date:** 2026-12-07  
 **Amends:** Mobile Wave 3B deferral clause (§2) of [ADR-0011](./ADR-0011-liquid-mist-v3-materials.md)  
 **Extends:** [ADR-0010](./ADR-0010-unified-cross-platform-design-system-and-tokens.md), [ADR-0011](./ADR-0011-liquid-mist-v3-materials.md), [ADR-0013](./ADR-0013-domain-code-web-auth-no-switching-and-customer-only-mobile.md), [ADR-0016](./ADR-0016-liquid-mist-v3-1-visual-refinement.md), [ADR-0019](./ADR-0019-liquid-mist-v3-2-product-ux-refinement.md), [ADR-0020](./ADR-0020-apple-hig-advisory-design-review.md)
+
+> [!NOTE]
+> **Status Update (`ADR-0023`, 2026-12-22):** This ADR is **superseded in full** by [ADR-0023](./ADR-0023-web-only-liquid-mist-and-independent-flutter-design-system.md). `apps/mobile` is decoupled from Liquid Mist / Liquid Glass (`AppGlassSurface`, `AppGlassAppBar`, and `AppFloatingNavCapsule` are retired in favor of a clean native Material 3 baseline — `AppBar`, `NavigationBar`, `NavigationRail`, and standard opaque bottom sheets) under its own standalone `apps/mobile/DESIGN.md`. The original historical decision text is preserved below.
 
 ## Context
 

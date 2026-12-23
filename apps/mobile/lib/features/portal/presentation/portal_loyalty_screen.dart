@@ -53,7 +53,6 @@ class PortalLoyaltyScreen extends ConsumerWidget {
     final loyaltyAsync = ref.watch(portalLoyaltyProvider);
     final colors = context.appColors;
     final l10n = context.l10n;
-    final mediaPadding = MediaQuery.paddingOf(context);
     final isMyanmar = context.isMyanmarLocale;
     final horizontalPadding = AppBreakpoints.isTabletOrWider(MediaQuery.sizeOf(context).width)
         ? AppSpacing.lg
@@ -62,16 +61,10 @@ class PortalLoyaltyScreen extends ConsumerWidget {
     final summary = loyaltyAsync.asData?.value;
     if (summary == null) {
       return RefreshIndicator(
-        edgeOffset: mediaPadding.top,
         onRefresh: () => _handleRefresh(context, ref, l10n),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(
-            horizontalPadding,
-            mediaPadding.top + AppSpacing.sm,
-            horizontalPadding,
-            mediaPadding.bottom + AppSpacing.lg,
-          ),
+          padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: AppSpacing.lg),
           children: <Widget>[
             if (loyaltyAsync.isLoading)
               AppLoadingState(message: l10n.loadingLoyaltyLedger)
@@ -91,16 +84,10 @@ class PortalLoyaltyScreen extends ConsumerWidget {
     final itemCount = 1 + txs.length + (showLoadMore ? 1 : 0);
 
     return RefreshIndicator(
-      edgeOffset: mediaPadding.top,
       onRefresh: () => _handleRefresh(context, ref, l10n),
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(
-          horizontalPadding,
-          mediaPadding.top + AppSpacing.sm,
-          horizontalPadding,
-          mediaPadding.bottom + AppSpacing.lg,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: AppSpacing.lg),
         itemCount: itemCount,
         itemBuilder: (context, index) {
           if (index == 0) {

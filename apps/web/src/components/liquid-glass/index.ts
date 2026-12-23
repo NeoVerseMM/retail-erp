@@ -56,9 +56,11 @@ export { isCoarsePointer, isKeyboardClick } from "./glass-popup-utils";
 export { GlassSurface, type GlassSurfaceProps } from "./glass-surface";
 export {
   getSharedLiquidGlassEngine,
+  prefersReducedMotion,
   resolveGlassOptics,
   resolveGlassTint,
   shouldBypassLiquidGlass,
+  shouldEnableGlassPointerMotion,
   type GlassDrawSpec,
   type GlassMaterialKind,
   type RgbaTuple,

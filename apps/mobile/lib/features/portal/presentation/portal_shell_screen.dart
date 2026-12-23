@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,6 +26,23 @@ class PortalShellScreen extends ConsumerWidget {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: _railLabelMaxWidth),
       child: Text(text, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
+    );
+  }
+
+  Widget _navDestination({
+    required IconData icon,
+    required IconData selectedIcon,
+    required String label,
+  }) {
+    return DefaultTextStyle.merge(
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      child: NavigationDestination(
+        icon: Icon(icon),
+        selectedIcon: Icon(selectedIcon),
+        label: label,
+      ),
     );
   }
 
@@ -58,6 +76,13 @@ class PortalShellScreen extends ConsumerWidget {
     }
   }
 
+  void _selectDestination(int index, int activeIndex) {
+    if (index != activeIndex) {
+      HapticFeedback.selectionClick();
+    }
+    navigationShell.goBranch(index, initialLocation: index == activeIndex);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(authControllerProvider).asData?.value;
@@ -89,6 +114,7 @@ class PortalShellScreen extends ConsumerWidget {
     final scaleFactor = MediaQuery.textScalerOf(context).scale(1);
     final effectiveTitleScale = scaleFactor.clamp(1.0, 1.34);
     final colors = context.appColors;
+    final highContrast = context.isHighContrast;
     final hasSubtitle = secondaryTitle != null && secondaryTitle.isNotEmpty;
     final baseHeight = hasSubtitle ? (anyMyanmar ? 60.0 : 56.0) : (anyMyanmar ? 54.0 : 52.0);
     final toolbarHeight = (baseHeight * effectiveTitleScale).ceilToDouble();
@@ -96,73 +122,34 @@ class PortalShellScreen extends ConsumerWidget {
     final useNavigationRail = AppBreakpoints.isDesktopOrWider(viewportWidth);
     final constrainTabletContent = AppBreakpoints.isTabletOrWider(viewportWidth);
     final hasPrefsError = prefsError != null && prefsError.isNotEmpty;
-    final hasTopBanners = connectivity.isOffline || hasPrefsError;
 
-    Widget buildBodyContent(BuildContext bodyContext) {
-      if (!hasTopBanners) {
-        return Column(
-          children: <Widget>[
-            Expanded(
-              key: const ValueKey<String>('portal-navigation-shell'),
-              child: navigationShell,
-            ),
-          ],
-        );
-      }
-
-      final bannerTopInset = MediaQuery.paddingOf(bodyContext).top;
+    Widget buildBodyContent() {
       return Column(
         children: <Widget>[
-          Padding(
-            padding: EdgeInsets.only(top: bannerTopInset),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                if (connectivity.isOffline)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.sm,
-                      AppSpacing.md,
-                      0,
-                    ),
-                    child: AppOfflineBanner(
-                      isReconnecting: connectivity.isReconnecting,
-                      onReconnect: () => _reconnectActivePortal(context, ref),
-                    ),
-                  ),
-                if (hasPrefsError)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.sm,
-                      AppSpacing.md,
-                      0,
-                    ),
-                    child: AppErrorBanner(
-                      message: prefsError,
-                      requestId: prefsErrorRequestId,
-                      onDismiss: () =>
-                          ref.read(preferencesControllerProvider.notifier).clearError(),
-                    ),
-                  ),
-              ],
+          if (connectivity.isOffline)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
+              child: AppOfflineBanner(
+                isReconnecting: connectivity.isReconnecting,
+                onReconnect: () => _reconnectActivePortal(context, ref),
+              ),
             ),
-          ),
-          Expanded(
-            key: const ValueKey<String>('portal-navigation-shell'),
-            child: MediaQuery.removePadding(
-              context: bodyContext,
-              removeTop: true,
-              child: navigationShell,
+          if (hasPrefsError)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
+              child: AppErrorBanner(
+                message: prefsError,
+                requestId: prefsErrorRequestId,
+                onDismiss: () => ref.read(preferencesControllerProvider.notifier).clearError(),
+              ),
             ),
-          ),
+          Expanded(key: const ValueKey<String>('portal-navigation-shell'), child: navigationShell),
         ],
       );
     }
 
-    Widget buildFramedBody(BuildContext bodyContext) {
-      final content = buildBodyContent(bodyContext);
+    Widget buildFramedBody() {
+      final content = buildBodyContent();
       if (!constrainTabletContent) {
         return content;
       }
@@ -172,138 +159,124 @@ class PortalShellScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      extendBodyBehindAppBar: true,
-      extendBody: !useNavigationRail,
-      appBar: AppGlassAppBar(
+      appBar: AppBar(
         toolbarHeight: toolbarHeight,
-        title: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              primaryTitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.withMyanmarSafety(
-                AppTypography.sectionTitle(colors.textPrimary, myanmar: primaryMyanmar),
-                forceLineHeight: primaryMyanmar,
-              ),
-            ),
-            if (hasSubtitle)
+        title: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.34,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
               Text(
-                secondaryTitle,
-                style: AppTypography.withMyanmarSafety(
-                  AppTypography.caption(colors.textSecondary, myanmar: secondaryMyanmar),
-                  forceLineHeight: secondaryMyanmar,
-                ),
+                primaryTitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                style: AppTypography.withMyanmarSafety(
+                  AppTypography.sectionTitle(colors.textPrimary, myanmar: primaryMyanmar),
+                  forceLineHeight: primaryMyanmar,
+                ),
               ),
-          ],
+              if (hasSubtitle)
+                Text(
+                  secondaryTitle,
+                  style: AppTypography.withMyanmarSafety(
+                    AppTypography.caption(colors.textSecondary, myanmar: secondaryMyanmar),
+                    forceLineHeight: secondaryMyanmar,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+            ],
+          ),
         ),
         actions: const <Widget>[PreferencesAppBarButton()],
       ),
-      body: Builder(
-        builder: (scaffoldBodyContext) {
-          if (useNavigationRail) {
-            final topInset = MediaQuery.paddingOf(scaffoldBodyContext).top;
-            return SafeArea(
+      body: useNavigationRail
+          ? SafeArea(
               top: false,
-              child: Padding(
-                padding: EdgeInsets.only(top: topInset),
-                child: Row(
-                  children: <Widget>[
-                    MediaQuery.withClampedTextScaling(
-                      maxScaleFactor: 1.35,
-                      child: NavigationRail(
-                        backgroundColor: colors.surface,
-                        indicatorColor: colors.accentSoft,
-                        indicatorShape: AppRadius.pillShape,
-                        labelType: NavigationRailLabelType.all,
-                        selectedIndex: activeIndex,
-                        selectedIconTheme: IconThemeData(color: colors.accent, size: 22),
-                        unselectedIconTheme: IconThemeData(color: colors.textSecondary, size: 22),
-                        selectedLabelTextStyle: AppTypography.navigationLabel(
-                          colors.accent,
-                          myanmar: isMyanmar,
+              child: Row(
+                children: <Widget>[
+                  MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.35,
+                    child: NavigationRail(
+                      selectedIndex: activeIndex,
+                      onDestinationSelected: (index) => _selectDestination(index, activeIndex),
+                      destinations: <NavigationRailDestination>[
+                        NavigationRailDestination(
+                          icon: const Icon(Icons.home_outlined),
+                          selectedIcon: const Icon(Icons.home_rounded),
+                          label: _railDestinationLabel(l10n.portalNavOverview),
                         ),
-                        unselectedLabelTextStyle: AppTypography.navigationLabel(
-                          colors.textSecondary,
-                          myanmar: isMyanmar,
+                        NavigationRailDestination(
+                          icon: const Icon(Icons.receipt_long_outlined),
+                          selectedIcon: const Icon(Icons.receipt_long_rounded),
+                          label: _railDestinationLabel(l10n.portalNavInvoices),
                         ),
-                        onDestinationSelected: (index) {
-                          navigationShell.goBranch(index, initialLocation: index == activeIndex);
-                        },
-                        destinations: <NavigationRailDestination>[
-                          NavigationRailDestination(
-                            icon: const Icon(Icons.home_outlined),
-                            selectedIcon: const Icon(Icons.home_rounded),
-                            label: _railDestinationLabel(l10n.portalNavOverview),
-                          ),
-                          NavigationRailDestination(
-                            icon: const Icon(Icons.receipt_long_outlined),
-                            selectedIcon: const Icon(Icons.receipt_long_rounded),
-                            label: _railDestinationLabel(l10n.portalNavInvoices),
-                          ),
-                          NavigationRailDestination(
-                            icon: const Icon(Icons.payments_outlined),
-                            selectedIcon: const Icon(Icons.payments_rounded),
-                            label: _railDestinationLabel(l10n.portalNavReceipts),
-                          ),
-                          NavigationRailDestination(
-                            icon: const Icon(Icons.stars_outlined),
-                            selectedIcon: const Icon(Icons.stars_rounded),
-                            label: _railDestinationLabel(l10n.portalNavLoyalty),
-                          ),
-                        ],
-                      ),
+                        NavigationRailDestination(
+                          icon: const Icon(Icons.payments_outlined),
+                          selectedIcon: const Icon(Icons.payments_rounded),
+                          label: _railDestinationLabel(l10n.portalNavReceipts),
+                        ),
+                        NavigationRailDestination(
+                          icon: const Icon(Icons.stars_outlined),
+                          selectedIcon: const Icon(Icons.stars_rounded),
+                          label: _railDestinationLabel(l10n.portalNavLoyalty),
+                        ),
+                      ],
                     ),
-                    VerticalDivider(width: 1, thickness: 1, color: colors.border),
-                    Expanded(
-                      child: MediaQuery.removePadding(
-                        context: scaffoldBodyContext,
-                        removeTop: true,
-                        child: Builder(builder: buildFramedBody),
-                      ),
+                  ),
+                  VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    color: highContrast ? colors.controlBorder : colors.border,
+                  ),
+                  Expanded(child: buildFramedBody()),
+                ],
+              ),
+            )
+          : SafeArea(top: false, bottom: false, child: buildFramedBody()),
+      bottomNavigationBar: useNavigationRail
+          ? null
+          : Container(
+              decoration: BoxDecoration(
+                color: colors.surface,
+                border: Border(
+                  top: BorderSide(
+                    color: highContrast ? colors.controlBorder : colors.border,
+                    width: 1,
+                  ),
+                ),
+              ),
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.25,
+                child: NavigationBar(
+                  selectedIndex: activeIndex,
+                  animationDuration: AppMotion.duration(context, AppMotion.normal),
+                  onDestinationSelected: (index) => _selectDestination(index, activeIndex),
+                  destinations: <Widget>[
+                    _navDestination(
+                      icon: Icons.home_outlined,
+                      selectedIcon: Icons.home_rounded,
+                      label: l10n.portalNavOverview,
+                    ),
+                    _navDestination(
+                      icon: Icons.receipt_long_outlined,
+                      selectedIcon: Icons.receipt_long_rounded,
+                      label: l10n.portalNavInvoices,
+                    ),
+                    _navDestination(
+                      icon: Icons.payments_outlined,
+                      selectedIcon: Icons.payments_rounded,
+                      label: l10n.portalNavReceipts,
+                    ),
+                    _navDestination(
+                      icon: Icons.stars_outlined,
+                      selectedIcon: Icons.stars_rounded,
+                      label: l10n.portalNavLoyalty,
                     ),
                   ],
                 ),
               ),
-            );
-          }
-
-          return SafeArea(top: false, bottom: false, child: buildFramedBody(scaffoldBodyContext));
-        },
-      ),
-      bottomNavigationBar: useNavigationRail
-          ? null
-          : AppFloatingNavCapsule(
-              selectedIndex: activeIndex,
-              onDestinationSelected: (index) {
-                navigationShell.goBranch(index, initialLocation: index == activeIndex);
-              },
-              destinations: <AppFloatingNavDestination>[
-                AppFloatingNavDestination(
-                  icon: Icons.home_outlined,
-                  selectedIcon: Icons.home_rounded,
-                  label: l10n.portalNavOverview,
-                ),
-                AppFloatingNavDestination(
-                  icon: Icons.receipt_long_outlined,
-                  selectedIcon: Icons.receipt_long_rounded,
-                  label: l10n.portalNavInvoices,
-                ),
-                AppFloatingNavDestination(
-                  icon: Icons.payments_outlined,
-                  selectedIcon: Icons.payments_rounded,
-                  label: l10n.portalNavReceipts,
-                ),
-                AppFloatingNavDestination(
-                  icon: Icons.stars_outlined,
-                  selectedIcon: Icons.stars_rounded,
-                  label: l10n.portalNavLoyalty,
-                ),
-              ],
             ),
     );
   }

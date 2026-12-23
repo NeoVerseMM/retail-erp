@@ -12,16 +12,8 @@ double _contrastRatio(Color foreground, Color background) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-Color _compositeOver(Color foreground, Color background) {
-  final a = foreground.a;
-  final r = foreground.r * a + background.r * (1.0 - a);
-  final g = foreground.g * a + background.g * (1.0 - a);
-  final b = foreground.b * a + background.b * (1.0 - a);
-  return Color.from(alpha: 1.0, red: r, green: g, blue: b);
-}
-
 void main() {
-  group('Unified Design Tokens (Mobile)', () {
+  group('Standalone Mobile Design Tokens (Material 3 Baseline)', () {
     test('spacing scale follows strict 4dp grid increments', () {
       const values = <double>[
         AppSpacing.xs,
@@ -39,7 +31,7 @@ void main() {
 
     test('touch target floor, motion durations, curves, distances, and Myanmar line height meet standards', () {
       expect(AppTouchTarget.minSize, greaterThanOrEqualTo(48));
-      expect(AppTypography.myanmarLineHeight, greaterThanOrEqualTo(1.55));
+      expect(AppTypography.myanmarLineHeight, greaterThanOrEqualTo(1.6));
       expect(AppMotion.instant, Duration.zero);
       expect(AppMotion.micro.inMilliseconds, 120);
       expect(AppMotion.fast.inMilliseconds, 160);
@@ -63,7 +55,7 @@ void main() {
       expect(AppMotion.curveLinear.transform(0.5), closeTo(0.5, 0.0001));
     });
 
-    test('Global Rounded Geometry radius scale and semantic aliases match canonical tokens', () {
+    test('Global Rounded Geometry radius scale and semantic aliases match mobile tokens', () {
       expect(AppRadius.xs, 6);
       expect(AppRadius.sm, 10);
       expect(AppRadius.md, 14);
@@ -84,8 +76,8 @@ void main() {
       expect(AppRadius.badge, AppRadius.pill);
     });
 
-    test('Light & Dark AppSemanticColors satisfy WCAG 2.1 AA contrast ratios', () {
-      // Lock Light Mode semantic palette unchanged.
+    test('AppSemanticColors preserve Duwun Star Royal Indigo (#2D43D6) and satisfy WCAG 2.1 AA across all 4 schemes', () {
+      // Light Mode semantic palette + Duwun Star Royal Indigo brand primary.
       expect(AppSemanticColors.light.canvas, const Color(0xFFF8F9FC));
       expect(AppSemanticColors.light.surface, const Color(0xFFFFFFFF));
       expect(AppSemanticColors.light.surfaceSubtle, const Color(0xFFF2F4F9));
@@ -97,8 +89,9 @@ void main() {
       expect(AppSemanticColors.light.textPrimary, const Color(0xFF0D1B31));
       expect(AppSemanticColors.light.textSecondary, const Color(0xFF283347));
       expect(AppSemanticColors.light.textMuted, const Color(0xFF58637A));
+      expect(AppSemanticColors.light.isHighContrast, isFalse);
 
-      // Verify Liquid Mist True Dark neutral charcoal palette & Web parity.
+      // True Dark neutral charcoal palette + Royal Indigo primary / Periwinkle Sky accent.
       expect(AppSemanticColors.dark.canvas, const Color(0xFF09090B));
       expect(AppSemanticColors.dark.surface, const Color(0xFF18181B));
       expect(AppSemanticColors.dark.surfaceSubtle, const Color(0xFF202024));
@@ -111,6 +104,11 @@ void main() {
       expect(AppSemanticColors.dark.textPrimary, const Color(0xFFFAFAFA));
       expect(AppSemanticColors.dark.textSecondary, const Color(0xFFC4C4CC));
       expect(AppSemanticColors.dark.textMuted, const Color(0xFF9A9AA4));
+      expect(AppSemanticColors.dark.isHighContrast, isFalse);
+
+      // High-contrast flags are explicit on high-contrast schemes.
+      expect(AppSemanticColors.highContrastLight.isHighContrast, isTrue);
+      expect(AppSemanticColors.highContrastDark.isHighContrast, isTrue);
 
       expect(AppSemanticColors.light.iconSuccess, const Color(0xFF34C759));
       expect(AppSemanticColors.light.iconWarning, const Color(0xFFFF9500));
@@ -129,12 +127,23 @@ void main() {
       expect(AppSemanticColors.dark.dangerSolid, const Color(0xFFD70015));
       expect(AppSemanticColors.dark.onDanger, const Color(0xFFFFFFFF));
 
-      for (final scheme in <AppSemanticColors>[AppSemanticColors.light, AppSemanticColors.dark]) {
+      for (final scheme in <AppSemanticColors>[
+        AppSemanticColors.light,
+        AppSemanticColors.dark,
+        AppSemanticColors.highContrastLight,
+        AppSemanticColors.highContrastDark,
+      ]) {
+        expect(scheme.primary, const Color(0xFF2D43D6));
         expect(_contrastRatio(scheme.textPrimary, scheme.surface), greaterThanOrEqualTo(4.5));
         expect(_contrastRatio(scheme.textPrimary, scheme.canvas), greaterThanOrEqualTo(4.5));
+        expect(
+          _contrastRatio(scheme.textPrimary, scheme.surfaceElevated),
+          greaterThanOrEqualTo(4.5),
+        );
         expect(_contrastRatio(scheme.textSecondary, scheme.surface), greaterThanOrEqualTo(4.5));
         expect(_contrastRatio(scheme.textMuted, scheme.surface), greaterThanOrEqualTo(4.5));
         expect(_contrastRatio(scheme.accent, scheme.surface), greaterThanOrEqualTo(4.5));
+        expect(_contrastRatio(scheme.accent, scheme.accentSoft), greaterThanOrEqualTo(4.5));
         expect(_contrastRatio(scheme.onPrimary, scheme.primary), greaterThanOrEqualTo(4.5));
         expect(_contrastRatio(scheme.onDanger, scheme.dangerSolid), greaterThanOrEqualTo(4.5));
         expect(_contrastRatio(scheme.danger, scheme.surface), greaterThanOrEqualTo(4.5));
@@ -160,43 +169,7 @@ void main() {
       );
     });
 
-    test('Liquid Mist materials satisfy blur sigma caps and alpha-composited WCAG AA contrast', () {
-      for (final pair in <(AppSemanticColors, AppMaterialTokens)>[
-        (AppSemanticColors.light, AppMaterialTokens.light),
-        (AppSemanticColors.dark, AppMaterialTokens.dark),
-      ]) {
-        final colors = pair.$1;
-        final mats = pair.$2;
-        expect(mats.chromeBlurSigma, lessThanOrEqualTo(14));
-        expect(mats.floatingBlurSigma, lessThanOrEqualTo(14));
-        expect(mats.overlayBlurSigma, lessThanOrEqualTo(14));
-        expect(mats.reduceTransparency, isFalse);
-
-        for (final layerBg in <Color>[mats.chromeBg, mats.floatingBg, mats.overlayBg]) {
-          for (final underlay in <Color>[
-            colors.canvas,
-            colors.surface,
-            colors.surfaceSubtle,
-            colors.primary,
-            colors.danger,
-            colors.textPrimary,
-          ]) {
-            final composited = _compositeOver(layerBg, underlay);
-            expect(_contrastRatio(colors.textPrimary, composited), greaterThanOrEqualTo(4.5));
-            expect(_contrastRatio(colors.textSecondary, composited), greaterThanOrEqualTo(4.5));
-            expect(_contrastRatio(colors.textMuted, composited), greaterThanOrEqualTo(4.5));
-            expect(_contrastRatio(colors.accent, composited), greaterThanOrEqualTo(4.5));
-          }
-        }
-      }
-
-      expect(AppMaterialTokens.highContrastLight.reduceTransparency, isTrue);
-      expect(AppMaterialTokens.highContrastDark.reduceTransparency, isTrue);
-      expect(AppMaterialTokens.highContrastLight.overlayBlurSigma, 0);
-      expect(AppMaterialTokens.highContrastDark.floatingBlurSigma, 0);
-    });
-
-    test('AppBreakpoints matches canonical 5-tier scale and boundary helpers', () {
+    test('AppBreakpoints matches 5-tier scale and boundary helpers', () {
       expect(AppBreakpoints.sm, 640);
       expect(AppBreakpoints.md, 768);
       expect(AppBreakpoints.lg, 1024);
@@ -286,28 +259,23 @@ void main() {
         ];
 
         for (final TextStyle style in allMyRoles) {
-          expect(style.height, greaterThanOrEqualTo(1.55));
+          expect(style.height, greaterThanOrEqualTo(1.6));
           expect(style.letterSpacing, 0);
         }
       },
     );
 
-    test(
-      'Selected ChoiceChip/FilterChip tokens pass >= 4.5:1 WCAG AA contrast across all 4 schemes',
-      () {
-        for (final AppSemanticColors scheme in <AppSemanticColors>[
-          AppSemanticColors.light,
-          AppSemanticColors.dark,
-          AppSemanticColors.highContrastLight,
-          AppSemanticColors.highContrastDark,
-        ]) {
-          expect(_contrastRatio(scheme.accent, scheme.accentSoft), greaterThanOrEqualTo(4.5));
-          expect(
-            _contrastRatio(scheme.textPrimary, scheme.surfaceSubtle),
-            greaterThanOrEqualTo(4.5),
-          );
-        }
-      },
-    );
+    test('Selected ChoiceChip/FilterChip and NavigationBar tokens pass >= 4.5:1 WCAG AA contrast across all 4 schemes', () {
+      for (final AppSemanticColors scheme in <AppSemanticColors>[
+        AppSemanticColors.light,
+        AppSemanticColors.dark,
+        AppSemanticColors.highContrastLight,
+        AppSemanticColors.highContrastDark,
+      ]) {
+        expect(_contrastRatio(scheme.accent, scheme.accentSoft), greaterThanOrEqualTo(4.5));
+        expect(_contrastRatio(scheme.textPrimary, scheme.surfaceSubtle), greaterThanOrEqualTo(4.5));
+        expect(_contrastRatio(scheme.textSecondary, scheme.surface), greaterThanOrEqualTo(4.5));
+      }
+    });
   });
 }

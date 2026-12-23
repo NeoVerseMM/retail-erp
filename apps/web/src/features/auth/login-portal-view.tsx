@@ -199,7 +199,7 @@ export function LoginPortalView() {
             >
               <Layers className="size-4.5" />
             </span>
-            <h1 className="erp-type-page-title truncate">{t("auth.brandTitle")}</h1>
+            <h1 className="erp-type-workspace-title py-1">{t("auth.brandTitle")}</h1>
           </Link>
 
           <SegmentedControl<AppLocale>

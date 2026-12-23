@@ -262,6 +262,144 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(AppL10n.en.passcodeInvalidError), findsOneWidget);
+    expect(AppL10n.en.passcodeInvalidError, 'Passcode must be 6 to 12 digits');
+    expect(
+      AppL10n.my.passcodeInvalidError,
+      'လျှို့ဝှက်ကုဒ်သည် ဂဏန်း ၆ လုံးမှ ၁၂ လုံးအတွင်း ရှိရမည်',
+    );
+    verifyNever(
+      () => repo.portalLogin(
+        tenantCode: any(named: 'tenantCode'),
+        phone: any(named: 'phone'),
+        passcode: any(named: 'passcode'),
+      ),
+    );
+  });
+
+  testWidgets('normalizes Myanmar digits in phone & passcode fields and submits ASCII values', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final repo = MockAuthRepository();
+    when(() => repo.restoreSession()).thenAnswer((_) async => null);
+    when(
+      () =>
+          repo.portalLogin(tenantCode: 'DUWUNSTAR', phone: '+95 9-250-000-001', passcode: '246810'),
+    ).thenAnswer((_) async => _customerSession());
+
+    await tester.pumpWidget(buildHarness(repo));
+    await tester.pumpAndSettle();
+
+    final phoneField = find.byType(TextFormField).at(0);
+    final passcodeField = find.byType(TextFormField).at(1);
+
+    // Phone allows +, spaces, hyphens while normalizing Myanmar digits (၀-၉ -> 0-9).
+    await tester.enterText(phoneField, '+၉၅ ၉-၂၅၀-၀၀၀-၀၀၁');
+    // Passcode normalizes Myanmar digits first and strips non-digits.
+    await tester.enterText(passcodeField, '၂၄-၆၈a၁၀');
+    await tester.pump();
+
+    final phoneEditable = tester.widget<EditableText>(
+      find.descendant(of: phoneField, matching: find.byType(EditableText)),
+    );
+    final passcodeEditable = tester.widget<EditableText>(
+      find.descendant(of: passcodeField, matching: find.byType(EditableText)),
+    );
+    expect(phoneEditable.controller.text, '+95 9-250-000-001');
+    expect(passcodeEditable.controller.text, '246810');
+
+    await tester.ensureVisible(find.text(AppL10n.en.signInCustomerPortal));
+    await tester.tap(find.text(AppL10n.en.signInCustomerPortal));
+    await tester.pumpAndSettle();
+
+    verify(
+      () =>
+          repo.portalLogin(tenantCode: 'DUWUNSTAR', phone: '+95 9-250-000-001', passcode: '246810'),
+    ).called(1);
+  });
+
+  testWidgets('caps passcode input at 12 digits and validates > 12 digit passcodes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final repo = MockAuthRepository();
+    when(() => repo.restoreSession()).thenAnswer((_) async => null);
+
+    await tester.pumpWidget(buildHarness(repo));
+    await tester.pumpAndSettle();
+
+    final phoneField = find.byType(TextFormField).at(0);
+    final passcodeField = find.byType(TextFormField).at(1);
+    final passcodeEditable = tester.widget<EditableText>(
+      find.descendant(of: passcodeField, matching: find.byType(EditableText)),
+    );
+
+    await tester.enterText(phoneField, '၀၉၂၅၀၀၀၀၀၀၁');
+    // Entering 14 Myanmar digits caps cleanly at 12 ASCII digits.
+    await tester.enterText(passcodeField, '၁၂၃၄၅၆၇၈၉၀၁၂၃၄');
+    await tester.pump();
+    expect(passcodeEditable.controller.text, '123456789012');
+
+    // Programmatic/autofill >12 digit value is rejected by the validator before portalLogin.
+    passcodeEditable.controller.text = '1234567890123';
+    await tester.pump();
+
+    await tester.ensureVisible(find.text(AppL10n.en.signInCustomerPortal));
+    await tester.tap(find.text(AppL10n.en.signInCustomerPortal));
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppL10n.en.passcodeInvalidError), findsOneWidget);
+    verifyNever(
+      () => repo.portalLogin(
+        tenantCode: any(named: 'tenantCode'),
+        phone: any(named: 'phone'),
+        passcode: any(named: 'passcode'),
+      ),
+    );
+  });
+
+  testWidgets('caps phone input at 32 characters and rejects > 32 character phone numbers', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final repo = MockAuthRepository();
+    when(() => repo.restoreSession()).thenAnswer((_) async => null);
+
+    await tester.pumpWidget(buildHarness(repo));
+    await tester.pumpAndSettle();
+
+    final phoneField = find.byType(TextFormField).at(0);
+    final passcodeField = find.byType(TextFormField).at(1);
+    final phoneEditable = tester.widget<EditableText>(
+      find.descendant(of: phoneField, matching: find.byType(EditableText)),
+    );
+
+    // Entering >32 characters (with Myanmar digits) normalizes and caps cleanly at 32 characters.
+    await tester.enterText(phoneField, '+၉၅ ၉-၂၅၀-၀၀၀-၀၀၁-၁၂၃၄၅၆၇၈၉၀-၁၂၃၄၅၆၇၈၉၀');
+    await tester.enterText(passcodeField, '123456');
+    await tester.pump();
+    expect(phoneEditable.controller.text.length, 32);
+    expect(phoneEditable.controller.text, '+95 9-250-000-001-1234567890-123');
+
+    // Programmatic/autofill >32 character value fails validation before calling portalLogin.
+    phoneEditable.controller.text = '+95 9-250-000-001-1234567890-1234';
+    expect(phoneEditable.controller.text.length, 33);
+    await tester.pump();
+
+    await tester.ensureVisible(find.text(AppL10n.en.signInCustomerPortal));
+    await tester.tap(find.text(AppL10n.en.signInCustomerPortal));
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppL10n.en.phoneInvalidError), findsOneWidget);
     verifyNever(
       () => repo.portalLogin(
         tenantCode: any(named: 'tenantCode'),

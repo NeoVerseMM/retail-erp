@@ -79,26 +79,3 @@ export function toCssRgbAlpha(hex: string, alpha: number): string {
   const clamped = Math.min(1, Math.max(0, alpha));
   return `rgb(${toRgbChannels(hex)} / ${clamped})`;
 }
-
-/** Formats a `#RRGGBB` color as uppercase Dart `Color(0xFFRRGGBB)` literal. */
-export function toDartColorLiteral(hex: string): string {
-  const match = HEX_COLOR_RE.exec(hex.trim());
-  if (!match || !match[1]) {
-    throw new Error(`Invalid 6-digit hex color: "${hex}"`);
-  }
-  return `Color(0xFF${match[1].toUpperCase()})`;
-}
-
-/** Formats a `#RRGGBB` color + alpha as uppercase Dart `Color(0xAARRGGBB)` literal. */
-export function toDartColorWithAlphaLiteral(hex: string, alpha: number): string {
-  const match = HEX_COLOR_RE.exec(hex.trim());
-  if (!match || !match[1]) {
-    throw new Error(`Invalid 6-digit hex color: "${hex}"`);
-  }
-  const clamped = Math.min(1, Math.max(0, alpha));
-  const alphaByte = Math.round(clamped * 255)
-    .toString(16)
-    .padStart(2, "0")
-    .toUpperCase();
-  return `Color(0x${alphaByte}${match[1].toUpperCase()})`;
-}

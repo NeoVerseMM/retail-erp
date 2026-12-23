@@ -1,5 +1,10 @@
-/** Semantic version of the Retail ERP unified design system contract (Liquid Glass v3.4). */
-export const DESIGN_SYSTEM_VERSION = "3.4.0" as const;
+/**
+ * Semantic version of the Web-only Liquid Mist v3.5.0 design system contract (`ADR-0023`).
+ * The Flutter Customer App maintains its own separate design system (`apps/mobile/DESIGN.md`),
+ * sharing only the Duwun Star Royal Indigo (`#2D43D6`) brand identity and core accessibility,
+ * Myanmar Unicode, and tabular-numeral guardrails.
+ */
+export const DESIGN_SYSTEM_VERSION = "3.5.0" as const;
 
 export interface FoundationSwatch {
   readonly id: string;
@@ -249,7 +254,7 @@ export interface SemanticColorScheme {
   readonly focusRing: string;
 }
 
-/** Semantic light & dark color tokens aligned across Web ERP and Flutter Mobile. */
+/** Semantic light & dark color tokens for the Web Staff Admin ERP (`Liquid Mist v3.5.0`, `ADR-0023`). */
 export const semanticColors = {
   light: {
     canvas: "#F8F9FC",
@@ -372,7 +377,6 @@ export interface LiquidMistMaterialLayer {
   readonly baseHex: string;
   readonly alpha: number;
   readonly webBlurPx: number;
-  readonly flutterBlurSigma: number;
   readonly borderHex: string;
   readonly borderAlpha: number;
   readonly specularHex: string;
@@ -401,20 +405,18 @@ export interface LiquidMistScheme {
 }
 
 /**
- * Bounded Liquid Mist v3.0 translucent material layers (`ADR-0011`) paired with
+ * Bounded Web Liquid Mist v3.5.0 translucent material layers (`ADR-0011`, `ADR-0023`) paired with
  * verified WCAG 2.1 AA composited contrast and opaque accessibility fallbacks.
- * Strictly reserved for floating chrome/overlays (`<= 2` active blur regions/viewport).
+ * Strictly reserved for floating chrome/overlays (`<= 2` active blur regions/viewport, `<= 16px`).
  */
 export const materials = {
   maxActiveBlurRegions: 2,
   webMaxBlurPx: 16,
-  flutterMaxBlurSigma: 14,
   light: {
     chrome: {
       baseHex: "#FFFFFF",
       alpha: 0.86,
       webBlurPx: 12,
-      flutterBlurSigma: 10,
       borderHex: "#DADDE8",
       borderAlpha: 0.9,
       specularHex: "#FFFFFF",
@@ -425,7 +427,6 @@ export const materials = {
       baseHex: "#FFFFFF",
       alpha: 0.88,
       webBlurPx: 10,
-      flutterBlurSigma: 10,
       borderHex: "#C5D0FA",
       borderAlpha: 0.9,
       specularHex: "#FFFFFF",
@@ -436,7 +437,6 @@ export const materials = {
       baseHex: "#FFFFFF",
       alpha: 0.92,
       webBlurPx: 16,
-      flutterBlurSigma: 12,
       borderHex: "#DADDE8",
       borderAlpha: 0.95,
       specularHex: "#FFFFFF",
@@ -459,7 +459,6 @@ export const materials = {
       baseHex: "#141417",
       alpha: 0.9,
       webBlurPx: 12,
-      flutterBlurSigma: 10,
       borderHex: "#2E2E34",
       borderAlpha: 0.95,
       specularHex: "#FAFAFA",
@@ -470,7 +469,6 @@ export const materials = {
       baseHex: "#18181B",
       alpha: 0.92,
       webBlurPx: 10,
-      flutterBlurSigma: 10,
       borderHex: "#36363D",
       borderAlpha: 0.92,
       specularHex: "#FAFAFA",
@@ -481,7 +479,6 @@ export const materials = {
       baseHex: "#1F1F24",
       alpha: 0.94,
       webBlurPx: 16,
-      flutterBlurSigma: 12,
       borderHex: "#3A3A42",
       borderAlpha: 0.95,
       specularHex: "#FAFAFA",
@@ -502,10 +499,37 @@ export const materials = {
 } as const satisfies {
   readonly maxActiveBlurRegions: number;
   readonly webMaxBlurPx: number;
-  readonly flutterMaxBlurSigma: number;
   readonly light: LiquidMistScheme;
   readonly dark: LiquidMistScheme;
 };
+
+/**
+ * Single-source Web Liquid Mist v3.5.0 optical chrome tokens emitted as CSS custom properties
+ * (`--lg-*`).
+ */
+export const liquidGlass = {
+  saturationBoost: {
+    webChrome: 1.4,
+    webFloating: 1.45,
+    webOverlay: 1.45,
+  },
+  scrollEdgeHeightPx: 14,
+  timing: {
+    segmentedGlideMs: 420,
+    popupOpenMs: 230,
+    popupCloseMs: 185,
+    segmentedEase: { css: "cubic-bezier(0.22, 1, 0.36, 1)", cubic: [0.22, 1, 0.36, 1] as const },
+    popupOpenEase: {
+      css: "cubic-bezier(0.22, 1.12, 0.36, 1)",
+      cubic: [0.22, 1.12, 0.36, 1] as const,
+    },
+    popupCloseEase: { css: "cubic-bezier(0.22, 1, 0.36, 1)", cubic: [0.22, 1, 0.36, 1] as const },
+  },
+  rim: {
+    light: { topAlpha: 0.92, edgeAlpha: 0.34, borderHex: "#FFFFFF" },
+    dark: { topAlpha: 0.24, edgeAlpha: 0.14, borderHex: "#FAFAFA" },
+  },
+} as const;
 
 export type TypographyFontRole = "latin" | "myanmar";
 export type TypographyColorRole = "textPrimary" | "textSecondary" | "textMuted";
@@ -539,7 +563,7 @@ export interface TypographyRoleToken {
   readonly usage: string;
 }
 
-/** Cross-platform typographic scale, font stacks, and Myanmar Unicode line-height contract. */
+/** Web typographic scale, font stacks, and Myanmar Unicode line-height contract (`Liquid Mist v3.5.0`). */
 export const typography = {
   myanmarLineHeight: 1.6,
   latinFontStack:
@@ -569,7 +593,7 @@ export const typography = {
       letterSpacingPx: -0.3,
       colorRole: "textPrimary",
       tabularNums: false,
-      usage: "Web page headings and Mobile app bar titles",
+      usage: "Primary route page headings and header bar titles",
     },
     sectionTitle: {
       displayName: "Section Title",
@@ -581,7 +605,7 @@ export const typography = {
       letterSpacingPx: -0.1,
       colorRole: "textPrimary",
       tabularNums: false,
-      usage: "Card titles, drawer headers, and AppSectionHeader",
+      usage: "Card titles, drawer headers, and workspace section headings",
     },
     subsectionTitle: {
       displayName: "Subsection Title",
@@ -713,7 +737,7 @@ export const typography = {
       letterSpacingPx: 0.05,
       colorRole: "textSecondary",
       tabularNums: false,
-      usage: "Top navigation menus, mobile bottom navigation bar labels, and breadcrumbs",
+      usage: "Top navigation menus, compact drawer navigation items, and breadcrumbs",
     },
     buttonLabel: {
       displayName: "Button Label",
@@ -735,7 +759,7 @@ export const typography = {
   readonly scale: Record<TypographyRoleKey, TypographyRoleToken>;
 };
 
-/** Strictly 4-based spatial scale shared across Web (px/rem) and Flutter (dp). */
+/** Strictly 4-based Web spatial scale (px). */
 export const spacing = {
   xs: 4,
   sm: 8,
@@ -746,6 +770,106 @@ export const spacing = {
   xxxl: 32,
 } as const;
 
+export interface MicroSpacingTokens {
+  readonly px2: number;
+  readonly px6: number;
+  readonly px10: number;
+}
+
+/**
+ * Optical micro-spacers complementing the 4px core `spacing` grid (IBM Carbon 2px start +
+ * Microsoft Fluent 2 `2/6/10px` fine optical rhythm) in px.
+ */
+export const microSpacing = {
+  px2: 2,
+  px6: 6,
+  px10: 10,
+} as const satisfies MicroSpacingTokens;
+
+export interface IconographyTokens {
+  readonly size: {
+    readonly xs: number;
+    readonly sm: number;
+    readonly md: number;
+    readonly lg: number;
+    readonly xl: number;
+  };
+  readonly gap: {
+    readonly tight: number;
+    readonly compact: number;
+    readonly default: number;
+    readonly relaxed: number;
+  };
+  readonly well: {
+    readonly sm: number;
+    readonly md: number;
+    readonly lg: number;
+  };
+  readonly stroke: {
+    readonly default: number;
+    readonly emphasis: number;
+  };
+}
+
+/**
+ * Web iconography scale combining Apple HIG weight-matching, IBM Carbon 16/20px optical alignment,
+ * Atlassian spacing-neutral icon geometry, and Microsoft Fluent 2 icon sizing (px / stroke units).
+ */
+export const iconography = {
+  size: {
+    xs: 12,
+    sm: 14,
+    md: 16,
+    lg: 18,
+    xl: 20,
+  },
+  gap: {
+    tight: 4,
+    compact: 6,
+    default: 8,
+    relaxed: 12,
+  },
+  well: {
+    sm: 24,
+    md: 32,
+    lg: 36,
+  },
+  stroke: {
+    default: 1.75,
+    emphasis: 2.25,
+  },
+} as const satisfies IconographyTokens;
+
+export interface LayoutGridTokens {
+  readonly columns: number;
+  readonly guttersPx: {
+    readonly compact: number;
+    readonly standard: number;
+    readonly wide: number;
+  };
+  readonly maxWidthPx: {
+    readonly workspace: number;
+    readonly console: number;
+  };
+}
+
+/**
+ * Responsive 24-column Web layout grid contract (Ant Design 24-column cadence + Material 3
+ * adaptive gutters + Atlassian workspace/console width tiers).
+ */
+export const layoutGrid = {
+  columns: 24,
+  guttersPx: {
+    compact: 12,
+    standard: 16,
+    wide: 24,
+  },
+  maxWidthPx: {
+    workspace: 1600,
+    console: 1440,
+  },
+} as const satisfies LayoutGridTokens;
+
 export interface BreakpointTierSpec {
   readonly id: "phone" | "large-phone" | "tablet" | "desktop" | "wide";
   readonly key: "xs" | "sm" | "md" | "lg" | "wide";
@@ -755,7 +879,7 @@ export interface BreakpointTierSpec {
   readonly usage: string;
 }
 
-/** Canonical 5-tier responsive breakpoints shared across Web and Flutter (`v3.3.0`). */
+/** Canonical 5-tier responsive Web breakpoints (`Liquid Mist v3.5.0`). */
 export const breakpoints = {
   sm: 640,
   md: 768,
@@ -812,14 +936,13 @@ export interface RadiusTokenSpec {
   readonly id: "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "pill" | "circle";
   readonly name: string;
   readonly cssVar: string;
-  readonly dartConst: string;
   readonly valueDisplay: string;
   readonly numericPx: number;
   readonly usage: string;
 }
 
 /**
- * Shared Global Rounded Geometry scale (`Liquid Mist v3.0`) across Web and Flutter:
+ * Global Rounded Geometry scale (`Liquid Mist v3.5.0`) for Web:
  * zero sharp square corners, with semantic aliases mapping to `xs`–`circle`.
  */
 export const radii = {
@@ -849,7 +972,6 @@ export const radiusTokenCatalog: readonly RadiusTokenSpec[] = [
     id: "xs",
     name: "Extra Small",
     cssVar: "--radius-xs",
-    dartConst: "AppRadius.xs",
     valueDisplay: "6px",
     numericPx: 6,
     usage: "Checkboxes, shortcut keycaps, and micro-indicators",
@@ -858,7 +980,6 @@ export const radiusTokenCatalog: readonly RadiusTokenSpec[] = [
     id: "sm",
     name: "Small",
     cssVar: "--radius-sm",
-    dartConst: "AppRadius.sm",
     valueDisplay: "10px",
     numericPx: 10,
     usage: "Compact desktop inputs, select fields, nav items, menu rows, metric icons, tooltips",
@@ -867,16 +988,15 @@ export const radiusTokenCatalog: readonly RadiusTokenSpec[] = [
     id: "md",
     name: "Medium",
     cssVar: "--radius-md",
-    dartConst: "AppRadius.md",
     valueDisplay: "14px",
     numericPx: 14,
-    usage: "Mobile inputs, textareas, inline alerts, sub-panels, stacked mobile table cards",
+    usage:
+      "Textareas, touch-friendly inputs, inline alerts, sub-panels, and stacked narrow-viewport table cards",
   },
   {
     id: "lg",
     name: "Large",
     cssVar: "--radius-lg",
-    dartConst: "AppRadius.lg",
     valueDisplay: "18px",
     numericPx: 18,
     usage: "Operational cards, table outer containers, popovers/menus, toasts, empty states",
@@ -885,7 +1005,6 @@ export const radiusTokenCatalog: readonly RadiusTokenSpec[] = [
     id: "xl",
     name: "Extra Large",
     cssVar: "--radius-xl",
-    dartConst: "AppRadius.xl",
     valueDisplay: "24px",
     numericPx: 24,
     usage: "Modal dialogs and exposed slide-over drawer edges",
@@ -894,16 +1013,14 @@ export const radiusTokenCatalog: readonly RadiusTokenSpec[] = [
     id: "2xl",
     name: "2X Large",
     cssVar: "--radius-2xl",
-    dartConst: "AppRadius.xxl",
     valueDisplay: "28px",
     numericPx: 28,
-    usage: "Bottom sheet generous top corners and login spotlight containers",
+    usage: "Responsive sheet generous top corners and login spotlight containers",
   },
   {
     id: "pill",
     name: "Capsule Pill",
     cssVar: "--radius-pill",
-    dartConst: "AppRadius.pill",
     valueDisplay: "9999px",
     numericPx: 9999,
     usage:
@@ -913,10 +1030,10 @@ export const radiusTokenCatalog: readonly RadiusTokenSpec[] = [
     id: "circle",
     name: "Full Circle",
     cssVar: "--radius-circle",
-    dartConst: "AppRadius.circle",
     valueDisplay: "50%",
     numericPx: 9999,
-    usage: "Circular icon buttons, circular FABs, radio controls, switch thumbs, avatars",
+    usage:
+      "Circular icon buttons, circular action triggers, radio controls, switch thumbs, avatars",
   },
 ] as const;
 
@@ -925,7 +1042,6 @@ export interface MotionDurationTokenSpec {
   readonly name: string;
   readonly ms: number;
   readonly cssVar: string;
-  readonly dartConst: string;
   readonly intendedUse: string;
 }
 
@@ -934,7 +1050,6 @@ export interface MotionEasingTokenSpec {
   readonly name: string;
   readonly cssValue: string;
   readonly cssVar: string;
-  readonly dartConst: string;
   readonly cubicBezier: readonly [number, number, number, number] | null;
   readonly intendedUse: string;
 }
@@ -944,12 +1059,11 @@ export interface MotionDistanceTokenSpec {
   readonly name: string;
   readonly px: number;
   readonly cssVar: string;
-  readonly dartConst: string;
   readonly intendedUse: string;
 }
 
 /**
- * Shared Liquid Mist calm motion scale across Web CSS and Flutter Dart.
+ * Web Liquid Mist v3.5.0 calm motion scale emitted as CSS custom properties.
  * Consolidated to 7 durations, 4 non-redundant easing curves (Emphasized
  * folds into Standard to avoid duplicate identical curves), 3 micro-to-medium
  * travel distances, and subtle press/entrance scales.
@@ -1013,7 +1127,6 @@ export const motionDurationCatalog: readonly MotionDurationTokenSpec[] = [
     name: "Instant",
     ms: motion.instantMs,
     cssVar: "--motion-instant",
-    dartConst: "AppMotion.instant",
     intendedUse: "Reduced motion and immediate state updates",
   },
   {
@@ -1021,7 +1134,6 @@ export const motionDurationCatalog: readonly MotionDurationTokenSpec[] = [
     name: "Micro",
     ms: motion.microMs,
     cssVar: "--motion-micro",
-    dartConst: "AppMotion.micro",
     intendedUse: "Press and focus micro-feedback on buttons, tiles, and compact triggers",
   },
   {
@@ -1029,7 +1141,6 @@ export const motionDurationCatalog: readonly MotionDurationTokenSpec[] = [
     name: "Fast",
     ms: motion.fastMs,
     cssVar: "--motion-fast",
-    dartConst: "AppMotion.fast",
     intendedUse: "Hover states, control toggles, switches, tabs, chips, and fast exits",
   },
   {
@@ -1037,7 +1148,6 @@ export const motionDurationCatalog: readonly MotionDurationTokenSpec[] = [
     name: "Feedback",
     ms: motion.feedbackMs,
     cssVar: "--motion-feedback",
-    dartConst: "AppMotion.feedback",
     intendedUse: "StatusBadge tone changes, toasts, and concise success/error feedback",
   },
   {
@@ -1045,7 +1155,6 @@ export const motionDurationCatalog: readonly MotionDurationTokenSpec[] = [
     name: "Normal",
     ms: motion.normalMs,
     cssVar: "--motion-normal",
-    dartConst: "AppMotion.normal",
     intendedUse: "Standard component transitions, ModalDialog entrances, and backdrop fades",
   },
   {
@@ -1053,15 +1162,13 @@ export const motionDurationCatalog: readonly MotionDurationTokenSpec[] = [
     name: "Moderate",
     ms: motion.moderateMs,
     cssVar: "--motion-moderate",
-    dartConst: "AppMotion.moderate",
-    intendedUse: "Popovers, dropdown menus, bottom sheets, and content panel transitions",
+    intendedUse: "Popovers, dropdown menus, slide-over drawers, and content panel transitions",
   },
   {
     id: "page",
     name: "Page",
     ms: motion.pageMs,
     cssVar: "--motion-page",
-    dartConst: "AppMotion.page",
     intendedUse: "Subtle route crossfade and directional page orientation transitions",
   },
 ] as const;
@@ -1073,7 +1180,6 @@ export const motionEasingCatalog: readonly MotionEasingTokenSpec[] = [
     name: "Standard",
     cssValue: motion.easingStandard,
     cssVar: "--ease-standard",
-    dartConst: "AppMotion.curveStandard",
     cubicBezier: motion.easings.standard.cubic,
     intendedUse:
       "Primary curve for in-place state changes, controls, switches, tabs, and emphasized settles",
@@ -1083,7 +1189,6 @@ export const motionEasingCatalog: readonly MotionEasingTokenSpec[] = [
     name: "Enter (Standard Out)",
     cssValue: motion.easingEnter,
     cssVar: "--ease-enter",
-    dartConst: "AppMotion.curveEnter",
     cubicBezier: motion.easings.enter.cubic,
     intendedUse:
       "Deceleration curve so entering dialogs, popovers, toasts, and pages settle calmly",
@@ -1093,7 +1198,6 @@ export const motionEasingCatalog: readonly MotionEasingTokenSpec[] = [
     name: "Exit (Standard In)",
     cssValue: motion.easingExit,
     cssVar: "--ease-exit",
-    dartConst: "AppMotion.curveExit",
     cubicBezier: motion.easings.exit.cubic,
     intendedUse: "Acceleration curve so dismissing overlays and menus leave cleanly without linger",
   },
@@ -1102,7 +1206,6 @@ export const motionEasingCatalog: readonly MotionEasingTokenSpec[] = [
     name: "Linear",
     cssValue: motion.easingLinear,
     cssVar: "--ease-linear",
-    dartConst: "AppMotion.curveLinear",
     cubicBezier: null,
     intendedUse: "Continuous determinate progress indicators and opacity-only sweeps",
   },
@@ -1115,7 +1218,6 @@ export const motionDistanceCatalog: readonly MotionDistanceTokenSpec[] = [
     name: "Micro Travel",
     px: motion.distances.microPx,
     cssVar: "--motion-distance-micro",
-    dartConst: "AppMotion.distanceMicro",
     intendedUse: "Directional chevron cues and micro indicator nudges (1–2px)",
   },
   {
@@ -1123,7 +1225,6 @@ export const motionDistanceCatalog: readonly MotionDistanceTokenSpec[] = [
     name: "Small Travel",
     px: motion.distances.smPx,
     cssVar: "--motion-distance-sm",
-    dartConst: "AppMotion.distanceSm",
     intendedUse: "Dropdown popovers, menus, and subtle page entry orientation (4px)",
   },
   {
@@ -1131,16 +1232,14 @@ export const motionDistanceCatalog: readonly MotionDistanceTokenSpec[] = [
     name: "Medium Travel",
     px: motion.distances.mdPx,
     cssVar: "--motion-distance-md",
-    dartConst: "AppMotion.distanceMd",
-    intendedUse: "Dialogs, toast notifications, and bottom sheet settle distance (8px)",
+    intendedUse: "Dialogs, toast notifications, and drawer settle distance (8px)",
   },
 ] as const;
 
-/** Accessible pointer/touch hit target floors for desktop, coarse web, and mobile. */
+/** Accessible pointer/touch hit target floors for desktop fine pointer and coarse Web viewports. */
 export const touchTargets = {
   webFinePx: 24,
   webCoarsePx: 44,
-  mobileMinDp: 48,
 } as const;
 
 export interface DesignPrinciple {
@@ -1150,7 +1249,11 @@ export interface DesignPrinciple {
   readonly enforcement: string;
 }
 
-/** Core human-centered design principles governing Web ERP and Mobile Portal. */
+/**
+ * Core human-centered design principles governing the Web-only Liquid Mist v3.5.0 Staff Admin ERP
+ * (`ADR-0023`). Duwun Star Royal Indigo (`#2D43D6`) and core accessibility/Myanmar/tabular
+ * guardrails are shared with the separate Flutter Customer App design system (`apps/mobile/DESIGN.md`).
+ */
 export const designPrinciples: readonly DesignPrinciple[] = [
   {
     id: "calm-daylight-clarity",
@@ -1158,7 +1261,7 @@ export const designPrinciples: readonly DesignPrinciple[] = [
     summary:
       "Shop counters run in bright daylight and long shifts; operational ledgers, POS tiles, totals, and inputs stay 100% opaque on crisp Cool Mist (#F8F9FC / #FFFFFF) and neutral True Dark (#09090B / #18181B / #202024 / #252529) surfaces, while Royal Indigo (#2D43D6) leads actions and bounded Liquid Mist chrome separates floating bars and overlays.",
     enforcement:
-      "Enforce ADR-0011 Scoped Material Contract: keep all data cards/tables opaque, limit blur to <= 2 floating chrome/overlay regions (Web <= 16px, Flutter sigma <= 14), never animate backdrop-filter, and provide reduced-transparency/high-contrast opaque fallbacks.",
+      "Enforce ADR-0011 Scoped Material Contract on Web: keep all data cards/tables opaque, limit blur to <= 2 floating chrome/overlay regions (<= 16px), never animate backdrop-filter, and provide reduced-transparency/high-contrast opaque fallbacks.",
   },
   {
     id: "consistency-creates-trust",
@@ -1166,7 +1269,7 @@ export const designPrinciples: readonly DesignPrinciple[] = [
     summary:
       "Every financial workflow, badge tone, button hierarchy, and status indicator behaves predictably across POS, invoices, inventory, and settings.",
     enforcement:
-      "All surfaces compose from shared component primitives bound to semantic tokens rather than ad-hoc color classes.",
+      "All surfaces compose from shared Web component primitives bound to semantic tokens rather than ad-hoc color classes.",
   },
   {
     id: "foundations-first",
@@ -1174,7 +1277,7 @@ export const designPrinciples: readonly DesignPrinciple[] = [
     summary:
       "Design decisions start at semantic tokens—colors, typography, spacing, radii, and motion—before assembling components or screens.",
     enforcement:
-      "packages/design-tokens compiles both Web CSS variables and Flutter Dart constants from one canonical source.",
+      "packages/design-tokens compiles canonical Web Liquid Mist v3.5.0 CSS custom properties (generated/tokens.css) from one TypeScript source of truth per ADR-0023.",
   },
   {
     id: "accessible-by-construction",
@@ -1182,23 +1285,23 @@ export const designPrinciples: readonly DesignPrinciple[] = [
     summary:
       "WCAG 2.1 AA contrast, visible focus rings, screen-reader labels, keyboard navigation, and non-color icons are baked into primitives.",
     enforcement:
-      "Automated Vitest contrast gates verify >= 4.5:1 text contrast, >= 3:1 control borders, and >= 48 dp mobile touch targets.",
+      "Automated Vitest contrast gates verify >= 4.5:1 text contrast, >= 3:1 control borders, and >= 24px fine / >= 44px coarse Web pointer targets.",
   },
   {
-    id: "cross-platform-alignment",
-    title: "Cross-Platform Alignment, Not Identical Clones",
+    id: "web-first-platform-autonomy",
+    title: "Web-First ERP Autonomy & Shared Brand Guardrails",
     summary:
-      "Web desktop embraces structured hairline ledgers and keyboard shortcuts, while Mobile respects Material 3 touch sheets and thumb zones under one token language.",
+      "Liquid Mist v3.5.0 (ADR-0023) is purpose-built for the Web Staff Admin ERP—structured hairline ledgers, keyboard workflows, and bounded optical chrome—while the separate Flutter Customer App design system (apps/mobile/DESIGN.md) shares only Duwun Star Royal Indigo (#2D43D6) and core accessibility, Myanmar Unicode, and tabular-numeral guardrails.",
     enforcement:
-      "Shared semantic tokens map to native Web HTML/Tailwind primitives and native Flutter Material 3 ThemeExtensions.",
+      "packages/design-tokens exclusively owns Web CSS custom properties (generated/tokens.css) and Web component governance with zero Flutter/Dart codegen coupling.",
   },
   {
     id: "rounded-geometry",
     title: "Global Rounded Geometry",
     summary:
-      "Inspired by iOS Liquid Glass, every surface and control uses soft, intentional curvature across an 8-step radius scale (6px to pill/circle) with zero sharp square corners, restrained pill usage on dense tables, and consistent Web/Flutter geometry.",
+      "Inspired by iOS Liquid Glass, every Web surface and control uses soft, intentional curvature across an 8-step radius scale (6px to pill/circle) with zero sharp square corners and restrained pill usage on dense tables.",
     enforcement:
-      "All components bind exclusively to canonical radius tokens (--radius-xs through --radius-circle / AppRadius.*); hardcoded arbitrary border-radius values and square-corner interactive controls are prohibited.",
+      "All Web components bind exclusively to canonical radius tokens (--radius-xs through --radius-circle); hardcoded arbitrary border-radius values and square-corner interactive controls are prohibited.",
   },
   {
     id: "operational-myanmar-clarity",
@@ -1206,7 +1309,7 @@ export const designPrinciples: readonly DesignPrinciple[] = [
     summary:
       "Tabular numerals prevent digit jitter in MMK totals, while relaxed 1.6 line-height protects stacked Burmese diacritics from clipping.",
     enforcement:
-      "Exact server decimals remain authoritative; bilingual views and Myanmar-safe line heights apply globally.",
+      "Exact server decimals remain authoritative; bilingual Web views and Myanmar-safe line heights apply globally.",
   },
   {
     id: "quiet-containers-restrained-accent",
@@ -1222,7 +1325,6 @@ export interface ComponentSpec {
   readonly id: string;
   readonly name: string;
   readonly webSymbol: string;
-  readonly mobileSymbol: string;
   readonly purpose: string;
   readonly whenToUse: string;
   readonly whenToAvoid: string;
@@ -1230,23 +1332,22 @@ export interface ComponentSpec {
   readonly variants: readonly string[];
 }
 
-/** Cross-platform component governance catalog specifying usage contracts and parity. */
+/** Web Liquid Mist v3.5.0 component governance catalog specifying usage contracts and accessibility. */
 export const componentSpecs: readonly ComponentSpec[] = [
   {
     id: "button",
     name: "Button",
     webSymbol: "Button (apps/web/src/components/ui/button.tsx)",
-    mobileSymbol: "AppButton (apps/mobile/lib/core/widgets/app_button.dart)",
     purpose:
       "Triggers primary transactions, secondary bordered capsule actions, tertiary/ghost capsule actions, circular icon actions, or destructive voids with unified pill/circle geometry.",
     whenToUse:
-      "Use primary capsule once per decision group for checkout, save, or submit; use outline/secondary/ghost capsules for complementary actions; use circular icon buttons (50%) and pill/circle FABs for compact tools; reserve destructive exclusively for voiding invoices or deleting records.",
+      "Use primary capsule once per decision group for checkout, save, or submit; use outline/secondary/ghost capsules for complementary actions; use circular icon buttons (50%) and pill/circle action buttons for compact tools; reserve destructive exclusively for voiding invoices or deleting records.",
     whenToAvoid:
       "Avoid putting multiple high-emphasis primary buttons side-by-side, using square corners on buttons, or turning clickable div blocks into fake buttons.",
     a11yRequirements: [
-      "Visible focus indicator using --focus-ring on Web",
-      "Minimum hit target >= 24px fine / >= 44px coarse on Web and >= 48dp on Mobile",
-      "Capsule (--radius-pill / StadiumBorder) or circular (--radius-circle / CircleBorder) geometry with descriptive aria-label on icon buttons",
+      "Visible focus indicator using --focus-ring",
+      "Minimum hit target >= 24px fine pointer and >= 44px coarse touch viewport",
+      "Capsule (--radius-pill) or circular (--radius-circle) geometry with descriptive aria-label on icon buttons",
     ],
     variants: [
       "default / primary (pill)",
@@ -1262,16 +1363,15 @@ export const componentSpecs: readonly ComponentSpec[] = [
     id: "card",
     name: "Card",
     webSymbol: "Card (apps/web/src/components/ui/card.tsx)",
-    mobileSymbol: "AppCard (apps/mobile/lib/core/widgets/app_card.dart)",
     purpose:
       "Groups related KPI metrics, worklists, forms, inspectors, or warning blocks under clear visual hierarchy.",
     whenToUse:
       "Choose semantic variants (metric, worklist, form, inspector, warning) so dashboards and forms visually distinguish editable inputs from summaries.",
     whenToAvoid:
-      "Avoid nesting identical rounded boxes unnecessarily when a single bordered table or AppKeyValueRow ledger communicates faster.",
+      "Avoid nesting identical rounded boxes unnecessarily when a single bordered table or key-value ledger communicates faster.",
     a11yRequirements: [
-      "Semantic heading hierarchy (h2 CardTitle on Web, AppSectionHeader on Mobile)",
-      "Preserve >= 4.5:1 text contrast over solid Light Cool Mist and 3-tier Dark Slate surfaces",
+      "Semantic heading hierarchy (h2 CardTitle preserving chronological page outline)",
+      "Preserve >= 4.5:1 text contrast over solid Light Cool Mist and 3-tier True Dark surfaces",
     ],
     variants: ["surface", "metric", "worklist", "form", "inspector", "warning"],
   },
@@ -1279,7 +1379,6 @@ export const componentSpecs: readonly ComponentSpec[] = [
     id: "status-badge",
     name: "StatusBadge",
     webSymbol: "StatusBadge (apps/web/src/components/erp-ui/status-badge.tsx)",
-    mobileSymbol: "AppStatusBadge (apps/mobile/lib/core/widgets/app_status_badge.dart)",
     purpose:
       "Communicates invoice, purchase, stock, or workspace lifecycle states consistently with icon, text, and semantic tone.",
     whenToUse:
@@ -1296,17 +1395,15 @@ export const componentSpecs: readonly ComponentSpec[] = [
     id: "alert",
     name: "Alert",
     webSymbol: "Alert (apps/web/src/components/ui/alert.tsx)",
-    mobileSymbol:
-      "AppErrorBanner / AppOfflineSyncBanner (apps/mobile/lib/core/widgets/app_feedback.dart)",
     purpose:
-      "Surfaces blocking validation errors, offline sync queues, permission notices, or operational confirmations inline without losing user context.",
+      "Surfaces blocking validation errors, sync notices, permission warnings, or operational confirmations inline without losing user context.",
     whenToUse:
       "Render above affected forms or worklists for server rejections, insufficient stock warnings, or password/role notices.",
     whenToAvoid:
       "Avoid hiding financial or stock errors inside transient toasts alone when the user must read details to recover.",
     a11yRequirements: [
-      "role='alert' live region on Web and semantic banner container with Retry CTA on Mobile",
-      "Readable at narrow mobile widths and 2.0x text scaling without clipping",
+      "role='alert' live region with clear recovery guidance or retry action",
+      "Readable at narrow responsive widths (390px) and 200% browser zoom without clipping",
     ],
     variants: ["default (info)", "success", "warning", "destructive"],
   },
@@ -1315,60 +1412,55 @@ export const componentSpecs: readonly ComponentSpec[] = [
     name: "Input, Textarea & Label",
     webSymbol:
       "Input + Textarea + Label (apps/web/src/components/ui/input.tsx, textarea.tsx, label.tsx)",
-    mobileSymbol: "AppTextField (apps/mobile/lib/core/widgets/app_text_field.dart)",
     purpose:
       "Captures validated single-line or multi-line user input (SKUs, quantities, MMK amounts, notes, auth credentials) with explicit accessible naming and rounded form geometry.",
     whenToUse:
-      "Pair every Web Input/Textarea with a Label htmlFor or aria-label (--radius-control-web 10px for compact inputs, --radius-md 14px for Textarea & Mobile inputs); set explicit label on AppTextField.",
+      "Pair every Input/Textarea with a Label htmlFor or aria-label (--radius-control-web 10px for compact inputs, --radius-md 14px for Textarea and touch-friendly fields).",
     whenToAvoid:
       "Avoid placeholder-only inputs without semantic labels, nested card wrappers around individual fields, or unstyled sharp-cornered inputs.",
     a11yRequirements: [
-      "Explicit label-for association on Web and Semantics(textField: true) on Mobile",
+      "Explicit label-for association or aria-label with aria-describedby for errors",
       "Visible error states and keyboard focus rings via --focus-ring",
     ],
-    variants: ["default (10px/14dp)", "textarea (14px/14dp)", "disabled", "error"],
+    variants: ["default (10px)", "textarea (14px)", "disabled", "error"],
   },
   {
     id: "search-input",
     name: "SearchInput",
     webSymbol: "SearchInput (apps/web/src/components/ui/search-input.tsx)",
-    mobileSymbol: "AppSearchField (apps/mobile/lib/core/widgets/app_search_field.dart)",
     purpose:
       "Provides unified pill-shaped search entry for catalogs, worklists, stock lookups, and the command palette with aligned icon and clear affordance.",
     whenToUse:
-      "Use for every catalog, filter-toolbar, palette, or screen search input with full --radius-pill / StadiumBorder geometry, comfortable padding, and circular clear button.",
+      "Use for every catalog, filter-toolbar, palette, or route search input with full --radius-pill geometry, comfortable padding, and circular clear button.",
     whenToAvoid:
       "Avoid sharp rectangular search inputs or misaligned search icons lacking clear-query feedback.",
     a11yRequirements: [
       "Explicit accessible search landmark or label association",
       "Aligned leading search icon and accessible circular clear action",
     ],
-    variants: ["toolbar pill (9999px)", "palette pill (9999px)", "mobile search pill"],
+    variants: ["toolbar pill (9999px)", "palette pill (9999px)", "compact search pill"],
   },
   {
     id: "modal-sheet",
-    name: "ModalDialog, Drawer & BottomSheet",
+    name: "ModalDialog & SlideOverDrawer",
     webSymbol:
       "ModalDialog / SlideOverDrawer (apps/web/src/components/ui/modal-dialog.tsx, slide-over-drawer.tsx)",
-    mobileSymbol:
-      "AppSheetDragHandle + AppBottomSheetScaffold (apps/mobile/lib/core/widgets/app_bottom_sheet_scaffold.dart)",
     purpose:
-      "Isolates focused transactional confirmations, receipt previews, preferences, and create/edit forms inside generous curved containers (--radius-xl 24px dialogs/exposed drawer edges, --radius-2xl 28px bottom sheets).",
+      "Isolates focused transactional confirmations, receipt previews, preferences, and create/edit forms inside generous curved containers (--radius-xl 24px dialogs and exposed drawer edges, --radius-2xl 28px responsive sheets).",
     whenToUse:
-      "Use ModalDialog (24px) for discrete confirmations/receipts, SlideOverDrawer (24px exposed start edge) for desktop inspector panels, and AppBottomSheetScaffold (28dp top corners) for mobile thumb sheets.",
+      "Use ModalDialog (24px) for discrete confirmations/receipts and SlideOverDrawer (24px exposed start edge) for desktop inspector panels and responsive create/edit drawers.",
     whenToAvoid:
       "Avoid square-cornered dialog/drawer containers, stacking multiple modals, or losing background scroll lock (overscroll-behavior: contain).",
     a11yRequirements: [
       "Focus trapping via native dialog top-layer showModal() and Escape key dismissal",
-      "Explicit Close button label and ExcludeSemantics on decorative mobile drag handle",
+      "Explicit Close button accessible label and focus restoration to the triggering control",
     ],
-    variants: ["centered dialog (24px)", "slide-over drawer (24px)", "modal bottom sheet (28dp)"],
+    variants: ["centered dialog (24px)", "slide-over drawer (24px)", "responsive sheet (28px)"],
   },
   {
     id: "page-header",
-    name: "PageHeader & AppBar",
+    name: "PageHeader",
     webSymbol: "PageHeader (apps/web/src/components/erp-ui/page-header.tsx)",
-    mobileSymbol: "AppBar + AppSectionHeader (apps/mobile/lib/core/theme/app_theme.dart)",
     purpose:
       "Establishes current workspace location, module context, and top-level safe actions immediately on page load.",
     whenToUse:
@@ -1376,8 +1468,8 @@ export const componentSpecs: readonly ComponentSpec[] = [
     whenToAvoid:
       "Avoid loud all-caps decorative eyebrows or cramming multi-row filter controls inside PageHeader.",
     a11yRequirements: [
-      "Single h1 heading per route on Web preserving chronological heading hierarchy",
-      "Top chrome height budget <= 72px and touch targets >= 48dp on Mobile AppBar icons",
+      "Single h1 heading per route preserving chronological heading hierarchy",
+      "Top chrome height budget <= 72px with >= 44px hit targets on coarse touch viewports",
     ],
     variants: ["standard header", "header with status badge", "header with actions"],
   },
@@ -1385,7 +1477,6 @@ export const componentSpecs: readonly ComponentSpec[] = [
     id: "empty-state",
     name: "EmptyState",
     webSymbol: "EmptyState (apps/web/src/components/erp-ui/empty-state.tsx)",
-    mobileSymbol: "AppEmptyState (apps/mobile/lib/core/widgets/app_feedback.dart)",
     purpose:
       "Explains empty filter results or unpopulated lists calmly with a clear recovery or creation action.",
     whenToUse:
@@ -1393,32 +1484,29 @@ export const componentSpecs: readonly ComponentSpec[] = [
     whenToAvoid: "Avoid rendering a blank container or raw array text when data is empty.",
     a11yRequirements: [
       "Clear heading + recovery description + single actionable button (Clear Filters or Create)",
-      "Decorative icon marked aria-hidden='true' on Web",
+      "Decorative icon marked aria-hidden='true'",
     ],
     variants: ["filtered empty", "initial zero-data", "retry recovery"],
   },
   {
     id: "data-display",
-    name: "ResponsiveTable & LedgerRow",
+    name: "ResponsiveTable & Ledger",
     webSymbol: "ResponsiveTableWrapper (apps/web/src/components/responsive-table.tsx)",
-    mobileSymbol:
-      "AppKeyValueRow + AppMoneyText (apps/mobile/lib/core/widgets/app_layout_primitives.dart, app_money_metric.dart)",
     purpose:
       "Displays dense financial figures, inventory counts, and multi-column comparisons without horizontal page overflow or ambiguous decimals.",
     whenToUse:
-      "Use .responsive-table with tabular numerals for Web financial reports (mode='scroll' on dense analytics), and AppKeyValueRow + AppMoneyText on Mobile.",
+      "Use .responsive-table with tabular numerals for financial reports (mode='scroll' on dense analytics, stackable cards on narrow viewports).",
     whenToAvoid: "Avoid proportional numerals or floating-point rounding on MMK/USD ledger cells.",
     a11yRequirements: [
-      "font-variant-numeric: tabular-nums / FontFeature.tabularFigures() on every quantity and price",
-      "Zero page-level horizontal overflow across 390px mobile to 1536px desktop",
+      "font-variant-numeric: tabular-nums on every quantity and monetary amount",
+      "Zero page-level horizontal overflow across 390px narrow viewports to 1536px wide desktop",
     ],
-    variants: ["scroll analytics table", "stackable worklist table", "mobile ledger row"],
+    variants: ["scroll analytics table", "stackable worklist table", "compact summary ledger"],
   },
   {
     id: "select-checkbox",
     name: "Select & Checkbox",
     webSymbol: "Select / Checkbox (apps/web/src/components/ui/select.tsx, checkbox.tsx)",
-    mobileSymbol: "DropdownButtonFormField / Checkbox / FilterChip (material_ui + AppTheme)",
     purpose:
       "Standardizes branch/customer/status selectors and boolean multi-select toggles with --radius-sm (10px) selects, --radius-xs (6px) checkboxes, uniform borders, and keyboard focus indicators.",
     whenToUse:
@@ -1427,15 +1515,14 @@ export const componentSpecs: readonly ComponentSpec[] = [
       "Avoid duplicating raw <select> class strings or leaving checkboxes with sharp unstyled corners.",
     a11yRequirements: [
       "Explicit Label htmlFor or aria-label paired with >= 3:1 --border-default boundaries",
-      "Visible :focus-visible outline via --focus-ring on Web and >= 48dp touch height on Mobile",
+      "Visible :focus-visible outline via --focus-ring and >= 44px touch height on coarse viewports",
     ],
-    variants: ["default select (10px/14dp)", "disabled select", "rounded checkbox (6px)"],
+    variants: ["default select (10px)", "disabled select", "rounded checkbox (6px)"],
   },
   {
     id: "switch-radio",
     name: "Switch & Radio",
     webSymbol: "Switch / Radio (apps/web/src/components/ui/switch.tsx, radio.tsx)",
-    mobileSymbol: "Switch / RadioListTile (material_ui + AppTheme.switchTheme)",
     purpose:
       "Provides accessible capsule boolean switches (--radius-pill track + --radius-circle thumb) and circular mutually exclusive radio controls (--radius-circle).",
     whenToUse:
@@ -1443,7 +1530,7 @@ export const componentSpecs: readonly ComponentSpec[] = [
     whenToAvoid:
       "Avoid using Switch for multi-step form submissions without clear immediate effect or square-cornered toggles.",
     a11yRequirements: [
-      "role='switch' with aria-checked and visible label on Web",
+      "role='switch' with aria-checked and visible label",
       "forced-colors: active preserves native OS contrast for Switch and Radio",
     ],
     variants: ["capsule switch (pill)", "circular radio (50%)"],
@@ -1453,29 +1540,22 @@ export const componentSpecs: readonly ComponentSpec[] = [
     name: "Liquid Mist Chrome & Overlays",
     webSymbol:
       ".erp-mist-bar / .erp-mist-overlay / .erp-mist-floating (apps/web/src/app/globals.css)",
-    mobileSymbol:
-      "AppGlassSurface / AppBottomSheetScaffold (apps/mobile/lib/core/widgets/app_glass_surface.dart, app_bottom_sheet_scaffold.dart)",
     purpose:
-      "Provides restrained translucent depth exclusively for sticky top chrome, floating POS cart bars, popovers, command palettes, drawers, toasts, and modal bottom sheets per ADR-0011.",
+      "Provides restrained translucent depth exclusively for sticky top chrome, floating POS cart bars, popovers, command palettes, drawers, and toasts per ADR-0011 and ADR-0023.",
     whenToUse:
-      "Apply strictly to approved Layer B floating chrome/overlays (<= 2 simultaneous blur layers per viewport) where scrolling content sits beneath persistent controls.",
+      "Apply strictly to approved Layer B floating chrome/overlays (<= 2 simultaneous blur layers per viewport, <= 16px blur) where scrolling content sits beneath persistent controls.",
     whenToAvoid:
-      "NEVER apply blur/translucency inside scrolling POS product grids, ledger tables, Cards, inputs, Alert banners, NavigationBar (Wave 3B deferred), or printable receipts.",
+      "NEVER apply blur/translucency inside scrolling POS product grids, ledger tables, Cards, inputs, Alert banners, or printable receipts.",
     a11yRequirements: [
       "Alpha-composited WCAG 2.1 AA contrast (>= 4.5:1) over worst-case underlying colors",
-      "Mandatory opaque fallback under prefers-reduced-transparency, prefers-contrast, forced-colors, print, and Flutter highContrast/disableAnimations",
+      "Mandatory opaque fallback under prefers-reduced-transparency, prefers-contrast, forced-colors, and print media",
     ],
-    variants: [
-      "chrome (12px / sigma 10)",
-      "floating (10px / sigma 10)",
-      "overlay (16px / sigma 12)",
-    ],
+    variants: ["chrome (12px)", "floating (10px)", "overlay (16px)"],
   },
   {
     id: "segmented-control",
     name: "Segmented Control",
     webSymbol: "SegmentedControl (apps/web/src/components/ui/segmented-control.tsx)",
-    mobileSymbol: "SegmentedButtonThemeData (apps/mobile/lib/core/theme/app_theme.dart)",
     purpose:
       "Switches mutually exclusive view scopes (date ranges, chart granularity, metric toggles) inside a quiet pill track without competing with primary action buttons.",
     whenToUse:

@@ -1,14 +1,17 @@
-# Liquid Mist Motion System (`v3.3.0`)
+# Web Motion System — Liquid Mist / Liquid Glass (`v3.5.0`)
 
-Canonical motion specification for **Duwun Star Retail ERP** across the **Staff Admin ERP Web Portal (`apps/web`)** and the **Customer-Only Flutter App (`apps/mobile`, iOS & Android)**, backed by [`packages/design-tokens/src/tokens.ts`](../../packages/design-tokens/src/tokens.ts) and governed by [`DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md), [`TOKENS.md`](./TOKENS.md), [`COMPONENTS.md`](./COMPONENTS.md), [`ADR-0011`](../adr/ADR-0011-liquid-mist-v3-materials.md), and [`ADR-0020`](../adr/ADR-0020-apple-hig-advisory-design-review.md).
+> [!IMPORTANT]
+> **Platform Boundary ([`ADR-0023`](../adr/ADR-0023-web-only-liquid-mist-and-independent-flutter-design-system.md))**: This motion specification governs the **Staff Admin ERP Web Portal (`apps/web`)** exclusively via `packages/design-tokens/generated/tokens.css`. Flutter mobile (`apps/mobile`) owns an independent native motion implementation documented in [`apps/mobile/DESIGN.md`](../../apps/mobile/DESIGN.md). Both surfaces honor OS Reduce Motion preferences and avoid layout-thrashing animations.
 
-Live interactive demonstrations & Reduced Motion preview: **`/admin/design-system` → Motion**.
+Canonical Web motion specification for **Duwun Star Retail ERP (`apps/web`)**, backed by [`packages/design-tokens/src/tokens.ts`](../../packages/design-tokens/src/tokens.ts) and governed by [`DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md), [`TOKENS.md`](./TOKENS.md), [`COMPONENTS.md`](./COMPONENTS.md), [`ADR-0010`](../adr/ADR-0010-unified-cross-platform-design-system-and-tokens.md), [`ADR-0011`](../adr/ADR-0011-liquid-mist-v3-materials.md), [`ADR-0016`](../adr/ADR-0016-liquid-mist-v3-1-visual-refinement.md), [`ADR-0019`](../adr/ADR-0019-liquid-mist-v3-2-product-ux-refinement.md), [`ADR-0020`](../adr/ADR-0020-apple-hig-advisory-design-review.md), and [`ADR-0023`](../adr/ADR-0023-web-only-liquid-mist-and-independent-flutter-design-system.md).
+
+Live Web-only demonstrations & Reduced Motion preview: **`/admin/design-system` → Motion**.
 
 ---
 
 ## 1. Motion Philosophy & Five Mandatory Purposes
 
-Duwun Star motion is **calm, precise, natural, subtle, consistent, responsive, and performance-first**. Retail cashiers, warehouse staff, managers, and customers operate these interfaces for hours at a time; motion must clarify state and spatial continuity without adding visual noise or slowing checkout.
+Duwun Star Web motion is **calm, precise, natural, subtle, consistent, responsive, and performance-first**. Retail cashiers, warehouse staff, managers, and accountants operate these interfaces for hours at a time; motion must clarify state and spatial continuity without adding visual noise or slowing checkout.
 
 Every animation must satisfy **at least one** of five operational purposes:
 
@@ -26,26 +29,38 @@ If an animation does not serve one of these purposes, **do not implement it**.
 - Never block pointer or keyboard interaction while a transition is running.
 - Never use elastic, bouncy, spring-overshoot, or playful consumer animations in ERP workflows.
 - Never animate large collections or table rows simultaneously, and avoid decorative stagger delays.
-- Never animate layout-thrashing properties (`width`, `height`, `top`, `left`, `margin`, `padding`, `box-shadow`) or `backdrop-filter` / `BackdropFilter` blur sigma (`ADR-0011`).
+- Never animate layout-thrashing properties (`width`, `height`, `top`, `left`, `margin`, `padding`, `box-shadow` on large surfaces) or `backdrop-filter` blur radius (`ADR-0011`).
 - Keep the interface visually stable during initial paint, loading, filtering, and route changes (target `CLS = 0`).
 
 ---
 
 ## 2. Duration Tokens (`motionDurationCatalog`)
 
-All reusable Web and Flutter components must reference canonical motion duration tokens generated from `packages/design-tokens/src/tokens.ts`. Never hardcode arbitrary durations like `duration-150`, `duration-300`, or `Duration(milliseconds: 250)`.
+All reusable Web components must reference canonical motion duration tokens generated into `packages/design-tokens/generated/tokens.css`. Never hardcode arbitrary durations like `duration-150` or `duration-300`.
 
-| Token      | Duration | Web CSS Variable    | Flutter Constant     | Intended Use                                                                  |
-| :--------- | -------: | :------------------ | :------------------- | :---------------------------------------------------------------------------- |
-| `instant`  |    `0ms` | `--motion-instant`  | `AppMotion.instant`  | Reduced motion collapse and immediate state updates                           |
-| `micro`    |  `120ms` | `--motion-micro`    | `AppMotion.micro`    | Button/tile press feedback, focus outlines, search clear button swap          |
-| `fast`     |  `160ms` | `--motion-fast`     | `AppMotion.fast`     | Hover transitions, switches, checkboxes, tabs, chips, overlay/sheet exits     |
-| `feedback` |  `180ms` | `--motion-feedback` | `AppMotion.feedback` | `StatusBadge` / `AppStatusBadge` tone shifts, toasts, inline alerts           |
-| `normal`   |  `200ms` | `--motion-normal`   | `AppMotion.normal`   | `ModalDialog` enter, segmented controls, Flutter `MaterialApp` theme fade     |
-| `moderate` |  `240ms` | `--motion-moderate` | `AppMotion.moderate` | Popovers, dropdown menus, mobile nav drawer, Flutter modal bottom sheet enter |
-| `page`     |  `260ms` | `--motion-page`     | `AppMotion.page`     | Subtle SPA route content settle and Flutter push route transition             |
+| Token      | Duration | Web CSS Variable    | Intended Use                                                               |
+| :--------- | -------: | :------------------ | :------------------------------------------------------------------------- |
+| `instant`  |    `0ms` | `--motion-instant`  | Reduced motion collapse and immediate state updates                        |
+| `micro`    |  `120ms` | `--motion-micro`    | Button/tile press feedback, focus outlines, search clear button swap       |
+| `fast`     |  `160ms` | `--motion-fast`     | Hover transitions, switches, checkboxes, tabs, chips, overlay/dialog exits |
+| `feedback` |  `180ms` | `--motion-feedback` | `StatusBadge` tone shifts, toasts, inline alerts                           |
+| `normal`   |  `200ms` | `--motion-normal`   | `ModalDialog` enter, segmented controls, standard state settles            |
+| `moderate` |  `240ms` | `--motion-moderate` | `PosCartSheet` enter, `MobileNavDrawer` scroll-snap settle, check draw-on  |
+| `page`     |  `260ms` | `--motion-page`     | Subtle SPA route content settle inside `RouteTransitionShell`              |
 
-> **Compatibility alias**: `--motion-slow` (`motion.slowMs`, `AppMotion.slow`) remains `240ms` as a compatibility alias for `moderate` so existing consumers stay valid without breaking changes.
+> **Compatibility alias**: `--motion-slow` (`motion.slowMs`) remains `240ms` as a compatibility alias for `moderate` so existing consumers stay valid without breaking changes.
+
+### 2.1 Web Liquid Glass Interaction Timings (`liquidGlass.timing` · v3.5.0)
+
+Optical Liquid Glass controls share a dedicated, single-source timing sub-group in `packages/design-tokens/src/tokens.ts` (`liquidGlass.timing`), emitted to `packages/design-tokens/generated/tokens.css` (`--lg-*`):
+
+| TS Token (`liquidGlass.timing`) | Duration | Reduced Motion | Web CSS Variable                                                                | Intended Use                                                                                   |
+| :------------------------------ | -------: | -------------: | :------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------- |
+| `segmentedGlideMs`              |  `420ms` |          `0ms` | `--lg-seg-duration` (`--lg-seg-ease`: `cubic-bezier(0.22, 1, 0.36, 1)`)         | `SegmentedControl` traveling optical lens                                                      |
+| `popupOpenMs`                   |  `230ms` |          `0ms` | `--lg-popup-open` (`--lg-popup-ease-open`: `cubic-bezier(0.22, 1.12, 0.36, 1)`) | Quick-tempo `GlassSelect`, `GlassDropdownMenu`, `GlassMenu`, and `[data-erp-popover]` entrance |
+| `popupCloseMs`                  |  `185ms` |          `0ms` | `--lg-popup-close` (`--lg-popup-ease-close`: `cubic-bezier(0.22, 1, 0.36, 1)`)  | Quick-tempo `GlassSelect`, `GlassDropdownMenu`, `GlassMenu`, and `[data-erp-popover]` exit     |
+
+All three `liquidGlass.timing` tokens collapse to `0ms` under `@media (prefers-reduced-motion: reduce)`, paired with WebGL2 pointer-catchlight redraw freeze and `Switch` transient touch-lens suppression (§7).
 
 ---
 
@@ -53,16 +68,16 @@ All reusable Web and Flutter components must reference canonical motion duration
 
 Liquid Mist consolidates easing curves into **four non-redundant semantic tokens**:
 
-| Token      | Cubic-Bezier / Curve         | Web CSS Variable  | Flutter Constant          | Intended Use                                                                                    |
-| :--------- | :--------------------------- | :---------------- | :------------------------ | :---------------------------------------------------------------------------------------------- |
-| `standard` | `cubic-bezier(0.2, 0, 0, 1)` | `--ease-standard` | `AppMotion.curveStandard` | Primary curve for in-place state changes, controls, switches, tabs, badges, and emphasized sets |
-| `enter`    | `cubic-bezier(0, 0, 0.2, 1)` | `--ease-enter`    | `AppMotion.curveEnter`    | Deceleration curve so entering dialogs, popovers, toasts, sheets, and routes settle naturally   |
-| `exit`     | `cubic-bezier(0.4, 0, 1, 1)` | `--ease-exit`     | `AppMotion.curveExit`     | Acceleration curve so dismissing overlays and sheets leave quickly without lingering            |
-| `linear`   | `linear`                     | `--ease-linear`   | `AppMotion.curveLinear`   | Constant-rate indicators (subtle skeleton pulse, progress rotation, reduced-motion fallback)    |
+| Token      | Cubic-Bezier / Curve         | Web CSS Variable  | Intended Use                                                                                    |
+| :--------- | :--------------------------- | :---------------- | :---------------------------------------------------------------------------------------------- |
+| `standard` | `cubic-bezier(0.2, 0, 0, 1)` | `--ease-standard` | Primary curve for in-place state changes, controls, switches, tabs, badges, and emphasized sets |
+| `enter`    | `cubic-bezier(0, 0, 0.2, 1)` | `--ease-enter`    | Deceleration curve so entering dialogs, popovers, toasts, sheets, and routes settle naturally   |
+| `exit`     | `cubic-bezier(0.4, 0, 1, 1)` | `--ease-exit`     | Acceleration curve so dismissing overlays and sheets leave quickly without lingering            |
+| `linear`   | `linear`                     | `--ease-linear`   | Constant-rate indicators (subtle skeleton pulse, progress rotation, reduced-motion fallback)    |
 
 ### Consolidation & Naming Notes
 
-- **Emphasized consolidated into Standard**: Both Standard and Emphasized evaluate to `cubic-bezier(0.2, 0, 0, 1)`. Keeping a duplicate alias with an identical value creates confusion without visual benefit, so Liquid Mist exposes one canonical `standard` curve.
+- **Emphasized consolidated into Standard**: Both Standard and Emphasized evaluate to `cubic-bezier(0.2, 0, 0, 1)`. Liquid Mist exposes one canonical `standard` curve.
 - **Collision-safe CSS variable names**: Web uses `--ease-enter` (Standard Out) and `--ease-exit` (Standard In) instead of `--ease-out` / `--ease-in` to avoid colliding with Tailwind CSS v4's built-in `@theme` utility variables.
 
 ---
@@ -71,66 +86,64 @@ Liquid Mist consolidates easing curves into **four non-redundant semantic tokens
 
 Movement is intentionally restrained so dense retail screens never feel jumpy:
 
-| Token         |   Value | Web CSS Variable          | Flutter Constant          | Intended Use                                                       |
-| :------------ | ------: | :------------------------ | :------------------------ | :----------------------------------------------------------------- |
-| `micro`       |   `2px` | `--motion-distance-micro` | `AppMotion.distanceMicro` | Subtle clickable table row chevron nudge (`.erp-row-chevron`)      |
-| `sm`          |   `4px` | `--motion-distance-sm`    | `AppMotion.distanceSm`    | Popover vertical settle (`-4px`) and SPA route settle (`4px`)      |
-| `md`          |   `8px` | `--motion-distance-md`    | `AppMotion.distanceMd`    | Dialog entrance settle (`8px`), toast slide (`8px`), push distance |
-| `press`       | `0.985` | `--motion-scale-press`    | `AppMotion.scalePress`    | Tactile button/POS quick-pick press feedback (`0ms` / `1` reduced) |
-| `subtleEnter` |  `0.98` | `--motion-scale-enter`    | `AppMotion.scaleEnter`    | Subtle `ModalDialog` entrance scale (`0.98 -> 1.0`, no bounce)     |
+| Token         |   Value | Web CSS Variable          | Intended Use                                                        |
+| :------------ | ------: | :------------------------ | :------------------------------------------------------------------ |
+| `micro`       |   `2px` | `--motion-distance-micro` | Subtle clickable table row chevron nudge (`.erp-row-chevron`)       |
+| `sm`          |   `4px` | `--motion-distance-sm`    | Popover vertical settle (`-4px`) and SPA route settle (`4px`)       |
+| `md`          |   `8px` | `--motion-distance-md`    | Dialog entrance settle (`8px`), toast slide (`8px`), sheet entrance |
+| `press`       | `0.985` | `--motion-scale-press`    | Tactile button/POS quick-pick press feedback (`0ms` / `1` reduced)  |
+| `subtleEnter` |  `0.98` | `--motion-scale-enter`    | Subtle `ModalDialog` entrance scale (`0.98 -> 1.0`, no bounce)      |
 
 ---
 
-## 5. Component Animation Patterns (Web & Flutter)
+## 5. Web Component Animation Patterns (`apps/web`)
 
-| Component / Surface      | Web Implementation (`apps/web`)                                                                                                              | Flutter Implementation (`apps/mobile`)                                                                                           |
-| :----------------------- | :------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------- |
-| **Buttons & POS Tiles**  | `Button` (`--motion-micro` press `scale(var(--motion-scale-press))`, `--motion-fast` hover colors); POS tiles drop `box-shadow` transitions  | `AppButton` (`animationDuration: AppMotion.duration(context, AppMotion.micro)`, `AnimatedSwitcher` for loading spinner/icon)     |
-| **Inputs & Search**      | `Input`, `Textarea`, `Select`, `SearchInput` (`--motion-micro` border/ring & clear-button transitions)                                       | `AppTextField`, `AppSearchField` (`AnimatedSwitcher` `AppMotion.micro` for clear button without horizontal shift)                |
-| **Switches & Toggles**   | `Switch`, `Checkbox`, `Radio`, `SegmentedControl`, `.erp-tab`, `.erp-chip` (`--motion-fast` `--ease-standard`)                               | Material 3 `Switch`, `Checkbox`, `ChoiceChip` / `FilterChip` via `AppTheme`                                                      |
-| **Cards & Table Rows**   | `Card interactive` (`.erp-card-interactive`, `--motion-fast` border/surface tint); static `Card variant="metric"`; `.erp-row-chevron` `2px`  | `AppCard` Material InkWell feedback; opaque list rows stay horizontally static                                                   |
-| **Popovers & Dropdowns** | `[data-erp-popover][popover="auto"]` using `@starting-style` + `allow-discrete` (`240ms` enter / `160ms` exit, `-4px`, constant blur)        | Material 3 `PopupMenuThemeData` & tooltips                                                                                       |
-| **Dialogs**              | `ModalDialog` (`dialog:not(.nav-drawer-dialog)` `@starting-style`: `200ms` enter / `160ms` exit, `8px` + `0.98`, `ModalStackManager` intact) | Material 3 `DialogThemeData` with calm fade/scale                                                                                |
-| **Bottom Sheets**        | `PosCartSheet` (`ModalDialog`-backed native top-layer sheet)                                                                                 | `AppBottomSheetScaffold` + `showAppGlassModalBottomSheet` passing `sheetAnimationStyle: AppMotion.sheetAnimationStyle(context)`  |
-| **StatusBadge**          | `.erp-status-badge` (`--motion-feedback` `180ms` color/bg/border cross-fade only; fixed height, zero bounce)                                 | `AppStatusBadge` (`AnimatedContainer` `AppMotion.feedback` `curveStandard` color/border transition; `Duration.zero` reduced)     |
-| **Loading & Feedback**   | `TableSkeleton` (`.erp-skeleton-pulse` `1.6s` linear opacity, static when reduced); `.erp-toast-card` (`180ms` `8px`); opaque inline `Alert` | `AppLoadingState` & `AppButton` loading collapse `CircularProgressIndicator` to a static ring (`value: 0.72`) when reduced       |
-| **Sidebar / App Shell**  | Sidebar toggles cleanly without `transition-[width]` layout thrash; `MobileNavDrawer` uses `motion.moderateMs` (`0ms` under reduced motion)  | `PortalShellScreen` opaque `NavigationBar` (`animationDuration: AppMotion.duration(context, AppMotion.fast)`) & `NavigationRail` |
+| Component / Surface      | Web Implementation (`apps/web`)                                                                                                                                                                                                                                                                                                                |
+| :----------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Buttons & POS Tiles**  | Standard inline `default`/`destructive` `Button` and `<Button asChild>` share one CSS diamond-rim specular surface (`--motion-micro` press `scale(var(--motion-scale-press))`, hover `-0.5px` lift); live WebGL2 `<GlassSurface>` reserved for `glass`, `floating*`, and `GlassActionButton` (pointer catchlights frozen under reduced motion) |
+| **Inputs & Search**      | `Input`, `Textarea`, `Select`, `SearchInput` (`--motion-micro` border/ring & clear-button transitions)                                                                                                                                                                                                                                         |
+| **Switches & Toggles**   | `Switch` (`--motion-micro` `120ms` + transient press/active touch-lens pill elongation `1rem -> 1.375rem` with `--lg-seg-ease`, collapsing to static under reduced motion); `SegmentedControl` (`--lg-seg-duration: 420ms`); `Checkbox`, `Radio`, `.erp-tab`, `.erp-chip` (`--motion-fast` `--ease-standard`)                                  |
+| **Cards & Table Rows**   | `Card interactive` (`.erp-card-interactive`, `--motion-fast` border/surface tint); static `Card variant="metric"`; `.erp-row-chevron` `2px`                                                                                                                                                                                                    |
+| **Popovers & Dropdowns** | `GlassSelect`, `GlassDropdownMenu`, `GlassMenu`, frosted `header-user-menu-popover`, and `[data-erp-popover][popover="auto"]` (`--lg-popup-open: 230ms` / `--lg-popup-close: 185ms`, `0ms` reduced, constant blur)                                                                                                                             |
+| **Dialogs**              | `ModalDialog` (100% opaque body + `1px` `.erp-modal-rim` top specular rim, `@starting-style`: `200ms` enter / `160ms` exit, `8px` + `0.98`, `ModalStackManager` intact)                                                                                                                                                                        |
+| **Bottom Sheets**        | `PosCartSheet` (`ModalDialog`-backed native top-layer sheet, `240ms` enter / `160ms` exit)                                                                                                                                                                                                                                                     |
+| **StatusBadge**          | `.erp-status-badge` (`--motion-feedback` `180ms` color/bg/border cross-fade only; fixed height, zero bounce)                                                                                                                                                                                                                                   |
+| **Loading & Feedback**   | `TableSkeleton` (`.erp-skeleton-pulse` `1.6s` linear opacity, static when reduced); `.erp-toast-card` (`180ms` `8px`); opaque inline `Alert`                                                                                                                                                                                                   |
+| **Sidebar / App Shell**  | Sidebar toggles cleanly without `transition-[width]` layout thrash; `MobileNavDrawer` uses `motion.moderateMs` (`0ms` under reduced motion); `.erp-mist-bar::after` adds static `14px` gradient scroll-edge feather                                                                                                                            |
 
 ---
 
-## 6. Navigation Animation Rules
-
-### Web (`apps/web`)
+## 6. Web Navigation Animation Rules (`apps/web`)
 
 - **Anchored Shell Chrome**: The sidebar (`DRAWER`), `TopMenuBar`, and sticky `AdminUtilityBar` never slide or remount during client navigation.
 - **Subtle Content Settle (`RouteTransitionShell`)**: Mounted strictly inside `<main>` in `ErpShell`, applying `.erp-route-enter` (`--motion-page` `260ms`, `--ease-enter`, opacity `0.4 -> 1` + `translateY(4px -> 0)`) **only on subsequent client pathname changes** (never on first paint or full reload). The class is removed immediately on `animationend` so no persistent `transform` can interfere with nested `position: fixed` elements.
 - **Dedicated Full-Page ERP Routes**: Per [`COMPONENTS.md`](./COMPONENTS.md), `SlideOverDrawer` has been retired in favor of dedicated App Router pages (`/new`, `/[id]`, `/[id]/edit`, `/[id]/statement`) with `PageHeader` breadcrumbs and `?returnTo=` round-trips. Full-page routes use the same subtle `RouteTransitionShell` settle rather than horizontal drawer slides.
 
-### Flutter (`apps/mobile`)
-
-- **Theme-Level Page Transitions (`AppMotion` / `LiquidMistPageTransitionsBuilder`)**: Wired in `AppTheme` for both `TargetPlatform.iOS` and `TargetPlatform.android`, and applied on `go_router` detail routes (`PortalInvoiceDetailScreen`, `PortalReceiptDetailScreen`) via `buildLiquidMistPage(...)`.
-- **Subtle Continuity + Native Back Gesture**: Pushes gently combine a `260ms` (`AppMotion.page`) opacity fade (`0.4 -> 1`) and `4%` directional settle (`--ease-enter`), pop faster in `160ms` (`AppMotion.fast`, `--ease-exit`), and preserve native iOS swipe-back (`route.popGestureInProgress`).
-- **Theme Mode Switch**: `MaterialApp.router` uses `themeAnimationDuration: AppMotion.normal` (`200ms`) and `themeAnimationCurve: AppMotion.curveStandard`.
-
 ---
 
-## 7. Motion Consistency Policy
+## 7. Reduce Motion Discipline (`v3.5.0`)
 
-Liquid Mist keeps smooth, compositor-first animations enabled consistently across Web (`apps/web`) and Flutter (`apps/mobile`) without an in-app or OS reduced-motion suppression mode. High-contrast, reduced-transparency, and forced-colors surface fallbacks remain active for legibility.
+`apps/web` honors `@media (prefers-reduced-motion: reduce)` consistently without sacrificing state clarity or functional legibility:
+
+- **Zero-Duration Optical Timings (`tokens.css`)**: Collapses `--lg-seg-duration`, `--lg-popup-open`, and `--lg-popup-close` to `0ms`.
+- **WebGL2 Catchlight Freeze (`glass-surface.tsx` / `liquid-glass-engine.ts`)**: `shouldEnableGlassPointerMotion()` disables pointer-tracking catchlight redraws inside `<GlassSurface>` so optical glass lenses stay statically lit without per-pointer-move repaints.
+- **`Switch` Touch-Lens & Control Suppression (`globals.css`)**: Collapses `.erp-switch` / `.erp-switch-thumb` transition duration to `0ms`, disables active thumb elongation (`width: 1rem`), and suppresses press scales.
+- **Opaque Visual Fallbacks (`ADR-0011`)**: High-contrast (`prefers-contrast: more`), reduced-transparency (`prefers-reduced-transparency: reduce`), `forced-colors: active`, and `@media print` degrade all translucent glass chrome cleanly to 100% solid opaque surfaces and hide `.erp-mist-bar::after`, `.erp-modal-rim`, `.erp-toast-glow`, and `.erp-lg-canvas`.
 
 ---
 
 ## 8. Performance Requirements
 
 - **Compositor-Only Properties**: Animate strictly `transform` and `opacity` for movement/entrances, and lightweight color/border properties for small controls (`Button`, `Input`, `StatusBadge`).
-- **Forbidden Animated Properties**: Never transition `width`, `height`, `top`, `left`, `margin`, `padding`, `box-shadow`, or `backdrop-filter`.
-- **Liquid Mist Blur Budget (`ADR-0011`)**: Popovers, dialogs, and bottom sheets keep constant blur radius (`<= 16px` Web / `sigma <= 14` Flutter) across `<= 2` active blur regions per viewport; blur is never interpolated frame-by-frame.
+- **Forbidden Animated Properties**: Never transition `width`, `height`, `top`, `left`, `margin`, `padding`, or `backdrop-filter`.
+- **Liquid Mist Blur Budget (`ADR-0011`)**: Popovers, dialogs, and sheets keep constant blur radius (`<= 16px`) across `<= 2` active blur regions per viewport; blur is never interpolated frame-by-frame, and the `14px` gradient scroll-edge feather (`.erp-mist-bar::after`) adds **zero** extra blur regions.
+- **WebGL2 Layer Discipline (`v3.5.0`)**: Standard inline `default`/`destructive` `<Button>` and `<Button asChild>` render with pure CSS diamond-rim specular surfaces rather than WebGL2 canvases to keep GPU overhead minimal, reserving live `<GlassSurface>` strictly for floating/optical controls.
 - **No Persistent `will-change`**: Do not leave blanket `will-change: transform` on large lists or cards; let native CSS `@starting-style` and short keyframe animations promote layers only while active.
-- **Targets**: Maintain smooth `~60 FPS` interactions and `CLS = 0` on desktop, tablet POS, and mobile viewports.
+- **Targets**: Maintain smooth `~60 FPS` interactions and `CLS = 0` on desktop, tablet POS, and mobile web viewports.
 
 ---
 
-## 9. Cross-Platform Alignment & Token Sync Rules
+## 9. Web Token Sync Rules (`ADR-0023`)
 
 1. Edit motion tokens **only** in [`packages/design-tokens/src/tokens.ts`](../../packages/design-tokens/src/tokens.ts).
 2. Regenerate and verify:
@@ -139,8 +152,8 @@ Liquid Mist keeps smooth, compositor-first animations enabled consistently acros
    pnpm --filter @retail-erp/design-tokens build
    pnpm --filter @retail-erp/design-tokens check:sync
    ```
-3. Never manually edit `packages/design-tokens/generated/tokens.css` or `apps/mobile/lib/core/theme/app_tokens.g.dart`.
-4. Verify token parity in `packages/design-tokens/src/tokens.spec.ts`, `apps/web/src/features/design-system/design-system-explorer.spec.ts`, `apps/mobile/test/unit/design_tokens_test.dart`, and `apps/mobile/test/widget/motion_system_test.dart`.
+3. Never manually edit `packages/design-tokens/generated/tokens.css`.
+4. Verify token integrity in `packages/design-tokens/src/tokens.spec.ts` and `apps/web/src/features/design-system/design-system-explorer.spec.ts`.
 
 ---
 
@@ -148,16 +161,18 @@ Liquid Mist keeps smooth, compositor-first animations enabled consistently acros
 
 ### Acceptable
 
-- Subtle `120ms` press scale (`0.985`) on `Button` and POS quick-pick tiles (disabled under reduced motion).
+- Subtle `120ms` press scale (`0.985`) on `Button` and POS quick-pick tiles, and transient press/active `Switch` touch-lens gleam (all disabled/collapsed under reduced motion).
 - `160ms` border/surface hover transitions on `Card interactive`, controls, and clickable table row highlights with `2px` `.erp-row-chevron` nudge.
-- `180ms` color-only `StatusBadge` / `AppStatusBadge` state transitions and `8px` toast arrival.
-- `200ms–240ms` `@starting-style` dialog/popover entrances and `AppBottomSheetScaffold` sheet transitions with faster `160ms` exits.
-- `260ms` `4px` SPA content settle inside `RouteTransitionShell` and Flutter `LiquidMistPageTransitionsBuilder` detail transitions.
+- `180ms` color-only `StatusBadge` state transitions and `8px` toast arrival.
+- `185ms` / `230ms` Quick-tempo glass popup exits/entrances (`--lg-popup-close` / `--lg-popup-open`) and `200ms–240ms` dialog / `PosCartSheet` transitions (`0ms` under reduced motion).
+- `420ms` ease-out `SegmentedControl` lens glide (`--lg-seg-duration`, `0ms` under reduced motion).
+- `260ms` `4px` SPA content settle inside `RouteTransitionShell`.
 
 ### Unacceptable (Keep Static)
 
 - **Financial totals, invoice line items, and KPI `MetricStrip` cards**: Zero hover lift, zero number-counting tickers, zero animated shadows.
 - **Dense table cells & large product grids**: Never stagger-animate rows on render/filter, never slide rows horizontally on hover.
 - **POS barcode input & checkout totals**: Zero animation delay when scanning SKUs or updating cart subtotals/change due.
+- **Reduced-motion WebGL2 catchlights**: Never run pointer-tracking catchlight redraws when `prefers-reduced-motion: reduce` is active.
 - **Navigation chrome & print sheets**: Sidebar width toggles snap cleanly without layout animation; `@media print` renders statically.
 - **Auto-playing promotional or decorative loops**: Nothing in `/admin/design-system` or ERP workspaces auto-plays decorative animations on load.

@@ -624,7 +624,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
             {canAdjust ? (
               <Button asChild size="sm" variant="outline" className="gap-1.5">
                 <Link href={adjustProductHref}>
-                  <Sliders className="size-3.5" aria-hidden="true" />
+                  <Sliders className="size-3.5 shrink-0" aria-hidden="true" />
                   <span>{t("actions.adjustStock")}</span>
                 </Link>
               </Button>
@@ -640,12 +640,12 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                   onClick={() => toggleActiveMutation.mutate(!detail.isActive)}
                   className="gap-1.5"
                 >
-                  <Power className="size-3.5" aria-hidden="true" />
+                  <Power className="size-3.5 shrink-0" aria-hidden="true" />
                   <span>{detail.isActive ? t("actions.deactivate") : t("actions.activate")}</span>
                 </Button>
                 <Button asChild size="sm" data-testid="product-detail-edit-btn" className="gap-1.5">
                   <Link href={editHref}>
-                    <Pencil className="size-3.5" aria-hidden="true" />
+                    <Pencil className="size-3.5 shrink-0" aria-hidden="true" />
                     <span>{t("actions.edit")}</span>
                   </Link>
                 </Button>
@@ -674,7 +674,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                 {t("catalog.inspector.baseSellingPrice")}
               </dt>
               <dd className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <span className="erp-type-page-title text-[var(--text-primary)] tabular-nums">
+                <span className="erp-type-financial-amount text-[var(--text-primary)] tabular-nums">
                   {formatMoneyDisplay(detail.defaultSellingPrice, currencyScale, currency)}
                 </span>
                 <span className="erp-type-caption font-mono text-[var(--text-muted)]">
@@ -696,7 +696,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
 
             <div className="min-w-0 space-y-0.5">
               <dt className="erp-type-label text-[var(--text-muted)]">{t("table.wacCost")}</dt>
-              <dd className="erp-type-page-title text-[var(--text-secondary)] tabular-nums">
+              <dd className="erp-type-financial-amount text-[var(--text-secondary)] tabular-nums">
                 {formatMoneyDisplay(detail.averageCost, currencyScale, currency)}
               </dd>
               <p className="erp-type-caption text-[var(--text-muted)] tabular-nums">
@@ -710,7 +710,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                 {detail.isTaxExempt ? (
                   <StatusBadge status="NEUTRAL" label={t("catalog.inspector.taxExemptLabel")} />
                 ) : (
-                  <span className="erp-type-page-title text-[var(--text-primary)] tabular-nums">
+                  <span className="erp-type-financial-amount text-[var(--text-primary)] tabular-nums">
                     {detail.taxRate}%
                   </span>
                 )}
@@ -989,7 +989,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                                 onClick={() => handleRemoveConversion(conv.unitId)}
                                 aria-label={`${t("actions.remove")}: ${conv.unitCode}`}
                               >
-                                <Trash2 className="size-3" aria-hidden="true" />
+                                <Trash2 className="size-3 shrink-0" aria-hidden="true" />
                               </Button>
                             </td>
                           ) : null}
@@ -1195,7 +1195,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                                     title={t("catalog.inspector.togglePreferredTitle")}
                                     aria-label={t("catalog.inspector.togglePreferredTitle")}
                                   >
-                                    <Star className="size-3" aria-hidden="true" />
+                                    <Star className="size-3 shrink-0" aria-hidden="true" />
                                   </Button>
                                   <Button
                                     type="button"
@@ -1206,7 +1206,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                                     title={t("catalog.inspector.unlinkSupplierTitle")}
                                     aria-label={t("catalog.inspector.unlinkSupplierTitle")}
                                   >
-                                    <Trash2 className="size-3" aria-hidden="true" />
+                                    <Trash2 className="size-3 shrink-0" aria-hidden="true" />
                                   </Button>
                                 </div>
                               </td>
@@ -1305,7 +1305,10 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
           <Card variant="surface" data-testid="product-attachments-section">
             <CardHeader className="border-b border-[var(--border-subtle)]">
               <CardTitle className="flex items-center gap-1.5">
-                <Paperclip className="size-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+                <Paperclip
+                  className="size-3.5 shrink-0 text-[var(--text-muted)]"
+                  aria-hidden="true"
+                />
                 <span>{t("detailNav.attachments")}</span>
               </CardTitle>
             </CardHeader>
@@ -1365,7 +1368,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                         }
                       }}
                     >
-                      <Download className="me-1 size-3" aria-hidden="true" />
+                      <Download className="me-1 size-3 shrink-0" aria-hidden="true" />
                       <span>{t("detailNav.downloadAttachment")}</span>
                     </Button>
                     {attachmentPreviewQuery.data ? (
@@ -1375,7 +1378,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                           target="_blank"
                           rel="noopener noreferrer"
                         >
-                          <ExternalLink className="me-1 size-3" aria-hidden="true" />
+                          <ExternalLink className="me-1 size-3 shrink-0" aria-hidden="true" />
                           <span>{t("detailNav.openAttachment")}</span>
                         </a>
                       </Button>
@@ -1388,7 +1391,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                         disabled={updateAttachmentMutation.isPending}
                         onClick={() => updateAttachmentMutation.mutate(null)}
                       >
-                        <Trash2 className="me-1 size-3" aria-hidden="true" />
+                        <Trash2 className="me-1 size-3 shrink-0" aria-hidden="true" />
                         <span>{t("actions.remove")}</span>
                       </Button>
                     ) : null}

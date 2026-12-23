@@ -15,7 +15,7 @@ HIG file names refer to `.agents/skills/apple-design/references/hig/`. Liquid Mi
 - **Checks**:
   - One primary action per section; hierarchy from the 15 type roles, not ad-hoc weights.
   - Status color appears only for real exception states, always with icon + text.
-  - Spacing on the 4px grid (`--space-*` / `AppSpacing`); radius from `--radius-*` / `AppRadius`.
+  - Spacing on the 4px grid (`--space-*`); radius from `--radius-*`.
   - One icon family per surface, weight-matched to adjacent text; icon-only controls labelled.
   - Light and Dark both reviewed; Royal Indigo used with restraint (`ADR-0016`).
   - Craft: what is the screen's single job, and is boldness spent in one place (financial total,
@@ -32,16 +32,12 @@ HIG file names refer to `.agents/skills/apple-design/references/hig/`. Liquid Mi
     alpha-composited Liquid Mist layers over worst-case underlays.
   - Keyboard: full POS and form flows without a pointer, visible `--focus-ring`, logical order,
     Escape/focus trap/focus restore on `ModalDialog`, `PosCartSheet`, `CommandPalette`.
-  - Targets: Web coarse `44px` (compact `36px`, POS primary `44px`), Mobile `48dp`.
-  - Text scaling: Web zoom 200% and Flutter `2.0x` without overflow; Myanmar line heights
-    (`1.45`/`1.6` Web, `1.6` floor Flutter) without clipped diacritics; truncation minimized
+  - Targets: Web fine `24px`, coarse `36px` shared controls, POS primary `44px` (`.erp-touch-primary`).
+  - Text scaling: Web zoom 200% without overflow; Myanmar line heights (`1.45` headings / `1.6` body) without clipped diacritics; truncation minimized
     (`typography.md › Supporting Dynamic Type`).
-  - Screen readers: semantic labels, `aria-live`/`Semantics(liveRegion)` for blocking errors,
-    `MergeSemantics` for key–value rows, localized EN/MY labels (no raw enum leaks).
-  - Reduced motion (`prefers-reduced-motion`, `MediaQuery.disableAnimationsOf`), reduced
-    transparency / high contrast / `forced-colors` opaque fallbacks (`ADR-0011`).
-- **Evidence**: `apps/web/e2e/v33-materials-and-a11y.spec.ts`, Flutter `meetsGuideline` tests and
-  goldens under `apps/mobile/test/`.
+  - Screen readers: semantic labels, `aria-live` / `role="alert"` for blocking errors, localized EN/MY labels (no raw enum leaks).
+  - Reduced motion (`prefers-reduced-motion: reduce`), reduced transparency / high contrast / `forced-colors` opaque fallbacks (`ADR-0011`).
+- **Evidence**: `apps/web/e2e/v33-materials-and-a11y.spec.ts`, `apps/web/e2e/design-system.spec.ts`.
 
 ## C. Interaction Review
 
@@ -61,9 +57,8 @@ HIG file names refer to `.agents/skills/apple-design/references/hig/`. Liquid Mi
 ## D. Motion Review
 
 - **Scope**: duration, easing, gesture feedback, navigation transitions, reduced-motion behavior, performance.
-- **HIG files**: `motion.md`, `feedback.md`, `gestures.md`, `playing-haptics.md` (iOS only), `materials.md`.
-- **Liquid Mist sources**: `TOKENS.md` §4 (`--motion-fast 120ms`, `--motion-normal 160ms`,
-  `--motion-slow 220ms`, `--ease-standard cubic-bezier(0.2, 0, 0, 1)`), `AppMotion`, `DESIGN_SYSTEM.md` §3.4.
+- **HIG files**: `motion.md`, `feedback.md`, `gestures.md`, `materials.md`.
+- **Liquid Mist sources**: `TOKENS.md` §4 & §4.1 (`--motion-*`, `--ease-*`, `--lg-seg-duration`, `--lg-popup-open`/`--lg-popup-close`), `MOTION.md`, `DESIGN_SYSTEM.md`.
 - **Checks**:
   - Durations/easing come from motion tokens; no literal `ms` values or ad-hoc curves in features.
   - No motion on high-frequency cashier interactions beyond token-level state transitions
@@ -74,15 +69,13 @@ HIG file names refer to `.agents/skills/apple-design/references/hig/`. Liquid Mi
 
 ## E. Liquid Mist Compliance Review
 
-- **Scope**: canonical tokens, shared components, semantic variants, design documentation, Web/Flutter consistency.
-- **Sources**: the merge checklist in `DESIGN_SYSTEM.md` §6, `COMPONENTS.md` §1 parity matrix,
-  `TOKENS.md`, `ADR-0010`, `ADR-0011`.
+- **Scope**: canonical Web tokens, shared Web components, semantic variants, design documentation (`ADR-0023` — Web-only; Flutter mobile is governed separately in `apps/mobile/DESIGN.md`).
+- **Sources**: the merge checklist in `DESIGN_SYSTEM.md` §6, `COMPONENTS.md` §1,
+  `TOKENS.md`, `ADR-0010`, `ADR-0011`, `ADR-0023`.
 - **Checks**:
-  - Tokens generated from `packages/design-tokens/src/tokens.ts`; `check:sync` clean.
-  - Shared primitives reused (`Button`, `Card`, `StatusBadge`, `ResponsiveTableWrapper`,
-    `AppButton`, `AppCard`, `AppStatusBadge`); no feature-local re-implementations.
+  - Tokens generated from `packages/design-tokens/src/tokens.ts` into `tokens.css`; `check:sync` clean.
+  - Shared Web primitives reused (`Button`, `Card`, `StatusBadge`, `ResponsiveTableWrapper`, `ModalDialog`, `GlassSelect`, `GlassDropdownMenu`); no feature-local re-implementations.
   - Semantic variants used as documented (`Card` `metric|worklist|form|inspector|warning`).
-  - Web and Flutter render the same status tone, label, and icon for the same domain state.
   - Documentation contradictions (spec vs code vs docs) reported as findings with a proposed
     doc update — the reviewer does not pick a side silently.
 - **Evidence**: `pnpm --filter @retail-erp/design-tokens check:sync`,
@@ -106,11 +99,6 @@ grep -rnE "duration-[0-9]+|transition-all|\bease-(in|out|in-out|linear)\b" apps/
 # Web: accessibility leads
 grep -rnE "<div[^>]*onClick" apps/web/src
 grep -rnE "<img\b" apps/web/src   # then confirm each has meaningful alt text
-# Flutter: raw styles outside the theme layer
-grep -rnE "fontSize:|FontWeight\.|Color\(0x|Colors\.[a-z]" apps/mobile/lib/features
-grep -rnE "BorderRadius\.circular\([0-9]" apps/mobile/lib
-grep -rnE --exclude=app_glass_surface.dart "BackdropFilter|ImageFilter\.blur" apps/mobile/lib
-grep -rnE "Duration\(milliseconds: [0-9]+\)" apps/mobile/lib/features
 ```
 
 - **Expensive rendering**: blur on scrolling content, animated filters, unbounded lists without

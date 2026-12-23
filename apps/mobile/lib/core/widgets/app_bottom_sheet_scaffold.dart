@@ -3,33 +3,38 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_l10n.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
-import 'app_glass_surface.dart';
 import 'app_layout_primitives.dart';
 
-/// Opens a modal bottom sheet framed with Liquid Mist (`ADR-0011` / `ADR-0021`)
-/// on the root navigator so underlying route blurs automatically suppress to opaque
-/// surfaces while the sheet's overlay glass is active (`<= 2` active blur budget).
-Future<T?> showAppGlassModalBottomSheet<T>({
+/// Opens a standard opaque native Material 3 modal bottom sheet (`28 dp` top
+/// corners, `colors.surfaceElevated`, zero `BackdropFilter`) on the root navigator.
+Future<T?> showAppModalBottomSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool useRootNavigator = true,
 }) {
+  final colors = context.appColors;
+  final isDark = Theme.of(context).brightness == Brightness.dark;
   return showModalBottomSheet<T>(
     context: context,
     useRootNavigator: useRootNavigator,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: context.appMaterials.scrimBg,
+    backgroundColor: colors.surfaceElevated,
+    barrierColor: isDark ? AppPalette.darkScrim : AppPalette.lightScrim,
     elevation: 0,
+    clipBehavior: Clip.antiAlias,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+    ),
     sheetAnimationStyle: AppMotion.sheetAnimationStyle(context),
     builder: builder,
   );
 }
 
-/// Shared modal bottom sheet frame encapsulating [AppGlassSurface],
-/// [AppSheetDragHandle], accessible header, 48 dp Close action, keyboard inset
-/// scroll handling, and optional [SelectionArea].
+/// Shared opaque Material 3 modal bottom sheet frame encapsulating a solid
+/// `colors.surfaceElevated` surface, crisp `1 dp` border, [AppSheetDragHandle],
+/// accessible header, `48 dp` Close action, keyboard inset scroll handling,
+/// and optional [SelectionArea].
 class AppBottomSheetScaffold extends StatelessWidget {
   const AppBottomSheetScaffold({
     super.key,
@@ -56,6 +61,7 @@ class AppBottomSheetScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = context.appColors;
+    final highContrast = context.isHighContrast;
     final isMyanmar = context.isMyanmarLocale;
     final titleMyanmar = isMyanmar || (title != null && _myanmarScriptPattern.hasMatch(title!));
     final viewInsetBottom = MediaQuery.viewInsetsOf(context).bottom;
@@ -143,9 +149,16 @@ class AppBottomSheetScaffold extends StatelessWidget {
       ],
     );
 
-    return AppGlassSurface(
-      tier: AppGlassTier.overlay,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+    final Color borderColor = highContrast ? colors.controlBorder : colors.border;
+    return Material(
+      color: colors.surfaceElevated,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+        side: BorderSide(color: borderColor, width: 1),
+      ),
       child: enableSelectionArea ? SelectionArea(child: sheetColumn) : sheetColumn,
     );
   }

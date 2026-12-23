@@ -209,9 +209,9 @@ export function GlassListboxPortal({
           minWidth: pos && pos.minWidth > 0 ? `${pos.minWidth}px` : "12.5rem",
           zIndex: 70,
         }}
-        className="erp-lg-popup erp-lg-host erp-mist-overlay max-h-[min(18rem,calc(100dvh-2rem))] max-w-[min(22rem,calc(100vw-1rem))] overflow-y-auto rounded-[20px] p-1.5"
+        className="erp-lg-popup erp-lg-host erp-mist-overlay max-h-[min(18rem,calc(100dvh-2rem))] max-w-[min(22rem,calc(100vw-1rem))] overflow-y-auto rounded-[var(--radius-card)] p-1.5"
       >
-        <GlassSurface kind="frosted" radius={20} interactive={false} />
+        <GlassSurface kind="frosted" radius={18} interactive={false} />
         <div className="relative z-10 flex flex-col gap-0.5">
           {options.map((opt, idx) => {
             const isSelected = opt.value === selectedValue;
@@ -220,7 +220,7 @@ export function GlassListboxPortal({
             return (
               <div key={`${opt.group ?? ""}:${opt.value}:${idx}`}>
                 {showGroup ? (
-                  <div className="erp-lg-menu-group-label px-2.5 pt-1.5 pb-1 text-[11px] font-bold tracking-[0.04em] text-[var(--text-muted)] uppercase">
+                  <div className="erp-lg-menu-group-label erp-type-caption px-2.5 pt-1.5 pb-1 font-semibold uppercase">
                     {opt.group}
                   </div>
                 ) : null}
@@ -237,7 +237,7 @@ export function GlassListboxPortal({
                     onClose(isKeyboardClick(event));
                   }}
                   className={cn(
-                    "erp-lg-menu-item flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-3 rounded-[13px] px-2.5 py-1.5 text-left text-[13px] leading-[1.25] transition-colors duration-[var(--motion-micro)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40",
+                    "erp-lg-menu-item erp-type-navigation-label flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-md)] px-2.5 py-1.5 text-left transition-colors duration-[var(--motion-micro)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40",
                     isSelected
                       ? "font-semibold text-[var(--accent-interactive)]"
                       : "font-medium text-[var(--text-primary)]",
@@ -255,7 +255,7 @@ export function GlassListboxPortal({
                     {isSelected ? (
                       <Check
                         className="size-3.5 shrink-0 text-[var(--accent-interactive)]"
-                        strokeWidth={2.5}
+                        strokeWidth={2.25}
                       />
                     ) : null}
                   </span>
@@ -379,12 +379,12 @@ export function GlassSelect({
           "erp-input-tactile relative inline-flex max-w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between transition-[background-color,border-color,color,box-shadow,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50",
           variant === "pill"
             ? cn(
-                "erp-type-label min-h-[max(2.125rem,var(--target-size))] gap-1.5 rounded-[var(--radius-pill)] border ps-3 pe-2.5 py-1",
+                "erp-type-label min-h-[max(2rem,var(--target-size))] gap-1.5 rounded-[var(--radius-pill)] border ps-3 pe-2.5 py-1",
                 active
                   ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
                   : "border-[var(--border-subtle)] bg-[var(--bg-input)] font-medium text-[var(--text-primary)] hover:border-[var(--border-default)]",
               )
-            : "erp-type-body min-h-[max(2.25rem,var(--target-size))] w-full gap-2 rounded-[14px] border border-[var(--border-default)] bg-[var(--bg-input)] ps-3.5 pe-3 py-1.5 text-[var(--text-primary)] hover:border-[var(--text-muted)]",
+            : "erp-type-body min-h-[max(2rem,var(--target-size))] w-full gap-2 rounded-[var(--radius-control-web)] border border-[var(--border-default)] bg-[var(--bg-input)] ps-3 pe-2.5 py-1 text-[var(--text-primary)] hover:border-[var(--text-muted)]",
           open && "border-[var(--accent-interactive)]",
         )}
       >
@@ -392,7 +392,7 @@ export function GlassSelect({
           {icon ? (
             <span
               aria-hidden="true"
-              className="inline-flex size-3.5 shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-3.5"
+              className="inline-flex size-3.5 shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-3.5 [&>svg]:shrink-0"
             >
               {icon}
             </span>

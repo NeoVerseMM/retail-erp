@@ -132,6 +132,7 @@ class AppL10n {
     required this.noInvoicesYetMessage,
     required this.noFilteredInvoicesMessage,
     required this.issuedLabel,
+    required this.dueDateLabel,
     required this.grandTotalLabel,
     required this.paidLabel,
     required this.outstandingDueLabel,
@@ -142,6 +143,9 @@ class AppL10n {
     required this.discountLabel,
     required this.taxLabel,
     required this.paidTotalLabel,
+    required this.creditedTotalLabel,
+    required this.returnedTotalLabel,
+    required this.discountsTitle,
     required this.notesPrefix,
     required this.lineItemsTitle,
     required this.noItemizedLinesTitle,
@@ -346,6 +350,7 @@ class AppL10n {
   final String noInvoicesYetMessage;
   final String noFilteredInvoicesMessage;
   final String issuedLabel;
+  final String dueDateLabel;
   final String grandTotalLabel;
   final String paidLabel;
   final String outstandingDueLabel;
@@ -356,6 +361,9 @@ class AppL10n {
   final String discountLabel;
   final String taxLabel;
   final String paidTotalLabel;
+  final String creditedTotalLabel;
+  final String returnedTotalLabel;
+  final String discountsTitle;
   final String notesPrefix;
   final String lineItemsTitle;
   final String noItemizedLinesTitle;
@@ -498,6 +506,17 @@ class AppL10n {
     _ => humanizeEnum(sourceType),
   };
 
+  String discountTypeLabel(String type) => switch (type.trim().toUpperCase()) {
+    'PERCENTAGE' =>
+      localeCode == AppLocaleCode.my ? 'ရာခိုင်နှုန်း လျှော့ဈေး' : 'Percentage Discount',
+    'FIXED' => localeCode == AppLocaleCode.my ? 'ပုံသေ လျှော့ဈေး' : 'Fixed Discount',
+    'MANUAL' => localeCode == AppLocaleCode.my ? 'လက်ဖြင့် လျှော့ဈေး' : 'Manual Discount',
+    'PROMO' ||
+    'PROMOTION' => localeCode == AppLocaleCode.my ? 'ပရိုမိုးရှင်း လျှော့ဈေး' : 'Promo Discount',
+    'LOYALTY' => localeCode == AppLocaleCode.my ? 'သစ္စာရှိ လျှော့ဈေး' : 'Loyalty Discount',
+    _ => humanizeEnum(type),
+  };
+
   String paymentStatusLabel(String status) => switch (status.trim().toUpperCase()) {
     'POSTED' => statusPosted,
     'REVERSED' => statusReversed,
@@ -558,7 +577,7 @@ class AppL10n {
     phoneInvalidError: 'Enter a valid phone number',
     passcodeLabel: 'Passcode',
     passcodeHint: 'Enter your customer passcode',
-    passcodeInvalidError: 'Passcode must be at least 6 digits',
+    passcodeInvalidError: 'Passcode must be 6 to 12 digits',
     showPasscodeTooltip: 'Show passcode',
     hidePasscodeTooltip: 'Hide passcode',
     signInCustomerPortal: 'Sign In to Customer Portal',
@@ -650,6 +669,7 @@ class AppL10n {
     noInvoicesYetMessage: 'You have no invoices yet.',
     noFilteredInvoicesMessage: 'No matching invoices were found.',
     issuedLabel: 'Issued',
+    dueDateLabel: 'Due',
     grandTotalLabel: 'Grand Total',
     paidLabel: 'Paid',
     outstandingDueLabel: 'Outstanding Due',
@@ -660,6 +680,9 @@ class AppL10n {
     discountLabel: 'Discount',
     taxLabel: 'Tax',
     paidTotalLabel: 'Paid Total',
+    creditedTotalLabel: 'Credits Applied',
+    returnedTotalLabel: 'Returns Applied',
+    discountsTitle: 'Discounts Applied',
     notesPrefix: 'Notes',
     lineItemsTitle: 'Line Items',
     noItemizedLinesTitle: 'No Itemized Lines',
@@ -771,7 +794,7 @@ class AppL10n {
     phoneInvalidError: 'မှန်ကန်သော ဖုန်းနံပါတ် ထည့်သွင်းပါ',
     passcodeLabel: 'လျှို့ဝှက်ကုဒ်',
     passcodeHint: 'ဖောက်သည် လျှို့ဝှက်ကုဒ် ထည့်ပါ',
-    passcodeInvalidError: 'လျှို့ဝှက်ကုဒ်သည် အနည်းဆုံး ဂဏန်း ၆ လုံး ရှိရမည်',
+    passcodeInvalidError: 'လျှို့ဝှက်ကုဒ်သည် ဂဏန်း ၆ လုံးမှ ၁၂ လုံးအတွင်း ရှိရမည်',
     showPasscodeTooltip: 'လျှို့ဝှက်ကုဒ် ပြရန်',
     hidePasscodeTooltip: 'လျှို့ဝှက်ကုဒ် ဖုံးရန်',
     signInCustomerPortal: 'ဖောက်သည် ပေါ်တယ်သို့ ဝင်မည်',
@@ -866,6 +889,7 @@ class AppL10n {
     noInvoicesYetMessage: 'သင့်တွင် ဘောင်ချာ မရှိသေးပါ။',
     noFilteredInvoicesMessage: 'ရွေးချယ်ထားသော စစ်ထုတ်မှုနှင့် ကိုက်ညီသည့် ဘောင်ချာ မတွေ့ပါ။',
     issuedLabel: 'ထုတ်ပေးရက်',
+    dueDateLabel: 'ပေးချေရမည့်ရက်',
     grandTotalLabel: 'စုစုပေါင်းကျသင့်ငွေ',
     paidLabel: 'ပေးချေပြီး',
     outstandingDueLabel: 'ပေးရန်ကျန်ငွေ',
@@ -876,6 +900,9 @@ class AppL10n {
     discountLabel: 'လျှော့ဈေး',
     taxLabel: 'အခွန်',
     paidTotalLabel: 'ပေးချေပြီး စုစုပေါင်း',
+    creditedTotalLabel: 'ခရက်ဒစ် လျှော့နှုတ်ငွေ',
+    returnedTotalLabel: 'ပြန်သွင်းကုန် လျှော့နှုတ်ငွေ',
+    discountsTitle: 'လျှော့ဈေးအသေးစိတ်',
     notesPrefix: 'မှတ်ချက်',
     lineItemsTitle: 'ပစ္စည်းစာရင်း',
     noItemizedLinesTitle: 'ပစ္စည်းအသေးစိတ် မရှိပါ',

@@ -76,7 +76,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     }
 
     return (
-      <div className={cn("min-w-0 space-y-1", wrapperClassName)}>
+      <div className={cn("min-w-0 space-y-1.5", wrapperClassName)}>
         {inputElement}
         <p
           id={messageId}

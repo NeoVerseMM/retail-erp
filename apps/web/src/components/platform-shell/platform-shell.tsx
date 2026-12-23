@@ -90,7 +90,7 @@ export function PlatformShell({ children }: { readonly children: ReactNode }) {
             href={item.href}
             onClick={() => setMobileMenuOpen(false)}
             className={cn(
-              "erp-type-navigation-label flex min-h-9 items-center gap-2.5 rounded-[var(--radius-control-web)] px-2.5 py-1.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
+              "erp-type-navigation-label flex min-h-[44px] items-center gap-2 rounded-[var(--radius-control-web)] px-2.5 py-1.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] lg:min-h-9",
               active
                 ? "erp-nav-active font-semibold"
                 : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]",
@@ -129,7 +129,7 @@ export function PlatformShell({ children }: { readonly children: ReactNode }) {
           setSignOutDialogOpen(true);
         }}
       >
-        <LogOut className="size-3.5" aria-hidden="true" />
+        <LogOut className="size-4 shrink-0" aria-hidden="true" />
         <span>{t("common.signOut")}</span>
       </Button>
     </div>
@@ -149,13 +149,13 @@ export function PlatformShell({ children }: { readonly children: ReactNode }) {
       <aside className="erp-surface-sidebar sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-[var(--border-subtle)] lg:flex">
         <Link
           href="/platform"
-          className="flex h-12 items-center gap-2.5 border-b border-[var(--border-subtle)] px-3.5 transition-colors hover:bg-[var(--bg-surface-muted)]/60"
+          className="flex h-12 items-center gap-2 border-b border-[var(--border-subtle)] px-3.5 transition-colors hover:bg-[var(--bg-surface-muted)]/60"
         >
           <span
             aria-hidden="true"
-            className="inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-control-web)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-control-web)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)]"
           >
-            <Shield className="size-3.5" />
+            <Shield className="size-4 shrink-0" aria-hidden="true" />
           </span>
           <div className="min-w-0">
             <p className="erp-type-workspace-title truncate">{t("platform.consoleTitle")}</p>
@@ -182,9 +182,9 @@ export function PlatformShell({ children }: { readonly children: ReactNode }) {
               onClick={() => setMobileMenuOpen((prev) => !prev)}
             >
               {mobileMenuOpen ? (
-                <X className="size-4" aria-hidden="true" />
+                <X className="size-4 shrink-0" aria-hidden="true" />
               ) : (
-                <Menu className="size-4" aria-hidden="true" />
+                <Menu className="size-4 shrink-0" aria-hidden="true" />
               )}
             </Button>
             <span className="erp-type-workspace-title truncate">
@@ -193,8 +193,8 @@ export function PlatformShell({ children }: { readonly children: ReactNode }) {
           </div>
 
           <div className="hidden min-w-0 items-center gap-2 lg:flex">
-            <span className="erp-type-workspace-title truncate">
-              {activeNav ? t(activeNav.labelKey) : t("platform.consoleTitle")}
+            <span className="erp-type-label truncate text-[var(--text-muted)]">
+              {t("platform.consoleSubtitle")}
             </span>
           </div>
 
@@ -217,9 +217,9 @@ export function PlatformShell({ children }: { readonly children: ReactNode }) {
               onClick={handleToggleTheme}
             >
               {resolvedTheme === "DARK" ? (
-                <Sun className="size-4" aria-hidden="true" />
+                <Sun className="size-4 shrink-0" aria-hidden="true" />
               ) : (
-                <Moon className="size-4" aria-hidden="true" />
+                <Moon className="size-4 shrink-0" aria-hidden="true" />
               )}
             </Button>
             <SegmentedControl<AppLocale>

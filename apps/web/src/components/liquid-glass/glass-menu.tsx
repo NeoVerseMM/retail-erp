@@ -160,7 +160,7 @@ export function GlassMenuTrigger({
         asChild
           ? className
           : cn(
-              "erp-input-tactile erp-type-label inline-flex h-8 min-h-[max(2rem,var(--target-size))] cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-input)] ps-3 pe-3.5 leading-none font-medium whitespace-nowrap text-[var(--text-primary)] transition-[background-color,border-color,opacity,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] hover:border-[var(--border-default)] hover:bg-[var(--bg-hover)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] [&>svg]:block [&>svg]:size-3.5 [&>svg]:shrink-0",
+              "erp-input-tactile erp-type-label inline-flex min-h-[max(2rem,var(--target-size))] cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1 ps-3 pe-3.5 font-medium whitespace-nowrap text-[var(--text-primary)] transition-[background-color,border-color,opacity,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] [&>svg]:block [&>svg]:size-3.5 [&>svg]:shrink-0",
               open && "opacity-45 scale-[0.95]",
               className,
             )
@@ -283,12 +283,12 @@ export function GlassMenuContent({
         zIndex: 70,
       }}
       className={cn(
-        "erp-lg-popup erp-lg-host erp-mist-overlay min-w-[14rem] max-w-[min(20rem,calc(100vw-1rem))] overflow-visible rounded-[20px] p-1.5",
+        "erp-lg-popup erp-lg-host erp-mist-overlay min-w-[14rem] max-w-[min(20rem,calc(100vw-1rem))] overflow-visible rounded-[var(--radius-card)] p-1.5",
         className,
       )}
       {...props}
     >
-      <GlassSurface kind="frosted" radius={20} interactive={false} />
+      <GlassSurface kind="frosted" radius={18} interactive={false} />
       <div className="relative z-10 flex flex-col gap-0.5">{children}</div>
     </div>,
     document.body,
@@ -319,7 +319,7 @@ export function GlassMenuLabel({
   return (
     <div
       className={cn(
-        "erp-lg-menu-group-label px-2.5 pt-1.5 pb-1 text-[11px] font-bold tracking-[0.04em] text-[var(--text-muted)] uppercase",
+        "erp-lg-menu-group-label erp-type-caption px-2.5 pt-1.5 pb-1 font-semibold uppercase",
         className,
       )}
     >
@@ -375,7 +375,7 @@ export function GlassMenuItem({
         }
       }}
       className={cn(
-        "erp-lg-menu-item flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-3 rounded-[13px] px-2.5 py-1.5 text-left text-[13px] leading-[1.25] font-medium transition-colors duration-[var(--motion-micro)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40",
+        "erp-lg-menu-item erp-type-navigation-label flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-md)] px-2.5 py-1.5 text-left transition-colors duration-[var(--motion-micro)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40",
         destructive
           ? "erp-lg-menu-item-danger text-[var(--status-danger-fg)]"
           : "text-[var(--text-primary)]",
@@ -387,7 +387,7 @@ export function GlassMenuItem({
         {icon ? (
           <span
             aria-hidden="true"
-            className="inline-flex size-4 shrink-0 items-center justify-center opacity-85 [&>svg]:block [&>svg]:size-4"
+            className="inline-flex size-4 shrink-0 items-center justify-center opacity-85 [&>svg]:block [&>svg]:size-4 [&>svg]:shrink-0"
           >
             {icon}
           </span>
@@ -395,7 +395,7 @@ export function GlassMenuItem({
         <span className="truncate">{children}</span>
       </span>
       {shortcut ? (
-        <kbd className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-sans text-[11px] leading-none font-semibold text-[var(--text-muted)]">
+        <kbd className="erp-type-caption shrink-0 rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 font-mono font-semibold text-[var(--text-muted)]">
           {shortcut}
         </kbd>
       ) : null}
@@ -430,7 +430,7 @@ export function GlassMenuCheckboxItem({
         onCheckedChange(!checked);
       }}
       className={cn(
-        "erp-lg-menu-item flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-3 rounded-[13px] px-2.5 py-1.5 text-left text-[13px] leading-[1.25] transition-colors duration-[var(--motion-micro)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40",
+        "erp-lg-menu-item erp-type-navigation-label flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-md)] px-2.5 py-1.5 text-left transition-colors duration-[var(--motion-micro)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40",
         checked
           ? "font-semibold text-[var(--accent-interactive)]"
           : "font-medium text-[var(--text-primary)]",
@@ -441,7 +441,10 @@ export function GlassMenuCheckboxItem({
       <span className="min-w-0 flex-1 truncate">{children}</span>
       <span aria-hidden="true" className="inline-flex size-4 shrink-0 items-center justify-center">
         {checked ? (
-          <Check className="size-3.5 shrink-0 text-[var(--accent-interactive)]" strokeWidth={2.5} />
+          <Check
+            className="size-3.5 shrink-0 text-[var(--accent-interactive)]"
+            strokeWidth={2.25}
+          />
         ) : null}
       </span>
     </button>
@@ -494,7 +497,7 @@ export function GlassMenuRadioItem({
         ctx?.onValueChange(value);
       }}
       className={cn(
-        "erp-lg-menu-item flex min-h-[34px] w-full cursor-pointer items-center gap-2 rounded-[13px] px-2.5 py-1.5 text-left text-[13px] leading-[1.25] transition-colors duration-[var(--motion-micro)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40",
+        "erp-lg-menu-item erp-type-navigation-label flex min-h-[34px] w-full cursor-pointer items-center gap-2 rounded-[var(--radius-md)] px-2.5 py-1.5 text-left transition-colors duration-[var(--motion-micro)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40",
         checked
           ? "font-semibold text-[var(--accent-interactive)]"
           : "font-medium text-[var(--text-primary)]",
@@ -574,7 +577,7 @@ export function GlassMenuSubTrigger({
         }
       }}
       className={cn(
-        "erp-lg-menu-item flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-3 rounded-[13px] px-2.5 py-1.5 text-left text-[13px] leading-[1.25] font-medium text-[var(--text-primary)] transition-colors duration-[var(--motion-micro)] focus-visible:outline-none",
+        "erp-lg-menu-item erp-type-navigation-label flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-md)] px-2.5 py-1.5 text-left text-[var(--text-primary)] transition-colors duration-[var(--motion-micro)] focus-visible:outline-none",
         className,
       )}
     >
@@ -582,7 +585,7 @@ export function GlassMenuSubTrigger({
         {icon ? (
           <span
             aria-hidden="true"
-            className="inline-flex size-4 shrink-0 items-center justify-center opacity-85 [&>svg]:block [&>svg]:size-4"
+            className="inline-flex size-4 shrink-0 items-center justify-center opacity-85 [&>svg]:block [&>svg]:size-4 [&>svg]:shrink-0"
           >
             {icon}
           </span>
@@ -614,7 +617,7 @@ export function GlassMenuSubContent({
       data-lg-submenu="true"
       data-open="true"
       className={cn(
-        "erp-lg-host erp-lg-submenu-panel mt-1 rounded-[18px] p-1.5 sm:absolute sm:top-[-6px] sm:left-[calc(100%+8px)] sm:mt-0 sm:min-w-[11.5rem]",
+        "erp-lg-host erp-lg-submenu-panel mt-1 rounded-[var(--radius-card)] p-1.5 sm:absolute sm:top-[-6px] sm:left-[calc(100%+8px)] sm:mt-0 sm:min-w-[11.5rem]",
         className,
       )}
     >

@@ -43,4 +43,21 @@ void main() {
       expect(variants, contains('ဓူ\u101d\u1036 နှ\u1004\u103a\u1037'));
     });
   });
+
+  group('normalizeMyanmarDigits', () {
+    test('maps all Myanmar digits ၀–၉ (U+1040..U+1049) to ASCII 0–9', () {
+      expect(normalizeMyanmarDigits('၀၉၂၅၀၀၀၀၀၀၁'), '09250000001');
+      expect(normalizeMyanmarDigits('၀၁၂၃၄၅၆၇၈၉'), '0123456789');
+      expect(normalizeMyanmarDigits('၂၄၆၈၁၀'), '246810');
+    });
+
+    test('preserves punctuation, Latin text, and Myanmar letters including letter wa (ဝ)', () {
+      expect(normalizeMyanmarDigits('+၉၅ ၉-၂၅၀-၀၀၀-၀၀၁'), '+95 9-250-000-001');
+      expect(normalizeMyanmarDigits('ဘောင်ချာ ၂၀၂၆-၀၀၀၁ (INV-42)'), 'ဘောင်ချာ 2026-0001 (INV-42)');
+      // U+101D (Myanmar letter wa) is not a digit and must stay intact.
+      expect(normalizeMyanmarDigits('ဓူ\u101d\u1036 \u1040\u1049'), 'ဓူ\u101d\u1036 09');
+      expect(normalizeMyanmarDigits(''), '');
+      expect(normalizeMyanmarDigits('09123456789'), '09123456789');
+    });
+  });
 }

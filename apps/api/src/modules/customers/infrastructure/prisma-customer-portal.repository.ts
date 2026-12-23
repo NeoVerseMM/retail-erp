@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { buildMyanmarSearchVariants } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import type { Prisma } from "../../../generated/prisma-business/client.js";
@@ -150,15 +151,27 @@ export class PrismaCustomerPortalRepository implements CustomerPortalRepositoryP
     readonly sortOrder: "asc" | "desc";
     readonly status?: "FINALIZED" | "MIGRATED" | "VOIDED";
     readonly unpaidOnly: boolean;
+    readonly search?: string;
   }): Promise<{
     readonly items: readonly PortalInvoiceSummaryRecord[];
     readonly totalItems: number;
   }> {
     const tx = this.unitOfWork.getActiveTransaction();
+    const search = input.search?.trim();
+    const searchVariants = search ? buildMyanmarSearchVariants(search) : [];
     const where: Prisma.InvoiceWhereInput = {
       customerId: input.customerId,
       status: input.status ? input.status : { in: [...PORTAL_VISIBLE_INVOICE_STATUSES] },
       ...(input.unpaidOnly ? { outstandingAmount: { gt: 0 } } : {}),
+      ...(searchVariants.length > 0
+        ? {
+            OR: searchVariants.flatMap((variant) => [
+              { invoiceNumber: { contains: variant, mode: "insensitive" } },
+              { originalInvoiceNumber: { contains: variant, mode: "insensitive" } },
+              { notes: { contains: variant, mode: "insensitive" } },
+            ]),
+          }
+        : {}),
     };
 
     const totalItems = await tx.invoice.count({ where });
@@ -276,13 +289,34 @@ export class PrismaCustomerPortalRepository implements CustomerPortalRepositoryP
     readonly page: number;
     readonly limit: number;
     readonly sortOrder: "asc" | "desc";
+    readonly search?: string;
   }): Promise<{
     readonly items: readonly PortalReceiptSummaryRecord[];
     readonly totalItems: number;
   }> {
     const tx = this.unitOfWork.getActiveTransaction();
+    const search = input.search?.trim();
+    const searchVariants = search ? buildMyanmarSearchVariants(search) : [];
     const where: Prisma.ReceiptWhereInput = {
       customerId: input.customerId,
+      ...(searchVariants.length > 0
+        ? {
+            OR: [
+              ...searchVariants.flatMap((variant) => [
+                { receiptNumber: { contains: variant, mode: "insensitive" as const } },
+                { notes: { contains: variant, mode: "insensitive" as const } },
+              ]),
+              {
+                payment: {
+                  OR: searchVariants.flatMap((variant) => [
+                    { paymentNumber: { contains: variant, mode: "insensitive" as const } },
+                    { referenceNo: { contains: variant, mode: "insensitive" as const } },
+                  ]),
+                },
+              },
+            ],
+          }
+        : {}),
     };
 
     const totalItems = await tx.receipt.count({ where });
@@ -360,6 +394,18 @@ export class PrismaCustomerPortalRepository implements CustomerPortalRepositoryP
       return null;
     }
 
+    const platform = this.unitOfWork.getPlatformClient();
+    const tenant = await platform.tenant.findUnique({
+      where: { id: row.tenantId },
+      select: {
+        name: true,
+        nameSecondary: true,
+      },
+    });
+
+    const tenantName = tenant?.name ? tenant.name.trim() || null : null;
+    const tenantNameSecondary = tenant?.nameSecondary ? tenant.nameSecondary.trim() || null : null;
+
     return {
       id: row.id,
       paymentId: row.paymentId,
@@ -372,6 +418,8 @@ export class PrismaCustomerPortalRepository implements CustomerPortalRepositoryP
       notes: row.notes,
       referenceNo: row.payment.referenceNo,
       unallocatedAmount: row.payment.unallocatedAmount.toFixed(2),
+      tenantName,
+      tenantNameSecondary,
       allocations: row.payment.allocations.map((alloc) => ({
         invoiceId: alloc.invoiceId,
         invoiceNumber: alloc.invoice.invoiceNumber,
