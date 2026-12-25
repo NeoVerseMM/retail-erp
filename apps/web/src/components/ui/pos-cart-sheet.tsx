@@ -73,7 +73,7 @@ export function PosCartSheet({
             autoFocus
             data-testid="pos-cart-sheet-close"
             onClick={requestClose}
-            className="min-h-[max(2rem,var(--target-size))] shrink-0 gap-1 px-2.5"
+            className="min-h-[max(var(--control-height-sm),var(--target-size))] shrink-0 gap-1 px-2.5"
           >
             <ChevronLeft className="size-4 sm:hidden" aria-hidden="true" />
             <span>{closeLabel}</span>

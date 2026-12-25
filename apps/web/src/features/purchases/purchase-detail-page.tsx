@@ -801,10 +801,7 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
                         </span>{" "}
                         — {item.productName}
                       </td>
-                      <td
-                        data-label={t("table.unit")}
-                        className="erp-type-table-cell whitespace-nowrap"
-                      >
+                      <td data-label={t("table.unit")} className="erp-type-table-cell">
                         {item.unitCode} (× {formatConversionFactorDisplay(item.conversionFactor)})
                       </td>
                       <td
@@ -1204,10 +1201,7 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
                         >
                           {inv.supplierReferenceNo ?? "—"}
                         </td>
-                        <td
-                          data-label={t("table.dueDate")}
-                          className="erp-type-table-cell whitespace-nowrap"
-                        >
+                        <td data-label={t("table.dueDate")} className="erp-type-table-cell">
                           {inv.dueDate ? formatDisplayDate(inv.dueDate, locale) : "—"}
                           {inv.creditTermDays !== null && inv.creditTermDays !== undefined
                             ? ` (${t("common.daysShort", { days: inv.creditTermDays })})`
@@ -1331,7 +1325,7 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
                 />
               </div>
               <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                   <Label htmlFor="sinv-subtotal">
                     {t("purchases.subtotalCurrencyLabel", { currency })}
                   </Label>
@@ -1657,7 +1651,7 @@ export function PurchaseDetailPage({ purchaseId }: PurchaseDetailPageProps) {
                       return (
                         <div
                           key={item.id}
-                          className="erp-type-table-cell flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5"
+                          className="erp-type-table-cell flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5"
                         >
                           <div className="min-w-0">
                             <p className="erp-cell-clamp font-medium">

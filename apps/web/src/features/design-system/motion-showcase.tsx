@@ -323,7 +323,7 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
       {/* 0. Principles & Guardrails */}
       <Card variant="surface" data-testid="ds-motion-overview-card">
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <CardTitle className="flex items-center gap-2">
               <Activity className="size-4 text-[var(--accent-interactive)]" aria-hidden="true" />
               <span>
@@ -400,7 +400,7 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
                   data-testid={`ds-motion-duration-${token.id}`}
                   className="rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/45 p-2.5"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <span className="erp-type-body-strong text-[var(--text-primary)]">
                         {token.name}
@@ -414,12 +414,12 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
                     </div>
                     <Button
                       type="button"
-                      size="sm"
+                      size="xs"
                       variant="ghost"
-                      className="erp-type-label h-7 px-2"
+                      className="shrink-0"
                       onClick={() => handleToggleSingleDuration(token.id)}
                     >
-                      <RotateCcw className="size-3" aria-hidden="true" />
+                      <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
                       <span>Test</span>
                     </Button>
                   </div>
@@ -476,7 +476,7 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
               >
                 <EasingCurveSvg spec={spec} />
                 <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center justify-between gap-1">
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
                     <span className="erp-type-body-strong text-[var(--text-primary)]">
                       {spec.name}
                     </span>
@@ -583,7 +583,7 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/40 px-3 py-2">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/40 px-3 py-2">
               <div className="flex flex-wrap items-center gap-3">
                 <label className="erp-type-body flex cursor-pointer items-center gap-1.5">
                   <Checkbox
@@ -820,11 +820,11 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
             </div>
 
             <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
-              <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
-                <span className="erp-type-caption font-mono text-[var(--text-muted)]">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+                <span className="erp-type-caption min-w-0 font-mono text-[var(--text-muted)]">
                   Static App Chrome · {activeRoute.code}
                 </span>
-                <span className="erp-type-caption text-[var(--text-muted)]">
+                <span className="erp-type-caption shrink-0 text-[var(--text-muted)]">
                   260ms --ease-enter
                 </span>
               </div>
@@ -833,7 +833,7 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
                 className={routeTransitionTick > 0 ? "erp-route-enter p-3.5" : "p-3.5"}
                 data-testid="ds-motion-route-stage"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                   <p className="erp-type-subsection-title text-[var(--text-primary)]">
                     {activeRoute.label}
                   </p>
@@ -861,7 +861,7 @@ export function MotionShowcase({ isMy }: MotionShowcaseProps) {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/45 px-3.5 py-3">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/45 px-3.5 py-3">
               <div data-testid="ds-motion-status-badge-slot">
                 <StatusBadge status={activeStatus.status} label={activeStatus.label} />
               </div>

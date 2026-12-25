@@ -6,10 +6,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { PageHeader, TableSkeleton } from "@/components/erp-ui";
+import { GlassDatePicker } from "@/components/liquid-glass";
 import { PermissionDeniedAlert } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -190,10 +191,6 @@ export function ManualJournalPage() {
       ) : null}
 
       <Card variant="surface">
-        <CardHeader className="border-b border-[var(--border-subtle)]">
-          <CardTitle>{t("accounting.journals.createTitle")}</CardTitle>
-          <CardDescription>{t("accounting.journals.createSubtitle")}</CardDescription>
-        </CardHeader>
         <CardContent className="pt-4">
           {accountsQuery.isLoading ? (
             <TableSkeleton rows={4} columns={4} label={t("actions.loading")} />
@@ -202,12 +199,15 @@ export function ManualJournalPage() {
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-1">
                   <Label htmlFor="je-entry-date">{t("accounting.journals.entryDateLabel")}</Label>
-                  <Input
+                  <GlassDatePicker
                     id="je-entry-date"
-                    type="date"
+                    variant="field"
+                    ariaLabel={t("accounting.journals.entryDateLabel")}
                     value={entryDate}
-                    onChange={(e) => setEntryDate(e.target.value)}
+                    onChange={setEntryDate}
                     required
+                    clearable={false}
+                    testId="je-entry-date-picker"
                   />
                 </div>
                 <div className="space-y-1">

@@ -39,7 +39,13 @@ export function RowChevronCell({ label, href, onOpen, testId, dataLabel }: RowCh
       onClick={(event) => event.stopPropagation()}
     >
       {href ? (
-        <Link href={href} data-testid={testId} aria-label={label} className={CHEVRON_CONTROL_CLASS}>
+        <Link
+          href={href}
+          data-erp-control
+          data-testid={testId}
+          aria-label={label}
+          className={CHEVRON_CONTROL_CLASS}
+        >
           <ChevronRight className="erp-row-chevron size-3.5 shrink-0" aria-hidden="true" />
         </Link>
       ) : (

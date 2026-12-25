@@ -473,12 +473,9 @@ function CustomersPageContent() {
                           >
                             {customer.phone ?? "—"}
                           </td>
-                          <td
-                            data-label={t("customers.colCreditLimit")}
-                            className="whitespace-nowrap"
-                          >
+                          <td data-label={t("customers.colCreditLimit")}>
                             <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-1 font-sans whitespace-nowrap tabular-nums">
+                              <div className="flex flex-wrap items-center gap-1 font-sans tabular-nums">
                                 <span>
                                   {customer.creditLimit
                                     ? formatMoneyDisplay(

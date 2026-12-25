@@ -655,10 +655,7 @@ function CatalogPageContent({
                                 ) : null}
                               </div>
                             </td>
-                            <td
-                              data-label={t("table.unit")}
-                              className="erp-type-table-cell whitespace-nowrap"
-                            >
+                            <td data-label={t("table.unit")} className="erp-type-table-cell">
                               <span className="min-w-0">
                                 <span className="text-[var(--text-primary)]">
                                   {product.baseUnitCode}

@@ -376,7 +376,7 @@ export function ErpShell({ children }: { readonly children: ReactNode }) {
                               {isPos && !active && !isCollapsed ? (
                                 <span
                                   aria-hidden="true"
-                                  className="erp-type-caption shrink-0 rounded-[var(--radius-pill)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-1.5 font-semibold text-[var(--accent-interactive)]"
+                                  className="erp-type-caption shrink-0 rounded-[var(--radius-pill)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-1.5 py-0.5 leading-snug font-semibold text-[var(--accent-interactive)]"
                                 >
                                   POS
                                 </span>

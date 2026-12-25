@@ -43,10 +43,10 @@ test.describe("Liquid Mist v3.5 — Tier 1 & 2: /admin/design-system Web Explore
 
     await expect(page.getByText("v3.5.0 · WCAG AA")).toBeVisible();
 
-    // Verify EN + MY + mixed-script typography documentation with exact word-boundary Inter
+    // Verify EN + MY + mixed-script typography documentation with exact Latin Noto Sans & Noto Sans Myanmar
     const mainText = await page.locator("main").innerText();
     expect(mainText).toMatch(/[\u1000-\u109F]/);
-    expect(mainText).toMatch(/\bInter\b/);
+    expect(mainText).toMatch(/\bNoto Sans\b(?!\s+Myanmar)/);
     expect(mainText).toMatch(/Noto Sans Myanmar/i);
 
     // Match each of the 15 semantic roles flexibly & distinctly (accepting human label or camelCase key,

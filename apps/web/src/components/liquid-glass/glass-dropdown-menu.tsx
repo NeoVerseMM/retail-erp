@@ -152,7 +152,7 @@ export function GlassDropdownMenuTrigger({
         asChild
           ? className
           : cn(
-              "erp-input-tactile erp-type-label inline-flex min-h-[max(2rem,var(--target-size))] cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1 ps-3 pe-2.5 font-medium whitespace-nowrap text-[var(--text-primary)] transition-[background-color,border-color,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] [&>svg]:block [&>svg]:size-3.5 [&>svg]:shrink-0",
+              "erp-picker-trigger erp-picker-btn erp-input-tactile erp-type-label inline-flex min-h-[max(var(--control-height-sm),var(--target-size))] cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1 ps-3 pe-2.5 font-medium whitespace-nowrap text-[var(--text-primary)] transition-[background-color,border-color,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] [&>svg]:block [&>svg]:size-3.5 [&>svg]:shrink-0",
               className,
             )
       }
@@ -181,6 +181,11 @@ export function GlassDropdownMenuContent({
   const popupRef = useRef<HTMLDivElement>(null);
   const neckRef = useRef<HTMLCanvasElement>(null);
   const [pos, setPos] = useState<PopupPosition | null>(null);
+  const [portalTarget, setPortalTarget] = useState<{
+    readonly host: Element | null;
+    readonly offsetTop: number;
+    readonly offsetLeft: number;
+  }>({ host: null, offsetTop: 0, offsetLeft: 0 });
   const [keepMounted, setKeepMounted] = useState(false);
   const rendered = open || keepMounted;
 
@@ -197,6 +202,17 @@ export function GlassDropdownMenuContent({
     const anchor = triggerRef.current;
     const popup = popupRef.current;
     if (!anchor) return;
+    const hostDialog = anchor.closest("dialog");
+    if (hostDialog && getComputedStyle(hostDialog).transform !== "none") {
+      const dialogRect = hostDialog.getBoundingClientRect();
+      setPortalTarget({
+        host: hostDialog,
+        offsetTop: dialogRect.top,
+        offsetLeft: dialogRect.left,
+      });
+    } else {
+      setPortalTarget({ host: hostDialog, offsetTop: 0, offsetLeft: 0 });
+    }
     setPos(
       computePopupPosition(anchor, popup?.offsetWidth ?? 210, popup?.offsetHeight ?? 160, {
         side,
@@ -257,6 +273,8 @@ export function GlassDropdownMenuContent({
     return null;
   }
 
+  const portalHost = portalTarget.host ?? document.body;
+
   return createPortal(
     <>
       {!over && pos && pos.resolvedSide === "bottom" ? (
@@ -265,8 +283,8 @@ export function GlassDropdownMenuContent({
           aria-hidden="true"
           style={{
             position: "fixed",
-            top: `${pos.anchorBottom}px`,
-            left: `${pos.anchorLeft}px`,
+            top: `${pos.anchorBottom - portalTarget.offsetTop}px`,
+            left: `${pos.anchorLeft - portalTarget.offsetLeft}px`,
             width: `${Math.max(48, Math.min(pos.anchorWidth, 240))}px`,
             height: "10px",
             zIndex: 69,
@@ -286,12 +304,12 @@ export function GlassDropdownMenuContent({
         onKeyDown={(event) => handlePopupListKeyDown(event, popupRef.current, () => close(true))}
         style={{
           position: "fixed",
-          top: pos ? `${pos.top}px` : "-9999px",
-          left: pos ? `${pos.left}px` : "-9999px",
+          top: pos ? `${pos.top - portalTarget.offsetTop}px` : "-9999px",
+          left: pos ? `${pos.left - portalTarget.offsetLeft}px` : "-9999px",
           zIndex: 70,
         }}
         className={cn(
-          "erp-lg-popup erp-lg-host erp-mist-overlay min-w-[13rem] max-w-[min(19rem,calc(100vw-1rem))] overflow-hidden rounded-[var(--radius-card)] p-1.5",
+          "erp-lg-popup erp-lg-host erp-mist-overlay max-h-[min(22rem,calc(100dvh-2rem))] min-w-[13rem] max-w-[min(19rem,calc(100vw-1rem))] overflow-y-auto rounded-[var(--radius-card)] p-1.5",
           className,
         )}
         {...props}
@@ -300,7 +318,7 @@ export function GlassDropdownMenuContent({
         <div className="relative z-10 flex flex-col gap-0.5">{children}</div>
       </div>
     </>,
-    document.body,
+    portalHost,
   );
 }
 
@@ -389,7 +407,7 @@ export function GlassButtonGroup({
     <div
       role="group"
       className={cn(
-        "erp-lg-host inline-flex min-h-[max(2rem,var(--target-size))] items-center gap-0.5 rounded-[var(--radius-pill)] border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] p-0.5 shadow-[var(--elevation-card)]",
+        "erp-lg-host inline-flex min-h-[max(var(--control-height-sm),var(--target-size))] items-center gap-0.5 rounded-[var(--radius-pill)] border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] p-0.5 shadow-[var(--elevation-card)]",
         className,
       )}
       {...props}

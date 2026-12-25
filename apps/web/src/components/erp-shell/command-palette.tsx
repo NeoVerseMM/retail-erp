@@ -176,7 +176,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       data-testid="command-palette-dialog"
-      className="erp-modal erp-mist-overlay erp-lg-host max-w-xl overflow-hidden"
+      className="erp-modal erp-mist-overlay erp-lg-host max-w-xl"
       {...closedByProps}
     >
       <GlassSurface kind="frosted" radius={24} />
@@ -246,7 +246,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                   data-testid={`command-item-${item.id}`}
                   onClick={() => void item.run()}
                   onMouseEnter={() => setActiveIndex(idx)}
-                  className={`erp-type-body flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
+                  className={`erp-type-body flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-2 text-start transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
                     isSelected
                       ? "bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)] [box-shadow:inset_0_1px_0_rgb(255_255_255_/_0.08)]"
                       : "bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"

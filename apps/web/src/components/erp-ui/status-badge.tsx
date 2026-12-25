@@ -412,7 +412,7 @@ export function StatusBadge({
       "data-status-tone": resolved.tone,
       "data-status-size": size,
       className: cn(
-        "erp-status-badge inline-flex items-center gap-1.5 rounded-[var(--radius-badge)] border whitespace-nowrap",
+        "erp-status-badge inline-flex max-w-full min-w-0 items-center gap-[6px] rounded-[var(--radius-badge)] border whitespace-nowrap",
         SIZE_CLASSES[size],
         BADGE_SURFACE_CLASS,
         myanmarScriptClassName(resolved.label),

@@ -185,7 +185,7 @@ export function JournalEntryDetailPage({ entryId }: JournalEntryDetailPageProps)
   const canReverse = canWrite && entry.status === "POSTED" && !entry.reversedEntryId;
 
   return (
-    <div className="space-y-3.5" data-testid="journal-entry-detail-page">
+    <div className="space-y-2.5" data-testid="journal-entry-detail-page">
       <PageHeader
         compact
         backHref={backHref}
@@ -196,7 +196,7 @@ export function JournalEntryDetailPage({ entryId }: JournalEntryDetailPageProps)
         badge={
           <>
             <StatusBadge status={entry.status} size="md" />
-            <StatusBadge status={entry.sourceType} size="sm" />
+            <StatusBadge status={entry.sourceType} tone="neutral" icon={false} size="sm" />
           </>
         }
         actions={
@@ -316,7 +316,12 @@ export function JournalEntryDetailPage({ entryId }: JournalEntryDetailPageProps)
                         </Link>
                       </td>
                       <td data-label={t("table.type")}>
-                        <StatusBadge status={line.accountType} size="sm" />
+                        <StatusBadge
+                          status={line.accountType}
+                          tone="neutral"
+                          icon={false}
+                          size="sm"
+                        />
                       </td>
                       <td data-label={t("table.description")}>{line.description ?? "—"}</td>
                       <td
@@ -385,13 +390,14 @@ export function JournalEntryDetailPage({ entryId }: JournalEntryDetailPageProps)
           <div className="flex justify-end gap-2 pt-2">
             <Button
               type="button"
+              size="sm"
               variant="outline"
               disabled={reverseMutation.isPending}
               onClick={() => setReverseOpen(false)}
             >
               {t("common.cancel")}
             </Button>
-            <Button type="submit" variant="destructive" disabled={reverseMutation.isPending}>
+            <Button type="submit" size="sm" variant="destructive" disabled={reverseMutation.isPending}>
               {reverseMutation.isPending
                 ? t("actions.saving")
                 : t("accounting.journals.reverseConfirmButton")}

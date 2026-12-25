@@ -549,3 +549,55 @@ export async function fetchRemainingPagesInChunks<T>(params: {
 
   return { items, isTruncated };
 }
+
+export type PosStockPillTone = "ok" | "low" | "oos";
+
+export interface PosStockPillDisplay {
+  readonly tone: PosStockPillTone;
+  readonly label: string;
+}
+
+/**
+ * Formats the Option A locked single-line stock pill on POS catalog tiles & list rows.
+ * Omits redundant unit suffixes when the base stock unit matches the displayed sale `/UNIT`
+ * to prevent wrapping across adjacent tiles, while preserving unit clarity on multi-UOM items.
+ */
+export function resolvePosStockPillDisplay(params: {
+  readonly compactStockQty: string | null;
+  readonly isOutOfStock: boolean;
+  readonly isLowStock: boolean;
+  readonly stockUnitCode: string;
+  readonly saleUnitCode: string;
+  readonly stockOutCueLabel: string;
+  readonly stockLowCueLabel: string;
+}): PosStockPillDisplay | null {
+  if (params.compactStockQty === null) {
+    return null;
+  }
+
+  if (params.isOutOfStock) {
+    return {
+      tone: "oos",
+      label: params.stockOutCueLabel,
+    };
+  }
+
+  const showUnitSuffix =
+    params.stockUnitCode.trim().toUpperCase() !== params.saleUnitCode.trim().toUpperCase();
+
+  if (params.isLowStock) {
+    return {
+      tone: "low",
+      label: showUnitSuffix
+        ? `${params.stockLowCueLabel} · ${params.compactStockQty} ${params.stockUnitCode}`
+        : `${params.stockLowCueLabel} · ${params.compactStockQty}`,
+    };
+  }
+
+  return {
+    tone: "ok",
+    label: showUnitSuffix
+      ? `${params.compactStockQty} ${params.stockUnitCode}`
+      : params.compactStockQty,
+  };
+}

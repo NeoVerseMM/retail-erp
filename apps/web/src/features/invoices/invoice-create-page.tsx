@@ -312,7 +312,7 @@ export function InvoiceCreatePage() {
               </div>
 
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                   <span className="erp-type-label text-[var(--text-secondary)]">
                     {t("invoices.lineItemsLabel")}
                   </span>

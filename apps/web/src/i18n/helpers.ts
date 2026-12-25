@@ -60,7 +60,7 @@ export function areEquivalentBilingualLabels(
   );
 }
 
-const MYANMAR_SCRIPT_PATTERN = /[\u1000-\u109F\uAA60-\uAA7F\uA9E0-\uA9FF]/;
+const MYANMAR_SCRIPT_PATTERN = /[\u1000-\u109F\uAA60-\uAA7F\uA9E0-\uA9FF\u{116D0}-\u{116E3}]/u;
 
 /**
  * Detects whether a text string contains Myanmar Unicode characters so mixed-script

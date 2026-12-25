@@ -51,7 +51,7 @@ export function ModalDialog({
       {...closedByProps}
     >
       <span aria-hidden="true" className="erp-modal-rim" />
-      <div className="space-y-3 p-4">
+      <div className="min-w-0 space-y-3 p-4">
         <div className="min-w-0 pb-1">
           <h2 id={headingId} className="erp-type-section-title py-1 text-[var(--text-primary)]">
             {title}
@@ -62,7 +62,7 @@ export function ModalDialog({
             </p>
           ) : null}
         </div>
-        <div>{children}</div>
+        <div className="min-w-0">{children}</div>
       </div>
     </dialog>
   );

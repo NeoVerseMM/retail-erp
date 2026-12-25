@@ -41,17 +41,18 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Typography, Dual-Script Fonts & 
     }
   });
 
-  test("Tier 1: Latin UI resolves Inter font family, loaded FontFace, and CSS variables in EN mode", async () => {
+  test("Tier 1: Latin UI resolves Noto Sans font family, loaded FontFace, and CSS variables in EN mode", async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await navigateAdminRoute(page, "/admin");
     await switchAdminPreferencesUi(page, { themeMode: "LIGHT", locale: "EN" });
 
     const fontAudit = await page.evaluate(async () => {
       await document.fonts.ready;
-      const loadedInterFonts = Array.from(document.fonts)
+      const loadedNotoSansFonts = Array.from(document.fonts)
         .filter(
           (font) =>
-            (/\bInter\b/i.test(font.family) || /__Inter_/i.test(font.family)) &&
+            !/myanmar/i.test(font.family) &&
+            /noto[_ ]sans/i.test(font.family) &&
             font.status === "loaded",
         )
         .map((font) => `${font.family}:${font.weight}:${font.status}`);
@@ -62,27 +63,36 @@ test.describe("Liquid Mist v3.3 — Tier 1 & 2: Typography, Dual-Script Fonts & 
       const h1Style = h1 ? getComputedStyle(h1) : null;
       return {
         fontSansVar: rootStyle.getPropertyValue("--font-sans").trim(),
-        fontInterVar: rootStyle.getPropertyValue("--font-inter").trim(),
+        fontNotoSansVar: rootStyle.getPropertyValue("--font-noto-sans").trim(),
         bodyFontFamily: bodyStyle.fontFamily,
         h1FontFamily: h1Style?.fontFamily ?? "",
-        loadedInterFonts,
+        loadedNotoSansFonts,
       };
     });
 
-    expect(fontAudit.fontSansVar, "Expected --font-sans CSS token to include Inter").toMatch(
-      /\bInter\b/i,
-    );
+    expect(
+      fontAudit.fontSansVar,
+      `Expected --font-sans CSS token to resolve Noto Sans, got "${fontAudit.fontSansVar}"`,
+    ).toMatch(/noto\s+sans(?!\s+myanmar)/i);
+    expect(
+      fontAudit.fontSansVar,
+      "Expected --font-sans CSS token not to include Inter",
+    ).not.toMatch(/\bInter\b/i);
+    expect(
+      fontAudit.fontNotoSansVar,
+      `Expected --font-noto-sans CSS variable to resolve Noto Sans, got "${fontAudit.fontNotoSansVar}"`,
+    ).toMatch(/noto[_ ]sans(?!_?myanmar|\s+myanmar)/i);
     expect(
       fontAudit.bodyFontFamily,
-      `Expected body fontFamily to include Inter, got "${fontAudit.bodyFontFamily}"`,
-    ).toMatch(/\bInter\b|__Inter_/i);
+      `Expected body fontFamily to include Noto Sans, got "${fontAudit.bodyFontFamily}"`,
+    ).toMatch(/noto[_ ]sans(?!_?myanmar|\s+myanmar)/i);
     expect(
       fontAudit.h1FontFamily,
-      `Expected h1 fontFamily to include Inter, got "${fontAudit.h1FontFamily}"`,
-    ).toMatch(/\bInter\b|__Inter_/i);
+      `Expected h1 fontFamily to include Noto Sans, got "${fontAudit.h1FontFamily}"`,
+    ).toMatch(/noto[_ ]sans(?!_?myanmar|\s+myanmar)/i);
     expect(
-      fontAudit.loadedInterFonts.length,
-      `Expected at least one loaded Inter FontFace in document.fonts, got ${JSON.stringify(fontAudit.loadedInterFonts)}`,
+      fontAudit.loadedNotoSansFonts.length,
+      `Expected at least one loaded Latin Noto Sans FontFace in document.fonts, got ${JSON.stringify(fontAudit.loadedNotoSansFonts)}`,
     ).toBeGreaterThanOrEqual(1);
   });
 

@@ -477,8 +477,8 @@ export default function MyProfilePage() {
         <div className="min-w-0 space-y-3 lg:col-span-5">
           {/* Card 1: Personal Information (with integrated compact identity strip) */}
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
-              <div className="min-w-0">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
+              <div className="min-w-0 flex-1">
                 <CardTitle className="flex items-center gap-2">
                   <UserCircle
                     className="size-4 shrink-0 text-[var(--text-muted)]"
@@ -1056,8 +1056,8 @@ export default function MyProfilePage() {
 
           {/* Card 5: Two-Factor Authentication (Authenticator App) */}
           <Card data-testid="profile-mfa-card">
-            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
-              <div className="min-w-0">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
+              <div className="min-w-0 flex-1">
                 <CardTitle className="flex items-center gap-2">
                   <Smartphone
                     className="size-4 shrink-0 text-[var(--accent-interactive)]"

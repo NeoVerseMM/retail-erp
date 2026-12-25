@@ -11,21 +11,88 @@
   color-scheme: light dark;
   --target-size: 24px;
   --chip-target-size: 26px;
-  --erp-topbar-height: 2.5rem;
-  --erp-banner-height: 1.75rem;
   --in-oklab: ;
 
   accent-color: var(--accent-primary);
 
-  --font-sans-ui:
-    var(--font-inter), var(--font-noto-sans-myanmar), var(--font-sans), var(--font-myanmar);
-  --font-myanmar-ui:
-    var(--font-noto-sans-myanmar), var(--font-inter), var(--font-myanmar), var(--font-sans);
+  /*
+   * Liquid Mist v3.5.1 · Single Unified Noto Sans Font Stack (English + Myanmar)
+   * Latin-subset Noto Sans stays first so every line-box inherits a symmetric vertical strut
+   * across English, digits, and icons while every Myanmar codepoint (U+1000–109F + Extended)
+   * resolves natively from Noto Sans Myanmar before the generic sans-serif fallback.
+   */
+  --font-family-base:
+    var(--font-noto-sans), var(--font-noto-sans-myanmar), "Noto Sans", "Noto Sans Myanmar",
+    sans-serif;
+  --font-sans-ui: var(--font-family-base);
+  --font-myanmar-ui: var(--font-family-base);
   --font-mono-ui:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
-    var(--font-noto-sans-myanmar), var(--font-myanmar), monospace;
-  font-family: var(--font-sans-ui);
+    var(--font-noto-sans-myanmar), "Noto Sans Myanmar", monospace;
+  font-family: var(--font-family-base);
   scroll-padding-top: calc(3.25rem + env(safe-area-inset-top, 0px));
+
+  /* Liquid Mist v3.5.1 · Canonical 4px Web Spacing Scale (0px–64px) */
+  --space-0: 0px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-9: 36px;
+  --space-10: 40px;
+  --space-11: 44px;
+  --space-12: 48px;
+  --space-14: 56px;
+  --space-16: 64px;
+
+  /* Semantic Spacing Categories */
+  --space-inline-xs: var(--space-1);
+  --space-inline-sm: var(--space-2);
+  --space-inline-md: var(--space-3);
+  --space-field-gap: var(--space-4);
+  --space-label-gap: 6px;
+  --space-card-pad: var(--space-4);
+  --space-card-pad-lg: var(--space-5);
+  --space-card-gap: var(--space-3);
+  --space-section-gap: var(--space-4);
+  --space-dialog-pad: var(--space-5);
+  --space-table-cell-y: var(--space-2);
+  --space-table-cell-x: var(--space-3);
+  --radius-card-lg: var(--radius-xl);
+
+  /* Canonical Control-Height Scale (Liquid Mist v3.5.2, Web-only) */
+  --control-height-xs: 1.75rem; /* 28px: inline chips, table row actions */
+  --control-height-sm: 2rem; /* 32px: compact toolbar, segmented sm, chips, quick-cash bills, Exact/+Ref */
+  --control-height-md: 2.25rem; /* 36px: toolbar search/filters, segmented md, tabs, POS pay pills, tender row, icon buttons */
+  --control-height-lg: 2.5rem; /* 40px: default Button, form Input/Select/GlassSelect/GlassDatePicker field triggers */
+  --control-height-xl: 2.75rem; /* 44px: large Button, primary page CTA, POS Complete & Print */
+
+  /* Canonical Button & Icon Alignment Contract Tokens (aliases onto --control-height-*) */
+  --button-height-xs: var(--control-height-xs);
+  --button-height-sm: var(--control-height-sm);
+  --button-height-md: var(--control-height-lg);
+  --button-height-lg: var(--control-height-xl);
+  --button-height-icon: var(--control-height-md);
+  --button-padding-block-xs: 0.25rem;
+  --button-padding-block-sm: 0.25rem;
+  --button-padding-block-md: 0.5rem;
+  --button-padding-block-lg: 0.625rem;
+  --button-padding-inline-xs: 0.625rem;
+  --button-padding-inline-sm: 0.75rem;
+  --button-padding-inline-md: 1rem;
+  --button-padding-inline-lg: 1.25rem;
+  --button-icon-gap-sm: 0.375rem;
+  --button-icon-gap: 0.5rem;
+  --button-line-height: 1.35;
+  --button-line-height-my: 1.55;
+  --icon-size-xs: 0.75rem;
+  --icon-size-sm: 0.875rem;
+  --icon-size-md: 1rem;
+  --icon-size-lg: 1.25rem;
 
   /* Liquid Glass v3.5 · Diamond-Rim Minimal-Shadow Optical Tokens (Light defaults; --lg-* emitted by @retail-erp/design-tokens) */
   --t1-card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 1px 2px 0 rgb(13 27 49 / 0.035);
@@ -327,6 +394,15 @@ html.dark [data-theme-preview="light"],
   }
 }
 
+html,
+body,
+button,
+input,
+textarea,
+select {
+  font-family: var(--font-family-base);
+}
+
 html {
   overflow-wrap: break-word;
   scrollbar-color: var(--scrollbar-thumb) transparent;
@@ -350,19 +426,19 @@ html {
   }
 }
 
-/* Liquid Mist v3.5 Semantic Typography Roles & Layout Foundations (1:1 mapped to @retail-erp/design-tokens) */
+/* Liquid Mist v3.5.1 Semantic Typography Roles & Layout Foundations (unitless line-heights, single Noto Sans stack) */
 @layer components {
   .erp-type-workspace-title {
-    font-family: var(--font-sans-ui);
+    font-family: var(--font-family-base);
     font-size: clamp(0.9375rem, 0.91rem + 0.1vw, 1rem);
-    line-height: 1.35;
+    line-height: 1.25;
     font-weight: 600;
     letter-spacing: -0.015em;
     color: var(--text-primary);
   }
 
   .erp-type-display-hero {
-    font-family: var(--font-sans-ui);
+    font-family: var(--font-family-base);
     font-size: clamp(1.375rem, 1.3rem + 0.22vw, 1.5625rem);
     line-height: 1.25;
     font-weight: var(--type-display-hero-weight);
@@ -372,7 +448,7 @@ html {
   }
 
   .erp-type-page-title {
-    font-family: var(--font-sans-ui);
+    font-family: var(--font-family-base);
     font-size: clamp(1.125rem, 1.075rem + 0.18vw, 1.25rem);
     line-height: 1.3;
     font-weight: var(--type-page-title-weight);
@@ -381,16 +457,16 @@ html {
   }
 
   .erp-type-section-title {
-    font-family: var(--font-sans-ui);
+    font-family: var(--font-family-base);
     font-size: var(--type-section-title-size);
-    line-height: 1.35;
+    line-height: 1.38;
     font-weight: var(--type-section-title-weight);
     letter-spacing: var(--type-section-title-tracking);
     color: var(--text-primary);
   }
 
   .erp-type-subsection-title {
-    font-family: var(--font-sans-ui);
+    font-family: var(--font-family-base);
     font-size: var(--type-subsection-title-size);
     line-height: 1.4;
     font-weight: var(--type-subsection-title-weight);
@@ -399,27 +475,27 @@ html {
   }
 
   .erp-type-body-large {
-    font-family: var(--font-sans-ui);
+    font-family: var(--font-family-base);
     font-size: var(--type-body-large-size);
-    line-height: var(--type-body-large-line);
+    line-height: 1.55;
     font-weight: var(--type-body-large-weight);
     letter-spacing: var(--type-body-large-tracking);
     color: var(--text-primary);
   }
 
   .erp-type-body {
-    font-family: var(--font-sans-ui);
+    font-family: var(--font-family-base);
     font-size: var(--type-body-size);
-    line-height: var(--type-body-line);
+    line-height: 1.5;
     font-weight: var(--type-body-weight);
     letter-spacing: var(--type-body-tracking);
     color: var(--text-primary);
   }
 
   .erp-type-body-strong {
-    font-family: var(--font-sans-ui);
+    font-family: var(--font-family-base);
     font-size: var(--type-body-strong-size);
-    line-height: var(--type-body-strong-line);
+    line-height: 1.5;
     font-weight: var(--type-body-strong-weight);
     letter-spacing: var(--type-body-strong-tracking);
     color: var(--text-primary);
@@ -427,18 +503,18 @@ html {
   }
 
   .erp-type-label {
-    font-family: var(--font-sans-ui);
+    font-family: var(--font-family-base);
     font-size: var(--type-label-size);
-    line-height: var(--type-label-line);
+    line-height: 1.45;
     font-weight: var(--type-label-weight);
     letter-spacing: var(--type-label-tracking);
     color: var(--text-secondary);
   }
 
   .erp-type-caption {
-    font-family: var(--font-sans-ui);
+    font-family: var(--font-family-base);
     font-size: var(--type-caption-size);
-    line-height: var(--type-caption-line);
+    line-height: 1.45;
     font-weight: var(--type-caption-weight);
     letter-spacing: var(--type-caption-tracking);
     color: var(--text-muted);
@@ -446,16 +522,16 @@ html {
   }
 
   .erp-type-helper-text {
-    font-family: var(--font-sans-ui);
+    font-family: var(--font-family-base);
     font-size: var(--type-helper-text-size);
-    line-height: var(--type-helper-text-line);
+    line-height: 1.48;
     font-weight: var(--type-helper-text-weight);
     letter-spacing: var(--type-helper-text-tracking);
     color: var(--text-muted);
   }
 
   .erp-type-financial-amount {
-    font-family: var(--font-sans-ui);
+    font-family: var(--font-family-base);
     font-size: clamp(1rem, 0.97rem + 0.12vw, 1.125rem);
     line-height: 1.3;
     font-weight: var(--type-financial-amount-weight);
@@ -465,18 +541,18 @@ html {
   }
 
   .erp-type-table-header {
-    font-family: var(--font-sans-ui);
+    font-family: var(--font-family-base);
     font-size: var(--type-table-header-size);
-    line-height: var(--type-table-header-line);
+    line-height: 1.45;
     font-weight: var(--type-table-header-weight);
     letter-spacing: var(--type-table-header-tracking);
     color: var(--text-secondary);
   }
 
   .erp-type-table-cell {
-    font-family: var(--font-sans-ui);
+    font-family: var(--font-family-base);
     font-size: var(--type-table-cell-size);
-    line-height: var(--type-table-cell-line);
+    line-height: 1.48;
     font-weight: var(--type-table-cell-weight);
     letter-spacing: var(--type-table-cell-tracking);
     color: var(--text-primary);
@@ -484,18 +560,18 @@ html {
   }
 
   .erp-type-navigation-label {
-    font-family: var(--font-sans-ui);
+    font-family: var(--font-family-base);
     font-size: var(--type-navigation-label-size);
-    line-height: var(--type-navigation-label-line);
+    line-height: 1.42;
     font-weight: var(--type-navigation-label-weight);
     letter-spacing: var(--type-navigation-label-tracking);
     color: var(--text-secondary);
   }
 
   .erp-type-button-label {
-    font-family: var(--font-sans-ui);
+    font-family: var(--font-family-base);
     font-size: var(--type-button-label-size);
-    line-height: var(--type-button-label-line);
+    line-height: var(--button-line-height);
     font-weight: var(--type-button-label-weight);
     letter-spacing: var(--type-button-label-tracking);
     color: var(--text-primary);
@@ -506,6 +582,7 @@ html {
     display: inline-flex;
     align-items: center;
     gap: var(--icon-gap-compact);
+    min-width: 0;
   }
 
   .erp-icon-text > svg {
@@ -517,6 +594,7 @@ html {
     display: inline-flex;
     align-items: flex-start;
     gap: var(--icon-gap-default);
+    min-width: 0;
   }
 
   .erp-icon-text-start > svg {
@@ -528,12 +606,12 @@ html {
   .erp-page-stack {
     display: flex;
     flex-direction: column;
-    gap: var(--space-md);
+    gap: var(--space-3);
   }
 
   @media (min-width: 640px) {
     .erp-page-stack {
-      gap: var(--space-lg);
+      gap: var(--space-4);
     }
   }
 
@@ -670,6 +748,7 @@ html[data-locale="MY"],
 :is([data-locale="MY"], [lang="my"]) .erp-type-workspace-title,
 .font-myanmar .erp-type-workspace-title,
 .erp-type-workspace-title:is([lang="my"], .font-myanmar) {
+  font-size: clamp(0.875rem, 0.85rem + 0.08vw, 0.9375rem);
   line-height: var(--type-page-title-my-line);
   letter-spacing: normal;
   text-transform: none;
@@ -678,6 +757,7 @@ html[data-locale="MY"],
 :is([data-locale="MY"], [lang="my"]) .erp-type-display-hero,
 .font-myanmar .erp-type-display-hero,
 .erp-type-display-hero:is([lang="my"], .font-myanmar) {
+  font-size: clamp(1.25rem, 1.18rem + 0.2vw, 1.4375rem);
   line-height: var(--type-display-hero-my-line);
   letter-spacing: normal;
   text-transform: none;
@@ -686,6 +766,7 @@ html[data-locale="MY"],
 :is([data-locale="MY"], [lang="my"]) .erp-type-page-title,
 .font-myanmar .erp-type-page-title,
 .erp-type-page-title:is([lang="my"], .font-myanmar) {
+  font-size: clamp(1.0625rem, 1.01rem + 0.16vw, 1.1875rem);
   line-height: var(--type-page-title-my-line);
   letter-spacing: normal;
   text-transform: none;
@@ -694,6 +775,7 @@ html[data-locale="MY"],
 :is([data-locale="MY"], [lang="my"]) .erp-type-section-title,
 .font-myanmar .erp-type-section-title,
 .erp-type-section-title:is([lang="my"], .font-myanmar) {
+  font-size: 0.875rem;
   line-height: var(--type-section-title-my-line);
   letter-spacing: normal;
   text-transform: none;
@@ -702,6 +784,7 @@ html[data-locale="MY"],
 :is([data-locale="MY"], [lang="my"]) .erp-type-subsection-title,
 .font-myanmar .erp-type-subsection-title,
 .erp-type-subsection-title:is([lang="my"], .font-myanmar) {
+  font-size: 0.84375rem;
   line-height: var(--type-subsection-title-my-line);
   letter-spacing: normal;
   text-transform: none;
@@ -790,9 +873,89 @@ html[data-locale="MY"],
 :is([data-locale="MY"], [lang="my"]) .erp-type-button-label,
 .font-myanmar .erp-type-button-label,
 .erp-type-button-label:is([lang="my"], .font-myanmar) {
-  line-height: var(--type-button-label-my-line);
+  line-height: var(--button-line-height-my);
   letter-spacing: normal;
   text-transform: none;
+}
+
+/*
+ * Liquid Mist v3.5.1 · Unified Button & Bilingual Control Calibration:
+ * All buttons share one single inline-flex centering contract across EN and MY using the
+ * canonical sizing tokens (`xs: 28px`, `sm: 36px`, `default: 44px`, `lg: 48px`) with symmetric
+ * padding-block so Burmese diacritics never touch borders or create EN-vs-MY height jumps.
+ */
+:is([data-locale="MY"], [lang="my"]) .erp-btn,
+.erp-btn:is([lang="my"], .font-myanmar),
+.erp-btn:has(.font-myanmar) {
+  line-height: var(--button-line-height-my);
+  letter-spacing: normal;
+}
+
+:is([data-locale="MY"], [lang="my"]) .erp-segmented > button,
+.font-myanmar .erp-segmented > button,
+.erp-segmented:has(.font-myanmar) > button {
+  min-block-size: 2rem;
+}
+
+:is([data-locale="MY"], [lang="my"]) .erp-segmented > button:not([lang="en"]),
+.font-myanmar .erp-segmented > button:not([lang="en"]),
+.erp-segmented > button.font-myanmar {
+  line-height: 1.55;
+  padding-block: 0.25rem;
+}
+
+/* Popover segmented switches (EN | မြန်မာ, ဘေးဘား | ထိပ်တန်း) */
+:is([data-locale="MY"], [lang="my"]) .erp-popover-seg-btn:not(.size-7),
+.erp-popover-segmented:has(.font-myanmar) > .erp-popover-seg-btn:not(.size-7) {
+  min-block-size: 2rem;
+}
+
+:is([data-locale="MY"], [lang="my"]) .erp-popover-seg-btn:not(.size-7):not([lang="en"]),
+.erp-popover-seg-btn.font-myanmar {
+  line-height: 1.55;
+  padding-block: 0.25rem;
+}
+
+:is([data-locale="MY"], [lang="my"]) .erp-popover-seg-btn > .truncate,
+.erp-popover-seg-btn.font-myanmar > .truncate {
+  padding-block: 0;
+  line-height: 1.55;
+}
+
+/* Date pickers, GlassSelect, native Select & FilterDropdown triggers (uniform 36px MY toolbar height) */
+:is([data-locale="MY"], [lang="my"]) .erp-picker-trigger,
+.font-myanmar .erp-picker-trigger {
+  min-block-size: max(2.25rem, var(--target-size));
+}
+
+:is([data-locale="MY"], [lang="my"]) .erp-picker-btn,
+.font-myanmar .erp-picker-btn {
+  padding-block: 0.375rem;
+  line-height: 1.55;
+}
+
+:is([data-locale="MY"], [lang="my"]) .erp-picker-btn .truncate,
+.font-myanmar .erp-picker-btn .truncate {
+  padding-block: 0;
+  line-height: 1.55;
+}
+
+:is([data-locale="MY"], [lang="my"]) select.erp-select-native,
+select.erp-select-native.font-myanmar {
+  height: auto;
+  min-block-size: max(2.25rem, var(--target-size));
+  padding-block: 0.375rem;
+  line-height: 1.55;
+}
+
+/* SearchInput & Input form fields (uniform 36px MY toolbar height) */
+:is([data-locale="MY"], [lang="my"]) input.erp-search-input,
+:is([data-locale="MY"], [lang="my"]) input.erp-input-tactile,
+input.erp-search-input.font-myanmar,
+input.erp-input-tactile.font-myanmar {
+  min-block-size: max(2.25rem, var(--target-size));
+  line-height: 1.55;
+  padding-block: 0.375rem;
 }
 
 /*
@@ -862,9 +1025,14 @@ html[data-locale="MY"],
 }
 
 /* Give tall stacked Myanmar diacritics clean vertical clearance inside pill StatusBadges & detail titles */
+:is([data-locale="MY"], [lang="my"]) .erp-status-badge,
+.erp-status-badge:is([lang="my"], .font-myanmar) {
+  padding-block: 0.1875rem;
+}
+
 :is([data-locale="MY"], [lang="my"]) .erp-status-badge > span:last-child,
 .erp-status-badge:is([lang="my"], .font-myanmar) > span:last-child {
-  line-height: 1.95;
+  line-height: 1.85;
   padding-block: 0.0625rem;
 }
 
@@ -1958,8 +2126,26 @@ html.dark [data-mist-fallback="high-contrast"],
 @media (prefers-reduced-motion: reduce) {
   .erp-sidebar-float,
   .erp-switch,
-  .erp-switch-thumb {
+  .erp-switch-thumb,
+  .erp-btn {
     transition-duration: 0ms;
+  }
+
+  .erp-btn-primary:enabled:hover,
+  a.erp-btn-primary:hover,
+  .erp-btn-outline:enabled:hover,
+  a.erp-btn-outline:hover,
+  .erp-btn-destructive:enabled:hover,
+  a.erp-btn-destructive:hover,
+  .erp-btn-floating:enabled:hover,
+  a.erp-btn-floating:hover,
+  .erp-btn-floating-glass:enabled:hover,
+  a.erp-btn-floating-glass:hover,
+  .erp-btn-floating-danger:enabled:hover,
+  a.erp-btn-floating-danger:hover,
+  .erp-btn-glass:enabled:hover,
+  a.erp-btn-glass:hover {
+    transform: none;
   }
 
   .erp-switch:enabled:active {
@@ -1987,6 +2173,18 @@ html.dark [data-mist-fallback="high-contrast"],
     inset-block: -0.625rem;
     inset-inline: 0;
   }
+
+  .erp-checkbox,
+  .erp-radio {
+    position: relative;
+  }
+
+  .erp-checkbox::after,
+  .erp-radio::after {
+    content: "";
+    position: absolute;
+    inset: -0.5625rem;
+  }
 }
 
 /* Keep dense inline register controls visually compact on touch devices while preserving tap ergonomics */
@@ -2005,25 +2203,27 @@ html.dark [data-mist-fallback="high-contrast"],
   }
 }
 
-/* Native select: disable wrapped UA caret and reserve crisp chevron clearance */
-.erp-select {
-  display: inline-block;
-  min-width: 0;
-  max-width: 100%;
-  appearance: none;
-  -webkit-appearance: none;
-  padding-inline-end: 2.75rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23283347' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  background-size: 0.875rem 0.875rem;
-}
+/* Native select: disable wrapped UA caret and reserve crisp chevron clearance (@layer components so Tailwind pe-* utilities win on compact pills) */
+@layer components {
+  .erp-select {
+    display: inline-block;
+    min-width: 0;
+    max-width: 100%;
+    appearance: none;
+    -webkit-appearance: none;
+    padding-inline-end: 2.75rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23283347' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 0.875rem 0.875rem;
+  }
 
-.erp-select-native {
-  background-image: none;
+  .erp-select-native {
+    background-image: none;
+  }
 }
 
 .erp-select-chevron {
@@ -2083,6 +2283,7 @@ dialog:modal {
 
 /* Compact Responsive Paper & Hairline ERP Data Tables */
 .responsive-table-container {
+  position: relative;
   container-type: inline-size;
   container-name: erp-table;
   max-width: 100%;
@@ -2118,12 +2319,12 @@ dialog:modal {
 /* Card-embedded tables: first/last columns share the card's 16px content edge with its header
    (only in tabular layout; stacked mobile cards keep their own padding). */
 @container erp-table (width >= 560px) {
-  .erp-table-edge .responsive-table :is(th, td):first-child {
-    padding-inline-start: 1rem;
+  :is(.erp-table-edge, .erp-worklist-table) .responsive-table :is(th, td):first-child {
+    padding-inline-start: var(--space-4);
   }
 
-  .erp-table-edge .responsive-table :is(th, td):last-child {
-    padding-inline-end: 1rem;
+  :is(.erp-table-edge, .erp-worklist-table) .responsive-table :is(th, td):last-child {
+    padding-inline-end: var(--space-4);
   }
 }
 
@@ -2134,7 +2335,7 @@ dialog:modal {
 
 .responsive-table th,
 .responsive-table td {
-  padding: 0.375rem 0.5rem;
+  padding: 0.5rem 0.625rem;
   vertical-align: middle;
   overflow-wrap: break-word;
 }
@@ -2143,12 +2344,16 @@ dialog:modal {
   background-color: var(--table-header-bg);
   color: var(--text-secondary);
   border-bottom: 1px solid var(--border-subtle);
-  font-family: var(--font-sans-ui);
+  font-family: var(--font-family-base);
   font-size: var(--type-table-header-size);
-  line-height: var(--type-table-header-line);
+  line-height: 1.45;
   font-weight: var(--type-table-header-weight);
   letter-spacing: var(--type-table-header-tracking);
   white-space: nowrap;
+}
+
+.responsive-table th[data-wrap="true"] {
+  white-space: normal;
 }
 
 :is([data-locale="MY"], [lang="my"]) .responsive-table th,
@@ -2228,8 +2433,10 @@ dialog:modal {
   padding-block: 0.0625rem;
 }
 
-:is([data-locale="MY"], [lang="my"]) .erp-cell-clamp {
-  font-family: var(--font-myanmar-ui);
+:is([data-locale="MY"], [lang="my"]) .erp-cell-clamp,
+.erp-cell-clamp:is([lang="my"], .font-myanmar),
+.font-myanmar .erp-cell-clamp {
+  font-family: var(--font-family-base);
   line-height: var(--line-height-myanmar);
   overflow-x: clip;
   overflow-y: visible;
@@ -2414,11 +2621,18 @@ dialog:modal {
     border-bottom: 1px dashed var(--border-subtle);
     padding: 0.25rem 0;
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    align-items: flex-start;
-    gap: 0.5rem;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
     text-align: end;
     white-space: normal;
+  }
+
+  [data-table-mode="stack"] .responsive-table td > *,
+  .responsive-table-stackable td > * {
+    min-width: 0;
+    max-width: 100%;
   }
 
   [data-table-mode="stack"] .responsive-table td:last-child,
@@ -2429,14 +2643,19 @@ dialog:modal {
   [data-table-mode="stack"] .responsive-table td::before,
   .responsive-table-stackable td::before {
     content: attr(data-label);
-    font-family: var(--font-sans-ui);
+    font-family: var(--font-family-base);
     font-size: var(--type-table-header-size);
-    line-height: var(--type-table-header-line);
+    line-height: 1.45;
     font-weight: var(--type-table-header-weight);
     letter-spacing: var(--type-table-header-tracking);
     color: var(--text-muted);
     text-align: start;
     flex-shrink: 0;
+  }
+
+  [data-table-mode="stack"] .responsive-table td:not([data-label])::before,
+  .responsive-table-stackable td:not([data-label])::before {
+    display: none;
   }
 
   :is([data-locale="MY"], [lang="my"]) [data-table-mode="stack"] .responsive-table td::before,
@@ -2513,11 +2732,17 @@ dialog:modal {
     border-bottom: 1px dashed var(--border-subtle);
     padding: 0.25rem 0;
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    align-items: flex-start;
-    gap: 0.5rem;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
     text-align: end;
     white-space: normal;
+  }
+
+  [data-table-mode="stack"][data-stack-below="lg"] .responsive-table td > * {
+    min-width: 0;
+    max-width: 100%;
   }
 
   [data-table-mode="stack"][data-stack-below="lg"] .responsive-table td:last-child {
@@ -2526,14 +2751,18 @@ dialog:modal {
 
   [data-table-mode="stack"][data-stack-below="lg"] .responsive-table td::before {
     content: attr(data-label);
-    font-family: var(--font-sans-ui);
+    font-family: var(--font-family-base);
     font-size: var(--type-table-header-size);
-    line-height: var(--type-table-header-line);
+    line-height: 1.45;
     font-weight: var(--type-table-header-weight);
     letter-spacing: var(--type-table-header-tracking);
     color: var(--text-muted);
     text-align: start;
     flex-shrink: 0;
+  }
+
+  [data-table-mode="stack"][data-stack-below="lg"] .responsive-table td:not([data-label])::before {
+    display: none;
   }
 
   :is([data-locale="MY"], [lang="my"])
@@ -2578,9 +2807,12 @@ dialog:not(.nav-drawer-dialog) {
   border: 1px solid var(--border-subtle);
 }
 
+:where(dialog:modal:not(.nav-drawer-dialog):not(.pos-cart-sheet-dialog)) {
+  width: min(94vw, 42rem);
+}
+
 dialog:modal:not(.nav-drawer-dialog):not(.pos-cart-sheet-dialog) {
   margin: auto;
-  width: min(94vw, 42rem);
   max-height: 90dvh;
   overflow-y: auto;
   border-radius: var(--radius-dialog);
@@ -3213,12 +3445,12 @@ html.dark .erp-disc-porcelain,
     border: 1px solid transparent;
     background-color: var(--bg-surface-muted);
     color: var(--text-secondary);
-    padding: 0.125rem 0.5625rem;
-    min-block-size: var(--chip-target-size);
+    padding: 0.1875rem 0.6875rem;
+    min-block-size: max(var(--control-height-sm), var(--chip-target-size));
     min-inline-size: 0;
     font-family: var(--font-sans-ui);
     font-size: var(--type-label-size);
-    line-height: var(--type-label-line);
+    line-height: 1.4;
     font-weight: 500;
     letter-spacing: var(--type-label-tracking);
     cursor: pointer;
@@ -3239,23 +3471,25 @@ html.dark .erp-disc-porcelain,
   .erp-chip.font-myanmar,
   .font-myanmar .erp-chip {
     font-family: var(--font-myanmar-ui);
-    line-height: 1.75;
-    padding-block: 0.22rem;
+    min-block-size: max(var(--control-height-md), var(--chip-target-size));
+    line-height: 1.55;
+    padding-block: 0.25rem;
     letter-spacing: normal;
   }
 
   .erp-chip:hover {
-    background-color: color-mix(in oklab, var(--bg-surface-muted) 70%, var(--border-subtle));
+    background-color: color-mix(in oklab, var(--bg-surface-muted) 72%, var(--border-subtle));
     color: var(--text-primary);
   }
 
+  /* Restrained soft-indigo selected chip across both Light and True Dark (no harsh dark fill in Light Mode) */
   .erp-chip[aria-pressed="true"],
   .erp-chip[aria-pressed="true"]:hover {
-    border-color: transparent;
-    background-color: var(--text-primary);
-    color: var(--bg-surface);
-    font-weight: var(--type-label-weight);
-    box-shadow: var(--t1-chip-active-shadow);
+    border-color: var(--accent-soft-border);
+    background-color: var(--accent-soft-bg);
+    color: var(--accent-interactive);
+    font-weight: 600;
+    box-shadow: none;
   }
 
   /* True Dark selected chips use restrained dark-indigo surface + Periwinkle ink instead of bright white fills */
@@ -3282,9 +3516,9 @@ html.dark .erp-disc-porcelain,
   html.dark [data-theme-preview="light"] .erp-chip[aria-pressed="true"]:hover,
   [data-theme-preview="light"] .erp-chip[aria-pressed="true"],
   [data-theme-preview="light"] .erp-chip[aria-pressed="true"]:hover {
-    border-color: transparent;
-    background-color: var(--text-primary);
-    color: var(--bg-surface);
+    border-color: var(--accent-soft-border);
+    background-color: var(--accent-soft-bg);
+    color: var(--accent-interactive);
   }
 
   /* Single-row horizontal capsule tablist (placed in @layer components so utility overrides like flex-wrap win) */
@@ -3295,7 +3529,7 @@ html.dark .erp-disc-porcelain,
     min-width: 0;
     overflow-x: auto;
     gap: 0.25rem;
-    padding-block-end: 0;
+    padding-block: 0.1875rem;
     scrollbar-width: thin;
   }
 
@@ -3311,7 +3545,7 @@ html.dark .erp-disc-porcelain,
     align-items: center;
     gap: 0.25rem;
     padding: 0.25rem 0.625rem;
-    min-block-size: max(1.75rem, var(--target-size));
+    min-block-size: max(var(--control-height-xs), var(--target-size));
     white-space: nowrap;
     font-family: var(--font-sans-ui);
     font-size: var(--type-label-size);
@@ -3349,7 +3583,10 @@ html.dark .erp-disc-porcelain,
   .erp-tab.font-myanmar,
   .font-myanmar .erp-tab {
     font-family: var(--font-myanmar-ui);
-    line-height: var(--type-navigation-label-my-line);
+    font-size: 0.78125rem;
+    min-block-size: max(var(--control-height-sm), var(--target-size));
+    padding-block: 0.28125rem;
+    line-height: 1.65;
     letter-spacing: normal;
   }
 
@@ -3475,7 +3712,7 @@ html.dark .erp-radio:checked,
 
 .erp-pos-tile {
   content-visibility: auto;
-  contain-intrinsic-size: auto 96px;
+  contain-intrinsic-size: auto 112px;
 }
 
 @container (min-width: 320px) {
@@ -3484,19 +3721,19 @@ html.dark .erp-radio:checked,
   }
 }
 
-@container (min-width: 540px) {
+@container (min-width: 520px) {
   .erp-pos-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@container (min-width: 780px) {
+@container (min-width: 720px) {
   .erp-pos-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
-@container (min-width: 1040px) {
+@container (min-width: 1380px) {
   .erp-pos-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
@@ -3529,6 +3766,10 @@ html.dark .erp-radio:checked,
   position: sticky;
   inset-block-start: 0;
   z-index: 2;
+}
+
+.erp-table-sticky .responsive-table thead th:first-child {
+  z-index: 3;
 }
 
 .erp-table-sticky .responsive-table tbody th {
@@ -3911,14 +4152,14 @@ html.dark [data-theme-preview="light"] .erp-alert-icon-well,
    Operational tiles/rows remain 100% opaque (no backdrop-filter) per ADR-0011.
    ============================================================================ */
 
-/* Sliding Liquid Glass Grid/List View Lens */
+/* Sliding Liquid Glass Grid/List View Lens (aligned to 36px toolbar rhythm) */
 .pos-view-lens {
   position: relative;
   display: inline-grid;
   grid-template-columns: 1fr 1fr;
-  height: 2rem;
-  min-height: max(2rem, var(--target-size));
-  width: 4.5rem;
+  height: 2.25rem;
+  min-height: max(2.25rem, var(--target-size));
+  width: 4.75rem;
   padding: 2px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-subtle);
@@ -3979,26 +4220,39 @@ html.dark .pos-view-lens-thumb,
   -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 94%, transparent 100%);
 }
 
-/* Dynamic Screen-Responsive POS Typography (fluid rem+vw with Myanmar descender clearance) */
+/* Dynamic Screen-Responsive POS Typography (Option A Precision 4-Column Tiles) */
 .pos-tile-title {
   font-family: var(--font-sans-ui);
-  font-size: clamp(0.78125rem, 0.72rem + 0.18vw, 0.90625rem);
+  font-size: clamp(0.8125rem, 0.78rem + 0.1vw, 0.875rem);
+  font-weight: 500;
   line-height: 1.42;
+  letter-spacing: -0.006em;
 }
 
 .pos-tile-title.font-myanmar,
 :is([data-locale="MY"], [lang="my"]) .pos-tile-title {
   font-family: var(--font-myanmar-ui);
-  line-height: 1.84;
+  font-weight: 500;
+  line-height: 1.56;
   letter-spacing: normal;
 }
 
 .pos-tile-price {
-  font-size: clamp(0.875rem, 0.8rem + 0.22vw, 1.03125rem);
+  font-size: clamp(0.90625rem, 0.86rem + 0.14vw, 0.96875rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
-.pos-tile-curr {
-  font-size: clamp(0.65625rem, 0.62rem + 0.08vw, 0.75rem);
+.pos-tile-curr,
+.pos-tile-unit {
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+:is([data-locale="MY"], [lang="my"]) :is(.pos-tile-curr, .pos-tile-unit),
+:is(.pos-tile-curr, .pos-tile-unit).font-myanmar {
+  line-height: 1.5;
 }
 
 .pos-tile-stock {
@@ -4006,18 +4260,90 @@ html.dark .pos-view-lens-thumb,
   line-height: 1.35;
 }
 
+.pos-tile-foot {
+  border-top: 1px solid rgba(15, 23, 42, 0.055);
+}
+
+html.dark .pos-tile-foot,
+[data-theme-preview="dark"] .pos-tile-foot {
+  border-top-color: #22222a;
+}
+
+.pos-tile-v4[data-in-cart="true"] .pos-tile-foot {
+  border-top-color: rgba(45, 67, 214, 0.11);
+}
+
+html.dark .pos-tile-v4[data-in-cart="true"] .pos-tile-foot,
+[data-theme-preview="dark"] .pos-tile-v4[data-in-cart="true"] .pos-tile-foot {
+  border-top-color: color-mix(in oklab, var(--accent-soft-border) 72%, transparent);
+}
+
+/* Calm Neutral-First Stock Cues (Zero orange/red border-box noise in Light Mode, 0px row drift) */
+.pos-stock-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  padding: 2px 8px;
+  font-size: 0.71875rem;
+  font-weight: 500;
+  line-height: 1.52;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pos-stock-pill-ok {
+  color: var(--text-muted);
+  background-color: transparent;
+  border: 1px solid transparent;
+  padding-inline: 0;
+  font-weight: 500;
+}
+
+.pos-stock-pill-low {
+  color: #b45309;
+  background-color: transparent;
+  border: 1px solid transparent;
+  padding-inline: 0;
+  font-weight: 500;
+}
+
+html.dark .pos-stock-pill-low,
+[data-theme-preview="dark"] .pos-stock-pill-low {
+  color: #f0ab42;
+  background-color: transparent;
+  border: 1px solid transparent;
+}
+
+.pos-stock-pill-oos {
+  color: #9f1239;
+  background-color: rgba(15, 23, 42, 0.045);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  font-weight: 500;
+}
+
+html.dark .pos-stock-pill-oos,
+[data-theme-preview="dark"] .pos-stock-pill-oos {
+  color: #ff6961;
+  background-color: rgba(255, 69, 58, 0.1);
+  border: 1px solid rgba(255, 69, 58, 0.24);
+}
+
 .pos-list-title,
 .pos-cart-title {
   font-family: var(--font-sans-ui);
-  font-size: clamp(0.8125rem, 0.76rem + 0.16vw, 0.90625rem);
-  line-height: 1.45;
+  font-size: clamp(0.8125rem, 0.78rem + 0.1vw, 0.875rem);
+  font-weight: 500;
+  line-height: 1.44;
 }
 
 .pos-list-title.font-myanmar,
 .pos-cart-title.font-myanmar,
 :is([data-locale="MY"], [lang="my"]) :is(.pos-list-title, .pos-cart-title) {
   font-family: var(--font-myanmar-ui);
-  line-height: 1.8;
+  font-weight: 500;
+  line-height: 1.58;
   letter-spacing: normal;
 }
 
@@ -4029,98 +4355,129 @@ html.dark .pos-view-lens-thumb,
   display: none;
 }
 
-/* Calm, Human-Crafted Grid View Product Tile (Zero dot icons, whisper-soft borders) */
+/* Option A Precision 4-Column Product Tile (Apple / Square Restraint, 100% Opaque) */
 .pos-tile-v4 {
-  border-radius: 16px;
-  border: 1px solid rgba(13, 27, 49, 0.055);
+  border-radius: 14px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
   background-color: var(--bg-surface);
-  box-shadow: 0 1px 2px rgba(13, 27, 49, 0.035);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
   transition:
-    background-color 140ms var(--ease-standard),
-    border-color 140ms var(--ease-standard),
-    box-shadow 140ms var(--ease-standard),
-    transform 110ms var(--ease-standard);
+    background-color 130ms var(--ease-standard),
+    border-color 130ms var(--ease-standard),
+    box-shadow 130ms var(--ease-standard),
+    transform 100ms var(--ease-standard);
 }
 
 .pos-tile-v4:hover:not([aria-disabled="true"]):not([data-in-cart="true"]) {
-  border-color: rgba(13, 27, 49, 0.11);
-  background-color: #fcfdff;
-  box-shadow: 0 4px 14px -8px rgba(13, 27, 49, 0.12);
+  border-color: rgba(15, 23, 42, 0.16);
+  background-color: #ffffff;
+  box-shadow: 0 5px 14px -8px rgba(15, 23, 42, 0.12);
 }
 
 .pos-tile-v4:active:not([aria-disabled="true"]) {
   transform: scale(0.985);
 }
 
+/* Light Mode selected tile stays clean & airy (crisp white surface + refined Royal Indigo rim, no pastel blue flood) */
 .pos-tile-v4[data-in-cart="true"] {
-  border-color: rgba(45, 67, 214, 0.22);
-  background-color: #f3f5ff;
+  border-color: rgba(45, 67, 214, 0.42);
+  background-color: #fbfcff;
   box-shadow: none;
 }
 
 .pos-tile-v4[aria-disabled="true"] {
-  opacity: 0.54;
   cursor: not-allowed;
+  border-style: dashed;
+  border-color: rgba(15, 23, 42, 0.14);
+  background-color: #f6f7fa;
   box-shadow: none;
-  background-color: var(--bg-surface-muted);
 }
 
 html.dark .pos-tile-v4,
 [data-theme-preview="dark"] .pos-tile-v4 {
-  border-color: rgba(255, 255, 255, 0.055);
-  background-color: #1b1c24;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  border-color: #282830;
+  background-color: #18181d;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.035),
+    0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
 html.dark .pos-tile-v4:hover:not([aria-disabled="true"]):not([data-in-cart="true"]),
 [data-theme-preview="dark"]
   .pos-tile-v4:hover:not([aria-disabled="true"]):not([data-in-cart="true"]) {
-  border-color: rgba(255, 255, 255, 0.11);
-  background-color: #21232e;
-  box-shadow: 0 6px 18px -10px rgba(0, 0, 0, 0.48);
+  border-color: #3a3a46;
+  background-color: #202027;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 8px 20px -10px rgba(0, 0, 0, 0.55);
 }
 
 html.dark .pos-tile-v4[data-in-cart="true"],
 [data-theme-preview="dark"] .pos-tile-v4[data-in-cart="true"] {
-  border-color: rgba(138, 180, 255, 0.22);
-  background-color: #1c2034;
+  border-color: var(--accent-soft-border);
+  background-color: var(--accent-soft-bg);
+  box-shadow: none;
+}
+
+html.dark .pos-tile-v4[aria-disabled="true"],
+[data-theme-preview="dark"] .pos-tile-v4[aria-disabled="true"] {
+  border-style: dashed;
+  border-color: #25252d;
+  background-color: #121216;
   box-shadow: none;
 }
 
 @media (prefers-color-scheme: dark) {
+  :root:not([data-theme="LIGHT"]) .pos-tile-foot {
+    border-top-color: #22222a;
+  }
+  :root:not([data-theme="LIGHT"]) .pos-tile-v4[data-in-cart="true"] .pos-tile-foot {
+    border-top-color: color-mix(in oklab, var(--accent-soft-border) 72%, transparent);
+  }
+  :root:not([data-theme="LIGHT"]) .pos-stock-pill-low {
+    color: #f0ab42;
+    background-color: transparent;
+    border: 1px solid transparent;
+  }
+  :root:not([data-theme="LIGHT"]) .pos-stock-pill-oos {
+    color: #ff6961;
+    background-color: rgba(255, 69, 58, 0.1);
+    border: 1px solid rgba(255, 69, 58, 0.24);
+  }
   :root:not([data-theme="LIGHT"]) .pos-tile-v4 {
-    border-color: rgba(255, 255, 255, 0.055);
-    background-color: #1b1c24;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+    border-color: #282830;
+    background-color: #18181d;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.035),
+      0 1px 2px rgba(0, 0, 0, 0.25);
   }
   :root:not([data-theme="LIGHT"])
     .pos-tile-v4:hover:not([aria-disabled="true"]):not([data-in-cart="true"]) {
-    border-color: rgba(255, 255, 255, 0.11);
-    background-color: #21232e;
-    box-shadow: 0 6px 18px -10px rgba(0, 0, 0, 0.48);
+    border-color: #3a3a46;
+    background-color: #202027;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 8px 20px -10px rgba(0, 0, 0, 0.55);
   }
   :root:not([data-theme="LIGHT"]) .pos-tile-v4[data-in-cart="true"] {
-    border-color: rgba(138, 180, 255, 0.22);
-    background-color: #1c2034;
+    border-color: var(--accent-soft-border);
+    background-color: var(--accent-soft-bg);
+    box-shadow: none;
+  }
+  :root:not([data-theme="LIGHT"]) .pos-tile-v4[aria-disabled="true"] {
+    border-style: dashed;
+    border-color: #25252d;
+    background-color: #121216;
     box-shadow: none;
   }
 }
 
-/* Royal Indigo Jewel Quantity Badge on Catalog Tiles & List Rows */
+/* Passive In-Cart Quantity Indicator on Catalog Tiles & List Rows */
 .pos-qty-jewel {
-  background: linear-gradient(180deg, #4b65ff 0%, #2d43d6 58%, #2235ba 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.36),
-    0 2px 8px -2px rgba(45, 67, 214, 0.42);
-  color: #ffffff;
-}
-
-html.dark .pos-qty-jewel,
-[data-theme-preview="dark"] .pos-qty-jewel {
-  background: linear-gradient(180deg, #546eff 0%, #344ce6 58%, #263ac2 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    0 2px 10px -2px rgba(59, 85, 255, 0.45);
+  border: 1px solid var(--accent-soft-border);
+  background-color: var(--accent-soft-bg);
+  color: var(--accent-interactive);
+  box-shadow: none;
 }
 
 /* Fast List View Ledger Card */
@@ -4170,8 +4527,8 @@ html.dark .pos-list-card,
 }
 
 .pos-swipe-delete-pill {
-  height: 34px;
-  padding: 0 13px;
+  min-height: 2.25rem;
+  padding: 0.375rem 0.75rem;
   border-radius: var(--radius-pill);
   border: 1px solid rgba(255, 255, 255, 0.28);
   background: linear-gradient(180deg, #ff564d 0%, #e5241b 60%, #c81710 100%);
@@ -4179,11 +4536,12 @@ html.dark .pos-list-card,
     inset 0 1px 0 rgba(255, 255, 255, 0.34),
     0 3px 10px -3px rgba(220, 38, 38, 0.42);
   color: #ffffff;
-  font-size: 12px;
+  font-size: 0.75rem;
+  line-height: 1.4;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 0.375rem;
   cursor: pointer;
   transition: transform 110ms var(--ease-standard);
 }
@@ -4212,200 +4570,140 @@ html.dark .pos-list-card,
   cursor: grabbing;
 }
 
-/* Liquid Glass Optical QTY Controller Capsule (opaque sculpted optics, zero blur cost) */
+/* Compact Design-System Quantity Stepper Capsule */
 .pos-qty-capsule {
   display: inline-flex;
   align-items: center;
-  height: 32px;
+  gap: 1px;
+  min-height: max(var(--control-height-sm), var(--target-size));
   padding: 2px;
   border-radius: var(--radius-pill);
-  border: 1px solid rgba(13, 27, 49, 0.12);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(243, 246, 252, 0.94) 100%);
-  box-shadow:
-    inset 0 1px 0 #ffffff,
-    0 2px 6px -2px rgba(13, 27, 49, 0.08);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-input);
+  box-shadow: none;
+  transition: border-color 150ms var(--ease-standard), box-shadow 150ms var(--ease-standard);
 }
 
-html.dark .pos-qty-capsule,
-[data-theme-preview="dark"] .pos-qty-capsule {
-  border-color: rgba(255, 255, 255, 0.14);
-  background: linear-gradient(180deg, rgba(44, 47, 59, 0.96) 0%, rgba(30, 32, 41, 0.96) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 2px 8px -3px rgba(0, 0, 0, 0.45);
+.pos-qty-capsule:focus-within {
+  border-color: var(--accent-interactive);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--focus-ring) 22%, transparent);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="LIGHT"]) .pos-qty-capsule {
-    border-color: rgba(255, 255, 255, 0.14);
-    background: linear-gradient(180deg, rgba(44, 47, 59, 0.96) 0%, rgba(30, 32, 41, 0.96) 100%);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.16),
-      0 2px 8px -3px rgba(0, 0, 0, 0.45);
-  }
+/* Bare inline input nested inside an outer capsule that renders the unified focus-within ring */
+.pos-inline-bare-input:focus,
+.pos-inline-bare-input:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
-/* Pill-Shape Liquid Glass Payment Method Capsule */
+/* Compact Content-Aware Payment Method Pill */
 .pos-pay-pill {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.375rem;
-  min-height: max(2.375rem, var(--target-size));
-  padding: 0 0.75rem;
+  gap: 0.25rem;
+  min-width: 0;
+  min-height: max(var(--control-height-sm), var(--target-size));
+  padding: 0.25rem 0.625rem;
   border-radius: var(--radius-pill);
-  border: 1px solid rgba(13, 27, 49, 0.12);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(243, 246, 252, 0.94) 100%);
-  box-shadow:
-    inset 0 1px 0 #ffffff,
-    0 2px 6px -2px rgba(13, 27, 49, 0.08);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-input);
+  box-shadow: none;
   color: var(--text-primary);
-  font-size: 0.78125rem;
-  font-weight: 600;
-  line-height: 1.1;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: center;
   cursor: pointer;
-  white-space: nowrap;
+  white-space: normal;
   transition:
     transform 110ms var(--ease-standard),
     border-color 150ms var(--ease-standard),
-    background 180ms var(--ease-standard),
-    box-shadow 180ms var(--ease-standard),
+    background-color 150ms var(--ease-standard),
+    box-shadow 150ms var(--ease-standard),
     color 150ms var(--ease-standard);
 }
 
+:is([data-locale="MY"], [lang="my"]) .pos-pay-pill,
+.pos-pay-pill.font-myanmar {
+  line-height: 1.5;
+}
+
 .pos-pay-pill:hover:not([aria-pressed="true"]) {
-  border-color: rgba(13, 27, 49, 0.22);
-  background: linear-gradient(180deg, #ffffff 0%, #eef2fa 100%);
+  border-color: var(--border-default);
+  background-color: var(--bg-surface-muted);
 }
 
 .pos-pay-pill:active {
-  transform: scale(0.96);
+  transform: scale(0.97);
 }
 
 .pos-pay-pill[aria-pressed="true"] {
-  border-color: rgba(255, 255, 255, 0.24);
-  background: linear-gradient(180deg, #4b65ff 0%, #2d43d6 58%, #2235ba 100%);
+  border-color: transparent;
+  background: linear-gradient(180deg, #3c54e8 0%, #2d43d6 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.36),
-    inset 0 -1px 0 rgba(13, 27, 49, 0.2),
-    0 4px 14px -4px rgba(45, 67, 214, 0.45);
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 1px 4px rgba(45, 67, 214, 0.28);
   color: #ffffff;
-}
-
-html.dark .pos-pay-pill,
-[data-theme-preview="dark"] .pos-pay-pill {
-  border-color: rgba(255, 255, 255, 0.13);
-  background: linear-gradient(180deg, rgba(44, 47, 59, 0.92) 0%, rgba(28, 30, 39, 0.94) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 2px 8px -3px rgba(0, 0, 0, 0.45);
-  color: var(--text-primary);
-}
-
-html.dark .pos-pay-pill:hover:not([aria-pressed="true"]),
-[data-theme-preview="dark"] .pos-pay-pill:hover:not([aria-pressed="true"]) {
-  border-color: rgba(255, 255, 255, 0.22);
-  background: linear-gradient(180deg, rgba(54, 58, 72, 0.96) 0%, rgba(36, 39, 50, 0.96) 100%);
+  font-weight: 600;
 }
 
 html.dark .pos-pay-pill[aria-pressed="true"],
 [data-theme-preview="dark"] .pos-pay-pill[aria-pressed="true"] {
-  border-color: rgba(255, 255, 255, 0.22);
-  background: linear-gradient(180deg, #546eff 0%, #344ce6 58%, #263ac2 100%);
+  border-color: rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, #4b65ff 0%, #344ce6 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
-    0 4px 16px -4px rgba(59, 85, 255, 0.5);
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2px 6px rgba(59, 85, 255, 0.32);
   color: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="LIGHT"]) .pos-pay-pill {
-    border-color: rgba(255, 255, 255, 0.13);
-    background: linear-gradient(180deg, rgba(44, 47, 59, 0.92) 0%, rgba(28, 30, 39, 0.94) 100%);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.14),
-      0 2px 8px -3px rgba(0, 0, 0, 0.45);
-    color: var(--text-primary);
-  }
   :root:not([data-theme="LIGHT"]) .pos-pay-pill[aria-pressed="true"] {
-    border-color: rgba(255, 255, 255, 0.22);
-    background: linear-gradient(180deg, #546eff 0%, #344ce6 58%, #263ac2 100%);
+    border-color: rgba(255, 255, 255, 0.14);
+    background: linear-gradient(180deg, #4b65ff 0%, #344ce6 100%);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.34),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.28),
-      0 4px 16px -4px rgba(59, 85, 255, 0.5);
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 2px 6px rgba(59, 85, 255, 0.32);
     color: #ffffff;
   }
 }
 
 /* Quick Myanmar Banknote Pill */
 .pos-bill-pill {
-  height: 2rem;
-  min-height: max(2rem, var(--target-size));
+  min-height: max(var(--control-height-sm), var(--target-size));
+  padding-block: 0.25rem;
   border-radius: var(--radius-pill);
-  border: 1px solid rgba(13, 27, 49, 0.1);
-  background: linear-gradient(180deg, #ffffff 0%, #f5f7fc 100%);
-  box-shadow:
-    inset 0 1px 0 #ffffff,
-    0 2px 6px -2px rgba(13, 27, 49, 0.08);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-input);
+  box-shadow: none;
   color: var(--text-primary);
   transition:
     border-color 140ms var(--ease-standard),
     color 140ms var(--ease-standard),
-    background 140ms var(--ease-standard),
+    background-color 140ms var(--ease-standard),
     transform 100ms var(--ease-standard);
 }
 
 .pos-bill-pill:hover {
-  border-color: var(--accent-soft-border);
+  border-color: var(--border-default);
+  background-color: var(--bg-surface-muted);
   color: var(--accent-interactive);
 }
 
 .pos-bill-pill:active {
-  transform: scale(0.96);
+  transform: scale(0.97);
 }
 
 .pos-bill-pill[aria-pressed="true"] {
   border-color: var(--accent-soft-border);
-  background: var(--accent-soft-bg);
+  background-color: var(--accent-soft-bg);
   color: var(--accent-interactive);
-}
-
-html.dark .pos-bill-pill,
-[data-theme-preview="dark"] .pos-bill-pill {
-  border-color: rgba(255, 255, 255, 0.11);
-  background: linear-gradient(180deg, #272934 0%, #1d1f28 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 2px 6px -2px rgba(0, 0, 0, 0.38);
-}
-
-html.dark .pos-bill-pill[aria-pressed="true"],
-[data-theme-preview="dark"] .pos-bill-pill[aria-pressed="true"] {
-  border-color: var(--accent-soft-border);
-  background: var(--accent-soft-bg);
-  color: var(--accent-interactive);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="LIGHT"]) .pos-bill-pill {
-    border-color: rgba(255, 255, 255, 0.11);
-    background: linear-gradient(180deg, #272934 0%, #1d1f28 100%);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.14),
-      0 2px 6px -2px rgba(0, 0, 0, 0.38);
-  }
-  :root:not([data-theme="LIGHT"]) .pos-bill-pill[aria-pressed="true"] {
-    border-color: var(--accent-soft-border);
-    background: var(--accent-soft-bg);
-    color: var(--accent-interactive);
-  }
 }
 
 /* Balanced Optical-Aligned Settlement / Change Due Chamber */
 .pos-change-chamber {
-  border-radius: 16px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-md);
+  box-shadow: none;
 }

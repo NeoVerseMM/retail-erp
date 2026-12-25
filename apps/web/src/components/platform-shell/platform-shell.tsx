@@ -174,7 +174,7 @@ export function PlatformShell({ children }: { readonly children: ReactNode }) {
             data-testid="platform-logout-button"
             aria-label={t("common.signOut")}
             title={t("common.signOut")}
-            className="size-8 shrink-0 text-[var(--text-muted)] hover:text-[var(--status-danger-fg)]"
+            className="size-8 min-h-[max(var(--control-height-sm),var(--target-size))] min-w-[max(var(--control-height-sm),var(--target-size))] shrink-0 text-[var(--text-muted)] hover:text-[var(--status-danger-fg)]"
             onClick={() => {
               setMobileMenuOpen(false);
               setSignOutDialogOpen(true);
@@ -205,7 +205,7 @@ export function PlatformShell({ children }: { readonly children: ReactNode }) {
             data-testid="platform-logout-button"
             aria-label={t("common.signOut")}
             title={t("common.signOut")}
-            className="size-9 shrink-0 text-[var(--text-muted)] hover:text-[var(--status-danger-fg)] lg:size-8"
+            className="size-9 min-h-[max(var(--control-height-md),var(--target-size))] min-w-[max(var(--control-height-md),var(--target-size))] shrink-0 text-[var(--text-muted)] hover:text-[var(--status-danger-fg)] lg:size-8 lg:min-h-[max(var(--control-height-sm),var(--target-size))] lg:min-w-[max(var(--control-height-sm),var(--target-size))]"
             onClick={() => {
               setMobileMenuOpen(false);
               setSignOutDialogOpen(true);
@@ -286,6 +286,7 @@ export function PlatformShell({ children }: { readonly children: ReactNode }) {
               aria-label={t("platform.toggleMenuAria")}
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="size-8 min-h-[max(var(--control-height-sm),var(--target-size))] min-w-[max(var(--control-height-sm),var(--target-size))] shrink-0"
             >
               {mobileMenuOpen ? (
                 <X className="size-4 shrink-0" aria-hidden="true" />
@@ -307,7 +308,7 @@ export function PlatformShell({ children }: { readonly children: ReactNode }) {
               onClick={() => void updatePreferences({ sidebarCollapsed: !isCollapsed })}
               aria-label={isCollapsed ? t("shell.expandSidebar") : t("shell.collapseSidebar")}
               title={isCollapsed ? t("shell.expandSidebar") : t("shell.collapseSidebar")}
-              className="size-7 shrink-0"
+              className="size-8 min-h-[max(var(--control-height-sm),var(--target-size))] min-w-[max(var(--control-height-sm),var(--target-size))] shrink-0"
             >
               {isCollapsed ? (
                 <PanelLeftOpen className="size-4 shrink-0" aria-hidden="true" />
@@ -337,6 +338,7 @@ export function PlatformShell({ children }: { readonly children: ReactNode }) {
                   : t("shell.themeOptions.DARK")
               }
               onClick={handleToggleTheme}
+              className="size-8 min-h-[max(var(--control-height-sm),var(--target-size))] min-w-[max(var(--control-height-sm),var(--target-size))] shrink-0"
             >
               {resolvedTheme === "DARK" ? (
                 <Sun className="size-4 shrink-0" aria-hidden="true" />

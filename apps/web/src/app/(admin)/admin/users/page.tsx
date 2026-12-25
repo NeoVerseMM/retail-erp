@@ -773,11 +773,8 @@ function UsersPageContent() {
                                 </p>
                               ) : null}
                             </td>
-                            <td
-                              data-label={t("table.type")}
-                              className="erp-type-table-cell whitespace-nowrap"
-                            >
-                              <span className="erp-type-label inline-flex items-center whitespace-nowrap rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5">
+                            <td data-label={t("table.type")} className="erp-type-table-cell">
+                              <span className="erp-type-label inline-flex items-center rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5">
                                 {role.isSystem
                                   ? t("staffPermissions.systemRoleBadge")
                                   : t("staffPermissions.customRoleBadge")}

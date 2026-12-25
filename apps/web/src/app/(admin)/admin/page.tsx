@@ -817,8 +817,8 @@ export default function AdminDashboardPage() {
                     </div>
 
                     <div className="min-w-0 lg:col-span-7">
-                      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2">
-                        <span className="erp-type-subsection-title inline-flex items-center gap-1.5">
+                      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-2">
+                        <span className="erp-type-subsection-title inline-flex min-w-0 items-center gap-1.5">
                           <span
                             aria-hidden="true"
                             className="size-1.5 shrink-0 rounded-full bg-[var(--status-warning-fg)]"
@@ -862,7 +862,7 @@ export default function AdminDashboardPage() {
                                   <tr key={`${item.branchId}-${item.productId}`}>
                                     <td
                                       data-label={t("table.branch")}
-                                      className="whitespace-nowrap text-[var(--text-secondary)]"
+                                      className="text-[var(--text-secondary)]"
                                     >
                                       {item.branchName}
                                     </td>
@@ -1063,11 +1063,11 @@ export default function AdminDashboardPage() {
                           aria-busy="true"
                           aria-label={t("actions.loading")}
                           data-testid="staff-dashboard-cash-loading"
-                          className="flex min-h-[3.25rem] items-center justify-between gap-3 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3.5 py-2.5"
+                          className="flex min-h-[3.25rem] min-w-0 flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3.5 py-2.5"
                         >
-                          <div className="space-y-1.5">
-                            <div className="erp-skeleton-pulse h-3.5 w-44 rounded-[var(--radius-xs)] bg-[var(--bg-surface)]" />
-                            <div className="erp-skeleton-pulse h-2.5 w-60 rounded-[var(--radius-xs)] bg-[var(--bg-surface)]" />
+                          <div className="min-w-0 max-w-full space-y-1.5">
+                            <div className="erp-skeleton-pulse h-3.5 w-44 max-w-full rounded-[var(--radius-xs)] bg-[var(--bg-surface)]" />
+                            <div className="erp-skeleton-pulse h-2.5 w-60 max-w-full rounded-[var(--radius-xs)] bg-[var(--bg-surface)]" />
                           </div>
                           <div className="erp-skeleton-pulse h-7 w-24 shrink-0 rounded-[var(--radius-xs)] bg-[var(--bg-surface)]" />
                           <span className="sr-only">{t("actions.loading")}</span>
@@ -1236,9 +1236,9 @@ export default function AdminDashboardPage() {
                         </p>
                       </div>
                     </div>
-                    <div className="erp-type-navigation-label mt-3 flex items-center justify-between pt-2 font-semibold text-[var(--accent-interactive)]">
-                      <span>{t("nav.pos")}</span>
-                      <ArrowUpRight className="size-4" aria-hidden="true" />
+                    <div className="erp-type-navigation-label mt-3 flex min-w-0 flex-wrap items-center justify-between gap-2 pt-2 font-semibold text-[var(--accent-interactive)]">
+                      <span className="min-w-0">{t("nav.pos")}</span>
+                      <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
                     </div>
                   </Link>
                 ) : null}

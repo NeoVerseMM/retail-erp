@@ -107,6 +107,9 @@ import { useToast } from "@/providers/toast-provider";
 import {
   TYPOGRAPHY_ROLE_CLASS_MAP,
   TYPOGRAPHY_ROLE_ORDER,
+  V351_BUTTON_ALIGNMENT_TIERS,
+  V351_SEMANTIC_SPACING_TOKENS,
+  V351_SPACING_SCALE,
   buildContrastAudit,
   buildMaterialContrastAudit,
   createInitialStageSchemeState,
@@ -117,6 +120,7 @@ import {
   type PaletteSchemeMode,
   type StageSchemeState,
 } from "./design-system-helpers";
+import { BilingualValidationLab } from "./bilingual-validation-lab";
 import { ColorUsageGuidelines } from "./color-usage-guidelines";
 import { MotionShowcase } from "./motion-showcase";
 import { RoundedGeometryShowcase } from "./rounded-geometry-showcase";
@@ -362,7 +366,7 @@ export function DesignSystemExplorer() {
       />
 
       {/* Unified Horizontal Tablist (wraps cleanly across 390px and 768px) */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2.5">
         <div
           role="tablist"
           aria-label={isMy ? "ဒီဇိုင်းစနစ် ကဏ္ဍများ" : "Design System sections"}
@@ -439,11 +443,11 @@ export function DesignSystemExplorer() {
                       aria-hidden="true"
                     />
                     <div className="mt-2 space-y-0.5">
-                      <div className="flex items-center justify-between gap-1">
-                        <p className="erp-type-body-strong text-[var(--text-primary)]">
+                      <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
+                        <p className="erp-type-body-strong min-w-0 text-[var(--text-primary)]">
                           {swatch.name}
                         </p>
-                        <code className="erp-type-label font-mono text-[var(--accent-interactive)]">
+                        <code className="erp-type-label shrink-0 font-mono text-[var(--accent-interactive)]">
                           {swatch.hex}
                         </code>
                       </div>
@@ -459,7 +463,7 @@ export function DesignSystemExplorer() {
 
           <Card variant="surface" data-testid="ds-materials-showcase">
             <CardHeader className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-              <div>
+              <div className="min-w-0">
                 <CardTitle>
                   {isMy
                     ? `Liquid Mist v${DESIGN_SYSTEM_VERSION} ဖန်သားအလွှာများနှင့် Opaque စာရင်းဇယားစနစ်`
@@ -492,7 +496,7 @@ export function DesignSystemExplorer() {
               />
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                 <SegmentedControl
                   size="sm"
                   ariaLabel="Preview Liquid Mist layer"
@@ -522,9 +526,9 @@ export function DesignSystemExplorer() {
                     data-testid="ds-opaque-ledger-sample"
                     className="erp-surface-card rounded-[var(--radius-card)] p-3.5"
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                       <StatusBadge status="FINALIZED" label="Layer A · 100% Opaque" tone="info" />
-                      <span className="erp-type-caption font-mono text-[var(--text-muted)]">
+                      <span className="erp-type-caption shrink-0 font-mono text-[var(--text-muted)]">
                         blur: 0px
                       </span>
                     </div>
@@ -535,7 +539,7 @@ export function DesignSystemExplorer() {
                       POS product cards, financial tables, invoices, and inputs always stay 100%
                       solid for daylight legibility.
                     </p>
-                    <div className="mt-2.5 flex items-baseline justify-between border-t border-[var(--border-subtle)] pt-2">
+                    <div className="mt-2.5 flex min-w-0 flex-wrap items-baseline justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
                       <span className="erp-type-label text-[var(--text-secondary)]">
                         Line Subtotal
                       </span>
@@ -549,13 +553,13 @@ export function DesignSystemExplorer() {
                     data-testid="ds-live-mist-sample"
                     className={`${activeTierMeta.className} rounded-[var(--radius-card)] p-3.5`}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                       <StatusBadge
                         status="ACTIVE"
                         label={`Layer B · ${activeTierMeta.label}`}
                         tone="success"
                       />
-                      <span className="erp-type-caption font-mono text-[var(--text-secondary)] tabular-nums">
+                      <span className="erp-type-caption shrink-0 font-mono text-[var(--text-secondary)] tabular-nums">
                         {mistMode === "standard"
                           ? `Blur ${activeTierTokens.webBlurPx}px`
                           : "Opaque Fallback (0px)"}
@@ -569,7 +573,7 @@ export function DesignSystemExplorer() {
                       mandatory solid surface fallback when reduced transparency or high contrast is
                       enabled.
                     </p>
-                    <div className="erp-type-caption mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2 font-mono text-[var(--text-primary)] tabular-nums">
+                    <div className="erp-type-caption mt-2.5 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2 font-mono text-[var(--text-primary)] tabular-nums">
                       <span>Base {activeTierTokens.baseHex}</span>
                       <span>Fallback {activeTierTokens.fallbackHex}</span>
                     </div>
@@ -591,11 +595,11 @@ export function DesignSystemExplorer() {
                       key={tierOption.id}
                       className="erp-surface-subtle rounded-[var(--radius-control)] p-2.5"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="erp-type-body-strong text-[var(--text-primary)]">
+                      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                        <span className="erp-type-body-strong min-w-0 text-[var(--text-primary)]">
                           {tierOption.label}
                         </span>
-                        <code className="erp-type-caption font-mono text-[var(--accent-interactive)]">
+                        <code className="erp-type-caption shrink-0 font-mono text-[var(--accent-interactive)]">
                           .{tierOption.className.split(" ")[0]}
                         </code>
                       </div>
@@ -659,7 +663,7 @@ export function DesignSystemExplorer() {
 
           <Card variant="surface">
             <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div>
+              <div className="min-w-0">
                 <CardTitle className="flex items-center gap-1.5">
                   <Palette
                     className="size-4 shrink-0 text-[var(--accent-interactive)]"
@@ -689,7 +693,7 @@ export function DesignSystemExplorer() {
                   data-testid="ds-true-dark-elevation-strip"
                   className="space-y-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <p className="erp-type-subsection-title text-[var(--text-primary)]">
                       Liquid Mist True Dark — Neutral Surface Hierarchy (Web CSS Tokens)
                     </p>
@@ -732,7 +736,7 @@ export function DesignSystemExplorer() {
                     ].map((tier) => (
                       <div
                         key={tier.label}
-                        className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] p-2"
+                        className="min-w-0 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] p-2"
                         style={{ backgroundColor: tier.hex }}
                       >
                         <p className="erp-type-label text-[var(--text-primary)]">{tier.label}</p>
@@ -757,7 +761,7 @@ export function DesignSystemExplorer() {
                       color: entry.foregroundHex,
                     }}
                   >
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="erp-type-body-strong text-inherit">{entry.label}</p>
                         <p className="erp-type-caption mt-0.5 font-mono text-inherit opacity-90">
@@ -771,7 +775,7 @@ export function DesignSystemExplorer() {
                         {entry.ratioFormatted} {entry.levelLabel}
                       </span>
                     </div>
-                    <div className="erp-type-caption flex items-center justify-between font-mono text-inherit opacity-85">
+                    <div className="erp-type-caption flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-0.5 font-mono text-inherit opacity-85">
                       <span>FG {entry.foregroundHex}</span>
                       <span>BG {entry.backgroundHex}</span>
                     </div>
@@ -802,7 +806,7 @@ export function DesignSystemExplorer() {
                         color: entry.foregroundHex,
                       }}
                     >
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="erp-type-label text-inherit opacity-85">
                             {entry.tierLabel} · Blur {entry.webBlurPx}px
@@ -819,7 +823,7 @@ export function DesignSystemExplorer() {
                           {entry.ratioFormatted} {entry.levelLabel}
                         </span>
                       </div>
-                      <div className="erp-type-caption flex items-center justify-between font-mono text-inherit opacity-85">
+                      <div className="erp-type-caption flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-0.5 font-mono text-inherit opacity-85">
                         <span>FG {entry.foregroundHex}</span>
                         <span>Blended {entry.compositedHex}</span>
                       </div>
@@ -838,14 +842,16 @@ export function DesignSystemExplorer() {
             <CardHeader>
               <CardTitle>
                 {isMy
-                  ? `v${DESIGN_SYSTEM_VERSION} စာလုံးပုံစံ ၁၅ မျိုး (Inter + Noto Sans Myanmar) နှင့် ကိန်းဂဏန်းညီညာမှု`
+                  ? `v${DESIGN_SYSTEM_VERSION} စာလုံးပုံစံ ၁၅ မျိုး (Noto Sans + Noto Sans Myanmar) နှင့် ကိန်းဂဏန်းညီညာမှု`
                   : "Typography Scale (15 Semantic Roles), EN/MY Script Parity & Tabular Numerals"}
               </CardTitle>
               <CardDescription>
-                Latin renders in <code className="font-mono">Inter</code> and Myanmar renders in{" "}
-                <code className="font-mono">Noto Sans Myanmar</code> with heading line-height 1.45
-                and body line-height {typography.myanmarLineHeight} to keep stacked diacritics
-                unclipped.
+                Liquid Mist v3.5.1 Web Typography, Spacing &amp; Alignment Refactor unifies Latin (
+                <code className="font-mono">Noto Sans</code>) and Myanmar (
+                <code className="font-mono">Noto Sans Myanmar</code>) inside one{" "}
+                <code className="font-mono">--font-family-base</code> font stack with zero language
+                switching, heading line-height 1.45, button line-height 1.55, and body line-height{" "}
+                {typography.myanmarLineHeight} to keep stacked diacritics unclipped.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -855,7 +861,7 @@ export function DesignSystemExplorer() {
                 className="grid gap-3 md:grid-cols-3"
               >
                 <div className="erp-surface-subtle rounded-[var(--radius-control)] p-3">
-                  <p className="erp-type-label text-[var(--text-secondary)]">English (Inter)</p>
+                  <p className="erp-type-label text-[var(--text-secondary)]">English (Noto Sans)</p>
                   <p className="erp-type-section-title mt-1 text-[var(--text-primary)]">
                     2.5mm Pure Copper Cable
                   </p>
@@ -905,14 +911,14 @@ export function DesignSystemExplorer() {
                 data-testid="ds-typography-tabular-specimen"
                 className="erp-surface-subtle rounded-[var(--radius-control)] p-3"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
-                  <div>
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
+                  <div className="min-w-0">
                     <p className="erp-type-subsection-title text-[var(--text-primary)]">
                       Tabular Numeral &amp; Decimal Alignment
                     </p>
                     <p className="erp-type-helper-text text-[var(--text-secondary)]">
                       <code className="font-mono">.erp-type-financial-amount</code> enforces{" "}
-                      <code className="font-mono">Inter</code> +{" "}
+                      <code className="font-mono">Noto Sans</code> +{" "}
                       <code className="font-mono">tabular-nums</code> so MMK decimals align
                       vertically.
                     </p>
@@ -923,7 +929,7 @@ export function DesignSystemExplorer() {
                   {TABULAR_ALIGNMENT_SAMPLES.map((row) => (
                     <div
                       key={row.label}
-                      className="flex flex-wrap items-baseline justify-between gap-2 py-1.5"
+                      className="flex min-w-0 flex-wrap items-baseline justify-between gap-2 py-1.5"
                     >
                       <span className="erp-type-body text-[var(--text-secondary)]">
                         {row.label}
@@ -971,6 +977,95 @@ export function DesignSystemExplorer() {
                   );
                 })}
               </div>
+
+              {/* Liquid Mist v3.5.1 · Single Unified Noto Sans Font Stack & Button/Icon Alignment Contract */}
+              <div className="grid gap-3 lg:grid-cols-12">
+                <div
+                  data-testid="ds-v351-font-stack-contract"
+                  className="erp-surface-subtle min-w-0 space-y-2.5 rounded-[var(--radius-control)] border border-[var(--border-subtle)] p-3 lg:col-span-5"
+                >
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                    <p className="erp-type-subsection-title text-[var(--text-primary)]">
+                      v3.5.1 Single Unified Noto Sans Font Stack
+                    </p>
+                    <code className="erp-type-caption min-w-0 break-words font-mono text-[var(--accent-interactive)]">
+                      --font-family-base
+                    </code>
+                  </div>
+                  <p className="erp-type-helper-text text-[var(--text-secondary)]">
+                    Eliminates EN vs MY font-family swaps. Latin-subset{" "}
+                    <code className="font-mono">Noto Sans</code> leads for symmetric vertical
+                    metrics across English, numerals, and icons while Myanmar codepoints
+                    (U+1000–109F + Extended) resolve seamlessly from{" "}
+                    <code className="font-mono">Noto Sans Myanmar</code>.
+                  </p>
+                  <div className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 font-mono">
+                    <p className="erp-type-caption break-words text-[var(--text-primary)]">
+                      --font-family-base: var(--font-noto-sans), var(--font-noto-sans-myanmar),
+                      &quot;Noto Sans&quot;, &quot;Noto Sans Myanmar&quot;, sans-serif;
+                    </p>
+                    <p className="erp-type-caption mt-1 text-[var(--text-muted)]">
+                      --font-sans-ui &amp; --font-myanmar-ui both alias --font-family-base (zero
+                      language switching)
+                    </p>
+                  </div>
+                  <div className="erp-type-caption flex flex-wrap gap-x-3 gap-y-1 text-[var(--text-secondary)] tabular-nums">
+                    <span>Headings MY: 1.45</span>
+                    <span>Buttons/Controls MY: 1.55</span>
+                    <span>Body MY: 1.6</span>
+                    <span>Myanmar Tracking: 0px</span>
+                  </div>
+                </div>
+
+                <div
+                  data-testid="ds-v351-button-alignment-contract"
+                  className="erp-surface-subtle min-w-0 space-y-2.5 rounded-[var(--radius-control)] border border-[var(--border-subtle)] p-3 lg:col-span-7"
+                >
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                    <p className="erp-type-subsection-title text-[var(--text-primary)]">
+                      v3.5.1 Button &amp; Icon Alignment Contract
+                    </p>
+                    <code className="erp-type-caption min-w-0 break-words font-mono text-[var(--accent-interactive)]">
+                      min-block-size · whitespace-normal
+                    </code>
+                  </div>
+                  <p className="erp-type-helper-text text-[var(--text-secondary)]">
+                    Every <code className="font-mono">Button</code> uses{" "}
+                    <code className="font-mono">inline-flex items-center justify-center</code>,{" "}
+                    <code className="font-mono">min-block-size</code> (never fixed{" "}
+                    <code className="font-mono">height</code>),{" "}
+                    <code className="font-mono">whitespace-normal</code> wrapping, and{" "}
+                    <code className="font-mono">shrink-0</code> centered Lucide icons so EN, MY, and
+                    multi-line labels never clip or misalign.
+                  </p>
+                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                    {V351_BUTTON_ALIGNMENT_TIERS.map((tier) => (
+                      <div
+                        key={tier.size}
+                        data-testid={`ds-v351-btn-tier-${tier.size}`}
+                        className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2"
+                      >
+                        <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-1">
+                          <span className="erp-type-body-strong font-mono text-[var(--text-primary)]">
+                            {tier.size}
+                            {tier.variantProp === "default" ? " (default)" : ""}
+                          </span>
+                          <span className="erp-type-label font-mono text-[var(--accent-interactive)] tabular-nums">
+                            {tier.minHeightPx}px
+                          </span>
+                        </div>
+                        <p className="erp-type-caption mt-0.5 truncate font-mono text-[var(--text-muted)]">
+                          {tier.heightToken}
+                        </p>
+                        <p className="erp-type-caption mt-1 text-[var(--text-secondary)] tabular-nums">
+                          Pad {tier.paddingBlockPx}×{tier.paddingInlinePx}px · Icon{" "}
+                          {tier.iconSizePx}px · Gap {tier.iconGapPx}px
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </CardContent>
           </Card>
 
@@ -979,28 +1074,81 @@ export function DesignSystemExplorer() {
               <CardHeader>
                 <CardTitle>
                   {isMy
-                    ? "4px အကွာအဝေးစနစ်၊ ထောင့်အဝိုင်းနှင့် Touch Targets"
-                    : "4px Spatial Grid, Radii, Motion & Touch Floors"}
+                    ? "4px အကွာအဝေးစနစ် (space-0..16)၊ ထောင့်အဝိုင်းနှင့် Touch Targets"
+                    : "4px Spatial Grid (space-0..space-16), Radii, Motion & Touch Floors"}
                 </CardTitle>
                 <CardDescription>
-                  Consistent rhythm from compact desktop grids ({touchTargets.webFinePx}px fine
-                  pointer) to {touchTargets.webCoarsePx}px coarse touch targets.
+                  Liquid Mist v3.5.1 canonical 4px spacing scale (0px–64px) plus semantic spacing
+                  categories, from {touchTargets.webFinePx}px fine desktop pointer to{" "}
+                  {touchTargets.webCoarsePx}px coarse touch targets.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
-                <div className="space-y-1.5">
+                <div className="space-y-1.5" data-testid="ds-v351-spacing-scale">
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
+                    <p className="erp-type-label text-[var(--text-secondary)]">
+                      Canonical 4px Scale (--space-0 .. --space-16 · 0px–64px)
+                    </p>
+                    <span className="erp-type-caption font-mono text-[var(--text-muted)]">
+                      {V351_SPACING_SCALE.length} steps
+                    </span>
+                  </div>
+                  {V351_SPACING_SCALE.map((step) => (
+                    <div key={step.token} className="flex min-w-0 items-center gap-2">
+                      <span className="erp-type-caption w-16 shrink-0 font-mono text-[var(--text-secondary)]">
+                        {step.token}
+                      </span>
+                      <span className="erp-type-caption w-10 shrink-0 font-mono text-[var(--text-muted)] tabular-nums">
+                        {step.px}px
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div
+                          className="h-2.5 max-w-full rounded-[var(--radius-xs)] bg-[var(--accent-primary)]"
+                          style={{
+                            width: step.px === 0 ? "2px" : `${step.px * 2}px`,
+                            opacity: step.px === 0 ? 0.35 : 1,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                  <div className="grid gap-1.5 pt-1.5 sm:grid-cols-2">
+                    {V351_SEMANTIC_SPACING_TOKENS.map((item) => (
+                      <div
+                        key={item.cssVar}
+                        className="erp-surface-subtle rounded-[var(--radius-control-web)] px-2 py-1.5"
+                      >
+                        <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-1">
+                          <code className="erp-type-caption truncate font-mono text-[var(--accent-interactive)]">
+                            {item.cssVar}
+                          </code>
+                          <span className="erp-type-caption shrink-0 font-mono text-[var(--text-primary)] tabular-nums">
+                            {item.value}
+                          </span>
+                        </div>
+                        <p className="erp-type-caption text-[var(--text-muted)]">{item.role}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-2.5">
+                  <p className="erp-type-label text-[var(--text-secondary)]">
+                    Design-Token Aliases (packages/design-tokens)
+                  </p>
                   {Object.entries(spacing).map(([key, px]) => (
-                    <div key={key} className="flex items-center gap-2">
-                      <span className="erp-type-caption w-12 font-mono text-[var(--text-secondary)]">
+                    <div key={key} className="flex min-w-0 items-center gap-2">
+                      <span className="erp-type-caption w-12 shrink-0 font-mono text-[var(--text-secondary)]">
                         {key}
                       </span>
-                      <span className="erp-type-caption w-10 font-mono text-[var(--text-muted)] tabular-nums">
+                      <span className="erp-type-caption w-10 shrink-0 font-mono text-[var(--text-muted)] tabular-nums">
                         {px}px
                       </span>
-                      <div
-                        className="h-3 max-w-full rounded-[var(--radius-xs)] bg-[var(--accent-primary)]"
-                        style={{ width: `${px * 4}px` }}
-                      />
+                      <div className="min-w-0 flex-1">
+                        <div
+                          className="h-2.5 max-w-full rounded-[var(--radius-xs)] bg-[var(--accent-interactive)]/75"
+                          style={{ width: `${px * 4}px` }}
+                        />
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1021,9 +1169,9 @@ export function DesignSystemExplorer() {
                     ).map((item) => (
                       <div
                         key={item.key}
-                        className="erp-surface-subtle rounded-[var(--radius-control-web)] p-2"
+                        className="erp-surface-subtle min-w-0 rounded-[var(--radius-control-web)] p-2"
                       >
-                        <div className="flex items-baseline justify-between gap-1">
+                        <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-1">
                           <span className="erp-type-body-strong font-mono text-[var(--text-primary)] tabular-nums">
                             {item.px}px
                           </span>
@@ -1333,7 +1481,7 @@ export function DesignSystemExplorer() {
                   <Input
                     aria-label="Focus ring specimen input"
                     defaultValue="Focus Ring Check"
-                    className="max-w-44"
+                    className="w-full max-w-44"
                   />
                 </div>
               </div>
@@ -1791,10 +1939,13 @@ export function DesignSystemExplorer() {
             </Card>
           </div>
 
+          {/* Comprehensive Bilingual EN / MY / Mixed Component Validation Lab (v3.5.1) */}
+          <BilingualValidationLab isMy={isMy} />
+
           {/* Full-Page Navigation, Breadcrumbs, Create/Edit & Lightweight Overlays */}
           <Card variant="surface" data-testid="ds-full-page-navigation-showcase">
             <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div>
+              <div className="min-w-0">
                 <CardTitle>{t("designSystem.navSectionTitle")}</CardTitle>
                 <CardDescription>{t("designSystem.navSectionDesc")}</CardDescription>
               </div>
@@ -1927,7 +2078,7 @@ export function DesignSystemExplorer() {
                         </div>
                       </div>
                     ) : (
-                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5">
+                      <div className="mt-2.5 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5">
                         <p className="erp-type-helper-text text-[var(--text-secondary)]">
                           Full-page forms preserve browser Back/Forward history, deep-link URLs, and
                           unconstrained multi-column editing without drawer crowding.
@@ -2128,7 +2279,7 @@ export function DesignSystemExplorer() {
               {/* ResponsiveTableWrapper + QuantityDisplay + TableSkeleton */}
               <Card variant="worklist" data-testid="ds-live-table-card">
                 <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
+                  <div className="min-w-0">
                     <CardTitle>ResponsiveTable, QuantityDisplay &amp; TableSkeleton</CardTitle>
                     <CardDescription>
                       Toggle <code className="erp-type-caption font-mono">stack</code> vs{" "}
@@ -2283,8 +2434,8 @@ export function DesignSystemExplorer() {
 
             <Card variant="form">
               <CardHeader>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
                     <CardTitle>Search, Form Validation &amp; EmptyState</CardTitle>
                     <CardDescription>
                       100% opaque controls using v3.3{" "}
@@ -2375,7 +2526,7 @@ export function DesignSystemExplorer() {
                     onChange={(event) => setPreviewTextareaValue(event.target.value)}
                   />
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3 py-2">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control-web)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3 py-2">
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="flex items-center gap-2">
                       <Checkbox
@@ -2736,7 +2887,7 @@ export function DesignSystemExplorer() {
               <div className="erp-mist-stage-backdrop relative overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border-subtle)] p-4 sm:p-5">
                 <div className="grid gap-3 sm:grid-cols-3">
                   <GlassCard className="flex flex-col justify-between gap-3 p-4">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                       <span className="erp-type-caption font-semibold text-[var(--text-secondary)]">
                         Today Net Sales
                       </span>
@@ -2751,7 +2902,7 @@ export function DesignSystemExplorer() {
                   </GlassCard>
 
                   <GlassCard className="flex flex-col justify-between gap-3 p-4">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                       <span className="erp-type-caption font-semibold text-[var(--text-secondary)]">
                         Low-Stock Alerts
                       </span>
@@ -2766,7 +2917,7 @@ export function DesignSystemExplorer() {
                   </GlassCard>
 
                   <GlassCard className="flex flex-col justify-between gap-3 p-4">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                       <span className="erp-type-caption font-semibold text-[var(--text-secondary)]">
                         Open Receivables
                       </span>

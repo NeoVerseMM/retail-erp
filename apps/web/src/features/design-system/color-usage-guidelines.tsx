@@ -141,7 +141,7 @@ function DualThemeOperationalSpecimen({
       data-testid={`ds-color-usage-preview-${mode}`}
       className="space-y-3 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-[var(--text-primary)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
         <span className="erp-type-label text-[var(--text-secondary)]">{label}</span>
         <div className="flex items-center gap-1.5">
           <span aria-pressed="true" className="erp-chip pointer-events-none">
@@ -156,11 +156,11 @@ function DualThemeOperationalSpecimen({
       {/* Neutral-first POS tiles: default + restrained selected */}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div className="rounded-[var(--radius-md)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)]/65 px-2.5 py-2">
-          <div className="flex items-start justify-between gap-2">
-            <span className="erp-type-table-cell font-semibold text-[var(--text-primary)]">
+          <div className="flex min-w-0 items-start justify-between gap-2">
+            <span className="erp-type-table-cell min-w-0 font-semibold text-[var(--text-primary)]">
               2.5mm Copper Cable
             </span>
-            <span className="erp-type-label inline-flex h-[18px] min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] px-1.5 text-[var(--accent-primary-ink)] tabular-nums">
+            <span className="erp-type-label inline-flex min-h-5 min-w-5 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--accent-primary)] px-1.5 py-0.5 text-[var(--accent-primary-ink)] tabular-nums">
               ×2
             </span>
           </div>
@@ -184,7 +184,7 @@ function DualThemeOperationalSpecimen({
       </div>
 
       {/* Calm invoice row + Primary CTA */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2">
         <div className="min-w-0">
           <span className="erp-type-table-cell font-mono font-semibold text-[var(--accent-interactive)] underline-offset-2">
             INV-2026-0412
@@ -208,7 +208,7 @@ export function ColorUsageGuidelines({ isMy }: ColorUsageGuidelinesProps) {
   return (
     <Card variant="surface" id="ds-color-usage-guidelines" data-testid="ds-color-usage-guidelines">
       <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
           <div className="min-w-0 space-y-0.5">
             <CardTitle>
               {isMy
@@ -230,7 +230,7 @@ export function ColorUsageGuidelines({ isMy }: ColorUsageGuidelinesProps) {
       <CardContent className="space-y-5">
         {/* 1. Approximate Visual-Area Distribution Guideline */}
         <div className="erp-surface-subtle space-y-2 rounded-[var(--radius-md)] p-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
             <p className="erp-type-body-strong text-[var(--text-primary)]">
               Foundation Colors vs. Semantic Usage Balance
             </p>
@@ -355,11 +355,11 @@ export function ColorUsageGuidelines({ isMy }: ColorUsageGuidelinesProps) {
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="rounded-[var(--radius-md)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)]/65 p-2">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="erp-type-caption font-semibold text-[var(--text-primary)]">
+                    <div className="flex min-w-0 items-center justify-between gap-1">
+                      <span className="erp-type-caption min-w-0 font-semibold text-[var(--text-primary)]">
                         Copper Cable
                       </span>
-                      <span className="erp-type-caption rounded-full bg-[var(--accent-primary)] px-1.5 font-semibold text-[var(--accent-primary-ink)]">
+                      <span className="erp-type-caption inline-flex min-h-5 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--accent-primary)] px-1.5 py-0.5 font-semibold text-[var(--accent-primary-ink)] tabular-nums">
                         ×1
                       </span>
                     </div>
@@ -424,19 +424,26 @@ export function ColorUsageGuidelines({ isMy }: ColorUsageGuidelinesProps) {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/40 p-2.5">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="erp-type-caption text-[var(--text-muted)]">Stock Value</span>
-                    <Wallet className="size-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+                  <div className="flex min-w-0 items-center justify-between gap-1">
+                    <span className="erp-type-caption min-w-0 text-[var(--text-muted)]">
+                      Stock Value
+                    </span>
+                    <Wallet
+                      className="size-3.5 shrink-0 text-[var(--text-muted)]"
+                      aria-hidden="true"
+                    />
                   </div>
                   <p className="erp-type-body-strong mt-1 text-[var(--text-primary)] tabular-nums">
                     898,000 MMK
                   </p>
                 </div>
                 <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/40 p-2.5">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="erp-type-caption text-[var(--text-muted)]">Low Stock</span>
+                  <div className="flex min-w-0 items-center justify-between gap-1">
+                    <span className="erp-type-caption min-w-0 text-[var(--text-muted)]">
+                      Low Stock
+                    </span>
                     <AlertTriangle
-                      className="size-3.5 text-[var(--icon-signal-warning)]"
+                      className="size-3.5 shrink-0 text-[var(--icon-signal-warning)]"
                       aria-hidden="true"
                     />
                   </div>
@@ -456,10 +463,12 @@ export function ColorUsageGuidelines({ isMy }: ColorUsageGuidelinesProps) {
               </div>
               <div className="grid grid-cols-2 gap-2 opacity-90">
                 <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/40 p-2.5">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="erp-type-caption text-[var(--text-muted)]">Stock Value</span>
+                  <div className="flex min-w-0 items-center justify-between gap-1">
+                    <span className="erp-type-caption min-w-0 text-[var(--text-muted)]">
+                      Stock Value
+                    </span>
                     <Wallet
-                      className="size-3.5 text-[var(--accent-interactive)]"
+                      className="size-3.5 shrink-0 text-[var(--accent-interactive)]"
                       aria-hidden="true"
                     />
                   </div>
@@ -472,7 +481,7 @@ export function ColorUsageGuidelines({ isMy }: ColorUsageGuidelinesProps) {
                     Red flood + blue CTA clash
                   </span>
                   <div className="mt-1.5">
-                    <Button type="button" size="xs" className="pointer-events-none h-6 px-2">
+                    <Button type="button" size="xs" className="pointer-events-none px-2.5">
                       Review
                     </Button>
                   </div>
@@ -493,11 +502,13 @@ export function ColorUsageGuidelines({ isMy }: ColorUsageGuidelinesProps) {
                 key={state.name}
                 className="erp-surface-subtle space-y-2 rounded-[var(--radius-md)] p-2.5"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="erp-type-label text-[var(--text-primary)]">{state.name}</span>
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <span className="erp-type-label min-w-0 text-[var(--text-primary)]">
+                    {state.name}
+                  </span>
                   {state.name === "Selected" ? (
                     <Check
-                      className="size-3.5 text-[var(--accent-interactive)]"
+                      className="size-3.5 shrink-0 text-[var(--accent-interactive)]"
                       aria-hidden="true"
                     />
                   ) : null}
@@ -518,7 +529,7 @@ export function ColorUsageGuidelines({ isMy }: ColorUsageGuidelinesProps) {
           className="erp-surface-subtle space-y-3 rounded-[var(--radius-md)] p-3"
           data-testid="ds-color-usage-chart-rules"
         >
-          <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
             <div className="min-w-0 space-y-0.5">
               <h3 className="erp-type-subsection-title text-[var(--text-primary)]">
                 Chart Color Rules
@@ -649,12 +660,12 @@ export function ColorUsageGuidelines({ isMy }: ColorUsageGuidelinesProps) {
               Light Mode &amp; True Dark Previews
             </h3>
             <p className="erp-type-helper-text text-[var(--text-secondary)]">
-              Side-by-side verification confirming Light Mode remains unchanged while True Dark
-              maintains neutral charcoal hierarchy and restrained Periwinkle accents.
+              Side-by-side verification confirming Light Mode and True Dark both maintain
+              neutral-first hierarchy with restrained soft-indigo active selection chips.
             </p>
           </div>
           <div className="grid gap-3 lg:grid-cols-2">
-            <DualThemeOperationalSpecimen mode="light" label="Light Mode (Unchanged)" />
+            <DualThemeOperationalSpecimen mode="light" label="Light Mode (Neutral-First)" />
             <DualThemeOperationalSpecimen mode="dark" label="True Dark (Neutral-First)" />
           </div>
         </div>

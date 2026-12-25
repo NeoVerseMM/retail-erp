@@ -492,7 +492,7 @@ export function PurchasesReportTab({
                       <td className="font-sans whitespace-nowrap tabular-nums">
                         {item.dueDate ? formatDisplayDate(item.dueDate, locale) : "—"}
                       </td>
-                      <td className="whitespace-nowrap">
+                      <td>
                         <StatusBadge status={item.urgency} label={localizeStatus(item.urgency)} />
                       </td>
                       <td className="text-end font-sans font-semibold whitespace-nowrap tabular-nums">
@@ -885,7 +885,7 @@ export function CashFlowTab({
                         <td className="font-medium text-[var(--text-primary)]">
                           {localizeStatus(dm.movementType)}
                         </td>
-                        <td className="whitespace-nowrap">
+                        <td>
                           <StatusBadge
                             status={dm.direction}
                             label={
@@ -947,12 +947,12 @@ export function CashFlowTab({
                       <td className="font-mono font-semibold whitespace-nowrap">
                         {sess.sessionNumber}
                       </td>
-                      <td className="whitespace-nowrap">{sess.branchName}</td>
-                      <td className="whitespace-nowrap">
+                      <td>{sess.branchName}</td>
+                      <td>
                         <span className="font-mono">{sess.drawerCode}</span> — {sess.drawerName}
                       </td>
                       <td className="font-medium text-[var(--text-primary)]">{sess.cashierName}</td>
-                      <td className="whitespace-nowrap">
+                      <td>
                         <StatusBadge status={sess.status} label={localizeStatus(sess.status)} />
                       </td>
                       <td className="text-end font-sans whitespace-nowrap tabular-nums">
@@ -1024,8 +1024,8 @@ export function CashFlowTab({
                       <td className="font-mono font-semibold whitespace-nowrap">
                         {dc.closingNumber}
                       </td>
-                      <td className="whitespace-nowrap">{dc.branchName}</td>
-                      <td className="whitespace-nowrap">
+                      <td>{dc.branchName}</td>
+                      <td>
                         <StatusBadge status={dc.status} label={localizeStatus(dc.status)} />
                       </td>
                       <td className="text-end whitespace-nowrap tabular-nums">{dc.sessionCount}</td>
@@ -1181,7 +1181,7 @@ export function StockMovementsTab({
                   ) : (
                     data.byMovementType.map((row) => (
                       <tr key={row.movementType}>
-                        <td className="whitespace-nowrap">
+                        <td>
                           <StatusBadge
                             status={row.movementType}
                             label={localizeStatus(row.movementType)}

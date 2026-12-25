@@ -32,6 +32,7 @@ export interface WorklistTabsProps<T extends string = string> {
   readonly activeId: T;
   readonly onChange: (id: T) => void;
   readonly ariaLabel: string;
+  readonly scrollable?: boolean;
   readonly trailing?: ReactNode;
   readonly className?: string;
 }
@@ -41,6 +42,7 @@ export function WorklistTabs<T extends string = string>({
   activeId,
   onChange,
   ariaLabel,
+  scrollable = false,
   trailing,
   className,
 }: WorklistTabsProps<T>) {
@@ -76,7 +78,15 @@ export function WorklistTabs<T extends string = string>({
 
   useLayoutEffect(() => {
     syncIndicator(hasMeasuredRef.current);
-  }, [activeId, syncIndicator, tabs]);
+    if (scrollable) {
+      const activeTab = tablistRef.current?.querySelector<HTMLButtonElement>(
+        'button[role="tab"][aria-selected="true"]',
+      );
+      if (activeTab && typeof activeTab.scrollIntoView === "function") {
+        activeTab.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
+      }
+    }
+  }, [activeId, scrollable, syncIndicator, tabs]);
 
   useEffect(() => {
     const tablist = tablistRef.current;
@@ -119,7 +129,7 @@ export function WorklistTabs<T extends string = string>({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5",
+        "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4",
         className,
       )}
     >
@@ -127,7 +137,12 @@ export function WorklistTabs<T extends string = string>({
         ref={tablistRef}
         role="tablist"
         aria-label={ariaLabel}
-        className="relative flex min-w-0 flex-wrap items-center gap-x-4 gap-y-0.5"
+        className={cn(
+          "relative flex min-w-0 items-center gap-x-4",
+          scrollable
+            ? "max-w-full flex-1 flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            : "flex-wrap gap-y-0.5",
+        )}
       >
         {indicator ? (
           <span
@@ -159,7 +174,7 @@ export function WorklistTabs<T extends string = string>({
               onClick={() => onChange(tab.id)}
               onKeyDown={(event) => handleKeyDown(event, index)}
               className={cn(
-                "erp-type-navigation-label relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 py-2.5 whitespace-nowrap transition-[color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
+                "erp-type-navigation-label relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 py-2 whitespace-nowrap transition-[color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
                 isActive
                   ? cn(
                       "font-semibold text-[var(--text-primary)]",
@@ -173,7 +188,7 @@ export function WorklistTabs<T extends string = string>({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "shrink-0 [&>svg]:size-3.5 [&>svg]:shrink-0",
+                    "inline-flex shrink-0 items-center [&>svg]:size-3.5 [&>svg]:shrink-0",
                     isActive ? "text-[var(--accent-interactive)]" : "text-[var(--text-muted)]",
                   )}
                 >
@@ -255,7 +270,7 @@ export function ContextRail({ items, trailing, ariaLabel, testId, className }: C
               <p className="erp-type-label font-medium text-[var(--text-secondary)]">
                 {item.label}
               </p>
-              <div className="flex flex-wrap items-baseline gap-1.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                 <span className={cn("erp-type-financial-amount", RAIL_VALUE_TONE_CLASSES[tone])}>
                   {item.value}
                 </span>
@@ -269,7 +284,7 @@ export function ContextRail({ items, trailing, ariaLabel, testId, className }: C
           );
 
           return (
-            <div key={item.id} className="flex items-center gap-5">
+            <div key={item.id} className="flex min-w-0 items-center gap-5">
               {idx > 0 ? (
                 <span
                   aria-hidden="true"
@@ -283,14 +298,16 @@ export function ContextRail({ items, trailing, ariaLabel, testId, className }: C
                   aria-pressed={item.active}
                   data-testid={item.testId}
                   className={cn(
-                    "cursor-pointer rounded-[var(--radius-control-web)] px-1.5 py-0.5 text-left transition-[background-color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-[var(--bg-surface-muted)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
+                    "min-w-0 cursor-pointer rounded-[var(--radius-control-web)] px-1.5 py-0.5 text-left transition-[background-color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-[var(--bg-surface-muted)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
                     item.active ? "bg-[var(--bg-surface-muted)]" : "",
                   )}
                 >
                   {content}
                 </button>
               ) : (
-                <div data-testid={item.testId}>{content}</div>
+                <div data-testid={item.testId} className="min-w-0">
+                  {content}
+                </div>
               )}
             </div>
           );

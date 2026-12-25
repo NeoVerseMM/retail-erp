@@ -24,11 +24,12 @@ export interface GlassActionButtonProps {
 }
 
 /**
- * Liquid Glass v3.4 single-pill async action button (`idle` -> `pending` -> `done`).
+ * Liquid Mist v3.5.1 single-pill async action button (`idle` -> `pending` -> `done`).
  *
- * Uses one unified optical glass pill with a fixed `16x16` leading icon rail, `8px` optical
- * gap, and asymmetric pill padding (`ps-3.5 pe-4.5`) so the icon and label stay optically
- * centered on the midline across English and Myanmar text.
+ * Uses one unified optical glass pill aligned with the canonical button contract
+ * (`min-h-[max(var(--button-height-md),var(--target-size))]`, symmetric `px-4 py-2`,
+ * `--button-icon-gap`, and a fixed `16x16` `shrink-0` leading icon rail) so the icon
+ * and label stay optically centered across English and Myanmar text.
  */
 export function GlassActionButton({
   label,
@@ -97,9 +98,10 @@ export function GlassActionButton({
       aria-busy={activeState === "pending" || undefined}
       data-testid={testId}
       data-action-state={activeState}
+      data-btn-size="default"
       onClick={() => void handleClick()}
       className={cn(
-        "erp-lg-host erp-type-button-label group relative inline-flex min-h-[max(2.25rem,var(--target-size))] max-w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-[var(--radius-pill)] border ps-3.5 pe-4.5 py-1.5 whitespace-nowrap text-[var(--accent-primary-ink)] transition-[transform,scale,opacity] duration-[var(--motion-micro)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-55",
+        "erp-btn erp-lg-host erp-type-button-label group relative inline-flex min-h-[max(var(--button-height-md),var(--target-size))] max-w-full cursor-pointer items-center justify-center gap-[var(--button-icon-gap)] overflow-hidden rounded-[var(--radius-pill)] border px-4 py-2 text-center whitespace-normal text-[var(--accent-primary-ink)] transition-[transform,scale,opacity] duration-[var(--motion-micro)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-55",
         activeState === "done"
           ? "erp-btn-success"
           : variant === "destructive"
@@ -111,7 +113,8 @@ export function GlassActionButton({
       <GlassSurface kind={visualKind} disabled={disabled} />
       <span
         aria-hidden="true"
-        className="relative z-10 inline-flex size-4 shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-4"
+        data-btn-icon="true"
+        className="relative z-10 inline-flex size-4 shrink-0 items-center justify-center [&>svg]:block [&>svg]:size-4 [&>svg]:shrink-0"
       >
         {activeState === "pending" ? (
           <Loader2 className="animate-spin" />
@@ -123,7 +126,7 @@ export function GlassActionButton({
           ))
         )}
       </span>
-      <span className="relative z-10">{currentLabel}</span>
+      <span className="relative z-10 min-w-0">{currentLabel}</span>
       <span className="sr-only" role="status" aria-live="polite">
         {activeState === "pending" ? pendingLabel : activeState === "done" ? doneLabel : ""}
       </span>

@@ -1,26 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Noto_Sans_Myanmar } from "next/font/google";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { I18nProvider } from "@/i18n/i18n-provider";
+import { webFontVariablesClassName } from "@/lib/fonts";
 import { AuthProvider } from "@/providers/auth-provider";
 import { PreferencesProvider } from "@/providers/preferences-provider";
 import { QueryProvider } from "@/providers/query-provider";
 import { ToastProvider } from "@/providers/toast-provider";
 import "./globals.css";
-
-const inter = Inter({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-inter",
-});
-
-const notoSansMyanmar = Noto_Sans_Myanmar({
-  subsets: ["myanmar"],
-  display: "swap",
-  variable: "--font-noto-sans-myanmar",
-  adjustFontFallback: false,
-});
 
 export const metadata: Metadata = {
   title: "Retail ERP — Cloud POS & Multi-Branch Operations",
@@ -46,7 +33,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
       lang="en"
       data-locale="EN"
       data-density="COMFORTABLE"
-      className={`${inter.variable} ${notoSansMyanmar.variable}`}
+      className={webFontVariablesClassName}
       suppressHydrationWarning
     >
       <body className="min-h-screen antialiased" suppressHydrationWarning>

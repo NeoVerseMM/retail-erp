@@ -188,7 +188,7 @@ export function AdminUtilityBar({
           {/* Left cluster: menu trigger / collapse + page title + inline badge slot */}
           <div
             data-testid="header-left-cluster"
-            className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-hidden sm:gap-2"
+            className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-clip sm:gap-2"
           >
             {onOpenMobileDrawer ? (
               <Button
@@ -198,7 +198,7 @@ export function AdminUtilityBar({
                 data-testid="mobile-nav-trigger"
                 onClick={onOpenMobileDrawer}
                 aria-label={t("shell.openNavMenu")}
-                className="size-7 shrink-0 lg:hidden"
+                className="size-8 min-h-[max(var(--control-height-sm),var(--target-size))] min-w-[max(var(--control-height-sm),var(--target-size))] shrink-0 lg:hidden"
               >
                 <Menu className="size-4 shrink-0" aria-hidden="true" />
               </Button>
@@ -223,7 +223,7 @@ export function AdminUtilityBar({
                     ? t("shell.expandSidebar")
                     : t("shell.collapseSidebar")
                 }
-                className="hidden size-7 shrink-0 lg:inline-flex"
+                className="hidden size-8 min-h-[max(var(--control-height-sm),var(--target-size))] min-w-[max(var(--control-height-sm),var(--target-size))] shrink-0 lg:inline-flex"
               >
                 {preferences.sidebarCollapsed ? (
                   <PanelLeftOpen className="size-4 shrink-0" aria-hidden="true" />
@@ -233,7 +233,7 @@ export function AdminUtilityBar({
               </Button>
             ) : null}
 
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-hidden sm:gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-clip sm:gap-2">
               <h1
                 data-testid="header-page-title"
                 className="erp-type-workspace-title min-w-0 py-1 break-words sm:truncate text-[var(--text-primary)]"
@@ -273,7 +273,7 @@ export function AdminUtilityBar({
                 data-testid="header-switch-staff-button"
                 disabled={isSigningOut}
                 onClick={() => void handleSwitchStaff()}
-                className="erp-type-navigation-label min-h-[max(1.75rem,var(--target-size))] gap-1.5 px-2.5 text-[var(--text-primary)]"
+                className="erp-type-navigation-label min-h-[max(var(--control-height-sm),var(--target-size))] min-w-[max(var(--control-height-sm),var(--target-size))] gap-1.5 px-2 py-1 text-[var(--text-primary)] sm:px-2.5"
               >
                 <ArrowLeftRight className="size-3.5 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">{t("counter.switchStaffButton")}</span>
@@ -287,7 +287,7 @@ export function AdminUtilityBar({
               onClick={onOpenCommandPalette}
               aria-label={t("shell.commandPaletteTitle")}
               title={t("shell.commandPaletteTitle")}
-              className="size-7 min-h-[max(1.75rem,var(--target-size))] min-w-[max(1.75rem,var(--target-size))] shrink-0 px-0 wide:size-auto wide:min-h-[max(1.75rem,var(--target-size))] wide:min-w-[var(--target-size)] wide:gap-1.5 wide:px-2.5"
+              className="size-8 min-h-[max(var(--control-height-sm),var(--target-size))] min-w-[max(var(--control-height-sm),var(--target-size))] shrink-0 px-0 py-0 wide:size-auto wide:min-h-[max(var(--control-height-sm),var(--target-size))] wide:min-w-[var(--target-size)] wide:gap-1.5 wide:px-2.5 wide:py-1"
             >
               <Search className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="erp-type-navigation-label hidden text-[var(--text-primary)] wide:inline">
@@ -368,7 +368,7 @@ export function AdminUtilityBar({
                       data-testid="popover-user-profile-link"
                       data-erp-control
                       onClick={hideUserPopover}
-                      className="erp-popover-row erp-type-navigation-label group flex min-h-[max(2rem,var(--target-size))] items-center justify-between gap-2 px-2.5 py-1.5 text-[var(--text-secondary)]"
+                      className="erp-popover-row erp-type-navigation-label group flex min-h-[max(var(--control-height-sm),var(--target-size))] items-center justify-between gap-2 px-2.5 py-1.5 text-[var(--text-secondary)]"
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         <User
@@ -472,6 +472,7 @@ export function AdminUtilityBar({
                     >
                       <button
                         type="button"
+                        lang="en"
                         data-testid="locale-option-EN"
                         aria-pressed={preferences.locale === "EN"}
                         disabled={isSaving}
@@ -505,7 +506,7 @@ export function AdminUtilityBar({
                         hideUserPopover();
                         void handleSwitchStaff();
                       }}
-                      className="erp-popover-row erp-type-navigation-label flex min-h-[max(2rem,var(--target-size))] w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-start text-[var(--accent-interactive)] hover:bg-[var(--accent-soft-bg)] hover:text-[var(--accent-interactive)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                      className="erp-popover-row erp-type-navigation-label flex min-h-[max(var(--control-height-sm),var(--target-size))] w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-start text-[var(--accent-interactive)] hover:bg-[var(--accent-soft-bg)] hover:text-[var(--accent-interactive)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                     >
                       <ArrowLeftRight className="size-3.5 shrink-0" aria-hidden="true" />
                       <span>{t("counter.switchStaffButton")}</span>
@@ -518,7 +519,7 @@ export function AdminUtilityBar({
                       hideUserPopover();
                       setSignOutDialogOpen(true);
                     }}
-                    className="erp-popover-row-danger erp-type-navigation-label flex min-h-[max(2rem,var(--target-size))] w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                    className="erp-popover-row-danger erp-type-navigation-label flex min-h-[max(var(--control-height-sm),var(--target-size))] w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                   >
                     <LogOut className="size-3.5 shrink-0" aria-hidden="true" />
                     <span>{t("common.signOut")}</span>

@@ -150,7 +150,7 @@ export function FilterDropdown<T extends string = string>({
             }
           }}
           className={cn(
-            "erp-select erp-select-native erp-input-tactile erp-type-label pointer-events-none col-start-1 row-start-1 h-8 min-h-[max(2rem,var(--target-size))] w-full max-w-full min-w-[8.25rem] truncate rounded-[var(--radius-pill)] border py-1 pe-7 transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-micro)] ease-[var(--ease-standard)] disabled:cursor-not-allowed disabled:opacity-50",
+            "erp-select erp-select-native erp-input-tactile erp-type-label pointer-events-none col-start-1 row-start-1 min-h-[max(var(--control-height-md),var(--target-size))] w-full max-w-full min-w-[8.25rem] truncate rounded-[var(--radius-pill)] border py-1 pe-7 transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-micro)] ease-[var(--ease-standard)] disabled:cursor-not-allowed disabled:opacity-50",
             hasLeadingIcon ? "ps-8" : "ps-3",
             active
               ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"

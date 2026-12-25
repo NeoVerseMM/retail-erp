@@ -300,9 +300,9 @@ describe("@retail-erp/design-tokens", () => {
     expect(contrastRatio("#2A97A6", semanticColors.light.surface)).toBeGreaterThanOrEqual(3.0);
   });
 
-  it("defines Inter + Noto Sans Myanmar stacks, all 15 semantic typography roles, and 5-tier breakpoints", () => {
-    expect(typography.latinFontStack.startsWith('"Inter"')).toBe(true);
-    expect(typography.myanmarFontStack.startsWith('"Noto Sans Myanmar"')).toBe(true);
+  it("defines Noto Sans + Noto Sans Myanmar stacks, all 15 semantic typography roles, and 5-tier breakpoints", () => {
+    expect(typography.latinFontStack).toBe('"Noto Sans", sans-serif');
+    expect(typography.myanmarFontStack).toBe('"Noto Sans Myanmar", sans-serif');
 
     const expectedRoles = [
       "displayHero",

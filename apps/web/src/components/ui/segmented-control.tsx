@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { GlassSurface } from "@/components/liquid-glass";
+import { myanmarScriptClassName } from "@/i18n/helpers";
 import { cn } from "@/lib/utils";
 
 export interface SegmentedOption<T extends string> {
@@ -71,7 +72,9 @@ export function SegmentedControl<T extends string>({
   }, [options, syncThumb]);
 
   const sizeClass =
-    size === "sm" ? "erp-type-caption px-2.5 py-0.5" : "erp-type-navigation-label px-3 py-1";
+    size === "sm"
+      ? "erp-type-caption min-h-[max(var(--control-height-sm),var(--target-size))] px-2.5 py-1"
+      : "erp-type-navigation-label min-h-[max(var(--control-height-md),var(--target-size))] px-3 py-1.5";
 
   return (
     <div
@@ -80,6 +83,7 @@ export function SegmentedControl<T extends string>({
       aria-label={ariaLabel}
       data-gliding={gliding ? "true" : undefined}
       data-animate={animateThumb ? "true" : undefined}
+      data-seg-size={size}
       className={cn("erp-segmented max-w-full shrink-0", className)}
     >
       {gliding ? (
@@ -97,8 +101,9 @@ export function SegmentedControl<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "rounded-[var(--radius-pill)] transition-[background-color,color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
+              "inline-flex cursor-pointer items-center justify-center rounded-[var(--radius-pill)] transition-[background-color,color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
               sizeClass,
+              myanmarScriptClassName(option.label),
             )}
           >
             {option.label}

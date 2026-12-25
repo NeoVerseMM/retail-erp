@@ -61,9 +61,9 @@ export function FilterToolbar({
         {filters}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+      <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-2 sm:justify-end">
         {summaryText ? (
-          <span className="erp-surface-subtle erp-type-caption inline-flex min-h-7 items-center rounded-[var(--radius-pill)] px-2.5 py-0.5 font-semibold whitespace-nowrap text-[var(--text-secondary)] tabular-nums">
+          <span className="erp-surface-subtle erp-type-caption inline-flex min-h-7 min-w-0 max-w-full items-center rounded-[var(--radius-pill)] px-2.5 py-0.5 font-semibold break-words text-[var(--text-secondary)] tabular-nums">
             {summaryText}
           </span>
         ) : null}

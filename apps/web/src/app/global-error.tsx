@@ -7,6 +7,7 @@ import { translate } from "@/i18n/helpers";
 import type { TranslationKey, TranslationParams } from "@/i18n/types";
 import { extractApiErrorRequestId } from "@/lib/api";
 import { recordClientErrorEvent } from "@/lib/client-telemetry";
+import { webFontVariablesClassName } from "@/lib/fonts";
 import type { AppLocale } from "@/providers/preferences-helpers";
 import "./globals.css";
 
@@ -31,7 +32,11 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
   }, [error, referenceId]);
 
   return (
-    <html lang={locale === "MY" ? "my" : "en"} data-locale={locale}>
+    <html
+      lang={locale === "MY" ? "my" : "en"}
+      data-locale={locale}
+      className={webFontVariablesClassName}
+    >
       <body
         className={`min-h-dvh bg-[var(--bg-canvas)] text-[var(--text-primary)] antialiased ${
           locale === "MY" ? "font-myanmar" : ""
@@ -62,6 +67,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
               >
                 <button
                   type="button"
+                  lang="en"
                   aria-pressed={locale === "EN"}
                   onClick={() => setLocale("EN")}
                   className="erp-popover-seg-btn erp-type-label inline-flex cursor-pointer items-center justify-center px-2.5 py-0.5 font-medium"

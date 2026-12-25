@@ -213,7 +213,7 @@ export function ShopBillingSection({ tenantId, canWriteSettings }: ShopBillingSe
 
           {/* Staff Seat Quota */}
           <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/40 p-3.5">
-            <div className="flex items-center justify-between">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
               <span className="erp-type-caption flex items-center gap-1.5 text-[var(--text-muted)]">
                 <Users className="size-3.5 shrink-0" aria-hidden="true" />
                 {t("settings.billingStaffQuotaLabel")}
@@ -242,7 +242,7 @@ export function ShopBillingSection({ tenantId, canWriteSettings }: ShopBillingSe
 
           {/* Branch Quota */}
           <div className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/40 p-3.5">
-            <div className="flex items-center justify-between">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
               <span className="erp-type-caption flex items-center gap-1.5 text-[var(--text-muted)]">
                 <Building2 className="size-3.5 shrink-0" aria-hidden="true" />
                 {t("settings.billingBranchQuotaLabel")}

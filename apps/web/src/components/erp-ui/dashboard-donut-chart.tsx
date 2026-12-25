@@ -204,7 +204,7 @@ export function DashboardDonutChart({
                     onMouseLeave={() => setHoveredId(null)}
                     onFocus={() => setHoveredId(seg.id)}
                     onBlur={() => setHoveredId(null)}
-                    className="flex min-h-[max(2rem,var(--target-size))] items-center justify-between gap-3 rounded-[var(--radius-control-web)] border border-transparent px-2 py-1 transition-colors hover:border-[var(--border-subtle)] hover:bg-[var(--bg-surface-muted)]"
+                    className="flex min-h-[max(var(--control-height-sm),var(--target-size))] items-center justify-between gap-3 rounded-[var(--radius-control-web)] border border-transparent px-2 py-1 transition-colors hover:border-[var(--border-subtle)] hover:bg-[var(--bg-surface-muted)]"
                   >
                     {content}
                   </Link>
@@ -221,7 +221,7 @@ export function DashboardDonutChart({
                   onMouseLeave={() => setHoveredId(null)}
                   onFocus={() => setHoveredId(seg.id)}
                   onBlur={() => setHoveredId(null)}
-                  className="flex min-h-[max(2rem,var(--target-size))] w-full items-center justify-between gap-3 rounded-[var(--radius-control-web)] px-2 py-1 text-start transition-colors hover:bg-[var(--bg-surface-muted)]"
+                  className="flex min-h-[max(var(--control-height-sm),var(--target-size))] w-full items-center justify-between gap-3 rounded-[var(--radius-control-web)] px-2 py-1 text-start transition-colors hover:bg-[var(--bg-surface-muted)]"
                 >
                   {content}
                 </button>

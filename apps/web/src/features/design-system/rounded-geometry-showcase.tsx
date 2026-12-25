@@ -79,7 +79,7 @@ function RadiusTokenTile({ token }: { readonly token: RadiusTokenSpec }) {
         {token.id}
       </div>
       <div className="min-w-0 flex-1 space-y-0.5">
-        <div className="flex flex-wrap items-center justify-between gap-1">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
           <span className="erp-type-body-strong text-[var(--text-primary)]">{token.name}</span>
           <code className="erp-type-label font-mono text-[var(--accent-interactive)] tabular-nums">
             {token.valueDisplay}
@@ -126,9 +126,9 @@ function RoundedGeometrySpecimenStage({
     <div
       data-theme-preview={scheme}
       data-testid={`ds-geometry-${scheme}-stage`}
-      className="space-y-3 rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4 text-[var(--text-primary)]"
+      className="min-w-0 space-y-3 rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4 text-[var(--text-primary)]"
     >
-      <div className="flex flex-col gap-2 border-b border-[var(--border-subtle)] pb-2.5 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex min-w-0 flex-col gap-2 border-b border-[var(--border-subtle)] pb-2.5 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="erp-type-subsection-title text-[var(--text-primary)]">
@@ -188,16 +188,16 @@ function RoundedGeometrySpecimenStage({
             type="button"
             aria-label={`${scheme} circular FAB`}
             data-testid={`${prefix}-fab-circle`}
-            className="inline-flex size-10 items-center justify-center rounded-[var(--radius-circle)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] shadow-[var(--elevation-floating)] transition-colors hover:bg-[var(--accent-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+            className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-[var(--radius-circle)] bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] shadow-[var(--elevation-floating)] transition-colors hover:bg-[var(--accent-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
           >
-            <Plus className="size-4" aria-hidden="true" />
+            <Plus className="size-4 shrink-0" aria-hidden="true" />
           </button>
           <button
             type="button"
             data-testid={`${prefix}-fab-pill`}
-            className="erp-type-button-label inline-flex h-10 items-center gap-1.5 rounded-[var(--radius-pill)] bg-[var(--accent-primary)] px-4 text-[var(--accent-primary-ink)] shadow-[var(--elevation-floating)] transition-colors hover:bg-[var(--accent-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+            className="erp-type-button-label inline-flex min-h-10 max-w-full items-center justify-center gap-1.5 whitespace-normal rounded-[var(--radius-pill)] bg-[var(--accent-primary)] px-4 py-2 text-center text-[var(--accent-primary-ink)] shadow-[var(--elevation-floating)] transition-colors hover:bg-[var(--accent-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
           >
-            <Sparkles className="size-3.5" aria-hidden="true" />
+            <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
             <span>Quick Charge</span>
           </button>
         </div>
@@ -210,7 +210,7 @@ function RoundedGeometrySpecimenStage({
         </p>
         <div
           data-testid={`${prefix}-floating-bar`}
-          className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-pill)] border border-[var(--accent-soft-border)] bg-[var(--bg-surface-elevated)] px-3.5 py-2 shadow-[var(--elevation-floating)]"
+          className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-[var(--radius-pill)] border border-[var(--accent-soft-border)] bg-[var(--bg-surface-elevated)] px-3.5 py-2 shadow-[var(--elevation-floating)]"
         >
           <div className="flex flex-wrap items-center gap-1.5">
             <span
@@ -290,7 +290,7 @@ function RoundedGeometrySpecimenStage({
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-2.5">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-2.5">
           <div className="flex flex-wrap items-center gap-3.5">
             <label className="erp-type-body inline-flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
               <Checkbox
@@ -341,7 +341,7 @@ function RoundedGeometrySpecimenStage({
 
         {/* Segmented Control + Filter Chips + Understated Capsule Tabs */}
         <div className="space-y-2 border-t border-[var(--border-subtle)] pt-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
             <div data-testid={`${prefix}-segmented`} className="inline-flex max-w-full">
               <SegmentedControl
                 size="sm"
@@ -420,7 +420,7 @@ function RoundedGeometrySpecimenStage({
           data-testid={`${prefix}-product-card`}
           className="erp-surface-card rounded-[var(--radius-card)] p-3.5"
         >
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
             <div className="min-w-0 space-y-0.5">
               <span className="erp-type-label inline-flex items-center rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)] px-2 py-0.5 font-mono text-[var(--text-secondary)]">
                 DW-CBL-25
@@ -434,7 +434,7 @@ function RoundedGeometrySpecimenStage({
             </div>
             <StatusBadge status="ACTIVE" label="In Stock · 148 MTR" tone="success" />
           </div>
-          <div className="mt-2.5 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2">
+          <div className="mt-2.5 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
             <span className="erp-type-financial-amount text-[var(--text-primary)]">
               1,200 MMK / MTR
             </span>
@@ -446,11 +446,11 @@ function RoundedGeometrySpecimenStage({
       </section>
 
       {/* 6. Financial Table (18px rounded outer frame with crisp hairline separators) */}
-      <section className="space-y-1.5" aria-label={`${scheme} rounded table`}>
+      <section className="min-w-0 space-y-1.5" aria-label={`${scheme} rounded table`}>
         <p className="erp-type-label text-[var(--text-muted)]">
           Financial Table (18px Outer Frame · Clean Hairline Rows)
         </p>
-        <div data-testid={`${prefix}-table`}>
+        <div data-testid={`${prefix}-table`} className="min-w-0">
           <ResponsiveTableWrapper headingId={`${prefix}-table-caption`} mode="scroll">
             <table className="responsive-table" aria-label={`${scheme} invoice geometry sample`}>
               <caption id={`${prefix}-table-caption`} className="sr-only">
@@ -541,7 +541,7 @@ function RoundedGeometrySpecimenStage({
 
       {/* 8. Floating Navigation (Liquid Mist capsule when activeMistStage === scheme) */}
       <section className="space-y-1.5" aria-label={`${scheme} floating navigation`}>
-        <div className="flex flex-wrap items-center justify-between gap-1">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
           <p className="erp-type-label text-[var(--text-muted)]">
             Floating Navigation (Capsule 9999px)
           </p>
@@ -561,8 +561,8 @@ function RoundedGeometrySpecimenStage({
             data-testid={`${prefix}-floating-nav`}
             className={
               isMistActive
-                ? "erp-mist-floating mx-auto flex max-w-sm items-center justify-between gap-1 rounded-[var(--radius-pill)] p-1.5"
-                : "mx-auto flex max-w-sm items-center justify-between gap-1 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] p-1.5 shadow-[var(--elevation-floating)]"
+                ? "erp-mist-floating mx-auto flex w-full max-w-sm min-w-0 items-center justify-between gap-1 rounded-[var(--radius-pill)] p-1.5"
+                : "mx-auto flex w-full max-w-sm min-w-0 items-center justify-between gap-1 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] p-1.5 shadow-[var(--elevation-floating)]"
             }
           >
             {(
@@ -579,14 +579,14 @@ function RoundedGeometrySpecimenStage({
                   type="button"
                   aria-current={active ? "page" : undefined}
                   onClick={() => setActiveFloatingNav(id)}
-                  className="erp-type-navigation-label inline-flex flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1.5 transition-colors"
+                  className="erp-type-navigation-label inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-1.5 transition-colors"
                   style={{
                     backgroundColor: active ? "var(--accent-primary)" : "transparent",
                     color: active ? "var(--accent-primary-ink)" : "var(--text-secondary)",
                   }}
                 >
-                  <Icon className="size-3.5" aria-hidden="true" />
-                  <span>{label}</span>
+                  <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{label}</span>
                 </button>
               );
             })}
@@ -660,7 +660,7 @@ export function RoundedGeometryShowcase({ isMy, onOpenModal }: RoundedGeometrySh
       {/* Dual Light & Dark Stage Container with Single Active Blur Toggle */}
       <Card variant="surface">
         <CardHeader className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-          <div>
+          <div className="min-w-0">
             <CardTitle>
               {isMy
                 ? "Light နှင့် Dark Mode ယှဉ်တွဲ Rounded Geometry နမူနာများ"

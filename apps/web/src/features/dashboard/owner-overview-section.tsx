@@ -94,7 +94,7 @@ function SummaryStatRow({
   readonly toneClass?: string;
 }) {
   return (
-    <div className="erp-type-table-cell flex items-baseline justify-between gap-3">
+    <div className="erp-type-table-cell flex min-w-0 items-baseline justify-between gap-3">
       <span className="min-w-0 line-clamp-2 break-words text-[var(--text-secondary)]">{label}</span>
       <span
         className={cn(
@@ -434,6 +434,7 @@ export function TodaysOperationsCard({
               value={businessDate || data?.businessDate || ""}
               onChange={onBusinessDateChange}
               align="end"
+              className="min-h-[max(var(--button-height-sm),var(--target-size))]"
             />
             {businessDate ? (
               <Button
@@ -441,7 +442,7 @@ export function TodaysOperationsCard({
                 size="sm"
                 variant="ghost"
                 onClick={() => onBusinessDateChange("")}
-                className="min-h-[max(2rem,var(--target-size))] px-2"
+                className="px-2"
               >
                 {t("common.today")}
               </Button>

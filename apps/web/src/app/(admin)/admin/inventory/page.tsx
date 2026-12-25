@@ -948,7 +948,7 @@ function AdminInventoryContent({
                               </td>
                               <td
                                 data-label={t("table.reference")}
-                                className="erp-type-caption font-mono whitespace-nowrap text-[var(--text-muted)]"
+                                className="erp-type-caption font-mono text-[var(--text-muted)]"
                               >
                                 {mov.referenceType}
                               </td>

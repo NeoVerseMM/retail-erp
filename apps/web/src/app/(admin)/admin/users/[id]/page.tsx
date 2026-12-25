@@ -407,8 +407,8 @@ function StaffAccessFormCard({
                     key={group.key}
                     className="space-y-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="erp-type-label">
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                      <span className="erp-type-label min-w-0">
                         {t(`staffPermissions.domainGroups.${group.key}`)}
                       </span>
                       <span className="erp-type-caption font-medium">{group.codes.length}</span>
@@ -550,8 +550,8 @@ function StaffPosPinAdminSection({
               </Alert>
             ) : null}
 
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="min-w-[160px] flex-1 space-y-1">
+            <div className="flex min-w-0 flex-wrap items-end gap-2">
+              <div className="min-w-[min(100%,160px)] flex-1 space-y-1">
                 <Label htmlFor={`staff-pin-${member.membershipId}`}>{t("users.newPinLabel")}</Label>
                 <Input
                   id={`staff-pin-${member.membershipId}`}

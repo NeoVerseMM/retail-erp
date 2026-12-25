@@ -160,7 +160,7 @@ export function GlassMenuTrigger({
         asChild
           ? className
           : cn(
-              "erp-input-tactile erp-type-label inline-flex min-h-[max(2rem,var(--target-size))] cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1 ps-3 pe-3.5 font-medium whitespace-nowrap text-[var(--text-primary)] transition-[background-color,border-color,opacity,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] [&>svg]:block [&>svg]:size-3.5 [&>svg]:shrink-0",
+              "erp-picker-trigger erp-picker-btn erp-input-tactile erp-type-label inline-flex min-h-[max(var(--control-height-sm),var(--target-size))] cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1 ps-3 pe-3.5 font-medium whitespace-nowrap text-[var(--text-primary)] transition-[background-color,border-color,opacity,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-muted)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] [&>svg]:block [&>svg]:size-3.5 [&>svg]:shrink-0",
               open && "opacity-45 scale-[0.95]",
               className,
             )
@@ -189,6 +189,11 @@ export function GlassMenuContent({
   const { open, close, triggerRef, tempo, menuId } = useGlassMenuContext();
   const popupRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<PopupPosition | null>(null);
+  const [portalTarget, setPortalTarget] = useState<{
+    readonly host: Element | null;
+    readonly offsetTop: number;
+    readonly offsetLeft: number;
+  }>({ host: null, offsetTop: 0, offsetLeft: 0 });
   const [keepMounted, setKeepMounted] = useState(false);
   const rendered = open || keepMounted;
 
@@ -205,6 +210,17 @@ export function GlassMenuContent({
     const anchor = triggerRef.current;
     const popup = popupRef.current;
     if (!anchor) return;
+    const hostDialog = anchor.closest("dialog");
+    if (hostDialog && getComputedStyle(hostDialog).transform !== "none") {
+      const dialogRect = hostDialog.getBoundingClientRect();
+      setPortalTarget({
+        host: hostDialog,
+        offsetTop: dialogRect.top,
+        offsetLeft: dialogRect.left,
+      });
+    } else {
+      setPortalTarget({ host: hostDialog, offsetTop: 0, offsetLeft: 0 });
+    }
     setPos(
       computePopupPosition(anchor, popup?.offsetWidth ?? 228, popup?.offsetHeight ?? 200, {
         side,
@@ -264,6 +280,8 @@ export function GlassMenuContent({
     return null;
   }
 
+  const portalHost = portalTarget.host ?? document.body;
+
   return createPortal(
     <div
       ref={popupRef}
@@ -278,12 +296,12 @@ export function GlassMenuContent({
       onKeyDown={(event) => handlePopupListKeyDown(event, popupRef.current, () => close(true))}
       style={{
         position: "fixed",
-        top: pos ? `${pos.top}px` : "-9999px",
-        left: pos ? `${pos.left}px` : "-9999px",
+        top: pos ? `${pos.top - portalTarget.offsetTop}px` : "-9999px",
+        left: pos ? `${pos.left - portalTarget.offsetLeft}px` : "-9999px",
         zIndex: 70,
       }}
       className={cn(
-        "erp-lg-popup erp-lg-host erp-mist-overlay min-w-[14rem] max-w-[min(20rem,calc(100vw-1rem))] overflow-visible rounded-[var(--radius-card)] p-1.5",
+        "erp-lg-popup erp-lg-host erp-mist-overlay max-h-[min(22rem,calc(100dvh-2rem))] min-w-[14rem] max-w-[min(20rem,calc(100vw-1rem))] overflow-y-auto rounded-[var(--radius-card)] p-1.5",
         className,
       )}
       {...props}
@@ -291,7 +309,7 @@ export function GlassMenuContent({
       <GlassSurface kind="frosted" radius={18} interactive={false} />
       <div className="relative z-10 flex flex-col gap-0.5">{children}</div>
     </div>,
-    document.body,
+    portalHost,
   );
 }
 

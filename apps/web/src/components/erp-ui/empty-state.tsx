@@ -20,16 +20,20 @@ export function EmptyState({
   secondaryAction,
 }: EmptyStateProps) {
   return (
-    <div className="erp-surface-subtle flex flex-col items-center justify-center rounded-[var(--radius-card)] px-4 py-6 text-center">
+    <div className="erp-surface-subtle flex min-w-0 flex-col items-center justify-center rounded-[var(--radius-card)] px-4 py-6 text-center break-words">
       <div
         aria-hidden="true"
         className="mb-2 flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-circle)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] shadow-2xs [&>svg]:size-4 [&>svg]:shrink-0"
       >
         {icon ?? <Inbox className="size-4 shrink-0" aria-hidden="true" />}
       </div>
-      <h3 className="erp-type-subsection-title text-[var(--text-primary)]">{title}</h3>
+      <h3 className="erp-type-subsection-title min-w-0 max-w-full break-words text-[var(--text-primary)]">
+        {title}
+      </h3>
       {description ? (
-        <p className="erp-type-body mt-0.5 max-w-md text-[var(--text-secondary)]">{description}</p>
+        <p className="erp-type-body mt-0.5 min-w-0 w-full max-w-md break-words text-[var(--text-secondary)]">
+          {description}
+        </p>
       ) : null}
       {actionLabel && onAction ? (
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">

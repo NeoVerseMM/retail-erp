@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { cn } from "@/lib/utils";
 export { formatMoneyDisplay } from "@/lib/money";
 
 interface ResponsiveTableWrapperProps {
@@ -28,9 +29,13 @@ export function ResponsiveTableWrapper({
       aria-labelledby={headingId}
       data-table-mode={mode}
       data-stack-below={mode === "stack" ? stackBelow : undefined}
-      className={`responsive-table-container ${flush ? "erp-worklist-table" : ""} ${
-        stickyHeader ? "erp-table-sticky" : ""
-      } ${className}`.trim()}
+      className={cn(
+        "responsive-table-container",
+        flush && "erp-worklist-table",
+        flush && !className.split(/\s+/).includes("erp-table-edge") && "erp-table-edge",
+        stickyHeader && "erp-table-sticky",
+        className,
+      )}
     >
       {children}
     </div>
@@ -56,4 +61,4 @@ export function PermissionDeniedAlert({
 }
 
 export const SELECT_FIELD_CLASSNAME =
-  "erp-select erp-input-tactile erp-type-body inline-block min-h-[max(2rem,var(--target-size))] w-full min-w-0 truncate rounded-[var(--radius-control-web)] border border-[var(--border-default)] bg-[var(--bg-input)] pl-3 pr-11 py-1 text-[var(--text-primary)] transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] aria-[invalid=true]:border-[var(--status-danger-fg)] disabled:cursor-not-allowed disabled:opacity-50";
+  "erp-select erp-input-tactile erp-type-body inline-block min-h-[max(var(--control-height-lg),var(--target-size))] w-full min-w-0 truncate rounded-[var(--radius-control-web)] border border-[var(--border-default)] bg-[var(--bg-input)] ps-3 pe-11 py-1 text-[var(--text-primary)] transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] aria-[invalid=true]:border-[var(--status-danger-fg)] disabled:cursor-not-allowed disabled:opacity-50";

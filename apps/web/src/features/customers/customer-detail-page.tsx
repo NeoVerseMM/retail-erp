@@ -512,7 +512,7 @@ export function CustomerDetailPage({ customerId }: { readonly customerId: string
 
             {utilPct !== null ? (
               <div className="erp-surface-subtle space-y-1.5 rounded-[var(--radius-md)] px-3 py-2">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                   <span className="erp-type-label text-[var(--text-muted)]">
                     {t("customers.colCreditLimit")}
                   </span>
@@ -625,9 +625,9 @@ export function CustomerDetailPage({ customerId }: { readonly customerId: string
             {creditsQuery.data!.map((credit) => (
               <div
                 key={credit.id}
-                className="erp-surface-subtle erp-type-table-cell flex items-center justify-between gap-2 rounded-[var(--radius-md)] px-3 py-2"
+                className="erp-surface-subtle erp-type-table-cell flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] px-3 py-2"
               >
-                <div className="space-y-1">
+                <div className="min-w-0 space-y-1">
                   <StatusBadge status={credit.sourceType} />
                   <p className="erp-type-caption">
                     {t("customers.creditIssuedDate", {

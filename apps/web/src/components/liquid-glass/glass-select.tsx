@@ -13,6 +13,7 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
+import { resolveFieldAccessibility } from "@/components/ui/field-accessibility";
 import { myanmarScriptClassName } from "@/i18n/helpers";
 import { cn } from "@/lib/utils";
 import {
@@ -285,6 +286,9 @@ export interface GlassSelectProps {
   readonly disabled?: boolean;
   readonly align?: GlassPopupAlign;
   readonly tempo?: GlassPopupTempo;
+  readonly invalid?: boolean;
+  readonly "aria-invalid"?: boolean | "false" | "true" | "grammar" | "spelling";
+  readonly "aria-describedby"?: string;
   readonly helperText?: ReactNode;
   readonly errorText?: ReactNode;
   readonly className?: string;
@@ -310,6 +314,9 @@ export function GlassSelect({
   disabled = false,
   align = "start",
   tempo = "quick",
+  invalid,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
   helperText,
   errorText,
   className,
@@ -320,6 +327,24 @@ export function GlassSelect({
   const listboxId = `${triggerId}-listbox`;
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+
+  const {
+    hasError,
+    hasMessage,
+    isInvalid,
+    ariaInvalidValue,
+    messageId,
+    describedBy,
+    messageContent,
+  } = resolveFieldAccessibility({
+    id: triggerId,
+    generatedId,
+    helperText,
+    errorText,
+    invalid,
+    ariaInvalid,
+    ariaDescribedBy,
+  });
 
   const selectedOption = options.find((opt) => opt.value === value);
   const displayLabel = selectedOption?.label ?? placeholder;
@@ -335,15 +360,16 @@ export function GlassSelect({
     <div
       className={cn(
         "min-w-0",
-        variant === "field" ? "w-full space-y-1.5" : "inline-flex",
+        variant === "field"
+          ? "w-full space-y-1.5"
+          : hasMessage
+            ? "inline-flex flex-col gap-1.5"
+            : "inline-flex",
         className,
       )}
     >
       {label ? (
-        <label
-          htmlFor={triggerId}
-          className="erp-type-label block font-medium text-[var(--text-primary)]"
-        >
+        <label htmlFor={triggerId} className="erp-type-label block text-[var(--text-secondary)]">
           {label}
         </label>
       ) : null}
@@ -359,7 +385,10 @@ export function GlassSelect({
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-label={ariaLabel ?? label}
+        aria-invalid={ariaInvalidValue}
+        aria-describedby={describedBy}
         disabled={disabled}
+        data-invalid={isInvalid ? "true" : undefined}
         data-testid={testId}
         data-active={active ? "true" : "false"}
         onClick={(event) => {
@@ -376,16 +405,16 @@ export function GlassSelect({
           }
         }}
         className={cn(
-          "erp-input-tactile relative inline-flex max-w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between transition-[background-color,border-color,color,box-shadow,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50",
+          "erp-picker-trigger erp-picker-btn erp-input-tactile relative inline-flex max-w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between transition-[background-color,border-color,color,box-shadow,transform] duration-[var(--motion-micro)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] aria-[invalid=true]:border-[var(--status-danger-fg)] disabled:cursor-not-allowed disabled:opacity-50",
           variant === "pill"
             ? cn(
-                "erp-type-label min-h-[max(2rem,var(--target-size))] gap-1.5 rounded-[var(--radius-pill)] border ps-3 pe-2.5 py-1",
+                "erp-type-label min-h-[max(var(--control-height-md),var(--target-size))] gap-1.5 rounded-[var(--radius-pill)] border ps-3 pe-2.5 py-1",
                 active
                   ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
                   : "border-[var(--border-subtle)] bg-[var(--bg-input)] font-medium text-[var(--text-primary)] hover:border-[var(--border-default)]",
               )
-            : "erp-type-body min-h-[max(2rem,var(--target-size))] w-full gap-2 rounded-[var(--radius-control-web)] border border-[var(--border-default)] bg-[var(--bg-input)] ps-3 pe-2.5 py-1 text-[var(--text-primary)] hover:border-[var(--text-muted)]",
-          open && "border-[var(--accent-interactive)]",
+            : "erp-type-body min-h-[max(var(--control-height-lg),var(--target-size))] w-full gap-2 rounded-[var(--radius-control-web)] border border-[var(--border-default)] bg-[var(--bg-input)] ps-3 pe-2.5 py-1 text-[var(--text-primary)] hover:border-[var(--text-muted)]",
+          open && !isInvalid && "border-[var(--accent-interactive)]",
         )}
       >
         <span className="inline-flex min-w-0 flex-1 items-center gap-1.5">
@@ -424,14 +453,15 @@ export function GlassSelect({
         listboxId={listboxId}
       />
 
-      {errorText || helperText ? (
+      {hasMessage ? (
         <p
+          id={messageId}
           className={cn(
             "erp-type-helper-text",
-            errorText ? "text-[var(--status-danger-fg)]" : "text-[var(--text-muted)]",
+            hasError ? "text-[var(--status-danger-fg)]" : "text-[var(--text-muted)]",
           )}
         >
-          {errorText ?? helperText}
+          {messageContent}
         </p>
       ) : null}
     </div>

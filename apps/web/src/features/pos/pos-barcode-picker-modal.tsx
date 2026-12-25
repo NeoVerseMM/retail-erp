@@ -66,7 +66,7 @@ export function PosBarcodePickerModal({
                 }
                 onSelect(item);
               }}
-              className={`flex w-full items-center justify-between gap-3 rounded-[var(--radius-md)] border px-3 py-2.5 text-left transition-colors ${
+              className={`flex w-full min-w-0 items-center justify-between gap-3 rounded-[var(--radius-md)] border px-3 py-2.5 text-left transition-colors ${
                 isOutOfStock
                   ? "cursor-not-allowed border-[var(--status-danger-border)]/50 bg-[var(--bg-surface-muted)]/60 opacity-70"
                   : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-soft-border)] hover:bg-[var(--accent-soft-bg)]"

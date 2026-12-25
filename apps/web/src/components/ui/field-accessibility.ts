@@ -64,3 +64,41 @@ export function resolveFieldAccessibility({
     messageContent,
   };
 }
+
+const WRAPPER_LAYOUT_TOKEN_RE =
+  /^(?:[a-z0-9-]+:)*(?:flex-(?:1|auto|initial|none|\[[^\]]+\])|grow(?:-(?:0|\[[^\]]+\]))?|shrink(?:-(?:0|\[[^\]]+\]))?|basis-\S+|order-\S+|self-\S+|justify-self-\S+|place-self-\S+|col-(?:auto|span-\S+|start-\S+|end-\S+)|row-(?:auto|span-\S+|start-\S+|end-\S+)|(?:min-|max-)?w-\S+)$/;
+
+export interface SplitFieldLayoutClasses {
+  readonly wrapperLayoutClassName: string | undefined;
+  readonly controlClassName: string | undefined;
+}
+
+/**
+ * Splits outer flex/grid/width placement utilities passed via `className` onto
+ * the stable outer field wrapper so toggling helper/error messages never
+ * remounts the control while preserving caller sizing and flex/grid placement.
+ */
+export function splitFieldLayoutClasses(className?: string): SplitFieldLayoutClasses {
+  if (!className) {
+    return { wrapperLayoutClassName: undefined, controlClassName: undefined };
+  }
+
+  const wrapperTokens: string[] = [];
+  const controlTokens: string[] = [];
+
+  for (const token of className.trim().split(/\s+/)) {
+    if (!token) {
+      continue;
+    }
+    if (WRAPPER_LAYOUT_TOKEN_RE.test(token)) {
+      wrapperTokens.push(token);
+    } else {
+      controlTokens.push(token);
+    }
+  }
+
+  return {
+    wrapperLayoutClassName: wrapperTokens.length > 0 ? wrapperTokens.join(" ") : undefined,
+    controlClassName: controlTokens.length > 0 ? controlTokens.join(" ") : undefined,
+  };
+}

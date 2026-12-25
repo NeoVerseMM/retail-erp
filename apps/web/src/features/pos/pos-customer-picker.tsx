@@ -141,9 +141,11 @@ export function PosCustomerPicker({
               {compactTriggerLabel}
             </span>
           </span>
-          <span className="flex shrink-0 items-center gap-1.5">
+          <span className="flex min-w-0 shrink items-center gap-1.5">
             {!isAssigned && metaLabel ? (
-              <span className="erp-type-caption font-medium whitespace-nowrap text-[var(--text-muted)]">
+              <span
+                className={`erp-type-caption min-w-0 break-words text-right font-medium text-[var(--text-muted)] ${myanmarScriptClassName(metaLabel) ?? ""}`}
+              >
                 {metaLabel}
               </span>
             ) : null}
@@ -165,7 +167,7 @@ export function PosCustomerPicker({
             ) : null}
             {metaLabel ? (
               <span
-                className={`erp-type-label inline-flex min-w-0 max-w-full items-center truncate rounded-[var(--radius-pill)] bg-[var(--bg-surface)]/70 px-2 py-0.5 font-semibold text-[var(--accent-interactive)] tabular-nums ${myanmarScriptClassName(metaLabel) ?? ""}`}
+                className={`erp-type-label inline-flex min-w-0 max-w-full items-center break-words whitespace-normal rounded-[var(--radius-pill)] bg-[var(--bg-surface)]/70 px-2 py-0.5 font-semibold text-[var(--accent-interactive)] tabular-nums ${myanmarScriptClassName(metaLabel) ?? ""}`}
               >
                 {metaLabel}
               </span>
@@ -197,8 +199,8 @@ export function PosCustomerPicker({
           />
 
           {walkInCustomer && trimmedSearch.length === 0 ? (
-            <div className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3 py-2">
-              <div className="min-w-0">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3 py-2">
+              <div className="min-w-0 flex-1">
                 <p className="erp-type-body-strong text-[var(--text-primary)]">
                   {walkInCustomer.code} —{" "}
                   {formatBilingualName(walkInCustomer.name, walkInCustomer.nameSecondary).primary}
@@ -253,7 +255,7 @@ export function PosCustomerPicker({
                     type="button"
                     data-testid={`pos-customer-option-${customer.id}`}
                     onClick={() => handleChoose(customer)}
-                    className={`flex w-full items-start justify-between gap-3 rounded-[var(--radius-md)] border px-3 py-2 text-left transition-colors ${
+                    className={`flex w-full min-w-0 items-start justify-between gap-3 rounded-[var(--radius-md)] border px-3 py-2 text-left transition-colors ${
                       isSelected
                         ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)]"
                         : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-muted)]"

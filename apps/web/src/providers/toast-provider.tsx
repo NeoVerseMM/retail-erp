@@ -254,9 +254,11 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
                   />
                 </span>
                 <div className="min-w-0">
-                  <p className="erp-type-body-strong text-[var(--text-primary)]">{item.title}</p>
+                  <p className="erp-type-body-strong break-words text-[var(--text-primary)]">
+                    {item.title}
+                  </p>
                   {item.description ? (
-                    <p className="erp-type-helper-text mt-0.5 text-[var(--text-secondary)]">
+                    <p className="erp-type-helper-text mt-0.5 break-words text-[var(--text-secondary)]">
                       {item.description}
                     </p>
                   ) : null}
@@ -272,7 +274,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
                       item.action?.onClick();
                       dismissToast(item.id);
                     }}
-                    className="erp-type-label inline-flex h-7 shrink-0 items-center justify-center rounded-[var(--radius-pill)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-2.5 font-semibold text-[var(--accent-interactive)] transition-[background-color,transform,scale] duration-[var(--motion-micro)] ease-[var(--ease-standard)] active:scale-95 hover:bg-[var(--accent-soft-bg)]/85 focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+                    className="erp-type-label inline-flex min-h-[max(1.75rem,var(--target-size))] shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-2.5 py-1 text-center font-semibold whitespace-normal text-[var(--accent-interactive)] transition-[background-color,transform,scale] duration-[var(--motion-micro)] ease-[var(--ease-standard)] active:scale-95 hover:bg-[var(--accent-soft-bg)]/85 focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
                   >
                     {item.action.label}
                   </button>

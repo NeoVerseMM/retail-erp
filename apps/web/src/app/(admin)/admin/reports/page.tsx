@@ -1188,7 +1188,7 @@ export default function AdminReportsPage() {
               </div>
               <label
                 htmlFor="rep-inv-low"
-                className="erp-type-label flex h-9 cursor-pointer items-center gap-2 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] px-3 text-[var(--text-secondary)]"
+                className="erp-type-label flex min-h-[max(2.25rem,var(--target-size))] cursor-pointer items-center gap-2 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] px-3 py-1.5 text-[var(--text-secondary)]"
               >
                 <Checkbox
                   id="rep-inv-low"
@@ -1206,7 +1206,7 @@ export default function AdminReportsPage() {
           {activeTab === "ar" ? (
             <label
               htmlFor="rep-ar-hist"
-              className="erp-type-label flex h-9 cursor-pointer items-center gap-2 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] px-3 text-[var(--text-secondary)]"
+              className="erp-type-label flex min-h-[max(2.25rem,var(--target-size))] cursor-pointer items-center gap-2 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] px-3 py-1.5 text-[var(--text-secondary)]"
             >
               <Checkbox
                 id="rep-ar-hist"
@@ -1241,8 +1241,8 @@ export default function AdminReportsPage() {
 
       {/* Print-only report metadata header */}
       <div className="print-only mb-4 border-b border-[var(--border-subtle)] pb-2">
-        <div className="flex items-baseline justify-between gap-4">
-          <div>
+        <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-4">
+          <div className="min-w-0">
             <h1 className="erp-type-page-title font-bold text-black">
               {t("pages.reports.title")} — {activeTabLabel}
             </h1>
@@ -1722,7 +1722,7 @@ export default function AdminReportsPage() {
                 </ResponsiveTableWrapper>
 
                 {inventoryQuery.data.meta.totalPages > 1 ? (
-                  <div className="erp-type-caption flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-2.5 text-[var(--text-secondary)]">
+                  <div className="erp-type-caption flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-4 py-2.5 text-[var(--text-secondary)]">
                     <span>
                       {t("pagination.pageOfTotal", {
                         page: inventoryQuery.data.meta.page,

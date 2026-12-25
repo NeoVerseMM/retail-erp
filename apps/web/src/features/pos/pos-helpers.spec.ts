@@ -11,6 +11,7 @@ import {
   isStockZeroOrLess,
   nextCheckoutIdempotencyKey,
   resolveDefaultSaleUnit,
+  resolvePosStockPillDisplay,
   resolveProductAvailableStock,
   resolveProductUnitPrice,
   stepQuantity,
@@ -548,6 +549,88 @@ describe("pos-helpers", () => {
           },
         }),
       ).rejects.toThrow("Page 3 failed");
+    });
+  });
+
+  describe("resolvePosStockPillDisplay", () => {
+    it("returns null when stock is not ready", () => {
+      expect(
+        resolvePosStockPillDisplay({
+          compactStockQty: null,
+          isOutOfStock: false,
+          isLowStock: false,
+          stockUnitCode: "PCS",
+          saleUnitCode: "PCS",
+          stockOutCueLabel: "Out",
+          stockLowCueLabel: "Low",
+        }),
+      ).toBeNull();
+    });
+
+    it("omits redundant unit suffix when stock and sale unit match for ok and low states", () => {
+      expect(
+        resolvePosStockPillDisplay({
+          compactStockQty: "110",
+          isOutOfStock: false,
+          isLowStock: false,
+          stockUnitCode: "UNIT",
+          saleUnitCode: "UNIT",
+          stockOutCueLabel: "ပြတ်",
+          stockLowCueLabel: "နည်း",
+        }),
+      ).toEqual({ tone: "ok", label: "110" });
+
+      expect(
+        resolvePosStockPillDisplay({
+          compactStockQty: "4",
+          isOutOfStock: false,
+          isLowStock: true,
+          stockUnitCode: "PCS",
+          saleUnitCode: "pcs",
+          stockOutCueLabel: "ပြတ်",
+          stockLowCueLabel: "နည်း",
+        }),
+      ).toEqual({ tone: "low", label: "နည်း · 4" });
+    });
+
+    it("retains base stock unit suffix when default sale unit differs (multi-UOM)", () => {
+      expect(
+        resolvePosStockPillDisplay({
+          compactStockQty: "180",
+          isOutOfStock: false,
+          isLowStock: false,
+          stockUnitCode: "MTR",
+          saleUnitCode: "ROLL",
+          stockOutCueLabel: "Out",
+          stockLowCueLabel: "Low",
+        }),
+      ).toEqual({ tone: "ok", label: "180 MTR" });
+
+      expect(
+        resolvePosStockPillDisplay({
+          compactStockQty: "12",
+          isOutOfStock: false,
+          isLowStock: true,
+          stockUnitCode: "MTR",
+          saleUnitCode: "ROLL",
+          stockOutCueLabel: "Out",
+          stockLowCueLabel: "Low",
+        }),
+      ).toEqual({ tone: "low", label: "Low · 12 MTR" });
+    });
+
+    it("returns compact out-of-stock pill label", () => {
+      expect(
+        resolvePosStockPillDisplay({
+          compactStockQty: "0",
+          isOutOfStock: true,
+          isLowStock: false,
+          stockUnitCode: "PCS",
+          saleUnitCode: "PCS",
+          stockOutCueLabel: "ပြတ်",
+          stockLowCueLabel: "နည်း",
+        }),
+      ).toEqual({ tone: "oos", label: "ပြတ်" });
     });
   });
 });

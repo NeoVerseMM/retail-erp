@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveFieldAccessibility } from "./field-accessibility";
+import { resolveFieldAccessibility, splitFieldLayoutClasses } from "./field-accessibility";
 
 describe("resolveFieldAccessibility", () => {
   it("omits messageId and describedBy when neither helperText nor errorText is provided", () => {
@@ -213,6 +213,38 @@ describe("resolveFieldAccessibility", () => {
       messageId: undefined,
       describedBy: undefined,
       messageContent: undefined,
+    });
+  });
+});
+
+describe("splitFieldLayoutClasses", () => {
+  it("returns undefined fields when className is omitted or blank", () => {
+    expect(splitFieldLayoutClasses(undefined)).toEqual({
+      wrapperLayoutClassName: undefined,
+      controlClassName: undefined,
+    });
+    expect(splitFieldLayoutClasses("   ")).toEqual({
+      wrapperLayoutClassName: undefined,
+      controlClassName: undefined,
+    });
+  });
+
+  it("hoists flex, grid, and width utilities to the wrapper while keeping control styles intact", () => {
+    expect(splitFieldLayoutClasses("min-w-0 flex-1 font-mono")).toEqual({
+      wrapperLayoutClassName: "min-w-0 flex-1",
+      controlClassName: "font-mono",
+    });
+
+    expect(
+      splitFieldLayoutClasses("min-h-[max(2rem,var(--target-size))] tabular-nums sm:col-span-5"),
+    ).toEqual({
+      wrapperLayoutClassName: "sm:col-span-5",
+      controlClassName: "min-h-[max(2rem,var(--target-size))] tabular-nums",
+    });
+
+    expect(splitFieldLayoutClasses("w-full sm:w-56 max-w-44 h-11 pr-11")).toEqual({
+      wrapperLayoutClassName: "w-full sm:w-56 max-w-44",
+      controlClassName: "h-11 pr-11",
     });
   });
 });

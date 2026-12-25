@@ -146,7 +146,7 @@ export function MobileNavDrawer({
     >
       <div ref={scrollerRef} className="nav-drawer-scroller">
         <div ref={panelRef} className="nav-drawer-panel erp-mist-overlay flex flex-col">
-          <div className="flex items-start justify-between gap-2.5 border-b border-[var(--border-subtle)] px-3.5 py-2.5">
+          <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] px-3.5 py-2.5">
             <div className="flex min-w-0 items-center gap-2.5">
               <ShopBrandMark name={tenantName} logoUrl={tenantLogoUrl} size="md" />
               <div className="min-w-0">
@@ -162,7 +162,7 @@ export function MobileNavDrawer({
               type="button"
               onClick={dismissDrawer}
               aria-label={t("shell.closeNavMenu")}
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-circle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
+              className="inline-flex min-h-[max(var(--control-height-xl),var(--target-size))] min-w-[max(var(--control-height-xl),var(--target-size))] shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
             >
               <X className="size-4 shrink-0" aria-hidden="true" />
             </button>
@@ -190,14 +190,14 @@ export function MobileNavDrawer({
                               data-erp-control="true"
                               aria-current={active ? "page" : undefined}
                               onClick={() => dialogRef.current?.close("navigate")}
-                              className={`erp-type-body relative flex min-h-[44px] items-start gap-2.5 rounded-[var(--radius-control-web)] px-2.5 py-3 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
+                              className={`erp-type-body relative flex min-h-[44px] items-center gap-2.5 rounded-[var(--radius-control-web)] px-2.5 py-3 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
                                 active
                                   ? "erp-nav-active font-semibold"
                                   : "font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
                               }`}
                             >
                               <Icon
-                                className={`mt-0.5 size-4 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
+                                className={`size-4 shrink-0 ${active ? "text-[var(--accent-interactive)]" : ""}`}
                                 aria-hidden="true"
                               />
                               <span className="min-w-0 line-clamp-2">{t(`nav.${mod.key}`)}</span>

@@ -72,9 +72,9 @@ test.describe("Liquid Mist v3.3.1 — Stabilization Regressions (Myanmar Typogra
         h1LineHeight: h1 ? getComputedStyle(h1).lineHeight : null,
       };
     });
-    expect(enBaseline.searchHeight).toBe(32);
+    expect(enBaseline.searchHeight).toBe(36);
     if (enBaseline.selectHeight !== null) {
-      expect(enBaseline.selectHeight).toBe(32);
+      expect(enBaseline.selectHeight).toBe(36);
     }
     expect(enBaseline.h1LineHeight).toBe("20px");
 

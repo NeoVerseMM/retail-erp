@@ -123,15 +123,15 @@ export function PosCatalogSkeleton({ tiles = 8, label = "Loading..." }: PosCatal
       {Array.from({ length: tiles }, (_, idx) => (
         <div
           key={`pos-tile-skel-${idx}`}
-          className="erp-surface-card flex min-h-[5.5rem] flex-col justify-between gap-2 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5"
+          className="erp-surface-card flex min-h-[108px] flex-col justify-between gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 pt-3 pb-2.5"
         >
           <div className="space-y-1.5">
-            <div className="erp-skeleton-pulse h-3 w-16 rounded-[var(--radius-xs)] bg-[var(--border-subtle)]" />
-            <div className="erp-skeleton-pulse h-4 w-3/4 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)]" />
+            <div className="erp-skeleton-pulse h-3.5 w-4/5 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)]" />
+            <div className="erp-skeleton-pulse h-3.5 w-1/2 rounded-[var(--radius-xs)] bg-[var(--border-subtle)]/70" />
           </div>
-          <div className="flex items-center justify-between gap-2 pt-1">
-            <div className="erp-skeleton-pulse h-3.5 w-20 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)]" />
-            <div className="erp-skeleton-pulse h-5 w-12 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]" />
+          <div className="pos-tile-foot flex items-center justify-between gap-2 pt-2">
+            <div className="erp-skeleton-pulse h-4 w-20 rounded-[var(--radius-xs)] bg-[var(--bg-surface-muted)]" />
+            <div className="erp-skeleton-pulse h-4 w-10 rounded-[var(--radius-pill)] bg-[var(--bg-surface-muted)]" />
           </div>
         </div>
       ))}

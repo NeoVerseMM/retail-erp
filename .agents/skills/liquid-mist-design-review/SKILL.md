@@ -27,7 +27,7 @@ This skill complements, and does not replace, [`human-centered-ui-ux`](../human-
 | :----------------------------------------------------------------------------------------------------- | :------------------------------------------------- |
 | Brand identity and the 5 foundation swatches / semantic colors                                         | Independent design review                          |
 | Web design tokens (`packages/design-tokens/src/tokens.ts` -> `tokens.css`)                             | Apple HIG foundations & principles reference       |
-| Typography system (`Inter` + `Noto Sans Myanmar`, 15 `.erp-type-*` roles)                              | Accessibility review                               |
+| Typography system (`Noto Sans` + `Noto Sans Myanmar`, 15 `.erp-type-*` roles)                          | Accessibility review                               |
 | Web component architecture (`ui/*`, `erp-ui/*`, `erp-shell/*`, `liquid-glass/*`)                       | General interaction principles                     |
 | Global Rounded Geometry radius (`--radius-*`) and spacing (`--space-*`)                                | Layout and typography critique                     |
 | Scoped Web Liquid Mist materials & `--lg-*` optical rules (`ADR-0011`, `<= 2` blur regions, `<= 16px`) | Motion and feedback review                         |

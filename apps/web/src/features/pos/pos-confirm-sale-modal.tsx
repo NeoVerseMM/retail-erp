@@ -100,35 +100,35 @@ export function PosConfirmSaleModal({
 
         {/* Receipt Summary Ledger */}
         <dl className="erp-type-table-cell space-y-2 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-3">
-          <div className="flex items-center justify-between gap-3">
-            <dt className="text-[var(--text-secondary)]">{t("table.customer")}</dt>
-            <dd className="min-w-0 truncate font-semibold text-[var(--text-primary)]">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
+            <dt className="min-w-0 text-[var(--text-secondary)]">{t("table.customer")}</dt>
+            <dd className="min-w-0 max-w-full truncate font-semibold text-[var(--text-primary)]">
               {customerName}
             </dd>
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <dt className="text-[var(--text-secondary)]">{t("pos.linesCol")}</dt>
-            <dd className="font-semibold text-[var(--text-primary)] tabular-nums">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
+            <dt className="min-w-0 text-[var(--text-secondary)]">{t("pos.linesCol")}</dt>
+            <dd className="min-w-0 font-semibold text-[var(--text-primary)] tabular-nums">
               {itemsSummary}
             </dd>
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <dt className="text-[var(--text-secondary)]">{t("table.paymentMethod")}</dt>
-            <dd className="min-w-0 truncate text-right font-semibold text-[var(--text-primary)]">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
+            <dt className="min-w-0 text-[var(--text-secondary)]">{t("table.paymentMethod")}</dt>
+            <dd className="min-w-0 max-w-full truncate text-right font-semibold text-[var(--text-primary)]">
               {paymentMethodSummary}
             </dd>
           </div>
-          <div className="flex items-center justify-between gap-3 border-t border-[var(--border-subtle)]/70 pt-2">
-            <dt className="text-[var(--text-secondary)]">{t("pos.amountReceived")}</dt>
-            <dd className="font-bold text-[var(--text-primary)] tabular-nums">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-t border-[var(--border-subtle)]/70 pt-2">
+            <dt className="min-w-0 text-[var(--text-secondary)]">{t("pos.amountReceived")}</dt>
+            <dd className="min-w-0 font-bold text-[var(--text-primary)] tabular-nums">
               {formatMoneyDisplay(paidTotal, currencyScale, currency)}
             </dd>
           </div>
         </dl>
 
         {/* Fast 120ms Liquid Glass Thermal Receipt Switch */}
-        <div className="flex items-center justify-between gap-3 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/55 px-3.5 py-2.5">
-          <label htmlFor="pos-confirm-print-switch" className="min-w-0 cursor-pointer">
+        <div className="flex min-w-0 items-center justify-between gap-3 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/55 px-3.5 py-2.5">
+          <label htmlFor="pos-confirm-print-switch" className="min-w-0 flex-1 cursor-pointer">
             <span className="erp-type-table-cell flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
               <Printer
                 className="size-3.5 shrink-0 text-[var(--text-secondary)]"

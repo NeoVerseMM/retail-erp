@@ -88,7 +88,7 @@ export function AlertTitle({ className, ...props }: React.HTMLAttributes<HTMLHea
 export function AlertDescription({
   className,
   ...props
-}: React.HTMLAttributes<HTMLParagraphElement>) {
+}: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       data-alert-description=""

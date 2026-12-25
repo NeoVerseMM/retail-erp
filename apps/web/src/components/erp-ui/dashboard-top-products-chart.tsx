@@ -159,11 +159,11 @@ export function DashboardTopProductsChart({
                     >
                       {label.primary}
                     </div>
-                    <div className="erp-type-caption mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[var(--text-muted)]">
+                    <div className="erp-type-caption mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[var(--text-muted)]">
                       <span className="font-mono">{prod.sku}</span>
                       {label.secondary ? (
                         <span
-                          className={`truncate ${
+                          className={`min-w-0 max-w-full truncate ${
                             myanmarScriptClassName(label.secondary) ?? ""
                           }`.trim()}
                         >

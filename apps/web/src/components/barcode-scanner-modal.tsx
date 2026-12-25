@@ -509,7 +509,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
               }}
               data-testid="barcode-scanner-open-https-btn"
             >
-              <Lock className="mr-1.5 size-3.5 text-[var(--icon-signal-info)]" aria-hidden="true" />
+              <Lock className="size-3.5 text-[var(--icon-signal-info)]" aria-hidden="true" />
               {t("pos.scannerOpenHttpsButton")}
             </Button>
           </div>
@@ -561,7 +561,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
                   <div className="absolute inset-x-2 top-1/2 h-0.5 -translate-y-1/2 bg-[var(--icon-signal-success)] opacity-90 shadow-[0_0_10px_var(--icon-signal-success)]" />
                 </div>
 
-                <span aria-hidden="true" className="h-7" />
+                <span aria-hidden="true" className="min-h-7" />
               </div>
             ) : (
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 pb-14 text-center">
@@ -644,10 +644,10 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
             </div>
           ) : feedback.kind === "success" ? (
             <div
-              className="erp-type-body flex items-start gap-2.5 rounded-[var(--radius-control)] border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3 py-2.5"
+              className="erp-type-body flex items-center gap-2.5 rounded-[var(--radius-control)] border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3 py-2.5"
               data-testid="barcode-scanner-last-scanned"
             >
-              <AppleSuccessShieldFillIcon className="mt-0.5 size-4 shrink-0 text-[var(--icon-signal-success)]" />
+              <AppleSuccessShieldFillIcon className="size-4 shrink-0 text-[var(--icon-signal-success)]" />
               <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="erp-type-body-strong break-words text-[var(--status-success-fg)]">
                   {feedback.title}
@@ -661,10 +661,10 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
             </div>
           ) : feedback.kind === "warning" ? (
             <div
-              className="erp-type-body flex items-start gap-2.5 rounded-[var(--radius-control)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-2.5"
+              className="erp-type-body flex items-center gap-2.5 rounded-[var(--radius-control)] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-2.5"
               data-testid="barcode-scanner-not-found"
             >
-              <AppleWarningTriangleFillIcon className="mt-0.5 size-4 shrink-0 text-[var(--icon-signal-warning)]" />
+              <AppleWarningTriangleFillIcon className="size-4 shrink-0 text-[var(--icon-signal-warning)]" />
               <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="erp-type-body-strong break-words text-[var(--status-warning-fg)]">
                   {feedback.title}
@@ -713,7 +713,7 @@ function BarcodeScannerBody({ onClose, onScan, mode }: BarcodeScannerBodyProps) 
             disabled={!codeInput.trim() || feedback.kind === "looking_up"}
             data-testid="barcode-scanner-submit-btn"
           >
-            <ScanBarcode className="mr-1.5 size-4" aria-hidden="true" />
+            <ScanBarcode className="size-4" aria-hidden="true" />
             {mode === "pos" ? t("pos.scannerAddCartButton") : t("pos.scannerApplyButton")}
           </Button>
         </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import type { components } from "@retail-erp/api-client";
+import { compareDecimal } from "@retail-erp/shared-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Edit2, Plus } from "lucide-react";
 import Link from "next/link";
@@ -19,10 +20,11 @@ import {
   TableSkeleton,
   WorklistTabs,
 } from "@/components/erp-ui";
+import { GlassDatePicker, GlassDateRangePicker } from "@/components/liquid-glass";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -434,7 +436,7 @@ export function AccountingWorkspace() {
     ) : null;
 
   return (
-    <div className="space-y-3" data-testid="accounting-workspace">
+    <div className="space-y-2.5" data-testid="accounting-workspace">
       <PageHeader
         compact
         title={t("pages.accounting.title")}
@@ -449,15 +451,13 @@ export function AccountingWorkspace() {
                   variant="outline"
                   onClick={openCreateAccountModal}
                   data-testid="accounting-new-account-button"
-                  className="gap-1.5"
                 >
-                  <Plus className="size-4" aria-hidden="true" />
-                  <span>{t("accounting.accounts.newAccountButton")}</span>
+                  {t("accounting.accounts.newAccountButton")}
                 </Button>
               ) : null}
               <Button asChild size="sm" className="gap-1.5">
                 <Link href={newJournalHref} data-testid="accounting-new-journal-button">
-                  <Plus className="size-4" aria-hidden="true" />
+                  <Plus className="size-3.5 shrink-0" aria-hidden="true" />
                   <span>{t("accounting.journals.createButton")}</span>
                 </Link>
               </Button>
@@ -468,6 +468,7 @@ export function AccountingWorkspace() {
 
       <Card variant="worklist">
         <WorklistTabs<AccountingTab>
+          scrollable
           ariaLabel={t("pages.accounting.title")}
           activeId={activeTab}
           onChange={setTab}
@@ -502,67 +503,75 @@ export function AccountingWorkspace() {
 
         {/* 1. Trial Balance */}
         {activeTab === "trial-balance" ? (
-          <CardContent className="space-y-3 pt-3">
-            <div className="flex flex-wrap items-end gap-2.5">
-              {branchFilterDropdown}
-              <div className="space-y-1">
-                <Label htmlFor="tb-from-date">{t("accounting.filters.fromDateLabel")}</Label>
-                <Input
-                  id="tb-from-date"
-                  type="date"
-                  value={fromDate}
-                  onChange={(e) => setFromDate(e.target.value)}
-                  className="w-40"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="tb-as-of-date">{t("reports.printAsOfDateLabel")}</Label>
-                <Input
-                  id="tb-as-of-date"
-                  type="date"
-                  value={asOfDate}
-                  onChange={(e) => setAsOfDate(e.target.value)}
-                  className="w-40"
-                />
-              </div>
-              <label
-                htmlFor="tb-include-zero"
-                className="erp-type-label flex cursor-pointer items-center gap-1.5 pb-1.5 text-[var(--text-secondary)]"
-              >
-                <Checkbox
-                  id="tb-include-zero"
-                  checked={includeZero}
-                  onChange={(e) => setIncludeZero(e.target.checked)}
-                />
-                <span>{t("accounting.trialBalance.includeZeroLabel")}</span>
-              </label>
-            </div>
-
-            {trialBalanceQuery.isLoading ? (
-              <TableSkeleton rows={6} columns={6} label={t("actions.loading")} />
-            ) : trialBalanceQuery.isError ? (
-              <QueryErrorState
-                error={trialBalanceQuery.error}
-                title={t("accounting.trialBalance.loadError")}
-                fallbackMessage={t("accounting.trialBalance.loadError")}
-                isRetrying={trialBalanceQuery.isFetching}
-                onRetry={() => trialBalanceQuery.refetch()}
-              />
-            ) : trialBalanceQuery.data ? (
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+          <>
+            <FilterToolbar
+              embedded
+              filters={
+                <div className="flex flex-wrap items-center gap-2">
+                  {branchFilterDropdown}
+                  <GlassDatePicker
+                    id="tb-from-date"
+                    variant="pill"
+                    prefixLabel={t("accounting.filters.fromDateLabel")}
+                    placeholder={t("accounting.filters.fromDateLabel")}
+                    ariaLabel={t("accounting.filters.fromDateLabel")}
+                    value={fromDate}
+                    onChange={setFromDate}
+                    testId="tb-from-date-picker"
+                  />
+                  <GlassDatePicker
+                    id="tb-as-of-date"
+                    variant="pill"
+                    prefixLabel={t("reports.printAsOfDateLabel")}
+                    placeholder={t("reports.printAsOfDateLabel")}
+                    ariaLabel={t("reports.printAsOfDateLabel")}
+                    value={asOfDate}
+                    onChange={setAsOfDate}
+                    clearable={false}
+                    testId="tb-as-of-date-picker"
+                  />
+                  <label
+                    htmlFor="tb-include-zero"
+                    className="erp-type-label inline-flex min-h-[max(var(--control-height-md),var(--target-size))] cursor-pointer items-center gap-1.5 text-[var(--text-secondary)]"
+                  >
+                    <Checkbox
+                      id="tb-include-zero"
+                      checked={includeZero}
+                      onChange={(e) => setIncludeZero(e.target.checked)}
+                    />
+                    <span>{t("accounting.trialBalance.includeZeroLabel")}</span>
+                  </label>
+                </div>
+              }
+              actions={
+                trialBalanceQuery.data ? (
                   <StatusBadge
                     status={trialBalanceQuery.data.isBalanced ? "BALANCED" : "UNBALANCED"}
-                    size="md"
+                    size="sm"
                   />
-                  <span className="erp-type-caption text-[var(--text-muted)] tabular-nums">
-                    {trialBalanceQuery.data.fromDate
-                      ? `${trialBalanceQuery.data.fromDate} → ${trialBalanceQuery.data.asOfDate}`
-                      : trialBalanceQuery.data.asOfDate}
-                  </span>
-                </div>
+                ) : null
+              }
+            />
 
+            {trialBalanceQuery.isLoading ? (
+              <div className="p-4">
+                <TableSkeleton rows={6} columns={6} label={t("actions.loading")} />
+              </div>
+            ) : trialBalanceQuery.isError ? (
+              <div className="p-4">
+                <QueryErrorState
+                  error={trialBalanceQuery.error}
+                  title={t("accounting.trialBalance.loadError")}
+                  fallbackMessage={t("accounting.trialBalance.loadError")}
+                  isRetrying={trialBalanceQuery.isFetching}
+                  onRetry={() => trialBalanceQuery.refetch()}
+                />
+              </div>
+            ) : trialBalanceQuery.data ? (
+              <>
                 <MetricStrip
+                  bare
+                  className="border-b border-[var(--border-subtle)]"
                   ariaLabel={t("accounting.tabs.trialBalance")}
                   items={[
                     {
@@ -606,191 +615,219 @@ export function AccountingWorkspace() {
                   ]}
                 />
 
-                {trialBalanceQuery.data.rows.length === 0 ? (
-                  <EmptyState
-                    title={t("accounting.ledger.emptyTitle")}
-                    description={t("accounting.ledger.emptyDesc")}
-                  />
-                ) : (
-                  <ResponsiveTableWrapper headingId="tb-table-heading" mode="scroll" flush>
-                    <h3 id="tb-table-heading" className="sr-only">
-                      {t("accounting.tabs.trialBalance")}
-                    </h3>
-                    <table className="responsive-table">
-                      <thead>
-                        <tr>
-                          <th>{t("accounting.accounts.colAccount")}</th>
-                          <th>{t("table.type")}</th>
-                          <th className="text-end">
-                            {t("accounting.trialBalance.colPeriodDebit")}
-                          </th>
-                          <th className="text-end">
-                            {t("accounting.trialBalance.colPeriodCredit")}
-                          </th>
-                          <th className="text-end">
-                            {t("accounting.trialBalance.colEndingDebit")}
-                          </th>
-                          <th className="text-end">
-                            {t("accounting.trialBalance.colEndingCredit")}
-                          </th>
-                          <th className="w-8">
-                            <span className="sr-only">{t("actions.viewDetails")}</span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {trialBalanceQuery.data.rows.map((row) => {
-                          const bilingual = formatBilingualName(row.name, row.nameSecondary);
-                          const ledgerHref = appendReturnTo(
-                            `/admin/accounting/accounts/${row.accountId}`,
-                            currentReturnTo,
-                          );
-                          return (
-                            <tr
-                              key={row.accountId}
-                              className="erp-row-clickable"
-                              onClick={(event) => {
-                                if (!isInteractiveRowTarget(event.target)) {
-                                  router.push(ledgerHref);
-                                }
-                              }}
-                            >
-                              <td data-label={t("accounting.accounts.colAccount")}>
-                                <Link
-                                  href={ledgerHref}
-                                  className="font-medium text-[var(--accent-interactive)] hover:underline"
+                <CardContent className="p-0">
+                  {trialBalanceQuery.data.rows.length === 0 ? (
+                    <div className="p-4">
+                      <EmptyState
+                        title={t("accounting.ledger.emptyTitle")}
+                        description={t("accounting.ledger.emptyDesc")}
+                      />
+                    </div>
+                  ) : (
+                    <ResponsiveTableWrapper headingId="tb-table-heading" mode="scroll" flush>
+                      <h3 id="tb-table-heading" className="sr-only">
+                        {t("accounting.tabs.trialBalance")}
+                      </h3>
+                      <table className="responsive-table">
+                        <thead>
+                          <tr>
+                            <th className="min-w-[14rem]">{t("accounting.accounts.colAccount")}</th>
+                            <th>{t("table.type")}</th>
+                            <th className="text-end">
+                              {t("accounting.trialBalance.colPeriodDebit")}
+                            </th>
+                            <th className="text-end">
+                              {t("accounting.trialBalance.colPeriodCredit")}
+                            </th>
+                            <th className="text-end">
+                              {t("accounting.trialBalance.colEndingDebit")}
+                            </th>
+                            <th className="text-end">
+                              {t("accounting.trialBalance.colEndingCredit")}
+                            </th>
+                            <th className="w-8">
+                              <span className="sr-only">{t("actions.viewDetails")}</span>
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {trialBalanceQuery.data.rows.map((row) => {
+                            const bilingual = formatBilingualName(row.name, row.nameSecondary);
+                            const ledgerHref = appendReturnTo(
+                              `/admin/accounting/accounts/${row.accountId}`,
+                              currentReturnTo,
+                            );
+                            return (
+                              <tr
+                                key={row.accountId}
+                                className="erp-row-clickable"
+                                onClick={(event) => {
+                                  if (!isInteractiveRowTarget(event.target)) {
+                                    router.push(ledgerHref);
+                                  }
+                                }}
+                              >
+                                <td
+                                  data-label={t("accounting.accounts.colAccount")}
+                                  className="min-w-[14rem]"
                                 >
-                                  <span className="font-mono">{row.code}</span> —{" "}
-                                  {bilingual.primary}
-                                </Link>
-                                {bilingual.secondary ? (
-                                  <div className="erp-type-caption font-myanmar text-[var(--text-muted)]">
-                                    {bilingual.secondary}
-                                  </div>
-                                ) : null}
-                              </td>
-                              <td data-label={t("table.type")}>
-                                <StatusBadge status={row.accountType} size="sm" />
-                              </td>
-                              <td
-                                data-label={t("accounting.trialBalance.colPeriodDebit")}
-                                className="erp-type-table-cell text-end tabular-nums whitespace-nowrap"
-                              >
-                                {formatMoneyDisplay(row.periodDebit, currencyScale, currency)}
-                              </td>
-                              <td
-                                data-label={t("accounting.trialBalance.colPeriodCredit")}
-                                className="erp-type-table-cell text-end tabular-nums whitespace-nowrap"
-                              >
-                                {formatMoneyDisplay(row.periodCredit, currencyScale, currency)}
-                              </td>
-                              <td
-                                data-label={t("accounting.trialBalance.colEndingDebit")}
-                                className="erp-type-table-cell text-end font-semibold tabular-nums whitespace-nowrap"
-                              >
-                                {formatMoneyDisplay(row.endingDebit, currencyScale, currency)}
-                              </td>
-                              <td
-                                data-label={t("accounting.trialBalance.colEndingCredit")}
-                                className="erp-type-table-cell text-end font-semibold tabular-nums whitespace-nowrap"
-                              >
-                                {formatMoneyDisplay(row.endingCredit, currencyScale, currency)}
-                              </td>
-                              <RowChevronCell
-                                label={t("accounting.accounts.viewLedgerAction")}
-                                href={ledgerHref}
-                                dataLabel={t("actions.viewDetails")}
-                              />
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                      <tfoot>
-                        <tr className="border-t-2 border-[var(--border-strong)] font-semibold">
-                          <td colSpan={2}>{t("accounting.trialBalance.totalsRowLabel")}</td>
-                          <td className="text-end tabular-nums whitespace-nowrap">
-                            {formatMoneyDisplay(
-                              trialBalanceQuery.data.totalPeriodDebit,
-                              currencyScale,
-                              currency,
-                            )}
-                          </td>
-                          <td className="text-end tabular-nums whitespace-nowrap">
-                            {formatMoneyDisplay(
-                              trialBalanceQuery.data.totalPeriodCredit,
-                              currencyScale,
-                              currency,
-                            )}
-                          </td>
-                          <td className="text-end tabular-nums whitespace-nowrap">
-                            {formatMoneyDisplay(
-                              trialBalanceQuery.data.totalEndingDebit,
-                              currencyScale,
-                              currency,
-                            )}
-                          </td>
-                          <td className="text-end tabular-nums whitespace-nowrap">
-                            {formatMoneyDisplay(
-                              trialBalanceQuery.data.totalEndingCredit,
-                              currencyScale,
-                              currency,
-                            )}
-                          </td>
-                          <td />
-                        </tr>
-                      </tfoot>
-                    </table>
-                  </ResponsiveTableWrapper>
-                )}
-              </div>
+                                  <Link
+                                    href={ledgerHref}
+                                    className="font-medium text-[var(--accent-interactive)] hover:underline"
+                                  >
+                                    <span className="font-mono">{row.code}</span> —{" "}
+                                    {bilingual.primary}
+                                  </Link>
+                                  {bilingual.secondary ? (
+                                    <div className="erp-type-caption font-myanmar text-[var(--text-muted)]">
+                                      {bilingual.secondary}
+                                    </div>
+                                  ) : null}
+                                </td>
+                                <td data-label={t("table.type")}>
+                                  <StatusBadge
+                                    status={row.accountType}
+                                    tone="neutral"
+                                    icon={false}
+                                    size="sm"
+                                  />
+                                </td>
+                                <td
+                                  data-label={t("accounting.trialBalance.colPeriodDebit")}
+                                  className="erp-type-table-cell text-end tabular-nums whitespace-nowrap"
+                                >
+                                  {formatMoneyDisplay(row.periodDebit, currencyScale, currency)}
+                                </td>
+                                <td
+                                  data-label={t("accounting.trialBalance.colPeriodCredit")}
+                                  className="erp-type-table-cell text-end tabular-nums whitespace-nowrap"
+                                >
+                                  {formatMoneyDisplay(row.periodCredit, currencyScale, currency)}
+                                </td>
+                                <td
+                                  data-label={t("accounting.trialBalance.colEndingDebit")}
+                                  className="erp-type-table-cell text-end font-semibold tabular-nums whitespace-nowrap"
+                                >
+                                  {formatMoneyDisplay(row.endingDebit, currencyScale, currency)}
+                                </td>
+                                <td
+                                  data-label={t("accounting.trialBalance.colEndingCredit")}
+                                  className="erp-type-table-cell text-end font-semibold tabular-nums whitespace-nowrap"
+                                >
+                                  {formatMoneyDisplay(row.endingCredit, currencyScale, currency)}
+                                </td>
+                                <RowChevronCell
+                                  label={t("accounting.accounts.viewLedgerAction")}
+                                  href={ledgerHref}
+                                  dataLabel={t("actions.viewDetails")}
+                                />
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                        <tfoot>
+                          <tr className="border-t-2 border-[var(--border-strong)] font-semibold">
+                            <td colSpan={2}>{t("accounting.trialBalance.totalsRowLabel")}</td>
+                            <td className="text-end tabular-nums whitespace-nowrap">
+                              {formatMoneyDisplay(
+                                trialBalanceQuery.data.totalPeriodDebit,
+                                currencyScale,
+                                currency,
+                              )}
+                            </td>
+                            <td className="text-end tabular-nums whitespace-nowrap">
+                              {formatMoneyDisplay(
+                                trialBalanceQuery.data.totalPeriodCredit,
+                                currencyScale,
+                                currency,
+                              )}
+                            </td>
+                            <td className="text-end tabular-nums whitespace-nowrap">
+                              {formatMoneyDisplay(
+                                trialBalanceQuery.data.totalEndingDebit,
+                                currencyScale,
+                                currency,
+                              )}
+                            </td>
+                            <td className="text-end tabular-nums whitespace-nowrap">
+                              {formatMoneyDisplay(
+                                trialBalanceQuery.data.totalEndingCredit,
+                                currencyScale,
+                                currency,
+                              )}
+                            </td>
+                            <td />
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </ResponsiveTableWrapper>
+                  )}
+                </CardContent>
+              </>
             ) : null}
-          </CardContent>
+          </>
         ) : null}
 
         {/* 2. Balance Sheet */}
         {activeTab === "balance-sheet" ? (
-          <CardContent className="space-y-3 pt-3">
-            <div className="flex flex-wrap items-end gap-2.5">
-              {branchFilterDropdown}
-              <div className="space-y-1">
-                <Label htmlFor="bs-as-of-date">{t("reports.printAsOfDateLabel")}</Label>
-                <Input
-                  id="bs-as-of-date"
-                  type="date"
-                  value={asOfDate}
-                  onChange={(e) => setAsOfDate(e.target.value)}
-                  className="w-40"
-                />
-              </div>
-            </div>
+          <>
+            <FilterToolbar
+              embedded
+              filters={
+                <div className="flex flex-wrap items-center gap-2">
+                  {branchFilterDropdown}
+                  <GlassDatePicker
+                    id="bs-as-of-date"
+                    variant="pill"
+                    prefixLabel={t("reports.printAsOfDateLabel")}
+                    placeholder={t("reports.printAsOfDateLabel")}
+                    ariaLabel={t("reports.printAsOfDateLabel")}
+                    value={asOfDate}
+                    onChange={setAsOfDate}
+                    clearable={false}
+                    testId="bs-as-of-date-picker"
+                  />
+                </div>
+              }
+              actions={
+                balanceSheetQuery.data ? (
+                  <StatusBadge
+                    status={balanceSheetQuery.data.isBalanced ? "BALANCED" : "UNBALANCED"}
+                    size="sm"
+                  />
+                ) : null
+              }
+            />
 
             {balanceSheetQuery.isLoading ? (
-              <TableSkeleton rows={6} columns={3} label={t("actions.loading")} />
+              <div className="p-4">
+                <TableSkeleton rows={6} columns={3} label={t("actions.loading")} />
+              </div>
             ) : balanceSheetQuery.isError ? (
-              <QueryErrorState
-                error={balanceSheetQuery.error}
-                title={t("accounting.balanceSheet.loadError")}
-                fallbackMessage={t("accounting.balanceSheet.loadError")}
-                isRetrying={balanceSheetQuery.isFetching}
-                onRetry={() => balanceSheetQuery.refetch()}
-              />
+              <div className="p-4">
+                <QueryErrorState
+                  error={balanceSheetQuery.error}
+                  title={t("accounting.balanceSheet.loadError")}
+                  fallbackMessage={t("accounting.balanceSheet.loadError")}
+                  isRetrying={balanceSheetQuery.isFetching}
+                  onRetry={() => balanceSheetQuery.refetch()}
+                />
+              </div>
             ) : balanceSheetQuery.data ? (
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge
-                      status={balanceSheetQuery.data.isBalanced ? "BALANCED" : "UNBALANCED"}
-                      size="md"
-                    />
-                    <span className="erp-type-helper-text text-[var(--text-secondary)]">
-                      {balanceSheetQuery.data.isBalanced
-                        ? t("accounting.balanceSheet.equationBalanced")
-                        : t("accounting.balanceSheet.equationUnbalanced")}
-                    </span>
+              <>
+                {!balanceSheetQuery.data.isBalanced ? (
+                  <div className="border-b border-[var(--border-subtle)] px-4 py-2.5">
+                    <Alert variant="destructive" role="alert">
+                      <AlertDescription>
+                        {t("accounting.balanceSheet.equationUnbalanced")}
+                      </AlertDescription>
+                    </Alert>
                   </div>
-                </div>
+                ) : null}
 
                 <MetricStrip
+                  bare
+                  className="border-b border-[var(--border-subtle)]"
                   ariaLabel={t("accounting.tabs.balanceSheet")}
                   items={[
                     {
@@ -833,44 +870,51 @@ export function AccountingWorkspace() {
                   ]}
                 />
 
-                <div className="grid gap-3 lg:grid-cols-2">
-                  {/* Assets */}
-                  <Card variant="surface">
-                    <CardHeader className="border-b border-[var(--border-subtle)]">
-                      <CardTitle>{t("accounting.balanceSheet.assetsTitle")}</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-2 pt-3">
-                      {balanceSheetQuery.data.assets.length === 0 ? (
-                        <p className="erp-type-helper-text text-[var(--text-muted)]">
-                          {t("accounting.balanceSheet.noAccountsSection")}
-                        </p>
-                      ) : (
-                        balanceSheetQuery.data.assets.map((line) => {
-                          const bilingual = formatBilingualName(line.name, line.nameSecondary);
-                          return (
-                            <div
-                              key={line.accountId}
-                              className="flex items-baseline justify-between gap-2 border-b border-[var(--border-subtle)] pb-1.5 last:border-b-0"
-                            >
-                              <Link
-                                href={appendReturnTo(
-                                  `/admin/accounting/accounts/${line.accountId}`,
-                                  currentReturnTo,
-                                )}
-                                className="erp-type-body text-[var(--accent-interactive)] hover:underline"
+                <CardContent className="p-0">
+                  <div className="grid divide-y divide-[var(--border-subtle)] lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+                    {/* Assets */}
+                    <section className="flex min-w-0 flex-col">
+                      <div className="border-b border-[var(--border-subtle)] bg-[var(--table-header-bg)] px-4 py-2">
+                        <h3 className="erp-type-table-header text-[var(--text-secondary)]">
+                          {t("accounting.balanceSheet.assetsTitle")}
+                        </h3>
+                      </div>
+                      <div className="flex-1 divide-y divide-[var(--border-subtle)] px-4">
+                        {balanceSheetQuery.data.assets.length === 0 ? (
+                          <p className="erp-type-helper-text py-3 text-[var(--text-muted)]">
+                            {t("accounting.balanceSheet.noAccountsSection")}
+                          </p>
+                        ) : (
+                          balanceSheetQuery.data.assets.map((line) => {
+                            const bilingual = formatBilingualName(line.name, line.nameSecondary);
+                            return (
+                              <div
+                                key={line.accountId}
+                                className="flex min-w-0 items-baseline justify-between gap-3 py-2"
                               >
-                                <span className="font-mono">{line.code}</span> — {bilingual.primary}
-                              </Link>
-                              <span className="erp-type-body-strong tabular-nums whitespace-nowrap">
-                                {formatMoneyDisplay(line.balance, currencyScale, currency)}
-                              </span>
-                            </div>
-                          );
-                        })
-                      )}
-                      <div className="flex items-baseline justify-between border-t border-[var(--border-strong)] pt-2 font-semibold">
-                        <span>{t("accounting.balanceSheet.totalAssets")}</span>
-                        <span className="tabular-nums">
+                                <Link
+                                  href={appendReturnTo(
+                                    `/admin/accounting/accounts/${line.accountId}`,
+                                    currentReturnTo,
+                                  )}
+                                  className="erp-type-table-cell min-w-0 text-[var(--accent-interactive)] hover:underline"
+                                >
+                                  <span className="font-mono">{line.code}</span> —{" "}
+                                  {bilingual.primary}
+                                </Link>
+                                <span className="erp-type-table-cell shrink-0 font-semibold tabular-nums whitespace-nowrap">
+                                  {formatMoneyDisplay(line.balance, currencyScale, currency)}
+                                </span>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                      <div className="flex items-baseline justify-between gap-3 border-t border-[var(--border-strong)] bg-[var(--bg-surface-muted)]/35 px-4 py-2 font-semibold">
+                        <span className="erp-type-body-strong">
+                          {t("accounting.balanceSheet.totalAssets")}
+                        </span>
+                        <span className="erp-type-body-strong tabular-nums whitespace-nowrap">
                           {formatMoneyDisplay(
                             balanceSheetQuery.data.totalAssets,
                             currencyScale,
@@ -878,48 +922,52 @@ export function AccountingWorkspace() {
                           )}
                         </span>
                       </div>
-                    </CardContent>
-                  </Card>
+                    </section>
 
-                  {/* Liabilities & Equity */}
-                  <div className="space-y-3">
-                    <Card variant="surface">
-                      <CardHeader className="border-b border-[var(--border-subtle)]">
-                        <CardTitle>{t("accounting.balanceSheet.liabilitiesTitle")}</CardTitle>
-                      </CardHeader>
-                      <CardContent className="space-y-2 pt-3">
-                        {balanceSheetQuery.data.liabilities.length === 0 ? (
-                          <p className="erp-type-helper-text text-[var(--text-muted)]">
-                            {t("accounting.balanceSheet.noAccountsSection")}
-                          </p>
-                        ) : (
-                          balanceSheetQuery.data.liabilities.map((line) => {
-                            const bilingual = formatBilingualName(line.name, line.nameSecondary);
-                            return (
-                              <div
-                                key={line.accountId}
-                                className="flex items-baseline justify-between gap-2 border-b border-[var(--border-subtle)] pb-1.5 last:border-b-0"
-                              >
-                                <Link
-                                  href={appendReturnTo(
-                                    `/admin/accounting/accounts/${line.accountId}`,
-                                    currentReturnTo,
-                                  )}
-                                  className="erp-type-body text-[var(--accent-interactive)] hover:underline"
+                    {/* Liabilities & Equity */}
+                    <div className="flex min-w-0 flex-col divide-y divide-[var(--border-subtle)]">
+                      <section className="min-w-0">
+                        <div className="border-b border-[var(--border-subtle)] bg-[var(--table-header-bg)] px-4 py-2">
+                          <h3 className="erp-type-table-header text-[var(--text-secondary)]">
+                            {t("accounting.balanceSheet.liabilitiesTitle")}
+                          </h3>
+                        </div>
+                        <div className="divide-y divide-[var(--border-subtle)] px-4">
+                          {balanceSheetQuery.data.liabilities.length === 0 ? (
+                            <p className="erp-type-helper-text py-3 text-[var(--text-muted)]">
+                              {t("accounting.balanceSheet.noAccountsSection")}
+                            </p>
+                          ) : (
+                            balanceSheetQuery.data.liabilities.map((line) => {
+                              const bilingual = formatBilingualName(line.name, line.nameSecondary);
+                              return (
+                                <div
+                                  key={line.accountId}
+                                  className="flex min-w-0 items-baseline justify-between gap-3 py-2"
                                 >
-                                  <span className="font-mono">{line.code}</span> —{" "}
-                                  {bilingual.primary}
-                                </Link>
-                                <span className="erp-type-body-strong tabular-nums whitespace-nowrap">
-                                  {formatMoneyDisplay(line.balance, currencyScale, currency)}
-                                </span>
-                              </div>
-                            );
-                          })
-                        )}
-                        <div className="flex items-baseline justify-between border-t border-[var(--border-strong)] pt-2 font-semibold">
-                          <span>{t("accounting.balanceSheet.totalLiabilities")}</span>
-                          <span className="tabular-nums">
+                                  <Link
+                                    href={appendReturnTo(
+                                      `/admin/accounting/accounts/${line.accountId}`,
+                                      currentReturnTo,
+                                    )}
+                                    className="erp-type-table-cell min-w-0 text-[var(--accent-interactive)] hover:underline"
+                                  >
+                                    <span className="font-mono">{line.code}</span> —{" "}
+                                    {bilingual.primary}
+                                  </Link>
+                                  <span className="erp-type-table-cell shrink-0 font-semibold tabular-nums whitespace-nowrap">
+                                    {formatMoneyDisplay(line.balance, currencyScale, currency)}
+                                  </span>
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+                        <div className="flex items-baseline justify-between gap-3 border-t border-[var(--border-strong)] bg-[var(--bg-surface-muted)]/35 px-4 py-2 font-semibold">
+                          <span className="erp-type-body-strong">
+                            {t("accounting.balanceSheet.totalLiabilities")}
+                          </span>
+                          <span className="erp-type-body-strong tabular-nums whitespace-nowrap">
                             {formatMoneyDisplay(
                               balanceSheetQuery.data.totalLiabilities,
                               currencyScale,
@@ -927,51 +975,56 @@ export function AccountingWorkspace() {
                             )}
                           </span>
                         </div>
-                      </CardContent>
-                    </Card>
+                      </section>
 
-                    <Card variant="surface">
-                      <CardHeader className="border-b border-[var(--border-subtle)]">
-                        <CardTitle>{t("accounting.balanceSheet.equityTitle")}</CardTitle>
-                      </CardHeader>
-                      <CardContent className="space-y-2 pt-3">
-                        {balanceSheetQuery.data.equity.map((line) => {
-                          const bilingual = formatBilingualName(line.name, line.nameSecondary);
-                          return (
-                            <div
-                              key={line.accountId}
-                              className="flex items-baseline justify-between gap-2 border-b border-[var(--border-subtle)] pb-1.5"
-                            >
-                              <Link
-                                href={appendReturnTo(
-                                  `/admin/accounting/accounts/${line.accountId}`,
-                                  currentReturnTo,
-                                )}
-                                className="erp-type-body text-[var(--accent-interactive)] hover:underline"
+                      <section className="flex min-w-0 flex-1 flex-col">
+                        <div className="border-b border-[var(--border-subtle)] bg-[var(--table-header-bg)] px-4 py-2">
+                          <h3 className="erp-type-table-header text-[var(--text-secondary)]">
+                            {t("accounting.balanceSheet.equityTitle")}
+                          </h3>
+                        </div>
+                        <div className="flex-1 divide-y divide-[var(--border-subtle)] px-4">
+                          {balanceSheetQuery.data.equity.map((line) => {
+                            const bilingual = formatBilingualName(line.name, line.nameSecondary);
+                            return (
+                              <div
+                                key={line.accountId}
+                                className="flex min-w-0 items-baseline justify-between gap-3 py-2"
                               >
-                                <span className="font-mono">{line.code}</span> — {bilingual.primary}
-                              </Link>
-                              <span className="erp-type-body-strong tabular-nums whitespace-nowrap">
-                                {formatMoneyDisplay(line.balance, currencyScale, currency)}
-                              </span>
-                            </div>
-                          );
-                        })}
-                        <div className="flex items-baseline justify-between gap-2 pb-1">
-                          <span className="erp-type-body italic text-[var(--text-secondary)]">
-                            {t("accounting.balanceSheet.currentNetIncomeLabel")}
+                                <Link
+                                  href={appendReturnTo(
+                                    `/admin/accounting/accounts/${line.accountId}`,
+                                    currentReturnTo,
+                                  )}
+                                  className="erp-type-table-cell min-w-0 text-[var(--accent-interactive)] hover:underline"
+                                >
+                                  <span className="font-mono">{line.code}</span> —{" "}
+                                  {bilingual.primary}
+                                </Link>
+                                <span className="erp-type-table-cell shrink-0 font-semibold tabular-nums whitespace-nowrap">
+                                  {formatMoneyDisplay(line.balance, currencyScale, currency)}
+                                </span>
+                              </div>
+                            );
+                          })}
+                          <div className="flex min-w-0 items-baseline justify-between gap-3 py-2">
+                            <span className="erp-type-table-cell min-w-0 italic text-[var(--text-secondary)]">
+                              {t("accounting.balanceSheet.currentNetIncomeLabel")}
+                            </span>
+                            <span className="erp-type-table-cell shrink-0 font-semibold tabular-nums whitespace-nowrap">
+                              {formatMoneyDisplay(
+                                balanceSheetQuery.data.currentPeriodNetIncome,
+                                currencyScale,
+                                currency,
+                              )}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-3 border-t border-[var(--border-strong)] bg-[var(--bg-surface-muted)]/35 px-4 py-2 font-semibold">
+                          <span className="erp-type-body-strong">
+                            {t("accounting.balanceSheet.totalEquity")}
                           </span>
                           <span className="erp-type-body-strong tabular-nums whitespace-nowrap">
-                            {formatMoneyDisplay(
-                              balanceSheetQuery.data.currentPeriodNetIncome,
-                              currencyScale,
-                              currency,
-                            )}
-                          </span>
-                        </div>
-                        <div className="flex items-baseline justify-between border-t border-[var(--border-strong)] pt-2 font-semibold">
-                          <span>{t("accounting.balanceSheet.totalEquity")}</span>
-                          <span className="tabular-nums">
                             {formatMoneyDisplay(
                               balanceSheetQuery.data.totalEquity,
                               currencyScale,
@@ -979,71 +1032,65 @@ export function AccountingWorkspace() {
                             )}
                           </span>
                         </div>
-                      </CardContent>
-                    </Card>
+                      </section>
+                    </div>
                   </div>
-                </div>
-              </div>
+                </CardContent>
+              </>
             ) : null}
-          </CardContent>
+          </>
         ) : null}
 
         {/* 3. Cash Flow Statement */}
         {activeTab === "cash-flow" ? (
-          <CardContent className="space-y-3 pt-3">
-            <div className="flex flex-wrap items-end gap-2.5">
-              {branchFilterDropdown}
-              <div className="space-y-1">
-                <Label htmlFor="cf-from-date">{t("accounting.filters.fromDateLabel")}</Label>
-                <Input
-                  id="cf-from-date"
-                  type="date"
-                  value={fromDate}
-                  onChange={(e) => setFromDate(e.target.value)}
-                  className="w-40"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="cf-to-date">{t("accounting.filters.toDateLabel")}</Label>
-                <Input
-                  id="cf-to-date"
-                  type="date"
-                  value={toDate}
-                  onChange={(e) => setToDate(e.target.value)}
-                  className="w-40"
-                />
-              </div>
-            </div>
-
-            {cashFlowQuery.isLoading ? (
-              <TableSkeleton rows={6} columns={3} label={t("actions.loading")} />
-            ) : cashFlowQuery.isError ? (
-              <QueryErrorState
-                error={cashFlowQuery.error}
-                title={t("accounting.cashFlow.loadError")}
-                fallbackMessage={t("accounting.cashFlow.loadError")}
-                isRetrying={cashFlowQuery.isFetching}
-                onRetry={() => cashFlowQuery.refetch()}
-              />
-            ) : cashFlowQuery.data ? (
-              <div className="space-y-3">
+          <>
+            <FilterToolbar
+              embedded
+              filters={
                 <div className="flex flex-wrap items-center gap-2">
+                  {branchFilterDropdown}
+                  <GlassDateRangePicker
+                    id="cf-date-range"
+                    ariaLabel={t("dashboard.dateRangeAriaLabel")}
+                    fromDate={fromDate}
+                    toDate={toDate}
+                    onChange={({ fromDate: nextFrom, toDate: nextTo }) => {
+                      setFromDate(nextFrom);
+                      setToDate(nextTo);
+                    }}
+                    testId="cf-date-range-picker"
+                  />
+                </div>
+              }
+              actions={
+                cashFlowQuery.data ? (
                   <StatusBadge
                     status={cashFlowQuery.data.isReconciled ? "RECONCILED" : "UNBALANCED"}
-                    size="md"
+                    size="sm"
                   />
-                  <span className="erp-type-helper-text text-[var(--text-secondary)]">
-                    {t("accounting.cashFlow.reconciledNote", {
-                      amount: formatMoneyDisplay(
-                        cashFlowQuery.data.actualEndingCashBalance,
-                        currencyScale,
-                        currency,
-                      ),
-                    })}
-                  </span>
-                </div>
+                ) : null
+              }
+            />
 
+            {cashFlowQuery.isLoading ? (
+              <div className="p-4">
+                <TableSkeleton rows={6} columns={3} label={t("actions.loading")} />
+              </div>
+            ) : cashFlowQuery.isError ? (
+              <div className="p-4">
+                <QueryErrorState
+                  error={cashFlowQuery.error}
+                  title={t("accounting.cashFlow.loadError")}
+                  fallbackMessage={t("accounting.cashFlow.loadError")}
+                  isRetrying={cashFlowQuery.isFetching}
+                  onRetry={() => cashFlowQuery.refetch()}
+                />
+              </div>
+            ) : cashFlowQuery.data ? (
+              <>
                 <MetricStrip
+                  bare
+                  className="border-b border-[var(--border-subtle)]"
                   ariaLabel={t("accounting.tabs.cashFlow")}
                   items={[
                     {
@@ -1072,6 +1119,10 @@ export function AccountingWorkspace() {
                         currencyScale,
                         currency,
                       ),
+                      tone:
+                        compareDecimal(cashFlowQuery.data.netCashChange, "0") < 0
+                          ? "danger"
+                          : "neutral",
                     },
                     {
                       id: "cf-closing",
@@ -1086,80 +1137,84 @@ export function AccountingWorkspace() {
                   ]}
                 />
 
-                {(
-                  [
-                    {
-                      key: "operating",
-                      title: t("accounting.cashFlow.operatingTitle"),
-                      totalLabel: t("accounting.cashFlow.netOperating"),
-                      total: cashFlowQuery.data.netOperatingCashFlow,
-                      items: cashFlowQuery.data.operatingActivities,
-                    },
-                    {
-                      key: "investing",
-                      title: t("accounting.cashFlow.investingTitle"),
-                      totalLabel: t("accounting.cashFlow.netInvesting"),
-                      total: cashFlowQuery.data.netInvestingCashFlow,
-                      items: cashFlowQuery.data.investingActivities,
-                    },
-                    {
-                      key: "financing",
-                      title: t("accounting.cashFlow.financingTitle"),
-                      totalLabel: t("accounting.cashFlow.netFinancing"),
-                      total: cashFlowQuery.data.netFinancingCashFlow,
-                      items: cashFlowQuery.data.financingActivities,
-                    },
-                  ] as const
-                ).map((section) => (
-                  <Card key={section.key} variant="surface">
-                    <CardHeader className="border-b border-[var(--border-subtle)]">
-                      <CardTitle>{section.title}</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-2 pt-3">
-                      {section.items.length === 0 ? (
-                        <p className="erp-type-helper-text text-[var(--text-muted)]">
-                          {t("accounting.cashFlow.noActivity")}
-                        </p>
-                      ) : (
-                        section.items.map((item) => {
-                          const bilingual = formatBilingualName(
-                            item.accountName,
-                            item.accountNameSecondary,
-                          );
-                          return (
-                            <div
-                              key={item.accountId}
-                              className="flex items-baseline justify-between gap-2 border-b border-[var(--border-subtle)] pb-1.5 last:border-b-0"
-                            >
-                              <Link
-                                href={appendReturnTo(
-                                  `/admin/accounting/accounts/${item.accountId}`,
-                                  currentReturnTo,
-                                )}
-                                className="erp-type-body text-[var(--accent-interactive)] hover:underline"
+                <CardContent className="divide-y divide-[var(--border-subtle)] p-0">
+                  {(
+                    [
+                      {
+                        key: "operating",
+                        title: t("accounting.cashFlow.operatingTitle"),
+                        totalLabel: t("accounting.cashFlow.netOperating"),
+                        total: cashFlowQuery.data.netOperatingCashFlow,
+                        items: cashFlowQuery.data.operatingActivities,
+                      },
+                      {
+                        key: "investing",
+                        title: t("accounting.cashFlow.investingTitle"),
+                        totalLabel: t("accounting.cashFlow.netInvesting"),
+                        total: cashFlowQuery.data.netInvestingCashFlow,
+                        items: cashFlowQuery.data.investingActivities,
+                      },
+                      {
+                        key: "financing",
+                        title: t("accounting.cashFlow.financingTitle"),
+                        totalLabel: t("accounting.cashFlow.netFinancing"),
+                        total: cashFlowQuery.data.netFinancingCashFlow,
+                        items: cashFlowQuery.data.financingActivities,
+                      },
+                    ] as const
+                  ).map((section) => (
+                    <section key={section.key} className="min-w-0">
+                      <div className="border-b border-[var(--border-subtle)] bg-[var(--table-header-bg)] px-4 py-2">
+                        <h3 className="erp-type-table-header text-[var(--text-secondary)]">
+                          {section.title}
+                        </h3>
+                      </div>
+                      <div className="divide-y divide-[var(--border-subtle)] px-4">
+                        {section.items.length === 0 ? (
+                          <p className="erp-type-helper-text py-2.5 text-[var(--text-muted)]">
+                            {t("accounting.cashFlow.noActivity")}
+                          </p>
+                        ) : (
+                          section.items.map((item) => {
+                            const bilingual = formatBilingualName(
+                              item.accountName,
+                              item.accountNameSecondary,
+                            );
+                            return (
+                              <div
+                                key={item.accountId}
+                                className="flex min-w-0 items-baseline justify-between gap-3 py-2"
                               >
-                                <span className="font-mono">{item.accountCode}</span> —{" "}
-                                {bilingual.primary}
-                              </Link>
-                              <span className="erp-type-body-strong tabular-nums whitespace-nowrap">
-                                {formatMoneyDisplay(item.netCashFlow, currencyScale, currency)}
-                              </span>
-                            </div>
-                          );
-                        })
-                      )}
-                      <div className="flex items-baseline justify-between border-t border-[var(--border-strong)] pt-2 font-semibold">
-                        <span>{section.totalLabel}</span>
-                        <span className="tabular-nums">
+                                <Link
+                                  href={appendReturnTo(
+                                    `/admin/accounting/accounts/${item.accountId}`,
+                                    currentReturnTo,
+                                  )}
+                                  className="erp-type-table-cell min-w-0 text-[var(--accent-interactive)] hover:underline"
+                                >
+                                  <span className="font-mono">{item.accountCode}</span> —{" "}
+                                  {bilingual.primary}
+                                </Link>
+                                <span className="erp-type-table-cell shrink-0 font-semibold tabular-nums whitespace-nowrap">
+                                  {formatMoneyDisplay(item.netCashFlow, currencyScale, currency)}
+                                </span>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                      <div className="flex items-baseline justify-between gap-3 border-t border-[var(--border-strong)] bg-[var(--bg-surface-muted)]/35 px-4 py-2 font-semibold">
+                        <span className="erp-type-body-strong">{section.totalLabel}</span>
+                        <span className="erp-type-body-strong tabular-nums whitespace-nowrap">
                           {formatMoneyDisplay(section.total, currencyScale, currency)}
                         </span>
                       </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
+                    </section>
+                  ))}
+                </CardContent>
+              </>
             ) : null}
-          </CardContent>
+          </>
         ) : null}
 
         {/* 4. Journal Entries */}
@@ -1178,6 +1233,18 @@ export function AccountingWorkspace() {
               filters={
                 <div className="flex flex-wrap items-center gap-2">
                   {branchFilterDropdown}
+                  <GlassDateRangePicker
+                    id="journals-date-range"
+                    ariaLabel={t("dashboard.dateRangeAriaLabel")}
+                    fromDate={fromDate}
+                    toDate={toDate}
+                    onChange={({ fromDate: nextFrom, toDate: nextTo }) => {
+                      setFromDate(nextFrom);
+                      setToDate(nextTo);
+                      setJournalPage(1);
+                    }}
+                    testId="journals-date-range-picker"
+                  />
                   <FilterDropdown
                     id="accounting-source-filter"
                     ariaLabel={t("invoices.sourceLabel")}
@@ -1297,11 +1364,21 @@ export function AccountingWorkspace() {
                               >
                                 {entry.branchCode ?? "—"}
                               </td>
-                              <td data-label={t("invoices.sourceLabel")}>
-                                <StatusBadge status={entry.sourceType} size="sm" />
+                              <td
+                                data-label={t("invoices.sourceLabel")}
+                                className="erp-type-table-cell text-[var(--text-secondary)] whitespace-nowrap"
+                              >
+                                {localizeStatus(entry.sourceType)}
                               </td>
                               <td data-label={t("accounting.journals.colMemo")}>
-                                <div className="max-w-md truncate">
+                                <div
+                                  title={
+                                    entry.referenceNo
+                                      ? `[${entry.referenceNo}] ${entry.memo}`
+                                      : entry.memo
+                                  }
+                                  className="max-w-[14rem] truncate xl:max-w-[18rem]"
+                                >
                                   {entry.referenceNo ? (
                                     <span className="font-mono text-[var(--text-secondary)]">
                                       [{entry.referenceNo}]{" "}
@@ -1460,7 +1537,12 @@ export function AccountingWorkspace() {
                               </div>
                             </td>
                             <td data-label={t("table.type")}>
-                              <StatusBadge status={acc.accountType} size="sm" />
+                              <StatusBadge
+                                status={acc.accountType}
+                                tone="neutral"
+                                icon={false}
+                                size="sm"
+                              />
                             </td>
                             <td
                               data-label={t("accounting.accounts.colCashFlow")}
@@ -1469,7 +1551,7 @@ export function AccountingWorkspace() {
                               {cashFlowCategoryLabel(acc.cashFlowCategory)}
                             </td>
                             <td data-label={t("table.status")}>
-                              <div className="flex flex-wrap items-center gap-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <StatusBadge
                                   status={acc.isActive ? "ACTIVE" : "INACTIVE"}
                                   size="sm"
@@ -1492,7 +1574,7 @@ export function AccountingWorkspace() {
                               className="text-end whitespace-nowrap"
                             >
                               <div className="flex items-center justify-end gap-1">
-                                <Button asChild size="sm" variant="ghost">
+                                <Button asChild size="xs" variant="ghost">
                                   <Link href={ledgerHref}>
                                     {t("accounting.accounts.viewLedgerAction")}
                                   </Link>
@@ -1500,7 +1582,7 @@ export function AccountingWorkspace() {
                                 {canWrite ? (
                                   <Button
                                     type="button"
-                                    size="sm"
+                                    size="xs"
                                     variant="ghost"
                                     aria-label={t("accounting.accounts.editButton")}
                                     onClick={() => openEditAccountModal(acc)}
@@ -1635,13 +1717,14 @@ export function AccountingWorkspace() {
           <div className="flex justify-end gap-2 pt-2">
             <Button
               type="button"
+              size="sm"
               variant="outline"
               disabled={saveAccountMutation.isPending}
               onClick={() => setAccountModalOpen(false)}
             >
               {t("common.cancel")}
             </Button>
-            <Button type="submit" disabled={saveAccountMutation.isPending}>
+            <Button type="submit" size="sm" disabled={saveAccountMutation.isPending}>
               {saveAccountMutation.isPending ? t("actions.saving") : t("actions.save")}
             </Button>
           </div>

@@ -1,5 +1,8 @@
 import * as React from "react";
-import { resolveFieldAccessibility } from "@/components/ui/field-accessibility";
+import {
+  resolveFieldAccessibility,
+  splitFieldLayoutClasses,
+} from "@/components/ui/field-accessibility";
 import { cn } from "@/lib/utils";
 
 export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
@@ -35,37 +38,39 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
         ariaInvalid,
         ariaDescribedBy,
       });
-
-    const textareaElement = (
-      <textarea
-        ref={ref}
-        id={id}
-        aria-invalid={ariaInvalidValue}
-        aria-describedby={describedBy}
-        className={cn(
-          "erp-input-tactile erp-type-body flex min-h-[5rem] w-full rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-input)] px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] aria-[invalid=true]:border-[var(--status-danger-fg)] disabled:cursor-not-allowed disabled:opacity-50",
-          className,
-        )}
-        {...props}
-      />
-    );
-
-    if (!hasMessage) {
-      return textareaElement;
-    }
+    const { wrapperLayoutClassName, controlClassName } = splitFieldLayoutClasses(className);
 
     return (
-      <div className={cn("min-w-0 space-y-1.5", wrapperClassName)}>
-        {textareaElement}
-        <p
-          id={messageId}
+      <div
+        className={cn(
+          "min-w-0 w-full",
+          hasMessage && "space-y-1.5",
+          wrapperLayoutClassName,
+          wrapperClassName,
+        )}
+      >
+        <textarea
+          ref={ref}
+          id={id}
+          aria-invalid={ariaInvalidValue}
+          aria-describedby={describedBy}
           className={cn(
-            "erp-type-helper-text",
-            hasError ? "text-[var(--status-danger-fg)]" : "text-[var(--text-muted)]",
+            "erp-input-tactile erp-type-body flex min-h-[5rem] w-full min-w-0 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-input)] px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] aria-[invalid=true]:border-[var(--status-danger-fg)] disabled:cursor-not-allowed disabled:opacity-50",
+            controlClassName,
           )}
-        >
-          {messageContent}
-        </p>
+          {...props}
+        />
+        {hasMessage ? (
+          <p
+            id={messageId}
+            className={cn(
+              "erp-type-helper-text",
+              hasError ? "text-[var(--status-danger-fg)]" : "text-[var(--text-muted)]",
+            )}
+          >
+            {messageContent}
+          </p>
+        ) : null}
       </div>
     );
   },

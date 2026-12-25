@@ -147,8 +147,9 @@ export function TopMenuBar({
       <nav aria-label={t("shell.primaryNavLabel")} className="flex flex-wrap items-center gap-0.5">
         <Link
           href="/admin"
+          data-erp-control
           title={tenantName}
-          className="erp-type-navigation-label mr-1.5 flex max-w-44 min-w-0 items-center gap-1.5 rounded-[var(--radius-control-web)] px-1.5 py-0.5 font-semibold text-[var(--text-primary)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-[var(--bg-surface-muted)]"
+          className="erp-type-navigation-label mr-1.5 flex min-h-[max(var(--control-height-sm),var(--target-size))] max-w-44 min-w-0 items-center gap-1.5 rounded-[var(--radius-control-web)] px-1.5 py-0.5 font-semibold text-[var(--text-primary)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-[var(--bg-surface-muted)]"
         >
           <ShopBrandMark name={tenantName} logoUrl={tenantLogoUrl} size="sm" />
           <span className="truncate">{tenantName}</span>
@@ -160,8 +161,9 @@ export function TopMenuBar({
             <Link
               key={mod.key}
               href={mod.href}
+              data-erp-control
               aria-current={active ? "page" : undefined}
-              className={`erp-type-navigation-label inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
+              className={`erp-type-navigation-label inline-flex min-h-[max(var(--control-height-sm),var(--target-size))] items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] ${
                 active
                   ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)] ring-1 ring-inset ring-[var(--accent-soft-border)] [box-shadow:var(--t1-chip-active-shadow)]"
                   : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -214,7 +216,7 @@ export function TopMenuBar({
                   }
                   pinnedRef.current = pinnedRef.current === group.domain ? null : group.domain;
                 }}
-                className={`erp-type-navigation-label inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] ${
+                className={`erp-type-navigation-label inline-flex min-h-[max(var(--control-height-sm),var(--target-size))] cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] px-2.5 py-0.5 transition-[background-color,color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] ${
                   containsActive
                     ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)] ring-1 ring-inset ring-[var(--accent-soft-border)] [box-shadow:var(--t1-chip-active-shadow)]"
                     : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
@@ -237,7 +239,7 @@ export function TopMenuBar({
                 style={popoverStyle}
                 onMouseEnter={clearPendingClose}
                 onMouseLeave={() => scheduleClosePreview(group.domain)}
-                className="erp-mist-overlay erp-lg-host min-w-52 overflow-hidden"
+                className="erp-mist-overlay erp-lg-host max-h-[min(24rem,calc(100dvh-5rem))] min-w-52 overflow-y-auto"
               >
                 <GlassSurface kind="frosted" radius={18} />
                 <ul className="space-y-0.5">
@@ -248,6 +250,7 @@ export function TopMenuBar({
                       <li key={mod.key}>
                         <Link
                           href={mod.href}
+                          data-erp-control
                           aria-current={active ? "page" : undefined}
                           onClick={() => {
                             pinnedRef.current = null;
@@ -258,7 +261,7 @@ export function TopMenuBar({
                               // Ignore if already closed.
                             }
                           }}
-                          className={`erp-popover-row erp-type-body flex items-center gap-2 px-2.5 py-1.5 font-medium ${
+                          className={`erp-popover-row erp-type-body flex min-h-[max(var(--control-height-sm),var(--target-size))] items-center gap-2 px-2.5 py-1.5 font-medium ${
                             active
                               ? "bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)] ring-1 ring-inset ring-[var(--accent-soft-border)]"
                               : "text-[var(--text-secondary)]"

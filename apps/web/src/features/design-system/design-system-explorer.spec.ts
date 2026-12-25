@@ -17,8 +17,12 @@ import {
 } from "@retail-erp/design-tokens";
 import { describe, expect, it } from "vitest";
 import {
+  BILINGUAL_VALIDATION_STRINGS,
   TYPOGRAPHY_ROLE_CLASS_MAP,
   TYPOGRAPHY_ROLE_ORDER,
+  V351_BUTTON_ALIGNMENT_TIERS,
+  V351_SEMANTIC_SPACING_TOKENS,
+  V351_SPACING_SCALE,
   buildContrastAudit,
   buildMaterialContrastAudit,
   createInitialStageSchemeState,
@@ -87,11 +91,11 @@ describe("design system explorer helpers", () => {
     expect(integrity.breakpointTierCount).toBe(5);
   });
 
-  it("verifies all 15 v3.3.0 semantic typography roles, Inter + Myanmar line-height contract, and CSS mappings", () => {
+  it("verifies all 15 v3.3.0 semantic typography roles, Noto Sans + Myanmar line-height contract, and CSS mappings", () => {
     expect(TYPOGRAPHY_ROLE_ORDER).toHaveLength(15);
     expect(Object.keys(typography.scale)).toHaveLength(15);
-    expect(typography.latinFontStack).toContain("Inter");
-    expect(typography.myanmarFontStack).toContain("Noto Sans Myanmar");
+    expect(typography.latinFontStack).toBe('"Noto Sans", sans-serif');
+    expect(typography.myanmarFontStack).toBe('"Noto Sans Myanmar", sans-serif');
 
     for (const roleKey of TYPOGRAPHY_ROLE_ORDER) {
       const role = typography.scale[roleKey];
@@ -258,5 +262,58 @@ describe("design system explorer helpers", () => {
     state = selectStageSchemeOverride("light", "light");
     expect(state.schemeOverride).toBeNull();
     expect(resolveEffectiveStageSchemeMode(state, "light")).toBe("light");
+  });
+
+  it("verifies Liquid Mist v3.5.1 canonical 4px spacing scale (0px-64px), button alignment tiers, and bilingual validation strings", () => {
+    expect(V351_SPACING_SCALE[0]).toEqual({ token: "space-0", cssVar: "--space-0", px: 0 });
+    expect(V351_SPACING_SCALE[V351_SPACING_SCALE.length - 1]).toEqual({
+      token: "space-16",
+      cssVar: "--space-16",
+      px: 64,
+    });
+    for (let i = 0; i < V351_SPACING_SCALE.length; i += 1) {
+      const step = V351_SPACING_SCALE[i]!;
+      expect(step.px % 4).toBe(0);
+      expect(step.cssVar).toBe(`--${step.token}`);
+      if (i > 0) {
+        expect(step.px).toBeGreaterThan(V351_SPACING_SCALE[i - 1]!.px);
+      }
+    }
+    expect(V351_SEMANTIC_SPACING_TOKENS.length).toBeGreaterThanOrEqual(6);
+
+    expect(
+      V351_BUTTON_ALIGNMENT_TIERS.map((tier) => ({
+        size: tier.size,
+        minHeightPx: tier.minHeightPx,
+      })),
+    ).toEqual([
+      { size: "xs", minHeightPx: 28 },
+      { size: "sm", minHeightPx: 32 },
+      { size: "md", minHeightPx: 40 },
+      { size: "lg", minHeightPx: 44 },
+    ]);
+
+    expect(BILINGUAL_VALIDATION_STRINGS.english).toEqual([
+      "Complete & Print",
+      "Cash In/Out",
+      "Inventory Management",
+      "Customer Information",
+      "Update Product",
+      "Payment Method",
+    ]);
+    expect(BILINGUAL_VALIDATION_STRINGS.myanmar).toHaveLength(6);
+    for (const label of BILINGUAL_VALIDATION_STRINGS.myanmar) {
+      expect(label).toMatch(/[\u1000-\u109F]/);
+    }
+    expect(BILINGUAL_VALIDATION_STRINGS.mixed).toEqual([
+      "POS ကောင်တာ",
+      "15,000.00 MMK / PCS",
+      "Invoice INV-2026-00056",
+      "SKU 033957",
+      "၂၃,၅၀၀ MMK",
+    ]);
+    expect(BILINGUAL_VALIDATION_STRINGS.wrappingMyanmarButton).toBe(
+      "ကုန်ပစ္စည်းနှင့် ဈေးနှုန်း ပြင်ဆင်ပြီး သိမ်းဆည်းမည်",
+    );
   });
 });

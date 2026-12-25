@@ -59,20 +59,20 @@ test.describe("Liquid Mist v3.3 — Neutral-First, Indigo-Led Color Usage Optimi
       border: "rgb(45, 61, 102)",
     });
 
-    // 2. Unselected product tile in v3.4 uses whisper-soft neutral border (5.5% white alpha), NOT loud blue
+    // 2. Unselected product tile in Option A (Liquid Mist v3.5) uses calm neutral obsidian border (#282830), NOT loud blue
     const firstTile = page.locator('button[data-sku]:not([aria-disabled="true"])').first();
     await expect(firstTile).toBeVisible();
     const unselectedBorder = await firstTile.evaluate((el) => getComputedStyle(el).borderColor);
-    expect(unselectedBorder).toBe("rgba(255, 255, 255, 0.055)");
+    expect(unselectedBorder).toBe("rgb(40, 40, 48)");
 
-    // 3. Selecting a product applies quiet soft indigo edge + Royal Indigo x1 jewel pill (no double shadow ring)
+    // 3. Selecting a product applies quiet soft indigo edge (#2d3d66) + Royal Indigo x1 jewel pill (no double shadow ring)
     await firstTile.click();
     await page.waitForTimeout(300);
     const selectedStyles = await firstTile.evaluate((el) => {
       const cs = getComputedStyle(el);
       return { border: cs.borderColor, shadow: cs.boxShadow };
     });
-    expect(selectedStyles.border).toBe("rgba(138, 180, 255, 0.22)");
+    expect(selectedStyles.border).toBe("rgb(45, 61, 102)");
     expect(selectedStyles.shadow).toBe("none");
     await expect(firstTile.locator('[data-testid^="pos-incart-pill-"]')).toBeVisible();
 
@@ -188,16 +188,16 @@ test.describe("Liquid Mist v3.3 — Neutral-First, Indigo-Led Color Usage Optimi
     expect(lightLinkColor).toBe("rgb(45, 67, 214)");
     await lightBalanceFilter.selectOption("");
 
-    // POS category chips preserve crisp dark-slate selected pill styling in Light Mode
+    // POS category chips use airy soft-indigo selected pill styling in Light Mode (no harsh dark navy fill)
     await navigateAdminRoute(page, "/admin/pos");
     const lightActivePosChip = page.locator('.erp-chip[aria-pressed="true"]').first();
     await expect(lightActivePosChip).toBeVisible();
     await expect
       .poll(() => lightActivePosChip.evaluate((el) => getComputedStyle(el).backgroundColor))
-      .toBe("rgb(13, 27, 49)");
+      .toBe("rgb(238, 241, 255)");
     await expect
       .poll(() => lightActivePosChip.evaluate((el) => getComputedStyle(el).color))
-      .toBe("rgb(255, 255, 255)");
+      .toBe("rgb(45, 67, 214)");
 
     // Light + MY & Dark + MY zero horizontal overflow check
     await switchAdminPreferencesUi(page, { themeMode: "LIGHT", locale: "MY" });
@@ -240,8 +240,8 @@ test.describe("Liquid Mist v3.3 — Neutral-First, Indigo-Led Color Usage Optimi
       };
     });
     expect(dualChips).toEqual({
-      lightBg: "rgb(13, 27, 49)",
-      lightColor: "rgb(255, 255, 255)",
+      lightBg: "rgb(238, 241, 255)",
+      lightColor: "rgb(45, 67, 214)",
       darkBg: "rgb(22, 29, 49)",
       darkColor: "rgb(138, 180, 255)",
     });

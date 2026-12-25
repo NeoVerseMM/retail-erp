@@ -6,17 +6,17 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   EmptyState,
+  FilterToolbar,
   MetricStrip,
   PageHeader,
   QueryErrorState,
   StatusBadge,
   TableSkeleton,
 } from "@/components/erp-ui";
+import { GlassDateRangePicker } from "@/components/liquid-glass";
 import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/responsive-table";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useI18n } from "@/i18n/i18n-provider";
 import { apiClient, toApiClientError } from "@/lib/api";
 import { formatDisplayDateTime } from "@/lib/date-format";
@@ -31,7 +31,7 @@ interface AccountLedgerPageProps {
 export function AccountLedgerPage({ accountId }: AccountLedgerPageProps) {
   const searchParams = useSearchParams();
   const { session, hasPermission } = useAuth();
-  const { t, locale, formatBilingualName } = useI18n();
+  const { t, locale, localizeStatus, formatBilingualName } = useI18n();
 
   const canRead = hasPermission("accounting.read");
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
@@ -129,7 +129,7 @@ export function AccountLedgerPage({ accountId }: AccountLedgerPageProps) {
   const bilingual = formatBilingualName(ledger.account.name, ledger.account.nameSecondary);
 
   return (
-    <div className="space-y-3.5" data-testid="account-ledger-page">
+    <div className="space-y-2.5" data-testid="account-ledger-page">
       <PageHeader
         compact
         backHref={backHref}
@@ -139,74 +139,67 @@ export function AccountLedgerPage({ accountId }: AccountLedgerPageProps) {
         subtitle={bilingual.secondary ?? ledger.account.description ?? undefined}
         badge={
           <>
-            <StatusBadge status={ledger.account.accountType} size="md" />
+            <StatusBadge status={ledger.account.accountType} tone="neutral" icon={false} size="sm" />
             <StatusBadge status={ledger.account.isActive ? "ACTIVE" : "INACTIVE"} size="sm" />
           </>
         }
       />
 
-      <MetricStrip
-        ariaLabel={t("accounting.ledger.title")}
-        items={[
-          {
-            id: "ledger-opening",
-            label: t("status.OPENING_BALANCE"),
-            value: formatMoneyDisplay(ledger.openingBalance, currencyScale, currency),
-          },
-          {
-            id: "ledger-debits",
-            label: t("accounting.ledger.periodDebits"),
-            value: formatMoneyDisplay(ledger.periodDebitTotal, currencyScale, currency),
-          },
-          {
-            id: "ledger-credits",
-            label: t("accounting.ledger.periodCredits"),
-            value: formatMoneyDisplay(ledger.periodCreditTotal, currencyScale, currency),
-          },
-          {
-            id: "ledger-closing",
-            label: t("accounting.ledger.closingBalance"),
-            value: formatMoneyDisplay(ledger.closingBalance, currencyScale, currency),
-          },
-        ]}
-      />
-
       <Card variant="worklist">
-        <CardContent className="space-y-3 pt-3">
-          <div className="flex flex-wrap items-end gap-2.5">
-            <div className="space-y-1">
-              <Label htmlFor="ledger-from">{t("accounting.filters.fromDateLabel")}</Label>
-              <Input
-                id="ledger-from"
-                type="date"
-                value={fromDate}
-                onChange={(e) => {
-                  setFromDate(e.target.value);
-                  setPage(1);
-                }}
-                className="w-40"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="ledger-to">{t("accounting.filters.toDateLabel")}</Label>
-              <Input
-                id="ledger-to"
-                type="date"
-                value={toDate}
-                onChange={(e) => {
-                  setToDate(e.target.value);
-                  setPage(1);
-                }}
-                className="w-40"
-              />
-            </div>
-          </div>
-
-          {ledger.data.length === 0 ? (
-            <EmptyState
-              title={t("accounting.ledger.emptyTitle")}
-              description={t("accounting.ledger.emptyDesc")}
+        <FilterToolbar
+          embedded
+          filters={
+            <GlassDateRangePicker
+              id="ledger-date-range"
+              ariaLabel={t("dashboard.dateRangeAriaLabel")}
+              fromDate={fromDate}
+              toDate={toDate}
+              onChange={({ fromDate: nextFrom, toDate: nextTo }) => {
+                setFromDate(nextFrom);
+                setToDate(nextTo);
+                setPage(1);
+              }}
+              testId="ledger-date-range-picker"
             />
+          }
+        />
+
+        <MetricStrip
+          bare
+          className="border-b border-[var(--border-subtle)]"
+          ariaLabel={t("accounting.ledger.title")}
+          items={[
+            {
+              id: "ledger-opening",
+              label: t("status.OPENING_BALANCE"),
+              value: formatMoneyDisplay(ledger.openingBalance, currencyScale, currency),
+            },
+            {
+              id: "ledger-debits",
+              label: t("accounting.ledger.periodDebits"),
+              value: formatMoneyDisplay(ledger.periodDebitTotal, currencyScale, currency),
+            },
+            {
+              id: "ledger-credits",
+              label: t("accounting.ledger.periodCredits"),
+              value: formatMoneyDisplay(ledger.periodCreditTotal, currencyScale, currency),
+            },
+            {
+              id: "ledger-closing",
+              label: t("accounting.ledger.closingBalance"),
+              value: formatMoneyDisplay(ledger.closingBalance, currencyScale, currency),
+            },
+          ]}
+        />
+
+        <CardContent className="p-0">
+          {ledger.data.length === 0 ? (
+            <div className="p-4">
+              <EmptyState
+                title={t("accounting.ledger.emptyTitle")}
+                description={t("accounting.ledger.emptyDesc")}
+              />
+            </div>
           ) : (
             <ResponsiveTableWrapper headingId="account-ledger-heading" mode="scroll" flush>
               <h3 id="account-ledger-heading" className="sr-only">
@@ -230,6 +223,7 @@ export function AccountLedgerPage({ accountId }: AccountLedgerPageProps) {
                       `/admin/accounting/journals/${line.journalEntryId}`,
                       currentHref,
                     );
+                    const memoText = line.description || line.memo;
                     return (
                       <tr key={line.lineId}>
                         <td
@@ -249,11 +243,16 @@ export function AccountLedgerPage({ accountId }: AccountLedgerPageProps) {
                             {line.entryNumber}
                           </Link>
                         </td>
-                        <td data-label={t("invoices.sourceLabel")}>
-                          <StatusBadge status={line.sourceType} size="sm" />
+                        <td
+                          data-label={t("invoices.sourceLabel")}
+                          className="erp-type-table-cell text-[var(--text-secondary)] whitespace-nowrap"
+                        >
+                          {localizeStatus(line.sourceType)}
                         </td>
                         <td data-label={t("accounting.journals.colMemo")}>
-                          <div className="max-w-md truncate">{line.description || line.memo}</div>
+                          <div title={memoText} className="max-w-[16rem] truncate xl:max-w-[20rem]">
+                            {memoText}
+                          </div>
                         </td>
                         <td
                           data-label={t("accounting.journals.colDebit")}
@@ -284,7 +283,7 @@ export function AccountLedgerPage({ accountId }: AccountLedgerPageProps) {
           )}
 
           {ledger.meta.totalPages > 1 ? (
-            <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2.5">
+            <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-2.5">
               <span className="erp-type-caption text-[var(--text-muted)]">
                 {ledger.meta.page} / {ledger.meta.totalPages}
               </span>

@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { getShopMonogram } from "@/components/erp-shell/shop-monogram";
 import { isValidShopLogoDataUrl } from "@/features/settings/shop-logo-helpers";
+import { containsMyanmarScript, myanmarScriptClassName } from "@/i18n/helpers";
 import { cn } from "@/lib/utils";
 
 interface ShopBrandMarkProps {
@@ -16,24 +18,6 @@ const SIZE_CLASSES: Record<NonNullable<ShopBrandMarkProps["size"]>, string> = {
   md: "size-8 rounded-[var(--radius-control-web)] erp-type-navigation-label",
   lg: "size-12 rounded-[var(--radius-md)] erp-type-subsection-title",
 };
-
-function getShopMonogram(name: string): string {
-  const words = name
-    .trim()
-    .split(/\s+/)
-    .filter((word) => word.length > 0);
-  if (words.length >= 2) {
-    return `${words[0]?.[0] ?? ""}${words[1]?.[0] ?? ""}`.toUpperCase();
-  }
-  const single = words[0] ?? "";
-  if (single.length >= 2) {
-    return single.slice(0, 2).toUpperCase();
-  }
-  if (single.length === 1) {
-    return single.toUpperCase();
-  }
-  return "ER";
-}
 
 export function ShopBrandMark({ name, logoUrl, size = "sm", className }: ShopBrandMarkProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -61,17 +45,22 @@ export function ShopBrandMark({ name, logoUrl, size = "sm", className }: ShopBra
     );
   }
 
+  const monogram = getShopMonogram(name);
+  const isMyanmarMonogram = containsMyanmarScript(monogram);
+
   return (
     <span
       aria-hidden="true"
       className={cn(
         "erp-btn-primary inline-flex shrink-0 items-center justify-center border",
         sizeClass,
-        "leading-none font-bold text-[var(--accent-primary-ink)]",
+        myanmarScriptClassName(monogram),
+        isMyanmarMonogram ? "font-semibold" : "font-bold tracking-tight",
+        "text-[var(--accent-primary-ink)]",
         className,
       )}
     >
-      {getShopMonogram(name)}
+      {monogram}
     </span>
   );
 }

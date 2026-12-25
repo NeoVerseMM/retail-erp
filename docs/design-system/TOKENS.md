@@ -1,9 +1,12 @@
-# Web Design Tokens Reference — Liquid Mist / Liquid Glass (`v3.5.0`)
+# Web Design Tokens Reference — Liquid Mist / Liquid Glass (`v3.5.0` Package + `v3.5.1` Web Refinement)
 
 > [!IMPORTANT]
-> **Platform Boundary ([`ADR-0023`](../adr/ADR-0023-web-only-liquid-mist-and-independent-flutter-design-system.md))**: `packages/design-tokens` (`@retail-erp/design-tokens`, `v3.5.0`) is **Web-only** (`apps/web`) and generates solely `packages/design-tokens/generated/tokens.css`. Flutter mobile (`apps/mobile`) is completely decoupled from `packages/design-tokens` and maintains its own independent design system in [`apps/mobile/DESIGN.md`](../../apps/mobile/DESIGN.md) while sharing **Duwun Star Royal Indigo (`#2D43D6`)**, WCAG 2.1 AA contrast (`>= 4.5:1` text, `>= 3.0:1` UI), Myanmar Unicode safety (`Noto Sans Myanmar`, `>= 1.55`–`1.6` line height, zero tracking), tabular financial numerals, `>= 48dp` mobile touch floor, and server-owned business logic.
+> **Platform Boundary ([`ADR-0023`](../adr/ADR-0023-web-only-liquid-mist-and-independent-flutter-design-system.md))**: `packages/design-tokens` (`@retail-erp/design-tokens`, `DESIGN_SYSTEM_VERSION = "3.5.0"`) is **Web-only** (`apps/web`) and generates solely `packages/design-tokens/generated/tokens.css`. `apps/web` layers the **`v3.5.1` Web Typography, Spacing, Layout & Component Quality Refactor** tokens in `apps/web/src/lib/fonts.ts` and `apps/web/src/app/globals.css` (without bumping `DESIGN_SYSTEM_VERSION` past `"3.5.0"` per `ADR-0023`). Flutter mobile (`apps/mobile`) remains completely decoupled from `packages/design-tokens` and Liquid Mist, maintaining its independent native mobile design system in [`apps/mobile/DESIGN.md`](../../apps/mobile/DESIGN.md) while sharing **Duwun Star Royal Indigo (`#2D43D6`)**, WCAG AA contrast (`>= 4.5:1` text, `>= 3.0:1` UI), Myanmar Unicode safety (`Noto Sans Myanmar`, `>= 1.55`–`1.6` line height, zero tracking), tabular financial numerals, `>= 48dp` mobile touch floor, and server-owned business logic.
 
-Canonical source: [`packages/design-tokens/src/tokens.ts`](../../packages/design-tokens/src/tokens.ts) (`DESIGN_SYSTEM_VERSION = "3.5.0"`), governed by [`ADR-0010`](../adr/ADR-0010-unified-cross-platform-design-system-and-tokens.md), [`ADR-0011`](../adr/ADR-0011-liquid-mist-v3-materials.md), [`ADR-0016`](../adr/ADR-0016-liquid-mist-v3-1-visual-refinement.md), [`ADR-0019`](../adr/ADR-0019-liquid-mist-v3-2-product-ux-refinement.md), [`ADR-0020`](../adr/ADR-0020-apple-hig-advisory-design-review.md), and [`ADR-0023`](../adr/ADR-0023-web-only-liquid-mist-and-independent-flutter-design-system.md).
+Canonical sources:
+
+- Package token contract (`v3.5.0`): [`packages/design-tokens/src/tokens.ts`](../../packages/design-tokens/src/tokens.ts) (`DESIGN_SYSTEM_VERSION = "3.5.0"`), governed by [`ADR-0010`](../adr/ADR-0010-unified-cross-platform-design-system-and-tokens.md), [`ADR-0011`](../adr/ADR-0011-liquid-mist-v3-materials.md), [`ADR-0016`](../adr/ADR-0016-liquid-mist-v3-1-visual-refinement.md), [`ADR-0019`](../adr/ADR-0019-liquid-mist-v3-2-product-ux-refinement.md), [`ADR-0020`](../adr/ADR-0020-apple-hig-advisory-design-review.md), and [`ADR-0023`](../adr/ADR-0023-web-only-liquid-mist-and-independent-flutter-design-system.md).
+- Web `v3.5.1` refinement layer: [`apps/web/src/lib/fonts.ts`](../../apps/web/src/lib/fonts.ts) and [`apps/web/src/app/globals.css`](../../apps/web/src/app/globals.css) (unified `--font-family-base`, canonical 4px `--space-0`..`--space-16` & semantic spacing categories, `--button-*` / `--icon-size-*` alignment contract tokens, and unitless `.erp-type-*` line-heights).
 
 Generated output (never edit directly):
 
@@ -47,56 +50,95 @@ All Web UI surfaces and controls must use these canonical tokens. Sharp `0px` sq
 | Button                 | `pill` (`9999px`) | `--radius-button`      |
 | Search Field           | `pill` (`9999px`) | `--radius-search`      |
 | Card & Table Frame     | `lg` (`18px`)     | `--radius-card`        |
+| Glass Card Spotlight   | `xl` (`24px`)     | `--radius-card-lg`     |
 | Dialog & Drawer Edge   | `xl` (`24px`)     | `--radius-dialog`      |
 | Bottom Sheet Top       | `2xl` (`28px`)    | `--radius-sheet`       |
 | Badge / Tag            | `pill` (`9999px`) | `--radius-badge`       |
 
 ---
 
-## 2. Spatial Scale, Micro-Spacing & Iconography (`spacing`, `microSpacing`, `iconography`)
+## 2. Spatial Scale, Semantic Spacing, Button Sizing & Iconography (`v3.5.0` + `v3.5.1`)
 
-### 2.1 Core 4 px Grid (`spacing`), Optical Micro-Spacers (`microSpacing`) & Spatial Tiers
+### 2.1 Core 4 px Grid (`spacing`), Optical Micro-Spacers (`microSpacing`) & Canonical Web Scale (`--space-0`..`--space-16`)
 
-Core layout spacing uses a 4 px grid (`spacing`, Fluent 2) augmented with Carbon/Fluent 2 optical micro-spacers (`microSpacing`) emitted to `tokens.css`:
+Core layout spacing uses a 4 px grid (`spacing`, Fluent 2) augmented with Carbon/Fluent 2 optical micro-spacers (`microSpacing`) from `packages/design-tokens/generated/tokens.css`, paired with the complete **`v3.5.1` numeric 4 px Web spacing scale (`--space-0` through `--space-16`, `0px`–`64px`)** in `apps/web/src/app/globals.css`:
 
-| Export         | Token  | Value  | Web CSS Variable | Atlassian Spatial Tier & Primary Usage                                                                                                                                   |
-| :------------- | :----- | :----- | :--------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `microSpacing` | `2xs`  | `2px`  | `--space-2xs`    | **Small (`2–8px`)**: Carbon `2px` baseline — hairline optical offsets, tight cap-height alignment, micro gaps                                                            |
-| `spacing`      | `xs`   | `4px`  | `--space-xs`     | **Small (`2–8px`)**: Tight inline icon/label gaps, badge/chip internal breathing room                                                                                    |
-| `microSpacing` | `1-5`  | `6px`  | `--space-1-5`    | **Small (`2–8px`)**: Compact button/badge icon gaps (`--icon-gap-compact`), dense toolbar spacing                                                                        |
-| `spacing`      | `sm`   | `8px`  | `--space-sm`     | **Small (`2–8px`)**: Standard icon-to-text gaps (`--icon-gap-default`), compact control groups                                                                           |
-| `microSpacing` | `2-5`  | `10px` | `--space-2-5`    | **Medium (`12–24px` transition)**: Vertical padding on `CardHeader` (`py-2.5`) and `FilterToolbar` (`py-2.5`)                                                            |
-| `spacing`      | `md`   | `12px` | `--space-md`     | **Medium (`12–24px`)**: Compact grid gutters (`--grid-gutter-compact`), relaxed icon gaps, form field rhythm                                                             |
-| `spacing`      | `lg`   | `16px` | `--space-lg`     | **Medium (`12–24px`)**: Uniform `16px` horizontal edge alignment (`CardHeader`, `CardContent`, `.erp-table-edge`, `FilterToolbar`, `ModalDialog`) & standard grid gutter |
-| `spacing`      | `xl`   | `20px` | `--space-xl`     | **Medium (`12–24px`)**: Spacious card/panel rhythm and intermediate detail splits                                                                                        |
-| `spacing`      | `xxl`  | `24px` | `--space-xxl`    | **Large (`24–32px`)**: Wide grid gutters (`--grid-gutter-wide`), major workspace section breaks                                                                          |
-| `spacing`      | `xxxl` | `32px` | `--space-xxxl`   | **Large (`24–32px`)**: Shell outer margins, high-level section separation, uniform desktop control height (`h-8`)                                                        |
+| Package Export (`tokens.css`) | Package CSS Variable | Numeric `v3.5.1` Scale (`globals.css`) | Value  | Spatial Tier & Primary Usage                                                                                                                                      |
+| :---------------------------- | :------------------- | :------------------------------------- | :----- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| —                             | —                    | `--space-0`                            | `0px`  | Zero flush reset                                                                                                                                                  |
+| `microSpacing.px2`            | `--space-2xs`        | —                                      | `2px`  | **Small (`2–8px`)**: Carbon `2px` baseline — hairline optical offsets, tight cap-height alignment, micro gaps                                                     |
+| `spacing.xs`                  | `--space-xs`         | `--space-1`                            | `4px`  | **Small (`2–8px`)**: Tight inline icon/label gaps (`--space-inline-xs`), badge/chip internal breathing room                                                       |
+| `microSpacing.px6`            | `--space-1-5`        | —                                      | `6px`  | **Small (`2–8px`)**: Compact button/badge icon gaps (`--button-icon-gap-sm`, `--icon-gap-compact`), field label gap (`--space-label-gap`)                         |
+| `spacing.sm`                  | `--space-sm`         | `--space-2`                            | `8px`  | **Small (`2–8px`)**: Standard icon-to-text gaps (`--space-inline-sm`, `--button-icon-gap`), table cell vertical padding (`--space-table-cell-y`)                  |
+| `microSpacing.px10`           | `--space-2-5`        | —                                      | `10px` | **Medium (`12–24px` transition)**: Vertical padding on `CardHeader` (`py-2.5`) and `FilterToolbar` (`py-2.5`)                                                     |
+| `spacing.md`                  | `--space-md`         | `--space-3`                            | `12px` | **Medium (`12–24px`)**: Compact grid gutters (`--grid-gutter-compact`), card gaps (`--space-card-gap`), inline clusters (`--space-inline-md`), table cell X pad   |
+| `spacing.lg`                  | `--space-lg`         | `--space-4`                            | `16px` | **Medium (`12–24px`)**: Uniform `16px` edge padding (`--space-card-pad`, `CardHeader`, `CardContent`, `.erp-table-edge`, `FilterToolbar`), field & section rhythm |
+| `spacing.xl`                  | `--space-xl`         | `--space-5`                            | `20px` | **Medium (`12–24px`)**: Spacious card/dialog padding (`--space-card-pad-lg`, `--space-dialog-pad`), intermediate detail splits                                    |
+| `spacing.xxl`                 | `--space-xxl`        | `--space-6`                            | `24px` | **Large (`24–64px`)**: Wide grid gutters (`--grid-gutter-wide`), major workspace section breaks                                                                   |
+| —                             | —                    | `--space-7`                            | `28px` | Micro-utility button floor (`--button-height-xs`), bottom sheet top corner parity                                                                                 |
+| `spacing.xxxl`                | `--space-xxxl`       | `--space-8`                            | `32px` | Shell outer margins, compact desktop toolbar height (`SearchInput`, `Select`, `FilterDropdown`, `GlassSelect`, `GlassDatePicker`)                                 |
+| —                             | —                    | `--space-9`                            | `36px` | Compact button & icon-button floor (`--button-height-sm`), standard `Input` minimum height, coarse `--target-size` & MY toolbar height                            |
+| —                             | —                    | `--space-10`                           | `40px` | Sticky `AdminUtilityBar` desktop height (`--erp-topbar-height: 2.5rem`)                                                                                           |
+| —                             | —                    | `--space-11`                           | `44px` | Canonical `Button default`/`md` & `GlassActionButton` height (`--button-height-md`), WCAG coarse touch floor & `.erp-touch-primary`                               |
+| —                             | —                    | `--space-12`                           | `48px` | Prominent CTA `Button lg` height (`--button-height-lg`), desktop sidebar 2-line brand header (`min-h-12`)                                                         |
+| —                             | —                    | `--space-14`                           | `56px` | Large section cadence & wide hero breathing room                                                                                                                  |
+| —                             | —                    | `--space-16`                           | `64px` | Top-level landing/empty-state vertical rhythm                                                                                                                     |
 
-- **Uniform Desktop Control Height**: Standard desktop toolbar and form controls share a **`32px` (`h-8`)** height (`Input`, `Select`, `SearchInput`, `FilterDropdown`, `GlassSelect`, `GlassDatePicker`, and `Button default`).
-- **Pointer & Touch Target Floors (`touchTargets`)**: Web fine `24px` (`webFinePx`), Web coarse `44px` (`webCoarsePx`; shared compact controls expand via `--target-size: 36px` under `@media (pointer: coarse)` and primary POS actions enforce `.erp-touch-primary: 44px`).
+### 2.2 Semantic Spacing Categories (`apps/web/src/app/globals.css` · `v3.5.1`)
 
-### 2.2 Iconography Tokens (`iconography`)
+| Semantic CSS Variable  | Resolves To      | Value  | Intended Usage                                                                      |
+| :--------------------- | :--------------- | :----- | :---------------------------------------------------------------------------------- |
+| `--space-inline-xs`    | `var(--space-1)` | `4px`  | Micro inline badge/breadcrumb gaps                                                  |
+| `--space-inline-sm`    | `var(--space-2)` | `8px`  | Standard inline control and icon-to-text gaps                                       |
+| `--space-inline-md`    | `var(--space-3)` | `12px` | Toolbar cluster and multi-button group gaps                                         |
+| `--space-field-gap`    | `var(--space-4)` | `16px` | Vertical/grid spacing between form fields                                           |
+| `--space-label-gap`    | `6px`            | `6px`  | Gap between a `<Label>` and its input/select control                                |
+| `--space-card-pad`     | `var(--space-4)` | `16px` | Standard card content & card-embedded table outer edge padding (`.erp-table-edge`)  |
+| `--space-card-pad-lg`  | `var(--space-5)` | `20px` | Expanded spotlight card and modal-panel breathing room                              |
+| `--space-card-gap`     | `var(--space-3)` | `12px` | Default vertical/grid rhythm between cards (`.erp-page-stack` mobile)               |
+| `--space-section-gap`  | `var(--space-4)` | `16px` | Primary vertical rhythm between page sections (`.erp-page-stack` `sm+`)             |
+| `--space-dialog-pad`   | `var(--space-5)` | `20px` | Spacious dialog inset token (standard `ModalDialog` body uses uniform `16px` `p-4`) |
+| `--space-table-cell-y` | `var(--space-2)` | `8px`  | Standard data table cell vertical padding                                           |
+| `--space-table-cell-x` | `var(--space-3)` | `12px` | Standard data table cell horizontal padding (`16px` on outer edges in cards)        |
 
-Icons remain **spacing-neutral** — parent containers (`Button`, `StatusBadge`, `Alert`, `Toast`, `EmptyState`) own all surrounding padding and gaps:
+### 2.3 Canonical Button & Icon Alignment Contract Tokens (`apps/web/src/app/globals.css` · `v3.5.1`)
 
-| Group  | Token / Role | Value  | Web CSS Variable      | Paired Usage                                                                                                                               |
-| :----- | :----------- | :----- | :-------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
-| Size   | `xs`         | `12px` | `--icon-xs`           | `Button xs`, breadcrumbs                                                                                                                   |
-| Size   | `sm`         | `14px` | `--icon-sm`           | `Button sm`, `StatusBadge sm`, inputs, selects, filters                                                                                    |
-| Size   | `md`         | `16px` | `--icon-md`           | `Button default`/`lg`/`icon`, `GlassActionButton`, desktop sidebar nav (Option B), menu items, `ExceptionBanner`, `EmptyState`, mobile nav |
-| Size   | `lg`         | `18px` | `--icon-lg`           | `Alert` & `Toast` glyphs centered inside `32px` (`--icon-well-md`) porcelain discs                                                         |
-| Size   | `xl`         | `20px` | `--icon-xl`           | Feature headers, empty-state emblems, prominent toolbar badges                                                                             |
-| Gap    | `tight`      | `4px`  | `--icon-gap-tight`    | Micro badges, breadcrumbs, dense table inline cues                                                                                         |
-| Gap    | `compact`    | `6px`  | `--icon-gap-compact`  | `StatusBadge`, compact `Button sm`, filter pills                                                                                           |
-| Gap    | `default`    | `8px`  | `--icon-gap-default`  | `Button default`/`lg`, menu rows, navigation items                                                                                         |
-| Gap    | `relaxed`    | `12px` | `--icon-gap-relaxed`  | `Alert`, `Toast`, `ExceptionBanner`, `EmptyState` icon-to-copy spacing                                                                     |
-| Well   | `sm`         | `24px` | `--icon-well-sm`      | Compact indicator wells, dense list leading badges                                                                                         |
-| Well   | `md`         | `32px` | `--icon-well-md`      | `Alert` and `Toast` Crisp Porcelain White circular floating discs (`18px` `--icon-lg` glyph)                                               |
-| Well   | `lg`         | `36px` | `--icon-well-lg`      | `EmptyState` and KPI spotlight icon containers                                                                                             |
-| Stroke | `default`    | `1.75` | — (SVG `strokeWidth`) | Default Lucide/outline iconography (`1.75`–`2.0` matched to `Inter` stroke weight)                                                         |
-| Stroke | `emphasis`   | `2.25` | — (SVG `strokeWidth`) | Checkmark and affirmative indicator emphasis                                                                                               |
+All `Button` sizes and `GlassActionButton` share one single inline-flex centering contract across EN and MY (`min-block-size`, symmetric `padding-block`, `whitespace-normal`, `text-center`, `shrink-0` icons, zero per-locale vertical offset hacks):
 
-- **Alignment Helpers (`globals.css`)**: Single-line controls (`Button`, `StatusBadge`, `Select`, single-line nav) and compact `32px` porcelain disc chambers (`Alert`, `Toast`) use `items-center` + `shrink-0` (`.erp-icon-text`); multi-line or wrapping inline icon rows (`ExceptionBanner`, `MetricStrip` `line-clamp-2`, wrapping nav) use `.erp-icon-text-start` (`items-start` + optical cap-height offset).
+| Size (`data-btn-size`)                       | Min Height Token (`min-block-size`)                                    | Padding Block (`--button-padding-block-*`) | Padding Inline (`--button-padding-inline-*`) | Icon Gap (`--button-icon-gap*`) | Icon Size           | Typography Role          |
+| :------------------------------------------- | :--------------------------------------------------------------------- | :----------------------------------------- | :------------------------------------------- | :------------------------------ | :------------------ | :----------------------- |
+| `xs` (micro-utility)                         | `--button-height-xs` → `--control-height-xs`: `1.75rem` (**`28px`**)   | `0.25rem` (`4px`)                          | `0.625rem` (`10px`)                          | `--button-icon-gap-sm`: `6px`   | `14px` (`size-3.5`) | `.erp-type-label`        |
+| `sm` (compact toolbar)                       | `--button-height-sm` → `--control-height-sm`: `2rem` (**`32px`**)      | `0.25rem` (`4px`)                          | `0.75rem` (`12px`)                           | `--button-icon-gap-sm`: `6px`   | `14px` (`size-3.5`) | `.erp-type-button-label` |
+| `default` / `md` (CTA & `GlassActionButton`) | `--button-height-md` → `--control-height-lg`: `2.5rem` (**`40px`**)    | `0.5rem` (`8px`)                           | `1rem` (`16px`)                              | `--button-icon-gap`: `8px`      | `16px` (`size-4`)   | `.erp-type-button-label` |
+| `lg` (prominent CTA)                         | `--button-height-lg` → `--control-height-xl`: `2.75rem` (**`44px`**)   | `0.625rem` (`10px`)                        | `1.25rem` (`20px`)                           | `--button-icon-gap`: `8px`      | `16px` (`size-4`)   | `.erp-type-button-label` |
+| `icon` (circular)                            | `--button-height-icon` → `--control-height-md`: `2.25rem` (**`36px`**) | `0px` (`p-0`)                              | `0px` (`p-0`)                                | —                               | `16px` (`size-4`)   | `.erp-type-button-label` |
+
+- **Button Line-Height Tokens**: `--button-line-height: 1.35` (EN) and `--button-line-height-my: 1.55` (MY), ensuring balanced vertical centering and Burmese diacritic clearance without EN-vs-MY button height jumps.
+- **Control Minimum Heights (Content-Driven Expansion)**: Form fields (`Input`, `Select`, field `GlassSelect`, field `GlassDatePicker`) enforce `min-h-[max(var(--control-height-lg),var(--target-size))]` (`40px`); compact toolbar pickers (`SearchInput`, `FilterDropdown`, pill `GlassSelect`, pill `GlassDatePicker`) enforce `min-h-[max(var(--control-height-md),var(--target-size))]` (`36px`). Never lock wrappable text controls with rigid `height` + `overflow: hidden` + `whitespace-nowrap`.
+- **Pointer & Touch Target Floors (`touchTargets` / WCAG 2.2 SC 2.5.8)**: Web fine `24px` (`webFinePx`), Web coarse `44px` (`webCoarsePx`; shared compact controls expand via `--target-size: 36px` under `@media (pointer: coarse)`, canonical `Button lg` and primary POS actions enforce `.erp-touch-primary: 44px`).
+
+### 2.4 Iconography Tokens (`iconography` + `v3.5.1` `--icon-size-*`)
+
+Icons remain **spacing-neutral** — parent containers (`Button`, `GlassActionButton`, `StatusBadge`, `Alert`, `Toast`, `EmptyState`) own all surrounding padding and gaps:
+
+| Group  | Token / Role | Value  | Web CSS Variable (`tokens.css` / `globals.css`) | Paired Usage                                                                                                                               |
+| :----- | :----------- | :----- | :---------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
+| Size   | `xs`         | `12px` | `--icon-xs` / `--icon-size-xs` (`0.75rem`)      | Breadcrumbs, micro metadata cues                                                                                                           |
+| Size   | `sm`         | `14px` | `--icon-sm` / `--icon-size-sm` (`0.875rem`)     | `Button xs`/`sm`, `StatusBadge sm`, inputs, selects, search, filters                                                                       |
+| Size   | `md`         | `16px` | `--icon-md` / `--icon-size-md` (`1rem`)         | `Button default`/`lg`/`icon`, `GlassActionButton`, desktop sidebar nav (Option B), menu items, `ExceptionBanner`, `EmptyState`, mobile nav |
+| Size   | `lg`         | `18px` | `--icon-lg` (`1.125rem`)                        | `Alert` & `Toast` glyphs centered inside `32px` (`--icon-well-md`) porcelain discs                                                         |
+| Size   | `xl`         | `20px` | `--icon-xl` / `--icon-size-lg` (`1.25rem`)      | Feature headers, empty-state emblems, prominent toolbar badges                                                                             |
+| Gap    | `tight`      | `4px`  | `--icon-gap-tight`                              | Micro badges, breadcrumbs, dense table inline cues                                                                                         |
+| Gap    | `compact`    | `6px`  | `--icon-gap-compact` / `--button-icon-gap-sm`   | `StatusBadge`, `Button xs`/`sm`, filter pills                                                                                              |
+| Gap    | `default`    | `8px`  | `--icon-gap-default` / `--button-icon-gap`      | `Button default`/`lg`, `GlassActionButton`, menu rows, navigation items                                                                    |
+| Gap    | `relaxed`    | `12px` | `--icon-gap-relaxed`                            | `Alert`, `Toast`, `ExceptionBanner`, `EmptyState` icon-to-copy spacing                                                                     |
+| Well   | `sm`         | `24px` | `--icon-well-sm`                                | Compact indicator wells, dense list leading badges                                                                                         |
+| Well   | `md`         | `32px` | `--icon-well-md`                                | `Alert` and `Toast` Crisp Porcelain White circular floating discs (`18px` `--icon-lg` glyph)                                               |
+| Well   | `lg`         | `36px` | `--icon-well-lg`                                | `EmptyState` and KPI spotlight icon containers                                                                                             |
+| Stroke | `default`    | `1.75` | — (SVG `strokeWidth`)                           | Default Lucide/outline iconography (`1.75`–`2.0` matched to `Noto Sans` stroke weight)                                                     |
+| Stroke | `emphasis`   | `2.25` | — (SVG `strokeWidth`)                           | Checkmark and affirmative indicator emphasis                                                                                               |
+
+- **Alignment Helpers (`globals.css`)**: Single-line controls (`Button`, `GlassActionButton`, `StatusBadge`, `Select`, single-line nav) and compact `32px` porcelain disc chambers (`Alert`, `Toast`) use `items-center` + `shrink-0` (`.erp-icon-text`); multi-line or wrapping inline icon rows (`ExceptionBanner`, `MetricStrip` `line-clamp-2`, wrapping nav) use `.erp-icon-text-start` (`items-start` + `0.1875rem` optical cap-height offset).
 
 ---
 
@@ -168,57 +210,71 @@ Full specification, optical timing choreography, and Reduce Motion guardrails li
 
 ---
 
-## 5. Typography Tokens (`Inter` + `Noto Sans Myanmar`, 15 Semantic Roles)
+## 5. Typography Tokens (`Noto Sans` + `Noto Sans Myanmar`, 15 Semantic Roles + Workspace Title · `v3.5.1`)
 
-### 5.1 Font Stacks, Loading Chains & Unlayered Myanmar Cascade Protection
+### 5.1 Single Unified Font Family (`--font-family-base`) & Unlayered Myanmar Cascade Protection
 
-- **Canonical Font Stacks (`tokens.ts`)**:
-  - `typography.latinFontStack`: `'"Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif'`
-  - `typography.myanmarFontStack`: `'"Noto Sans Myanmar", "Pyidaungsu", "Myanmar Sangam MN", "Myanmar Text", ui-sans-serif, system-ui, sans-serif'`
-  - `typography.myanmarLineHeight`: `1.6`
-- **Web (`apps/web`)**: `layout.tsx` self-hosts `Inter` (`--font-inter`, `subsets: ["latin"]`, `display: "swap"`) and `Noto_Sans_Myanmar` (`--font-noto-sans-myanmar`, `subsets: ["myanmar"]`, `display: "swap"`, `adjustFontFallback: false`) via `next/font/google` (compatible with `proxy.ts` nonce CSP `font-src 'self' data:`). `globals.css` chains `--font-sans-ui: var(--font-inter), var(--font-noto-sans-myanmar), var(--font-sans), var(--font-myanmar)` and `--font-myanmar-ui: var(--font-noto-sans-myanmar), var(--font-inter), var(--font-myanmar), var(--font-sans)` so mixed English/Myanmar strings render cleanly in either locale without layout shift.
-- **Unlayered Myanmar CSS Cascade Protection (`globals.css`)**: Unlayered rules in `globals.css` enforce `line-height: 1.45` (headings) / `1.6` (body & controls), `letter-spacing: normal`, and `text-transform: none` for `[data-locale="MY"]`, `[lang="my"]`, and `.font-myanmar` runs—winning over `@layer utilities` so Tailwind classes such as `leading-none` or `tracking-tight` can never clip stacked Burmese consonants or diacritics.
+- **Canonical Package Font Stacks (`tokens.ts` · `v3.5.0`)**:
+  - `typography.latinFontStack`: `'"Noto Sans", sans-serif'` (`--font-sans`)
+  - `typography.myanmarFontStack`: `'"Noto Sans Myanmar", sans-serif'` (`--font-myanmar`)
+  - `typography.myanmarLineHeight`: `1.6` (`--line-height-myanmar`)
+- **Single Unified Web Font Family (`apps/web/src/lib/fonts.ts` & `apps/web/src/app/globals.css` · `v3.5.1`)**:
+  - `apps/web/src/lib/fonts.ts` self-hosts `Noto_Sans` (variable `100..900`, `subsets: ["latin"]`, `style: ["normal", "italic"]`, `display: "swap"`, `--font-noto-sans`) and `Noto_Sans_Myanmar` (variable `100..900`, `subsets: ["myanmar"]`, `U+1000–109F` + Extended, `display: "swap"`, `adjustFontFallback: false`, `--font-noto-sans-myanmar`) via `next/font/google` (compatible with `proxy.ts` nonce CSP `font-src 'self' data:`) and binds `webFontVariablesClassName` on `<html>` in `apps/web/src/app/layout.tsx`.
+  - `globals.css` composes one single unified stack:
+    ```css
+    --font-family-base:
+      var(--font-noto-sans), var(--font-noto-sans-myanmar), "Noto Sans", "Noto Sans Myanmar",
+      sans-serif;
+    --font-sans-ui: var(--font-family-base);
+    --font-myanmar-ui: var(--font-family-base);
+    ```
+  - Applied uniformly across `html, body, button, input, textarea, select { font-family: var(--font-family-base); }` with **zero language-based font-family switching** and **zero synthetic bold/italic distortion**. Latin-subset `Noto Sans` stays first so every line-box inherits a symmetric vertical strut across English, digits, and icons while every Myanmar codepoint resolves natively from `Noto Sans Myanmar`.
+- **Zero Global `line-height: 1` & Unlayered Myanmar Stacked Diacritic Protection (`globals.css`)**:
+  - Global `line-height: 1` / `leading-none` on text is prohibited. All semantic typography classes emit **unitless line-heights** (`1.25`–`1.55` EN, `1.45`–`1.6` MY; `1.55` on MY buttons/controls) so WCAG 1.4.12 text-spacing overrides (`1.5×` line-height, `2×` paragraph spacing, `0.12×` letter spacing, `0.16×` word spacing) and `200%`/`400%` text zoom scale proportionally without clipping.
+  - Unlayered rules outside `@layer` in `globals.css` enforce `line-height: 1.45` (headings) / `1.55` (buttons, segmented controls, pickers, chips) / `1.6` (body), `letter-spacing: normal`, and `text-transform: none` for `[data-locale="MY"]`, `[lang="my"]`, and `.font-myanmar` runs — outranking Tailwind `@layer utilities` (`leading-*`, `tracking-*`, `uppercase`) without `!important`.
+  - Truncated Myanmar text uses `overflow-x: clip; overflow-y: visible; line-height: max(1.75, var(--line-height-myanmar)); padding-block: 0.22rem` (`0.25rem` on truncated headings), `.line-clamp-*` uses `line-height: 1.84; padding-block: 0.125rem 0.25rem`, and `.erp-status-badge` labels use `line-height: 1.85` so stacked Burmese consonants and diacritics (`ု ူ ြ ွ ှ`, virama) never clip.
 
-### 5.2 Complete 15 Semantic Typography Roles (`typography.scale`)
+### 5.2 Complete 15 Semantic Typography Roles + `.erp-type-workspace-title` (`tokens.ts` + `globals.css` `v3.5.1`)
 
-| Role Key (`tokens.ts`) | Display Name     | Web Class (`.erp-type-*`)    |  Size / Line  | Weight | Tracking  | `colorRole`     | `tabularNums` | `myanmarLineHeight` | Primary Usage                                                      |
-| :--------------------- | :--------------- | :--------------------------- | :-----------: | :----: | :-------: | :-------------- | :-----------: | :-----------------: | :----------------------------------------------------------------- |
-| `displayHero`          | Display/Hero     | `.erp-type-display-hero`     |  `24 / 30px`  | `700`  | `-0.5px`  | `textPrimary`   |    `true`     |       `1.45`        | KPI hero balance and primary revenue metrics                       |
-| `pageTitle`            | Page Title       | `.erp-type-page-title`       |  `20 / 26px`  | `600`  | `-0.3px`  | `textPrimary`   |    `false`    |       `1.45`        | Web page headings and full-page record titles                      |
-| `sectionTitle`         | Section Title    | `.erp-type-section-title`    |  `15 / 20px`  | `600`  | `-0.1px`  | `textPrimary`   |    `false`    |       `1.45`        | Card titles, `ModalDialog` titles, section headings                |
-| `subsectionTitle`      | Subsection Title | `.erp-type-subsection-title` |  `14 / 20px`  | `600`  | `-0.05px` | `textPrimary`   |    `false`    |       `1.45`        | Subgroup headers, filter panel titles, secondary detail blocks     |
-| `bodyLarge`            | Body Large       | `.erp-type-body-large`       |  `15 / 22px`  | `400`  |   `0px`   | `textPrimary`   |    `false`    |        `1.6`        | Lead descriptions, modal introductions, primary summaries          |
-| `body`                 | Body             | `.erp-type-body`             | `13.5 / 18px` | `400`  |   `0px`   | `textPrimary`   |    `false`    |        `1.6`        | Standard operational copy, form values, descriptions               |
-| `bodyStrong`           | Body Strong      | `.erp-type-body-strong`      | `13.5 / 18px` | `600`  |   `0px`   | `textPrimary`   |    `true`     |        `1.6`        | Table row identifiers, SKUs, invoice numbers, primary labels       |
-| `label`                | Label            | `.erp-type-label`            |  `12 / 16px`  | `600`  | `0.15px`  | `textSecondary` |    `false`    |        `1.6`        | Form field labels, badges, tabs, filter chips                      |
-| `caption`              | Caption          | `.erp-type-caption`          |  `12 / 16px`  | `400`  | `0.05px`  | `textMuted`     |    `true`     |        `1.6`        | Timestamps, branch codes, metadata counts, secondary names         |
-| `helperText`           | Helper Text      | `.erp-type-helper-text`      |  `12 / 17px`  | `400`  | `0.05px`  | `textMuted`     |    `false`    |        `1.6`        | Form guidance, field validation messages, recovery hints           |
-| `financialAmount`      | Financial Amount | `.erp-type-financial-amount` |  `16 / 22px`  | `700`  | `-0.2px`  | `textPrimary`   |    `true`     |        `1.6`        | Grand totals, payment balances, server-authoritative MMK amounts   |
-| `tableHeader`          | Table Header     | `.erp-type-table-header`     |  `12 / 16px`  | `600`  |  `0.2px`  | `textSecondary` |    `false`    |        `1.6`        | Data table column headers and sticky register headings             |
-| `tableCell`            | Table Cell       | `.erp-type-table-cell`       |  `13 / 18px`  | `400`  |   `0px`   | `textPrimary`   |    `true`     |        `1.6`        | Operational ledger cells, stock quantities, line-item amounts      |
-| `navigationLabel`      | Navigation Label | `.erp-type-navigation-label` |  `13 / 17px`  | `500`  | `0.05px`  | `textSecondary` |    `false`    |        `1.6`        | Sidebar/top navigation items, popover links, breadcrumbs           |
-| `buttonLabel`          | Button Label     | `.erp-type-button-label`     |  `13 / 18px`  | `600`  | `0.05px`  | `textPrimary`   |    `false`    |        `1.6`        | Primary, secondary, tertiary, ghost, and destructive button labels |
+| Role Key (`tokens.ts`) | Display Name     | Web Class (`.erp-type-*`)    |   Web Size (EN / MY)    | EN Unitless `lh` (`globals.css`) |          MY Unitless `lh`          | Weight | Tracking (EN) | `tabularNums` | Primary Usage                                                     |
+| :--------------------- | :--------------- | :--------------------------- | :---------------------: | :------------------------------: | :--------------------------------: | :----: | :-----------: | :-----------: | :---------------------------------------------------------------- |
+| `displayHero`          | Display/Hero     | `.erp-type-display-hero`     |  `22→25px` / `20→23px`  |              `1.25`              |               `1.45`               | `700`  |   `-0.5px`    |    `true`     | KPI hero balance and primary revenue metrics                      |
+| `pageTitle`            | Page Title       | `.erp-type-page-title`       |  `18→20px` / `17→19px`  |              `1.3`               |               `1.45`               | `600`  |   `-0.3px`    |    `false`    | Web page headings and full-page record titles                     |
+| _(Web chrome `<h1>`)_  | Workspace Title  | `.erp-type-workspace-title`  |  `15→16px` / `14→15px`  |              `1.25`              |               `1.45`               | `600`  |  `-0.015em`   |    `false`    | Single visible `<h1>` inside sticky `AdminUtilityBar`             |
+| `sectionTitle`         | Section Title    | `.erp-type-section-title`    |     `15px` / `14px`     |              `1.38`              |               `1.45`               | `600`  |   `-0.1px`    |    `false`    | Card titles, `ModalDialog` titles, section headings               |
+| `subsectionTitle`      | Subsection Title | `.erp-type-subsection-title` |    `14px` / `13.5px`    |              `1.4`               |               `1.45`               | `600`  |   `-0.05px`   |    `false`    | Subgroup headers, filter panel titles, secondary detail blocks    |
+| `bodyLarge`            | Body Large       | `.erp-type-body-large`       |  `15px` (`0.9375rem`)   |              `1.55`              |               `1.6`                | `400`  |     `0px`     |    `false`    | Lead descriptions, modal introductions, primary summaries         |
+| `body`                 | Body             | `.erp-type-body`             | `13.5px` (`0.84375rem`) |              `1.5`               |               `1.6`                | `400`  |     `0px`     |    `false`    | Standard operational copy, form values, descriptions              |
+| `bodyStrong`           | Body Strong      | `.erp-type-body-strong`      | `13.5px` (`0.84375rem`) |              `1.5`               |               `1.6`                | `600`  |     `0px`     |    `true`     | Table row identifiers, SKUs, invoice numbers, primary labels      |
+| `label`                | Label            | `.erp-type-label`            |   `12px` (`0.75rem`)    |              `1.45`              |               `1.6`                | `600`  |   `0.15px`    |    `false`    | Form field labels, badges, tabs, filter chips, `Button xs`        |
+| `caption`              | Caption          | `.erp-type-caption`          |   `12px` (`0.75rem`)    |              `1.45`              |               `1.6`                | `400`  |   `0.05px`    |    `true`     | Timestamps, branch codes, metadata counts, secondary names        |
+| `helperText`           | Helper Text      | `.erp-type-helper-text`      |   `12px` (`0.75rem`)    |              `1.48`              |               `1.6`                | `400`  |   `0.05px`    |    `false`    | Form guidance, field validation messages, recovery hints          |
+| `financialAmount`      | Financial Amount | `.erp-type-financial-amount` |        `16→18px`        |              `1.3`               |               `1.6`                | `700`  |   `-0.2px`    |    `true`     | Grand totals, payment balances, server-authoritative MMK amounts  |
+| `tableHeader`          | Table Header     | `.erp-type-table-header`     |   `12px` (`0.75rem`)    |              `1.45`              |               `1.6`                | `600`  |    `0.2px`    |    `false`    | Data table column headers and sticky register headings            |
+| `tableCell`            | Table Cell       | `.erp-type-table-cell`       |  `13px` (`0.8125rem`)   |              `1.48`              |               `1.6`                | `400`  |     `0px`     |    `true`     | Operational ledger cells, stock quantities, line-item amounts     |
+| `navigationLabel`      | Navigation Label | `.erp-type-navigation-label` |  `13px` (`0.8125rem`)   |              `1.42`              |               `1.6`                | `500`  |   `0.05px`    |    `false`    | Sidebar/top navigation items, popover links, breadcrumbs          |
+| `buttonLabel`          | Button Label     | `.erp-type-button-label`     |  `13px` (`0.8125rem`)   | `1.35` (`--button-line-height`)  | `1.55` (`--button-line-height-my`) | `600`  |   `0.05px`    |    `false`    | Primary, secondary, tertiary, ghost, destructive, & glass buttons |
 
-Generated CSS custom properties per role follow `--type-<kebab-role>-{size,line,my-line,weight,tracking}` in `tokens.css` (with `size` and `line` emitted in proportional `rem` relative to a `16px` root so browser `200%` text scaling works cleanly, and `letter-spacing` normalized to `normal` on all Myanmar runs).
+Generated CSS custom properties per role follow `--type-<kebab-role>-{size,line,my-line,weight,tracking}` in `tokens.css` (with `size` emitted in proportional `rem` relative to a `16px` root so browser `200%`/`400%` zoom works cleanly, and `letter-spacing` normalized to `normal` on all Myanmar runs).
 
 #### 5.2.1 Productive Responsive Clamps & Monotonic Hierarchy (`apps/web/src/app/globals.css`)
 
 Following IBM Carbon productive typography and Apple HIG hierarchy discipline, heading and monetary display roles use fixed sizes or tightly bounded `clamp(...)` ranges with unitless proportional line-heights (`1.25`–`1.4`, never colliding `< 1.2`) and zero runaway desktop `vw` bloat:
 
-| Web Class (`.erp-type-*`)    | Responsive Size Rule (`globals.css`)          | Effective Range | Latin `line-height` | Myanmar `line-height` |
-| :--------------------------- | :-------------------------------------------- | :-------------: | :-----------------: | :-------------------: |
-| `.erp-type-display-hero`     | `clamp(1.375rem, 1.3rem + 0.22vw, 1.5625rem)` |  `22px → 25px`  |       `1.25`        |        `1.45`         |
-| `.erp-type-page-title`       | `clamp(1.125rem, 1.075rem + 0.18vw, 1.25rem)` |  `18px → 20px`  |        `1.3`        |        `1.45`         |
-| `.erp-type-workspace-title`  | `clamp(0.9375rem, 0.91rem + 0.1vw, 1rem)`     |  `15px → 16px`  |       `1.35`        |        `1.45`         |
-| `.erp-type-section-title`    | `var(--type-section-title-size)` (fixed)      |  `15px` fixed   |       `1.35`        |        `1.45`         |
-| `.erp-type-subsection-title` | `var(--type-subsection-title-size)` (fixed)   |  `14px` fixed   |        `1.4`        |        `1.45`         |
-| `.erp-type-financial-amount` | `clamp(1rem, 0.97rem + 0.12vw, 1.125rem)`     |  `16px → 18px`  |        `1.3`        |         `1.6`         |
+| Web Class (`.erp-type-*`)    | Responsive Size Rule (`globals.css`, EN)      | Myanmar Size Step (`[data-locale="MY"]`)        | EN Unitless `lh` | MY Unitless `lh` |
+| :--------------------------- | :-------------------------------------------- | :---------------------------------------------- | :--------------: | :--------------: |
+| `.erp-type-display-hero`     | `clamp(1.375rem, 1.3rem + 0.22vw, 1.5625rem)` | `clamp(1.25rem, 1.18rem + 0.2vw, 1.4375rem)`    |      `1.25`      |      `1.45`      |
+| `.erp-type-page-title`       | `clamp(1.125rem, 1.075rem + 0.18vw, 1.25rem)` | `clamp(1.0625rem, 1.01rem + 0.16vw, 1.1875rem)` |      `1.3`       |      `1.45`      |
+| `.erp-type-workspace-title`  | `clamp(0.9375rem, 0.91rem + 0.1vw, 1rem)`     | `clamp(0.875rem, 0.85rem + 0.08vw, 0.9375rem)`  |      `1.25`      |      `1.45`      |
+| `.erp-type-section-title`    | `var(--type-section-title-size)` (`15px`)     | `0.875rem` (`14px`)                             |      `1.38`      |      `1.45`      |
+| `.erp-type-subsection-title` | `var(--type-subsection-title-size)` (`14px`)  | `0.84375rem` (`13.5px`)                         |      `1.4`       |      `1.45`      |
+| `.erp-type-financial-amount` | `clamp(1rem, 0.97rem + 0.12vw, 1.125rem)`     | `clamp(1rem, 0.97rem + 0.12vw, 1.125rem)`       |      `1.3`       |      `1.6`       |
 
 **Monotonic Hierarchy Invariant (All Viewports)**: `Page Title (18–20px)` > `Workspace Title (15–16px)` >= `Card/Section Title (15px)` > `Subsection Title (14px)` > `Body (13.5px)` > `Label/Caption (12px)` — never inverted at any viewport width.
 
 ### 5.3 Tabular Financial Numerals & Enterprise Alignment
 
-Monetary amounts, quantities, percentages, and variance cells always use **`Inter` + `tabular-nums`** via `financialAmount`, `displayHero`, `bodyStrong`, `tableCell`, `caption`, or `.erp-metric-value`, preserving server-returned decimal precision. Following Ant Design enterprise table standards, text and labels align left while tabular numeric columns align right. `font-mono` is reserved strictly for SKUs, barcodes, codes, doc/phone numbers, `<kbd>`, PINs, recovery codes, and `@media print` thermal receipt sheets.
+Monetary amounts, quantities, percentages, and variance cells always use **`Noto Sans` + `tabular-nums`** via `financialAmount`, `displayHero`, `bodyStrong`, `tableCell`, `caption`, or `.erp-metric-value`, preserving server-returned decimal precision. Following Ant Design enterprise table standards, text and labels align left while tabular numeric columns align right. `font-mono` is reserved strictly for SKUs, barcodes, codes, doc/phone numbers, `<kbd>`, PINs, recovery codes, and `@media print` thermal receipt sheets.
 
 ---
 
@@ -251,12 +307,26 @@ Following Ant Design's 24-column proportional grid (`packages/design-tokens/src/
 
 ---
 
-## 7. `v3.5.0` Web Token Evolution Summary
+## 7. `v3.5.0` Package & `v3.5.1` Web Refinement Evolution Summary
 
 Building atop `v3.1` (`ADR-0016`), `v3.2` (`ADR-0019`), `v3.3.0` (`Inter` + `Noto Sans Myanmar`, 15 semantic typography roles, 5-tier breakpoints), and `v3.4.0` (WebGL2 Liquid Glass optical lenses):
 
-1. **`DESIGN_SYSTEM_VERSION = "3.5.0"`** (`tokens.ts`, verified by `tokens.spec.ts` and `design-system-explorer.spec.ts`).
-2. **Web-Only Token Emission (`ADR-0023`)**: `packages/design-tokens` emits exclusively `packages/design-tokens/generated/tokens.css` for `apps/web` (`app_tokens.g.dart` removed as Flutter adopts its independent native design system in `apps/mobile/DESIGN.md`).
-3. **Single-Source Web `liquidGlass` Optical Group**: Centralizes saturation (`1.4` / `1.45`), scroll-edge feather height (`14px`), optical interaction timings (`420ms` / `230ms` / `185ms`), and Light/Dark Fresnel specular rim alphas (`--lg-rim-*`) in `packages/design-tokens/src/tokens.ts` -> `tokens.css`.
-4. **Six-System Enterprise Foundation Exports (`microSpacing`, `iconography`, `layoutGrid`)**: Adds optical micro-spacers (`--space-2xs`, `--space-1-5`, `--space-2-5`), tiered iconography sizes/gaps/wells (`--icon-*`, `--icon-gap-*`, `--icon-well-*`) and strokes (`1.75` / `2.25`), and the 24-column responsive grid & container ceilings (`--grid-columns: 24`, `--grid-gutter-*`, `--layout-max-workspace: 1600px`, `--layout-max-console: 1440px`).
-5. **15 Productive Typography Roles & 5-Tier Adaptive Breakpoints**: Tightens `.erp-type-*` clamps in `globals.css` to guarantee a strictly monotonic heading hierarchy with unitless proportional line-heights (`1.25`–`1.4`), unlayered Myanmar cascade protection (`1.45` headings / `1.6` body & controls, `letter-spacing: normal`, `text-transform: none`), and MD3-aligned 5-tier breakpoints (`sm: 640`, `md: 768`, `lg: 1024`, `xl: 1280`, `wide: 1440`).
+1. **`DESIGN_SYSTEM_VERSION = "3.5.0"` Retained (`tokens.ts`, `ADR-0023`)**: Shared package `@retail-erp/design-tokens` keeps `DESIGN_SYSTEM_VERSION = "3.5.0"` (verified by `tokens.spec.ts` and `design-system-explorer.spec.ts`) and emits exclusively `packages/design-tokens/generated/tokens.css` for `apps/web` while Flutter (`apps/mobile`) stays decoupled in `apps/mobile/DESIGN.md`.
+2. **Single-Source Web `liquidGlass` Optical Group (`v3.5.0`)**: Centralizes saturation (`1.4` / `1.45`), scroll-edge feather height (`14px`), optical interaction timings (`420ms` / `230ms` / `185ms`), and Light/Dark Fresnel specular rim alphas (`--lg-rim-*`) in `packages/design-tokens/src/tokens.ts` -> `tokens.css`.
+3. **Six-System Enterprise Foundation Exports (`v3.5.0`)**: Adds optical micro-spacers (`--space-2xs`, `--space-1-5`, `--space-2-5`), tiered iconography sizes/gaps/wells (`--icon-*`, `--icon-gap-*`, `--icon-well-*`) and strokes (`1.75` / `2.25`), and the 24-column responsive grid & container ceilings (`--grid-columns: 24`, `--grid-gutter-*`, `--layout-max-workspace: 1600px`, `--layout-max-console: 1440px`).
+4. **Liquid Mist `v3.5.1` Web Typography, Spacing, Layout & Component Quality Refinement (`apps/web`)**:
+   - **Single Unified Font Stack (`--font-family-base`)**: `apps/web/src/lib/fonts.ts` loads variable `Noto_Sans` (`100..900`, normal + italic) + variable `Noto_Sans_Myanmar` (`100..900`, `U+1000–109F` + Extended) applied uniformly across `html, body, button, input, textarea, select` with zero language-based font-family switching and zero synthetic bold/italic distortion.
+   - **Unitless Typography & Zero `line-height: 1`**: All 15 `.erp-type-*` roles + `.erp-type-workspace-title` use unitless line-heights (`1.25`–`1.55` EN, `1.45`–`1.6` MY, `1.55` MY button) with unlayered Myanmar stacked-diacritic protection (`1.75` truncate, `1.84` line-clamp, `1.85` badge) and WCAG 1.4.12 text-spacing override resilience.
+   - **Canonical 4px Numeric Scale & Semantic Spacing Categories**: Adds `--space-0`..`--space-16` (`0px`–`64px`), `--space-inline-*`, `--space-field-gap`, `--space-label-gap`, `--space-card-pad`, `--space-card-pad-lg`, `--space-card-gap`, `--space-section-gap`, `--space-dialog-pad`, and `--space-table-cell-*` in `apps/web/src/app/globals.css`.
+   - **Canonical Button & Icon Contract Tokens**: Defines `--button-height-xs` (`28px`), `--button-height-sm` (`32px`), `--button-height-md` (`40px`), `--button-height-lg` (`44px`), `--button-height-icon` (`36px`), symmetric `--button-padding-block-*` / `--button-padding-inline-*`, `--button-icon-gap*`, `--button-line-height` (`1.35`) / `--button-line-height-my` (`1.55`), and `--icon-size-{xs:12px, sm:14px, md:16px, lg:20px}` for identical EN/MY inline-flex centering.
+5. **Liquid Mist `v3.5.2` — Canonical Control-Height Scale (`apps/web/src/app/globals.css`, Web-only)**:
+
+| Token                 | Value     | px     | Aliases & Mapped Components                                                                                                                                        |
+| :-------------------- | :-------- | :----- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--control-height-xs` | `1.75rem` | `28px` | `--button-height-xs`, inline chips, table row actions, `.erp-tab` EN                                                                                               |
+| `--control-height-sm` | `2rem`    | `32px` | `--button-height-sm`, `SegmentedControl sm`, `.erp-chip` EN, quick-cash bills, `Exact`/`+Ref`, `.erp-tab` MY                                                       |
+| `--control-height-md` | `2.25rem` | `36px` | `--button-height-icon`, `SearchInput`, `FilterDropdown`, toolbar `GlassSelect`/`GlassDatePicker`, `SegmentedControl md`, `.erp-chip` MY, POS pay pills, tender row |
+| `--control-height-lg` | `2.5rem`  | `40px` | `--button-height-md` (default `Button`), form `Input` / `Select` / field `GlassSelect` / field `GlassDatePicker`                                                   |
+| `--control-height-xl` | `2.75rem` | `44px` | `--button-height-lg` (`Button size="lg"`), primary page CTAs, POS `Complete & Print`                                                                               |
+
+Zero Light Mode or True Dark Mode color, background, border-color, shadow, or gradient tokens changed in `v3.5.2`. `--target-size` / `--chip-target-size` coarse floors stay enforced via `max(var(--button-height-md), var(--target-size))` (and matching size tokens).

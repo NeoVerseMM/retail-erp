@@ -445,7 +445,7 @@ export function SupplierPaymentFormPage() {
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                   <Label htmlFor="spay-amount">
                     {t("purchases.totalPaymentLabel", { currency })}
                   </Label>

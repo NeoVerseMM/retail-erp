@@ -566,10 +566,8 @@ export interface TypographyRoleToken {
 /** Web typographic scale, font stacks, and Myanmar Unicode line-height contract (`Liquid Mist v3.5.0`). */
 export const typography = {
   myanmarLineHeight: 1.6,
-  latinFontStack:
-    '"Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif',
-  myanmarFontStack:
-    '"Noto Sans Myanmar", "Pyidaungsu", "Myanmar Sangam MN", "Myanmar Text", ui-sans-serif, system-ui, sans-serif',
+  latinFontStack: '"Noto Sans", sans-serif',
+  myanmarFontStack: '"Noto Sans Myanmar", sans-serif',
   scale: {
     displayHero: {
       displayName: "Display/Hero",

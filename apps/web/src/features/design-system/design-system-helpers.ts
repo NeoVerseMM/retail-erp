@@ -455,3 +455,127 @@ export function evaluateDesignSystemIntegrity(
     breakpointTierCount: breakpointTiers.length,
   };
 }
+
+export interface WebSpacingStepSpec {
+  readonly token: string;
+  readonly cssVar: string;
+  readonly px: number;
+}
+
+export const V351_SPACING_SCALE: readonly WebSpacingStepSpec[] = [
+  { token: "space-0", cssVar: "--space-0", px: 0 },
+  { token: "space-1", cssVar: "--space-1", px: 4 },
+  { token: "space-2", cssVar: "--space-2", px: 8 },
+  { token: "space-3", cssVar: "--space-3", px: 12 },
+  { token: "space-4", cssVar: "--space-4", px: 16 },
+  { token: "space-5", cssVar: "--space-5", px: 20 },
+  { token: "space-6", cssVar: "--space-6", px: 24 },
+  { token: "space-7", cssVar: "--space-7", px: 28 },
+  { token: "space-8", cssVar: "--space-8", px: 32 },
+  { token: "space-9", cssVar: "--space-9", px: 36 },
+  { token: "space-10", cssVar: "--space-10", px: 40 },
+  { token: "space-11", cssVar: "--space-11", px: 44 },
+  { token: "space-12", cssVar: "--space-12", px: 48 },
+  { token: "space-14", cssVar: "--space-14", px: 56 },
+  { token: "space-16", cssVar: "--space-16", px: 64 },
+] as const;
+
+export interface SemanticSpacingSpec {
+  readonly cssVar: string;
+  readonly value: string;
+  readonly role: string;
+}
+
+export const V351_SEMANTIC_SPACING_TOKENS: readonly SemanticSpacingSpec[] = [
+  { cssVar: "--space-label-gap", value: "6px", role: "Label to control vertical rhythm" },
+  { cssVar: "--space-field-gap", value: "16px", role: "Form field stack separation" },
+  { cssVar: "--space-card-pad", value: "16px", role: "Default operational card padding" },
+  { cssVar: "--space-card-pad-lg", value: "20px", role: "Feature / dialog card padding" },
+  { cssVar: "--space-section-gap", value: "16px", role: "Section & panel separation" },
+  {
+    cssVar: "--space-table-cell-y / -x",
+    value: "8px / 12px",
+    role: "Dense financial table cell padding",
+  },
+] as const;
+
+export interface ButtonAlignmentTierSpec {
+  readonly size: "xs" | "sm" | "md" | "lg";
+  readonly variantProp: "xs" | "sm" | "default" | "lg";
+  readonly heightToken: string;
+  readonly minHeightPx: number;
+  readonly paddingBlockPx: number;
+  readonly paddingInlinePx: number;
+  readonly iconSizePx: number;
+  readonly iconGapPx: number;
+}
+
+export const V351_BUTTON_ALIGNMENT_TIERS: readonly ButtonAlignmentTierSpec[] = [
+  {
+    size: "xs",
+    variantProp: "xs",
+    heightToken: "--button-height-xs",
+    minHeightPx: 28,
+    paddingBlockPx: 4,
+    paddingInlinePx: 10,
+    iconSizePx: 14,
+    iconGapPx: 6,
+  },
+  {
+    size: "sm",
+    variantProp: "sm",
+    heightToken: "--button-height-sm",
+    minHeightPx: 32,
+    paddingBlockPx: 4,
+    paddingInlinePx: 12,
+    iconSizePx: 14,
+    iconGapPx: 6,
+  },
+  {
+    size: "md",
+    variantProp: "default",
+    heightToken: "--button-height-md",
+    minHeightPx: 40,
+    paddingBlockPx: 8,
+    paddingInlinePx: 16,
+    iconSizePx: 16,
+    iconGapPx: 8,
+  },
+  {
+    size: "lg",
+    variantProp: "lg",
+    heightToken: "--button-height-lg",
+    minHeightPx: 44,
+    paddingBlockPx: 10,
+    paddingInlinePx: 20,
+    iconSizePx: 16,
+    iconGapPx: 8,
+  },
+] as const;
+
+export const BILINGUAL_VALIDATION_STRINGS = {
+  english: [
+    "Complete & Print",
+    "Cash In/Out",
+    "Inventory Management",
+    "Customer Information",
+    "Update Product",
+    "Payment Method",
+  ],
+  myanmar: [
+    "အရောင်းစာရင်းများ",
+    "ငွေသားဝင်/ထွက်",
+    "ကုန်ပစ္စည်းနှင့် ဈေးနှုန်း",
+    "ငွေပေးချေမှုနည်းလမ်း",
+    "စာရင်းသွင်းရန်",
+    "ပြင်ဆင်ရန်",
+  ],
+  mixed: [
+    "POS ကောင်တာ",
+    "15,000.00 MMK / PCS",
+    "Invoice INV-2026-00056",
+    "SKU 033957",
+    "၂၃,၅၀၀ MMK",
+  ],
+  wrappingMyanmarButton: "ကုန်ပစ္စည်းနှင့် ဈေးနှုန်း ပြင်ဆင်ပြီး သိမ်းဆည်းမည်",
+} as const;

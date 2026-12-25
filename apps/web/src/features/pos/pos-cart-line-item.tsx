@@ -256,7 +256,7 @@ export const PosCartLineItem = memo(function PosCartLineItem({
         data-testid={`pos-cart-line-${index}`}
         className="erp-cart-line-enter flex min-w-0 items-center justify-between gap-2 px-3 py-2.5"
       >
-        <span className="erp-type-helper-text truncate text-[var(--text-muted)]">
+        <span className="erp-type-helper-text min-w-0 flex-1 truncate text-[var(--text-muted)]">
           {labels.loadingAction}
         </span>
         <button
@@ -328,7 +328,7 @@ export const PosCartLineItem = memo(function PosCartLineItem({
           ) : null}
         </div>
 
-        {/* Row 2: Progressive Price/UOM Trigger Pill + Liquid Glass Optical QTY Capsule */}
+        {/* Row 2: Progressive Price/UOM Trigger Pill + Compact Quantity Stepper */}
         <div className="mt-2 flex min-w-0 items-center justify-between gap-2">
           <button
             type="button"
@@ -337,15 +337,15 @@ export const PosCartLineItem = memo(function PosCartLineItem({
             aria-label={`${labels.editLineDetails} #${index + 1}`}
             title={`${labels.catalogPriceLabel}: ${formatMoneyDisplay(catalogPriceForUnit, currencyScale, currency)}`}
             onClick={() => onToggleEdit(row.key)}
-            className={`erp-compact-hit erp-type-caption inline-flex h-7 min-w-0 items-center gap-1.5 rounded-[var(--radius-pill)] border px-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus-ring)] ${
+            className={`erp-type-caption inline-flex min-h-[max(var(--control-height-sm),var(--target-size))] min-w-0 items-center gap-1.5 rounded-[var(--radius-pill)] border px-2.5 py-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus-ring)] ${
               negotiatedPct
                 ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
                 : isEditing
                   ? "border-[var(--accent-interactive)] bg-[var(--bg-surface-muted)] font-semibold text-[var(--text-primary)]"
-                  : "border-[var(--border-subtle)]/80 bg-[var(--bg-surface-muted)] font-medium text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/75 font-medium text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]"
             }`}
           >
-            <span className="truncate tabular-nums">
+            <span className="min-w-0 truncate tabular-nums">
               {displayUnitPrice} / {activeUnitCode}
             </span>
             {negotiatedPct ? (
@@ -355,7 +355,7 @@ export const PosCartLineItem = memo(function PosCartLineItem({
             )}
           </button>
 
-          {/* Liquid Glass Optical QTY Controller */}
+          {/* Compact Design-System Quantity Stepper */}
           <div
             className="pos-qty-capsule ml-auto shrink-0"
             role="group"
@@ -376,7 +376,7 @@ export const PosCartLineItem = memo(function PosCartLineItem({
                   onUpdateLine(row.key, { quantity: stepQuantity(row.quantity, -1) });
                 }
               }}
-              className={`erp-compact-hit inline-flex size-[26px] shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-[var(--motion-micro)] active:scale-90 focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] ${
+              className={`erp-compact-hit inline-flex size-[26px] shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface-muted)]/70 transition-[background-color,color,transform] duration-[var(--motion-micro)] active:scale-90 focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] ${
                 isAtMinQty
                   ? "text-[var(--text-secondary)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
                   : "text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]"
@@ -388,10 +388,6 @@ export const PosCartLineItem = memo(function PosCartLineItem({
                 <Minus className="size-3.5 shrink-0" aria-hidden="true" />
               )}
             </button>
-            <span
-              aria-hidden="true"
-              className="mx-0.5 h-3.5 w-px shrink-0 bg-[var(--border-subtle)]"
-            />
             <input
               id={`pos-qty-${row.key}`}
               aria-label={`${labels.quantityCol} #${index + 1}`}
@@ -401,12 +397,8 @@ export const PosCartLineItem = memo(function PosCartLineItem({
               onChange={(event) =>
                 onUpdateLine(row.key, { quantity: normalizeMyanmarDigits(event.target.value) })
               }
-              className="erp-type-body-strong h-[26px] w-8 rounded-md border-0 bg-transparent px-0.5 text-center font-bold text-[var(--text-primary)] tabular-nums focus:bg-[var(--accent-soft-bg)] focus:text-[var(--accent-interactive)] focus:outline-none @[365px]/cart:w-9"
+              className="pos-inline-bare-input erp-type-body-strong h-[26px] w-8 rounded-[var(--radius-xs)] border-0 bg-transparent px-1 py-0 text-center leading-none font-semibold text-[var(--text-primary)] tabular-nums focus:bg-[var(--accent-soft-bg)] focus:text-[var(--accent-interactive)] focus:outline-none @[365px]/cart:w-9"
               required
-            />
-            <span
-              aria-hidden="true"
-              className="mx-0.5 h-3.5 w-px shrink-0 bg-[var(--border-subtle)]"
             />
             <button
               type="button"
@@ -414,7 +406,7 @@ export const PosCartLineItem = memo(function PosCartLineItem({
               aria-label={labels.increaseQtyLabel}
               title={labels.increaseQtyLabel}
               onClick={() => onUpdateLine(row.key, { quantity: stepQuantity(row.quantity, 1) })}
-              className="erp-compact-hit inline-flex size-[26px] shrink-0 items-center justify-center rounded-full text-[var(--text-primary)] transition-[background-color,color,transform] duration-[var(--motion-micro)] active:scale-90 hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+              className="erp-compact-hit inline-flex size-[26px] shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface-muted)]/70 text-[var(--text-primary)] transition-[background-color,color,transform] duration-[var(--motion-micro)] active:scale-90 hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
             >
               <Plus className="size-3.5 shrink-0" aria-hidden="true" />
             </button>
@@ -425,7 +417,7 @@ export const PosCartLineItem = memo(function PosCartLineItem({
         {isEditing ? (
           <div
             data-testid={`pos-line-editor-${index}`}
-            className="mt-2.5 flex flex-wrap items-center gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/85 p-2"
+            className="mt-2.5 flex min-w-0 flex-wrap items-center gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/85 p-2"
           >
             <GlassSelect
               id={`pos-unit-${row.key}`}
@@ -456,14 +448,14 @@ export const PosCartLineItem = memo(function PosCartLineItem({
                 })
               }
               placeholder={catalogPriceForUnit || "0"}
-              className="erp-type-table-cell h-8 min-h-[max(2rem,var(--target-size))] min-w-[5.25rem] flex-1 rounded-[var(--radius-pill)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-right font-semibold text-[var(--text-primary)] tabular-nums placeholder:text-[var(--text-muted)] focus:border-[var(--accent-interactive)] focus:outline-none"
+              className="erp-type-table-cell min-h-[max(2rem,var(--target-size))] min-w-[5.25rem] flex-1 rounded-[var(--radius-pill)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1 text-right font-semibold text-[var(--text-primary)] tabular-nums placeholder:text-[var(--text-muted)] focus:border-[var(--accent-interactive)] focus:outline-none"
             />
 
             <button
               type="button"
               data-testid={`pos-line-edit-done-${index}`}
               onClick={() => onToggleEdit(row.key)}
-              className="erp-compact-hit erp-type-label inline-flex h-8 min-h-[max(2rem,var(--target-size))] shrink-0 items-center justify-center rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-default)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+              className="erp-compact-hit erp-type-label inline-flex min-h-[max(2rem,var(--target-size))] shrink-0 items-center justify-center rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-default)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
             >
               {labels.doneAction}
             </button>

@@ -8,7 +8,10 @@ import {
   type GlassSelectOption,
 } from "@/components/liquid-glass";
 import { SELECT_FIELD_CLASSNAME } from "@/components/responsive-table";
-import { resolveFieldAccessibility } from "@/components/ui/field-accessibility";
+import {
+  resolveFieldAccessibility,
+  splitFieldLayoutClasses,
+} from "@/components/ui/field-accessibility";
 import { cn } from "@/lib/utils";
 
 export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
@@ -17,6 +20,46 @@ export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElemen
   readonly helperText?: React.ReactNode;
   readonly errorText?: React.ReactNode;
   readonly invalid?: boolean;
+}
+
+function collectSelectLabelNodes(
+  selectEl: HTMLSelectElement | null,
+  ariaLabelledBy?: string,
+): HTMLElement[] {
+  const nodes: HTMLElement[] = [];
+  if (ariaLabelledBy && typeof document !== "undefined") {
+    for (const token of ariaLabelledBy.trim().split(/\s+/)) {
+      if (!token) {
+        continue;
+      }
+      const el = document.getElementById(token);
+      if (el) {
+        nodes.push(el);
+      }
+    }
+  }
+  if (nodes.length === 0 && selectEl?.labels) {
+    for (const label of Array.from(selectEl.labels)) {
+      nodes.push(label);
+    }
+  }
+  return nodes;
+}
+
+function readSelectAccessibleLabel(
+  selectEl: HTMLSelectElement | null,
+  ariaLabel?: string,
+  ariaLabelledBy?: string,
+): string | undefined {
+  const explicitLabel = ariaLabel?.trim();
+  if (explicitLabel) {
+    return explicitLabel;
+  }
+  const resolved = collectSelectLabelNodes(selectEl, ariaLabelledBy)
+    .map((node) => (node.textContent ?? "").replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join(" ");
+  return resolved || undefined;
 }
 
 function readOptionsFromSelect(selectEl: HTMLSelectElement | null): GlassSelectOption[] {
@@ -79,6 +122,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
       "aria-invalid": ariaInvalid,
       "aria-describedby": ariaDescribedBy,
       "aria-label": ariaLabel,
+      "aria-labelledby": ariaLabelledBy,
       ...props
     },
     forwardedRef,
@@ -90,6 +134,9 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
     const [open, setOpen] = React.useState(false);
     const [menuOptions, setMenuOptions] = React.useState<GlassSelectOption[]>([]);
     const [activeValue, setActiveValue] = React.useState<string>("");
+    const [resolvedLabel, setResolvedLabel] = React.useState<string | undefined>(
+      () => ariaLabel?.trim() || undefined,
+    );
 
     const setMergedRef = React.useCallback(
       (node: HTMLSelectElement | null) => {
@@ -103,15 +150,40 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
       [forwardedRef],
     );
 
+    const syncAccessibleLabel = React.useCallback(() => {
+      setResolvedLabel(readSelectAccessibleLabel(internalRef.current, ariaLabel, ariaLabelledBy));
+    }, [ariaLabel, ariaLabelledBy]);
+
+    React.useEffect(() => {
+      syncAccessibleLabel();
+      if (ariaLabel?.trim() || typeof MutationObserver === "undefined") {
+        return;
+      }
+      const labelNodes = collectSelectLabelNodes(internalRef.current, ariaLabelledBy);
+      if (labelNodes.length === 0) {
+        return;
+      }
+      const observer = new MutationObserver(syncAccessibleLabel);
+      for (const node of labelNodes) {
+        observer.observe(node, {
+          characterData: true,
+          childList: true,
+          subtree: true,
+        });
+      }
+      return () => observer.disconnect();
+    }, [ariaLabel, ariaLabelledBy, id, syncAccessibleLabel]);
+
     const openGlassMenu = React.useCallback(() => {
       const el = internalRef.current;
       if (!el || disabled) {
         return;
       }
+      syncAccessibleLabel();
       setMenuOptions(readOptionsFromSelect(el));
       setActiveValue(el.value);
       setOpen(true);
-    }, [disabled]);
+    }, [disabled, syncAccessibleLabel]);
 
     const toggleGlassMenu = React.useCallback(() => {
       if (disabled) {
@@ -142,7 +214,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
       }
     }, []);
 
-    const hasExplicitWidth = /(?:^|\s)(?:[a-z0-9-]+:)?w-(?!full\b)/.test(className ?? "");
+    const { wrapperLayoutClassName, controlClassName } = splitFieldLayoutClasses(className);
     const { hasError, hasMessage, ariaInvalidValue, messageId, describedBy, messageContent } =
       resolveFieldAccessibility({
         id,
@@ -154,128 +226,126 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
         ariaDescribedBy,
       });
 
-    const selectShell = (
-      <span
+    return (
+      <div
         className={cn(
-          "erp-select-shell group relative inline-grid max-w-full min-w-0 align-middle",
-          !hasExplicitWidth && "w-full",
+          "min-w-0 w-full",
+          hasMessage && "space-y-1.5",
           containerClassName,
+          wrapperLayoutClassName,
+          wrapperClassName,
         )}
       >
-        <select
-          ref={setMergedRef}
-          id={id}
-          disabled={disabled}
-          tabIndex={-1}
-          aria-invalid={ariaInvalidValue}
-          aria-describedby={describedBy}
-          aria-label={ariaLabel}
-          data-open={open ? "true" : "false"}
-          onMouseDown={(event) => {
-            onMouseDown?.(event);
-            event.preventDefault();
-          }}
-          onClick={(event) => {
-            onClick?.(event);
-            if (!event.defaultPrevented && !disabled) {
+        <span className="erp-select-shell group relative inline-grid w-full max-w-full min-w-0 align-middle">
+          <select
+            ref={setMergedRef}
+            id={id}
+            disabled={disabled}
+            tabIndex={-1}
+            aria-invalid={ariaInvalidValue}
+            aria-describedby={describedBy}
+            aria-label={ariaLabel}
+            aria-labelledby={ariaLabelledBy}
+            data-open={open ? "true" : "false"}
+            onMouseDown={(event) => {
+              onMouseDown?.(event);
               event.preventDefault();
+            }}
+            onClick={(event) => {
+              onClick?.(event);
+              if (!event.defaultPrevented && !disabled) {
+                event.preventDefault();
+                event.currentTarget.blur();
+                toggleGlassMenu();
+              }
+            }}
+            onFocus={(event) => {
+              onFocus?.(event);
               event.currentTarget.blur();
-              toggleGlassMenu();
-            }
-          }}
-          onFocus={(event) => {
-            onFocus?.(event);
-            event.currentTarget.blur();
-            if (!isCoarsePointer()) {
-              triggerButtonRef.current?.focus({ preventScroll: true });
-            }
-          }}
-          onKeyDown={onKeyDown}
-          className={cn(
-            SELECT_FIELD_CLASSNAME,
-            "erp-select-native pointer-events-none col-start-1 row-start-1",
-            !disabled && "group-hover:border-[var(--text-muted)]",
-            open && "border-[var(--accent-interactive)]",
-            className,
-          )}
-          {...props}
-        >
-          {children}
-        </select>
-        <span
-          aria-hidden="true"
-          className={cn(
-            "erp-select-chevron pointer-events-none z-10 col-start-1 row-start-1 m-[1px] ms-0 flex items-center justify-end justify-self-end self-stretch rounded-e-[calc(var(--radius-control-web)-1px)] pe-2.5 ps-4 text-[var(--text-secondary)]",
-            disabled && "opacity-50",
-          )}
-        >
-          <ChevronDown
+              if (!isCoarsePointer()) {
+                triggerButtonRef.current?.focus({ preventScroll: true });
+              }
+            }}
+            onKeyDown={onKeyDown}
             className={cn(
-              "size-3.5 shrink-0 transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)]",
-              open && "rotate-180",
+              SELECT_FIELD_CLASSNAME,
+              "erp-select-native pointer-events-none col-start-1 row-start-1",
+              !disabled && "group-hover:border-[var(--text-muted)]",
+              open && "border-[var(--accent-interactive)]",
+              controlClassName,
             )}
+            {...props}
+          >
+            {children}
+          </select>
+          <span
+            aria-hidden="true"
+            className={cn(
+              "erp-select-chevron pointer-events-none z-10 col-start-1 row-start-1 m-[1px] ms-0 flex items-center justify-end justify-self-end self-stretch rounded-e-[calc(var(--radius-control-web)-1px)] pe-2.5 ps-4 text-[var(--text-secondary)]",
+              disabled && "opacity-50",
+            )}
+          >
+            <ChevronDown
+              className={cn(
+                "size-3.5 shrink-0 transition-transform duration-[var(--motion-fast)] ease-[var(--ease-standard)]",
+                open && "rotate-180",
+              )}
+            />
+          </span>
+
+          {/* Transparent interactive trigger above the native <select> prevents iOS/Android OS pickers */}
+          <button
+            ref={triggerButtonRef}
+            type="button"
+            disabled={disabled}
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            aria-controls={listboxId}
+            aria-describedby={describedBy}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              toggleGlassMenu();
+            }}
+            onKeyDown={(event) => {
+              if (
+                !disabled &&
+                (event.key === " " || event.key === "Enter" || event.key === "ArrowDown")
+              ) {
+                event.preventDefault();
+                openGlassMenu();
+              }
+            }}
+            className="col-start-1 row-start-1 z-20 h-full w-full cursor-pointer appearance-none rounded-[var(--radius-control-web)] border-0 bg-transparent p-0 touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:pointer-events-none disabled:cursor-not-allowed"
+          >
+            <span className="sr-only">{resolvedLabel ?? "Select option"}</span>
+          </button>
+
+          <GlassListboxPortal
+            open={open}
+            anchorRef={triggerButtonRef}
+            options={menuOptions}
+            selectedValue={activeValue}
+            onSelect={handleGlassSelect}
+            onClose={handleClose}
+            align="start"
+            matchWidth
+            tempo="quick"
+            ariaLabel={resolvedLabel}
+            listboxId={listboxId}
           />
         </span>
-
-        {/* Transparent interactive trigger above the native <select> prevents iOS/Android OS pickers */}
-        <button
-          ref={triggerButtonRef}
-          type="button"
-          disabled={disabled}
-          aria-haspopup="listbox"
-          aria-expanded={open}
-          aria-controls={listboxId}
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            toggleGlassMenu();
-          }}
-          onKeyDown={(event) => {
-            if (
-              !disabled &&
-              (event.key === " " || event.key === "Enter" || event.key === "ArrowDown")
-            ) {
-              event.preventDefault();
-              openGlassMenu();
-            }
-          }}
-          className="col-start-1 row-start-1 z-20 h-full w-full cursor-pointer appearance-none rounded-[var(--radius-control-web)] border-0 bg-transparent p-0 touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:pointer-events-none disabled:cursor-not-allowed"
-        >
-          <span className="sr-only">{ariaLabel ?? "Select option"}</span>
-        </button>
-
-        <GlassListboxPortal
-          open={open}
-          anchorRef={triggerButtonRef}
-          options={menuOptions}
-          selectedValue={activeValue}
-          onSelect={handleGlassSelect}
-          onClose={handleClose}
-          align="start"
-          matchWidth
-          tempo="quick"
-          ariaLabel={ariaLabel}
-          listboxId={listboxId}
-        />
-      </span>
-    );
-
-    if (!hasMessage) {
-      return selectShell;
-    }
-
-    return (
-      <div className={cn("min-w-0 space-y-1.5", wrapperClassName)}>
-        {selectShell}
-        <p
-          id={messageId}
-          className={cn(
-            "erp-type-helper-text",
-            hasError ? "text-[var(--status-danger-fg)]" : "text-[var(--text-muted)]",
-          )}
-        >
-          {messageContent}
-        </p>
+        {hasMessage ? (
+          <p
+            id={messageId}
+            className={cn(
+              "erp-type-helper-text",
+              hasError ? "text-[var(--status-danger-fg)]" : "text-[var(--text-muted)]",
+            )}
+          >
+            {messageContent}
+          </p>
+        ) : null}
       </div>
     );
   },

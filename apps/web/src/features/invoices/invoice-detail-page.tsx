@@ -647,7 +647,10 @@ export function InvoiceDetailPage({ invoiceId }: { readonly invoiceId: string })
             <CardContent className="space-y-3 pt-3">
               <ul className="erp-surface-subtle divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)]">
                 {detail.items.map((item) => (
-                  <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <li
+                    key={item.id}
+                    className="flex min-w-0 flex-wrap items-center justify-between gap-3 px-3 py-2"
+                  >
                     <div className="min-w-0">
                       <p className="font-medium text-[var(--text-primary)]">
                         {item.descriptionSnapshot}
@@ -705,7 +708,10 @@ export function InvoiceDetailPage({ invoiceId }: { readonly invoiceId: string })
               <CardContent className="pt-3">
                 <ul className="erp-surface-subtle erp-type-body divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)]">
                   {detail.discounts.map((disc) => (
-                    <li key={disc.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                    <li
+                      key={disc.id}
+                      className="flex min-w-0 flex-wrap items-center justify-between gap-3 px-3 py-2"
+                    >
                       <div className="min-w-0">
                         <p className="font-medium text-[var(--text-primary)]">
                           {disc.discountType === "PERCENTAGE"
@@ -736,7 +742,7 @@ export function InvoiceDetailPage({ invoiceId }: { readonly invoiceId: string })
                   {detail.paymentAllocations.map((alloc) => (
                     <li
                       key={alloc.id}
-                      className="flex items-center justify-between gap-3 px-3 py-2"
+                      className="flex min-w-0 flex-wrap items-center justify-between gap-3 px-3 py-2"
                     >
                       <div className="min-w-0 space-y-0.5">
                         <div className="erp-type-body-strong flex flex-wrap items-center gap-1.5 font-mono">

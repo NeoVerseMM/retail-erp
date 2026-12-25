@@ -153,7 +153,8 @@ export function PageHeader({
                           {crumb.href && !isLast ? (
                             <Link
                               href={crumb.href}
-                              className="erp-type-caption rounded-[var(--radius-xs)] px-1 py-0.5 text-[var(--text-secondary)] transition-colors duration-[var(--motion-fast)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                              data-erp-control
+                              className="erp-type-caption inline-flex min-h-[var(--target-size)] items-center rounded-[var(--radius-xs)] px-1 py-0.5 text-[var(--text-secondary)] transition-colors duration-[var(--motion-fast)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
                             >
                               {crumb.label}
                             </Link>

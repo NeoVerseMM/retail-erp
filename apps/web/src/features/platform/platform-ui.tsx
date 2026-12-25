@@ -45,13 +45,19 @@ export function PlatformPageHeader({
             <h1 className="erp-type-page-title min-w-0 py-1 break-words text-[var(--text-primary)]">
               {title}
             </h1>
-            {badge ? <div className="flex flex-wrap items-center gap-1.5">{badge}</div> : null}
+            {badge ? (
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">{badge}</div>
+            ) : null}
           </div>
           {subtitle ? (
-            <div className="erp-type-helper-text text-[var(--text-secondary)]">{subtitle}</div>
+            <div className="erp-type-helper-text min-w-0 break-words text-[var(--text-secondary)]">
+              {subtitle}
+            </div>
           ) : null}
         </div>
-        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}</div>
+        ) : null}
       </div>
     </div>
   );
@@ -78,14 +84,19 @@ export function PlatformCardHeader({
       )}
     >
       <div className="grid min-w-0 flex-1 gap-0.5">
-        <h2 id={titleId} className="erp-type-section-title text-[var(--text-primary)]">
+        <h2
+          id={titleId}
+          className="erp-type-section-title min-w-0 break-words text-[var(--text-primary)]"
+        >
           {title}
         </h2>
         {description ? (
-          <p className="erp-type-helper-text text-[var(--text-secondary)]">{description}</p>
+          <p className="erp-type-helper-text min-w-0 break-words text-[var(--text-secondary)]">
+            {description}
+          </p>
         ) : null}
       </div>
-      {action ? <div className="shrink-0 pt-0.5">{action}</div> : null}
+      {action ? <div className="min-w-0 shrink-0 pt-0.5">{action}</div> : null}
     </div>
   );
 }
@@ -200,12 +211,14 @@ export function PlatformKpiBand({
           );
           const content = (
             <>
-              <span className="erp-type-label font-medium text-[var(--text-secondary)]">
+              <span className="erp-type-label min-w-0 break-words font-medium text-[var(--text-secondary)]">
                 {item.label}
               </span>
-              <span className="erp-metric-value text-[var(--text-primary)]">{item.value}</span>
+              <span className="erp-metric-value min-w-0 break-words text-[var(--text-primary)]">
+                {item.value}
+              </span>
               {item.meta ? (
-                <span className="erp-type-caption flex min-h-4 flex-wrap items-center gap-x-2 gap-y-1 text-[var(--text-muted)]">
+                <span className="erp-type-caption flex min-h-4 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[var(--text-muted)]">
                   {item.meta}
                 </span>
               ) : null}
@@ -242,10 +255,10 @@ export function PlatformKpiBand({
           {footerItems.map((foot) => {
             const inner = (
               <>
-                <span className="erp-type-caption">{foot.label}</span>
+                <span className="erp-type-caption min-w-0 break-words">{foot.label}</span>
                 <span
                   className={cn(
-                    "erp-type-table-cell font-semibold tabular-nums",
+                    "erp-type-table-cell min-w-0 shrink-0 font-semibold tabular-nums",
                     foot.danger ? "text-[var(--status-danger-fg)]" : "text-[var(--text-primary)]",
                   )}
                 >
@@ -258,7 +271,7 @@ export function PlatformKpiBand({
                 key={foot.id}
                 href={foot.href}
                 data-testid={foot.testId}
-                className="flex min-w-0 items-baseline justify-between gap-3 px-4 py-2.5 transition-colors duration-[var(--motion-fast)] hover:bg-[var(--table-row-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                className="flex min-w-0 items-center justify-between gap-3 px-4 py-2.5 transition-colors duration-[var(--motion-fast)] hover:bg-[var(--table-row-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
               >
                 {inner}
               </Link>
@@ -266,7 +279,7 @@ export function PlatformKpiBand({
               <div
                 key={foot.id}
                 data-testid={foot.testId}
-                className="flex min-w-0 items-baseline justify-between gap-3 px-4 py-2.5"
+                className="flex min-w-0 items-center justify-between gap-3 px-4 py-2.5"
               >
                 {inner}
               </div>

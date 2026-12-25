@@ -425,8 +425,8 @@ export function RoleEditorForm({
                 >
                   <legend className="erp-type-label px-1">{groupLabel}</legend>
 
-                  <div className="mb-2 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
-                    <div className="flex items-center gap-2.5">
+                  <div className="mb-2 flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
                       <Checkbox
                         id={groupToggleId}
                         disabled={isReadOnly}
@@ -440,7 +440,7 @@ export function RoleEditorForm({
                       />
                       <label
                         htmlFor={groupToggleId}
-                        className="erp-type-label inline-flex min-h-[44px] cursor-pointer items-center"
+                        className="erp-type-label inline-flex min-h-[44px] min-w-0 cursor-pointer items-center"
                       >
                         {t("staffPermissions.groupSelectAllPrefix")} {groupLabel}
                       </label>
@@ -457,7 +457,7 @@ export function RoleEditorForm({
                       return (
                         <div
                           key={perm.code}
-                          className="flex items-start gap-2.5 rounded-[var(--radius-control-web)] px-2 py-1 hover:bg-[var(--bg-surface-muted)]"
+                          className="flex min-w-0 items-start gap-2.5 rounded-[var(--radius-control-web)] px-2 py-1 hover:bg-[var(--bg-surface-muted)]"
                         >
                           <Checkbox
                             id={inputId}
@@ -469,10 +469,12 @@ export function RoleEditorForm({
                           />
                           <label
                             htmlFor={inputId}
-                            className="erp-type-body flex min-h-[44px] flex-1 cursor-pointer flex-col justify-center py-1"
+                            className="erp-type-body flex min-h-[44px] min-w-0 flex-1 cursor-pointer flex-col justify-center py-1"
                           >
                             <span className="erp-type-body-strong">{perm.description}</span>
-                            <span className="erp-type-caption font-mono">{perm.code}</span>
+                            <span className="erp-type-caption break-words font-mono">
+                              {perm.code}
+                            </span>
                           </label>
                         </div>
                       );

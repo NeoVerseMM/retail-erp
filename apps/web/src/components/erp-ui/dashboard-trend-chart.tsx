@@ -190,7 +190,7 @@ export function DashboardTrendChart({
             type="button"
             aria-pressed={showSales}
             onClick={() => setShowSales((prev) => !prev)}
-            className={`erp-type-label inline-flex h-6.5 items-center gap-1.5 rounded-[var(--radius-button)] px-2 transition-colors duration-[var(--motion-fast)] hover:bg-[var(--bg-surface-muted)] sm:h-7 sm:px-2.5 ${
+            className={`erp-type-label inline-flex min-h-[max(var(--control-height-xs),var(--target-size))] items-center gap-1.5 rounded-[var(--radius-button)] px-2 py-1 whitespace-normal transition-colors duration-[var(--motion-fast)] hover:bg-[var(--bg-surface-muted)] sm:px-2.5 ${
               showSales ? "text-[var(--text-primary)]" : "text-[var(--text-muted)] opacity-55"
             }`}
           >
@@ -206,7 +206,7 @@ export function DashboardTrendChart({
               type="button"
               aria-pressed={showCollections}
               onClick={() => setShowCollections((prev) => !prev)}
-              className={`erp-type-label inline-flex h-6.5 items-center gap-1.5 rounded-[var(--radius-button)] px-2 transition-colors duration-[var(--motion-fast)] hover:bg-[var(--bg-surface-muted)] sm:h-7 sm:px-2.5 ${
+              className={`erp-type-label inline-flex min-h-[max(var(--control-height-xs),var(--target-size))] items-center gap-1.5 rounded-[var(--radius-button)] px-2 py-1 whitespace-normal transition-colors duration-[var(--motion-fast)] hover:bg-[var(--bg-surface-muted)] sm:px-2.5 ${
                 showCollections
                   ? "text-[var(--text-primary)]"
                   : "text-[var(--text-muted)] opacity-55"
@@ -224,7 +224,7 @@ export function DashboardTrendChart({
             type="button"
             aria-pressed={showExpenses}
             onClick={() => setShowExpenses((prev) => !prev)}
-            className={`erp-type-label inline-flex h-6.5 items-center gap-1.5 rounded-[var(--radius-button)] px-2 transition-colors duration-[var(--motion-fast)] hover:bg-[var(--bg-surface-muted)] sm:h-7 sm:px-2.5 ${
+            className={`erp-type-label inline-flex min-h-[max(var(--control-height-xs),var(--target-size))] items-center gap-1.5 rounded-[var(--radius-button)] px-2 py-1 whitespace-normal transition-colors duration-[var(--motion-fast)] hover:bg-[var(--bg-surface-muted)] sm:px-2.5 ${
               showExpenses ? "text-[var(--text-primary)]" : "text-[var(--text-muted)] opacity-55"
             }`}
           >

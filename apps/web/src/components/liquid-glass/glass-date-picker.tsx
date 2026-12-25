@@ -82,6 +82,11 @@ function GlassCalendarPopover({
   const [subView, setSubView] = useState<"days" | "months">("days");
   const [hoverIso, setHoverIso] = useState<string | null>(null);
   const [pos, setPos] = useState<PopupPosition | null>(null);
+  const [portalTarget, setPortalTarget] = useState<{
+    readonly host: Element | null;
+    readonly offsetTop: number;
+    readonly offsetLeft: number;
+  }>({ host: null, offsetTop: 0, offsetLeft: 0 });
   const [keepMounted, setKeepMounted] = useState(false);
 
   const popupRef = useRef<HTMLDivElement>(null);
@@ -108,7 +113,18 @@ function GlassCalendarPopover({
     if (!anchor) {
       return;
     }
-    const menuW = popup?.offsetWidth ?? (mode === "range" ? 420 : 290);
+    const hostDialog = anchor.closest("dialog");
+    if (hostDialog && getComputedStyle(hostDialog).transform !== "none") {
+      const dialogRect = hostDialog.getBoundingClientRect();
+      setPortalTarget({
+        host: hostDialog,
+        offsetTop: dialogRect.top,
+        offsetLeft: dialogRect.left,
+      });
+    } else {
+      setPortalTarget({ host: hostDialog, offsetTop: 0, offsetLeft: 0 });
+    }
+    const menuW = popup?.offsetWidth ?? (mode === "range" ? 436 : 290);
     const menuH = popup?.offsetHeight ?? 325;
     setPos(
       computePopupPosition(anchor, menuW, menuH, {
@@ -226,6 +242,8 @@ function GlassCalendarPopover({
         : "YYYY-MM-DD"
       : valueSingle || "YYYY-MM-DD";
 
+  const portalHost = portalTarget.host ?? document.body;
+
   return createPortal(
     <div
       ref={popupRef}
@@ -238,16 +256,16 @@ function GlassCalendarPopover({
       data-open={open ? "true" : "false"}
       style={{
         position: "fixed",
-        top: pos ? `${pos.top}px` : "-9999px",
-        left: pos ? `${pos.left}px` : "-9999px",
+        top: pos ? `${pos.top - portalTarget.offsetTop}px` : "-9999px",
+        left: pos ? `${pos.left - portalTarget.offsetLeft}px` : "-9999px",
         zIndex: 75,
       }}
-      className="erp-lg-popup erp-lg-host erp-mist-overlay max-w-[calc(100vw-1rem)] overflow-hidden rounded-[var(--radius-card)] p-3"
+      className="erp-lg-popup erp-lg-host erp-mist-overlay max-h-[min(28rem,calc(100dvh-2rem))] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-[var(--radius-card)] p-3"
     >
       <GlassSurface kind="frosted" radius={18} interactive={false} />
       <div className="relative z-10 flex flex-col gap-2.5 sm:flex-row sm:gap-3">
         {mode === "range" ? (
-          <div className="flex flex-wrap gap-1 border-b border-[var(--border-subtle)] pb-2 sm:w-32 sm:flex-col sm:flex-nowrap sm:gap-0.5 sm:border-r sm:border-b-0 sm:pe-3 sm:pb-0">
+          <div className="flex flex-wrap gap-1 border-b border-[var(--border-subtle)] pb-2 sm:w-36 sm:shrink-0 sm:flex-col sm:flex-nowrap sm:gap-0.5 sm:border-r sm:border-b-0 sm:pe-3 sm:pb-0">
             <div className="erp-lg-menu-group-label erp-type-caption hidden px-2 pt-1 pb-1.5 font-semibold uppercase sm:block">
               {t("filters.quickRange")}
             </div>
@@ -263,7 +281,7 @@ function GlassCalendarPopover({
                     onClose(isKeyboardClick(event));
                   }}
                   className={cn(
-                    "erp-type-navigation-label cursor-pointer rounded-[var(--radius-pill)] border px-2.5 py-1 text-left whitespace-nowrap transition-colors duration-[var(--motion-micro)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus-ring)] sm:rounded-[var(--radius-control-web)] sm:border-transparent sm:px-2.5 sm:py-1.5",
+                    "erp-type-navigation-label cursor-pointer rounded-[var(--radius-pill)] border px-2.5 py-1 text-start whitespace-normal transition-colors duration-[var(--motion-micro)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus-ring)] sm:rounded-[var(--radius-control-web)] sm:border-transparent sm:px-2.5 sm:py-1.5",
                     isPresetActive
                       ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
                       : "border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] font-medium text-[var(--text-secondary)] hover:bg-[var(--t1-popover-row-hover)] hover:text-[var(--text-primary)] sm:bg-transparent",
@@ -323,7 +341,7 @@ function GlassCalendarPopover({
                     setSubView("days");
                   }}
                   className={cn(
-                    "erp-type-navigation-label h-9 cursor-pointer rounded-[var(--radius-md)] border font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
+                    "erp-type-navigation-label min-h-[2.25rem] cursor-pointer rounded-[var(--radius-md)] border px-1 py-1 font-semibold whitespace-normal transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
                     idx === viewMonth
                       ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)]"
                       : "border-transparent text-[var(--text-primary)] hover:bg-[var(--t1-popover-row-hover)]",
@@ -443,7 +461,7 @@ function GlassCalendarPopover({
         </div>
       </div>
     </div>,
-    document.body,
+    portalHost,
   );
 }
 
@@ -502,15 +520,15 @@ export function GlassDateRangePicker({
       ref={wrapperRef}
       data-active={isActive ? "true" : "false"}
       className={cn(
-        "erp-input-tactile inline-flex max-w-full min-w-0 items-center border transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-micro)] ease-[var(--ease-standard)]",
+        "erp-picker-trigger erp-input-tactile inline-flex max-w-full min-w-0 items-center border transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-micro)] ease-[var(--ease-standard)]",
         variant === "pill"
           ? cn(
-              "min-h-[max(2rem,var(--target-size))] rounded-[var(--radius-pill)]",
+              "min-h-[max(var(--control-height-md),var(--target-size))] rounded-[var(--radius-pill)]",
               isActive
                 ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)]"
                 : "border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-primary)] hover:border-[var(--border-default)]/70",
             )
-          : "min-h-[max(2rem,var(--target-size))] w-full rounded-[var(--radius-control-web)] border-[var(--border-default)] bg-[var(--bg-input)] text-[var(--text-primary)] hover:border-[var(--text-muted)]",
+          : "min-h-[max(var(--control-height-lg),var(--target-size))] w-full rounded-[var(--radius-control-web)] border-[var(--border-default)] bg-[var(--bg-input)] text-[var(--text-primary)] hover:border-[var(--text-muted)]",
         open && "border-[var(--accent-interactive)]",
         disabled && "opacity-50",
         className,
@@ -527,7 +545,7 @@ export function GlassDateRangePicker({
         data-testid={testId}
         onClick={() => !disabled && setOpen((prev) => !prev)}
         className={cn(
-          "inline-flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-[inherit] bg-transparent py-1 ps-3 pe-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed",
+          "erp-picker-btn inline-flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-[inherit] bg-transparent py-1 ps-3 pe-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed",
           variant === "pill" ? "erp-type-label" : "erp-type-body justify-between",
           isActive && variant === "pill" ? "font-semibold" : "font-medium",
         )}
@@ -571,7 +589,7 @@ export function GlassDateRangePicker({
             onChange({ fromDate: "", toDate: "" });
             setOpen(false);
           }}
-          className="me-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] text-current opacity-75 transition-colors hover:bg-[var(--t1-popover-row-hover)] hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+          className="erp-compact-hit me-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] text-current opacity-75 transition-colors hover:bg-[var(--t1-popover-row-hover)] hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
         >
           <X className="size-3.5 shrink-0" aria-hidden="true" />
         </button>
@@ -643,7 +661,7 @@ export function GlassDatePicker({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
 
-  const { hasError, hasMessage, messageId, describedBy, messageContent } =
+  const { hasError, hasMessage, isInvalid, messageId, describedBy, messageContent } =
     resolveFieldAccessibility({
       id,
       generatedId,
@@ -669,9 +687,16 @@ export function GlassDatePicker({
     }
   }, []);
 
-  const trigger = (
-    <>
+  return (
+    <div
+      className={cn(
+        "min-w-0",
+        variant === "pill" ? "inline-flex max-w-full flex-col gap-1.5" : "flex w-full flex-col gap-1.5",
+        wrapperClassName,
+      )}
+    >
       {name ? <input type="hidden" name={name} value={value} required={required} /> : null}
+      {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- Date picker field trigger exposes form validation state via aria-invalid (.erp-input-tactile[aria-invalid="true"]). */}
       <button
         ref={triggerRef}
         id={id}
@@ -681,21 +706,22 @@ export function GlassDatePicker({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-describedby={describedBy}
-        data-invalid={hasError ? "true" : undefined}
+        aria-invalid={isInvalid || undefined}
+        data-invalid={isInvalid ? "true" : undefined}
         data-testid={testId}
         data-active={isActive ? "true" : "false"}
         onClick={() => !disabled && setOpen((prev) => !prev)}
         className={cn(
-          "erp-input-tactile inline-flex max-w-full min-w-0 cursor-pointer items-center justify-between gap-2 border transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-micro)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50",
+          "erp-picker-trigger erp-picker-btn erp-input-tactile inline-flex max-w-full min-w-0 cursor-pointer items-center justify-between gap-2 border transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-micro)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] aria-[invalid=true]:border-[var(--status-danger-fg)] disabled:cursor-not-allowed disabled:opacity-50",
           variant === "pill"
             ? cn(
-                "erp-type-label min-h-[max(2rem,var(--target-size))] rounded-[var(--radius-pill)] py-1 ps-3 pe-2.5 whitespace-nowrap",
+                "erp-type-label min-h-[max(var(--control-height-md),var(--target-size))] rounded-[var(--radius-pill)] py-1 ps-3 pe-2.5 whitespace-nowrap",
                 isActive
                   ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
                   : "border-[var(--border-subtle)] bg-[var(--bg-input)] font-medium text-[var(--text-primary)] hover:border-[var(--border-default)]/70",
               )
-            : "erp-type-body min-h-[max(2rem,var(--target-size))] w-full rounded-[var(--radius-control-web)] border-[var(--border-default)] bg-[var(--bg-input)] ps-3 pe-2.5 py-1 text-[var(--text-primary)] hover:border-[var(--text-muted)] data-[invalid=true]:border-[var(--status-danger-fg)]",
-          open && "border-[var(--accent-interactive)]",
+            : "erp-type-body min-h-[max(var(--control-height-lg),var(--target-size))] w-full rounded-[var(--radius-control-web)] border-[var(--border-default)] bg-[var(--bg-input)] ps-3 pe-2.5 py-1 text-[var(--text-primary)] hover:border-[var(--text-muted)] data-[invalid=true]:border-[var(--status-danger-fg)]",
+          open && !isInvalid && "border-[var(--accent-interactive)]",
           className,
         )}
       >
@@ -733,25 +759,18 @@ export function GlassDatePicker({
         onClose={handleClose}
         dialogLabel={resolvedAriaLabel}
       />
-    </>
-  );
 
-  if (!hasMessage) {
-    return trigger;
-  }
-
-  return (
-    <div className={cn("min-w-0 space-y-1.5", wrapperClassName)}>
-      {trigger}
-      <p
-        id={messageId}
-        className={cn(
-          "erp-type-helper-text",
-          hasError ? "text-[var(--status-danger-fg)]" : "text-[var(--text-muted)]",
-        )}
-      >
-        {messageContent}
-      </p>
+      {hasMessage ? (
+        <p
+          id={messageId}
+          className={cn(
+            "erp-type-helper-text",
+            hasError ? "text-[var(--status-danger-fg)]" : "text-[var(--text-muted)]",
+          )}
+        >
+          {messageContent}
+        </p>
+      ) : null}
     </div>
   );
 }
