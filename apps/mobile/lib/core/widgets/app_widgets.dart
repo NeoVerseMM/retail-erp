@@ -1,3 +1,5 @@
+export 'package:vela_mobile_core/vela_mobile_core.dart' show VelaBottomNavBar, VelaNavDestination;
+
 export 'app_bilingual_name.dart';
 export 'app_bottom_sheet_scaffold.dart';
 export 'app_button.dart';

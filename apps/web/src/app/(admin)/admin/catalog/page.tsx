@@ -579,7 +579,7 @@ function CatalogPageContent({
                     </thead>
                     <tbody>
                       {products.map((product) => {
-                        const prodLabel = formatBilingualName(product.name, product.nameSecondary);
+                        const productName = product.name.trim().normalize("NFC");
                         const marginPct = computeGrossMarginPercent(
                           product.defaultSellingPrice,
                           product.averageCost,
@@ -588,9 +588,6 @@ function CatalogPageContent({
                           (part): part is string => Boolean(part && part.trim().length > 0),
                         );
                         const categoryBrandMeta = metaParts.join(" · ");
-                        const secondaryLineTitle = [prodLabel.secondary, categoryBrandMeta]
-                          .filter(Boolean)
-                          .join(" · ");
                         const detailHref = appendReturnTo(
                           `/admin/catalog/${encodeURIComponent(product.id)}`,
                           currentListUrl,
@@ -629,28 +626,20 @@ function CatalogPageContent({
                                 <Link
                                   href={detailHref}
                                   className={`erp-type-body-strong erp-cell-clamp block text-[var(--text-primary)] hover:text-[var(--accent-interactive)] hover:underline ${
-                                    myanmarScriptClassName(prodLabel.primary) ?? ""
+                                    myanmarScriptClassName(productName) ?? ""
                                   }`.trim()}
-                                  title={prodLabel.primary}
+                                  title={productName}
                                 >
-                                  {prodLabel.primary}
+                                  {productName}
                                 </Link>
-                                {secondaryLineTitle ? (
+                                {categoryBrandMeta ? (
                                   <div
                                     className="erp-type-caption erp-cell-clamp text-[var(--text-muted)]"
-                                    title={secondaryLineTitle}
+                                    title={categoryBrandMeta}
                                   >
-                                    {prodLabel.secondary ? (
-                                      <span className="font-myanmar text-[var(--text-secondary)]">
-                                        {prodLabel.secondary}
-                                        {categoryBrandMeta ? " · " : ""}
-                                      </span>
-                                    ) : null}
-                                    {categoryBrandMeta ? (
-                                      <span className={myanmarScriptClassName(categoryBrandMeta)}>
-                                        {categoryBrandMeta}
-                                      </span>
-                                    ) : null}
+                                    <span className={myanmarScriptClassName(categoryBrandMeta)}>
+                                      {categoryBrandMeta}
+                                    </span>
                                   </div>
                                 ) : null}
                               </div>

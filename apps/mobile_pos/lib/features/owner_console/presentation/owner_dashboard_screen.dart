@@ -101,7 +101,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
               responsive.pagePadding,
               AppSpacing.md,
               responsive.pagePadding,
-              AppSpacing.xxl,
+              VelaBottomNavBar.scrollBottomClearance(context, extra: AppSpacing.xxl),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -165,14 +165,12 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
                             style: AppTypography.bodyStrong(colors.textPrimary, myanmar: isMy),
                           ),
                           const SizedBox(height: AppSpacing.md),
-                          FilledButton.icon(
+                          VelaButton(
+                            label: isMy ? 'ပြန်လည်ဖတ်ရှုမည်' : 'Load Dashboard',
+                            icon: Icons.refresh_rounded,
+                            variant: VelaButtonVariant.primary,
+                            isMyanmar: isMy,
                             onPressed: () => controller.load(),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(140, AppTouchTarget.minSize),
-                              shape: AppRadius.pillShape,
-                            ),
-                            icon: const Icon(Icons.refresh_rounded, size: 18),
-                            label: Text(isMy ? 'ပြန်လည်ဖတ်ရှုမည်' : 'Load Dashboard'),
                           ),
                         ],
                       ),
@@ -214,67 +212,66 @@ class _OwnerFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
     final isCustomDate = businessDate != todayStr && businessDate != yesterdayStr;
+    final String selectedRange = businessDate == todayStr
+        ? 'today'
+        : (businessDate == yesterdayStr ? 'yesterday' : 'custom');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.xs,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: <Widget>[
-            ChoiceChip(
+        VelaSegmentedControl<String>(
+          key: const ValueKey<String>('owner-date-range-toggle'),
+          isMyanmar: isMy,
+          selectedValue: selectedRange,
+          options: <VelaSegmentOption<String>>[
+            VelaSegmentOption<String>(
               key: const ValueKey<String>('owner-date-today'),
-              label: Text(isMy ? 'ယနေ့' : 'Today'),
-              selected: businessDate == todayStr,
-              materialTapTargetSize: MaterialTapTargetSize.padded,
-              onSelected: isLoading ? null : (_) => onSelectDate(todayStr),
+              value: 'today',
+              label: isMy ? 'ယနေ့' : 'Today',
             ),
-            ChoiceChip(
+            VelaSegmentOption<String>(
               key: const ValueKey<String>('owner-date-yesterday'),
-              label: Text(isMy ? 'မနေ့က' : 'Yesterday'),
-              selected: businessDate == yesterdayStr,
-              materialTapTargetSize: MaterialTapTargetSize.padded,
-              onSelected: isLoading ? null : (_) => onSelectDate(yesterdayStr),
+              value: 'yesterday',
+              label: isMy ? 'မနေ့က' : 'Yesterday',
             ),
-            ActionChip(
+            VelaSegmentOption<String>(
               key: const ValueKey<String>('owner-date-calendar'),
-              avatar: Icon(
-                Icons.calendar_today_rounded,
-                size: 16,
-                color: isCustomDate ? colors.accent : colors.textSecondary,
-              ),
-              label: Text(
-                isCustomDate ? businessDate : (isMy ? 'ရက်စွဲရွေး' : 'Pick Date'),
-                style: AppTypography.label(
-                  isCustomDate ? colors.accent : colors.textPrimary,
-                  myanmar: isMy,
-                ).copyWith(fontFeatures: AppTypography.tabularFeatures),
-              ),
-              materialTapTargetSize: MaterialTapTargetSize.padded,
-              onPressed: isLoading ? null : onOpenCalendar,
+              value: 'custom',
+              icon: Icons.calendar_today_rounded,
+              label: isCustomDate ? businessDate : (isMy ? 'ရက်စွဲရွေး' : 'Pick Date'),
             ),
           ],
+          onChanged: isLoading
+              ? null
+              : (next) {
+                  if (next == 'today') {
+                    unawaited(onSelectDate(todayStr));
+                  } else if (next == 'yesterday') {
+                    unawaited(onSelectDate(yesterdayStr));
+                  } else {
+                    onOpenCalendar();
+                  }
+                },
         ),
         const SizedBox(height: AppSpacing.sm),
-        SegmentedButton<bool>(
+        VelaSegmentedControl<bool>(
           key: const ValueKey<String>('owner-branch-scope-toggle'),
-          segments: <ButtonSegment<bool>>[
-            ButtonSegment<bool>(
+          isMyanmar: isMy,
+          selectedValue: allBranches,
+          options: <VelaSegmentOption<bool>>[
+            VelaSegmentOption<bool>(
               value: false,
-              icon: const Icon(Icons.storefront_outlined, size: 16),
-              label: Text(selectedBranchLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
+              icon: Icons.storefront_outlined,
+              label: selectedBranchLabel,
             ),
-            ButtonSegment<bool>(
+            VelaSegmentOption<bool>(
               value: true,
-              icon: const Icon(Icons.domain_rounded, size: 16),
-              label: Text(isMy ? 'ဆိုင်ခွဲအားလုံး' : 'All Branches'),
+              icon: Icons.domain_rounded,
+              label: isMy ? 'ဆိုင်ခွဲအားလုံး' : 'All Branches',
             ),
           ],
-          selected: <bool>{allBranches},
-          onSelectionChanged: isLoading ? null : (set) => onToggleAllBranches(set.first),
+          onChanged: isLoading ? null : (next) => unawaited(onToggleAllBranches(next)),
         ),
       ],
     );
@@ -331,119 +328,96 @@ class _OwnerHeroKpiCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final highContrast = context.isHighContrast;
     final currency = report.currency;
     final scale = report.currencyScale;
     final sales = report.sales;
+    final credit = report.credit;
+    final inventory = report.inventory;
 
-    return Container(
-      key: const ValueKey<String>('owner-hero-kpi-card'),
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      decoration: BoxDecoration(
-        color: highContrast ? colors.primary : null,
-        gradient: highContrast
-            ? null
-            : LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: <Color>[colors.primary, colors.primaryDeep],
-              ),
-        borderRadius: BorderRadius.circular(AppRadius.dialog),
-        border: highContrast ? Border.all(color: colors.controlBorder, width: 1.5) : null,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  isMy ? 'အသားတင် ရောင်းအား' : 'Net Sales',
-                  style: AppTypography.label(colors.heroMuted, myanmar: isMy),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm + 2, vertical: 4),
-                decoration: BoxDecoration(
-                  color: colors.heroBadgeBg,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                ),
-                child: Text(
+    String fmt(String raw) => MoneyFormatter.formatMoney(raw, scale: scale, currency: currency);
+
+    final Decimal netSalesDec = MoneyFormatter.parseOrZero(sales.netSales);
+    final Decimal cashCollectedDec =
+        MoneyFormatter.parseOrZero(sales.cashSales) +
+        MoneyFormatter.parseOrZero(sales.customerCollections);
+    final int collectedPct = netSalesDec > Decimal.zero
+        ? ((cashCollectedDec * Decimal.fromInt(100)) ~/ netSalesDec).toInt().clamp(0, 100)
+        : 0;
+    final double collectedProgress = collectedPct / 100;
+
+    final bool hasOverdueAr = MoneyFormatter.isGreaterThanZero(credit.overdueArTotal);
+    final bool hasStockException = inventory.outOfStockCount > 0 || inventory.lowStockCount > 0;
+    final VelaStatusTone stockTone = inventory.outOfStockCount > 0
+        ? VelaStatusTone.danger
+        : (inventory.lowStockCount > 0 ? VelaStatusTone.warning : VelaStatusTone.success);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            VelaStatusBadge(
+              label:
                   '${report.businessDate} · ${report.branchId == null ? (isMy ? 'ဆိုင်ခွဲအားလုံး' : 'All Branches') : (isMy ? 'ဆိုင်ခွဲ' : 'Branch')}',
-                  style: AppTypography.caption(
-                    colors.onPrimary,
-                    myanmar: isMy,
-                  ).copyWith(fontFeatures: AppTypography.tabularFeatures),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            MoneyFormatter.formatMoney(sales.netSales, scale: scale, currency: currency),
-            style: AppTypography.displayHero(colors.onPrimary, myanmar: isMy),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: <Widget>[
-              _HeroBadgeMetric(
-                label: isMy ? 'စုစုပေါင်းရောင်းအား' : 'Gross Sales',
-                value: MoneyFormatter.formatMoney(
-                  sales.grossSales,
-                  scale: scale,
-                  currency: currency,
-                ),
-              ),
-              _HeroBadgeMetric(
-                label: isMy ? 'ပြန်အမ်းငွေ' : 'Refunds',
-                value: MoneyFormatter.formatMoney(
-                  sales.refundsTotal,
-                  scale: scale,
-                  currency: currency,
-                ),
-              ),
-              _HeroBadgeMetric(
-                label: isMy ? 'ဘောက်ချာ' : 'Invoices',
-                value: '${sales.invoiceCount}',
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HeroBadgeMetric extends StatelessWidget {
-  const _HeroBadgeMetric({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs + 2),
-      decoration: BoxDecoration(
-        color: colors.heroBadgeBg,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Text(label, style: AppTypography.helperText(colors.heroMuted)),
-          Text(
-            value,
-            style: AppTypography.bodyStrong(colors.onPrimary)
-                .copyWith(fontFeatures: AppTypography.tabularFeatures),
-          ),
-        ],
-      ),
+              icon: Icons.calendar_today_rounded,
+              tone: VelaStatusTone.info,
+              compact: true,
+              isMyanmar: isMy,
+            ),
+            const Spacer(),
+            VelaStatusBadge(
+              label: '${sales.invoiceCount} ${isMy ? 'ဘောက်ချာ' : 'invoices'}',
+              icon: Icons.receipt_long_outlined,
+              tone: VelaStatusTone.neutral,
+              compact: true,
+              isMyanmar: isMy,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        VelaMetricStrip(
+          key: const ValueKey<String>('owner-hero-kpi-card'),
+          isMyanmar: isMy,
+          semanticLabel: isMy ? 'ပိုင်ရှင် အဓိက စာရင်းအနှစ်ချုပ်' : 'Owner Key Performance Metrics',
+          items: <VelaMetricItem>[
+            VelaMetricItem(
+              label: isMy ? 'အသားတင် ရောင်းအား' : 'Net Sales',
+              value: fmt(sales.netSales),
+              detail:
+                  '${isMy ? 'စုစုပေါင်း' : 'Gross'} ${fmt(sales.grossSales)} · ${isMy ? 'ပြန်အမ်း' : 'Refunds'} ${fmt(sales.refundsTotal)}',
+              icon: Icons.trending_up_rounded,
+              tone: VelaStatusTone.info,
+            ),
+            VelaMetricItem(
+              label: isMy ? 'ငွေသား ကောက်ခံရရှိမှု' : 'Cash Collected',
+              value: fmt(cashCollectedDec.toString()),
+              progress: collectedProgress,
+              detail: '$collectedPct% ${isMy ? 'အသားတင်ရောင်းအား၏' : 'of net sales'}',
+              icon: Icons.payments_outlined,
+              tone: VelaStatusTone.success,
+            ),
+            VelaMetricItem(
+              label: isMy ? 'ရရန်အကြွေး (AR)' : 'Receivables (AR)',
+              value: fmt(credit.totalOpenAr),
+              detail: hasOverdueAr
+                  ? '${isMy ? 'ရက်လွန်' : 'Overdue'}: ${fmt(credit.overdueArTotal)}'
+                  : (isMy ? 'ရက်လွန် မရှိပါ' : 'No overdue invoices'),
+              icon: Icons.account_balance_wallet_outlined,
+              tone: hasOverdueAr ? VelaStatusTone.warning : VelaStatusTone.neutral,
+            ),
+            VelaMetricItem(
+              label: isMy ? 'လက်ကျန်နည်း' : 'Low Stock',
+              value: '${inventory.lowStockCount}',
+              unitSuffix: 'SKU',
+              detail: inventory.outOfStockCount > 0
+                  ? '${inventory.outOfStockCount} ${isMy ? 'လက်ကျန်ပြတ်' : 'out of stock'}'
+                  : '${inventory.totalSkus} ${isMy ? 'စုစုပေါင်း SKU' : 'total SKUs'}',
+              icon: hasStockException ? null : Icons.inventory_2_outlined,
+              tone: stockTone,
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -551,16 +525,12 @@ class _CashControlSessionsCard extends StatelessWidget {
   final int scale;
   final bool isMy;
 
-  (Color fg, Color bg, IconData icon) _closingColors(AppSemanticColors colors) {
+  (VelaStatusTone tone, IconData icon) _closingBadgeSpec() {
     return switch (cashControl.closingStatus) {
-      OwnerClosingStatus.confirmed => (colors.success, colors.successSoft, Icons.verified_rounded),
-      OwnerClosingStatus.reopened => (colors.warning, colors.warningSoft, Icons.lock_open_rounded),
-      OwnerClosingStatus.partial => (colors.warning, colors.warningSoft, Icons.timelapse_rounded),
-      OwnerClosingStatus.notClosed => (
-        colors.textSecondary,
-        colors.surfaceSubtle,
-        Icons.schedule_rounded,
-      ),
+      OwnerClosingStatus.confirmed => (VelaStatusTone.success, Icons.verified_rounded),
+      OwnerClosingStatus.reopened => (VelaStatusTone.warning, Icons.lock_open_rounded),
+      OwnerClosingStatus.partial => (VelaStatusTone.warning, Icons.timelapse_rounded),
+      OwnerClosingStatus.notClosed => (VelaStatusTone.neutral, Icons.schedule_rounded),
     };
   }
 
@@ -578,7 +548,7 @@ class _CashControlSessionsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final (statusFg, statusBg, statusIcon) = _closingColors(colors);
+    final (statusTone, statusIcon) = _closingBadgeSpec();
     final (varFg, varBg) = _varianceTone(colors, cashControl.totalCashVariance);
     String fmt(String raw) => MoneyFormatter.formatMoney(raw, scale: scale, currency: currency);
 
@@ -597,11 +567,12 @@ class _CashControlSessionsCard extends StatelessWidget {
                   style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMy),
                 ),
               ),
-              _StatusPill(
+              VelaStatusBadge(
                 label: cashControl.closingStatus.label,
                 icon: statusIcon,
-                fg: statusFg,
-                bg: statusBg,
+                tone: statusTone,
+                compact: true,
+                isMyanmar: isMy,
               ),
             ],
           ),
@@ -741,13 +712,14 @@ class _DrawerSessionTile extends StatelessWidget {
                   style: AppTypography.bodyStrong(colors.textPrimary, myanmar: isMy),
                 ),
               ),
-              _StatusPill(
+              VelaStatusBadge(
                 label: session.status,
                 icon: isOpen
                     ? Icons.play_circle_outline_rounded
                     : Icons.check_circle_outline_rounded,
-                fg: isOpen ? colors.accent : colors.success,
-                bg: isOpen ? colors.accentSoft : colors.successSoft,
+                tone: isOpen ? VelaStatusTone.info : VelaStatusTone.success,
+                compact: true,
+                isMyanmar: isMy,
               ),
             ],
           ),
@@ -1134,37 +1106,17 @@ class _OwnerForbiddenEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return _OwnerSurfaceCard(
+    return VelaAlert(
       key: const ValueKey<String>('owner-forbidden-empty-state'),
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      child: Column(
-        children: <Widget>[
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(color: colors.warningSoft, shape: BoxShape.circle),
-            alignment: Alignment.center,
-            child: Icon(Icons.lock_person_outlined, size: 28, color: colors.warning),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            isMy ? 'ပိုင်ရှင် ဒက်ရှ်ဘုတ် ခွင့်ပြုချက် မရှိပါ' : 'Owner Console Restricted',
-            textAlign: TextAlign.center,
-            style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMy),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            detail != null && detail!.trim().isNotEmpty
-                ? detail!
-                : (isMy
-                      ? 'ဤအကောင့်တွင် reports.read ခွင့်ပြုချက် မရှိပါ။ ဆိုင်ပိုင်ရှင် သို့မဟုတ် မန်နေဂျာအကောင့်ဖြင့် ဝင်ရောက်ပါ။'
-                      : 'Your staff role does not include reports.read permission. Sign in with an Owner or Manager account to view branch KPIs.'),
-            textAlign: TextAlign.center,
-            style: AppTypography.body(colors.textSecondary, myanmar: isMy),
-          ),
-        ],
-      ),
+      tone: VelaStatusTone.warning,
+      icon: Icons.lock_person_outlined,
+      title: isMy ? 'ပိုင်ရှင် ဒက်ရှ်ဘုတ် ခွင့်ပြုချက် မရှိပါ' : 'Owner Console Restricted',
+      description: detail != null && detail!.trim().isNotEmpty
+          ? detail!
+          : (isMy
+                ? 'ဤအကောင့်တွင် reports.read ခွင့်ပြုချက် မရှိပါ။ ဆိုင်ပိုင်ရှင် သို့မဟုတ် မန်နေဂျာအကောင့်ဖြင့် ဝင်ရောက်ပါ။'
+                : 'Your staff role does not include reports.read permission. Sign in with an Owner or Manager account to view branch KPIs.'),
+      isMyanmar: isMy,
     );
   }
 }
@@ -1178,43 +1130,21 @@ class _OwnerErrorBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: colors.dangerSoft,
-        borderRadius: BorderRadius.circular(AppRadius.control),
-        border: Border.all(color: colors.dangerBorder),
-      ),
-      child: Row(
-        children: <Widget>[
-          Icon(Icons.error_outline_rounded, color: colors.danger, size: 20),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(message, style: AppTypography.caption(colors.danger, myanmar: isMy)),
-          ),
-          TextButton(
-            onPressed: onRetry,
-            style: TextButton.styleFrom(
-              minimumSize: const Size(AppTouchTarget.minSize, AppTouchTarget.minSize),
-            ),
-            child: Text(isMy ? 'ပြန်စမ်းမည်' : 'Retry'),
-          ),
-        ],
-      ),
+    return VelaAlert(
+      title: isMy ? 'ဒက်ရှ်ဘုတ် ဖတ်ရှုမှု မအောင်မြင်ပါ' : 'Unable to load Owner Console',
+      description: message,
+      tone: VelaStatusTone.danger,
+      actionLabel: isMy ? 'ပြန်စမ်းမည်' : 'Retry',
+      onAction: onRetry,
+      isMyanmar: isMy,
     );
   }
 }
 
 class _OwnerSurfaceCard extends StatelessWidget {
-  const _OwnerSurfaceCard({
-    super.key,
-    required this.child,
-    this.padding = const EdgeInsets.all(AppSpacing.lg),
-  });
+  const _OwnerSurfaceCard({super.key, required this.child});
 
   final Widget child;
-  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
@@ -1234,7 +1164,7 @@ class _OwnerSurfaceCard extends StatelessWidget {
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: radius, side: borderSide),
       clipBehavior: Clip.antiAlias,
-      child: Padding(padding: padding, child: child),
+      child: Padding(padding: const EdgeInsets.all(AppSpacing.lg), child: child),
     );
 
     if (isDark || highContrast) {
@@ -1351,31 +1281,6 @@ class _MiniMetric extends StatelessWidget {
               .copyWith(fontWeight: FontWeight.w600, fontFeatures: AppTypography.tabularFeatures),
         ),
       ],
-    );
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.label, required this.icon, required this.fg, required this.bg});
-
-  final String label;
-  final IconData icon;
-  final Color fg;
-  final Color bg;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm + 2, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadius.pill)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(icon, size: 14, color: fg),
-          const SizedBox(width: 4),
-          Text(label, style: AppTypography.label(fg)),
-        ],
-      ),
     );
   }
 }

@@ -397,51 +397,38 @@ class CustomerSettingsBody extends ConsumerWidget {
               : null,
         ),
         const SizedBox(height: AppSpacing.xs),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.xs,
-          children: <Widget>[
-            _PreferenceChoiceChip(
+        VelaSegmentedControl<AppThemePreference>(
+          key: const ValueKey<String>('vela-settings-theme-segment'),
+          semanticLabel: l10n.appearanceLabel,
+          selectedValue: prefs.themeMode,
+          isMyanmar: isMyanmar,
+          onChanged: prefs.isUpdating
+              ? null
+              : (AppThemePreference next) {
+                  _maybeHaptic(prefs.hapticsEnabled);
+                  unawaited(
+                    ref
+                        .read(preferencesControllerProvider.notifier)
+                        .updatePreferences(themeMode: next),
+                  );
+                },
+          options: <VelaSegmentOption<AppThemePreference>>[
+            VelaSegmentOption<AppThemePreference>(
+              value: AppThemePreference.light,
               label: l10n.themeLight,
-              icon: Icons.light_mode_outlined,
-              selected: prefs.themeMode == AppThemePreference.light,
-              enabled: !prefs.isUpdating,
-              onSelected: () {
-                _maybeHaptic(prefs.hapticsEnabled);
-                unawaited(
-                  ref
-                      .read(preferencesControllerProvider.notifier)
-                      .updatePreferences(themeMode: AppThemePreference.light),
-                );
-              },
+              icon: (isLargeText || responsive.isCompactPhone) ? null : Icons.light_mode_outlined,
             ),
-            _PreferenceChoiceChip(
+            VelaSegmentOption<AppThemePreference>(
+              value: AppThemePreference.dark,
               label: l10n.themeDark,
-              icon: Icons.dark_mode_outlined,
-              selected: prefs.themeMode == AppThemePreference.dark,
-              enabled: !prefs.isUpdating,
-              onSelected: () {
-                _maybeHaptic(prefs.hapticsEnabled);
-                unawaited(
-                  ref
-                      .read(preferencesControllerProvider.notifier)
-                      .updatePreferences(themeMode: AppThemePreference.dark),
-                );
-              },
+              icon: (isLargeText || responsive.isCompactPhone) ? null : Icons.dark_mode_outlined,
             ),
-            _PreferenceChoiceChip(
+            VelaSegmentOption<AppThemePreference>(
+              value: AppThemePreference.system,
               label: l10n.themeSystem,
-              icon: Icons.settings_suggest_outlined,
-              selected: prefs.themeMode == AppThemePreference.system,
-              enabled: !prefs.isUpdating,
-              onSelected: () {
-                _maybeHaptic(prefs.hapticsEnabled);
-                unawaited(
-                  ref
-                      .read(preferencesControllerProvider.notifier)
-                      .updatePreferences(themeMode: AppThemePreference.system),
-                );
-              },
+              icon: (isLargeText || responsive.isCompactPhone)
+                  ? null
+                  : Icons.settings_suggest_outlined,
             ),
           ],
         ),
@@ -457,37 +444,31 @@ class CustomerSettingsBody extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.xs),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.xs,
-          children: <Widget>[
-            _PreferenceChoiceChip(
+        VelaSegmentedControl<AppLocaleCode>(
+          key: const ValueKey<String>('vela-settings-locale-segment'),
+          semanticLabel: l10n.languageLabel,
+          selectedValue: prefs.locale,
+          isMyanmar: isMyanmar,
+          onChanged: prefs.isUpdating
+              ? null
+              : (AppLocaleCode next) {
+                  _maybeHaptic(prefs.hapticsEnabled);
+                  unawaited(
+                    ref
+                        .read(preferencesControllerProvider.notifier)
+                        .updatePreferences(locale: next),
+                  );
+                },
+          options: <VelaSegmentOption<AppLocaleCode>>[
+            VelaSegmentOption<AppLocaleCode>(
+              value: AppLocaleCode.en,
               label: l10n.languageEnglish,
-              icon: Icons.translate_outlined,
-              selected: prefs.locale == AppLocaleCode.en,
-              enabled: !prefs.isUpdating,
-              onSelected: () {
-                _maybeHaptic(prefs.hapticsEnabled);
-                unawaited(
-                  ref
-                      .read(preferencesControllerProvider.notifier)
-                      .updatePreferences(locale: AppLocaleCode.en),
-                );
-              },
+              icon: (isLargeText || responsive.isCompactPhone) ? null : Icons.translate_outlined,
             ),
-            _PreferenceChoiceChip(
+            VelaSegmentOption<AppLocaleCode>(
+              value: AppLocaleCode.my,
               label: l10n.languageMyanmar,
-              icon: Icons.translate_outlined,
-              selected: prefs.locale == AppLocaleCode.my,
-              enabled: !prefs.isUpdating,
-              onSelected: () {
-                _maybeHaptic(prefs.hapticsEnabled);
-                unawaited(
-                  ref
-                      .read(preferencesControllerProvider.notifier)
-                      .updatePreferences(locale: AppLocaleCode.my),
-                );
-              },
+              icon: (isLargeText || responsive.isCompactPhone) ? null : Icons.translate_outlined,
             ),
           ],
         ),
@@ -748,11 +729,7 @@ class _PreferenceSwitchRow extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   ExcludeSemantics(
-                    child: Switch(
-                      value: value,
-                      onChanged: onChanged,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
+                    child: VelaSwitch(value: value, enableHaptics: false, onChanged: onChanged),
                   ),
                 ],
               ),
@@ -818,45 +795,6 @@ class _SettingsActionRow extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _PreferenceChoiceChip extends StatelessWidget {
-  const _PreferenceChoiceChip({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.enabled,
-    required this.onSelected,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final bool enabled;
-  final VoidCallback onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return ChoiceChip(
-      avatar: Icon(
-        selected ? Icons.check_circle : icon,
-        size: 18,
-        color: selected ? colors.accent : colors.textSecondary,
-      ),
-      label: Text(
-        label,
-        style: AppTypography.withMyanmarSafety(
-          AppTypography.label(selected ? colors.accent : colors.textPrimary, myanmar: true),
-        ),
-      ),
-      selected: selected,
-      showCheckmark: false,
-      materialTapTargetSize: MaterialTapTargetSize.padded,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs + 2),
-      onSelected: enabled ? (_) => onSelected() : null,
     );
   }
 }

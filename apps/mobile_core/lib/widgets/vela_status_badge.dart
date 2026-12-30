@@ -7,7 +7,9 @@ import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
 /// Shared opaque pill status badge with WCAG 2.1 AA contrast across all 4 themes,
-/// optional semantic icon, responsive scaling, and Myanmar Unicode line-height safety.
+/// optional crisp semantic hairline border, compact micro-icon sizing,
+/// responsive scaling, and Myanmar stacked-diacritic line-height safety
+/// (`height: 1.75` for Myanmar Unicode labels so tall vowels never clip).
 class VelaStatusBadge extends StatelessWidget {
   const VelaStatusBadge({
     super.key,
@@ -16,6 +18,7 @@ class VelaStatusBadge extends StatelessWidget {
     this.icon,
     this.compact = false,
     this.isMyanmar = false,
+    this.showBorder = true,
   });
 
   final String label;
@@ -23,6 +26,7 @@ class VelaStatusBadge extends StatelessWidget {
   final IconData? icon;
   final bool compact;
   final bool isMyanmar;
+  final bool showBorder;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +39,7 @@ class VelaStatusBadge extends StatelessWidget {
       VelaStatusTone.neutral => (
         bg: colors.surfaceSubtle,
         fg: colors.textSecondary,
-        border: colors.controlBorder,
+        border: highContrast ? colors.controlBorder : colors.border,
       ),
       VelaStatusTone.info => (
         bg: colors.accentSoft,
@@ -65,11 +69,12 @@ class VelaStatusBadge extends StatelessWidget {
     };
 
     final double fontSize = responsive.fontSize(compact ? 11.5 : 12.5, min: 11, max: 15);
-    final double iconSize = responsive.iconSize(compact ? 13 : 14.5, min: 12, max: 18);
+    final double iconSize = responsive.iconSize(compact ? 12.5 : 14, min: 11.5, max: 17);
     final EdgeInsets padding = EdgeInsets.symmetric(
-      horizontal: compact ? 8 : 10,
-      vertical: hasMyanmar ? (compact ? 3.5 : 5) : (compact ? 3 : 4),
+      horizontal: compact ? 8.5 : 10.5,
+      vertical: hasMyanmar ? (compact ? 4 : 5.5) : (compact ? 3.5 : 4.5),
     );
+    final bool renderBorder = showBorder || highContrast;
 
     return AnimatedContainer(
       duration: AppMotion.duration(context, AppMotion.feedback),
@@ -78,8 +83,13 @@ class VelaStatusBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.bg,
         borderRadius: BorderRadius.circular(AppRadius.badge),
-        border: highContrast
-            ? Border.all(color: palette.border, width: VelaConstants.borderWidthHairline)
+        border: renderBorder
+            ? Border.all(
+                color: palette.border,
+                width: highContrast
+                    ? VelaConstants.borderWidthHighContrast
+                    : VelaConstants.borderWidthHairline,
+              )
             : null,
       ),
       child: Row(
@@ -94,8 +104,16 @@ class VelaStatusBadge extends StatelessWidget {
             child: Text(
               label,
               softWrap: true,
+              textHeightBehavior: const TextHeightBehavior(
+                applyHeightToFirstAscent: true,
+                applyHeightToLastDescent: true,
+              ),
               style: AppTypography.withMyanmarSafety(
-                AppTypography.label(palette.fg, myanmar: hasMyanmar).copyWith(fontSize: fontSize),
+                AppTypography.label(palette.fg, myanmar: hasMyanmar).copyWith(
+                  fontSize: fontSize,
+                  height: hasMyanmar ? 1.75 : 1.35,
+                  letterSpacing: hasMyanmar ? 0 : 0.1,
+                ),
                 forceLineHeight: hasMyanmar,
               ),
             ),

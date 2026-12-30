@@ -483,6 +483,21 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
     state = state.copyWith(cart: updated, clearDiscountOverride: true, clearStatus: true);
   }
 
+  void restoreLine(int index, PosCartLine line) {
+    final existingIdx = state.cart.indexWhere((l) => l.product.productId == line.product.productId);
+    final updated = List<PosCartLine>.of(state.cart);
+    if (existingIdx >= 0) {
+      final existing = updated[existingIdx];
+      final combined =
+          MoneyFormatter.parseOrZero(existing.quantity) + MoneyFormatter.parseOrZero(line.quantity);
+      updated[existingIdx] = existing.copyWith(quantity: combined.toString());
+    } else {
+      final insertAt = index.clamp(0, updated.length);
+      updated.insert(insertAt, line);
+    }
+    state = state.copyWith(cart: updated, clearDiscountOverride: true, clearStatus: true);
+  }
+
   void selectLineUnit(int index, PosUnitOption unit) {
     if (index < 0 || index >= state.cart.length) return;
     final updated = List<PosCartLine>.of(state.cart);

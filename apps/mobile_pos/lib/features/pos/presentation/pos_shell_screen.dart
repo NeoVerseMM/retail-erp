@@ -298,38 +298,31 @@ class _PosShellScreenState extends ConsumerState<PosShellScreen> {
     final activeBranch = workspace.activeBranch;
     final canSwitchBranch = workspace.branches.length > 1;
 
-    final destinations = <NavigationDestination>[
-      NavigationDestination(
-        icon: const Icon(Icons.point_of_sale_outlined),
-        selectedIcon: const Icon(Icons.point_of_sale_rounded),
+    final destinations = <VelaNavDestination>[
+      VelaNavDestination(
+        icon: Icons.point_of_sale_outlined,
+        selectedIcon: Icons.point_of_sale_rounded,
         label: isMy ? 'ကောင်တာ' : 'Register',
       ),
-      NavigationDestination(
-        icon: Badge(
-          isLabelVisible: pendingCount > 0,
-          label: Text('$pendingCount'),
-          child: const Icon(Icons.cloud_sync_outlined),
-        ),
-        selectedIcon: Badge(
-          isLabelVisible: pendingCount > 0,
-          label: Text('$pendingCount'),
-          child: const Icon(Icons.cloud_sync_rounded),
-        ),
+      VelaNavDestination(
+        icon: Icons.cloud_sync_outlined,
+        selectedIcon: Icons.cloud_sync_rounded,
         label: isMy ? 'အော့ဖ်လိုင်း' : 'Outbox',
+        badgeCount: pendingCount,
       ),
-      NavigationDestination(
-        icon: const Icon(Icons.inventory_2_outlined),
-        selectedIcon: const Icon(Icons.inventory_2_rounded),
+      VelaNavDestination(
+        icon: Icons.inventory_2_outlined,
+        selectedIcon: Icons.inventory_2_rounded,
         label: isMy ? 'လက်ကျန်စစ်' : 'Stock',
       ),
-      NavigationDestination(
-        icon: const Icon(Icons.insights_outlined),
-        selectedIcon: const Icon(Icons.insights_rounded),
+      VelaNavDestination(
+        icon: Icons.analytics_outlined,
+        selectedIcon: Icons.analytics_rounded,
         label: isMy ? 'ဆိုင်ရှင်' : 'Owner',
       ),
-      NavigationDestination(
-        icon: const Icon(Icons.print_outlined),
-        selectedIcon: const Icon(Icons.print_rounded),
+      VelaNavDestination(
+        icon: Icons.print_outlined,
+        selectedIcon: Icons.print_rounded,
         label: isMy ? 'ပရင်တာ' : 'Printer',
       ),
     ];
@@ -359,8 +352,8 @@ class _PosShellScreenState extends ConsumerState<PosShellScreen> {
         label: Text(isMy ? 'လက်ကျန်စစ်' : 'Stock'),
       ),
       NavigationRailDestination(
-        icon: const Icon(Icons.insights_outlined),
-        selectedIcon: const Icon(Icons.insights_rounded),
+        icon: const Icon(Icons.analytics_outlined),
+        selectedIcon: const Icon(Icons.analytics_rounded),
         label: Text(isMy ? 'ဆိုင်ရှင်' : 'Owner'),
       ),
       NavigationRailDestination(
@@ -469,6 +462,7 @@ class _PosShellScreenState extends ConsumerState<PosShellScreen> {
 
     return Scaffold(
       backgroundColor: colors.canvas,
+      extendBody: !isTablet,
       appBar: AppBar(
         toolbarHeight: isMy ? 62 : 58,
         titleSpacing: isCompactPhone ? AppSpacing.sm : NavigationToolbar.kMiddleSpacing,
@@ -609,29 +603,26 @@ class _PosShellScreenState extends ConsumerState<PosShellScreen> {
       body: Column(
         children: <Widget>[
           if (workspace.lastStatusMessage != null && workspace.lastStatusMessage!.isNotEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: AppSpacing.xs + 3,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xs, AppSpacing.md, 0),
+              child: VelaAlert(
+                key: const ValueKey<String>('pos-shell-status-alert'),
+                title: workspace.lastStatusMessage!,
+                tone: _statusAlertTone(workspace.lastStatusMessage!, connectivity.isOffline),
+                isMyanmar: isMy,
               ),
-              decoration: BoxDecoration(
-                color: colors.accentSoft,
-                border: Border(bottom: BorderSide(color: colors.accentSoftBorder)),
-              ),
-              child: Row(
-                children: <Widget>[
-                  Icon(Icons.info_outline_rounded, size: 15, color: colors.accent),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      workspace.lastStatusMessage!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.caption(colors.accent, myanmar: isMy),
-                    ),
-                  ),
-                ],
+            )
+          else if (connectivity.isOffline)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xs, AppSpacing.md, 0),
+              child: VelaAlert(
+                key: const ValueKey<String>('pos-shell-offline-alert'),
+                title: isMy
+                    ? 'အော့ဖ်လိုင်းမုဒ် — အရောင်းများကို Outbox တွင် သိမ်းဆည်းမည်'
+                    : 'Offline mode — sales will queue in Outbox',
+                tone: VelaStatusTone.warning,
+                icon: Icons.cloud_off_rounded,
+                isMyanmar: isMy,
               ),
             ),
           Expanded(
@@ -653,22 +644,12 @@ class _PosShellScreenState extends ConsumerState<PosShellScreen> {
       ),
       bottomNavigationBar: isTablet
           ? null
-          : Container(
-              decoration: BoxDecoration(
-                color: colors.surface,
-                border: Border(
-                  top: BorderSide(
-                    color: highContrast ? colors.controlBorder : colors.border,
-                    width: 1,
-                  ),
-                ),
-              ),
-              child: NavigationBar(
-                selectedIndex: _selectedTab,
-                animationDuration: AppMotion.duration(context, AppMotion.normal),
-                onDestinationSelected: _selectTab,
-                destinations: destinations,
-              ),
+          : VelaBottomNavBar(
+              selectedIndex: _selectedTab,
+              isMyanmar: isMy,
+              animationDuration: AppMotion.duration(context, VelaBottomNavBar.defaultGlideDuration),
+              onDestinationSelected: _selectTab,
+              destinations: destinations,
             ),
     );
   }
@@ -732,34 +713,112 @@ class _ConnectivityChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final bg = isOffline ? colors.warningSoft : colors.successSoft;
-    final fg = isOffline ? colors.warning : colors.success;
-    final border = isOffline ? colors.warningBorder : colors.successBorder;
     final label = isOffline
         ? (isMy ? 'အော့ဖ်လိုင်း' : 'Offline')
         : (isMy ? 'အွန်လိုင်း' : 'Online');
+    final icon = isOffline ? Icons.cloud_off_rounded : Icons.cloud_done_rounded;
+    if (!compact) {
+      return VelaStatusBadge(
+        label: label,
+        tone: isOffline ? VelaStatusTone.warning : VelaStatusTone.success,
+        icon: icon,
+        compact: true,
+        isMyanmar: isMy,
+      );
+    }
+    final bg = isOffline ? colors.warningSoft : colors.successSoft;
+    final fg = isOffline ? colors.warning : colors.success;
+    final border = isOffline ? colors.warningBorder : colors.successBorder;
     return Semantics(
       label: label,
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: compact ? 8 : AppSpacing.sm + 2, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(AppRadius.pill),
           border: Border.all(color: border),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(
-              isOffline ? Icons.cloud_off_rounded : Icons.cloud_done_rounded,
-              size: 14,
-              color: fg,
-            ),
-            if (!compact) ...<Widget>[
-              const SizedBox(width: 4),
-              Text(label, style: AppTypography.label(fg, myanmar: isMy)),
+        child: Icon(icon, size: 14, color: fg),
+      ),
+    );
+  }
+}
+
+VelaStatusTone _statusAlertTone(String message, bool isOffline) {
+  final lower = message.toLowerCase();
+  if (lower.contains('error') || lower.contains('failed') || lower.contains('does not allow')) {
+    return VelaStatusTone.danger;
+  }
+  if (isOffline || lower.contains('offline') || lower.contains('pending')) {
+    return VelaStatusTone.warning;
+  }
+  return VelaStatusTone.info;
+}
+
+class _PosSwitchRow extends StatelessWidget {
+  const _PosSwitchRow({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.value,
+    required this.onChanged,
+    required this.isMy,
+    this.enableHaptics = true,
+  });
+
+  final String title;
+  final String? subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final bool isMy;
+  final bool enableHaptics;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      onTap: () => onChanged(!value),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: VelaConstants.minTouchTarget),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs + 2),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      title,
+                      style: AppTypography.withMyanmarSafety(
+                        AppTypography.body(colors.textPrimary, myanmar: isMy),
+                        forceLineHeight: isMy,
+                      ),
+                    ),
+                    if (subtitle != null && subtitle!.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        style: AppTypography.withMyanmarSafety(
+                          AppTypography.caption(colors.textMuted, myanmar: isMy),
+                          forceLineHeight: isMy,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              VelaSwitch(
+                value: value,
+                onChanged: onChanged,
+                semanticLabel: title,
+                enableHaptics: enableHaptics,
+              ),
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -859,25 +918,15 @@ class _CustomerPickerSheetState extends ConsumerState<_CustomerPickerSheet> {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            TextField(
-              key: const ValueKey<String>('pos-customer-search'),
+            VelaSearchField(
+              fieldKey: const ValueKey<String>('pos-customer-search'),
               controller: _searchController,
+              hintText: widget.isMy
+                  ? 'အမည် / ဖုန်း / Vela ကုဒ် (CUST-...) ရှာပါ...'
+                  : 'Search name, phone, or Vela Member code (CUST-...)...',
+              isMyanmar: widget.isMy,
               onChanged: (v) => setState(() => _query = v),
-              decoration: InputDecoration(
-                hintText: widget.isMy
-                    ? 'အမည် / ဖုန်း / Vela ကုဒ် (CUST-...) ရှာပါ...'
-                    : 'Search name, phone, or Vela Member code (CUST-...)...',
-                prefixIcon: const Icon(Icons.person_search_rounded),
-                suffixIcon: _query.isNotEmpty
-                    ? IconButton(
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
-                        icon: const Icon(Icons.clear_rounded),
-                      )
-                    : null,
-              ),
+              onClear: () => setState(() => _query = ''),
             ),
             const SizedBox(height: AppSpacing.md),
             Expanded(
@@ -1125,11 +1174,12 @@ class _RegisterTabState extends ConsumerState<_RegisterTab> {
     _discountController.clear();
     _tenderedController.clear();
     final docNo = sale.syncedInvoiceNumber ?? sale.offlineReceiptNumber;
-    VelaSnackBar.show(
+    VelaToast.show(
       context,
-      message: sale.status == OfflineSaleStatus.synced
-          ? 'Sale completed · $docNo'
-          : 'Saved to Offline Outbox · $docNo',
+      title: sale.status == OfflineSaleStatus.synced
+          ? (widget.isMy ? 'အရောင်းအတည်ပြုပြီး' : 'Sale completed')
+          : (widget.isMy ? 'အော့ဖ်လိုင်း Outbox သို့ သိမ်းပြီး' : 'Saved to Offline Outbox'),
+      description: docNo,
       tone: sale.status == OfflineSaleStatus.synced
           ? VelaStatusTone.success
           : VelaStatusTone.warning,
@@ -1235,38 +1285,17 @@ class _RegisterTabState extends ConsumerState<_RegisterTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              TextField(
-                key: const ValueKey<String>('pos-catalog-search'),
+              VelaSearchField(
+                fieldKey: const ValueKey<String>('pos-catalog-search'),
                 controller: _searchController,
+                hintText: widget.isMy
+                    ? 'ပစ္စည်းအမည် / SKU / Barcode ရှာဖွေပါ...'
+                    : 'Search product, SKU, or barcode...',
+                isMyanmar: widget.isMy,
                 onChanged: (v) => setState(() => _query = v),
-                decoration: InputDecoration(
-                  hintText: widget.isMy
-                      ? 'ပစ္စည်းအမည် / SKU / Barcode ရှာဖွေပါ...'
-                      : 'Search product, Myanmar name, SKU, or barcode...',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      if (_query.isNotEmpty)
-                        IconButton(
-                          tooltip: 'Clear search',
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _query = '');
-                          },
-                          icon: const Icon(Icons.clear_rounded),
-                        ),
-                      IconButton(
-                        key: const ValueKey<String>('pos-scan-barcode-button'),
-                        tooltip: widget.isMy
-                            ? 'Barcode / Member QR စကင်န်ဖတ်မည်'
-                            : 'Scan Barcode or Member QR',
-                        onPressed: _openScanner,
-                        icon: Icon(Icons.qr_code_scanner_rounded, color: colors.primary),
-                      ),
-                    ],
-                  ),
-                ),
+                onClear: () => setState(() => _query = ''),
+                onScanPressed: _openScanner,
+                scanLabel: widget.isMy ? 'စကင်န်' : 'Scan',
               ),
               const SizedBox(height: AppSpacing.sm),
               SingleChildScrollView(
@@ -1278,7 +1307,9 @@ class _RegisterTabState extends ConsumerState<_RegisterTab> {
                       icon: activeCustomer?.isWalkIn == false
                           ? Icons.person_rounded
                           : Icons.person_outline_rounded,
-                      label: activeCustomer?.name ?? (widget.isMy ? 'Walk-in ဖောက်သည်' : 'Walk-In'),
+                      label: activeCustomer == null || activeCustomer.isWalkIn
+                          ? (widget.isMy ? 'Walk-in ဖောက်သည်' : 'Walk-In')
+                          : activeCustomer.name,
                       fg: activeCustomer?.isWalkIn == false ? colors.accent : colors.textPrimary,
                       bg: activeCustomer?.isWalkIn == false
                           ? colors.accentSoft
@@ -1300,6 +1331,15 @@ class _RegisterTabState extends ConsumerState<_RegisterTab> {
                       fg: colors.textPrimary,
                       bg: colors.surfaceSubtle,
                       onTap: _openHeldCarts,
+                    ),
+                    const SizedBox(width: AppSpacing.xs + 2),
+                    _StatusMetaPill(
+                      key: const ValueKey<String>('pos-scan-barcode-button'),
+                      icon: Icons.qr_code_scanner_rounded,
+                      label: widget.isMy ? 'QR' : 'QR',
+                      fg: colors.accent,
+                      bg: colors.accentSoft,
+                      onTap: _openScanner,
                     ),
                     const SizedBox(width: AppSpacing.xs + 2),
                     _StatusMetaPill(
@@ -1420,7 +1460,9 @@ class _RegisterTabState extends ConsumerState<_RegisterTab> {
                         responsive.pagePadding,
                         AppSpacing.sm,
                         responsive.pagePadding,
-                        AppSpacing.xxl,
+                        workspace.cart.isNotEmpty
+                            ? AppSpacing.md
+                            : VelaBottomNavBar.scrollBottomClearance(ctx, extra: AppSpacing.xxl),
                       ),
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: columns,
@@ -1605,7 +1647,7 @@ class _RegisterTabState extends ConsumerState<_RegisterTab> {
                 AppSpacing.lg,
                 AppSpacing.xs,
                 AppSpacing.lg,
-                AppSpacing.md,
+                AppSpacing.sm,
               ),
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -1868,21 +1910,23 @@ class _CartCheckoutPanelState extends ConsumerState<_CartCheckoutPanel> {
                     ),
                   ),
                   if (workspace.cart.isNotEmpty) ...<Widget>[
-                    TextButton.icon(
+                    VelaButton(
                       key: const ValueKey<String>('pos-park-cart-button'),
+                      label: widget.isMy ? 'ဆိုင်းထား' : 'Hold',
+                      icon: Icons.pause_circle_outline_rounded,
+                      variant: VelaButtonVariant.tonal,
+                      size: VelaButtonSize.compact,
+                      isLoading: workspace.isParkingCart,
+                      isMyanmar: widget.isMy,
                       onPressed: workspace.isParkingCart ? null : widget.onParkCart,
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(AppTouchTarget.minSize, AppTouchTarget.minSize),
-                      ),
-                      icon: const Icon(Icons.pause_circle_outline_rounded, size: 17),
-                      label: Text(widget.isMy ? 'ဆိုင်းထား' : 'Hold'),
                     ),
-                    TextButton(
+                    const SizedBox(width: AppSpacing.xs),
+                    VelaButton(
+                      label: widget.isMy ? 'ရှင်းမည်' : 'Clear',
+                      variant: VelaButtonVariant.ghost,
+                      size: VelaButtonSize.compact,
+                      isMyanmar: widget.isMy,
                       onPressed: controller.clearCart,
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(AppTouchTarget.minSize, AppTouchTarget.minSize),
-                      ),
-                      child: Text(widget.isMy ? 'ရှင်းမည်' : 'Clear'),
                     ),
                   ],
                 ],
@@ -1978,15 +2022,25 @@ class _CartCheckoutPanelState extends ConsumerState<_CartCheckoutPanel> {
                   style: AppTypography.label(colors.textSecondary, myanmar: widget.isMy),
                 ),
                 const SizedBox(height: AppSpacing.xs),
-                SegmentedButton<PosDiscountType>(
-                  segments: const <ButtonSegment<PosDiscountType>>[
-                    ButtonSegment(value: PosDiscountType.none, label: Text('None')),
-                    ButtonSegment(value: PosDiscountType.fixed, label: Text('Fixed')),
-                    ButtonSegment(value: PosDiscountType.percentage, label: Text('%')),
+                VelaSegmentedControl<PosDiscountType>(
+                  key: const ValueKey<String>('pos-discount-type-toggle'),
+                  isMyanmar: widget.isMy,
+                  selectedValue: workspace.discountType,
+                  options: <VelaSegmentOption<PosDiscountType>>[
+                    VelaSegmentOption<PosDiscountType>(
+                      value: PosDiscountType.none,
+                      label: widget.isMy ? 'မရှိ' : 'None',
+                    ),
+                    VelaSegmentOption<PosDiscountType>(
+                      value: PosDiscountType.fixed,
+                      label: widget.isMy ? 'ပမာဏ' : 'Fixed',
+                    ),
+                    const VelaSegmentOption<PosDiscountType>(
+                      value: PosDiscountType.percentage,
+                      label: '%',
+                    ),
                   ],
-                  selected: <PosDiscountType>{workspace.discountType},
-                  onSelectionChanged: (set) {
-                    final nextType = set.first;
+                  onChanged: (nextType) {
                     controller.setDiscount(
                       type: nextType,
                       value: nextType == PosDiscountType.none
@@ -1997,65 +2051,58 @@ class _CartCheckoutPanelState extends ConsumerState<_CartCheckoutPanel> {
                 ),
                 if (workspace.discountType != PosDiscountType.none) ...<Widget>[
                   const SizedBox(height: AppSpacing.sm),
-                  TextField(
-                    key: const ValueKey<String>('pos-discount-input'),
+                  VelaTextField(
+                    fieldKey: const ValueKey<String>('pos-discount-input'),
                     controller: widget.discountController,
+                    normalizeMyanmarDigits: true,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    label: workspace.discountType == PosDiscountType.percentage
+                        ? 'Discount % (max ${widget.session.maxDiscountPercent}%)'
+                        : 'Discount Amount (${widget.session.defaultCurrency})',
+                    prefixText: workspace.discountType == PosDiscountType.percentage
+                        ? '%'
+                        : widget.session.defaultCurrency,
+                    isMyanmar: widget.isMy,
                     onChanged: (v) => controller.setDiscount(
                       type: workspace.discountType,
                       value: normalizeMyanmarDigits(v.trim()),
-                    ),
-                    decoration: InputDecoration(
-                      labelText: workspace.discountType == PosDiscountType.percentage
-                          ? 'Discount % (max ${widget.session.maxDiscountPercent}%)'
-                          : 'Discount Amount (${widget.session.defaultCurrency})',
                     ),
                   ),
                 ],
                 if (totals.exceedsRoleDiscountCap) ...<Widget>[
                   const SizedBox(height: AppSpacing.sm),
                   if (workspace.hasDiscountOverride)
-                    Container(
-                      padding: const EdgeInsets.all(AppSpacing.sm + 2),
-                      decoration: BoxDecoration(
-                        color: colors.successSoft,
-                        borderRadius: BorderRadius.circular(AppRadius.control),
-                      ),
-                      child: Row(
-                        children: <Widget>[
-                          Icon(Icons.verified_user_rounded, size: 18, color: colors.success),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Text(
-                              'Manager override approved by ${workspace.activeDiscountApprovedBy ?? 'Manager'}',
-                              style: AppTypography.caption(colors.success),
-                            ),
-                          ),
-                        ],
-                      ),
+                    VelaAlert(
+                      title: 'Manager override approved',
+                      description: 'Approved by ${workspace.activeDiscountApprovedBy ?? 'Manager'}',
+                      tone: VelaStatusTone.success,
+                      icon: Icons.verified_user_rounded,
+                      isMyanmar: widget.isMy,
                     )
                   else
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        Text(
-                          'Discount ${totals.effectiveDiscountPercent}% exceeds role limit ${widget.session.maxDiscountPercent}%.',
-                          style: AppTypography.caption(colors.danger),
+                        VelaAlert(
+                          title: widget.isMy
+                              ? 'လျှော့စျေး ကန့်သတ်ချက် ကျော်လွန်နေသည်'
+                              : 'Discount exceeds role limit',
+                          description:
+                              'Discount ${totals.effectiveDiscountPercent}% exceeds role limit ${widget.session.maxDiscountPercent}%.',
+                          tone: VelaStatusTone.danger,
+                          isMyanmar: widget.isMy,
                         ),
                         const SizedBox(height: AppSpacing.xs),
-                        OutlinedButton.icon(
+                        VelaButton(
                           key: const ValueKey<String>('pos-request-discount-override-button'),
+                          label: widget.isMy
+                              ? 'မန်နေဂျာ PIN ခွင့်ပြုချက်တောင်းမည်'
+                              : 'Request Manager PIN Override',
+                          icon: Icons.admin_panel_settings_outlined,
+                          variant: VelaButtonVariant.secondary,
+                          fullWidth: true,
+                          isMyanmar: widget.isMy,
                           onPressed: () => _requestDiscountOverride(workspace, totals),
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size.fromHeight(AppTouchTarget.minSize),
-                            shape: AppRadius.pillShape,
-                          ),
-                          icon: const Icon(Icons.admin_panel_settings_outlined, size: 18),
-                          label: Text(
-                            widget.isMy
-                                ? 'မန်နေဂျာ PIN ခွင့်ပြုချက်တောင်းမည်'
-                                : 'Request Manager PIN Override',
-                          ),
                         ),
                       ],
                     ),
@@ -2109,26 +2156,30 @@ class _CartCheckoutPanelState extends ConsumerState<_CartCheckoutPanel> {
                 ],
                 const SizedBox(height: AppSpacing.md),
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: <Widget>[
                     Expanded(
-                      child: TextField(
-                        key: const ValueKey<String>('pos-tendered-input'),
+                      child: VelaTextField(
+                        fieldKey: const ValueKey<String>('pos-tendered-input'),
                         controller: widget.tenderedController,
+                        normalizeMyanmarDigits: true,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        label: widget.isMy ? 'ပေးငွေ (Amount Tendered)' : 'Amount Tendered',
+                        hintText: remainingDue > Decimal.zero
+                            ? remainingDue.toString()
+                            : totals.grandTotal.toString(),
+                        prefixText: widget.session.defaultCurrency,
+                        isMyanmar: widget.isMy,
                         onChanged: (_) => setState(() {}),
-                        decoration: InputDecoration(
-                          labelText: widget.isMy ? 'ပေးငွေ (Amount Tendered)' : 'Amount Tendered',
-                          hintText: remainingDue > Decimal.zero
-                              ? remainingDue.toString()
-                              : totals.grandTotal.toString(),
-                          prefixIcon: const Icon(Icons.payments_outlined),
-                        ),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.xs),
-                    OutlinedButton(
+                    VelaButton(
                       key: const ValueKey<String>('pos-add-split-tender-button'),
+                      label: widget.isMy ? '+ ခွဲပေး' : '+ Split',
+                      variant: VelaButtonVariant.secondary,
+                      size: VelaButtonSize.compact,
+                      isMyanmar: widget.isMy,
                       onPressed: () {
                         final amtRaw = normalizeMyanmarDigits(
                           widget.tenderedController.text.trim(),
@@ -2144,33 +2195,21 @@ class _CartCheckoutPanelState extends ConsumerState<_CartCheckoutPanel> {
                         widget.tenderedController.clear();
                         setState(() {});
                       },
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(74, 54),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.control),
-                        ),
-                      ),
-                      child: Text(widget.isMy ? '+ ခွဲပေး' : '+ Split'),
                     ),
                   ],
                 ),
                 if (workspace.canUseCreditSale) ...<Widget>[
                   const SizedBox(height: AppSpacing.xs),
-                  SwitchListTile(
+                  _PosSwitchRow(
                     key: const ValueKey<String>('pos-credit-sale-switch'),
-                    contentPadding: EdgeInsets.zero,
+                    title: widget.isMy ? 'အကြွေးအရောင်း (Credit / AR)' : 'Credit Sale (Account AR)',
+                    subtitle: widget.isMy
+                        ? 'ကျန်ငွေကို ဖောက်သည်အကြွေးစာရင်းသို့ ထည့်မည်'
+                        : 'Record unpaid balance on customer credit account',
                     value: workspace.isCreditSale,
                     onChanged: controller.setCreditSale,
-                    title: Text(
-                      widget.isMy ? 'အကြွေးအရောင်း (Credit / AR)' : 'Credit Sale (Account AR)',
-                      style: AppTypography.body(colors.textPrimary, myanmar: widget.isMy),
-                    ),
-                    subtitle: Text(
-                      widget.isMy
-                          ? 'ကျန်ငွေကို ဖောက်သည်အကြွေးစာရင်းသို့ ထည့်မည်'
-                          : 'Record unpaid balance on customer credit account',
-                      style: AppTypography.caption(colors.textMuted, myanmar: widget.isMy),
-                    ),
+                    isMy: widget.isMy,
+                    enableHaptics: ref.watch(posPreferencesProvider).hapticsEnabled,
                   ),
                 ],
                 if (workspace.paymentMethod == PosPaymentMethod.cash) ...<Widget>[
@@ -2217,17 +2256,15 @@ class _CartCheckoutPanelState extends ConsumerState<_CartCheckoutPanel> {
                 ],
                 if (!kReleaseMode) ...<Widget>[
                   const SizedBox(height: AppSpacing.sm),
-                  SwitchListTile(
+                  _PosSwitchRow(
                     key: const ValueKey<String>('pos-force-offline-switch'),
-                    contentPadding: EdgeInsets.zero,
+                    title: widget.isMy
+                        ? 'အော့ဖ်လိုင်းတန်းစီ (Force Offline)'
+                        : 'Queue Offline (Test Mode)',
                     value: widget.forceOffline,
                     onChanged: widget.onForceOfflineChanged,
-                    title: Text(
-                      widget.isMy
-                          ? 'အော့ဖ်လိုင်းတန်းစီ (Force Offline)'
-                          : 'Queue Offline (Test Mode)',
-                      style: AppTypography.body(colors.textPrimary, myanmar: widget.isMy),
-                    ),
+                    isMy: widget.isMy,
+                    enableHaptics: ref.watch(posPreferencesProvider).hapticsEnabled,
                   ),
                 ],
               ],
@@ -2310,26 +2347,18 @@ class _CartCheckoutPanelState extends ConsumerState<_CartCheckoutPanel> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  FilledButton.icon(
+                  VelaButton(
                     key: const ValueKey<String>('pos-complete-sale-button'),
+                    label: widget.isMy ? 'အရောင်းအတည်ပြုမည်' : 'Complete Sale',
+                    icon: Icons.check_circle_outline_rounded,
+                    variant: VelaButtonVariant.primary,
+                    size: VelaButtonSize.large,
+                    fullWidth: true,
+                    isLoading: workspace.isCheckingOut,
+                    isMyanmar: widget.isMy,
                     onPressed: (workspace.isCheckingOut || blockedByDiscount)
                         ? null
                         : () => widget.onCompleteSale(totals),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
-                      shape: AppRadius.pillShape,
-                    ),
-                    icon: workspace.isCheckingOut
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Icon(Icons.check_circle_outline_rounded),
-                    label: Text(
-                      widget.isMy ? 'အရောင်းအတည်ပြုမည်' : 'Complete Sale',
-                      style: AppTypography.buttonLabel(colors.onPrimary, myanmar: widget.isMy),
-                    ),
                   ),
                 ],
               ),
@@ -2359,7 +2388,7 @@ class _CartLineTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.appColors;
     final controller = ref.read(posWorkspaceControllerProvider.notifier);
-    final qtyDec = MoneyFormatter.parseOrZero(line.quantity);
+    final hapticsEnabled = ref.watch(posPreferencesProvider).hapticsEnabled;
 
     return _PosSurfaceCard(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -2414,31 +2443,44 @@ class _CartLineTile extends ConsumerWidget {
                   ),
                 )
               else
-                Text(
-                  '${MoneyFormatter.formatMoney(line.unitPrice, scale: session.currencyScale, currency: session.defaultCurrency)} / ${line.unit.unitCode}',
-                  style: AppTypography.caption(colors.textMuted),
+                Expanded(
+                  child: Text(
+                    '${MoneyFormatter.formatMoney(line.unitPrice, scale: session.currencyScale, currency: session.defaultCurrency)} / ${line.unit.unitCode}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.caption(colors.textMuted),
+                  ),
                 ),
-              const Spacer(),
-              IconButton(
-                tooltip: 'Decrease quantity',
-                constraints: const BoxConstraints(
-                  minWidth: AppTouchTarget.minSize,
-                  minHeight: AppTouchTarget.minSize,
-                ),
-                onPressed: () =>
-                    controller.updateLineQuantity(index, (qtyDec - Decimal.one).toString()),
-                icon: const Icon(Icons.remove_circle_outline_rounded),
-              ),
-              Text(line.quantity, style: AppTypography.bodyStrong(colors.textPrimary)),
-              IconButton(
-                tooltip: 'Increase quantity',
-                constraints: const BoxConstraints(
-                  minWidth: AppTouchTarget.minSize,
-                  minHeight: AppTouchTarget.minSize,
-                ),
-                onPressed: () =>
-                    controller.updateLineQuantity(index, (qtyDec + Decimal.one).toString()),
-                icon: const Icon(Icons.add_circle_outline_rounded),
+              if (line.product.units.length > 1) const Spacer(),
+              const SizedBox(width: AppSpacing.xs),
+              VelaQtyStepper(
+                key: ValueKey<String>('pos-cart-qty-stepper-${line.product.productId}'),
+                quantity: line.quantity,
+                step: '1',
+                minQuantity: '1',
+                compact: true,
+                isMyanmar: isMy,
+                itemLabel: line.product.name,
+                enableHaptics: hapticsEnabled,
+                onChanged: (nextQty) => controller.updateLineQuantity(index, nextQty),
+                onRemove: () {
+                  final removedLine = line;
+                  final removedIndex = index;
+                  controller.updateLineQuantity(removedIndex, '0');
+                  VelaToast.show(
+                    context,
+                    title: isMy
+                        ? '${removedLine.product.name} ဖယ်ရှားပြီး'
+                        : 'Removed ${removedLine.product.name}',
+                    description: isMy
+                        ? 'စျေးခြင်းမှ ဖယ်ရှားလိုက်ပါပြီ'
+                        : 'Removed from current cart.',
+                    tone: VelaStatusTone.info,
+                    actionLabel: isMy ? 'ပြန်ထည့်' : 'Undo',
+                    onAction: () => controller.restoreLine(removedIndex, removedLine),
+                    isMyanmar: isMy,
+                  );
+                },
               ),
             ],
           ),
@@ -2527,27 +2569,23 @@ class _OutboxTabState extends ConsumerState<_OutboxTab> {
             AppSpacing.lg,
             AppSpacing.xs,
           ),
-          child: SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<int>(
-              key: const ValueKey<String>('pos-outbox-mode-toggle'),
-              segments: <ButtonSegment<int>>[
-                ButtonSegment<int>(
-                  value: 0,
-                  icon: const Icon(Icons.cloud_sync_outlined, size: 17),
-                  label: Text(
-                    isMy ? 'အော့ဖ်လိုင်း (${workspace.outbox.length})' : 'Offline Outbox',
-                  ),
-                ),
-                ButtonSegment<int>(
-                  value: 1,
-                  icon: const Icon(Icons.receipt_long_outlined, size: 17),
-                  label: Text(isMy ? 'ဘောင်ချာနှင့် ပြန်အမ်း' : 'Invoices & Returns'),
-                ),
-              ],
-              selected: <int>{_section},
-              onSelectionChanged: (set) => setState(() => _section = set.first),
-            ),
+          child: VelaSegmentedControl<int>(
+            key: const ValueKey<String>('pos-outbox-mode-toggle'),
+            isMyanmar: isMy,
+            selectedValue: _section,
+            options: <VelaSegmentOption<int>>[
+              VelaSegmentOption<int>(
+                value: 0,
+                icon: Icons.cloud_sync_outlined,
+                label: isMy ? 'အော့ဖ်လိုင်း (${workspace.outbox.length})' : 'Offline Outbox',
+              ),
+              VelaSegmentOption<int>(
+                value: 1,
+                icon: Icons.receipt_long_outlined,
+                label: isMy ? 'ဘောင်ချာနှင့် ပြန်အမ်း' : 'Invoices & Returns',
+              ),
+            ],
+            onChanged: (next) => setState(() => _section = next),
           ),
         ),
         Expanded(
@@ -2561,7 +2599,12 @@ class _OutboxTabState extends ConsumerState<_OutboxTab> {
                   onPrintInvoice: widget.onPrintInvoice,
                 )
               : ListView(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                    VelaBottomNavBar.scrollBottomClearance(context, extra: AppSpacing.lg),
+                  ),
                   children: <Widget>[
                     DecoratedBox(
                       decoration: BoxDecoration(
@@ -2690,12 +2733,12 @@ class _OutboxTabState extends ConsumerState<_OutboxTab> {
                                 ),
                               if (sale.lastError != null && sale.status != OfflineSaleStatus.synced)
                                 Padding(
-                                  padding: const EdgeInsets.only(top: AppSpacing.xs),
-                                  child: Text(
-                                    sale.lastError!,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTypography.caption(colors.danger),
+                                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                                  child: VelaAlert(
+                                    title: isMy ? 'စင့်ခ်မအောင်မြင်ပါ' : 'Sync failed',
+                                    description: sale.lastError!,
+                                    tone: VelaStatusTone.danger,
+                                    isMyanmar: isMy,
                                   ),
                                 ),
                               const SizedBox(height: AppSpacing.md),
@@ -2716,23 +2759,31 @@ class _OutboxTabState extends ConsumerState<_OutboxTab> {
                                     ),
                                   ),
                                   const SizedBox(width: AppSpacing.sm),
-                                  OutlinedButton.icon(
+                                  VelaButton(
                                     key: ValueKey<String>(
                                       'pos-reprint-${sale.offlineReceiptNumber}',
                                     ),
+                                    label: isMy ? 'ပရင့်' : 'Print',
+                                    icon: Icons.print_rounded,
+                                    variant: VelaButtonVariant.secondary,
+                                    size: VelaButtonSize.compact,
+                                    isMyanmar: isMy,
                                     onPressed: () async {
                                       final res = await controller.printReceipt(sale);
                                       if (context.mounted) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(SnackBar(content: Text(res.message)));
+                                        VelaToast.show(
+                                          context,
+                                          title: res.ok
+                                              ? (isMy ? 'ပရင့်ထုတ်ပြီး' : 'Receipt sent')
+                                              : (isMy ? 'ပရင့်မအောင်မြင်ပါ' : 'Print failed'),
+                                          description: res.message,
+                                          tone: res.ok
+                                              ? VelaStatusTone.success
+                                              : VelaStatusTone.warning,
+                                          isMyanmar: isMy,
+                                        );
                                       }
                                     },
-                                    style: OutlinedButton.styleFrom(
-                                      minimumSize: const Size(104, AppTouchTarget.minSize),
-                                      shape: AppRadius.pillShape,
-                                    ),
-                                    icon: const Icon(Icons.print_rounded, size: 18),
-                                    label: Text(isMy ? 'ပရင့်' : 'Print'),
                                   ),
                                 ],
                               ),
@@ -2756,34 +2807,12 @@ class _SaleStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final (label, icon, fg, bg) = switch (status) {
-      OfflineSaleStatus.synced => (
-        'Synced',
-        Icons.check_circle_rounded,
-        colors.success,
-        colors.successSoft,
-      ),
-      OfflineSaleStatus.pending => (
-        'Pending',
-        Icons.schedule_rounded,
-        colors.warning,
-        colors.warningSoft,
-      ),
-      OfflineSaleStatus.failed => ('Retry', Icons.error_rounded, colors.danger, colors.dangerSoft),
+    final (label, icon, tone) = switch (status) {
+      OfflineSaleStatus.synced => ('Synced', Icons.check_circle_rounded, VelaStatusTone.success),
+      OfflineSaleStatus.pending => ('Pending', Icons.schedule_rounded, VelaStatusTone.warning),
+      OfflineSaleStatus.failed => ('Retry', Icons.error_rounded, VelaStatusTone.danger),
     };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm + 2, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadius.pill)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(icon, size: 13, color: fg),
-          const SizedBox(width: 4),
-          Text(label, style: AppTypography.label(fg)),
-        ],
-      ),
-    );
+    return VelaStatusBadge(label: label, icon: icon, tone: tone, compact: true);
   }
 }
 
@@ -2849,25 +2878,23 @@ class _StockCheckTabState extends ConsumerState<_StockCheckTab> {
             AppSpacing.lg,
             AppSpacing.xs,
           ),
-          child: SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<int>(
-              key: const ValueKey<String>('pos-stock-mode-toggle'),
-              segments: <ButtonSegment<int>>[
-                ButtonSegment<int>(
-                  value: 0,
-                  icon: const Icon(Icons.search_rounded, size: 17),
-                  label: Text(widget.isMy ? 'လက်ကျန်စစ်' : 'Stock Lookup'),
-                ),
-                ButtonSegment<int>(
-                  value: 1,
-                  icon: const Icon(Icons.fact_check_outlined, size: 17),
-                  label: Text(widget.isMy ? 'စတော့ရေတွက်' : 'Cycle Counts'),
-                ),
-              ],
-              selected: <int>{_section},
-              onSelectionChanged: (set) => setState(() => _section = set.first),
-            ),
+          child: VelaSegmentedControl<int>(
+            key: const ValueKey<String>('pos-stock-mode-toggle'),
+            isMyanmar: widget.isMy,
+            selectedValue: _section,
+            options: <VelaSegmentOption<int>>[
+              VelaSegmentOption<int>(
+                value: 0,
+                icon: Icons.search_rounded,
+                label: widget.isMy ? 'လက်ကျန်စစ်' : 'Stock Lookup',
+              ),
+              VelaSegmentOption<int>(
+                value: 1,
+                icon: Icons.fact_check_outlined,
+                label: widget.isMy ? 'စတော့ရေတွက်' : 'Cycle Counts',
+              ),
+            ],
+            onChanged: (next) => setState(() => _section = next),
           ),
         ),
         if (_section == 1)
@@ -2888,41 +2915,27 @@ class _StockCheckTabState extends ConsumerState<_StockCheckTab> {
               AppSpacing.lg,
               AppSpacing.md,
             ),
-            child: TextField(
-              key: const ValueKey<String>('pos-stock-search'),
+            child: VelaSearchField(
+              fieldKey: const ValueKey<String>('pos-stock-search'),
               controller: _controller,
+              hintText: widget.isMy
+                  ? 'လက်ကျန်စစ်ဆေးရန် SKU / Barcode / အမည် ရှာပါ...'
+                  : 'Instant stock & price lookup (SKU, Barcode, Name)...',
+              isMyanmar: widget.isMy,
               onChanged: (v) => setState(() => _query = v),
-              decoration: InputDecoration(
-                labelText: widget.isMy
-                    ? 'လက်ကျန်စစ်ဆေးရန် ရှာဖွေပါ'
-                    : 'Instant Stock & Price Lookup',
-                hintText: 'SKU, Barcode, or Product Name',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    if (_query.isNotEmpty)
-                      IconButton(
-                        onPressed: () {
-                          _controller.clear();
-                          setState(() => _query = '');
-                        },
-                        icon: const Icon(Icons.clear_rounded),
-                      ),
-                    IconButton(
-                      key: const ValueKey<String>('pos-stock-scan-button'),
-                      tooltip: widget.isMy ? 'Barcode စကင်န်ဖတ်မည်' : 'Scan Barcode',
-                      onPressed: _scanForLookup,
-                      icon: Icon(Icons.qr_code_scanner_rounded, color: colors.primary),
-                    ),
-                  ],
-                ),
-              ),
+              onClear: () => setState(() => _query = ''),
+              onScanPressed: _scanForLookup,
+              scanLabel: widget.isMy ? 'စကင်န်' : 'Scan',
             ),
           ),
           Expanded(
             child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.xxl),
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                0,
+                AppSpacing.lg,
+                VelaBottomNavBar.scrollBottomClearance(context, extra: AppSpacing.xxl),
+              ),
               itemCount: matches.length,
               separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm + 2),
               itemBuilder: (context, index) {
@@ -2945,23 +2958,12 @@ class _StockCheckTabState extends ConsumerState<_StockCheckTab> {
                             ),
                           ),
                           const SizedBox(width: AppSpacing.sm),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.sm + 2,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: available > Decimal.zero
-                                  ? colors.successSoft
-                                  : colors.dangerSoft,
-                              borderRadius: BorderRadius.circular(AppRadius.pill),
-                            ),
-                            child: Text(
-                              '${item.availableStock} ${item.baseUnitCode}',
-                              style: AppTypography.label(
-                                available > Decimal.zero ? colors.success : colors.danger,
-                              ).copyWith(fontFeatures: AppTypography.tabularFeatures),
-                            ),
+                          VelaStatusBadge(
+                            label: '${item.availableStock} ${item.baseUnitCode}',
+                            tone: available > Decimal.zero
+                                ? VelaStatusTone.success
+                                : VelaStatusTone.danger,
+                            compact: true,
                           ),
                         ],
                       ),
@@ -3147,7 +3149,12 @@ class _PrinterAndShopTabState extends ConsumerState<_PrinterAndShopTab> {
       children: <Widget>[
         VelaResponsiveContainer(
           maxWidth: VelaConstants.maxShellContentWidth,
-          padding: EdgeInsets.all(responsive.pagePadding),
+          padding: EdgeInsets.fromLTRB(
+            responsive.pagePadding,
+            responsive.pagePadding,
+            responsive.pagePadding,
+            VelaBottomNavBar.scrollBottomClearance(context, extra: responsive.pagePadding),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
@@ -3274,65 +3281,58 @@ class _PrinterAndShopTabState extends ConsumerState<_PrinterAndShopTab> {
                       style: AppTypography.sectionTitle(colors.textPrimary, myanmar: widget.isMy),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    SegmentedButton<ThermalPrinterConnectionType>(
-                      segments: const <ButtonSegment<ThermalPrinterConnectionType>>[
-                        ButtonSegment(
+                    VelaSegmentedControl<ThermalPrinterConnectionType>(
+                      key: const ValueKey<String>('pos-printer-conn-toggle'),
+                      isMyanmar: widget.isMy,
+                      selectedValue: _connType,
+                      options: const <VelaSegmentOption<ThermalPrinterConnectionType>>[
+                        VelaSegmentOption<ThermalPrinterConnectionType>(
                           value: ThermalPrinterConnectionType.lanTcp,
-                          icon: Icon(Icons.wifi_rounded),
-                          label: Text('LAN (:9100)'),
+                          icon: Icons.wifi_rounded,
+                          label: 'LAN (:9100)',
                         ),
-                        ButtonSegment(
+                        VelaSegmentOption<ThermalPrinterConnectionType>(
                           value: ThermalPrinterConnectionType.bluetooth,
-                          icon: Icon(Icons.bluetooth_rounded),
-                          label: Text('Bluetooth'),
+                          icon: Icons.bluetooth_rounded,
+                          label: 'Bluetooth',
                         ),
                       ],
-                      selected: <ThermalPrinterConnectionType>{_connType},
-                      onSelectionChanged: (set) => setState(() => _connType = set.first),
+                      onChanged: (next) => setState(() => _connType = next),
                     ),
                     const SizedBox(height: AppSpacing.md),
                     if (_connType == ThermalPrinterConnectionType.lanTcp) ...<Widget>[
-                      TextField(
-                        key: const ValueKey<String>('pos-printer-host'),
+                      VelaTextField(
+                        fieldKey: const ValueKey<String>('pos-printer-host'),
                         controller: _hostController,
+                        label: 'Printer IP Address',
+                        hintText: '192.168.1.100',
+                        prefixIcon: Icons.router_rounded,
                         keyboardType: TextInputType.url,
-                        decoration: const InputDecoration(
-                          labelText: 'Printer IP Address',
-                          hintText: '192.168.1.100',
-                          prefixIcon: Icon(Icons.router_rounded),
-                        ),
+                        isMyanmar: widget.isMy,
                       ),
                       const SizedBox(height: AppSpacing.sm),
-                      TextField(
-                        key: const ValueKey<String>('pos-printer-port'),
+                      VelaTextField(
+                        fieldKey: const ValueKey<String>('pos-printer-port'),
                         controller: _portController,
+                        normalizeMyanmarDigits: true,
+                        label: 'TCP Port',
+                        hintText: '9100',
+                        prefixIcon: Icons.settings_ethernet_rounded,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'TCP Port',
-                          hintText: '9100',
-                          prefixIcon: Icon(Icons.settings_ethernet_rounded),
-                        ),
+                        isMyanmar: widget.isMy,
                       ),
                     ] else ...<Widget>[
-                      OutlinedButton.icon(
+                      VelaButton(
                         key: const ValueKey<String>('pos-bt-discover-button'),
+                        label: widget.isMy
+                            ? 'တွဲထားသော Bluetooth ပရင်တာရှာမည်'
+                            : 'Scan Paired Bluetooth Printers',
+                        icon: Icons.bluetooth_searching_rounded,
+                        variant: VelaButtonVariant.secondary,
+                        fullWidth: true,
+                        isLoading: _isScanningBt,
+                        isMyanmar: widget.isMy,
                         onPressed: _isScanningBt ? null : _scanBluetoothPrinters,
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(AppTouchTarget.minSize),
-                          shape: AppRadius.pillShape,
-                        ),
-                        icon: _isScanningBt
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.bluetooth_searching_rounded, size: 18),
-                        label: Text(
-                          widget.isMy
-                              ? 'တွဲထားသော Bluetooth ပရင်တာရှာမည်'
-                              : 'Scan Paired Bluetooth Printers',
-                        ),
                       ),
                       if (_pairedPrinters.isNotEmpty) ...<Widget>[
                         const SizedBox(height: AppSpacing.sm),
@@ -3360,86 +3360,96 @@ class _PrinterAndShopTabState extends ConsumerState<_PrinterAndShopTab> {
                           ),
                       ],
                       const SizedBox(height: AppSpacing.sm),
-                      TextField(
+                      VelaTextField(
                         controller: _btNameController,
-                        decoration: const InputDecoration(
-                          labelText: 'Bluetooth Printer Name',
-                          hintText: 'XP-58 / Sunmi InnerPrinter',
-                          prefixIcon: Icon(Icons.bluetooth_connected_rounded),
-                        ),
+                        label: 'Bluetooth Printer Name',
+                        hintText: 'XP-58 / Sunmi InnerPrinter',
+                        prefixIcon: Icons.bluetooth_connected_rounded,
+                        isMyanmar: widget.isMy,
                       ),
                       const SizedBox(height: AppSpacing.sm),
-                      TextField(
+                      VelaTextField(
                         controller: _btAddressController,
-                        decoration: const InputDecoration(
-                          labelText: 'Bluetooth MAC / UUID',
-                          hintText: '00:11:22:33:44:55',
-                          prefixIcon: Icon(Icons.tag_rounded),
-                        ),
+                        label: 'Bluetooth MAC / UUID',
+                        hintText: '00:11:22:33:44:55',
+                        prefixIcon: Icons.tag_rounded,
+                        isMyanmar: widget.isMy,
                       ),
                     ],
                     const SizedBox(height: AppSpacing.md),
-                    SegmentedButton<int>(
-                      segments: const <ButtonSegment<int>>[
-                        ButtonSegment(value: 80, label: Text('80mm (48 col)')),
-                        ButtonSegment(value: 58, label: Text('58mm (32 col)')),
+                    VelaSegmentedControl<int>(
+                      key: const ValueKey<String>('pos-printer-width-toggle'),
+                      isMyanmar: widget.isMy,
+                      selectedValue: _paperWidthMm,
+                      options: const <VelaSegmentOption<int>>[
+                        VelaSegmentOption<int>(value: 80, label: '80mm (48 col)'),
+                        VelaSegmentOption<int>(value: 58, label: '58mm (32 col)'),
                       ],
-                      selected: <int>{_paperWidthMm},
-                      onSelectionChanged: (set) => setState(() => _paperWidthMm = set.first),
+                      onChanged: (next) => setState(() => _paperWidthMm = next),
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    SwitchListTile(
+                    _PosSwitchRow(
                       key: const ValueKey<String>('pos-bitmap-myanmar-switch'),
-                      contentPadding: EdgeInsets.zero,
+                      title: widget.isMy
+                          ? 'မြန်မာစာ ဘောင်ချာ Bitmap ပရင့် (GS v 0)'
+                          : 'Myanmar Unicode Bitmap Mode (GS v 0)',
+                      subtitle: widget.isMy
+                          ? 'မြန်မာစာလုံးများ ပရင်တာတိုင်းတွင် ကြည်လင်စွာထွက်စေရန်'
+                          : 'Rasterizes Burmese text cleanly on any 58mm/80mm thermal printer',
                       value: _preferBitmapForMyanmar,
                       onChanged: (v) => setState(() => _preferBitmapForMyanmar = v),
-                      title: Text(
-                        widget.isMy
-                            ? 'မြန်မာစာ ဘောင်ချာ Bitmap ပရင့် (GS v 0)'
-                            : 'Myanmar Unicode Bitmap Mode (GS v 0)',
-                        style: AppTypography.body(colors.textPrimary, myanmar: widget.isMy),
-                      ),
-                      subtitle: Text(
-                        widget.isMy
-                            ? 'မြန်မာစာလုံးများ ပရင်တာတိုင်းတွင် ကြည်လင်စွာထွက်စေရန်'
-                            : 'Rasterizes Burmese text cleanly on any 58mm/80mm thermal printer',
-                        style: AppTypography.caption(colors.textMuted, myanmar: widget.isMy),
-                      ),
+                      isMy: widget.isMy,
+                      enableHaptics: prefs.hapticsEnabled,
                     ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
+                    _PosSwitchRow(
+                      key: const ValueKey<String>('pos-auto-drawer-switch'),
+                      title: widget.isMy
+                          ? 'ငွေသားအရောင်းတွင် Cash Drawer အလိုအလျောက်ဖွင့်မည်'
+                          : 'Auto-open Cash Drawer on Cash sales',
                       value: _autoOpenDrawer,
                       onChanged: (v) => setState(() => _autoOpenDrawer = v),
-                      title: Text(
-                        widget.isMy
-                            ? 'ငွေသားအရောင်းတွင် Cash Drawer အလိုအလျောက်ဖွင့်မည်'
-                            : 'Auto-open Cash Drawer on Cash sales',
-                        style: AppTypography.body(colors.textPrimary, myanmar: widget.isMy),
-                      ),
+                      isMy: widget.isMy,
+                      enableHaptics: prefs.hapticsEnabled,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Row(
                       children: <Widget>[
                         Expanded(
-                          child: OutlinedButton.icon(
+                          child: VelaButton(
                             key: const ValueKey<String>('pos-save-printer-button'),
+                            label: widget.isMy ? 'သိမ်းမည်' : 'Save',
+                            icon: Icons.save_rounded,
+                            variant: VelaButtonVariant.secondary,
+                            fullWidth: true,
+                            isMyanmar: widget.isMy,
                             onPressed: () async {
+                              final config = _buildConfig();
                               await ref
                                   .read(posWorkspaceControllerProvider.notifier)
-                                  .savePrinterConfig(_buildConfig());
+                                  .savePrinterConfig(config);
+                              if (context.mounted) {
+                                VelaToast.show(
+                                  context,
+                                  title: widget.isMy
+                                      ? 'ပရင်တာ ဆက်တင် သိမ်းဆည်းပြီး'
+                                      : 'Printer settings saved',
+                                  description: config.displayLabel,
+                                  tone: VelaStatusTone.success,
+                                  isMyanmar: widget.isMy,
+                                );
+                              }
                             },
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(AppTouchTarget.minSize),
-                              shape: AppRadius.pillShape,
-                            ),
-                            icon: const Icon(Icons.save_rounded),
-                            label: Text(widget.isMy ? 'သိမ်းမည်' : 'Save'),
                           ),
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         Expanded(
-                          child: FilledButton.icon(
+                          child: VelaButton(
                             key: const ValueKey<String>('pos-test-print-button'),
+                            label: widget.isMy ? 'စမ်းသပ်ပရင့်' : 'Test Print',
+                            icon: Icons.print_rounded,
+                            variant: VelaButtonVariant.primary,
+                            fullWidth: true,
+                            isMyanmar: widget.isMy,
                             onPressed: () async {
                               final config = _buildConfig();
                               if (config.connectionType == ThermalPrinterConnectionType.bluetooth) {
@@ -3453,11 +3463,14 @@ class _PrinterAndShopTabState extends ConsumerState<_PrinterAndShopTab> {
                                 if (!permResult.isGranted &&
                                     permResult.status != VelaPermissionStatus.unsupported) {
                                   if (!permResult.needsAppSettings) {
-                                    VelaSnackBar.show(
+                                    VelaToast.show(
                                       context,
-                                      message: widget.isMy
+                                      title: widget.isMy
+                                          ? 'Bluetooth ခွင့်ပြုချက် လိုအပ်သည်'
+                                          : 'Bluetooth permission required',
+                                      description: widget.isMy
                                           ? 'Bluetooth ပရင်တာသို့ ပရင့်ထုတ်ရန် ခွင့်ပြုချက် လိုအပ်ပါသည်။'
-                                          : 'Bluetooth permission is required to print to paired thermal printers.',
+                                          : 'Grant Bluetooth access to print to paired thermal printers.',
                                       tone: VelaStatusTone.warning,
                                       isMyanmar: widget.isMy,
                                     );
@@ -3469,20 +3482,21 @@ class _PrinterAndShopTabState extends ConsumerState<_PrinterAndShopTab> {
                               await notifier.savePrinterConfig(config);
                               final result = await notifier.testPrint();
                               if (context.mounted) {
-                                VelaSnackBar.show(
+                                VelaToast.show(
                                   context,
-                                  message: result.message,
+                                  title: result.ok
+                                      ? (widget.isMy
+                                            ? 'စမ်းသပ်ပရင့် အောင်မြင်သည်'
+                                            : 'Test print sent')
+                                      : (widget.isMy
+                                            ? 'စမ်းသပ်ပရင့် မအောင်မြင်ပါ'
+                                            : 'Test print failed'),
+                                  description: result.message,
                                   tone: result.ok ? VelaStatusTone.success : VelaStatusTone.warning,
                                   isMyanmar: widget.isMy,
                                 );
                               }
                             },
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(AppTouchTarget.minSize),
-                              shape: AppRadius.pillShape,
-                            ),
-                            icon: const Icon(Icons.print_rounded),
-                            label: Text(widget.isMy ? 'စမ်းသပ်ပရင့်' : 'Test Print'),
                           ),
                         ),
                       ],
@@ -3504,28 +3518,26 @@ class _PrinterAndShopTabState extends ConsumerState<_PrinterAndShopTab> {
                     Row(
                       children: <Widget>[
                         Expanded(
-                          child: OutlinedButton.icon(
+                          child: VelaButton(
                             key: const ValueKey<String>('pos-counter-shift-card-btn'),
+                            label: widget.isMy ? 'ကောင်တာအဆိုင်း' : 'Cashier Shift',
+                            icon: Icons.point_of_sale_rounded,
+                            variant: VelaButtonVariant.secondary,
+                            fullWidth: true,
+                            isMyanmar: widget.isMy,
                             onPressed: widget.onOpenShift,
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(AppTouchTarget.minSize),
-                              shape: AppRadius.pillShape,
-                            ),
-                            icon: const Icon(Icons.point_of_sale_rounded, size: 18),
-                            label: Text(widget.isMy ? 'ကောင်တာအဆိုင်း' : 'Cashier Shift'),
                           ),
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         Expanded(
-                          child: OutlinedButton.icon(
+                          child: VelaButton(
                             key: const ValueKey<String>('pos-counter-pin-card-btn'),
+                            label: widget.isMy ? 'PIN ပြောင်း' : 'PIN Switch',
+                            icon: Icons.pin_outlined,
+                            variant: VelaButtonVariant.secondary,
+                            fullWidth: true,
+                            isMyanmar: widget.isMy,
                             onPressed: widget.onOpenPinSwitch,
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(AppTouchTarget.minSize),
-                              shape: AppRadius.pillShape,
-                            ),
-                            icon: const Icon(Icons.pin_outlined, size: 18),
-                            label: Text(widget.isMy ? 'PIN ပြောင်း' : 'PIN Switch'),
                           ),
                         ),
                       ],
@@ -3592,59 +3604,69 @@ class _PrinterAndShopTabState extends ConsumerState<_PrinterAndShopTab> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    OutlinedButton.icon(
+                    VelaButton(
                       key: const ValueKey<String>('pos-open-profile-settings-button'),
+                      label: widget.isMy
+                          ? 'ပရိုဖိုင်၊ လုံခြုံရေးနှင့် ဆက်တင်များ'
+                          : 'Profile, Password, PIN & 2FA Settings',
+                      icon: Icons.manage_accounts_outlined,
+                      variant: VelaButtonVariant.secondary,
+                      fullWidth: true,
+                      isMyanmar: widget.isMy,
                       onPressed: widget.onOpenProfileSettings,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(AppTouchTarget.minSize),
-                        shape: AppRadius.pillShape,
-                      ),
-                      icon: const Icon(Icons.manage_accounts_outlined, size: 18),
-                      label: Text(
-                        widget.isMy
-                            ? 'ပရိုဖိုင်၊ လုံခြုံရေးနှင့် ဆက်တင်များ'
-                            : 'Profile, Password, PIN & 2FA Settings',
-                      ),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    SegmentedButton<AppThemePreference>(
-                      segments: const <ButtonSegment<AppThemePreference>>[
-                        ButtonSegment(value: AppThemePreference.light, label: Text('Light')),
-                        ButtonSegment(value: AppThemePreference.dark, label: Text('Dark')),
-                        ButtonSegment(value: AppThemePreference.system, label: Text('System')),
+                    VelaSegmentedControl<AppThemePreference>(
+                      key: const ValueKey<String>('pos-printer-theme-toggle'),
+                      isMyanmar: widget.isMy,
+                      selectedValue: prefs.themeMode,
+                      options: <VelaSegmentOption<AppThemePreference>>[
+                        VelaSegmentOption<AppThemePreference>(
+                          value: AppThemePreference.light,
+                          label: widget.isMy ? 'အလင်း' : 'Light',
+                        ),
+                        VelaSegmentOption<AppThemePreference>(
+                          value: AppThemePreference.dark,
+                          label: widget.isMy ? 'အမှောင်' : 'Dark',
+                        ),
+                        VelaSegmentOption<AppThemePreference>(
+                          value: AppThemePreference.system,
+                          label: widget.isMy ? 'စနစ်အတိုင်း' : 'System',
+                        ),
                       ],
-                      selected: <AppThemePreference>{prefs.themeMode},
-                      onSelectionChanged: (set) =>
-                          ref.read(posPreferencesProvider.notifier).setThemeMode(set.first),
+                      onChanged: (next) =>
+                          ref.read(posPreferencesProvider.notifier).setThemeMode(next),
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    SegmentedButton<AppLocaleCode>(
-                      segments: const <ButtonSegment<AppLocaleCode>>[
-                        ButtonSegment(value: AppLocaleCode.en, label: Text('English')),
-                        ButtonSegment(value: AppLocaleCode.my, label: Text('မြန်မာ')),
+                    VelaSegmentedControl<AppLocaleCode>(
+                      key: const ValueKey<String>('pos-printer-locale-toggle'),
+                      isMyanmar: widget.isMy,
+                      selectedValue: prefs.locale,
+                      options: const <VelaSegmentOption<AppLocaleCode>>[
+                        VelaSegmentOption<AppLocaleCode>(value: AppLocaleCode.en, label: 'English'),
+                        VelaSegmentOption<AppLocaleCode>(value: AppLocaleCode.my, label: 'မြန်မာ'),
                       ],
-                      selected: <AppLocaleCode>{prefs.locale},
-                      onSelectionChanged: (set) =>
-                          ref.read(posPreferencesProvider.notifier).setLocale(set.first),
+                      onChanged: (next) =>
+                          ref.read(posPreferencesProvider.notifier).setLocale(next),
                     ),
                     if (!kReleaseMode) ...<Widget>[
                       const SizedBox(height: AppSpacing.md),
-                      OutlinedButton.icon(
+                      VelaButton(
+                        label: 'Dev Server: $activeServerUrl',
+                        icon: Icons.dns_outlined,
+                        variant: VelaButtonVariant.secondary,
+                        fullWidth: true,
                         onPressed: () => showPosDevServerSheet(context),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(AppTouchTarget.minSize),
-                          shape: AppRadius.pillShape,
-                        ),
-                        icon: const Icon(Icons.dns_outlined, size: 18),
-                        label: Text(
-                          'Dev Server: $activeServerUrl',
-                          overflow: TextOverflow.ellipsis,
-                        ),
                       ),
                     ],
                     const SizedBox(height: AppSpacing.md),
-                    FilledButton.tonalIcon(
+                    VelaButton(
                       key: const ValueKey<String>('pos-signout-button'),
+                      label: widget.isMy ? 'အကောင့်ထွက်မည်' : 'Sign Out',
+                      icon: Icons.logout_rounded,
+                      variant: VelaButtonVariant.softDanger,
+                      fullWidth: true,
+                      isMyanmar: widget.isMy,
                       onPressed: () async {
                         final confirmed = await showVelaConfirmDialog(
                           context: context,
@@ -3660,14 +3682,6 @@ class _PrinterAndShopTabState extends ConsumerState<_PrinterAndShopTab> {
                         if (!confirmed || !context.mounted) return;
                         await ref.read(staffAuthControllerProvider.notifier).logout();
                       },
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(AppTouchTarget.minSize),
-                        backgroundColor: colors.dangerSoft,
-                        foregroundColor: colors.danger,
-                        shape: AppRadius.pillShape,
-                      ),
-                      icon: const Icon(Icons.logout_rounded),
-                      label: Text(widget.isMy ? 'အကောင့်ထွက်မည်' : 'Sign Out'),
                     ),
                   ],
                 ),

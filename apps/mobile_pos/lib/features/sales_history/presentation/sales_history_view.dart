@@ -116,7 +116,6 @@ class _SalesHistoryViewState extends ConsumerState<SalesHistoryView> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
     final responsive = context.velaResponsive;
     final state = ref.watch(salesHistoryControllerProvider);
     final controller = ref.read(salesHistoryControllerProvider.notifier);
@@ -124,26 +123,17 @@ class _SalesHistoryViewState extends ConsumerState<SalesHistoryView> {
     final currency = widget.session.defaultCurrency;
     final scale = widget.session.currencyScale;
 
-    final searchField = TextField(
-      key: const ValueKey<String>('sales-history-search-field'),
+    final searchField = VelaSearchField(
+      fieldKey: const ValueKey<String>('sales-history-search-field'),
       controller: _searchController,
-      textInputAction: TextInputAction.search,
-      onSubmitted: controller.setSearchQuery,
-      decoration: InputDecoration(
-        hintText: isMy ? 'ဘောက်ချာနံပါတ် သို့မဟုတ် ဝယ်သူအမည်' : 'Search invoice # or customer',
-        prefixIcon: Icon(Icons.search_rounded, size: responsive.iconSize(20)),
-        suffixIcon: _searchController.text.isNotEmpty
-            ? IconButton(
-                onPressed: () {
-                  _searchController.clear();
-                  setState(() {});
-                  unawaited(controller.setSearchQuery(''));
-                },
-                icon: const Icon(Icons.clear_rounded),
-              )
-            : null,
-      ),
+      hintText: isMy ? 'ဘောက်ချာနံပါတ် သို့မဟုတ် ဝယ်သူအမည်' : 'Search invoice # or customer',
+      isMyanmar: isMy,
       onChanged: (_) => setState(() {}),
+      onSubmitted: controller.setSearchQuery,
+      onClear: () {
+        setState(() {});
+        unawaited(controller.setSearchQuery(''));
+      },
     );
 
     final statusDropdown = VelaDropdownFilter<SalesHistoryFilter>(
@@ -168,27 +158,28 @@ class _SalesHistoryViewState extends ConsumerState<SalesHistoryView> {
               responsive.pagePadding,
               AppSpacing.md,
               responsive.pagePadding,
-              AppSpacing.xxl,
+              VelaBottomNavBar.scrollBottomClearance(context, extra: AppSpacing.xxl),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                SegmentedButton<SalesHistoryViewMode>(
+                VelaSegmentedControl<SalesHistoryViewMode>(
                   key: const ValueKey<String>('sales-history-mode-toggle'),
-                  segments: <ButtonSegment<SalesHistoryViewMode>>[
-                    ButtonSegment<SalesHistoryViewMode>(
+                  isMyanmar: isMy,
+                  selectedValue: state.viewMode,
+                  options: <VelaSegmentOption<SalesHistoryViewMode>>[
+                    VelaSegmentOption<SalesHistoryViewMode>(
                       value: SalesHistoryViewMode.invoices,
-                      icon: Icon(Icons.receipt_long_outlined, size: responsive.iconSize(18)),
-                      label: Text(isMy ? 'ဘောက်ချာများ' : 'Invoices'),
+                      icon: Icons.receipt_long_outlined,
+                      label: isMy ? 'ဘောက်ချာများ' : 'Invoices',
                     ),
-                    ButtonSegment<SalesHistoryViewMode>(
+                    VelaSegmentOption<SalesHistoryViewMode>(
                       value: SalesHistoryViewMode.returns,
-                      icon: Icon(Icons.assignment_return_outlined, size: responsive.iconSize(18)),
-                      label: Text(isMy ? 'ပြန်အမ်းမှတ်တမ်း' : 'Sales Returns'),
+                      icon: Icons.assignment_return_outlined,
+                      label: isMy ? 'ပြန်အမ်းမှတ်တမ်း' : 'Sales Returns',
                     ),
                   ],
-                  selected: <SalesHistoryViewMode>{state.viewMode},
-                  onSelectionChanged: (set) => controller.setViewMode(set.first),
+                  onChanged: controller.setViewMode,
                 ),
                 if (state.viewMode == SalesHistoryViewMode.invoices) ...<Widget>[
                   const SizedBox(height: AppSpacing.md),
@@ -212,13 +203,10 @@ class _SalesHistoryViewState extends ConsumerState<SalesHistoryView> {
                 ],
                 const SizedBox(height: AppSpacing.md),
                 if (state.errorMessage != null && state.errorMessage!.isNotEmpty) ...<Widget>[
-                  _SalesHistoryBanner(
-                    icon: Icons.error_outline_rounded,
-                    message: state.errorMessage!,
-                    fg: colors.danger,
-                    bg: colors.dangerSoft,
-                    border: colors.dangerBorder,
-                    isMy: isMy,
+                  VelaAlert(
+                    title: state.errorMessage!,
+                    tone: VelaStatusTone.danger,
+                    isMyanmar: isMy,
                   ),
                   const SizedBox(height: AppSpacing.md),
                 ],
@@ -297,7 +285,7 @@ class _InvoiceListCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final hasDue = MoneyFormatter.isGreaterThanZero(invoice.outstandingAmount);
-    final (statusFg, statusBg, statusIcon) = _invoiceStatusColors(colors, invoice.status, hasDue);
+    final (statusTone, statusIcon) = _invoiceStatusTone(invoice.status, hasDue);
 
     return _SalesSurfaceCard(
       padding: EdgeInsets.zero,
@@ -326,13 +314,14 @@ class _InvoiceListCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  _SalesStatusPill(
+                  VelaStatusBadge(
                     label: invoice.status == InvoiceStatusValue.finalized && hasDue
                         ? 'Unpaid'
                         : invoice.status.label,
                     icon: statusIcon,
-                    fg: statusFg,
-                    bg: statusBg,
+                    tone: statusTone,
+                    compact: true,
+                    isMyanmar: isMy,
                   ),
                 ],
               ),
@@ -412,11 +401,12 @@ class _SalesReturnCard extends StatelessWidget {
                   ],
                 ),
               ),
-              _SalesStatusPill(
+              VelaStatusBadge(
                 label: isCash ? (record.refundPaymentMethod ?? 'Cash Refund') : 'Credit Note',
                 icon: isCash ? Icons.payments_outlined : Icons.credit_score_outlined,
-                fg: isCash ? colors.warning : colors.accent,
-                bg: isCash ? colors.warningSoft : colors.accentSoft,
+                tone: isCash ? VelaStatusTone.warning : VelaStatusTone.info,
+                compact: true,
+                isMyanmar: isMy,
               ),
             ],
           ),
@@ -780,26 +770,12 @@ class _InvoiceDetailSheetState extends ConsumerState<InvoiceDetailSheet> {
         if (_errorMessage != null && _errorMessage!.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.sm),
-            child: _SalesHistoryBanner(
-              icon: Icons.error_outline_rounded,
-              message: _errorMessage!,
-              fg: colors.danger,
-              bg: colors.dangerSoft,
-              border: colors.dangerBorder,
-              isMy: isMy,
-            ),
+            child: VelaAlert(title: _errorMessage!, tone: VelaStatusTone.danger, isMyanmar: isMy),
           ),
         if (_statusMessage != null && _statusMessage!.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.sm),
-            child: _SalesHistoryBanner(
-              icon: Icons.check_circle_outline_rounded,
-              message: _statusMessage!,
-              fg: colors.success,
-              bg: colors.successSoft,
-              border: colors.successBorder,
-              isMy: isMy,
-            ),
+            child: VelaAlert(title: _statusMessage!, tone: VelaStatusTone.success, isMyanmar: isMy),
           ),
         Expanded(
           child: _isLoading && detail == null
@@ -840,17 +816,16 @@ class _InvoiceDetailSheetState extends ConsumerState<InvoiceDetailSheet> {
                                   style: AppTypography.displayHero(colors.textPrimary),
                                 ),
                               ),
-                              _SalesStatusPill(
+                              VelaStatusBadge(
                                 label: detail.status.label,
                                 icon: detail.status == InvoiceStatusValue.voided
                                     ? Icons.cancel_rounded
                                     : Icons.verified_rounded,
-                                fg: detail.status == InvoiceStatusValue.voided
-                                    ? colors.danger
-                                    : colors.success,
-                                bg: detail.status == InvoiceStatusValue.voided
-                                    ? colors.dangerSoft
-                                    : colors.successSoft,
+                                tone: detail.status == InvoiceStatusValue.voided
+                                    ? VelaStatusTone.danger
+                                    : VelaStatusTone.success,
+                                compact: true,
+                                isMyanmar: isMy,
                               ),
                             ],
                           ),
@@ -1066,39 +1041,34 @@ class _InvoiceDetailSheetState extends ConsumerState<InvoiceDetailSheet> {
               runSpacing: AppSpacing.sm,
               children: <Widget>[
                 if (detail.isPrintable)
-                  OutlinedButton.icon(
+                  VelaButton(
                     key: const ValueKey<String>('invoice-detail-reprint-button'),
+                    label: isMy ? 'ပြန်ပရင့်မည်' : 'Reprint Receipt',
+                    icon: Icons.print_rounded,
+                    variant: VelaButtonVariant.secondary,
+                    size: VelaButtonSize.compact,
+                    isMyanmar: isMy,
                     onPressed: _isActionBusy ? null : () => _reprintInvoice(detail),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(120, AppTouchTarget.minSize),
-                      shape: AppRadius.pillShape,
-                    ),
-                    icon: const Icon(Icons.print_rounded, size: 18),
-                    label: Text(isMy ? 'ပြန်ပရင့်မည်' : 'Reprint Receipt'),
                   ),
                 if (detail.isLiveUnpaidVoidable)
-                  OutlinedButton.icon(
+                  VelaButton(
                     key: const ValueKey<String>('invoice-detail-void-button'),
+                    label: isMy ? 'ပယ်ဖျက်မည်' : 'Void Invoice',
+                    icon: Icons.block_rounded,
+                    variant: VelaButtonVariant.softDanger,
+                    size: VelaButtonSize.compact,
+                    isMyanmar: isMy,
                     onPressed: _isActionBusy ? null : () => _voidInvoice(detail),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: colors.danger,
-                      side: BorderSide(color: colors.dangerBorder),
-                      minimumSize: const Size(120, AppTouchTarget.minSize),
-                      shape: AppRadius.pillShape,
-                    ),
-                    icon: const Icon(Icons.block_rounded, size: 18),
-                    label: Text(isMy ? 'ပယ်ဖျက်မည်' : 'Void Invoice'),
                   ),
                 if (detail.isReturnable)
-                  FilledButton.icon(
+                  VelaButton(
                     key: const ValueKey<String>('invoice-detail-return-button'),
+                    label: isMy ? 'ပြန်သွင်း / ပြန်အမ်း' : 'Process Return',
+                    icon: Icons.assignment_return_rounded,
+                    variant: VelaButtonVariant.primary,
+                    size: VelaButtonSize.compact,
+                    isMyanmar: isMy,
                     onPressed: _isActionBusy ? null : () => _openCreateReturn(detail),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(140, AppTouchTarget.minSize),
-                      shape: AppRadius.pillShape,
-                    ),
-                    icon: const Icon(Icons.assignment_return_rounded, size: 18),
-                    label: Text(isMy ? 'ပြန်သွင်း / ပြန်အမ်း' : 'Process Return'),
                   ),
               ],
             ),
@@ -1457,6 +1427,7 @@ class _CreateSalesReturnSheetState extends ConsumerState<CreateSalesReturnSheet>
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: <Widget>[
                           IconButton.outlined(
                             key: ValueKey<String>('return-qty-dec-${item.id}'),
@@ -1469,17 +1440,16 @@ class _CreateSalesReturnSheetState extends ConsumerState<CreateSalesReturnSheet>
                           ),
                           const SizedBox(width: AppSpacing.sm),
                           Expanded(
-                            child: TextField(
-                              key: ValueKey<String>('return-qty-input-${item.id}'),
+                            child: VelaTextField(
+                              fieldKey: ValueKey<String>('return-qty-input-${item.id}'),
                               controller: _qtyControllers[item.id],
+                              normalizeMyanmarDigits: true,
                               keyboardType: TextInputType.numberWithOptions(
                                 decimal: item.unitAllowsDecimal,
                               ),
-                              textAlign: TextAlign.center,
+                              label: '${isMy ? 'ပြန်သွင်း' : 'Return'} (${item.unitCode})',
+                              isMyanmar: isMy,
                               onChanged: (_) => setState(() => _errorMessage = null),
-                              decoration: InputDecoration(
-                                labelText: '${isMy ? 'ပြန်သွင်း' : 'Return'} (${item.unitCode})',
-                              ),
                             ),
                           ),
                           const SizedBox(width: AppSpacing.sm),
@@ -1505,20 +1475,21 @@ class _CreateSalesReturnSheetState extends ConsumerState<CreateSalesReturnSheet>
                 style: AppTypography.subsectionTitle(colors.textPrimary, myanmar: isMy),
               ),
               const SizedBox(height: AppSpacing.xs),
-              SegmentedButton<ReturnSettlementType>(
+              VelaSegmentedControl<ReturnSettlementType>(
                 key: const ValueKey<String>('return-settlement-selector'),
-                segments: <ButtonSegment<ReturnSettlementType>>[
-                  ButtonSegment<ReturnSettlementType>(
+                isMyanmar: isMy,
+                selectedValue: _settlementType,
+                options: <VelaSegmentOption<ReturnSettlementType>>[
+                  VelaSegmentOption<ReturnSettlementType>(
                     value: ReturnSettlementType.cashRefund,
-                    label: Text(isMy ? 'ငွေပြန်အမ်း' : 'Cash Refund'),
+                    label: isMy ? 'ငွေပြန်အမ်း' : 'Cash Refund',
                   ),
-                  ButtonSegment<ReturnSettlementType>(
+                  const VelaSegmentOption<ReturnSettlementType>(
                     value: ReturnSettlementType.creditNote,
-                    label: Text(isMy ? 'Credit Note' : 'Credit Note'),
+                    label: 'Credit Note',
                   ),
                 ],
-                selected: <ReturnSettlementType>{_settlementType},
-                onSelectionChanged: (set) => setState(() => _settlementType = set.first),
+                onChanged: (next) => setState(() => _settlementType = next),
               ),
               if (_settlementType == ReturnSettlementType.cashRefund) ...<Widget>[
                 const SizedBox(height: AppSpacing.md),
@@ -1539,14 +1510,13 @@ class _CreateSalesReturnSheetState extends ConsumerState<CreateSalesReturnSheet>
                 ),
               ],
               const SizedBox(height: AppSpacing.md),
-              TextField(
-                key: const ValueKey<String>('return-reason-field'),
+              VelaTextField(
+                fieldKey: const ValueKey<String>('return-reason-field'),
                 controller: _reasonController,
                 maxLines: 2,
-                decoration: InputDecoration(
-                  labelText: isMy ? 'ပြန်သွင်းရသည့် အကြောင်းရင်း' : 'Return Reason (3–500 chars)',
-                  hintText: 'Damaged item returned by customer',
-                ),
+                label: isMy ? 'ပြန်သွင်းရသည့် အကြောင်းရင်း' : 'Return Reason (3–500 chars)',
+                hintText: 'Damaged item returned by customer',
+                isMyanmar: isMy,
               ),
               const SizedBox(height: AppSpacing.md),
               Container(
@@ -1584,14 +1554,7 @@ class _CreateSalesReturnSheetState extends ConsumerState<CreateSalesReturnSheet>
               ),
               if (_errorMessage != null && _errorMessage!.isNotEmpty) ...<Widget>[
                 const SizedBox(height: AppSpacing.sm),
-                _SalesHistoryBanner(
-                  icon: Icons.error_outline_rounded,
-                  message: _errorMessage!,
-                  fg: colors.danger,
-                  bg: colors.dangerSoft,
-                  border: colors.dangerBorder,
-                  isMy: isMy,
-                ),
+                VelaAlert(title: _errorMessage!, tone: VelaStatusTone.danger, isMyanmar: isMy),
               ],
             ],
           ),
@@ -1607,24 +1570,16 @@ class _CreateSalesReturnSheetState extends ConsumerState<CreateSalesReturnSheet>
             color: colors.surface,
             border: Border(top: BorderSide(color: colors.border)),
           ),
-          child: FilledButton.icon(
+          child: VelaButton(
             key: const ValueKey<String>('return-submit-button'),
+            label: isMy ? 'ပြန်အမ်းမှု အတည်ပြုမည်' : 'Submit Sales Return',
+            icon: Icons.check_circle_outline_rounded,
+            variant: VelaButtonVariant.primary,
+            size: VelaButtonSize.large,
+            fullWidth: true,
+            isLoading: _isSubmitting,
+            isMyanmar: isMy,
             onPressed: _isSubmitting ? null : _submit,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-              shape: AppRadius.pillShape,
-            ),
-            icon: _isSubmitting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                  )
-                : const Icon(Icons.check_circle_outline_rounded),
-            label: Text(
-              isMy ? 'ပြန်အမ်းမှု အတည်ပြုမည်' : 'Submit Sales Return',
-              style: AppTypography.buttonLabel(colors.onPrimary, myanmar: isMy),
-            ),
           ),
         ),
       ],
@@ -1683,21 +1638,17 @@ class _CreateSalesReturnSheetState extends ConsumerState<CreateSalesReturnSheet>
   }
 }
 
-(Color fg, Color bg, IconData icon) _invoiceStatusColors(
-  AppSemanticColors colors,
-  InvoiceStatusValue status,
-  bool hasDue,
-) {
+(VelaStatusTone tone, IconData icon) _invoiceStatusTone(InvoiceStatusValue status, bool hasDue) {
   if (status == InvoiceStatusValue.voided) {
-    return (colors.danger, colors.dangerSoft, Icons.cancel_outlined);
+    return (VelaStatusTone.danger, Icons.cancel_outlined);
   }
   if (status == InvoiceStatusValue.draft) {
-    return (colors.textSecondary, colors.surfaceSubtle, Icons.edit_outlined);
+    return (VelaStatusTone.neutral, Icons.edit_outlined);
   }
   if (hasDue) {
-    return (colors.warning, colors.warningSoft, Icons.schedule_rounded);
+    return (VelaStatusTone.warning, Icons.schedule_rounded);
   }
-  return (colors.success, colors.successSoft, Icons.check_circle_rounded);
+  return (VelaStatusTone.success, Icons.check_circle_rounded);
 }
 
 class _SalesSurfaceCard extends StatelessWidget {
@@ -1747,46 +1698,6 @@ class _SalesSurfaceCard extends StatelessWidget {
   }
 }
 
-class _SalesHistoryBanner extends StatelessWidget {
-  const _SalesHistoryBanner({
-    required this.icon,
-    required this.message,
-    required this.fg,
-    required this.bg,
-    required this.border,
-    required this.isMy,
-  });
-
-  final IconData icon;
-  final String message;
-  final Color fg;
-  final Color bg;
-  final Color border;
-  final bool isMy;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(AppRadius.control),
-        border: Border.all(color: border),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Icon(icon, size: 18, color: fg),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(message, style: AppTypography.caption(fg, myanmar: isMy)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _SalesHistoryEmptyCard extends StatelessWidget {
   const _SalesHistoryEmptyCard({
     required this.icon,
@@ -1815,36 +1726,6 @@ class _SalesHistoryEmptyCard extends StatelessWidget {
             textAlign: TextAlign.center,
             style: AppTypography.caption(colors.textSecondary, myanmar: isMy),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SalesStatusPill extends StatelessWidget {
-  const _SalesStatusPill({
-    required this.label,
-    required this.icon,
-    required this.fg,
-    required this.bg,
-  });
-
-  final String label;
-  final IconData icon;
-  final Color fg;
-  final Color bg;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm + 2, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadius.pill)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(icon, size: 13, color: fg),
-          const SizedBox(width: 4),
-          Text(label, style: AppTypography.label(fg)),
         ],
       ),
     );

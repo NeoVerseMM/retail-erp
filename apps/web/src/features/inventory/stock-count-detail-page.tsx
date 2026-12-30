@@ -62,7 +62,7 @@ export function StockCountDetailPage({ stockCountId }: StockCountDetailPageProps
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
-  const { t, localizeStatus, formatBilingualName } = useI18n();
+  const { t, localizeStatus } = useI18n();
   const { pushToast } = useToast();
 
   const canRead = hasPermission("inventory.read");
@@ -769,10 +769,7 @@ export function StockCountDetailPage({ stockCountId }: StockCountDetailPageProps
                   </thead>
                   <tbody>
                     {lines.map((line) => {
-                      const bilingual = formatBilingualName(
-                        line.productName,
-                        line.productNameSecondary,
-                      );
+                      const productName = line.productName.trim().normalize("NFC");
                       const draft = getLineDraft(line);
                       const isEditable =
                         canCount &&
@@ -809,13 +806,8 @@ export function StockCountDetailPage({ stockCountId }: StockCountDetailPageProps
                             <div className="min-w-0">
                               <p className="font-medium text-[var(--text-primary)]">
                                 <span className="erp-type-table-cell font-mono">{line.sku}</span> —{" "}
-                                {bilingual.primary}
+                                {productName}
                               </p>
-                              {bilingual.secondary ? (
-                                <p className="erp-type-caption erp-cell-clamp font-myanmar text-[var(--text-muted)]">
-                                  {bilingual.secondary}
-                                </p>
-                              ) : null}
                               {line.recountReason ? (
                                 <p className="erp-type-helper-text mt-0.5 font-medium text-[var(--status-danger-fg)]">
                                   {t("inventory.countDrawer.recountNotePrefix", {

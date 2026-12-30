@@ -166,9 +166,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Overview profile error shows Burmese 503 copy + Burmese Reference ID (zero raw English!).
+        // Overview profile error shows Burmese 503 copy + copyable requestId chip (zero raw English!).
         expect(find.text(AppL10n.my.errorServiceUnavailable), findsOneWidget);
-        expect(find.text('${AppL10n.my.requestIdLabel}: req-prof-503'), findsOneWidget);
+        expect(find.text('ID: req-prof-503'), findsOneWidget);
         expect(find.text('Service temporarily unavailable on server'), findsNothing);
         expect(find.text('Too many requests from this IP'), findsNothing);
         await expectAccessible(tester);
@@ -180,7 +180,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(overviewRetry);
         await tester.pumpAndSettle();
-        expect(find.text('${AppL10n.my.requestIdLabel}: req-prof-503'), findsNothing);
+        expect(find.text('ID: req-prof-503'), findsNothing);
         expect(find.text('125,000 MMK'), findsWidgets);
 
         // Switch to Invoices tab -> verifies Burmese 429 Retry-After copy + req-inv-429 + Retry recovery.
@@ -188,7 +188,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(AppL10n.my.rateLimitedWithSeconds(30)), findsOneWidget);
-        expect(find.text('${AppL10n.my.requestIdLabel}: req-inv-429'), findsOneWidget);
+        expect(find.text('ID: req-inv-429'), findsOneWidget);
         expect(find.text('Too many requests from this IP'), findsNothing);
         await expectAccessible(tester);
 
@@ -286,7 +286,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(AppL10n.en.errorServiceUnavailable), findsOneWidget);
-        expect(find.text('${AppL10n.en.requestIdLabel}: req-en-502'), findsOneWidget);
+        expect(find.text('ID: req-en-502'), findsOneWidget);
         expect(find.textContaining('<html>'), findsNothing);
         await expectAccessible(tester);
 

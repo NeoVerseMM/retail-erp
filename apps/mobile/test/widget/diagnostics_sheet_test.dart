@@ -134,7 +134,7 @@ void main() {
         await expectAccessible(tester);
 
         // Save new LAN URL and test /api/v1/health connection
-        final urlField = find.byType(TextFormField).first;
+        final urlField = find.byType(TextField).first;
         await tester.enterText(urlField, 'http://192.168.100.43:4000');
         await tester.pumpAndSettle();
 
@@ -269,8 +269,8 @@ void main() {
         await tester.pumpAndSettle();
 
         // Trigger login error -> View Error Logs & Server Settings appears below AppErrorBanner
-        await tester.enterText(find.byType(TextFormField).at(1), '09400000001');
-        await tester.enterText(find.byType(TextFormField).at(2), '123456');
+        await tester.enterText(find.byType(TextField).at(1), '09400000001');
+        await tester.enterText(find.byType(TextField).at(2), '123456');
         final signInBtn = find.text(AppL10n.en.signInCustomerPortal);
         await tester.ensureVisible(signInBtn);
         await tester.tap(signInBtn);
@@ -281,7 +281,7 @@ void main() {
         expect(
           tester
               .getSemantics(
-                find.widgetWithText(OutlinedButton, AppL10n.en.viewErrorLogsAndServerSettings),
+                find.widgetWithText(AppButton, AppL10n.en.viewErrorLogsAndServerSettings),
               )
               .getSemanticsData()
               .hasAction(SemanticsAction.tap),
@@ -377,8 +377,8 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          await tester.enterText(find.byType(TextFormField).at(1), '09400000001');
-          await tester.enterText(find.byType(TextFormField).at(2), '123456');
+          await tester.enterText(find.byType(TextField).at(1), '09400000001');
+          await tester.enterText(find.byType(TextField).at(2), '123456');
           final signInBtn = find.text(l10n.signInCustomerPortal);
           await tester.ensureVisible(signInBtn);
           await tester.tap(signInBtn);

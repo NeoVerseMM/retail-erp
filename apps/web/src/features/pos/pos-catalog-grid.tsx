@@ -5,11 +5,7 @@ import { compareDecimal, formatBaseQuantity, toDecimal } from "@retail-erp/share
 import { memo, useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { resolveDefaultSaleUnit, resolvePosStockPillDisplay } from "@/features/pos/pos-helpers";
-import {
-  containsMyanmarScript,
-  myanmarScriptClassName,
-  type BilingualNameDisplay,
-} from "@/i18n/helpers";
+import { containsMyanmarScript, myanmarScriptClassName } from "@/i18n/helpers";
 import { formatMoneyDisplay, formatQuantityDisplay } from "@/lib/money";
 
 export const POS_CATALOG_WINDOW_STEP = 120;
@@ -39,10 +35,6 @@ interface PosCatalogItemProps {
   readonly stockUnitCode: string;
   readonly currency: string;
   readonly currencyScale: number;
-  readonly formatBilingualName: (
-    primary: string,
-    secondary?: string | null,
-  ) => BilingualNameDisplay;
   readonly outOfStockLowerLabel: string;
   readonly inCartBadgeLabel: string;
   readonly stockOutCueLabel: string;
@@ -116,15 +108,14 @@ export const PosProductTile = memo(function PosProductTile({
   stockUnitCode,
   currency,
   currencyScale,
-  formatBilingualName,
   outOfStockLowerLabel,
   inCartBadgeLabel,
   stockOutCueLabel,
   stockLowCueLabel,
   onPick,
 }: PosCatalogItemProps) {
-  const label = formatBilingualName(product.name, product.nameSecondary);
-  const hasMyanmarTitle = containsMyanmarScript(label.primary);
+  const productName = product.name.trim().normalize("NFC");
+  const hasMyanmarTitle = containsMyanmarScript(productName);
   const isInCart = inCartQtyDisplay.length > 0;
   const isOutOfStock = availableRaw ? compareDecimal(availableRaw, "0") <= 0 : false;
   const defaultSale = resolveDefaultSaleUnit(product, currencyScale);
@@ -151,8 +142,8 @@ export const PosProductTile = memo(function PosProductTile({
       aria-disabled={isOutOfStock || undefined}
       title={
         isOutOfStock
-          ? `${label.combined} (${outOfStockLowerLabel})`
-          : `${label.combined} — ${formattedPriceNumber} ${currency}/${defaultSale.unitCode}`
+          ? `${productName} (${outOfStockLowerLabel})`
+          : `${productName} — ${formattedPriceNumber} ${currency}/${defaultSale.unitCode}`
       }
       onClick={() => onPick(product)}
       className="erp-pos-tile pos-tile-v4 @container/tile group flex min-h-[104px] max-w-full min-w-0 flex-col justify-between px-3 pt-2.5 pb-2.5 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] @[185px]/tile:min-h-[112px] @[185px]/tile:px-3.5 @[185px]/tile:pt-3 @[185px]/tile:pb-2.5"
@@ -163,7 +154,7 @@ export const PosProductTile = memo(function PosProductTile({
             hasMyanmarTitle ? "font-myanmar" : ""
           } ${isOutOfStock ? "text-[var(--text-muted)]" : "text-[var(--text-primary)]"}`}
         >
-          {label.primary}
+          {productName}
         </p>
         {isInCart ? (
           <span
@@ -215,14 +206,13 @@ const PosCatalogListRow = memo(function PosCatalogListRow({
   stockUnitCode,
   currency,
   currencyScale,
-  formatBilingualName,
   outOfStockLowerLabel,
   inCartBadgeLabel,
   stockOutCueLabel,
   stockLowCueLabel,
   onPick,
 }: PosCatalogItemProps) {
-  const label = formatBilingualName(product.name, product.nameSecondary);
+  const productName = product.name.trim().normalize("NFC");
   const isInCart = inCartQtyDisplay.length > 0;
   const isOutOfStock = availableRaw ? compareDecimal(availableRaw, "0") <= 0 : false;
   const defaultSale = resolveDefaultSaleUnit(product, currencyScale);
@@ -231,8 +221,6 @@ const PosCatalogListRow = memo(function PosCatalogListRow({
   );
   const compactStockQty =
     availableDisplay !== null ? formatCompactCatalogNumber(availableDisplay) : null;
-  const secondarySubtitle =
-    label.secondary && label.secondary.trim() !== label.primary.trim() ? label.secondary : null;
 
   const stockTooltip =
     availableDisplay === null
@@ -251,8 +239,8 @@ const PosCatalogListRow = memo(function PosCatalogListRow({
       aria-disabled={isOutOfStock || undefined}
       title={
         isOutOfStock
-          ? `${label.combined} (${outOfStockLowerLabel})`
-          : `${label.combined} — ${formattedPriceNumber} ${currency}/${defaultSale.unitCode}`
+          ? `${productName} (${outOfStockLowerLabel})`
+          : `${productName} — ${formattedPriceNumber} ${currency}/${defaultSale.unitCode}`
       }
       onClick={() => onPick(product)}
       className={`pos-list-row grid w-full grid-cols-[minmax(0,1fr)_auto_2rem] items-center gap-2.5 border-b border-[var(--border-subtle)]/70 px-3.5 py-2.5 text-left transition-colors last:border-b-0 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--focus-ring)] @[480px]/catalog:grid-cols-[minmax(0,1fr)_6.5rem_7.75rem_2.25rem] @[480px]/catalog:gap-3 ${
@@ -267,19 +255,10 @@ const PosCatalogListRow = memo(function PosCatalogListRow({
         <p
           className={`pos-list-title truncate font-medium ${
             isOutOfStock ? "text-[var(--text-muted)]" : "text-[var(--text-primary)]"
-          } ${myanmarScriptClassName(label.primary) ?? ""}`}
+          } ${myanmarScriptClassName(productName) ?? ""}`}
         >
-          {label.primary}
+          {productName}
         </p>
-        {secondarySubtitle ? (
-          <p
-            className={`erp-type-caption mt-0.5 truncate text-[var(--text-muted)] ${
-              myanmarScriptClassName(secondarySubtitle) ?? ""
-            }`}
-          >
-            {secondarySubtitle}
-          </p>
-        ) : null}
         {compactStockQty !== null ? (
           <div className="mt-1 @[480px]/catalog:hidden">
             <PosStockPill
@@ -359,10 +338,6 @@ export interface PosCatalogGridProps {
   readonly currency: string;
   readonly currencyScale: number;
   readonly quantityScale: number;
-  readonly formatBilingualName: (
-    primary: string,
-    secondary?: string | null,
-  ) => BilingualNameDisplay;
   readonly outOfStockLowerLabel: string;
   readonly inCartBadgeLabel: string;
   readonly stockOutCueLabel: string;
@@ -384,7 +359,6 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
   currency,
   currencyScale,
   quantityScale,
-  formatBilingualName,
   outOfStockLowerLabel,
   inCartBadgeLabel,
   stockOutCueLabel,
@@ -468,7 +442,6 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
               stockUnitCode={entry.stockUnitCode}
               currency={currency}
               currencyScale={currencyScale}
-              formatBilingualName={formatBilingualName}
               outOfStockLowerLabel={outOfStockLowerLabel}
               inCartBadgeLabel={inCartBadgeLabel}
               stockOutCueLabel={stockOutCueLabel}
@@ -490,7 +463,6 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
               stockUnitCode={entry.stockUnitCode}
               currency={currency}
               currencyScale={currencyScale}
-              formatBilingualName={formatBilingualName}
               outOfStockLowerLabel={outOfStockLowerLabel}
               inCartBadgeLabel={inCartBadgeLabel}
               stockOutCueLabel={stockOutCueLabel}

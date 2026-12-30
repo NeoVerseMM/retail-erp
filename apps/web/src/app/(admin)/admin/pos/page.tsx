@@ -1370,12 +1370,12 @@ export default function PosPage() {
   }
 
   function notifyOutOfStock(prod: (typeof products)[number] | ProductLookupItem): void {
-    const bilingual = formatBilingualName(prod.name, prod.nameSecondary);
+    const productName = prod.name.trim().normalize("NFC");
     const stockUnitCode = branchStockMap.get(prod.id)?.baseUnitCode ?? prod.baseUnitCode;
     pushToast({
       title: t("pos.outOfStockBlockedToast", {
         sku: prod.sku,
-        name: bilingual.primary,
+        name: productName,
         unit: stockUnitCode,
       }),
       variant: "warning",
@@ -1483,10 +1483,7 @@ export default function PosPage() {
         ? productMap.get(removedRow.productId)
         : undefined;
       if (removedProduct) {
-        const displayName = formatBilingualName(
-          removedProduct.name,
-          removedProduct.nameSecondary,
-        ).primary;
+        const displayName = removedProduct.name.trim().normalize("NFC");
         pushToast({
           title: t("pos.removedItemToast", { name: displayName }),
           variant: "info",
@@ -1507,7 +1504,7 @@ export default function PosPage() {
         });
       }
     },
-    [formatBilingualName, productMap, pushToast, t],
+    [productMap, pushToast, t],
   );
 
   function handleQuickPickProduct(
@@ -2262,7 +2259,6 @@ export default function PosPage() {
                     quantityScale={quantityScale}
                     isEditing={editingLineKey === row.key}
                     isSwipedOpen={swipedLineKey === row.key}
-                    formatBilingualName={formatBilingualName}
                     labels={{
                       deleteAction: t("actions.delete"),
                       doneAction: t("actions.done"),
@@ -3590,7 +3586,6 @@ export default function PosPage() {
                     currency={currency}
                     currencyScale={currencyScale}
                     quantityScale={quantityScale}
-                    formatBilingualName={formatBilingualName}
                     outOfStockLowerLabel={t("common.outOfStockLower")}
                     inCartBadgeLabel={t("pos.inCartBadge")}
                     stockOutCueLabel={t("pos.stockOutCue")}

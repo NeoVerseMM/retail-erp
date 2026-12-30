@@ -56,7 +56,7 @@ export function StockAdjustmentFormPage() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
-  const { t, formatBilingualName } = useI18n();
+  const { t } = useI18n();
   const { pushToast } = useToast();
 
   const canRead = hasPermission("inventory.read");
@@ -402,9 +402,7 @@ export function StockAdjustmentFormPage() {
               >
                 {productOptions.map((product) => (
                   <option key={product.id} value={product.id}>
-                    {product.sku} —{" "}
-                    {formatBilingualName(product.name, product.nameSecondary).combined} (
-                    {product.baseUnitCode})
+                    {product.sku} — {product.name.trim().normalize("NFC")} ({product.baseUnitCode})
                   </option>
                 ))}
               </Select>

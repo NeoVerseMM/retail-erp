@@ -30,23 +30,6 @@ class PortalShellScreen extends ConsumerWidget {
     );
   }
 
-  Widget _navDestination({
-    required IconData icon,
-    required IconData selectedIcon,
-    required String label,
-  }) {
-    return DefaultTextStyle.merge(
-      maxLines: 1,
-      softWrap: false,
-      overflow: TextOverflow.ellipsis,
-      child: NavigationDestination(
-        icon: Icon(icon),
-        selectedIcon: Icon(selectedIcon),
-        label: label,
-      ),
-    );
-  }
-
   Future<void> _reconnectActivePortal(BuildContext context, WidgetRef ref) async {
     final notifier = ref.read(networkConnectivityProvider.notifier);
     if (ref.read(networkConnectivityProvider).isReconnecting) {
@@ -214,6 +197,7 @@ class PortalShellScreen extends ConsumerWidget {
         : titleColumn;
 
     return Scaffold(
+      extendBody: !useNavigationRail,
       appBar: AppBar(
         toolbarHeight: toolbarHeight,
         title: MediaQuery.withClampedTextScaling(
@@ -289,46 +273,33 @@ class PortalShellScreen extends ConsumerWidget {
           : SafeArea(top: false, bottom: false, child: buildFramedBody()),
       bottomNavigationBar: useNavigationRail
           ? null
-          : Container(
-              decoration: BoxDecoration(
-                color: colors.surface,
-                border: Border(
-                  top: BorderSide(
-                    color: highContrast ? colors.controlBorder : colors.border,
-                    width: 1,
-                  ),
+          : VelaBottomNavBar(
+              selectedIndex: activeIndex,
+              isMyanmar: isMyanmar,
+              animationDuration: AppMotion.duration(context, VelaBottomNavBar.defaultGlideDuration),
+              onDestinationSelected: (index) => _selectDestination(index, activeIndex),
+              destinations: <VelaNavDestination>[
+                VelaNavDestination(
+                  icon: Icons.home_outlined,
+                  selectedIcon: Icons.home_rounded,
+                  label: l10n.portalNavOverview,
                 ),
-              ),
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.25,
-                child: NavigationBar(
-                  selectedIndex: activeIndex,
-                  animationDuration: AppMotion.duration(context, AppMotion.normal),
-                  onDestinationSelected: (index) => _selectDestination(index, activeIndex),
-                  destinations: <Widget>[
-                    _navDestination(
-                      icon: Icons.home_outlined,
-                      selectedIcon: Icons.home_rounded,
-                      label: l10n.portalNavOverview,
-                    ),
-                    _navDestination(
-                      icon: Icons.receipt_long_outlined,
-                      selectedIcon: Icons.receipt_long_rounded,
-                      label: l10n.portalNavInvoices,
-                    ),
-                    _navDestination(
-                      icon: Icons.payments_outlined,
-                      selectedIcon: Icons.payments_rounded,
-                      label: l10n.portalNavReceipts,
-                    ),
-                    _navDestination(
-                      icon: Icons.stars_outlined,
-                      selectedIcon: Icons.stars_rounded,
-                      label: l10n.portalNavLoyalty,
-                    ),
-                  ],
+                VelaNavDestination(
+                  icon: Icons.receipt_long_outlined,
+                  selectedIcon: Icons.receipt_long_rounded,
+                  label: l10n.portalNavInvoices,
                 ),
-              ),
+                VelaNavDestination(
+                  icon: Icons.payments_outlined,
+                  selectedIcon: Icons.payments_rounded,
+                  label: l10n.portalNavReceipts,
+                ),
+                VelaNavDestination(
+                  icon: Icons.stars_outlined,
+                  selectedIcon: Icons.stars_rounded,
+                  label: l10n.portalNavLoyalty,
+                ),
+              ],
             ),
     );
   }

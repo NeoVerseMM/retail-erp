@@ -112,7 +112,7 @@ export function StockAdjustmentDetailPage({ adjustmentId }: StockAdjustmentDetai
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
-  const { locale, t, formatBilingualName } = useI18n();
+  const { locale, t } = useI18n();
   const { pushToast } = useToast();
 
   const canRead = hasPermission("inventory.read");
@@ -331,7 +331,7 @@ export function StockAdjustmentDetailPage({ adjustmentId }: StockAdjustmentDetai
     );
   }
 
-  const bilingual = formatBilingualName(adjustment.productName, adjustment.productNameSecondary);
+  const productName = adjustment.productName.trim().normalize("NFC");
   const deltaSign = (() => {
     try {
       return compareDecimal(adjustment.quantityDelta, "0");
@@ -449,18 +449,13 @@ export function StockAdjustmentDetailPage({ adjustmentId }: StockAdjustmentDetai
                         href={productHref}
                         className="font-medium text-[var(--accent-interactive)] hover:underline"
                       >
-                        <span className="font-mono">{adjustment.sku}</span> — {bilingual.primary}
+                        <span className="font-mono">{adjustment.sku}</span> — {productName}
                       </Link>
                     ) : (
                       <p className="font-medium text-[var(--text-primary)]">
-                        <span className="font-mono">{adjustment.sku}</span> — {bilingual.primary}
+                        <span className="font-mono">{adjustment.sku}</span> — {productName}
                       </p>
                     )}
-                    {bilingual.secondary ? (
-                      <p className="erp-type-caption font-myanmar text-[var(--text-muted)]">
-                        {bilingual.secondary}
-                      </p>
-                    ) : null}
                   </div>
                 }
               />

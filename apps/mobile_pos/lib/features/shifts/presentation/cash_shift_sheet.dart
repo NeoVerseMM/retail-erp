@@ -357,24 +357,27 @@ class _CashShiftSheetState extends ConsumerState<CashShiftSheet> {
     final scale = widget.session.currencyScale;
 
     final statusPill = shiftState.hasOpenSession
-        ? _StatusPill(
+        ? VelaStatusBadge(
             label: isMy ? 'ဆိုင်းဖွင့်ထားသည်' : 'SHIFT OPEN',
-            bg: colors.successSoft,
-            fg: colors.success,
+            tone: VelaStatusTone.success,
             icon: Icons.check_circle_rounded,
+            compact: true,
+            isMyanmar: isMy,
           )
         : shiftState.pendingHandover != null
-        ? _StatusPill(
+        ? VelaStatusBadge(
             label: isMy ? 'လွှဲပြောင်းရန်ကျန်' : 'HANDOVER PENDING',
-            bg: colors.warningSoft,
-            fg: colors.warning,
+            tone: VelaStatusTone.warning,
             icon: Icons.swap_horiz_rounded,
+            compact: true,
+            isMyanmar: isMy,
           )
-        : _StatusPill(
+        : VelaStatusBadge(
             label: isMy ? 'ဆိုင်းမဖွင့်ရသေးပါ' : 'NO ACTIVE SHIFT',
-            bg: colors.surfaceSubtle,
-            fg: colors.textSecondary,
+            tone: VelaStatusTone.neutral,
             icon: Icons.schedule_rounded,
+            compact: true,
+            isMyanmar: isMy,
           );
 
     final refreshButton = IconButton(
@@ -570,161 +573,97 @@ class _CashShiftSheetState extends ConsumerState<CashShiftSheet> {
           const SizedBox(height: AppSpacing.md),
         ],
         if (occupiedByOther) ...<Widget>[
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: colors.warningSoft,
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(color: colors.warningBorder),
-            ),
-            child: Row(
-              children: <Widget>[
-                Icon(Icons.lock_clock_outlined, color: colors.warning),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    isMy
-                        ? '${shiftState.activeDrawerSession!.cashierName} (${shiftState.activeDrawerSession!.sessionNumber}) မှ ဤငွေသေတ္တာကို ဖွင့်ထားပါသည်။'
-                        : 'Drawer is currently open by ${shiftState.activeDrawerSession!.cashierName} (${shiftState.activeDrawerSession!.sessionNumber}). Close or hand over first.',
-                    style: AppTypography.body(colors.warning, myanmar: isMy),
-                  ),
-                ),
-              ],
-            ),
+          VelaAlert(
+            title: isMy ? 'အခြားဝန်ထမ်းမှ ဖွင့်ထားသည်' : 'Drawer currently open',
+            description: isMy
+                ? '${shiftState.activeDrawerSession!.cashierName} (${shiftState.activeDrawerSession!.sessionNumber}) မှ ဤငွေသေတ္တာကို ဖွင့်ထားပါသည်။'
+                : 'Drawer is currently open by ${shiftState.activeDrawerSession!.cashierName} (${shiftState.activeDrawerSession!.sessionNumber}). Close or hand over first.',
+            tone: VelaStatusTone.warning,
+            icon: Icons.lock_clock_outlined,
+            isMyanmar: isMy,
           ),
           const SizedBox(height: AppSpacing.md),
         ],
         if (handover != null) ...<Widget>[
-          Container(
+          VelaAlert(
             key: const ValueKey<String>('shift-pending-handover-card'),
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: colors.warningSoft,
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              border: Border.all(color: colors.warningBorder),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Icon(Icons.swap_horiz_rounded, color: colors.warning, size: 20),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        isMy ? 'လွှဲပြောင်းလက်ခံရန် ဆိုင်းရှိသည်' : 'Pending Shift Handover',
-                        style: AppTypography.bodyStrong(colors.warning, myanmar: isMy),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  '${handover.sessionNumber} · ${handover.cashierName} (${DateFormatter.formatDateTime(handover.closedAt)})',
-                  style: AppTypography.caption(colors.textPrimary, myanmar: isMy),
-                ),
-              ],
-            ),
+            title: isMy ? 'လွှဲပြောင်းလက်ခံရန် ဆိုင်းရှိသည်' : 'Pending Shift Handover',
+            description:
+                '${handover.sessionNumber} · ${handover.cashierName} (${DateFormatter.formatDateTime(handover.closedAt)})',
+            tone: VelaStatusTone.warning,
+            icon: Icons.swap_horiz_rounded,
+            isMyanmar: isMy,
           ),
           const SizedBox(height: AppSpacing.md),
         ],
         if (suggestion != null) ...<Widget>[
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: colors.accentSoft,
-              borderRadius: BorderRadius.circular(AppRadius.card),
-            ),
-            child: Row(
-              children: <Widget>[
-                Icon(Icons.savings_outlined, color: colors.accent, size: 20),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    isMy
-                        ? 'အကြံပြု ဖွင့်လှစ်ငွေ: ${MoneyFormatter.formatMoney(suggestion.suggestedOpeningFloat, scale: scale, currency: currency)}'
-                        : 'Suggested float: ${MoneyFormatter.formatMoney(suggestion.suggestedOpeningFloat, scale: scale, currency: currency)}',
-                    style: AppTypography.bodyStrong(colors.accent, myanmar: isMy),
-                  ),
-                ),
-              ],
-            ),
+          VelaAlert(
+            title: isMy
+                ? 'အကြံပြု ဖွင့်လှစ်ငွေ: ${MoneyFormatter.formatMoney(suggestion.suggestedOpeningFloat, scale: scale, currency: currency)}'
+                : 'Suggested float: ${MoneyFormatter.formatMoney(suggestion.suggestedOpeningFloat, scale: scale, currency: currency)}',
+            tone: VelaStatusTone.info,
+            icon: Icons.savings_outlined,
+            isMyanmar: isMy,
           ),
           const SizedBox(height: AppSpacing.md),
         ],
-        TextField(
-          key: const ValueKey<String>('shift-opening-float-input'),
+        VelaTextField(
+          fieldKey: const ValueKey<String>('shift-opening-float-input'),
           controller: _openingFloatController,
           enabled: !shiftState.isMutating && !occupiedByOther,
+          normalizeMyanmarDigits: true,
           keyboardType: TextInputType.numberWithOptions(decimal: scale > 0),
+          label: isMy ? 'ဖွင့်လှစ်ငွေ ($currency)' : 'Opening Float ($currency)',
+          prefixText: currency,
+          isMyanmar: isMy,
           onChanged: (_) => setState(() => _localValidationError = null),
-          decoration: InputDecoration(
-            labelText: isMy ? 'ဖွင့်လှစ်ငွေ ($currency)' : 'Opening Float ($currency)',
-            prefixIcon: const Icon(Icons.payments_outlined),
-          ),
         ),
         if (showOverrideReason) ...<Widget>[
           const SizedBox(height: AppSpacing.md),
-          TextField(
-            key: const ValueKey<String>('shift-float-override-reason-input'),
+          VelaTextField(
+            fieldKey: const ValueKey<String>('shift-float-override-reason-input'),
             controller: _floatOverrideReasonController,
             enabled: !shiftState.isMutating,
-            decoration: InputDecoration(
-              labelText: isMy
-                  ? 'ဖွင့်လှစ်ငွေ ပြောင်းလဲရသည့် အကြောင်းပြချက်'
-                  : 'Float Override Reason',
-              helperText: isMy
-                  ? 'မန်နေဂျာ PIN ခွင့်ပြုချက် လိုအပ်နိုင်ပါသည်။'
-                  : 'Manager PIN approval may be required.',
-            ),
+            label: isMy ? 'ဖွင့်လှစ်ငွေ ပြောင်းလဲရသည့် အကြောင်းပြချက်' : 'Float Override Reason',
+            helperText: isMy
+                ? 'မန်နေဂျာ PIN ခွင့်ပြုချက် လိုအပ်နိုင်ပါသည်။'
+                : 'Manager PIN approval may be required.',
+            isMyanmar: isMy,
           ),
         ],
         if (handover != null) ...<Widget>[
           const SizedBox(height: AppSpacing.md),
-          TextField(
-            key: const ValueKey<String>('shift-handover-note-input'),
+          VelaTextField(
+            fieldKey: const ValueKey<String>('shift-handover-note-input'),
             controller: _handoverNoteController,
             enabled: !shiftState.isMutating,
-            decoration: InputDecoration(
-              labelText: isMy ? 'လွှဲပြောင်းမှတ်ချက် (လိုအပ်ပါက)' : 'Handover Note (optional)',
-            ),
+            label: isMy ? 'လွှဲပြောင်းမှတ်ချက် (လိုအပ်ပါက)' : 'Handover Note (optional)',
+            isMyanmar: isMy,
           ),
         ],
         const SizedBox(height: AppSpacing.md),
-        TextField(
-          key: const ValueKey<String>('shift-opening-note-input'),
+        VelaTextField(
+          fieldKey: const ValueKey<String>('shift-opening-note-input'),
           controller: _openingNoteController,
           enabled: !shiftState.isMutating && !occupiedByOther,
-          decoration: InputDecoration(
-            labelText: isMy ? 'ဆိုင်းဖွင့်မှတ်ချက် (လိုအပ်ပါက)' : 'Opening Note (optional)',
-          ),
+          label: isMy ? 'ဆိုင်းဖွင့်မှတ်ချက် (လိုအပ်ပါက)' : 'Opening Note (optional)',
+          isMyanmar: isMy,
         ),
         const SizedBox(height: AppSpacing.lg),
-        SizedBox(
-          height: 52,
-          child: FilledButton.icon(
-            key: const ValueKey<String>('shift-open-submit-button'),
-            onPressed: (shiftState.isMutating || occupiedByOther)
-                ? null
-                : () => _handleOpenShift(shiftState),
-            style: FilledButton.styleFrom(
-              backgroundColor: colors.primary,
-              foregroundColor: colors.onPrimary,
-              shape: AppRadius.pillShape,
-            ),
-            icon: shiftState.isMutating
-                ? SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: colors.onPrimary),
-                  )
-                : const Icon(Icons.play_circle_outline_rounded),
-            label: Text(
-              handover != null
-                  ? (isMy ? 'လွှဲပြောင်းလက်ခံ၍ ဆိုင်းဖွင့်မည်' : 'Accept Handover & Open Shift')
-                  : (isMy ? 'ဆိုင်းဖွင့်မည်' : 'Open Shift'),
-            ),
-          ),
+        VelaButton(
+          key: const ValueKey<String>('shift-open-submit-button'),
+          label: handover != null
+              ? (isMy ? 'လွှဲပြောင်းလက်ခံ၍ ဆိုင်းဖွင့်မည်' : 'Accept Handover & Open Shift')
+              : (isMy ? 'ဆိုင်းဖွင့်မည်' : 'Open Shift'),
+          icon: Icons.play_circle_outline_rounded,
+          variant: VelaButtonVariant.primary,
+          size: VelaButtonSize.large,
+          fullWidth: true,
+          isLoading: shiftState.isMutating,
+          isMyanmar: isMy,
+          onPressed: (shiftState.isMutating || occupiedByOther)
+              ? null
+              : () => _handleOpenShift(shiftState),
         ),
       ],
     );
@@ -741,76 +680,134 @@ class _CashShiftSheetState extends ConsumerState<CashShiftSheet> {
     final session = shiftState.activeSession!;
     final summary = shiftState.summary;
     final breakdown = summary?.cashBreakdown ?? const SessionCashBreakdown();
+    String fmt(String raw) => MoneyFormatter.formatMoney(raw, scale: scale, currency: currency);
+
+    final Decimal netCashInOut =
+        MoneyFormatter.parseOrZero(breakdown.totalCashIn) -
+        MoneyFormatter.parseOrZero(breakdown.totalCashOut);
+    final String netInOutSign = netCashInOut > Decimal.zero
+        ? '+'
+        : (netCashInOut < Decimal.zero ? '-' : '');
+    final String netInOutDisplay = '$netInOutSign${fmt(netCashInOut.abs().toString())}';
+
+    final Decimal? parsedActual = ShiftMoneyMath.tryParseForScale(
+      _closingActualController.text,
+      scale,
+    );
+    final Decimal? liveVariance = parsedActual != null
+        ? ShiftMoneyMath.calculateVariance(
+            expectedCash: shiftState.expectedCash,
+            actualCash: parsedActual.toString(),
+            currencyScale: scale,
+          )
+        : null;
+    final String varianceDisplay = liveVariance == null
+        ? (isMy ? 'မရေတွက်ရသေး' : 'Pending')
+        : liveVariance == Decimal.zero
+        ? fmt('0')
+        : '${liveVariance < Decimal.zero ? '-' : '+'}${fmt(liveVariance.abs().toString())}';
+    final VelaStatusTone varianceTone = liveVariance == null
+        ? VelaStatusTone.neutral
+        : (liveVariance == Decimal.zero
+              ? VelaStatusTone.success
+              : (liveVariance < Decimal.zero ? VelaStatusTone.danger : VelaStatusTone.warning));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // Expected Cash Hero Surface
-        Container(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            color: colors.primary,
-            borderRadius: BorderRadius.circular(AppRadius.dialog),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
                 '${session.sessionNumber} · ${session.cashDrawerName.isNotEmpty ? session.cashDrawerName : session.cashDrawerCode}',
-                style: AppTypography.caption(colors.heroMuted, myanmar: isMy),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.caption(colors.textSecondary, myanmar: isMy),
               ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                isMy ? 'မျှော်မှန်း ငွေသားလက်ကျန်' : 'Expected Cash in Drawer',
-                style: AppTypography.label(colors.heroMuted, myanmar: isMy),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                MoneyFormatter.formatMoney(
-                  shiftState.expectedCash,
-                  scale: scale,
-                  currency: currency,
-                ),
-                key: const ValueKey<String>('shift-expected-cash-value'),
-                style: AppTypography.displayHero(colors.onPrimary, myanmar: isMy),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                '${summary?.salesCount ?? 0} ${isMy ? 'ဘောင်ချာ' : 'sales'} · ${MoneyFormatter.formatMoney(summary?.salesTotal ?? '0', scale: scale, currency: currency)}',
-                style: AppTypography.caption(colors.heroMuted, myanmar: isMy),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        SegmentedButton<_OpenShiftSubPanel>(
-          key: const ValueKey<String>('shift-panel-selector'),
-          segments: <ButtonSegment<_OpenShiftSubPanel>>[
-            ButtonSegment<_OpenShiftSubPanel>(
-              value: _OpenShiftSubPanel.overview,
-              label: Text(isMy ? 'အသေးစိတ်' : 'Summary'),
             ),
-            ButtonSegment<_OpenShiftSubPanel>(
-              value: _OpenShiftSubPanel.movement,
-              label: Text(isMy ? 'ငွေသွင်း/ထုတ်' : 'Cash In/Drop'),
-            ),
-            ButtonSegment<_OpenShiftSubPanel>(
-              value: _OpenShiftSubPanel.close,
-              label: Text(isMy ? 'ဆိုင်းပိတ်' : 'Close Shift'),
+            const SizedBox(width: AppSpacing.xs),
+            VelaStatusBadge(
+              label:
+                  '${summary?.salesCount ?? 0} ${isMy ? 'ဘောင်ချာ' : 'sales'} · ${fmt(summary?.salesTotal ?? '0')}',
+              tone: VelaStatusTone.info,
+              compact: true,
+              isMyanmar: isMy,
             ),
           ],
-          selected: <_OpenShiftSubPanel>{_panel},
-          onSelectionChanged: (sel) {
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        VelaSegmentedControl<_OpenShiftSubPanel>(
+          key: const ValueKey<String>('shift-panel-selector'),
+          isMyanmar: isMy,
+          selectedValue: _panel,
+          options: <VelaSegmentOption<_OpenShiftSubPanel>>[
+            VelaSegmentOption<_OpenShiftSubPanel>(
+              value: _OpenShiftSubPanel.overview,
+              label: isMy ? 'အသေးစိတ်' : 'Summary',
+            ),
+            VelaSegmentOption<_OpenShiftSubPanel>(
+              value: _OpenShiftSubPanel.movement,
+              label: isMy ? 'ငွေသွင်း/ထုတ်' : 'Cash In/Drop',
+            ),
+            VelaSegmentOption<_OpenShiftSubPanel>(
+              value: _OpenShiftSubPanel.close,
+              label: isMy ? 'ဆိုင်းပိတ်' : 'Close Shift',
+            ),
+          ],
+          onChanged: (next) {
             setState(() {
-              _panel = sel.first;
+              _panel = next;
               _localValidationError = null;
             });
           },
         ),
         const SizedBox(height: AppSpacing.md),
-        if (_panel == _OpenShiftSubPanel.overview)
-          _buildSummaryBreakdownCard(context, breakdown, summary, currency, scale)
-        else if (_panel == _OpenShiftSubPanel.movement)
+        if (_panel == _OpenShiftSubPanel.overview) ...<Widget>[
+          VelaMetricStrip(
+            key: const ValueKey<String>('shift-z-summary-metric-strip'),
+            isMyanmar: isMy,
+            semanticLabel: isMy ? 'ငွေကိုင်ဆိုင်း Z-အနှစ်ချုပ်' : 'Cash Shift Z-Summary',
+            items: <VelaMetricItem>[
+              VelaMetricItem(
+                label: isMy ? 'ဖွင့်လှစ်ငွေ' : 'Opening Float',
+                value: fmt(breakdown.openingFloat),
+                icon: Icons.savings_outlined,
+                tone: VelaStatusTone.neutral,
+              ),
+              VelaMetricItem(
+                label: isMy ? 'ငွေသားရောင်းအား' : 'Cash Sales',
+                value: fmt(breakdown.cashSales),
+                icon: Icons.payments_outlined,
+                tone: VelaStatusTone.success,
+              ),
+              VelaMetricItem(
+                label: isMy ? 'ငွေဝင် / ငွေထုတ်' : 'Cash In / Out',
+                value: netInOutDisplay,
+                detail:
+                    '${isMy ? 'ဝင်' : 'In'} ${fmt(breakdown.totalCashIn)} · ${isMy ? 'ထုတ်' : 'Out'} ${fmt(breakdown.totalCashOut)}',
+                icon: Icons.swap_vert_rounded,
+                tone: netCashInOut < Decimal.zero ? VelaStatusTone.warning : VelaStatusTone.accent,
+              ),
+              VelaMetricItem(
+                key: const ValueKey<String>('shift-expected-cash-value'),
+                label: isMy ? 'မျှော်မှန်း ငွေသား' : 'Expected Cash',
+                value: fmt(shiftState.expectedCash),
+                icon: Icons.account_balance_wallet_outlined,
+                tone: VelaStatusTone.info,
+              ),
+              VelaMetricItem(
+                label: isMy ? 'ကွာခြားချက်' : 'Variance',
+                value: varianceDisplay,
+                icon: liveVariance != null && liveVariance != Decimal.zero
+                    ? null
+                    : Icons.balance_rounded,
+                tone: varianceTone,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          _buildSummaryBreakdownCard(context, breakdown, summary, currency, scale),
+        ] else if (_panel == _OpenShiftSubPanel.movement)
           _buildCashMovementForm(context, shiftState, currency, scale)
         else
           _buildCloseShiftForm(context, shiftState, currency, scale),
@@ -913,7 +910,6 @@ class _CashShiftSheetState extends ConsumerState<CashShiftSheet> {
     String currency,
     int scale,
   ) {
-    final colors = context.appColors;
     final isMy = widget.isMyanmar;
     final needsManagerApproval =
         _movementKind == CashMovementKind.cashDrop &&
@@ -922,77 +918,73 @@ class _CashShiftSheetState extends ConsumerState<CashShiftSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SegmentedButton<CashMovementKind>(
+        VelaSegmentedControl<CashMovementKind>(
           key: const ValueKey<String>('shift-movement-type-toggle'),
-          segments: <ButtonSegment<CashMovementKind>>[
-            ButtonSegment<CashMovementKind>(
+          isMyanmar: isMy,
+          selectedValue: _movementKind,
+          options: <VelaSegmentOption<CashMovementKind>>[
+            VelaSegmentOption<CashMovementKind>(
               value: CashMovementKind.otherCashIn,
-              icon: const Icon(Icons.add_circle_outline_rounded),
-              label: Text(isMy ? 'ငွေသွင်း (Cash In)' : 'Cash In'),
+              icon: Icons.add_circle_outline_rounded,
+              label: isMy ? 'ငွေသွင်း (Cash In)' : 'Cash In',
             ),
-            ButtonSegment<CashMovementKind>(
+            VelaSegmentOption<CashMovementKind>(
               value: CashMovementKind.cashDrop,
-              icon: const Icon(Icons.move_to_inbox_outlined),
-              label: Text(isMy ? 'ငွေချ (Cash Drop)' : 'Cash Drop'),
+              icon: Icons.move_to_inbox_outlined,
+              label: isMy ? 'ငွေချ (Cash Drop)' : 'Cash Drop',
             ),
           ],
-          selected: <CashMovementKind>{_movementKind},
-          onSelectionChanged: shiftState.isMutating
+          onChanged: shiftState.isMutating
               ? null
-              : (sel) => setState(() {
-                  _movementKind = sel.first;
+              : (next) => setState(() {
+                  _movementKind = next;
                   _localValidationError = null;
                 }),
         ),
         if (needsManagerApproval) ...<Widget>[
           const SizedBox(height: AppSpacing.sm),
-          Text(
-            isMy
+          VelaAlert(
+            title: isMy
                 ? 'Cash Drop ပြုလုပ်ရန် မန်နေဂျာ PIN ခွင့်ပြုချက် လိုအပ်ပါသည်။'
                 : 'Cash Drop will prompt for Manager PIN approval.',
-            style: AppTypography.helperText(colors.warning, myanmar: isMy),
+            tone: VelaStatusTone.warning,
+            isMyanmar: isMy,
           ),
         ],
         const SizedBox(height: AppSpacing.md),
-        TextField(
-          key: const ValueKey<String>('shift-movement-amount-input'),
+        VelaTextField(
+          fieldKey: const ValueKey<String>('shift-movement-amount-input'),
           controller: _movementAmountController,
           enabled: !shiftState.isMutating,
+          normalizeMyanmarDigits: true,
           keyboardType: TextInputType.numberWithOptions(decimal: scale > 0),
-          decoration: InputDecoration(
-            labelText: isMy ? 'ငွေပမာဏ ($currency)' : 'Amount ($currency)',
-            prefixIcon: const Icon(Icons.payments_outlined),
-          ),
+          label: isMy ? 'ငွေပမာဏ ($currency)' : 'Amount ($currency)',
+          prefixText: currency,
+          isMyanmar: isMy,
         ),
         const SizedBox(height: AppSpacing.md),
-        TextField(
-          key: const ValueKey<String>('shift-movement-reason-input'),
+        VelaTextField(
+          fieldKey: const ValueKey<String>('shift-movement-reason-input'),
           controller: _movementReasonController,
           enabled: !shiftState.isMutating,
-          decoration: InputDecoration(
-            labelText: isMy ? 'အကြောင်းပြချက် (အနည်းဆုံး ၃ လုံး)' : 'Reason (min 3 chars)',
-            hintText: _movementKind == CashMovementKind.cashDrop
-                ? (isMy ? 'ဥပမာ - မီးခံသေတ္တာထဲ ငွေထည့်' : 'e.g. Safe drop mid-day cash')
-                : (isMy ? 'ဥပမာ - အကြွေလဲငွေ ဖြည့်တင်း' : 'e.g. Added small change'),
-          ),
+          label: isMy ? 'အကြောင်းပြချက် (အနည်းဆုံး ၃ လုံး)' : 'Reason (min 3 chars)',
+          hintText: _movementKind == CashMovementKind.cashDrop
+              ? (isMy ? 'ဥပမာ - မီးခံသေတ္တာထဲ ငွေထည့်' : 'e.g. Safe drop mid-day cash')
+              : (isMy ? 'ဥပမာ - အကြွေလဲငွေ ဖြည့်တင်း' : 'e.g. Added small change'),
+          isMyanmar: isMy,
         ),
         const SizedBox(height: AppSpacing.lg),
-        SizedBox(
-          height: 52,
-          child: FilledButton(
-            key: const ValueKey<String>('shift-movement-submit-button'),
-            onPressed: shiftState.isMutating ? null : () => _handleRecordMovement(shiftState),
-            style: FilledButton.styleFrom(
-              backgroundColor: colors.primary,
-              foregroundColor: colors.onPrimary,
-              shape: AppRadius.pillShape,
-            ),
-            child: Text(
-              _movementKind == CashMovementKind.cashDrop
-                  ? (isMy ? 'Cash Drop မှတ်တမ်းတင်မည်' : 'Record Cash Drop')
-                  : (isMy ? 'Cash In မှတ်တမ်းတင်မည်' : 'Record Cash In'),
-            ),
-          ),
+        VelaButton(
+          key: const ValueKey<String>('shift-movement-submit-button'),
+          label: _movementKind == CashMovementKind.cashDrop
+              ? (isMy ? 'Cash Drop မှတ်တမ်းတင်မည်' : 'Record Cash Drop')
+              : (isMy ? 'Cash In မှတ်တမ်းတင်မည်' : 'Record Cash In'),
+          variant: VelaButtonVariant.primary,
+          size: VelaButtonSize.large,
+          fullWidth: true,
+          isLoading: shiftState.isMutating,
+          isMyanmar: isMy,
+          onPressed: shiftState.isMutating ? null : () => _handleRecordMovement(shiftState),
         ),
       ],
     );
@@ -1004,7 +996,6 @@ class _CashShiftSheetState extends ConsumerState<CashShiftSheet> {
     String currency,
     int scale,
   ) {
-    final colors = context.appColors;
     final isMy = widget.isMyanmar;
     final parsedActual = ShiftMoneyMath.tryParseForScale(_closingActualController.text, scale);
     final Decimal? liveVariance = parsedActual != null
@@ -1019,41 +1010,40 @@ class _CashShiftSheetState extends ConsumerState<CashShiftSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SegmentedButton<ShiftCloseReason>(
+        VelaSegmentedControl<ShiftCloseReason>(
           key: const ValueKey<String>('shift-close-reason-toggle'),
-          segments: <ButtonSegment<ShiftCloseReason>>[
-            ButtonSegment<ShiftCloseReason>(
+          isMyanmar: isMy,
+          selectedValue: _closeReason,
+          options: <VelaSegmentOption<ShiftCloseReason>>[
+            VelaSegmentOption<ShiftCloseReason>(
               value: ShiftCloseReason.handover,
-              icon: const Icon(Icons.swap_horiz_rounded),
-              label: Text(isMy ? 'ဆိုင်းလွှဲပြောင်း' : 'Handover'),
+              icon: Icons.swap_horiz_rounded,
+              label: isMy ? 'ဆိုင်းလွှဲပြောင်း' : 'Handover',
             ),
-            ButtonSegment<ShiftCloseReason>(
+            VelaSegmentOption<ShiftCloseReason>(
               value: ShiftCloseReason.endOfDay,
-              icon: const Icon(Icons.nights_stay_outlined),
-              label: Text(isMy ? 'နေ့ကုန်ပိတ်' : 'End of Day'),
+              icon: Icons.nights_stay_outlined,
+              label: isMy ? 'နေ့ကုန်ပိတ်' : 'End of Day',
             ),
           ],
-          selected: <ShiftCloseReason>{_closeReason},
-          onSelectionChanged: shiftState.isMutating
+          onChanged: shiftState.isMutating
               ? null
-              : (sel) => setState(() {
-                  _closeReason = sel.first;
+              : (next) => setState(() {
+                  _closeReason = next;
                   _localValidationError = null;
                 }),
         ),
         const SizedBox(height: AppSpacing.md),
-        TextField(
-          key: const ValueKey<String>('shift-close-actual-input'),
+        VelaTextField(
+          fieldKey: const ValueKey<String>('shift-close-actual-input'),
           controller: _closingActualController,
           enabled: !shiftState.isMutating,
+          normalizeMyanmarDigits: true,
           keyboardType: TextInputType.numberWithOptions(decimal: scale > 0),
+          label: isMy ? 'ရေတွက်ရရှိသော ငွေသား ($currency)' : 'Actual Closing Cash ($currency)',
+          prefixText: currency,
+          isMyanmar: isMy,
           onChanged: (_) => setState(() => _localValidationError = null),
-          decoration: InputDecoration(
-            labelText: isMy
-                ? 'ရေတွက်ရရှိသော ငွေသား ($currency)'
-                : 'Actual Closing Cash ($currency)',
-            prefixIcon: const Icon(Icons.calculate_outlined),
-          ),
         ),
         if (liveVariance != null) ...<Widget>[
           const SizedBox(height: AppSpacing.md),
@@ -1066,58 +1056,52 @@ class _CashShiftSheetState extends ConsumerState<CashShiftSheet> {
         ],
         if (hasVariance) ...<Widget>[
           const SizedBox(height: AppSpacing.md),
-          TextField(
-            key: const ValueKey<String>('shift-close-variance-reason-input'),
+          VelaTextField(
+            fieldKey: const ValueKey<String>('shift-close-variance-reason-input'),
             controller: _varianceReasonController,
             enabled: !shiftState.isMutating,
-            decoration: InputDecoration(
-              labelText: isMy
-                  ? 'ငွေပို/ငွေလို အကြောင်းပြချက် (မဖြစ်မနေ)'
-                  : 'Variance Reason (required)',
-              hintText: isMy ? 'အနည်းဆုံး စာလုံး ၃ လုံး' : 'Explain cash difference (min 3 chars)',
-            ),
+            label: isMy ? 'ငွေပို/ငွေလို အကြောင်းပြချက် (မဖြစ်မနေ)' : 'Variance Reason (required)',
+            hintText: isMy ? 'အနည်းဆုံး စာလုံး ၃ လုံး' : 'Explain cash difference (min 3 chars)',
+            isMyanmar: isMy,
           ),
         ],
         if (_closeReason == ShiftCloseReason.endOfDay) ...<Widget>[
           const SizedBox(height: AppSpacing.md),
-          TextField(
-            key: const ValueKey<String>('shift-close-next-float-input'),
+          VelaTextField(
+            fieldKey: const ValueKey<String>('shift-close-next-float-input'),
             controller: _designatedFloatController,
             enabled: !shiftState.isMutating,
+            normalizeMyanmarDigits: true,
             keyboardType: TextInputType.numberWithOptions(decimal: scale > 0),
-            decoration: InputDecoration(
-              labelText: isMy
-                  ? 'နောက်နေ့ ဖွင့်လှစ်ငွေ ချန်ထားပမာဏ (လိုအပ်ပါက)'
-                  : 'Designated Next Float (optional)',
-              helperText: isMy
-                  ? 'လက်ကျန်ငွေသားထက် မကျော်ရပါ။'
-                  : 'Must be less than or equal to actual closing cash.',
-            ),
+            label: isMy
+                ? 'နောက်နေ့ ဖွင့်လှစ်ငွေ ချန်ထားပမာဏ (လိုအပ်ပါက)'
+                : 'Designated Next Float (optional)',
+            helperText: isMy
+                ? 'လက်ကျန်ငွေသားထက် မကျော်ရပါ။'
+                : 'Must be less than or equal to actual closing cash.',
+            prefixText: currency,
+            isMyanmar: isMy,
           ),
         ],
         const SizedBox(height: AppSpacing.md),
-        TextField(
-          key: const ValueKey<String>('shift-close-note-input'),
+        VelaTextField(
+          fieldKey: const ValueKey<String>('shift-close-note-input'),
           controller: _closingNoteController,
           enabled: !shiftState.isMutating,
-          decoration: InputDecoration(
-            labelText: isMy ? 'ဆိုင်းပိတ်မှတ်ချက် (လိုအပ်ပါက)' : 'Closing Note (optional)',
-          ),
+          label: isMy ? 'ဆိုင်းပိတ်မှတ်ချက် (လိုအပ်ပါက)' : 'Closing Note (optional)',
+          isMyanmar: isMy,
         ),
         const SizedBox(height: AppSpacing.lg),
-        SizedBox(
-          height: 52,
-          child: FilledButton.icon(
-            key: const ValueKey<String>('shift-close-submit-button'),
-            onPressed: shiftState.isMutating ? null : () => _handleCloseShift(shiftState),
-            style: FilledButton.styleFrom(
-              backgroundColor: colors.dangerSolid,
-              foregroundColor: colors.onDanger,
-              shape: AppRadius.pillShape,
-            ),
-            icon: const Icon(Icons.lock_outline_rounded),
-            label: Text(isMy ? 'ဆိုင်းပိတ်မည်' : 'Confirm Close Shift'),
-          ),
+        VelaButton(
+          key: const ValueKey<String>('shift-close-submit-button'),
+          label: isMy ? 'ဆိုင်းပိတ်မည်' : 'Confirm Close Shift',
+          icon: Icons.lock_outline_rounded,
+          variant: VelaButtonVariant.danger,
+          size: VelaButtonSize.large,
+          fullWidth: true,
+          isLoading: shiftState.isMutating,
+          isMyanmar: isMy,
+          onPressed: shiftState.isMutating ? null : () => _handleCloseShift(shiftState),
         ),
       ],
     );
@@ -1225,31 +1209,6 @@ class _BreakdownRow extends StatelessWidget {
   }
 }
 
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.label, required this.bg, required this.fg, required this.icon});
-
-  final String label;
-  final Color bg;
-  final Color fg;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadius.pill)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(icon, size: 14, color: fg),
-          const SizedBox(width: 4),
-          Text(label, style: AppTypography.label(fg)),
-        ],
-      ),
-    );
-  }
-}
-
 class _ShiftMessageBanner extends StatelessWidget {
   const _ShiftMessageBanner({
     required this.message,
@@ -1263,31 +1222,10 @@ class _ShiftMessageBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final bg = isError ? colors.dangerSoft : colors.successSoft;
-    final fg = isError ? colors.danger : colors.success;
-    final border = isError ? colors.dangerBorder : colors.successBorder;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(AppRadius.control),
-        border: Border.all(color: border),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Icon(
-            isError ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
-            color: fg,
-            size: 20,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(message, style: AppTypography.body(fg, myanmar: isMyanmar)),
-          ),
-        ],
-      ),
+    return VelaAlert(
+      title: message,
+      tone: isError ? VelaStatusTone.danger : VelaStatusTone.success,
+      isMyanmar: isMyanmar,
     );
   }
 }

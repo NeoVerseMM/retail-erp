@@ -7,11 +7,16 @@ import '../responsive/vela_responsive.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
-/// Unified opaque Material 3 capsule button shared across **Vela** and **Vela POS**.
+/// Unified sculpted 100% opaque native Material 3 capsule button shared across
+/// **Vela** and **Vela POS** (`ADR-0023` & `ADR-0027`).
 ///
-/// Guarantees `>= 48 dp` interactive touch height across all [VelaButtonSize] presets,
-/// proportionate font/icon scaling via [VelaResponsiveData], WCAG 2.1 AA contrast,
-/// Myanmar Unicode safety (`>= 1.6` line height, zero tracking), and Reduce Motion parity.
+/// Renders Liquid Mist-inspired sculpted vertical gradients, a crisp `1px` top
+/// specular rim highlight, and soft tinted elevation shadows with **zero**
+/// `BackdropFilter` layers. Guarantees `>= 48 dp` interactive touch height
+/// across all [VelaButtonSize] presets, proportionate font/icon scaling via
+/// [VelaResponsiveData], WCAG 2.1 AA contrast (including Light-mode loading),
+/// Myanmar Unicode safety (`>= 1.6` line height, zero tracking), and OS
+/// Reduce Motion parity.
 class VelaButton extends StatelessWidget {
   const VelaButton({
     super.key,
@@ -48,6 +53,7 @@ class VelaButton extends StatelessWidget {
     final reduceMotion = AppMotion.shouldReduceMotion(context);
     final microDuration = AppMotion.duration(context, AppMotion.micro);
     final effectivePressed = isLoading ? null : onPressed;
+    final isDisabled = onPressed == null && !isLoading;
 
     final double baseFontSize = switch (size) {
       VelaButtonSize.compact => 13.5,
@@ -73,6 +79,14 @@ class VelaButton extends StatelessWidget {
       forceLineHeight: hasMyanmar,
     );
 
+    final _SculptedButtonVisuals visuals = _resolveVisuals(
+      colors: colors,
+      isDark: isDark,
+      highContrast: highContrast,
+      isLoading: isLoading,
+      isDisabled: isDisabled,
+    );
+
     final Widget? leadingWidget = isLoading
         ? ExcludeSemantics(
             key: const ValueKey<String>('vela_button_loading'),
@@ -87,48 +101,38 @@ class VelaButton extends StatelessWidget {
             ),
           )
         : icon != null
-        ? Icon(icon, key: ValueKey<IconData>(icon!), size: resolvedIconSize)
+        ? Icon(icon, key: ValueKey<IconData>(icon!), size: resolvedIconSize, color: foreground)
         : null;
 
-    final Widget content = Row(
-      mainAxisSize: fullWidth ? MainAxisSize.max : MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: <Widget>[
-        if (leadingWidget != null) ...<Widget>[
-          AnimatedSwitcher(
-            duration: microDuration,
-            switchInCurve: AppMotion.curve(context, AppMotion.curveEnter),
-            switchOutCurve: AppMotion.curve(context, AppMotion.curveExit),
-            child: leadingWidget,
-          ),
-          SizedBox(width: iconGap),
-        ],
-        Flexible(child: Text(label, textAlign: TextAlign.center, softWrap: true)),
-        if (!isLoading && trailingIcon != null) ...<Widget>[
-          SizedBox(width: iconGap),
-          Icon(trailingIcon, size: resolvedIconSize),
-        ],
-      ],
+    final Widget contentRow = DefaultTextStyle.merge(
+      style: textStyle,
+      child: IconTheme.merge(
+        data: IconThemeData(color: foreground, size: resolvedIconSize),
+        child: Row(
+          mainAxisSize: fullWidth ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            if (leadingWidget != null) ...<Widget>[
+              AnimatedSwitcher(
+                duration: microDuration,
+                switchInCurve: AppMotion.curve(context, AppMotion.curveEnter),
+                switchOutCurve: AppMotion.curve(context, AppMotion.curveExit),
+                child: leadingWidget,
+              ),
+              SizedBox(width: iconGap),
+            ],
+            Flexible(
+              child: Text(label, textAlign: TextAlign.center, softWrap: true, style: textStyle),
+            ),
+            if (!isLoading && trailingIcon != null) ...<Widget>[
+              SizedBox(width: iconGap),
+              Icon(trailingIcon, size: resolvedIconSize, color: foreground),
+            ],
+          ],
+        ),
+      ),
     );
 
-    Widget buttonChild = semanticLabel == null
-        ? content
-        : Semantics(
-            label: semanticLabel,
-            child: ExcludeSemantics(child: content),
-          );
-    if (isLoading) {
-      buttonChild = Semantics(
-        liveRegion: true,
-        value: hasMyanmar ? 'လုပ်ဆောင်နေသည်...' : 'Loading...',
-        child: buttonChild,
-      );
-    }
-
-    final Size minSize = Size(
-      fullWidth ? double.infinity : VelaConstants.minTouchTarget,
-      size.minHeight,
-    );
     final EdgeInsets padding = EdgeInsets.symmetric(
       horizontal: variant == VelaButtonVariant.ghost
           ? (size == VelaButtonSize.compact ? 12 : 16)
@@ -136,126 +140,78 @@ class VelaButton extends StatelessWidget {
       vertical: size.verticalPadding,
     );
 
-    const OutlinedBorder shape = AppRadius.pillShape;
+    final BorderRadius pillRadius = BorderRadius.circular(AppRadius.pill);
 
-    final Widget button = switch (variant) {
-      VelaButtonVariant.primary => FilledButton(
-        onPressed: effectivePressed,
-        style: FilledButton.styleFrom(
-          backgroundColor: colors.primary,
-          foregroundColor: colors.onPrimary,
-          disabledBackgroundColor: isLoading ? colors.primary.withValues(alpha: 0.88) : null,
-          disabledForegroundColor: isLoading ? colors.onPrimary : null,
-          elevation: VelaConstants.elevationNone,
-          shadowColor: Colors.transparent,
-          minimumSize: minSize,
-          tapTargetSize: MaterialTapTargetSize.padded,
-          padding: padding,
-          shape: shape,
-          animationDuration: microDuration,
-          textStyle: textStyle,
-        ),
-        child: buttonChild,
-      ),
-      VelaButtonVariant.secondary => OutlinedButton(
-        onPressed: effectivePressed,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: colors.textPrimary,
-          backgroundColor: isDark ? colors.surfaceSubtle : colors.surface,
-          side: BorderSide(
-            color: highContrast ? colors.controlBorder : colors.border,
-            width: highContrast
-                ? VelaConstants.borderWidthHighContrast
-                : VelaConstants.borderWidthHairline,
+    Widget capsule = DecoratedBox(
+      decoration: visuals.decoration,
+      child: ClipRRect(
+        borderRadius: pillRadius,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: effectivePressed,
+            customBorder: AppRadius.pillShape,
+            splashColor: visuals.splashColor,
+            highlightColor: visuals.highlightColor,
+            hoverColor: visuals.hoverColor,
+            focusColor: visuals.hoverColor,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth: fullWidth ? double.infinity : VelaConstants.minTouchTarget,
+                minHeight: size.minHeight,
+              ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: <Widget>[
+                  if (visuals.topHighlightColor != null)
+                    Positioned(
+                      top: 1,
+                      left: 14,
+                      right: 14,
+                      height: 1,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: <Color>[
+                                visuals.topHighlightColor!.withValues(alpha: 0),
+                                visuals.topHighlightColor!,
+                                visuals.topHighlightColor!.withValues(alpha: 0),
+                              ],
+                              stops: const <double>[0.0, 0.5, 1.0],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Padding(padding: padding, child: contentRow),
+                ],
+              ),
+            ),
           ),
-          elevation: VelaConstants.elevationNone,
-          shadowColor: Colors.transparent,
-          minimumSize: minSize,
-          tapTargetSize: MaterialTapTargetSize.padded,
-          padding: padding,
-          shape: shape,
-          animationDuration: microDuration,
-          textStyle: textStyle,
         ),
-        child: buttonChild,
       ),
-      VelaButtonVariant.tonal => FilledButton(
-        onPressed: effectivePressed,
-        style: FilledButton.styleFrom(
-          backgroundColor: colors.accentSoft,
-          foregroundColor: colors.accent,
-          disabledBackgroundColor: isLoading ? colors.accentSoft : null,
-          disabledForegroundColor: isLoading ? colors.accent : null,
-          side: BorderSide(
-            color: highContrast ? colors.accent : colors.accentSoftBorder,
-            width: VelaConstants.borderWidthHairline,
-          ),
-          elevation: VelaConstants.elevationNone,
-          shadowColor: Colors.transparent,
-          minimumSize: minSize,
-          tapTargetSize: MaterialTapTargetSize.padded,
-          padding: padding,
-          shape: shape,
-          animationDuration: microDuration,
-          textStyle: textStyle,
-        ),
-        child: buttonChild,
-      ),
-      VelaButtonVariant.ghost => TextButton(
-        onPressed: effectivePressed,
-        style: TextButton.styleFrom(
-          foregroundColor: colors.accent,
-          minimumSize: minSize,
-          tapTargetSize: MaterialTapTargetSize.padded,
-          padding: padding,
-          shape: shape,
-          animationDuration: microDuration,
-          textStyle: textStyle,
-        ),
-        child: buttonChild,
-      ),
-      VelaButtonVariant.danger => FilledButton(
-        onPressed: effectivePressed,
-        style: FilledButton.styleFrom(
-          backgroundColor: colors.dangerSolid,
-          foregroundColor: colors.onDanger,
-          disabledBackgroundColor: isLoading ? colors.dangerSolid.withValues(alpha: 0.88) : null,
-          disabledForegroundColor: isLoading ? colors.onDanger : null,
-          elevation: VelaConstants.elevationNone,
-          shadowColor: Colors.transparent,
-          minimumSize: minSize,
-          tapTargetSize: MaterialTapTargetSize.padded,
-          padding: padding,
-          shape: shape,
-          animationDuration: microDuration,
-          textStyle: textStyle,
-        ),
-        child: buttonChild,
-      ),
-      VelaButtonVariant.softDanger => FilledButton(
-        onPressed: effectivePressed,
-        style: FilledButton.styleFrom(
-          backgroundColor: colors.dangerSoft,
-          foregroundColor: colors.danger,
-          disabledBackgroundColor: isLoading ? colors.dangerSoft : null,
-          disabledForegroundColor: isLoading ? colors.danger : null,
-          side: highContrast
-              ? BorderSide(color: colors.danger, width: VelaConstants.borderWidthHighContrast)
-              : BorderSide.none,
-          elevation: VelaConstants.elevationNone,
-          shadowColor: Colors.transparent,
-          minimumSize: minSize,
-          tapTargetSize: MaterialTapTargetSize.padded,
-          padding: padding,
-          shape: shape,
-          animationDuration: microDuration,
-          textStyle: textStyle,
-        ),
-        child: buttonChild,
-      ),
-    };
+    );
 
-    return VelaScaleTap(enabled: effectivePressed != null, child: button);
+    if (isDisabled) {
+      capsule = Opacity(opacity: 0.5, child: capsule);
+    }
+
+    final Widget semanticButton = Semantics(
+      button: true,
+      enabled: effectivePressed != null,
+      label: semanticLabel,
+      liveRegion: isLoading,
+      value: isLoading ? (hasMyanmar ? 'လုပ်ဆောင်နေသည်...' : 'Loading...') : null,
+      excludeSemantics: semanticLabel != null,
+      child: capsule,
+    );
+
+    return VelaScaleTap(
+      enabled: effectivePressed != null,
+      pressedScale: 0.982,
+      child: semanticButton,
+    );
   }
 
   Color _foregroundFor(AppSemanticColors colors) => switch (variant) {
@@ -266,4 +222,234 @@ class VelaButton extends StatelessWidget {
     VelaButtonVariant.danger => colors.onDanger,
     VelaButtonVariant.softDanger => colors.danger,
   };
+
+  _SculptedButtonVisuals _resolveVisuals({
+    required AppSemanticColors colors,
+    required bool isDark,
+    required bool highContrast,
+    required bool isLoading,
+    required bool isDisabled,
+  }) {
+    final BorderRadius pillRadius = BorderRadius.circular(AppRadius.pill);
+    final double fillAlpha = isLoading ? 0.90 : 1.0;
+
+    List<Color> applyAlpha(List<Color> raw) => fillAlpha == 1.0
+        ? raw
+        : raw.map((Color c) => c.withValues(alpha: fillAlpha)).toList(growable: false);
+
+    switch (variant) {
+      case VelaButtonVariant.primary:
+        if (highContrast) {
+          return _SculptedButtonVisuals(
+            decoration: BoxDecoration(
+              color: colors.primary.withValues(alpha: fillAlpha),
+              borderRadius: pillRadius,
+              border: Border.all(
+                color: colors.controlBorder,
+                width: VelaConstants.borderWidthHighContrast,
+              ),
+            ),
+            splashColor: colors.onPrimary.withValues(alpha: 0.20),
+            highlightColor: colors.onPrimary.withValues(alpha: 0.10),
+            hoverColor: colors.onPrimary.withValues(alpha: 0.08),
+          );
+        }
+        return _SculptedButtonVisuals(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const <double>[0.0, 0.45, 1.0],
+              colors: applyAlpha(
+                isDark
+                    ? const <Color>[Color(0xFF435EFF), Color(0xFF2D43D6), Color(0xFF263AC2)]
+                    : const <Color>[Color(0xFF4760F2), Color(0xFF2D43D6), Color(0xFF2436B5)],
+              ),
+            ),
+            borderRadius: pillRadius,
+            border: Border.all(
+              color: Colors.white.withValues(alpha: isDark ? 0.18 : 0.28),
+              width: VelaConstants.borderWidthHairline,
+            ),
+            boxShadow: isDisabled
+                ? null
+                : <BoxShadow>[
+                    BoxShadow(
+                      color: const Color(0xFF2D43D6).withValues(alpha: isDark ? 0.34 : 0.30),
+                      blurRadius: 10,
+                      spreadRadius: -3,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+          ),
+          topHighlightColor: Colors.white.withValues(alpha: isDark ? 0.26 : 0.42),
+          splashColor: colors.onPrimary.withValues(alpha: 0.18),
+          highlightColor: colors.onPrimary.withValues(alpha: 0.09),
+          hoverColor: colors.onPrimary.withValues(alpha: 0.08),
+        );
+
+      case VelaButtonVariant.secondary:
+        if (highContrast) {
+          return _SculptedButtonVisuals(
+            decoration: BoxDecoration(
+              color: (isDark ? colors.surfaceSubtle : colors.surface).withValues(alpha: fillAlpha),
+              borderRadius: pillRadius,
+              border: Border.all(
+                color: colors.controlBorder,
+                width: VelaConstants.borderWidthHighContrast,
+              ),
+            ),
+            splashColor: colors.accent.withValues(alpha: 0.12),
+            highlightColor: colors.accent.withValues(alpha: 0.06),
+            hoverColor: colors.accent.withValues(alpha: 0.05),
+          );
+        }
+        return _SculptedButtonVisuals(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: applyAlpha(
+                isDark
+                    ? const <Color>[Color(0xFF252A3A), Color(0xFF1C202D)]
+                    : const <Color>[Color(0xFFFFFFFF), Color(0xFFF6F8FD)],
+              ),
+            ),
+            borderRadius: pillRadius,
+            border: Border.all(color: colors.border, width: VelaConstants.borderWidthHairline),
+            boxShadow: isDisabled
+                ? null
+                : <BoxShadow>[
+                    BoxShadow(
+                      color: isDark
+                          ? Colors.black.withValues(alpha: 0.28)
+                          : const Color(0xFF0D1B31).withValues(alpha: 0.06),
+                      blurRadius: isDark ? 10 : 8,
+                      spreadRadius: -2,
+                      offset: Offset(0, isDark ? 3 : 2),
+                    ),
+                  ],
+          ),
+          topHighlightColor: Colors.white.withValues(alpha: isDark ? 0.14 : 0.88),
+          splashColor: colors.accent.withValues(alpha: 0.10),
+          highlightColor: colors.accent.withValues(alpha: 0.05),
+          hoverColor: colors.accent.withValues(alpha: 0.04),
+        );
+
+      case VelaButtonVariant.danger:
+        if (highContrast) {
+          return _SculptedButtonVisuals(
+            decoration: BoxDecoration(
+              color: colors.dangerSolid.withValues(alpha: fillAlpha),
+              borderRadius: pillRadius,
+              border: Border.all(
+                color: colors.controlBorder,
+                width: VelaConstants.borderWidthHighContrast,
+              ),
+            ),
+            splashColor: colors.onDanger.withValues(alpha: 0.20),
+            highlightColor: colors.onDanger.withValues(alpha: 0.10),
+            hoverColor: colors.onDanger.withValues(alpha: 0.08),
+          );
+        }
+        return _SculptedButtonVisuals(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const <double>[0.0, 0.42, 1.0],
+              colors: applyAlpha(
+                isDark
+                    ? const <Color>[Color(0xFFFF5046), Color(0xFFE0261D), Color(0xFFBD1811)]
+                    : const <Color>[Color(0xFFE84642), Color(0xFFC41E22), Color(0xFFA3161A)],
+              ),
+            ),
+            borderRadius: pillRadius,
+            border: Border.all(
+              color: Colors.white.withValues(alpha: isDark ? 0.18 : 0.26),
+              width: VelaConstants.borderWidthHairline,
+            ),
+            boxShadow: isDisabled
+                ? null
+                : <BoxShadow>[
+                    BoxShadow(
+                      color: const Color(0xFFC41E22).withValues(alpha: isDark ? 0.34 : 0.30),
+                      blurRadius: 10,
+                      spreadRadius: -3,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+          ),
+          topHighlightColor: Colors.white.withValues(alpha: isDark ? 0.24 : 0.38),
+          splashColor: colors.onDanger.withValues(alpha: 0.18),
+          highlightColor: colors.onDanger.withValues(alpha: 0.09),
+          hoverColor: colors.onDanger.withValues(alpha: 0.08),
+        );
+
+      case VelaButtonVariant.tonal:
+        return _SculptedButtonVisuals(
+          decoration: BoxDecoration(
+            color: colors.accentSoft.withValues(alpha: fillAlpha),
+            borderRadius: pillRadius,
+            border: Border.all(
+              color: highContrast ? colors.accent : colors.accentSoftBorder,
+              width: highContrast
+                  ? VelaConstants.borderWidthHighContrast
+                  : VelaConstants.borderWidthHairline,
+            ),
+          ),
+          topHighlightColor: highContrast
+              ? null
+              : Colors.white.withValues(alpha: isDark ? 0.08 : 0.55),
+          splashColor: colors.accent.withValues(alpha: 0.12),
+          highlightColor: colors.accent.withValues(alpha: 0.06),
+          hoverColor: colors.accent.withValues(alpha: 0.05),
+        );
+
+      case VelaButtonVariant.ghost:
+        return _SculptedButtonVisuals(
+          decoration: BoxDecoration(color: Colors.transparent, borderRadius: pillRadius),
+          splashColor: colors.accent.withValues(alpha: 0.12),
+          highlightColor: colors.accent.withValues(alpha: 0.06),
+          hoverColor: colors.accentSoft.withValues(alpha: 0.55),
+        );
+
+      case VelaButtonVariant.softDanger:
+        return _SculptedButtonVisuals(
+          decoration: BoxDecoration(
+            color: colors.dangerSoft.withValues(alpha: fillAlpha),
+            borderRadius: pillRadius,
+            border: Border.all(
+              color: highContrast ? colors.danger : colors.dangerBorder,
+              width: highContrast
+                  ? VelaConstants.borderWidthHighContrast
+                  : VelaConstants.borderWidthHairline,
+            ),
+          ),
+          topHighlightColor: highContrast
+              ? null
+              : Colors.white.withValues(alpha: isDark ? 0.06 : 0.50),
+          splashColor: colors.danger.withValues(alpha: 0.12),
+          highlightColor: colors.danger.withValues(alpha: 0.06),
+          hoverColor: colors.danger.withValues(alpha: 0.05),
+        );
+    }
+  }
+}
+
+@immutable
+class _SculptedButtonVisuals {
+  const _SculptedButtonVisuals({
+    required this.decoration,
+    required this.splashColor,
+    required this.highlightColor,
+    required this.hoverColor,
+    this.topHighlightColor,
+  });
+
+  final BoxDecoration decoration;
+  final Color splashColor;
+  final Color highlightColor;
+  final Color hoverColor;
+  final Color? topHighlightColor;
 }

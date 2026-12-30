@@ -277,60 +277,29 @@ class SplashScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
-                      Expanded(
-                        child: Wrap(
-                          spacing: AppSpacing.sm,
-                          runSpacing: AppSpacing.xs,
-                          children: <Widget>[
-                            ChoiceChip(
-                              tooltip: l10n.languageEnglish,
-                              label: Text(
-                                'EN',
-                                style: AppTypography.withMyanmarSafety(
-                                  AppTypography.label(
-                                    activeLocale == AppLocaleCode.en
-                                        ? colors.accent
-                                        : colors.textPrimary,
-                                    myanmar: true,
-                                  ),
-                                ),
-                              ),
-                              selected: activeLocale == AppLocaleCode.en,
-                              showCheckmark: false,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.md,
-                                vertical: 6,
-                              ),
-                              materialTapTargetSize: MaterialTapTargetSize.padded,
-                              onSelected: (_) => ref
-                                  .read(preferencesControllerProvider.notifier)
-                                  .updatePreferences(locale: AppLocaleCode.en),
+                      Flexible(
+                        child: VelaSegmentedControl<AppLocaleCode>(
+                          key: const ValueKey<String>('vela-splash-locale-segment'),
+                          semanticLabel: l10n.languageLabel,
+                          expand: false,
+                          selectedValue: activeLocale,
+                          isMyanmar: isMyanmar,
+                          onChanged: (AppLocaleCode next) => ref
+                              .read(preferencesControllerProvider.notifier)
+                              .updatePreferences(locale: next),
+                          options: const <VelaSegmentOption<AppLocaleCode>>[
+                            VelaSegmentOption<AppLocaleCode>(
+                              key: ValueKey<String>('vela-splash-locale-en'),
+                              value: AppLocaleCode.en,
+                              label: 'EN',
                             ),
-                            ChoiceChip(
-                              tooltip: isMyanmar ? null : 'Myanmar (မြန်မာ)',
-                              label: Text(
-                                'မြန်မာ',
-                                style: AppTypography.withMyanmarSafety(
-                                  AppTypography.label(
-                                    activeLocale == AppLocaleCode.my
-                                        ? colors.accent
-                                        : colors.textPrimary,
-                                    myanmar: true,
-                                  ),
-                                ),
-                              ),
-                              selected: activeLocale == AppLocaleCode.my,
-                              showCheckmark: false,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.md,
-                                vertical: 6,
-                              ),
-                              materialTapTargetSize: MaterialTapTargetSize.padded,
-                              onSelected: (_) => ref
-                                  .read(preferencesControllerProvider.notifier)
-                                  .updatePreferences(locale: AppLocaleCode.my),
+                            VelaSegmentOption<AppLocaleCode>(
+                              key: ValueKey<String>('vela-splash-locale-my'),
+                              value: AppLocaleCode.my,
+                              label: 'မြန်မာ',
                             ),
                           ],
                         ),

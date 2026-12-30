@@ -145,7 +145,7 @@ class _PortalReceiptsScreenState extends ConsumerState<PortalReceiptsScreen> {
           horizontalPadding,
           AppSpacing.sm,
           horizontalPadding,
-          AppSpacing.xxl,
+          VelaBottomNavBar.scrollBottomClearance(context, extra: AppSpacing.xxl),
         ),
         itemCount: totalCount,
         itemBuilder: (context, index) {
@@ -415,9 +415,12 @@ class PortalReceiptDetailScreen extends ConsumerWidget {
                 if (!context.mounted) {
                   return;
                 }
-                ScaffoldMessenger.maybeOf(context)
-                  ?..hideCurrentSnackBar()
-                  ..showSnackBar(SnackBar(content: Text(l10n.summaryCopiedMessage)));
+                VelaToast.show(
+                  context,
+                  title: l10n.summaryCopiedMessage,
+                  tone: VelaStatusTone.success,
+                  isMyanmar: isMyanmar,
+                );
               },
               icon: const Icon(Icons.share_outlined, size: 20),
             ),

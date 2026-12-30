@@ -35,7 +35,7 @@ export function PosBarcodePickerModal({
   onOutOfStockSelect,
   onClose,
 }: PosBarcodePickerModalProps) {
-  const { t, formatBilingualName } = useI18n();
+  const { t } = useI18n();
 
   return (
     <ModalDialog
@@ -48,7 +48,7 @@ export function PosBarcodePickerModal({
     >
       <div className="max-h-80 space-y-2 overflow-y-auto pr-0.5">
         {matches.map((item) => {
-          const bilingual = formatBilingualName(item.name, item.nameSecondary);
+          const productName = item.name.trim().normalize("NFC");
           const defaultSale = resolveDefaultSaleUnit(item, currencyScale);
           const isOutOfStock =
             typeof item.branchQuantityOnHand === "string" &&
@@ -84,14 +84,7 @@ export function PosBarcodePickerModal({
                   ) : null}
                   {isOutOfStock ? <StatusBadge status="OUT_OF_STOCK" /> : null}
                 </div>
-                <p className="erp-type-body-strong text-[var(--text-primary)]">
-                  {bilingual.primary}
-                </p>
-                {bilingual.secondary ? (
-                  <p className="font-myanmar erp-type-caption text-[var(--text-secondary)]">
-                    {bilingual.secondary}
-                  </p>
-                ) : null}
+                <p className="erp-type-body-strong text-[var(--text-primary)]">{productName}</p>
               </div>
 
               <div className="shrink-0 text-right">

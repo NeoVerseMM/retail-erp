@@ -17,10 +17,6 @@ interface DashboardTopProductsChartProps {
   readonly currency: string;
   readonly currencyScale: number;
   readonly quantityScale: number;
-  readonly formatBilingualName: (
-    primary: string,
-    secondary?: string | null,
-  ) => { readonly primary: string; readonly secondary: string | null };
   readonly headingId: string;
   readonly productLabel: string;
   readonly metricColumnLabel: string;
@@ -55,7 +51,6 @@ export function DashboardTopProductsChart({
   currency,
   currencyScale,
   quantityScale,
-  formatBilingualName,
   headingId,
   productLabel,
   metricColumnLabel,
@@ -137,7 +132,7 @@ export function DashboardTopProductsChart({
           </thead>
           <tbody>
             {sortedProducts.map((prod) => {
-              const label = formatBilingualName(prod.name, prod.nameSecondary);
+              const productName = prod.name.trim().normalize("NFC");
               const activeRaw = metric === "quantity" ? prod.quantitySold : prod.netRevenue;
               const widthPct = computeLeaderBarPercent(activeRaw, maxMetricDec);
               const revenueDisplay = formatMoneyDisplay(prod.netRevenue, currencyScale, currency);
@@ -154,22 +149,13 @@ export function DashboardTopProductsChart({
                   <td data-label={productLabel} className="min-w-[160px]">
                     <div
                       className={`font-medium text-[var(--text-primary)] ${
-                        myanmarScriptClassName(label.primary) ?? ""
+                        myanmarScriptClassName(productName) ?? ""
                       }`.trim()}
                     >
-                      {label.primary}
+                      {productName}
                     </div>
                     <div className="erp-type-caption mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[var(--text-muted)]">
                       <span className="font-mono">{prod.sku}</span>
-                      {label.secondary ? (
-                        <span
-                          className={`min-w-0 max-w-full truncate ${
-                            myanmarScriptClassName(label.secondary) ?? ""
-                          }`.trim()}
-                        >
-                          {label.secondary}
-                        </span>
-                      ) : null}
                     </div>
                   </td>
 

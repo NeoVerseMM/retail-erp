@@ -353,13 +353,14 @@ void main() {
       ),
     );
 
-    final filledButton = tester.widget<FilledButton>(find.byType(FilledButton));
-    expect(filledButton.style?.shape?.resolve(<WidgetState>{}), isA<StadiumBorder>());
-
-    final searchField = tester.widget<TextField>(find.byType(TextField));
-    expect(
-      (searchField.decoration?.border as OutlineInputBorder?)?.borderRadius,
-      BorderRadius.circular(9999),
+    final buttonInkWell = tester.widget<InkWell>(
+      find.descendant(of: find.byType(AppButton), matching: find.byType(InkWell)),
     );
+    expect(buttonInkWell.customBorder, isA<StadiumBorder>());
+
+    final searchPill = tester.widget<AnimatedContainer>(
+      find.descendant(of: find.byType(AppSearchField), matching: find.byType(AnimatedContainer)),
+    );
+    expect((searchPill.decoration as BoxDecoration?)?.borderRadius, BorderRadius.circular(9999));
   });
 }

@@ -665,9 +665,9 @@ void main() {
           await tester.pumpWidget(_buildPortalApp(authRepo, portalRepo, prefsRepo));
           await tester.pumpAndSettle();
 
-          // Phone shell (< 1024 dp): native AppBar + NavigationBar + opaque AppCard -> 0 BackdropFilters.
+          // Phone shell (< 1024 dp): native AppBar + floating VelaBottomNavBar + opaque AppCard -> 0 BackdropFilters.
           expect(find.byType(AppBar), findsOneWidget);
-          expect(find.byType(NavigationBar), findsOneWidget);
+          expect(find.byType(VelaBottomNavBar), findsOneWidget);
           expect(find.byType(NavigationRail), findsNothing);
           expect(find.byType(BackdropFilter), findsNothing);
 
@@ -703,7 +703,7 @@ void main() {
           tester.view.physicalSize = const Size(1024, 768);
           await tester.pumpAndSettle();
           expect(find.byType(NavigationRail), findsOneWidget);
-          expect(find.byType(NavigationBar), findsNothing);
+          expect(find.byType(VelaBottomNavBar), findsNothing);
           expect(find.byType(BackdropFilter), findsNothing);
 
           // High Contrast keeps 0 BackdropFilters.
@@ -801,7 +801,7 @@ void main() {
     );
 
     testWidgets(
-      'PortalShellScreen native NavigationBar honors Reduce Motion (disableAnimations: true), renders zero BackdropFilters, and passes WCAG a11y',
+      'PortalShellScreen VelaBottomNavBar honors Reduce Motion (disableAnimations: true), renders zero BackdropFilters, and passes WCAG a11y',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1.0;
@@ -820,7 +820,7 @@ void main() {
             locale: AppLocaleCode.en,
           );
 
-          // 1. Normal motion: native AppBar + NavigationBar, 0 BackdropFilters.
+          // 1. Normal motion: native AppBar + floating concentric VelaBottomNavBar, 0 BackdropFilters.
           await tester.pumpWidget(
             _buildPortalApp(
               authRepo,
@@ -833,10 +833,10 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(find.byType(AppBar), findsOneWidget);
-          expect(find.byType(NavigationBar), findsOneWidget);
+          expect(find.byType(VelaBottomNavBar), findsOneWidget);
           expect(
-            tester.widget<NavigationBar>(find.byType(NavigationBar)).animationDuration,
-            AppMotion.normal,
+            tester.widget<VelaBottomNavBar>(find.byType(VelaBottomNavBar)).animationDuration,
+            VelaBottomNavBar.defaultGlideDuration,
           );
           expect(find.byType(BackdropFilter), findsNothing);
           await _expectPortalAccessibility(tester);
@@ -853,9 +853,9 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          expect(find.byType(NavigationBar), findsOneWidget);
+          expect(find.byType(VelaBottomNavBar), findsOneWidget);
           expect(
-            tester.widget<NavigationBar>(find.byType(NavigationBar)).animationDuration,
+            tester.widget<VelaBottomNavBar>(find.byType(VelaBottomNavBar)).animationDuration,
             Duration.zero,
           );
           expect(find.byType(BackdropFilter), findsNothing);
@@ -906,7 +906,7 @@ void main() {
 
           // Trigger inline login failure to expose and inspect CustomerDiagnosticsScreen
           // Field 0 is Shop Code (prefilled DUWUNSTAR in dev); fields 1 and 2 are Phone & Passcode.
-          final Finder fields = find.byType(TextFormField);
+          final Finder fields = find.byType(TextField);
           await tester.enterText(fields.at(1), '09400000001');
           await tester.enterText(fields.at(2), '123456');
           final Finder signInBtn = find.text(AppL10n.en.signInCustomerPortal);
@@ -1000,10 +1000,10 @@ void main() {
                 );
                 await tester.pumpAndSettle();
 
-                // 1. Overview (Clean Material 3: native AppBar + NavigationBar + 0 BackdropFilters)
+                // 1. Overview (Clean Material 3: native AppBar + VelaBottomNavBar + 0 BackdropFilters)
                 await _expectPortalAccessibility(tester);
                 expect(find.byType(AppBar), findsOneWidget);
-                expect(find.byType(NavigationBar), findsOneWidget);
+                expect(find.byType(VelaBottomNavBar), findsOneWidget);
                 expect(find.byType(BackdropFilter), findsNothing);
 
                 final AppL10n l10n = AppL10n.forLocale(locale);

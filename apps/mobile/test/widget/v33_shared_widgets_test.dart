@@ -21,6 +21,8 @@ import 'package:retail_erp_mobile/features/portal/domain/portal_repository.dart'
 import 'package:retail_erp_mobile/features/portal/presentation/portal_overview_screen.dart';
 import 'package:retail_erp_mobile/features/settings/presentation/customer_settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vela_mobile_core/vela_mobile_core.dart'
+    show VelaButton, VelaButtonVariant, VelaStatusBadge;
 
 import 'a11y_test_helper.dart';
 
@@ -214,33 +216,34 @@ void main() {
             );
             await tester.pumpAndSettle();
 
-            final FilledButton tertiaryBtn = tester.widget<FilledButton>(
-              find.byType(FilledButton).first,
-            );
-            final ButtonStyle? style = tertiaryBtn.style;
-            expect(style?.backgroundColor?.resolve(<WidgetState>{}), entry.colors.accentSoft);
-            expect(style?.foregroundColor?.resolve(<WidgetState>{}), entry.colors.accent);
-            expect(style?.side?.resolve(<WidgetState>{})?.color, entry.colors.accentSoftBorder);
-            expect(style?.shape?.resolve(<WidgetState>{}), isA<StadiumBorder>());
+            final Finder firstBtn = find.byType(VelaButton).first;
+            final VelaButton tertiaryBtn = tester.widget<VelaButton>(firstBtn);
+            expect(tertiaryBtn.variant, VelaButtonVariant.tonal);
 
-            final TextStyle? btnTextStyle = style?.textStyle?.resolve(<WidgetState>{});
-            expect(btnTextStyle?.fontSize, AppTypography.buttonLabel(entry.colors.accent).fontSize);
+            final DecoratedBox tertiaryBox = tester.widget<DecoratedBox>(
+              find.descendant(of: firstBtn, matching: find.byType(DecoratedBox)).first,
+            );
+            final BoxDecoration tertiaryDec = tertiaryBox.decoration as BoxDecoration;
+            expect(tertiaryDec.color, entry.colors.accentSoft);
+            expect(tertiaryDec.borderRadius, BorderRadius.circular(AppRadius.pill));
+            final Border tertiaryBorder = tertiaryDec.border! as Border;
             expect(
-              btnTextStyle?.fontWeight,
+              tertiaryBorder.top.color,
+              entry.colors.isHighContrast ? entry.colors.accent : entry.colors.accentSoftBorder,
+            );
+
+            final Text firstBtnText = tester.widget<Text>(find.text('View Details'));
+            expect(firstBtnText.style?.color, entry.colors.accent);
+            expect(
+              firstBtnText.style?.fontWeight,
               AppTypography.buttonLabel(entry.colors.accent).fontWeight,
             );
-            expect(
-              tester.getSize(find.byType(FilledButton).first).height,
-              greaterThanOrEqualTo(48),
-            );
+            expect(tester.getSize(firstBtn).height, greaterThanOrEqualTo(48));
 
-            final FilledButton compactMyBtn = tester.widget<FilledButton>(
-              find.byType(FilledButton).last,
-            );
-            final TextStyle? myStyle = compactMyBtn.style?.textStyle?.resolve(<WidgetState>{});
-            expect(myStyle?.height, greaterThanOrEqualTo(1.55));
+            final Text myBtnText = tester.widget<Text>(find.text('ဘောင်ချာ ကြည့်မည်'));
+            expect(myBtnText.style?.height, greaterThanOrEqualTo(1.55));
             expect(
-              myStyle?.fontFamilyFallback,
+              myBtnText.style?.fontFamilyFallback,
               anyElement(anyOf('NotoSansMyanmar', 'Noto Sans Myanmar')),
             );
 
@@ -326,10 +329,12 @@ void main() {
 
             final TextField innerField = tester.widget<TextField>(find.byType(TextField));
             expect(innerField.readOnly, isTrue);
-            expect(innerField.decoration?.helperMaxLines, 3);
-            expect(innerField.decoration?.errorMaxLines, 3);
             expect(innerField.style?.height, greaterThanOrEqualTo(1.55));
-            expect(find.text('မှန်ကန်သော ဖုန်းနံပါတ် မဟုတ်ပါ — ထပ်မံစစ်ဆေးပါ။'), findsOneWidget);
+            final Text errorTextWidget = tester.widget<Text>(
+              find.text('မှန်ကန်သော ဖုန်းနံပါတ် မဟုတ်ပါ — ထပ်မံစစ်ဆေးပါ။'),
+            );
+            expect(errorTextWidget.maxLines, 3);
+            expect(errorTextWidget.style?.height, greaterThanOrEqualTo(1.55));
             await expectAccessible(tester);
           }
         } finally {
@@ -498,13 +503,13 @@ void main() {
     );
 
     testWidgets(
-      'PortalShellScreen uses native NavigationBar + 840dp constraint at 820x1180 and NavigationRail at 1024x768 with zero BackdropFilters',
+      'PortalShellScreen uses VelaBottomNavBar + 840dp constraint at 820x1180 and NavigationRail at 1024x768 with zero BackdropFilters',
       (WidgetTester tester) async {
         final authRepo = _MockAuthRepository();
         final portalRepo = _MockPortalRepository();
         _stubPortal(authRepo, portalRepo);
 
-        // Tablet portrait (820x1180): native Material 3 NavigationBar + AppBar + 840dp ConstrainedBox.
+        // Tablet portrait (820x1180): floating concentric VelaBottomNavBar + AppBar + 840dp ConstrainedBox.
         tester.view.physicalSize = const Size(820, 1180);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
@@ -522,7 +527,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(AppBar), findsOneWidget);
-        expect(find.byType(NavigationBar), findsOneWidget);
+        expect(find.byType(VelaBottomNavBar), findsOneWidget);
         expect(find.byType(NavigationRail), findsNothing);
         expect(
           find.byWidgetPredicate((w) => w is ConstrainedBox && w.constraints.maxWidth == 840),
@@ -536,7 +541,7 @@ void main() {
 
         expect(find.byType(AppBar), findsOneWidget);
         expect(find.byType(NavigationRail), findsOneWidget);
-        expect(find.byType(NavigationBar), findsNothing);
+        expect(find.byType(VelaBottomNavBar), findsNothing);
         expect(
           find.byWidgetPredicate((w) => w is ConstrainedBox && w.constraints.maxWidth == 840),
           findsOneWidget,
@@ -682,11 +687,11 @@ void main() {
         await tester.pumpAndSettle();
 
         await tester.enterText(
-          find.descendant(of: find.byType(AppTextField), matching: find.byType(TextFormField)),
+          find.descendant(of: find.byType(AppTextField), matching: find.byType(TextField)),
           'မြန်မာစာ',
         );
         await tester.enterText(
-          find.descendant(of: find.byType(AppSearchField), matching: find.byType(TextFormField)),
+          find.descendant(of: find.byType(AppSearchField), matching: find.byType(TextField)),
           'ကုန်ပစ္စည်း',
         );
         await tester.pump();
@@ -743,7 +748,7 @@ void main() {
     );
 
     testWidgets(
-      'PortalShellScreen keeps NavigationRail compact (<= 220dp) at 1024x768 MY 2.0x and prevents NavigationBar label clipping at 320x568 MY 2.0x',
+      'PortalShellScreen keeps NavigationRail compact (<= 220dp) at 1024x768 MY 2.0x and prevents VelaBottomNavBar label clipping at 320x568 MY 2.0x',
       (WidgetTester tester) async {
         final handle = tester.ensureSemantics();
         try {
@@ -784,22 +789,24 @@ void main() {
           expect(tester.getSize(railFinder).width, lessThanOrEqualTo(220.0));
           await expectAccessible(tester);
 
-          // 2. Narrow phone 320x568 MY 2.0x: renders native NavigationBar with >= 48x48dp targets & zero label clipping.
+          // 2. Narrow phone 320x568 MY 2.0x: renders floating concentric VelaBottomNavBar with >= 48x48dp targets & zero label clipping.
           tester.view.physicalSize = const Size(320, 568);
           await tester.pumpAndSettle();
 
           expect(tester.takeException(), isNull);
           expect(find.byType(BackdropFilter), findsNothing);
-          final Finder navBarFinder = find.byType(NavigationBar);
+          final Finder navBarFinder = find.byType(VelaBottomNavBar);
           expect(navBarFinder, findsOneWidget);
-          final Rect navBarRect = tester.getRect(navBarFinder);
+          final Rect navBarRect = tester.getRect(find.byKey(VelaBottomNavBar.dockKey));
 
-          for (final String label in <String>[
+          final List<String> labels = <String>[
             AppL10n.my.portalNavOverview,
             AppL10n.my.portalNavInvoices,
             AppL10n.my.portalNavReceipts,
             AppL10n.my.portalNavLoyalty,
-          ]) {
+          ];
+          for (int i = 0; i < labels.length; i++) {
+            final String label = labels[i];
             final Finder labelFinder = find.descendant(
               of: navBarFinder,
               matching: find.text(label),
@@ -808,12 +815,12 @@ void main() {
             expect(
               labelRect.top,
               greaterThanOrEqualTo(navBarRect.top),
-              reason: '$label top inside NavigationBar',
+              reason: '$label top inside VelaBottomNavBar',
             );
             expect(
               labelRect.bottom,
               lessThanOrEqualTo(navBarRect.bottom),
-              reason: '$label bottom inside NavigationBar',
+              reason: '$label bottom inside VelaBottomNavBar',
             );
             expect(
               labelRect.bottom,
@@ -821,11 +828,7 @@ void main() {
               reason: '$label must not clip below 568.0 viewport',
             );
 
-            final Finder destinationFinder = find.ancestor(
-              of: labelFinder,
-              matching: find.byType(NavigationDestination),
-            );
-            final Size targetSize = tester.getSize(destinationFinder);
+            final Size targetSize = tester.getSize(find.byKey(VelaBottomNavBar.itemKey(i)));
             expect(
               targetSize.width,
               greaterThanOrEqualTo(48.0),
@@ -923,43 +926,50 @@ void main() {
             of: find.text('Finalized'),
             matching: find.byType(AppStatusBadge),
           );
-          final Container smContainer = tester.widget<Container>(
-            find.descendant(of: smBadgeFinder, matching: find.byType(Container)),
+          expect(
+            find.descendant(of: smBadgeFinder, matching: find.byType(VelaStatusBadge)),
+            findsOneWidget,
           );
-          expect(smContainer.padding, const EdgeInsets.symmetric(horizontal: 9, vertical: 3));
+          final AnimatedContainer smContainer = tester.widget<AnimatedContainer>(
+            find.descendant(of: smBadgeFinder, matching: find.byType(AnimatedContainer)),
+          );
+          expect(smContainer.padding, const EdgeInsets.symmetric(horizontal: 8.5, vertical: 3.5));
           final BoxDecoration smDecoration = smContainer.decoration! as BoxDecoration;
           expect(smDecoration.borderRadius, BorderRadius.circular(AppRadius.badge));
           expect(smDecoration.boxShadow, isNull);
           expect(smDecoration.gradient, isNull);
           expect(smDecoration.color, AppSemanticColors.light.successSoft);
-          expect(smDecoration.border, isNull);
+          expect(
+            (smDecoration.border as Border?)?.top.color,
+            AppSemanticColors.light.successBorder,
+          );
           final Icon smIcon = tester.widget<Icon>(
             find.descendant(of: smBadgeFinder, matching: find.byType(Icon)),
           );
-          expect(smIcon.size, 13);
+          expect(smIcon.size, greaterThanOrEqualTo(11.5));
           expect(smIcon.color, AppSemanticColors.light.success);
           final Row smRow = tester.widget<Row>(
             find.descendant(of: smBadgeFinder, matching: find.byType(Row)),
           );
           expect(smRow.crossAxisAlignment, CrossAxisAlignment.center);
-          expect((smRow.children[1] as SizedBox).width, 5);
+          expect((smRow.children[1] as SizedBox).width, 4);
 
           final Finder mdBadgeFinder = find.ancestor(
             of: find.text('Migrated'),
             matching: find.byType(AppStatusBadge),
           );
-          final Container mdContainer = tester.widget<Container>(
-            find.descendant(of: mdBadgeFinder, matching: find.byType(Container)),
+          final AnimatedContainer mdContainer = tester.widget<AnimatedContainer>(
+            find.descendant(of: mdBadgeFinder, matching: find.byType(AnimatedContainer)),
           );
-          expect(mdContainer.padding, const EdgeInsets.symmetric(horizontal: 11, vertical: 4.5));
+          expect(mdContainer.padding, const EdgeInsets.symmetric(horizontal: 10.5, vertical: 4.5));
           final Icon mdIcon = tester.widget<Icon>(
             find.descendant(of: mdBadgeFinder, matching: find.byType(Icon)),
           );
-          expect(mdIcon.size, 15);
+          expect(mdIcon.size, greaterThanOrEqualTo(13));
           expect(mdIcon.color, AppSemanticColors.light.accent);
           await expectAccessible(tester);
 
-          // MY Dark checks: Myanmar vertical padding safety + localized labels.
+          // MY Dark checks: Myanmar vertical padding safety + 1.75 stacked-vowel protection.
           await pumpBadges(
             locale: const Locale('my'),
             theme: AppTheme.dark(locale: AppLocaleCode.my),
@@ -978,21 +988,24 @@ void main() {
             of: find.text(AppL10n.my.statusFinalized),
             matching: find.byType(AppStatusBadge),
           );
-          final Container mySmContainer = tester.widget<Container>(
-            find.descendant(of: mySmBadgeFinder, matching: find.byType(Container)),
+          final AnimatedContainer mySmContainer = tester.widget<AnimatedContainer>(
+            find.descendant(of: mySmBadgeFinder, matching: find.byType(AnimatedContainer)),
           );
-          expect(mySmContainer.padding, const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5));
+          expect(mySmContainer.padding, const EdgeInsets.symmetric(horizontal: 8.5, vertical: 4));
 
           final Finder myMdBadgeFinder = find.ancestor(
             of: find.text(AppL10n.my.statusMigrated),
             matching: find.byType(AppStatusBadge),
           );
-          final Container myMdContainer = tester.widget<Container>(
-            find.descendant(of: myMdBadgeFinder, matching: find.byType(Container)),
+          final AnimatedContainer myMdContainer = tester.widget<AnimatedContainer>(
+            find.descendant(of: myMdBadgeFinder, matching: find.byType(AnimatedContainer)),
           );
-          expect(myMdContainer.padding, const EdgeInsets.symmetric(horizontal: 11, vertical: 5));
+          expect(
+            myMdContainer.padding,
+            const EdgeInsets.symmetric(horizontal: 10.5, vertical: 5.5),
+          );
           final Text myMdText = tester.widget<Text>(find.text(AppL10n.my.statusMigrated));
-          expect(myMdText.style?.height, greaterThanOrEqualTo(1.6));
+          expect(myMdText.style?.height, 1.75);
           await expectAccessible(tester);
         } finally {
           handle.dispose();
@@ -1169,7 +1182,7 @@ void main() {
 
           final Finder invoiceSearchInput = find.descendant(
             of: find.byType(AppSearchField),
-            matching: find.byType(TextFormField),
+            matching: find.byType(TextField),
           );
           // Filter by Burmese localized sourceType ('တိုက်ရိုက်အရောင်း' -> LIVE_SALE -> INV-2026-0001)
           await tester.enterText(invoiceSearchInput, 'တိုက်ရိုက်');
@@ -1204,7 +1217,7 @@ void main() {
 
           final Finder receiptSearchInput = find.descendant(
             of: find.byType(AppSearchField),
-            matching: find.byType(TextFormField),
+            matching: find.byType(TextField),
           );
           await tester.enterText(receiptSearchInput, 'ဖောက်သည်အမှတ်');
           await tester.pumpAndSettle();
@@ -1419,12 +1432,14 @@ void main() {
           expect(MediaQuery.textScalerOf(titleContext).scale(1), closeTo(1.34, 0.001));
 
           // High-contrast AppSearchField resting border upgrades to controlBorder
-          final TextField searchTextField = tester.widget<TextField>(
-            find.descendant(of: find.byType(AppSearchField), matching: find.byType(TextField)),
+          final AnimatedContainer searchPill = tester.widget<AnimatedContainer>(
+            find.descendant(
+              of: find.byType(AppSearchField),
+              matching: find.byType(AnimatedContainer),
+            ),
           );
-          final OutlineInputBorder? searchBorder =
-              searchTextField.decoration?.enabledBorder as OutlineInputBorder?;
-          expect(searchBorder?.borderSide.color, AppSemanticColors.dark.controlBorder);
+          final Border? searchBorder = (searchPill.decoration as BoxDecoration?)?.border as Border?;
+          expect(searchBorder?.top.color, AppSemanticColors.dark.controlBorder);
 
           // Zero custom outer Semantics(textField: true) wrapper around TextFormField + suffixIcon
           expect(
@@ -1458,9 +1473,7 @@ void main() {
           expect(toggleSemantics.parent?.parent?.flagsCollection.isTextField ?? false, isFalse);
 
           // Loading AppButton announces liveRegion loading value safely even without AppL10n.delegate
-          final SemanticsNode loadingBtnSemantics = tester.getSemantics(
-            find.ancestor(of: find.text('Sign In'), matching: find.byType(Semantics)).first,
-          );
+          final SemanticsNode loadingBtnSemantics = tester.getSemantics(find.byType(AppButton));
           expect(loadingBtnSemantics.flagsCollection.isLiveRegion, isTrue);
           expect(loadingBtnSemantics.value, 'Loading...');
 

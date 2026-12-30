@@ -397,7 +397,7 @@ export function InvoiceCreatePage() {
                         >
                           {products.map((p) => (
                             <option key={p.id} value={p.id}>
-                              {p.sku} — {formatBilingualName(p.name, p.nameSecondary).combined}
+                              {p.sku} — {p.name.trim().normalize("NFC")}
                             </option>
                           ))}
                         </Select>

@@ -160,8 +160,12 @@ class _CustomerDiagnosticsBodyState extends ConsumerState<CustomerDiagnosticsBod
     setState(() {
       _logFeedback = l10n.referenceIdCopiedMessage;
     });
-    ScaffoldMessenger.maybeOf(context)
-        ?.showSnackBar(SnackBar(content: Text(l10n.referenceIdCopiedMessage)));
+    VelaToast.show(
+      context,
+      title: l10n.referenceIdCopiedMessage,
+      tone: VelaStatusTone.success,
+      isMyanmar: context.isMyanmarLocale,
+    );
   }
 
   Future<void> _copyLogs(String activeServerUrl) async {
@@ -174,8 +178,12 @@ class _CustomerDiagnosticsBodyState extends ConsumerState<CustomerDiagnosticsBod
     setState(() {
       _logFeedback = l10n.logsCopiedMessage;
     });
-    ScaffoldMessenger.maybeOf(context)
-        ?.showSnackBar(SnackBar(content: Text(l10n.logsCopiedMessage)));
+    VelaToast.show(
+      context,
+      title: l10n.logsCopiedMessage,
+      tone: VelaStatusTone.success,
+      isMyanmar: context.isMyanmarLocale,
+    );
   }
 
   void _clearLogs() {

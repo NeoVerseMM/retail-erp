@@ -27,6 +27,7 @@ import 'package:vela_pos/features/pos/domain/pos_models.dart';
 import 'package:vela_pos/features/profile/data/remote_staff_profile_repository.dart';
 import 'package:vela_pos/features/profile/domain/staff_profile_models.dart';
 import 'package:vela_pos/features/profile/domain/staff_profile_repository.dart';
+import 'package:vela_pos/features/profile/presentation/staff_profile_settings_sheet.dart';
 import 'package:vela_pos/features/sales_history/domain/sales_history_models.dart';
 import 'package:vela_pos/features/sales_history/domain/sales_history_repository.dart';
 import 'package:vela_pos/features/sales_history/presentation/sales_history_controller.dart';
@@ -36,6 +37,7 @@ import 'package:vela_pos/features/scanner/presentation/barcode_scanner_screen.da
 import 'package:vela_pos/features/shifts/data/remote_shift_repository.dart';
 import 'package:vela_pos/features/shifts/domain/shift_models.dart';
 import 'package:vela_pos/features/shifts/domain/shift_repository.dart';
+import 'package:vela_pos/features/shifts/presentation/cash_shift_sheet.dart';
 import 'package:vela_pos/features/stock_counts/domain/stock_count_models.dart';
 import 'package:vela_pos/features/stock_counts/domain/stock_count_repository.dart';
 import 'package:vela_pos/features/stock_counts/presentation/stock_counts_controller.dart';
@@ -572,6 +574,70 @@ class _PendingStockCountRepo implements StockCountRepository {
     required String stockCountId,
     required String reason,
   }) => throw UnimplementedError();
+}
+
+class _StaticOwnerRepo implements OwnerDashboardRepository {
+  _StaticOwnerRepo(this.report);
+  final OwnerDashboardReport report;
+
+  @override
+  Future<OwnerDashboardReport> fetchOwnerDashboard({
+    String? branchId,
+    String? businessDate,
+  }) async => report;
+}
+
+class _OpenStubShiftRepo extends _StubShiftRepo {
+  static const CashierSession _openSession = CashierSession(
+    id: 'shift-open-1',
+    branchId: 'branch-main',
+    branchCode: 'MAIN',
+    branchName: 'Main Electrical Shop',
+    cashDrawerId: 'drw-1',
+    cashDrawerCode: 'DRW-1',
+    cashDrawerName: 'Main Counter Drawer',
+    sessionNumber: 'CSH-MAIN-20261230-0001',
+    businessDate: '2026-12-30',
+    status: 'OPEN',
+    cashierUserId: 'user-staff-1',
+    cashierMembershipId: 'mem-1',
+    cashierName: 'Su Su Cashier',
+    openedAt: '2026-12-30T08:00:00Z',
+    openingFloat: '50000',
+  );
+
+  @override
+  Future<CurrentCashierSessionStatus> getCurrentSession({
+    required String branchId,
+    String? cashDrawerId,
+  }) async => const CurrentCashierSessionStatus(session: _openSession, activeDrawerCount: 1);
+
+  @override
+  Future<CashierSessionSummary> getSessionSummary(String sessionId) async =>
+      const CashierSessionSummary(
+        session: _openSession,
+        expectedCash: '125000',
+        cashBreakdown: SessionCashBreakdown(
+          openingFloat: '50000',
+          cashSales: '80000',
+          cashDrops: '5000',
+          totalCashIn: '80000',
+          totalCashOut: '5000',
+          expectedClosingCash: '125000',
+        ),
+        salesCount: 4,
+        salesTotal: '140000',
+      );
+}
+
+class _FailingAuthRepo extends _StubAuthRepo {
+  @override
+  Future<StaffSession> staffLogin({
+    required String domainCode,
+    required String email,
+    required String password,
+    String? mfaCode,
+  }) async => throw Exception('Invalid staff credentials');
 }
 
 void main() {
@@ -1118,5 +1184,444 @@ void main() {
       expect(tricky, isA<CustomerScanIntent>());
       expect(tricky!.code, 'CUST%1');
     });
+
+    testWidgets(
+      'Register catalog and Stock lookup display only product name (never secondary name)',
+      (tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              staffAuthRepositoryProvider.overrideWithValue(_StubAuthRepo(session: _staffSession)),
+              posRemoteRepositoryProvider.overrideWithValue(_StubPosRemoteRepo()),
+              posLocalStoreProvider.overrideWithValue(InMemoryPosLocalStore()),
+              pinTerminalStorageProvider.overrideWithValue(InMemoryPinTerminalStorage()),
+            ],
+            child: const VelaPosApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Register tab displays product name, never nameSecondary.
+        expect(find.text('Copper Cable 2.5mm'), findsOneWidget);
+        expect(find.text('LED Bulb 12W'), findsOneWidget);
+        expect(find.text('ကြေးဝါယာကြိုး ၂.၅မမ'), findsNothing);
+        expect(find.text('မီးသီး ၁၂ဝပ်'), findsNothing);
+
+        // Stock tab displays product name, never nameSecondary.
+        await tester.tap(find.text('Stock'));
+        await tester.pumpAndSettle();
+        expect(find.text('Copper Cable 2.5mm'), findsOneWidget);
+        expect(find.text('LED Bulb 12W'), findsOneWidget);
+        expect(find.text('ကြေးဝါယာကြိုး ၂.၅မမ'), findsNothing);
+        expect(find.text('မီးသီး ၁၂ဝပ်'), findsNothing);
+      },
+    );
+  });
+
+  group('Web-Inspired Material 3 Core Component Adoption (All 11 Vela Widgets)', () {
+    testWidgets(
+      'PosShellScreen adopts VelaSearchField, VelaQtyStepper (Trash morph + Undo toast), VelaSegmentedControl, VelaSwitch, VelaTextField, VelaAlert & VelaButton',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              staffAuthRepositoryProvider.overrideWithValue(_StubAuthRepo(session: _staffSession)),
+              posRemoteRepositoryProvider.overrideWithValue(_StubPosRemoteRepo()),
+              posLocalStoreProvider.overrideWithValue(InMemoryPosLocalStore()),
+              pinTerminalStorageProvider.overrideWithValue(InMemoryPinTerminalStorage()),
+            ],
+            child: const VelaPosApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. VelaAlert top status banner + VelaSearchField with integrated Scan pill
+        expect(find.byType(VelaAlert), findsAtLeastNWidgets(1));
+        expect(find.byType(VelaSearchField), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('vela_search_scan_button')), findsOneWidget);
+        expect(find.byType(BackdropFilter), findsNothing);
+        expect(find.byType(SegmentedButton), findsNothing);
+
+        // Search filters catalog cleanly and clear resets
+        await tester.enterText(find.byKey(const ValueKey<String>('pos-catalog-search')), 'LED');
+        await tester.pumpAndSettle();
+        expect(find.text('LED Bulb 12W'), findsOneWidget);
+        expect(find.text('Copper Cable 2.5mm'), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey<String>('vela_search_clear_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Copper Cable 2.5mm'), findsOneWidget);
+
+        // 2. Add item -> VelaQtyStepper renders at qty 1 with Trash morph
+        await tester.tap(find.byKey(const ValueKey<String>('pos-add-prod-2')));
+        await tester.pumpAndSettle();
+
+        final stepperFinder = find.byKey(const ValueKey<String>('pos-cart-qty-stepper-prod-2'));
+        expect(stepperFinder, findsOneWidget);
+        expect(
+          find.descendant(
+            of: stepperFinder,
+            matching: find.byKey(const ValueKey<String>('vela_qty_stepper_trash')),
+          ),
+          findsOneWidget,
+        );
+
+        // Increment qty 1 -> 2 morphs Trash into Minus
+        await tester.tap(
+          find.descendant(
+            of: stepperFinder,
+            matching: find.byKey(const ValueKey<String>('vela_qty_stepper_increment')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: stepperFinder,
+            matching: find.byKey(const ValueKey<String>('vela_qty_stepper_decrement')),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: stepperFinder,
+            matching: find.byKey(const ValueKey<String>('vela_qty_stepper_trash')),
+          ),
+          findsNothing,
+        );
+
+        // Decrement 2 -> 1 morphs back to Trash; tapping Trash removes line & shows Undo VelaToast
+        await tester.tap(
+          find.descendant(
+            of: stepperFinder,
+            matching: find.byKey(const ValueKey<String>('vela_qty_stepper_decrement')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: stepperFinder,
+            matching: find.byKey(const ValueKey<String>('vela_qty_stepper_trash')),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(stepperFinder, findsNothing);
+        expect(find.byKey(const ValueKey<String>('vela_toast_card')), findsOneWidget);
+        expect(find.text('Undo'), findsOneWidget);
+
+        // Tap Undo restores the cart line cleanly
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        expect(stepperFinder, findsOneWidget);
+
+        // 3. Checkout panel uses VelaSegmentedControl, VelaTextField, VelaSwitch & VelaButton
+        expect(find.byKey(const ValueKey<String>('pos-discount-type-toggle')), findsOneWidget);
+        expect(find.byType(VelaTextField), findsAtLeastNWidgets(1));
+        expect(find.byType(VelaButton), findsAtLeastNWidgets(2));
+
+        // 4. Printer tab uses VelaSegmentedControl, VelaTextField (Myanmar digits), VelaSwitch & VelaButton
+        await tester.tap(find.text('Printer'));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey<String>('pos-printer-conn-toggle')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('pos-printer-width-toggle')), findsOneWidget);
+        expect(find.byType(VelaSwitch), findsNWidgets(2));
+        expect(find.byType(SwitchListTile), findsNothing);
+
+        // Myanmar digits normalize live in TCP Port VelaTextField
+        await tester.enterText(find.byKey(const ValueKey<String>('pos-printer-port')), '၉၁၀၀');
+        await tester.pumpAndSettle();
+        final portField = tester.widget<TextField>(
+          find.byKey(const ValueKey<String>('pos-printer-port')),
+        );
+        expect(portField.controller?.text, '9100');
+
+        // Toggle Auto-open Cash Drawer VelaSwitch cleanly
+        final autoDrawerSwitch = find.descendant(
+          of: find.byKey(const ValueKey<String>('pos-auto-drawer-switch')),
+          matching: find.byType(VelaSwitch),
+        );
+        final beforeDrawer = tester.widget<VelaSwitch>(autoDrawerSwitch).value;
+        await tester.tap(autoDrawerSwitch);
+        await tester.pumpAndSettle();
+        expect(tester.widget<VelaSwitch>(autoDrawerSwitch).value, !beforeDrawer);
+      },
+    );
+
+    testWidgets(
+      'OwnerDashboardScreen & CashShiftSheet adopt VelaMetricStrip, VelaSegmentedControl & VelaAlert',
+      (tester) async {
+        final ownerReport = OwnerDashboardReport.fromJson(<String, dynamic>{
+          'currency': 'MMK',
+          'currencyScale': 0,
+          'timezone': 'Asia/Yangon',
+          'businessDate': '2026-12-30',
+          'branchId': 'branch-main',
+          'sales': <String, dynamic>{
+            'invoiceCount': 12,
+            'grossSales': '850000',
+            'refundsTotal': '50000',
+            'netSales': '800000',
+            'cashSales': '500000',
+            'mmqrSales': '100000',
+            'kpaySales': '150000',
+            'digitalSales': '250000',
+            'otherSales': '0',
+            'creditSales': '50000',
+            'customerCollections': '100000',
+            'expensesTotal': '20000',
+            'cashExpensesTotal': '20000',
+          },
+          'cashControl': <String, dynamic>{
+            'openSessionsCount': 1,
+            'closedSessionsCount': 0,
+            'unreviewedSessionCount': 0,
+            'totalCashVariance': '0',
+            'closingStatus': 'NOT_CLOSED',
+            'closings': const <Map<String, dynamic>>[],
+          },
+          'inventory': <String, dynamic>{
+            'totalSkus': 120,
+            'totalWacValue': '5000000',
+            'lowStockCount': 5,
+            'outOfStockCount': 1,
+            'pendingAdjustmentCount': 0,
+            'openStockCountCount': 0,
+          },
+          'credit': <String, dynamic>{
+            'totalOpenAr': '450000',
+            'overdueArTotal': '120000',
+            'overdueInvoiceCount': 2,
+            'totalOpenAp': '300000',
+            'overdueApTotal': '0',
+            'dueIn7DaysApTotal': '0',
+            'overdueSupplierCount': 0,
+            'pendingPurchaseApprovalsCount': 0,
+          },
+          'sessions': const <Map<String, dynamic>>[],
+          'alerts': const <Map<String, dynamic>>[],
+        });
+
+        await tester.pumpWidget(
+          ProviderScope(
+            key: UniqueKey(),
+            overrides: [
+              ownerDashboardRepositoryProvider.overrideWithValue(_StaticOwnerRepo(ownerReport)),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              home: const Scaffold(
+                body: OwnerDashboardScreen(
+                  session: _staffSession,
+                  activeBranchId: 'branch-main',
+                  activeBranchName: 'Main Electrical Shop',
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VelaMetricStrip), findsOneWidget);
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('vela_metric_exception_dot')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('owner-date-range-toggle')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('owner-branch-scope-toggle')), findsOneWidget);
+        expect(find.byType(BackdropFilter), findsNothing);
+
+        // CashShiftSheet Z-Summary adopts VelaMetricStrip & VelaSegmentedControl
+        await tester.pumpWidget(
+          ProviderScope(
+            key: UniqueKey(),
+            overrides: [shiftRepositoryProvider.overrideWithValue(_OpenStubShiftRepo())],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              home: const Scaffold(
+                body: CashShiftSheet(
+                  session: _staffSession,
+                  branchId: 'branch-main',
+                  fullPage: true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey<String>('shift-z-summary-metric-strip')), findsOneWidget);
+        expect(find.byType(VelaMetricStrip), findsOneWidget);
+        expect(find.text('Opening Float'), findsWidgets);
+        expect(find.text('Cash Sales'), findsWidgets);
+        expect(find.text('Cash In / Out'), findsOneWidget);
+        expect(find.text('Expected Cash'), findsOneWidget);
+        expect(find.text('Variance'), findsOneWidget);
+        expect(find.byType(VelaSegmentedControl<dynamic>), findsNothing);
+        expect(find.byKey(const ValueKey<String>('shift-panel-selector')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'StaffLoginScreen & StaffProfileSettingsSheet adopt VelaAlert, VelaTextField, VelaSegmentedControl, VelaSwitch & VelaButton',
+      (tester) async {
+        // 1. StaffLoginScreen auth error -> VelaAlert + password toggle + VelaButton
+        await tester.pumpWidget(
+          ProviderScope(
+            key: UniqueKey(),
+            overrides: [staffAuthRepositoryProvider.overrideWithValue(_FailingAuthRepo())],
+            child: const VelaPosApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VelaTextField), findsNWidgets(3));
+        expect(
+          find.byKey(const ValueKey<String>('vela_text_field_password_toggle')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const ValueKey<String>('pos-login-locale-toggle')), findsOneWidget);
+
+        await tester.enterText(find.byKey(const ValueKey<String>('pos-domain-field')), 'DUWUNSTAR');
+        await tester.enterText(
+          find.byKey(const ValueKey<String>('pos-email-field')),
+          'cashier@duwunstar.com',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey<String>('pos-password-field')),
+          'WrongPass123!',
+        );
+        await tester.ensureVisible(find.byKey(const ValueKey<String>('pos-login-button')));
+        await tester.tap(find.byKey(const ValueKey<String>('pos-login-button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey<String>('pos-login-error-alert')), findsOneWidget);
+        expect(find.byType(VelaAlert), findsOneWidget);
+
+        // 2. StaffProfileSettingsSheet -> VelaSegmentedControl + VelaSwitch toggles
+        await tester.pumpWidget(
+          ProviderScope(
+            key: UniqueKey(),
+            overrides: [staffProfileRepositoryProvider.overrideWithValue(_StubProfileRepo())],
+            child: MaterialApp(
+              theme: AppTheme.light(),
+              home: const Scaffold(
+                body: StaffProfileSettingsSheet(session: _staffSession, fullPage: true),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final autoPrintTile = find.byKey(const ValueKey<String>('profile-pref-autoprint-switch'));
+        await tester.scrollUntilVisible(
+          autoPrintTile,
+          220,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey<String>('profile-pref-theme-segmented')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('profile-pref-locale-segmented')), findsOneWidget);
+        expect(find.byType(VelaSwitch), findsNWidgets(3));
+        expect(find.byType(SwitchListTile), findsNothing);
+        expect(find.byType(BackdropFilter), findsNothing);
+
+        final switchFinder = find.descendant(of: autoPrintTile, matching: find.byType(VelaSwitch));
+        final beforeAutoPrint = tester.widget<VelaSwitch>(switchFinder).value;
+        await tester.tap(switchFinder);
+        await tester.pumpAndSettle();
+        expect(tester.widget<VelaSwitch>(switchFinder).value, !beforeAutoPrint);
+      },
+    );
+
+    testWidgets(
+      'PosShellScreen renders concentric VelaBottomNavBar with filled active icons on phones and NavigationRail on tablets',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            key: UniqueKey(),
+            overrides: [
+              staffAuthRepositoryProvider.overrideWithValue(_StubAuthRepo(session: _staffSession)),
+              posRemoteRepositoryProvider.overrideWithValue(_StubPosRemoteRepo()),
+              posLocalStoreProvider.overrideWithValue(InMemoryPosLocalStore()),
+              staffProfileRepositoryProvider.overrideWithValue(_StubProfileRepo()),
+              shiftRepositoryProvider.overrideWithValue(_StubShiftRepo()),
+              heldCartRepositoryProvider.overrideWithValue(_StubHeldCartRepo()),
+              pinTerminalStorageProvider.overrideWithValue(InMemoryPinTerminalStorage()),
+            ],
+            child: const VelaPosApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Phone shell (< 768 dp): floating concentric VelaBottomNavBar, zero BackdropFilters.
+        expect(find.byType(VelaBottomNavBar), findsOneWidget);
+        expect(find.byType(NavigationRail), findsNothing);
+        expect(find.byType(BackdropFilter), findsNothing);
+
+        final Rect dockRect = tester.getRect(find.byKey(VelaBottomNavBar.dockKey));
+        final Rect gliderRect = tester.getRect(find.byKey(VelaBottomNavBar.gliderKey));
+        expect(gliderRect.top - dockRect.top, closeTo(5, 0.01));
+        expect(dockRect.bottom - gliderRect.bottom, closeTo(5, 0.01));
+        expect(gliderRect.left - dockRect.left, closeTo(5, 0.01));
+
+        // Tab 0 (Register) active -> filled icon; Tab 4 (Printer) inactive -> outlined icon.
+        expect(
+          find.descendant(
+            of: find.byType(VelaBottomNavBar),
+            matching: find.byIcon(Icons.point_of_sale_rounded),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(VelaBottomNavBar),
+            matching: find.byIcon(Icons.analytics_outlined),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(VelaBottomNavBar),
+            matching: find.byIcon(Icons.print_outlined),
+          ),
+          findsOneWidget,
+        );
+
+        // Tap Printer tab -> swaps to solid filled icon and Register swaps back to outlined.
+        await tester.tap(find.byKey(VelaBottomNavBar.itemKey(4)));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(VelaBottomNavBar),
+            matching: find.byIcon(Icons.print_rounded),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(VelaBottomNavBar),
+            matching: find.byIcon(Icons.point_of_sale_outlined),
+          ),
+          findsOneWidget,
+        );
+
+        // Tablet viewport (>= 768 dp): swaps to NavigationRail and removes VelaBottomNavBar.
+        tester.view.physicalSize = const Size(1024, 768);
+        await tester.pumpAndSettle();
+        expect(find.byType(NavigationRail), findsOneWidget);
+        expect(find.byType(VelaBottomNavBar), findsNothing);
+        expect(find.byType(BackdropFilter), findsNothing);
+      },
+    );
   });
 }

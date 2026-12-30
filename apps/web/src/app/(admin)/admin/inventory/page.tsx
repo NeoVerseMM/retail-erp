@@ -179,7 +179,7 @@ function AdminInventoryContent({
 }) {
   const router = useRouter();
   const { session, hasPermission } = useAuth();
-  const { locale, t, formatBilingualName } = useI18n();
+  const { locale, t } = useI18n();
 
   const canRead = hasPermission("inventory.read");
   const canAdjust = hasPermission("inventory.adjust");
@@ -658,10 +658,7 @@ function AdminInventoryContent({
                       </thead>
                       <tbody>
                         {visibleBalances.map((bal) => {
-                          const bilingual = formatBilingualName(
-                            bal.productName,
-                            bal.productNameSecondary,
-                          );
+                          const productName = bal.productName.trim().normalize("NFC");
                           const isOut = (() => {
                             try {
                               return compareDecimal(bal.quantityOnHand, "0") <= 0;
@@ -706,18 +703,10 @@ function AdminInventoryContent({
                                 <div className="min-w-0">
                                   <p
                                     className="erp-cell-clamp font-medium text-[var(--text-primary)]"
-                                    title={bilingual.primary}
+                                    title={productName}
                                   >
-                                    {bilingual.primary}
+                                    {productName}
                                   </p>
-                                  {bilingual.secondary ? (
-                                    <p
-                                      className="erp-type-caption erp-cell-clamp font-myanmar text-[var(--text-muted)]"
-                                      title={bilingual.secondary}
-                                    >
-                                      {bilingual.secondary}
-                                    </p>
-                                  ) : null}
                                 </div>
                               </td>
                               <td
@@ -863,10 +852,7 @@ function AdminInventoryContent({
                       </thead>
                       <tbody>
                         {movements.map((mov) => {
-                          const bilingual = formatBilingualName(
-                            mov.productName,
-                            mov.productNameSecondary,
-                          );
+                          const productName = mov.productName.trim().normalize("NFC");
                           const deltaSign = (() => {
                             try {
                               return compareDecimal(mov.quantityDelta, "0");
@@ -906,13 +892,8 @@ function AdminInventoryContent({
                                 <div className="min-w-0">
                                   <p className="erp-cell-clamp font-medium text-[var(--text-primary)]">
                                     <span className="erp-type-table-cell font-mono">{mov.sku}</span>{" "}
-                                    — {bilingual.primary}
+                                    — {productName}
                                   </p>
-                                  {bilingual.secondary ? (
-                                    <p className="erp-type-caption erp-cell-clamp font-myanmar text-[var(--text-muted)]">
-                                      {bilingual.secondary}
-                                    </p>
-                                  ) : null}
                                 </div>
                               </td>
                               <td data-label={t("table.type")}>
@@ -1007,12 +988,7 @@ function AdminInventoryContent({
         onClose={() => setSelectedBalanceId(null)}
         title={inspectedBalance ? inspectedBalance.sku : t("common.recordDetails")}
         description={
-          inspectedBalance
-            ? formatBilingualName(
-                inspectedBalance.productName,
-                inspectedBalance.productNameSecondary,
-              ).primary
-            : undefined
+          inspectedBalance ? inspectedBalance.productName.trim().normalize("NFC") : undefined
         }
         testId="inventory-balance-detail-drawer"
         maxWidthClassName="max-w-lg"
@@ -1026,29 +1002,9 @@ function AdminInventoryContent({
                 label={t("table.name")}
                 fullWidth
                 value={
-                  <div className="space-y-0.5">
-                    <p className="font-medium text-[var(--text-primary)]">
-                      {
-                        formatBilingualName(
-                          inspectedBalance.productName,
-                          inspectedBalance.productNameSecondary,
-                        ).primary
-                      }
-                    </p>
-                    {formatBilingualName(
-                      inspectedBalance.productName,
-                      inspectedBalance.productNameSecondary,
-                    ).secondary ? (
-                      <p className="erp-type-caption font-myanmar text-[var(--text-muted)]">
-                        {
-                          formatBilingualName(
-                            inspectedBalance.productName,
-                            inspectedBalance.productNameSecondary,
-                          ).secondary
-                        }
-                      </p>
-                    ) : null}
-                  </div>
+                  <p className="font-medium text-[var(--text-primary)]">
+                    {inspectedBalance.productName.trim().normalize("NFC")}
+                  </p>
                 }
               />
               <DetailField
@@ -1183,29 +1139,9 @@ function AdminInventoryContent({
                 label={t("table.name")}
                 fullWidth
                 value={
-                  <div className="space-y-0.5">
-                    <p className="font-medium text-[var(--text-primary)]">
-                      {
-                        formatBilingualName(
-                          inspectedMovement.productName,
-                          inspectedMovement.productNameSecondary,
-                        ).primary
-                      }
-                    </p>
-                    {formatBilingualName(
-                      inspectedMovement.productName,
-                      inspectedMovement.productNameSecondary,
-                    ).secondary ? (
-                      <p className="erp-type-caption font-myanmar text-[var(--text-muted)]">
-                        {
-                          formatBilingualName(
-                            inspectedMovement.productName,
-                            inspectedMovement.productNameSecondary,
-                          ).secondary
-                        }
-                      </p>
-                    ) : null}
-                  </div>
+                  <p className="font-medium text-[var(--text-primary)]">
+                    {inspectedMovement.productName.trim().normalize("NFC")}
+                  </p>
                 }
               />
               <DetailField

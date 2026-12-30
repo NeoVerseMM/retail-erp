@@ -124,9 +124,12 @@ class CustomerLegalBody extends ConsumerWidget {
     if (!context.mounted) {
       return;
     }
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(l10n.urlCopiedMessage)));
+    VelaToast.show(
+      context,
+      title: l10n.urlCopiedMessage,
+      tone: VelaStatusTone.success,
+      isMyanmar: context.isMyanmarLocale,
+    );
   }
 
   @override
@@ -257,7 +260,6 @@ class _DeactivateAccessSheetState extends ConsumerState<_DeactivateAccessSheet> 
 
   final _formKey = GlobalKey<FormState>();
   final _passcodeController = TextEditingController();
-  bool _obscurePasscode = true;
   bool _submitting = false;
   AppFailure? _failure;
 
@@ -333,26 +335,15 @@ class _DeactivateAccessSheetState extends ConsumerState<_DeactivateAccessSheet> 
               hintText: l10n.passcodeHint,
               controller: _passcodeController,
               enabled: !_submitting,
-              obscureText: _obscurePasscode,
+              isPassword: true,
+              normalizeMyanmarDigits: true,
               keyboardType: TextInputType.number,
               textInputAction: TextInputAction.done,
               inputFormatters: <TextInputFormatter>[
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9\u1040-\u1049]')),
+                FilteringTextInputFormatter.digitsOnly,
                 LengthLimitingTextInputFormatter(12),
               ],
               prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
-              suffixIcon: IconButton(
-                tooltip: _obscurePasscode ? l10n.showPasscodeTooltip : l10n.hidePasscodeTooltip,
-                constraints: const BoxConstraints(
-                  minWidth: AppTouchTarget.minSize,
-                  minHeight: AppTouchTarget.minSize,
-                ),
-                onPressed: () => setState(() => _obscurePasscode = !_obscurePasscode),
-                icon: Icon(
-                  _obscurePasscode ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                  size: 20,
-                ),
-              ),
               onFieldSubmitted: (_) => _confirmDeactivate(),
               validator: (value) {
                 final normalized = normalizeMyanmarDigits(value ?? '').trim();

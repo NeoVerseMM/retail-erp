@@ -192,7 +192,7 @@ export function ProductFormPage({ mode, productId }: ProductFormPageProps) {
         sku: trimmedSku,
         barcode: barcodeCheck.normalized,
         name: trimmedName,
-        nameSecondary: activeDraft.nameSecondary.trim() || null,
+        nameSecondary: null,
         categoryId: activeDraft.categoryId || null,
         brandId: activeDraft.brandId || null,
         baseUnitId: effectiveBaseUnitId,
@@ -252,7 +252,6 @@ export function ProductFormPage({ mode, productId }: ProductFormPageProps) {
         body: {
           sku: trimmedSku,
           name: trimmedName,
-          nameSecondary: activeDraft.nameSecondary.trim() || null,
           barcode: barcodeCheck.normalized,
           categoryId: activeDraft.categoryId || null,
           brandId: activeDraft.brandId || null,
@@ -439,9 +438,7 @@ export function ProductFormPage({ mode, productId }: ProductFormPageProps) {
     );
   }
 
-  const editDisplayName = detail
-    ? formatBilingualName(detail.name, detail.nameSecondary).primary
-    : "";
+  const editDisplayName = detail ? detail.name.trim().normalize("NFC") : "";
   const isSubmitting = createMutation.isPending || updateMutation.isPending;
   const isEditDirty =
     mode === "edit" && detail
@@ -456,8 +453,6 @@ export function ProductFormPage({ mode, productId }: ProductFormPageProps) {
   const formId = mode === "create" ? "catalog-create-product-form" : "catalog-edit-product-form";
   const skuInputId = mode === "create" ? "prod-sku" : "edit-prod-sku";
   const nameInputId = mode === "create" ? "prod-name" : "edit-prod-name";
-  const nameSecondaryInputId =
-    mode === "create" ? "prod-name-secondary" : "edit-prod-name-secondary";
   const barcodeInputId = mode === "create" ? "prod-barcode" : "inspector-barcode-input";
   const categoryInputId = mode === "create" ? "prod-category" : "edit-prod-category";
   const brandInputId = mode === "create" ? "prod-brand" : "edit-prod-brand";
@@ -551,18 +546,8 @@ export function ProductFormPage({ mode, productId }: ProductFormPageProps) {
                   />
                 </div>
 
-                <div className="space-y-1.5 sm:col-span-3">
-                  <Label htmlFor={nameSecondaryInputId}>{t("common.secondaryNameLabel")}</Label>
-                  <Input
-                    id={nameSecondaryInputId}
-                    value={activeDraft.nameSecondary}
-                    onChange={(event) => patchDraft({ nameSecondary: event.target.value })}
-                    placeholder={t("common.secondaryNamePlaceholder")}
-                  />
-                </div>
-
                 <div
-                  className="space-y-1.5 sm:col-span-3"
+                  className="space-y-1.5 sm:col-span-6"
                   data-testid={mode === "edit" ? "inspector-barcode-section" : undefined}
                 >
                   <Label htmlFor={barcodeInputId}>

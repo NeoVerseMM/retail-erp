@@ -137,9 +137,12 @@ class _CustomerProfileBodyState extends ConsumerState<CustomerProfileBody> {
       return;
     }
     final l10n = context.l10n;
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(l10n.memberCodeCopiedMessage)));
+    VelaToast.show(
+      context,
+      title: l10n.memberCodeCopiedMessage,
+      tone: VelaStatusTone.success,
+      isMyanmar: context.isMyanmarLocale,
+    );
   }
 
   Future<void> _refreshProfile() async {
@@ -159,9 +162,12 @@ class _CustomerProfileBodyState extends ConsumerState<CustomerProfileBody> {
       if (failure != null) {
         showSafeRefreshErrorSnackBar(context, failure);
       } else {
-        ScaffoldMessenger.maybeOf(context)
-          ?..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(context.l10n.profileRefreshedMessage)));
+        VelaToast.show(
+          context,
+          title: context.l10n.profileRefreshedMessage,
+          tone: VelaStatusTone.success,
+          isMyanmar: context.isMyanmarLocale,
+        );
       }
     } on AppFailure catch (failure) {
       if (mounted) {

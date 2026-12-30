@@ -119,9 +119,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextFormField).at(0), 'urbancafe');
-      await tester.enterText(find.byType(TextFormField).at(1), '09777777777');
-      await tester.enterText(find.byType(TextFormField).at(2), '847291');
+      await tester.enterText(find.byType(TextField).at(0), 'urbancafe');
+      await tester.enterText(find.byType(TextField).at(1), '09777777777');
+      await tester.enterText(find.byType(TextField).at(2), '847291');
       await tester.ensureVisible(find.text(AppL10n.en.signInCustomerPortal));
       await tester.tap(find.text(AppL10n.en.signInCustomerPortal));
       await tester.pumpAndSettle();
@@ -175,11 +175,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(TextFormField), findsNWidgets(2));
+      expect(find.byType(TextField), findsNWidgets(2));
       expect(find.text(AppL10n.en.shopCodeLabel), findsNothing);
 
-      await tester.enterText(find.byType(TextFormField).at(0), '09123456789');
-      await tester.enterText(find.byType(TextFormField).at(1), '847291');
+      await tester.enterText(find.byType(TextField).at(0), '09123456789');
+      await tester.enterText(find.byType(TextField).at(1), '847291');
       await tester.ensureVisible(find.text(AppL10n.en.signInCustomerPortal));
       await tester.tap(find.text(AppL10n.en.signInCustomerPortal));
       await tester.pumpAndSettle();
@@ -365,7 +365,7 @@ void main() {
       await tester.tap(find.text('Open Deactivate'));
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextFormField), '၈၄၇၂၉၁');
+      await tester.enterText(find.byType(TextField), '၈၄၇၂၉၁');
       await tester.tap(find.text(AppL10n.en.deactivateAccessConfirmAction));
       await tester.pumpAndSettle();
 

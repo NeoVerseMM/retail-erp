@@ -13,7 +13,7 @@ import {
   stepQuantity,
   type CartProductStockIssue,
 } from "@/features/pos/pos-helpers";
-import { myanmarScriptClassName, type BilingualNameDisplay } from "@/i18n/helpers";
+import { myanmarScriptClassName } from "@/i18n/helpers";
 import {
   formatConversionFactorDisplay,
   formatMoneyDisplay,
@@ -65,10 +65,6 @@ export interface PosCartLineItemProps {
   readonly quantityScale: number;
   readonly isEditing: boolean;
   readonly isSwipedOpen: boolean;
-  readonly formatBilingualName: (
-    primary: string,
-    secondary?: string | null,
-  ) => BilingualNameDisplay;
   readonly labels: {
     readonly deleteAction: string;
     readonly doneAction: string;
@@ -102,7 +98,6 @@ export const PosCartLineItem = memo(function PosCartLineItem({
   quantityScale,
   isEditing,
   isSwipedOpen,
-  formatBilingualName,
   labels,
   onToggleEdit,
   onSwipeOpenChange,
@@ -139,7 +134,7 @@ export const PosCartLineItem = memo(function PosCartLineItem({
 
   const negotiatedPct = computeNegotiatedDiscountPercent(catalogPriceForUnit, row.actualUnitPrice);
 
-  const bilingual = product ? formatBilingualName(product.name, product.nameSecondary) : null;
+  const productName = product ? product.name.trim().normalize("NFC") : null;
 
   const activeUnitCode = useMemo(() => {
     if (!product) {
@@ -250,7 +245,7 @@ export const PosCartLineItem = memo(function PosCartLineItem({
     }
   }, [isSwipedOpen, onRemoveLine, onSwipeOpenChange, row.key]);
 
-  if (!isSelected || !product || !bilingual) {
+  if (!isSelected || !product || !productName) {
     return (
       <div
         data-testid={`pos-cart-line-${index}`}
@@ -311,12 +306,12 @@ export const PosCartLineItem = memo(function PosCartLineItem({
         {/* Row 1: Product Name + Crisp Tabular Line Total */}
         <div className="flex min-w-0 items-baseline justify-between gap-2.5">
           <p
-            title={`${product.sku} — ${bilingual.combined}`}
+            title={`${product.sku} — ${productName}`}
             className={`pos-cart-title min-w-0 flex-1 truncate font-semibold text-[var(--text-primary)] ${
-              myanmarScriptClassName(bilingual.primary) ?? ""
+              myanmarScriptClassName(productName) ?? ""
             }`}
           >
-            {bilingual.primary}
+            {productName}
           </p>
           {matchedPreviewLine ? (
             <span className="erp-type-table-cell shrink-0 font-bold whitespace-nowrap text-[var(--text-primary)] tabular-nums">

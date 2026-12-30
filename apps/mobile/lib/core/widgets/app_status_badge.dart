@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:vela_mobile_core/vela_mobile_core.dart' hide VelaBrandMark;
 
 import '../l10n/app_l10n.dart';
-import '../theme/app_theme.dart';
-import '../theme/app_tokens.dart';
 
 enum AppStatusTone { neutral, info, success, warning, danger, loyalty }
 
@@ -12,10 +11,10 @@ typedef AppL10nStatusLabel = String Function(AppL10n l10n);
 
 typedef _StatusBadgeSpec = ({AppStatusTone tone, IconData icon, AppL10nStatusLabel labelBuilder});
 
-/// Shared Indigo Ledger capsule pill (`DESIGN.md`) combining a filled semantic
-/// icon and localized Title Case text on a soft tinted borderless fill
-/// (upgrading automatically to a crisp `1 dp` border under High Contrast) with
-/// WCAG 2.1 AA contrast and Myanmar script safety.
+/// Shared semantic status capsule delegating directly to [VelaStatusBadge] from
+/// `vela_mobile_core` (`ADR-0023` & `ADR-0027`), combining localized Title Case
+/// status resolution, crisp semantic hairline borders, WCAG 2.1 AA contrast,
+/// and Myanmar `1.75` stacked-diacritic protection.
 class AppStatusBadge extends StatelessWidget {
   const AppStatusBadge({
     super.key,
@@ -236,88 +235,25 @@ class AppStatusBadge extends StatelessWidget {
     );
   }
 
-  static final RegExp _myanmarScriptPattern = RegExp(r'[\u1000-\u109F\uAA60-\uAA7F\uA9E0-\uA9FF]');
+  VelaStatusTone get _velaTone => switch (tone) {
+    AppStatusTone.neutral => VelaStatusTone.neutral,
+    AppStatusTone.info => VelaStatusTone.info,
+    AppStatusTone.success => VelaStatusTone.success,
+    AppStatusTone.warning => VelaStatusTone.warning,
+    AppStatusTone.danger => VelaStatusTone.danger,
+    AppStatusTone.loyalty => VelaStatusTone.warning,
+  };
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final highContrast = context.isHighContrast;
     final resolvedLabel = labelBuilder != null ? labelBuilder!(context.l10n) : label;
-    final hasMyanmar = context.isMyanmarLocale || _myanmarScriptPattern.hasMatch(resolvedLabel);
-
-    final ({Color bg, Color fg, Color border}) palette = switch (tone) {
-      AppStatusTone.neutral => (
-        bg: colors.surfaceSubtle,
-        fg: colors.textSecondary,
-        border: colors.controlBorder,
-      ),
-      AppStatusTone.info => (
-        bg: colors.accentSoft,
-        fg: colors.accent,
-        border: colors.accentSoftBorder,
-      ),
-      AppStatusTone.success => (
-        bg: colors.successSoft,
-        fg: colors.success,
-        border: colors.successBorder,
-      ),
-      AppStatusTone.warning => (
-        bg: colors.warningSoft,
-        fg: colors.warning,
-        border: colors.warningBorder,
-      ),
-      AppStatusTone.danger => (
-        bg: colors.dangerSoft,
-        fg: colors.danger,
-        border: colors.dangerBorder,
-      ),
-      AppStatusTone.loyalty => (
-        bg: colors.loyaltySoft,
-        fg: colors.loyalty,
-        border: colors.loyaltyBorder,
-      ),
-    };
-
-    final EdgeInsets padding = switch (size) {
-      AppStatusBadgeSize.sm => EdgeInsets.symmetric(horizontal: 9, vertical: hasMyanmar ? 3.5 : 3),
-      AppStatusBadgeSize.md => EdgeInsets.symmetric(horizontal: 11, vertical: hasMyanmar ? 5 : 4.5),
-    };
-    final double iconSize = switch (size) {
-      AppStatusBadgeSize.sm => 13,
-      AppStatusBadgeSize.md => 15,
-    };
-    final double gap = switch (size) {
-      AppStatusBadgeSize.sm => 5,
-      AppStatusBadgeSize.md => 6,
-    };
-
-    return AnimatedContainer(
-      duration: AppMotion.duration(context, AppMotion.feedback),
-      curve: AppMotion.curve(context, AppMotion.curveStandard),
-      padding: padding,
-      decoration: BoxDecoration(
-        color: palette.bg,
-        borderRadius: BorderRadius.circular(AppRadius.badge),
-        border: highContrast ? Border.all(color: palette.border, width: 1) : null,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: <Widget>[
-          Icon(icon, size: iconSize, color: palette.fg),
-          SizedBox(width: gap),
-          Flexible(
-            child: Text(
-              resolvedLabel,
-              style: AppTypography.withMyanmarSafety(
-                AppTypography.label(palette.fg, myanmar: hasMyanmar),
-                forceLineHeight: hasMyanmar,
-              ),
-              softWrap: true,
-            ),
-          ),
-        ],
-      ),
+    return VelaStatusBadge(
+      label: resolvedLabel,
+      tone: _velaTone,
+      icon: icon,
+      compact: size == AppStatusBadgeSize.sm,
+      isMyanmar: context.isMyanmarLocale,
+      showBorder: true,
     );
   }
 }

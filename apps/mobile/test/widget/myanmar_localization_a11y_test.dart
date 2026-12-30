@@ -119,7 +119,7 @@ void main() {
         expect(
           find.descendant(
             of: find.byType(CustomerSettingsScreen),
-            matching: find.byIcon(Icons.check_circle),
+            matching: find.byKey(const ValueKey<String>('vela_segmented_thumb')),
           ),
           findsNWidgets(2),
         );
@@ -140,7 +140,7 @@ void main() {
         expect(find.text(AppL10n.my.signInCustomerPortal), findsOneWidget);
         expect(
           tester
-              .getSemantics(find.widgetWithText(FilledButton, AppL10n.my.signInCustomerPortal))
+              .getSemantics(find.widgetWithText(AppButton, AppL10n.my.signInCustomerPortal))
               .getSemanticsData()
               .hasAction(SemanticsAction.tap),
           isTrue,

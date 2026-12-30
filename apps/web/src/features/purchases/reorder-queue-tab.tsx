@@ -65,7 +65,7 @@ function lineKey(item: Pick<ReorderSuggestionItemDto, "branchId" | "productId">)
 export function ReorderQueueTab({ canWrite, currentReturnTo, suppliers }: ReorderQueueTabProps) {
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
-  const { t, formatBilingualName } = useI18n();
+  const { t } = useI18n();
   const { pushToast } = useToast();
 
   const canReadBranches = hasPermission("branches.read");
@@ -502,10 +502,7 @@ export function ReorderQueueTab({ canWrite, currentReturnTo, suppliers }: Reorde
                         {group.items.map((item) => {
                           const key = lineKey(item);
                           const isSelected = !excludedKeys.has(key);
-                          const bilingual = formatBilingualName(
-                            item.productName,
-                            item.productNameSecondary,
-                          );
+                          const productName = item.productName.trim().normalize("NFC");
                           const qtyVal = resolveQtyInput(item);
                           const costVal = resolveCostInput(item);
                           const isUnmodified =
@@ -527,16 +524,8 @@ export function ReorderQueueTab({ canWrite, currentReturnTo, suppliers }: Reorde
                                 />
                               </td>
                               <td data-label={t("table.product")}>
-                                <div className="space-y-0.5">
-                                  <div className="erp-type-table-cell font-medium">
-                                    <span className="font-mono">{item.sku}</span> —{" "}
-                                    {bilingual.primary}
-                                  </div>
-                                  {bilingual.secondary ? (
-                                    <div className="erp-type-caption font-myanmar text-[var(--text-muted)]">
-                                      {bilingual.secondary}
-                                    </div>
-                                  ) : null}
+                                <div className="erp-type-table-cell font-medium">
+                                  <span className="font-mono">{item.sku}</span> — {productName}
                                 </div>
                               </td>
                               <td
@@ -668,10 +657,7 @@ export function ReorderQueueTab({ canWrite, currentReturnTo, suppliers }: Reorde
                     </thead>
                     <tbody>
                       {unassignedItems.map((item) => {
-                        const bilingual = formatBilingualName(
-                          item.productName,
-                          item.productNameSecondary,
-                        );
+                        const productName = item.productName.trim().normalize("NFC");
                         const productHref = appendReturnTo(
                           `/admin/catalog/${encodeURIComponent(item.productId)}`,
                           currentReturnTo,
@@ -685,16 +671,8 @@ export function ReorderQueueTab({ canWrite, currentReturnTo, suppliers }: Reorde
                               {item.branchCode}
                             </td>
                             <td data-label={t("table.product")}>
-                              <div className="space-y-0.5">
-                                <div className="erp-type-table-cell font-medium">
-                                  <span className="font-mono">{item.sku}</span> —{" "}
-                                  {bilingual.primary}
-                                </div>
-                                {bilingual.secondary ? (
-                                  <div className="erp-type-caption font-myanmar text-[var(--text-muted)]">
-                                    {bilingual.secondary}
-                                  </div>
-                                ) : null}
+                              <div className="erp-type-table-cell font-medium">
+                                <span className="font-mono">{item.sku}</span> — {productName}
                               </div>
                             </td>
                             <td data-label={t("table.status")}>
@@ -771,10 +749,7 @@ export function ReorderQueueTab({ canWrite, currentReturnTo, suppliers }: Reorde
                     </thead>
                     <tbody>
                       {coveredItems.map((item) => {
-                        const bilingual = formatBilingualName(
-                          item.productName,
-                          item.productNameSecondary,
-                        );
+                        const productName = item.productName.trim().normalize("NFC");
                         return (
                           <tr key={lineKey(item)}>
                             <td
@@ -784,7 +759,7 @@ export function ReorderQueueTab({ canWrite, currentReturnTo, suppliers }: Reorde
                               {item.branchCode}
                             </td>
                             <td data-label={t("table.product")}>
-                              <span className="font-mono">{item.sku}</span> — {bilingual.primary}
+                              <span className="font-mono">{item.sku}</span> — {productName}
                             </td>
                             <td data-label={t("table.status")}>
                               <StatusBadge status={item.status} size="sm" />

@@ -68,7 +68,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { session, hasPermission } = useAuth();
-  const { locale, t, formatBilingualName } = useI18n();
+  const { locale, t } = useI18n();
   const { pushToast } = useToast();
 
   const canRead = hasPermission("products.read");
@@ -555,7 +555,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
     );
   }
 
-  const prodLabel = formatBilingualName(detail.name, detail.nameSecondary);
+  const productName = detail.name.trim().normalize("NFC");
   const marginPct = computeGrossMarginPercent(detail.defaultSellingPrice, detail.averageCost);
   const availability = computeProductAvailability(detail);
   const units = unitsQuery.data ?? [];
@@ -593,15 +593,10 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
       {/* 1 & 2. Breadcrumb + Product Header */}
       <PageHeader
         backHref={returnTo}
-        breadcrumbs={[...baseBreadcrumbs, { label: prodLabel.primary }]}
-        title={prodLabel.primary}
+        breadcrumbs={[...baseBreadcrumbs, { label: productName }]}
+        title={productName}
         subtitle={
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {prodLabel.secondary ? (
-              <span className="font-myanmar text-[var(--text-secondary)]">
-                {prodLabel.secondary}
-              </span>
-            ) : null}
             <span className="font-mono font-semibold text-[var(--text-primary)]">{detail.sku}</span>
             {detail.barcode ? (
               <span className="inline-flex items-center gap-1 font-mono text-[var(--text-secondary)]">
@@ -758,16 +753,6 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                         )
                       </span>
                     </span>
-                  }
-                />
-                <DetailField
-                  label={t("common.secondaryNameLabel")}
-                  value={
-                    detail.nameSecondary ? (
-                      <span className="font-myanmar">{detail.nameSecondary}</span>
-                    ) : (
-                      "—"
-                    )
                   }
                 />
               </dl>
@@ -1320,7 +1305,7 @@ export function ProductDetailPage({ productId }: ProductDetailPageProps) {
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={attachmentPreviewQuery.data}
-                        alt={prodLabel.primary}
+                        alt={productName}
                         loading="lazy"
                         decoding="async"
                         onError={() => setImagePreviewFailedId(detail.attachment?.id ?? null)}

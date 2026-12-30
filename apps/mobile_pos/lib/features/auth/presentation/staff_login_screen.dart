@@ -21,7 +21,6 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _mfaController = TextEditingController();
-  bool _obscurePassword = true;
   bool _showMfa = false;
 
   @override
@@ -60,7 +59,6 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final responsive = context.velaResponsive;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final prefs = ref.watch(posPreferencesProvider);
     final isMy = prefs.locale == AppLocaleCode.my;
     final isBusy = ref.watch(staffAuthBusyProvider);
@@ -78,7 +76,7 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
               maxWidth: VelaConstants.maxDialogWidth,
               padding: EdgeInsets.symmetric(
                 horizontal: responsive.isCompactPhone ? AppSpacing.lg : AppSpacing.xl,
-                vertical: responsive.pagePadding,
+                vertical: AppSpacing.md,
               ),
               child: Form(
                 key: _formKey,
@@ -89,46 +87,28 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: <Widget>[
                         Expanded(
-                          child: Wrap(
-                            spacing: AppSpacing.sm,
-                            runSpacing: AppSpacing.xs,
-                            children: <Widget>[
-                              ChoiceChip(
-                                label: Text(
-                                  'EN',
-                                  style: AppTypography.label(
-                                    !isMy ? colors.accent : colors.textPrimary,
-                                  ),
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: VelaSegmentedControl<AppLocaleCode>(
+                              key: const ValueKey<String>('pos-login-locale-toggle'),
+                              expand: false,
+                              isMyanmar: isMy,
+                              selectedValue: prefs.locale,
+                              options: const <VelaSegmentOption<AppLocaleCode>>[
+                                VelaSegmentOption<AppLocaleCode>(
+                                  value: AppLocaleCode.en,
+                                  label: 'EN',
                                 ),
-                                selected: !isMy,
-                                showCheckmark: false,
-                                materialTapTargetSize: MaterialTapTargetSize.padded,
-                                onSelected: isBusy
-                                    ? null
-                                    : (_) => ref
-                                          .read(posPreferencesProvider.notifier)
-                                          .setLocale(AppLocaleCode.en),
-                              ),
-                              ChoiceChip(
-                                label: Text(
-                                  'မြန်မာ',
-                                  style: AppTypography.withMyanmarSafety(
-                                    AppTypography.label(
-                                      isMy ? colors.accent : colors.textPrimary,
-                                      myanmar: true,
-                                    ),
-                                  ),
+                                VelaSegmentOption<AppLocaleCode>(
+                                  value: AppLocaleCode.my,
+                                  label: 'မြန်မာ',
                                 ),
-                                selected: isMy,
-                                showCheckmark: false,
-                                materialTapTargetSize: MaterialTapTargetSize.padded,
-                                onSelected: isBusy
-                                    ? null
-                                    : (_) => ref
-                                          .read(posPreferencesProvider.notifier)
-                                          .setLocale(AppLocaleCode.my),
-                              ),
-                            ],
+                              ],
+                              onChanged: isBusy
+                                  ? null
+                                  : (next) =>
+                                        ref.read(posPreferencesProvider.notifier).setLocale(next),
+                            ),
                           ),
                         ),
                         const SizedBox(width: AppSpacing.sm),
@@ -169,26 +149,26 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                         ),
                       ],
                     ),
-                    SizedBox(height: responsive.sectionGap + 4),
+                    const SizedBox(height: AppSpacing.md),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        PosBrandMark(size: responsive.isCompactPhone ? 58 : 68),
-                        SizedBox(height: responsive.spacing(AppSpacing.lg)),
+                        PosBrandMark(size: responsive.isCompactPhone ? 48 : 54),
+                        const SizedBox(height: AppSpacing.sm),
                         Text(
                           'Vela POS',
                           style: AppTypography.pageTitle(
                             colors.textPrimary,
                             myanmar: isMy,
-                          ).copyWith(fontSize: responsive.fontSize(24, min: 20, max: 28)),
+                          ).copyWith(fontSize: responsive.fontSize(22, min: 19, max: 26)),
                         ),
-                        const SizedBox(height: AppSpacing.xs),
+                        const SizedBox(height: 2),
                         Text(
                           isMy ? 'ဝန်ထမ်း POS ဝင်ရောက်ရန်' : 'Staff Register Sign In',
                           style: AppTypography.subsectionTitle(
                             colors.textSecondary,
                             myanmar: isMy,
-                          ).copyWith(fontSize: responsive.fontSize(15, min: 13.5, max: 18)),
+                          ).copyWith(fontSize: responsive.fontSize(14.5, min: 13, max: 17)),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -199,41 +179,26 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                         ),
                       ],
                     ),
-                    SizedBox(height: responsive.sectionGap + 4),
+                    const SizedBox(height: AppSpacing.md),
                     if (errorMessage != null && errorMessage.isNotEmpty) ...<Widget>[
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        decoration: BoxDecoration(
-                          color: colors.dangerSoft,
-                          borderRadius: BorderRadius.circular(AppRadius.control),
-                          border: Border.all(color: colors.dangerBorder),
-                        ),
-                        child: Row(
-                          children: <Widget>[
-                            Icon(Icons.error_outline_rounded, color: colors.danger, size: 20),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: Text(
-                                errorMessage,
-                                style: AppTypography.caption(colors.danger, myanmar: isMy),
-                              ),
-                            ),
-                          ],
-                        ),
+                      VelaAlert(
+                        key: const ValueKey<String>('pos-login-error-alert'),
+                        title: isMy ? 'ဝင်ရောက်မှု မအောင်မြင်ပါ' : 'Sign In Failed',
+                        description: errorMessage,
+                        tone: VelaStatusTone.danger,
+                        isMyanmar: isMy,
                       ),
-                      const SizedBox(height: AppSpacing.lg),
+                      const SizedBox(height: AppSpacing.md),
                     ],
-                    TextFormField(
-                      key: const ValueKey<String>('pos-domain-field'),
+                    VelaTextField(
+                      fieldKey: const ValueKey<String>('pos-domain-field'),
                       controller: _domainController,
                       enabled: !isBusy,
-                      textCapitalization: TextCapitalization.characters,
+                      label: isMy ? 'ဆိုင်ကုဒ် (Domain Code)' : 'Shop Domain Code',
+                      hintText: 'DUWUNSTAR',
+                      prefixIcon: Icons.storefront_outlined,
                       textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: isMy ? 'ဆိုင်ကုဒ် (Domain Code)' : 'Shop Domain Code',
-                        hintText: 'DUWUNSTAR',
-                        prefixIcon: const Icon(Icons.storefront_outlined, size: 20),
-                      ),
+                      isMyanmar: isMy,
                       validator: (value) {
                         final cleaned = (value ?? '').trim();
                         if (cleaned.length < 2) {
@@ -242,19 +207,17 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    TextFormField(
-                      key: const ValueKey<String>('pos-email-field'),
+                    const SizedBox(height: AppSpacing.xs),
+                    VelaTextField(
+                      fieldKey: const ValueKey<String>('pos-email-field'),
                       controller: _emailController,
                       enabled: !isBusy,
+                      label: isMy ? 'ဝန်ထမ်း အီးမေးလ်' : 'Staff Email',
+                      hintText: 'cashier@duwunstar.com',
+                      prefixIcon: Icons.mail_outline_rounded,
                       keyboardType: TextInputType.emailAddress,
-                      autocorrect: false,
                       textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: isMy ? 'ဝန်ထမ်း အီးမေးလ်' : 'Staff Email',
-                        hintText: 'cashier@duwunstar.com',
-                        prefixIcon: const Icon(Icons.mail_outline_rounded, size: 20),
-                      ),
+                      isMyanmar: isMy,
                       validator: (value) {
                         final cleaned = (value ?? '').trim();
                         if (cleaned.isEmpty || !cleaned.contains('@')) {
@@ -265,34 +228,19 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    TextFormField(
-                      key: const ValueKey<String>('pos-password-field'),
+                    const SizedBox(height: AppSpacing.xs),
+                    VelaTextField(
+                      fieldKey: const ValueKey<String>('pos-password-field'),
                       controller: _passwordController,
                       enabled: !isBusy,
-                      obscureText: _obscurePassword,
+                      isPassword: true,
+                      label: isMy ? 'စကားဝှက်' : 'Password',
+                      prefixIcon: Icons.lock_outline_rounded,
                       textInputAction: _showMfa ? TextInputAction.next : TextInputAction.done,
-                      onFieldSubmitted: (_) {
+                      isMyanmar: isMy,
+                      onSubmitted: (_) {
                         if (!_showMfa) _submit();
                       },
-                      decoration: InputDecoration(
-                        labelText: isMy ? 'စကားဝှက်' : 'Password',
-                        prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
-                        suffixIcon: IconButton(
-                          tooltip: _obscurePassword ? 'Show password' : 'Hide password',
-                          constraints: const BoxConstraints(
-                            minWidth: AppTouchTarget.minSize,
-                            minHeight: AppTouchTarget.minSize,
-                          ),
-                          onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                            size: 20,
-                          ),
-                        ),
-                      ),
                       validator: (value) {
                         if ((value ?? '').length < 6) {
                           return isMy
@@ -302,78 +250,47 @@ class _StaffLoginScreenState extends ConsumerState<StaffLoginScreen> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: AppSpacing.xs),
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
+                      child: VelaButton(
+                        label: _showMfa
+                            ? (isMy ? 'MFA ကုဒ် ဝှက်မည်' : 'Hide authenticator code')
+                            : (isMy ? 'MFA ကုဒ် ရှိပါသလား?' : 'Have a 6-digit MFA code?'),
+                        icon: _showMfa ? Icons.expand_less_rounded : Icons.security_rounded,
+                        variant: VelaButtonVariant.ghost,
+                        size: VelaButtonSize.compact,
+                        isMyanmar: isMy,
                         onPressed: isBusy ? null : () => setState(() => _showMfa = !_showMfa),
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(AppTouchTarget.minSize, AppTouchTarget.minSize),
-                        ),
-                        icon: Icon(
-                          _showMfa ? Icons.expand_less_rounded : Icons.security_rounded,
-                          size: 18,
-                        ),
-                        label: Text(
-                          _showMfa
-                              ? (isMy ? 'MFA ကုဒ် ဝှက်မည်' : 'Hide authenticator code')
-                              : (isMy ? 'MFA ကုဒ် ရှိပါသလား?' : 'Have a 6-digit MFA code?'),
-                        ),
                       ),
                     ),
                     if (_showMfa) ...<Widget>[
-                      TextFormField(
-                        key: const ValueKey<String>('pos-mfa-field'),
+                      const SizedBox(height: AppSpacing.xs),
+                      VelaTextField(
+                        fieldKey: const ValueKey<String>('pos-mfa-field'),
                         controller: _mfaController,
                         enabled: !isBusy,
+                        normalizeMyanmarDigits: true,
+                        label: isMy ? 'MFA ၆ လုံးကုဒ်' : '6-Digit MFA Code',
+                        hintText: '123456',
+                        prefixIcon: Icons.pin_outlined,
                         keyboardType: TextInputType.number,
                         textInputAction: TextInputAction.done,
-                        onFieldSubmitted: (_) => _submit(),
-                        decoration: InputDecoration(
-                          labelText: isMy ? 'MFA ၆ လုံးကုဒ်' : '6-Digit MFA Code',
-                          hintText: '123456',
-                          prefixIcon: const Icon(Icons.pin_outlined, size: 20),
-                        ),
+                        isMyanmar: isMy,
+                        onSubmitted: (_) => _submit(),
                       ),
                       const SizedBox(height: AppSpacing.md),
                     ],
                     const SizedBox(height: AppSpacing.lg),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                        boxShadow: isDark
-                            ? null
-                            : <BoxShadow>[
-                                BoxShadow(
-                                  color: colors.primary.withValues(alpha: 0.24),
-                                  blurRadius: 18,
-                                  offset: const Offset(0, 8),
-                                ),
-                              ],
-                      ),
-                      child: FilledButton.icon(
-                        key: const ValueKey<String>('pos-login-button'),
-                        onPressed: isBusy ? null : _submit,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
-                          shape: AppRadius.pillShape,
-                          elevation: 0,
-                        ),
-                        icon: isBusy
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(Icons.arrow_forward_rounded, size: 20),
-                        label: Text(
-                          isMy ? 'POS ကောင်တာ ဝင်ရောက်မည်' : 'Sign In to Register',
-                          style: AppTypography.buttonLabel(colors.onPrimary, myanmar: isMy),
-                        ),
-                      ),
+                    VelaButton(
+                      key: const ValueKey<String>('pos-login-button'),
+                      label: isMy ? 'POS ကောင်တာ ဝင်ရောက်မည်' : 'Sign In to Register',
+                      icon: Icons.arrow_forward_rounded,
+                      variant: VelaButtonVariant.primary,
+                      size: VelaButtonSize.large,
+                      fullWidth: true,
+                      isLoading: isBusy,
+                      isMyanmar: isMy,
+                      onPressed: isBusy ? null : _submit,
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     Text(

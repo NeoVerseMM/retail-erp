@@ -1,9 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vela_mobile_core/vela_mobile_core.dart' hide VelaBrandMark;
 
 import '../l10n/app_l10n.dart';
-import '../theme/app_theme.dart';
-import '../theme/app_tokens.dart';
 import 'app_bilingual_name.dart';
 import 'app_layout_primitives.dart';
 
@@ -138,23 +137,13 @@ class AppReceiptWalletCard extends StatelessWidget {
     if (!context.mounted) return;
     await HapticFeedback.lightImpact();
     if (!context.mounted) return;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger == null) return;
     final l10n = context.l10n;
-    final colors = context.appColors;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            l10n.walletCopiedMessage,
-            style: AppTypography.withMyanmarSafety(
-              AppTypography.body(colors.textPrimary, myanmar: context.isMyanmarLocale),
-              forceLineHeight: context.isMyanmarLocale,
-            ),
-          ),
-        ),
-      );
+    VelaToast.show(
+      context,
+      title: l10n.walletCopiedMessage,
+      tone: VelaStatusTone.success,
+      isMyanmar: context.isMyanmarLocale,
+    );
   }
 
   @override

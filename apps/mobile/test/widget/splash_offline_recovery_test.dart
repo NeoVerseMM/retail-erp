@@ -160,7 +160,7 @@ void main() {
         await expectAccessible(tester);
 
         // Switch locale to Myanmar (MY) at 2.0x scale -> zero English leaked on recovery screen.
-        final myChip = find.widgetWithText(ChoiceChip, 'မြန်မာ');
+        final myChip = find.byKey(const ValueKey<String>('vela-splash-locale-my'));
         await Scrollable.ensureVisible(tester.element(myChip), alignment: 0.5);
         await tester.pumpAndSettle();
         await tester.tap(myChip);

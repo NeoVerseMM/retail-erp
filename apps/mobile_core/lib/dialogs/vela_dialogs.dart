@@ -545,17 +545,435 @@ Future<void> showVelaLoadingDialog({
   );
 }
 
-/// Unified opaque floating Material 3 snackbar helper with semantic status icons
-/// and Myanmar Unicode line-height safety.
+/// Shared semantic tone tokens for porcelain-disc toasts and snackbars.
+({Color accent, Color discGlyph, Color hcBorder, IconData icon}) _toastToneSpec(
+  AppSemanticColors colors,
+  VelaStatusTone tone,
+  bool highContrast,
+) => switch (tone) {
+  VelaStatusTone.neutral => (
+    accent: const Color(0xFF475166),
+    discGlyph: highContrast ? colors.textPrimary : const Color(0xFF475166),
+    hcBorder: colors.controlBorder,
+    icon: Icons.notifications_rounded,
+  ),
+  VelaStatusTone.info || VelaStatusTone.accent => (
+    accent: const Color(0xFF007AFF),
+    discGlyph: highContrast ? colors.accent : const Color(0xFF007AFF),
+    hcBorder: colors.accent,
+    icon: Icons.info_rounded,
+  ),
+  VelaStatusTone.success => (
+    accent: const Color(0xFF34C759),
+    discGlyph: highContrast ? colors.success : const Color(0xFF34C759),
+    hcBorder: colors.success,
+    icon: Icons.check_circle_rounded,
+  ),
+  VelaStatusTone.warning => (
+    accent: const Color(0xFFFF9500),
+    discGlyph: highContrast ? colors.warning : const Color(0xFFFF9500),
+    hcBorder: colors.warning,
+    icon: Icons.warning_rounded,
+  ),
+  VelaStatusTone.danger => (
+    accent: const Color(0xFFFF3B30),
+    discGlyph: highContrast ? colors.danger : const Color(0xFFFF3B30),
+    hcBorder: colors.danger,
+    icon: Icons.error_rounded,
+  ),
+};
+
+/// Crisp `34×34` opaque porcelain white circular icon disc with semantic halo
+/// ring and vibrant filled glyph (matching Web `.erp-toast-icon-well`, zero blur).
+class _VelaPorcelainIconDisc extends StatelessWidget {
+  const _VelaPorcelainIconDisc({required this.tone});
+
+  final VelaStatusTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final highContrast = context.isHighContrast;
+    final spec = _toastToneSpec(colors, tone, highContrast);
+
+    return ExcludeSemantics(
+      child: Container(
+        key: const ValueKey<String>('vela_porcelain_icon_disc'),
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[Color(0xFFFFFFFF), Color(0xFFF3F5FA)],
+          ),
+          border: Border.all(
+            color: highContrast
+                ? colors.controlBorder
+                : (isDark
+                      ? Colors.white.withValues(alpha: 0.92)
+                      : const Color(0xFF0D1B31).withValues(alpha: 0.08)),
+            width: highContrast
+                ? VelaConstants.borderWidthHighContrast
+                : VelaConstants.borderWidthHairline,
+          ),
+          boxShadow: highContrast
+              ? null
+              : <BoxShadow>[
+                  BoxShadow(
+                    color: isDark
+                        ? Colors.black.withValues(alpha: 0.34)
+                        : const Color(0xFF0D1B31).withValues(alpha: 0.12),
+                    blurRadius: isDark ? 10 : 8,
+                    spreadRadius: -2,
+                    offset: const Offset(0, 3),
+                  ),
+                  BoxShadow(
+                    color: spec.accent.withValues(alpha: isDark ? 0.18 : 0.14),
+                    blurRadius: 0,
+                    spreadRadius: 2.5,
+                    offset: Offset.zero,
+                  ),
+                ],
+        ),
+        alignment: Alignment.center,
+        child: Icon(spec.icon, size: 19, color: spec.discGlyph),
+      ),
+    );
+  }
+}
+
+/// Opaque `18 dp`-rounded floating toast card with corner `RadialGradient`
+/// semantic glow (zero `BackdropFilter`), porcelain icon disc, optional
+/// description, monospace `requestId`, Indigo soft pill action CTA, and
+/// circular dismiss button.
+class _VelaToastCard extends StatelessWidget {
+  const _VelaToastCard({
+    required this.title,
+    this.description,
+    this.requestId,
+    required this.tone,
+    this.actionLabel,
+    this.onAction,
+    required this.showDismiss,
+    required this.isMyanmar,
+    required this.onDismiss,
+  });
+
+  final String title;
+  final String? description;
+  final String? requestId;
+  final VelaStatusTone tone;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final bool showDismiss;
+  final bool isMyanmar;
+  final VoidCallback onDismiss;
+
+  static const double _cardRadius = 18;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final responsive = context.velaResponsive;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final highContrast = context.isHighContrast;
+    final spec = _toastToneSpec(colors, tone, highContrast);
+
+    final bool myLocale = isMyanmar || context.isMyanmarLocale;
+    final bool titleMyanmar = myLocale || VelaConstants.containsMyanmar(title);
+    final String? trimmedDescription = description?.trim();
+    final bool hasDescription = trimmedDescription != null && trimmedDescription.isNotEmpty;
+    final bool descriptionMyanmar =
+        hasDescription && (myLocale || VelaConstants.containsMyanmar(trimmedDescription));
+    final String? trimmedRequestId = requestId?.trim();
+    final bool hasRequestId = trimmedRequestId != null && trimmedRequestId.isNotEmpty;
+    final bool hasAction =
+        actionLabel != null && actionLabel!.trim().isNotEmpty && onAction != null;
+    final bool actionMyanmar =
+        hasAction && (myLocale || VelaConstants.containsMyanmar(actionLabel!));
+    final bool stackActionBelow =
+        hasAction &&
+        (responsive.isLargeTextScale || (responsive.isCompactPhone && actionLabel!.length > 10));
+
+    final Color borderColor = highContrast
+        ? spec.hcBorder
+        : Color.lerp(colors.border, spec.accent, isDark ? 0.34 : 0.28)!;
+    final BorderRadius cardBorderRadius = BorderRadius.circular(_cardRadius);
+
+    Widget buildActionPill() {
+      return Semantics(
+        button: true,
+        label: actionLabel,
+        excludeSemantics: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: () {
+              onAction!();
+              onDismiss();
+            },
+            customBorder: AppRadius.pillShape,
+            splashColor: colors.accent.withValues(alpha: 0.14),
+            highlightColor: colors.accent.withValues(alpha: 0.08),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: VelaConstants.minTouchTarget,
+                minHeight: VelaConstants.minTouchTarget,
+              ),
+              child: Center(
+                widthFactor: 1,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: colors.accentSoft,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    border: Border.all(
+                      color: highContrast ? colors.accent : colors.accentSoftBorder,
+                      width: highContrast
+                          ? VelaConstants.borderWidthHighContrast
+                          : VelaConstants.borderWidthHairline,
+                    ),
+                  ),
+                  child: Text(
+                    actionLabel!,
+                    style: AppTypography.withMyanmarSafety(
+                      AppTypography.label(colors.accent, myanmar: actionMyanmar).copyWith(
+                        fontSize: responsive.fontSize(12.5, min: 11.5, max: 14.5),
+                        fontWeight: FontWeight.w600,
+                      ),
+                      forceLineHeight: actionMyanmar,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: Semantics(
+          container: true,
+          liveRegion: tone == VelaStatusTone.danger,
+          child: Container(
+            key: const ValueKey<String>('vela_toast_card'),
+            decoration: BoxDecoration(
+              color: colors.surfaceElevated,
+              borderRadius: cardBorderRadius,
+              border: Border.all(
+                color: borderColor,
+                width: highContrast
+                    ? VelaConstants.borderWidthHighContrast
+                    : VelaConstants.borderWidthHairline,
+              ),
+              boxShadow: highContrast
+                  ? null
+                  : <BoxShadow>[
+                      BoxShadow(
+                        color: isDark
+                            ? Colors.black.withValues(alpha: 0.42)
+                            : const Color(0xFF0D1B31).withValues(alpha: 0.12),
+                        blurRadius: 18,
+                        spreadRadius: -4,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(_cardRadius - 1),
+              child: Stack(
+                children: <Widget>[
+                  if (!highContrast)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: RadialGradient(
+                              center: const Alignment(-0.84, 0.0),
+                              radius: 0.92,
+                              colors: <Color>[
+                                spec.accent.withValues(alpha: isDark ? 0.22 : 0.16),
+                                spec.accent.withValues(alpha: 0.0),
+                              ],
+                              stops: const <double>[0.0, 0.78],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(14, 10, showDismiss ? 4 : 14, 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: <Widget>[
+                        _VelaPorcelainIconDisc(tone: tone),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  title,
+                                  style: AppTypography.withMyanmarSafety(
+                                    AppTypography.bodyStrong(
+                                      colors.textPrimary,
+                                      myanmar: titleMyanmar,
+                                    ).copyWith(
+                                      fontSize: responsive.fontSize(14, min: 12.5, max: 16),
+                                    ),
+                                    forceLineHeight: titleMyanmar,
+                                  ),
+                                ),
+                                if (hasDescription) ...<Widget>[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    trimmedDescription,
+                                    style: AppTypography.withMyanmarSafety(
+                                      AppTypography.helperText(
+                                        colors.textSecondary,
+                                        myanmar: descriptionMyanmar,
+                                      ).copyWith(
+                                        fontSize: responsive.fontSize(12.5, min: 11.5, max: 14.5),
+                                      ),
+                                      forceLineHeight: descriptionMyanmar,
+                                    ),
+                                  ),
+                                ],
+                                if (hasRequestId) ...<Widget>[
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    'ID: $trimmedRequestId',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: responsive.fontSize(11, min: 10.5, max: 13),
+                                      fontWeight: FontWeight.w500,
+                                      color: colors.textMuted,
+                                      fontFeatures: AppTypography.tabularFeatures,
+                                    ),
+                                  ),
+                                ],
+                                if (stackActionBelow) ...<Widget>[
+                                  const SizedBox(height: 4),
+                                  Align(alignment: Alignment.centerLeft, child: buildActionPill()),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (hasAction && !stackActionBelow) ...<Widget>[
+                          const SizedBox(width: AppSpacing.xs),
+                          buildActionPill(),
+                        ],
+                        if (showDismiss)
+                          Semantics(
+                            button: true,
+                            label: myLocale ? 'ပိတ်မည်' : 'Dismiss',
+                            excludeSemantics: true,
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: InkWell(
+                                key: const ValueKey<String>('vela_toast_dismiss_button'),
+                                onTap: onDismiss,
+                                customBorder: AppRadius.circleShape,
+                                splashColor: colors.textMuted.withValues(alpha: 0.16),
+                                highlightColor: colors.textMuted.withValues(alpha: 0.08),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: VelaConstants.minTouchTarget,
+                                    minHeight: VelaConstants.minTouchTarget,
+                                  ),
+                                  child: Center(
+                                    widthFactor: 1,
+                                    child: Container(
+                                      width: 28,
+                                      height: 28,
+                                      decoration: BoxDecoration(
+                                        color: colors.surfaceSubtle.withValues(
+                                          alpha: isDark ? 0.72 : 0.85,
+                                        ),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Icon(
+                                        Icons.close_rounded,
+                                        size: 15,
+                                        color: colors.textMuted,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Unified opaque floating Material 3 toast helper with porcelain-disc status
+/// glyph, radial corner glow (zero blur), optional description/requestId,
+/// Indigo soft pill CTA, dismiss button, and Myanmar Unicode line-height safety.
+abstract final class VelaToast {
+  static void show(
+    BuildContext context, {
+    required String title,
+    String? description,
+    String? requestId,
+    VelaStatusTone tone = VelaStatusTone.info,
+    String? actionLabel,
+    VoidCallback? onAction,
+    Duration? duration,
+    bool isMyanmar = false,
+    bool showDismiss = true,
+  }) {
+    VelaSnackBar.show(
+      context,
+      message: title,
+      description: description,
+      requestId: requestId,
+      tone: tone,
+      actionLabel: actionLabel,
+      onAction: onAction,
+      duration: duration,
+      isMyanmar: isMyanmar,
+      showDismiss: showDismiss,
+    );
+  }
+}
+
+/// Unified opaque floating Material 3 snackbar helper backed by the
+/// porcelain-disc floating toast renderer (`ADR-0023` & `ADR-0027`).
 abstract final class VelaSnackBar {
   static void show(
     BuildContext context, {
     required String message,
+    String? description,
+    String? requestId,
     VelaStatusTone tone = VelaStatusTone.neutral,
     String? actionLabel,
     VoidCallback? onAction,
     Duration? duration,
     bool isMyanmar = false,
+    bool showDismiss = true,
   }) {
     if (!context.mounted) {
       return;
@@ -565,40 +983,7 @@ abstract final class VelaSnackBar {
       return;
     }
 
-    final colors = context.appColors;
     final responsive = context.velaResponsive;
-    final highContrast = context.isHighContrast;
-    final hasMyanmar =
-        isMyanmar || context.isMyanmarLocale || VelaConstants.containsMyanmar(message);
-
-    final ({Color iconBg, Color iconFg, IconData icon}) badge = switch (tone) {
-      VelaStatusTone.neutral => (
-        iconBg: colors.surfaceSubtle,
-        iconFg: colors.textPrimary,
-        icon: Icons.notifications_none_rounded,
-      ),
-      VelaStatusTone.info || VelaStatusTone.accent => (
-        iconBg: colors.accentSoft,
-        iconFg: colors.accent,
-        icon: Icons.info_outline_rounded,
-      ),
-      VelaStatusTone.success => (
-        iconBg: colors.successSoft,
-        iconFg: colors.success,
-        icon: Icons.check_circle_outline_rounded,
-      ),
-      VelaStatusTone.warning => (
-        iconBg: colors.warningSoft,
-        iconFg: colors.warning,
-        icon: Icons.warning_amber_rounded,
-      ),
-      VelaStatusTone.danger => (
-        iconBg: colors.dangerSoft,
-        iconFg: colors.danger,
-        icon: Icons.error_outline_rounded,
-      ),
-    };
-
     final effectiveDuration =
         duration ??
         (tone == VelaStatusTone.danger
@@ -611,47 +996,26 @@ abstract final class VelaSnackBar {
         SnackBar(
           behavior: SnackBarBehavior.floating,
           duration: effectiveDuration,
-          backgroundColor: colors.surfaceElevated,
-          elevation: VelaConstants.elevationMenu,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            side: BorderSide(
-              color: highContrast ? colors.controlBorder : colors.border,
-              width: highContrast
-                  ? VelaConstants.borderWidthHighContrast
-                  : VelaConstants.borderWidthHairline,
-            ),
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          padding: EdgeInsets.zero,
+          shape: const RoundedRectangleBorder(side: BorderSide.none),
+          margin: EdgeInsets.fromLTRB(
+            responsive.pagePadding,
+            0,
+            responsive.pagePadding,
+            AppSpacing.lg,
           ),
-          action: actionLabel != null && onAction != null
-              ? SnackBarAction(label: actionLabel, textColor: colors.accent, onPressed: onAction)
-              : null,
-          content: Row(
-            children: <Widget>[
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(color: badge.iconBg, shape: BoxShape.circle),
-                alignment: Alignment.center,
-                child: Icon(
-                  badge.icon,
-                  size: responsive.iconSize(VelaConstants.iconSm, min: 15, max: 20),
-                  color: badge.iconFg,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  message,
-                  style: AppTypography.withMyanmarSafety(
-                    AppTypography.body(
-                      colors.textPrimary,
-                      myanmar: hasMyanmar,
-                    ).copyWith(fontSize: responsive.fontSize(14, min: 12.5, max: 16)),
-                    forceLineHeight: hasMyanmar,
-                  ),
-                ),
-              ),
-            ],
+          content: _VelaToastCard(
+            title: message,
+            description: description,
+            requestId: requestId,
+            tone: tone,
+            actionLabel: actionLabel,
+            onAction: onAction,
+            showDismiss: showDismiss,
+            isMyanmar: isMyanmar,
+            onDismiss: () => messenger.hideCurrentSnackBar(),
           ),
         ),
       );

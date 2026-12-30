@@ -85,6 +85,7 @@ apps/
 │   ├── dialogs/vela_dialogs.dart          # Confirm, Alert, Prompt (owned controller), Loading, VelaSnackBar
 │   ├── widgets/                           # Modular M3 UI kit + VelaBrandMark
 │   │   ├── vela_widgets.dart              # Barrel export for shared UI kit
+│   │   ├── vela_bottom_nav_bar.dart       # Concentric floating capsule dock (32/27+5dp EN, 34/29+5dp MY, filled active icons)
 │   │   ├── vela_button.dart               # >=48dp tactile capsule button
 │   │   ├── vela_card.dart                 # Opaque tonal card + VelaSectionHeader
 │   │   ├── vela_dropdown_filter.dart      # Tactile M3 dropdown filter

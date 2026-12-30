@@ -394,8 +394,7 @@ export function PurchaseCreatePage() {
                       >
                         {products.map((p) => (
                           <option key={p.id} value={p.id}>
-                            {p.sku} — {formatBilingualName(p.name, p.nameSecondary).combined} (
-                            {p.baseUnitCode})
+                            {p.sku} — {p.name.trim().normalize("NFC")} ({p.baseUnitCode})
                           </option>
                         ))}
                       </Select>

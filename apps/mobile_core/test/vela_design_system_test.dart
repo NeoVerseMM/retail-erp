@@ -809,4 +809,516 @@ void main() {
       expect(platformPage, isA<MaterialPage<void>>());
     });
   });
+
+  group('Sculpted VelaButton (ADR-0023 & ADR-0027)', () {
+    testWidgets(
+      'renders sculpted vertical gradients, >= 48dp targets, and high-contrast fallback',
+      (WidgetTester tester) async {
+        final semanticsHandle = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            _wrapTestApp(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    VelaButton(
+                      key: const ValueKey<String>('sculpt_primary'),
+                      label: 'Complete Sale',
+                      variant: VelaButtonVariant.primary,
+                      icon: Icons.point_of_sale_rounded,
+                      fullWidth: true,
+                      onPressed: () {},
+                    ),
+                    const SizedBox(height: 12),
+                    VelaButton(
+                      key: const ValueKey<String>('sculpt_secondary'),
+                      label: 'Hold Cart',
+                      variant: VelaButtonVariant.secondary,
+                      onPressed: () {},
+                    ),
+                    const SizedBox(height: 12),
+                    VelaButton(
+                      key: const ValueKey<String>('sculpt_danger'),
+                      label: 'Void Receipt',
+                      variant: VelaButtonVariant.danger,
+                      onPressed: () {},
+                    ),
+                    const SizedBox(height: 12),
+                    VelaButton(
+                      key: const ValueKey<String>('sculpt_ghost'),
+                      label: 'Skip',
+                      variant: VelaButtonVariant.ghost,
+                      onPressed: () {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+          expect(find.byType(BackdropFilter), findsNothing);
+
+          for (final keyName in const <String>[
+            'sculpt_primary',
+            'sculpt_secondary',
+            'sculpt_danger',
+          ]) {
+            final buttonFinder = find.byKey(ValueKey<String>(keyName));
+            expect(tester.getSize(buttonFinder).height, greaterThanOrEqualTo(48));
+
+            final decoratedBox = tester.widget<DecoratedBox>(
+              find.descendant(of: buttonFinder, matching: find.byType(DecoratedBox)).first,
+            );
+            final boxDeco = decoratedBox.decoration as BoxDecoration;
+            expect(boxDeco.gradient, isA<LinearGradient>());
+            expect(boxDeco.borderRadius, BorderRadius.circular(AppRadius.pill));
+            expect(boxDeco.boxShadow, isNotEmpty);
+          }
+
+          // High-contrast mode falls back to solid fill + crisp border (no gradient/shadow).
+          await tester.pumpWidget(
+            _wrapTestApp(
+              highContrast: true,
+              child: Center(
+                child: VelaButton(
+                  key: const ValueKey<String>('hc_primary'),
+                  label: 'Confirm',
+                  variant: VelaButtonVariant.primary,
+                  onPressed: () {},
+                ),
+              ),
+            ),
+          );
+          final hcBox = tester.widget<DecoratedBox>(
+            find
+                .descendant(
+                  of: find.byKey(const ValueKey<String>('hc_primary')),
+                  matching: find.byType(DecoratedBox),
+                )
+                .first,
+          );
+          final hcDeco = hcBox.decoration as BoxDecoration;
+          expect(hcDeco.gradient, isNull);
+          expect(hcDeco.color, AppSemanticColors.highContrastLight.primary);
+          expect(hcDeco.boxShadow, isNull);
+        } finally {
+          semanticsHandle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'preserves rich 0.90-alpha fill + crisp opaque foreground during Light loading and dims disabled to 0.5',
+      (WidgetTester tester) async {
+        var disabledTaps = 0;
+
+        await tester.pumpWidget(
+          _wrapTestApp(
+            disableAnimations: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                VelaButton(
+                  key: const ValueKey<String>('loading_primary'),
+                  label: 'Processing',
+                  variant: VelaButtonVariant.primary,
+                  isLoading: true,
+                  onPressed: () {},
+                ),
+                const SizedBox(height: 12),
+                const VelaButton(
+                  key: ValueKey<String>('disabled_primary'),
+                  label: 'Disabled',
+                  variant: VelaButtonVariant.primary,
+                  onPressed: null,
+                ),
+                const SizedBox(height: 12),
+                VelaButton(
+                  key: const ValueKey<String>('loading_danger'),
+                  label: 'Voiding',
+                  variant: VelaButtonVariant.danger,
+                  isLoading: true,
+                  onPressed: () => disabledTaps++,
+                ),
+              ],
+            ),
+          ),
+        );
+
+        // Loading button does NOT wrap in Opacity(0.5); keeps 0.90 alpha gradient + opaque white spinner/text.
+        final loadingFinder = find.byKey(const ValueKey<String>('loading_primary'));
+        expect(find.descendant(of: loadingFinder, matching: find.byType(Opacity)), findsNothing);
+        final loadingDeco =
+            tester
+                    .widget<DecoratedBox>(
+                      find.descendant(of: loadingFinder, matching: find.byType(DecoratedBox)).first,
+                    )
+                    .decoration
+                as BoxDecoration;
+        final loadingGradient = loadingDeco.gradient! as LinearGradient;
+        expect(loadingGradient.colors[1].a, closeTo(0.90, 0.02));
+
+        final loadingText = tester.widget<Text>(
+          find.descendant(of: loadingFinder, matching: find.text('Processing')),
+        );
+        expect(loadingText.style?.color, AppSemanticColors.light.onPrimary);
+
+        final spinner = tester.widget<CircularProgressIndicator>(
+          find.descendant(of: loadingFinder, matching: find.byType(CircularProgressIndicator)),
+        );
+        expect(
+          (spinner.valueColor! as AlwaysStoppedAnimation<Color>).value,
+          AppSemanticColors.light.onPrimary,
+        );
+
+        // Disabled button IS muted with Opacity(0.5).
+        final disabledFinder = find.byKey(const ValueKey<String>('disabled_primary'));
+        final disabledOpacity = tester.widget<Opacity>(
+          find.descendant(of: disabledFinder, matching: find.byType(Opacity)),
+        );
+        expect(disabledOpacity.opacity, 0.5);
+
+        await tester.tap(find.byKey(const ValueKey<String>('loading_danger')));
+        await tester.pump();
+        expect(disabledTaps, 0);
+      },
+    );
+  });
+
+  group('Pill VelaDropdownFilter + Anchored Popover', () {
+    testWidgets(
+      'renders pill capsule, animates chevron turns, dismisses on outside tap & Escape, and flips upward near bottom',
+      (WidgetTester tester) async {
+        final semanticsHandle = tester.ensureSemantics();
+        try {
+          var selected = 'ALL';
+          const options = <VelaDropdownOption<String>>[
+            VelaDropdownOption<String>(value: 'ALL', label: 'All Status', count: 9),
+            VelaDropdownOption<String>(value: 'UNPAID', label: 'Unpaid', count: 2),
+            VelaDropdownOption<String>(value: 'PAID', label: 'Paid', count: 7),
+          ];
+
+          await tester.pumpWidget(
+            _wrapTestApp(
+              child: StatefulBuilder(
+                builder: (BuildContext context, StateSetter setState) => Column(
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 64),
+                      child: VelaDropdownFilter<String>(
+                        key: const ValueKey<String>('pill_dropdown'),
+                        label: 'Status',
+                        options: options,
+                        selectedValue: selected,
+                        onChanged: (String next) => setState(() => selected = next),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    // Sibling badge matching option label below the dropdown ensures
+                    // find.text('Unpaid').last resolves to the top-layer popover row.
+                    const VelaStatusBadge(label: 'Unpaid', tone: VelaStatusTone.warning),
+                  ],
+                ),
+              ),
+            ),
+          );
+
+          final dropdownFinder = find.byKey(const ValueKey<String>('pill_dropdown'));
+          final triggerDeco =
+              tester
+                      .widget<DecoratedBox>(
+                        find
+                            .descendant(of: dropdownFinder, matching: find.byType(DecoratedBox))
+                            .first,
+                      )
+                      .decoration
+                  as BoxDecoration;
+          expect(triggerDeco.borderRadius, BorderRadius.circular(AppRadius.pill));
+          expect(triggerDeco.gradient, isA<LinearGradient>());
+
+          // Closed chevron rotation == 0.0
+          expect(tester.widget<AnimatedRotation>(find.byType(AnimatedRotation)).turns, 0.0);
+          expect(find.byKey(const ValueKey<String>('vela_dropdown_popover')), findsNothing);
+
+          // Open popover -> chevron rotates to 0.5 and popover appears with >= 48dp option rows
+          await tester.tap(dropdownFinder);
+          await tester.pumpAndSettle();
+
+          expect(tester.widget<AnimatedRotation>(find.byType(AnimatedRotation)).turns, 0.5);
+          expect(find.byKey(const ValueKey<String>('vela_dropdown_popover')), findsOneWidget);
+          expect(find.byType(BackdropFilter), findsNothing);
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+          // Outside tap dismisses popover cleanly and resets chevron rotation
+          await tester.tapAt(const Offset(10, 10));
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey<String>('vela_dropdown_popover')), findsNothing);
+          expect(tester.widget<AnimatedRotation>(find.byType(AnimatedRotation)).turns, 0.0);
+
+          // Re-open and dismiss with Escape key
+          await tester.tap(dropdownFinder);
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey<String>('vela_dropdown_popover')), findsOneWidget);
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey<String>('vela_dropdown_popover')), findsNothing);
+
+          // Re-open and tap Unpaid via .last even when sibling badge below also says 'Unpaid'
+          await tester.tap(dropdownFinder);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Unpaid').last);
+          await tester.pumpAndSettle();
+          expect(selected, 'UNPAID');
+          expect(find.byKey(const ValueKey<String>('vela_dropdown_popover')), findsNothing);
+
+          // Bottom-anchored dropdown flips popover upward above the trigger
+          await tester.pumpWidget(
+            _wrapTestApp(
+              size: const Size(390, 640),
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: VelaDropdownFilter<String>(
+                    key: const ValueKey<String>('bottom_dropdown'),
+                    label: 'Status',
+                    options: options,
+                    selectedValue: selected,
+                    onChanged: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          final bottomTrigger = find.byKey(const ValueKey<String>('bottom_dropdown'));
+          await tester.tap(bottomTrigger);
+          await tester.pumpAndSettle();
+          final triggerRect = tester.getRect(bottomTrigger);
+          final popoverRect = tester.getRect(
+            find.byKey(const ValueKey<String>('vela_dropdown_popover')),
+          );
+          expect(popoverRect.bottom, lessThanOrEqualTo(triggerRect.top));
+        } finally {
+          semanticsHandle.dispose();
+        }
+      },
+    );
+  });
+
+  group('Porcelain-Disc VelaToast & Upgraded VelaSnackBar', () {
+    testWidgets(
+      'VelaToast.show renders porcelain icon disc, title/description/requestId, action CTA, and dismiss button',
+      (WidgetTester tester) async {
+        var retried = false;
+
+        await tester.pumpWidget(
+          _wrapTestApp(
+            size: const Size(320, 640),
+            child: Builder(
+              builder: (BuildContext context) => Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    VelaButton(
+                      label: 'Show Error Toast',
+                      onPressed: () => VelaToast.show(
+                        context,
+                        title: 'Sync failed',
+                        description: 'Unable to reach POS server.',
+                        requestId: 'req-4082',
+                        tone: VelaStatusTone.danger,
+                        actionLabel: 'Retry',
+                        onAction: () => retried = true,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    VelaButton(
+                      label: 'Show Dismiss Toast',
+                      onPressed: () => VelaSnackBar.show(
+                        context,
+                        message: 'Invoice saved',
+                        description: 'Receipt INV-0042 queued',
+                        tone: VelaStatusTone.success,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Show Error Toast'));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey<String>('vela_toast_card')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('vela_porcelain_icon_disc')), findsOneWidget);
+        expect(find.text('Sync failed'), findsOneWidget);
+        expect(find.text('Unable to reach POS server.'), findsOneWidget);
+        expect(find.text('ID: req-4082'), findsOneWidget);
+        expect(find.byType(BackdropFilter), findsNothing);
+
+        final discSize = tester.getSize(
+          find.byKey(const ValueKey<String>('vela_porcelain_icon_disc')),
+        );
+        expect(discSize, const Size(34, 34));
+
+        await tester.tap(find.text('Retry'));
+        await tester.pumpAndSettle();
+        expect(retried, isTrue);
+        expect(find.text('Sync failed'), findsNothing);
+
+        // Show second snackbar and dismiss via circular close button
+        await tester.tap(find.text('Show Dismiss Toast'));
+        await tester.pumpAndSettle();
+        expect(find.text('Invoice saved'), findsOneWidget);
+        expect(find.text('Receipt INV-0042 queued'), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey<String>('vela_toast_dismiss_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Invoice saved'), findsNothing);
+      },
+    );
+  });
+
+  group('Porcelain-Disc Inline VelaAlert', () {
+    testWidgets(
+      'renders all tones, copies requestId with success snackbar, invokes recovery CTA, and passes guidelines',
+      (WidgetTester tester) async {
+        String? clipboardText;
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (
+          MethodCall call,
+        ) async {
+          if (call.method == 'Clipboard.setData') {
+            final args = call.arguments as Map<Object?, Object?>;
+            clipboardText = args['text'] as String?;
+          }
+          return null;
+        });
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
+
+        var recovered = false;
+        final semanticsHandle = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            _wrapTestApp(
+              size: const Size(390, 900),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: <Widget>[
+                    VelaAlert(
+                      title: 'Payment failed',
+                      description: 'Terminal did not confirm settlement.',
+                      requestId: 'req-alert-77',
+                      tone: VelaStatusTone.danger,
+                      actionLabel: 'Retry',
+                      onAction: () => recovered = true,
+                    ),
+                    const SizedBox(height: 12),
+                    const VelaAlert(
+                      title: 'ရှင်းပြီးပါပြီ',
+                      description: 'ငွေပေးချေမှု အောင်မြင်စွာ သိမ်းဆည်းပြီးပါပြီ။',
+                      tone: VelaStatusTone.success,
+                    ),
+                    const SizedBox(height: 12),
+                    const VelaAlert(title: 'Low paper roll', tone: VelaStatusTone.warning),
+                    const SizedBox(height: 12),
+                    const VelaAlert(title: 'Offline mode active', tone: VelaStatusTone.info),
+                    const SizedBox(height: 12),
+                    const VelaAlert(title: 'Shift synced', tone: VelaStatusTone.neutral),
+                    const SizedBox(height: 12),
+                    const VelaAlert(title: 'Duwun Star Accent', tone: VelaStatusTone.accent),
+                  ],
+                ),
+              ),
+            ),
+          );
+
+          expect(find.byType(VelaAlert), findsNWidgets(6));
+          expect(find.byKey(const ValueKey<String>('vela_alert_porcelain_disc')), findsNWidgets(6));
+          expect(find.byType(BackdropFilter), findsNothing);
+
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+          // Verify Myanmar Unicode line height safety (>= 1.6, zero tracking)
+          final myTitleText = tester.widget<Text>(find.text('ရှင်းပြီးပါပြီ'));
+          expect(myTitleText.style?.height, greaterThanOrEqualTo(1.6));
+          expect(myTitleText.style?.letterSpacing, 0);
+
+          // Tap copyable requestId chip -> copies to clipboard and displays success VelaSnackBar
+          await tester.tap(find.byKey(const ValueKey<String>('vela_alert_request_id_chip')));
+          await tester.pumpAndSettle();
+          expect(clipboardText, 'req-alert-77');
+          expect(find.text('Request ID copied'), findsOneWidget);
+
+          // Tap trailing recovery CTA
+          await tester.tap(find.text('Retry'));
+          await tester.pumpAndSettle();
+          expect(recovered, isTrue);
+        } finally {
+          semanticsHandle.dispose();
+        }
+      },
+    );
+  });
+
+  group('Myanmar-Safe Semantic VelaStatusBadge', () {
+    testWidgets(
+      'preserves 1.75 line height, zero tracking, and semantic hairline borders for Myanmar stacked vowels',
+      (WidgetTester tester) async {
+        const myanmarLabels = <(String, VelaStatusTone, IconData)>[
+          ('ရှင်းပြီး', VelaStatusTone.success, Icons.check_circle_rounded),
+          ('မရှင်းရသေး', VelaStatusTone.warning, Icons.schedule_rounded),
+          ('ပယ်ဖျက်ပြီး', VelaStatusTone.danger, Icons.cancel_rounded),
+          ('စစ်ဆေးနေဆဲ', VelaStatusTone.info, Icons.sync_rounded),
+        ];
+
+        for (final isDark in const <bool>[false, true]) {
+          await tester.pumpWidget(
+            _wrapTestApp(
+              dark: isDark,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  for (final entry in myanmarLabels)
+                    VelaStatusBadge(label: entry.$1, tone: entry.$2, icon: entry.$3, compact: true),
+                  const VelaStatusBadge(
+                    label: 'Paid',
+                    tone: VelaStatusTone.success,
+                    showBorder: false,
+                  ),
+                ],
+              ),
+            ),
+          );
+
+          for (final entry in myanmarLabels) {
+            final textWidget = tester.widget<Text>(find.text(entry.$1));
+            expect(textWidget.style?.height, 1.75);
+            expect(textWidget.style?.letterSpacing, 0);
+          }
+
+          final latinBadgeText = tester.widget<Text>(find.text('Paid'));
+          expect(latinBadgeText.style?.height, 1.35);
+        }
+      },
+    );
+  });
 }

@@ -104,7 +104,7 @@ void main() {
         await tester.pumpAndSettle();
 
         if (combo.locale == AppLocaleCode.my) {
-          await tester.tap(find.widgetWithText(ChoiceChip, 'မြန်မာ'));
+          await tester.tap(find.byKey(const ValueKey<String>('vela-locale-my')));
           await tester.pumpAndSettle();
         }
 

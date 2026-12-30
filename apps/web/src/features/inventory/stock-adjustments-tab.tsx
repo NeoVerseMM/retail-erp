@@ -48,7 +48,7 @@ export function StockAdjustmentsTab({
   quantityScale,
 }: StockAdjustmentsTabProps) {
   const router = useRouter();
-  const { locale, t, formatBilingualName } = useI18n();
+  const { locale, t } = useI18n();
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("");
   const [page, setPage] = useState(1);
@@ -148,7 +148,7 @@ export function StockAdjustmentsTab({
               </thead>
               <tbody>
                 {rows.map((adj) => {
-                  const bilingual = formatBilingualName(adj.productName, adj.productNameSecondary);
+                  const productName = adj.productName.trim().normalize("NFC");
                   const deltaSign = (() => {
                     try {
                       return compareDecimal(adj.quantityDelta, "0");
@@ -204,13 +204,8 @@ export function StockAdjustmentsTab({
                             className="erp-cell-clamp block font-medium text-[var(--text-primary)] hover:text-[var(--accent-interactive)] hover:underline"
                           >
                             <span className="erp-type-table-cell font-mono">{adj.sku}</span> —{" "}
-                            {bilingual.primary}
+                            {productName}
                           </Link>
-                          {bilingual.secondary ? (
-                            <p className="erp-type-caption erp-cell-clamp font-myanmar text-[var(--text-muted)]">
-                              {bilingual.secondary}
-                            </p>
-                          ) : null}
                         </div>
                       </td>
                       <td data-label={t("table.reason")}>

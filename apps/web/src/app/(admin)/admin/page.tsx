@@ -725,7 +725,6 @@ export default function AdminDashboardPage() {
                       currency={currency}
                       currencyScale={currencyScale}
                       quantityScale={quantityScale}
-                      formatBilingualName={formatBilingualName}
                       headingId="dash-top-products-heading"
                       productLabel={t("table.name")}
                       metricColumnLabel={t("dashboard.metricColumnLabel")}
@@ -857,7 +856,7 @@ export default function AdminDashboardPage() {
                             </thead>
                             <tbody>
                               {dashboard.lowStockItems.map((item) => {
-                                const label = formatBilingualName(item.name, item.nameSecondary);
+                                const productName = item.name.trim().normalize("NFC");
                                 return (
                                   <tr key={`${item.branchId}-${item.productId}`}>
                                     <td
@@ -869,10 +868,10 @@ export default function AdminDashboardPage() {
                                     <td data-label={t("table.name")} className="min-w-[140px]">
                                       <div
                                         className={`font-medium text-[var(--text-primary)] ${
-                                          myanmarScriptClassName(label.primary) ?? ""
+                                          myanmarScriptClassName(productName) ?? ""
                                         }`.trim()}
                                       >
-                                        {label.primary}
+                                        {productName}
                                       </div>
                                       <div className="erp-type-caption font-mono whitespace-nowrap">
                                         {item.sku}

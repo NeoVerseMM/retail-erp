@@ -169,12 +169,12 @@ void main() {
           );
           await tester.pump();
 
-          final normalButton = tester.widget<FilledButton>(find.byType(FilledButton));
-          expect(normalButton.style?.animationDuration, AppMotion.micro);
           final normalSwitcher = tester.widget<AnimatedSwitcher>(
             find.descendant(of: find.byType(AppButton), matching: find.byType(AnimatedSwitcher)),
           );
           expect(normalSwitcher.duration, AppMotion.micro);
+          expect(normalSwitcher.switchInCurve, AppMotion.curveEnter);
+          expect(normalSwitcher.switchOutCurve, AppMotion.curveExit);
 
           final normalSpinners = tester
               .widgetList<CircularProgressIndicator>(find.byType(CircularProgressIndicator))
@@ -200,8 +200,6 @@ void main() {
           );
           await tester.pump();
 
-          final reducedButton = tester.widget<FilledButton>(find.byType(FilledButton));
-          expect(reducedButton.style?.animationDuration, Duration.zero);
           final reducedSwitcher = tester.widget<AnimatedSwitcher>(
             find.descendant(of: find.byType(AppButton), matching: find.byType(AnimatedSwitcher)),
           );
@@ -220,9 +218,7 @@ void main() {
           );
 
           // Decorative static spinner must not leak bogus "72%" into loading button semantics.
-          final buttonSemantics = tester.getSemantics(
-            find.ancestor(of: find.text('Save'), matching: find.byType(Semantics)).first,
-          );
+          final buttonSemantics = tester.getSemantics(find.byType(AppButton));
           expect(buttonSemantics.value, AppL10n.en.loadingLabel);
           expect(buttonSemantics.value, isNot(contains('72%')));
         } finally {
@@ -323,7 +319,7 @@ void main() {
         expect(normalSwitcher.duration, AppMotion.micro);
         expect(normalSwitcher.switchInCurve, AppMotion.curveEnter);
         expect(normalSwitcher.switchOutCurve, AppMotion.curveExit);
-        expect(find.byIcon(Icons.clear), findsOneWidget);
+        expect(find.byIcon(Icons.close_rounded), findsOneWidget);
 
         await tester.pumpWidget(
           _wrapApp(
@@ -345,7 +341,7 @@ void main() {
         expect(reducedSwitcher.duration, Duration.zero);
         expect(reducedSwitcher.switchInCurve, AppMotion.curveLinear);
         expect(reducedSwitcher.switchOutCurve, AppMotion.curveLinear);
-        expect(find.byIcon(Icons.clear), findsOneWidget);
+        expect(find.byIcon(Icons.close_rounded), findsOneWidget);
       },
     );
 

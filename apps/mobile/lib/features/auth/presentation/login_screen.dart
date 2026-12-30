@@ -12,20 +12,9 @@ import '../../../core/security/shop_wallet_store.dart';
 import '../../../core/widgets/app_widgets.dart';
 import 'auth_controller.dart';
 
-/// Normalizes Unicode Myanmar digits (`၀`–`၉`) to ASCII (`0`–`9`) on input
-/// while preserving all other characters and cursor offsets.
-class MyanmarDigitsNormalizingFormatter extends TextInputFormatter {
-  const MyanmarDigitsNormalizingFormatter();
-
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    final normalized = normalizeMyanmarDigits(newValue.text);
-    if (normalized == newValue.text) {
-      return newValue;
-    }
-    return newValue.copyWith(text: normalized, composing: TextRange.empty);
-  }
-}
+/// Alias preserving the historical formatter symbol while delegating live
+/// Myanmar digit (`၀`–`၉` -> `0`–`9`) normalization to `vela_mobile_core`.
+typedef MyanmarDigitsNormalizingFormatter = MyanmarDigitTextInputFormatter;
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key, this.isReleaseMode = kReleaseMode});
@@ -46,7 +35,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _phoneController = TextEditingController();
   final _passcodeController = TextEditingController();
 
-  bool _obscureSecret = true;
   bool _initializedFromConfig = false;
 
   @override
@@ -141,64 +129,31 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: <Widget>[
-                        Expanded(
-                          child: Wrap(
-                            spacing: AppSpacing.sm,
-                            runSpacing: AppSpacing.xs,
-                            children: <Widget>[
-                              ChoiceChip(
-                                tooltip: l10n.languageEnglish,
-                                label: Text(
-                                  'EN',
-                                  style: AppTypography.withMyanmarSafety(
-                                    AppTypography.label(
-                                      activeLocale == AppLocaleCode.en
-                                          ? colors.accent
-                                          : colors.textPrimary,
-                                      myanmar: true,
-                                    ),
-                                  ),
-                                ),
-                                selected: activeLocale == AppLocaleCode.en,
-                                showCheckmark: false,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.md,
-                                  vertical: 6,
-                                ),
-                                materialTapTargetSize: MaterialTapTargetSize.padded,
-                                onSelected: isBusy
-                                    ? null
-                                    : (_) => ref
-                                          .read(preferencesControllerProvider.notifier)
-                                          .updatePreferences(locale: AppLocaleCode.en),
+                        Flexible(
+                          child: VelaSegmentedControl<AppLocaleCode>(
+                            key: const ValueKey<String>('vela-login-locale-segment'),
+                            semanticLabel: l10n.languageLabel,
+                            expand: false,
+                            selectedValue: activeLocale,
+                            isMyanmar: isMyanmar,
+                            onChanged: isBusy
+                                ? null
+                                : (AppLocaleCode next) => ref
+                                      .read(preferencesControllerProvider.notifier)
+                                      .updatePreferences(locale: next),
+                            options: const <VelaSegmentOption<AppLocaleCode>>[
+                              VelaSegmentOption<AppLocaleCode>(
+                                key: ValueKey<String>('vela-locale-en'),
+                                value: AppLocaleCode.en,
+                                label: 'EN',
                               ),
-                              ChoiceChip(
-                                tooltip: isMyanmar ? null : 'Myanmar (မြန်မာ)',
-                                label: Text(
-                                  'မြန်မာ',
-                                  style: AppTypography.withMyanmarSafety(
-                                    AppTypography.label(
-                                      activeLocale == AppLocaleCode.my
-                                          ? colors.accent
-                                          : colors.textPrimary,
-                                      myanmar: true,
-                                    ),
-                                  ),
-                                ),
-                                selected: activeLocale == AppLocaleCode.my,
-                                showCheckmark: false,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.md,
-                                  vertical: 6,
-                                ),
-                                materialTapTargetSize: MaterialTapTargetSize.padded,
-                                onSelected: isBusy
-                                    ? null
-                                    : (_) => ref
-                                          .read(preferencesControllerProvider.notifier)
-                                          .updatePreferences(locale: AppLocaleCode.my),
+                              VelaSegmentOption<AppLocaleCode>(
+                                key: ValueKey<String>('vela-locale-my'),
+                                value: AppLocaleCode.my,
+                                label: 'မြန်မာ',
                               ),
                             ],
                           ),
@@ -285,41 +240,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ],
                     const SizedBox(height: AppSpacing.xl),
                     if (actionNotice != null && actionNotice.isNotEmpty) ...<Widget>[
-                      Semantics(
-                        container: true,
-                        liveRegion: true,
-                        child: Container(
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          decoration: BoxDecoration(
-                            color: colors.successSoft,
-                            borderRadius: BorderRadius.circular(AppRadius.control),
-                            border: Border.all(color: colors.successBorder, width: 1),
-                          ),
-                          child: Row(
-                            children: <Widget>[
-                              Icon(Icons.check_circle_outline, size: 18, color: colors.success),
-                              const SizedBox(width: AppSpacing.sm),
-                              Expanded(
-                                child: Text(
-                                  actionNotice,
-                                  style: AppTypography.withMyanmarSafety(
-                                    AppTypography.caption(colors.textPrimary, myanmar: isMyanmar),
-                                  ),
-                                ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Expanded(
+                            child: Semantics(
+                              container: true,
+                              liveRegion: true,
+                              child: VelaAlert(
+                                title: actionNotice,
+                                tone: VelaStatusTone.success,
+                                isMyanmar: isMyanmar,
                               ),
-                              IconButton(
-                                tooltip: l10n.dismissErrorTooltip,
-                                constraints: const BoxConstraints(
-                                  minWidth: AppTouchTarget.minSize,
-                                  minHeight: AppTouchTarget.minSize,
-                                ),
-                                onPressed: () =>
-                                    ref.read(authControllerProvider.notifier).clearNotice(),
-                                icon: Icon(Icons.close, size: 18, color: colors.textSecondary),
-                              ),
-                            ],
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: AppSpacing.xs),
+                          IconButton(
+                            tooltip: l10n.dismissErrorTooltip,
+                            constraints: const BoxConstraints(
+                              minWidth: AppTouchTarget.minSize,
+                              minHeight: AppTouchTarget.minSize,
+                            ),
+                            onPressed: () =>
+                                ref.read(authControllerProvider.notifier).clearNotice(),
+                            icon: Icon(Icons.close_rounded, size: 18, color: colors.textSecondary),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: AppSpacing.lg),
                     ],
@@ -345,13 +291,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ],
                     if (!config.isWhiteLabelLocked) ...<Widget>[
                       AppTextField(
+                        fieldKey: const ValueKey<String>('vela-login-shop-code-field'),
                         label: l10n.shopCodeLabel,
                         hintText: l10n.shopCodeHint,
                         controller: _shopCodeController,
                         enabled: !isBusy,
+                        normalizeMyanmarDigits: true,
                         textInputAction: TextInputAction.next,
                         inputFormatters: <TextInputFormatter>[
-                          const MyanmarDigitsNormalizingFormatter(),
                           FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9_-]')),
                           LengthLimitingTextInputFormatter(32),
                         ],
@@ -364,19 +311,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           return null;
                         },
                       ),
-                      const SizedBox(height: AppSpacing.lg),
+                      const SizedBox(height: AppSpacing.md),
                     ],
                     AppTextField(
+                      fieldKey: const ValueKey<String>('vela-login-phone-field'),
                       label: l10n.phoneNumberLabel,
                       hintText: l10n.phoneNumberHint,
                       controller: _phoneController,
                       enabled: !isBusy,
+                      normalizeMyanmarDigits: true,
                       keyboardType: TextInputType.phone,
                       textInputAction: TextInputAction.next,
-                      inputFormatters: <TextInputFormatter>[
-                        const MyanmarDigitsNormalizingFormatter(),
-                        LengthLimitingTextInputFormatter(32),
-                      ],
+                      inputFormatters: <TextInputFormatter>[LengthLimitingTextInputFormatter(32)],
                       prefixIcon: const Icon(Icons.phone_outlined, size: 20),
                       autofillHints: const <String>[AutofillHints.telephoneNumber],
                       validator: (value) {
@@ -387,41 +333,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: AppSpacing.lg),
+                    const SizedBox(height: AppSpacing.md),
                     AppTextField(
+                      fieldKey: const ValueKey<String>('vela-login-passcode-field'),
                       label: l10n.passcodeLabel,
                       hintText: l10n.passcodeHint,
                       controller: _passcodeController,
                       enabled: !isBusy,
-                      obscureText: _obscureSecret,
+                      isPassword: true,
+                      normalizeMyanmarDigits: true,
                       keyboardType: TextInputType.number,
                       textInputAction: TextInputAction.done,
                       inputFormatters: <TextInputFormatter>[
-                        const MyanmarDigitsNormalizingFormatter(),
                         FilteringTextInputFormatter.digitsOnly,
                         LengthLimitingTextInputFormatter(12),
                       ],
                       prefixIcon: const Icon(Icons.pin_outlined, size: 20),
-                      suffixIcon: IconButton(
-                        tooltip: _obscureSecret
-                            ? l10n.showPasscodeTooltip
-                            : l10n.hidePasscodeTooltip,
-                        constraints: const BoxConstraints(
-                          minWidth: AppTouchTarget.minSize,
-                          minHeight: AppTouchTarget.minSize,
-                        ),
-                        onPressed: () {
-                          setState(() {
-                            _obscureSecret = !_obscureSecret;
-                          });
-                        },
-                        icon: Icon(
-                          _obscureSecret
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                          size: 20,
-                        ),
-                      ),
                       onFieldSubmitted: (_) => _submit(),
                       validator: (value) {
                         final trimmed = normalizeMyanmarDigits(value ?? '').trim();

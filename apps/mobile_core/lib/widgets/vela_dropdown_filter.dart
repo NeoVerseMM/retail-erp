@@ -1,5 +1,10 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../animations/vela_animations.dart';
 import '../constants/vela_constants.dart';
 import '../enums/vela_enums.dart';
 import '../responsive/vela_responsive.dart';
@@ -24,13 +29,16 @@ class VelaDropdownOption<T> {
   final VelaStatusTone? tone;
 }
 
-/// Crisp, tactile 100% opaque Material 3 dropdown filter (`ADR-0027`).
+/// Crisp, tactile 100% opaque Material 3 capsule pill dropdown filter with an
+/// anchored floating popover (`ADR-0023` & `ADR-0027`).
 ///
 /// Replaces horizontal chip overflow on invoice, receipt, and ledger filter bars
-/// with a `>= 48 dp` accessible trigger button showing a leading filter icon,
-/// active selection label, optional count badge, and a clean popup menu with
-/// checkmarks and tabular item counts.
-class VelaDropdownFilter<T> extends StatelessWidget {
+/// with a `>= 48 dp` accessible capsule pill trigger showing a leading filter
+/// icon, active selection label, optional tabular count badge, rotating chevron,
+/// and an anchored `18 dp` rounded floating popover with automatic upward flip,
+/// viewport horizontal clamping, outside-tap & Escape dismissal, and OS Reduce
+/// Motion parity (zero `BackdropFilter`).
+class VelaDropdownFilter<T> extends StatefulWidget {
   const VelaDropdownFilter({
     super.key,
     required this.options,
@@ -54,13 +62,131 @@ class VelaDropdownFilter<T> extends StatelessWidget {
   final bool? isActive;
   final String? semanticLabel;
 
+  @override
+  State<VelaDropdownFilter<T>> createState() => _VelaDropdownFilterState<T>();
+}
+
+class _VelaDropdownFilterState<T> extends State<VelaDropdownFilter<T>> {
+  static const Duration _popoverDuration = Duration(milliseconds: 210);
+  static const Duration _popoverReverseDuration = Duration(milliseconds: 150);
+  static const double _popoverRadius = 18;
+  static const double _popoverEdgeMargin = 12;
+  static const double _popoverGap = 6;
+  static const double _popoverMinWidth = 220;
+  static const double _popoverMaxHeight = 320;
+
+  final GlobalKey _triggerKey = GlobalKey();
+  bool _isOpen = false;
+
   int _findSelectedIndex() {
-    for (var i = 0; i < options.length; i++) {
-      if (options[i].value == selectedValue) {
+    for (var i = 0; i < widget.options.length; i++) {
+      if (widget.options[i].value == widget.selectedValue) {
         return i;
       }
     }
-    return options.isNotEmpty ? 0 : -1;
+    return widget.options.isNotEmpty ? 0 : -1;
+  }
+
+  Future<void> _openMenu() async {
+    if (_isOpen || widget.options.isEmpty) {
+      return;
+    }
+
+    final NavigatorState navigator = Navigator.of(context);
+    final RenderBox? triggerBox = _triggerKey.currentContext?.findRenderObject() as RenderBox?;
+    final RenderBox? overlayBox = navigator.overlay?.context.findRenderObject() as RenderBox?;
+    final Size overlaySize = overlayBox?.size ?? MediaQuery.sizeOf(context);
+    final Offset triggerOffset = triggerBox != null
+        ? triggerBox.localToGlobal(Offset.zero, ancestor: overlayBox)
+        : Offset.zero;
+    final Size triggerSize = triggerBox?.size ?? const Size(160, VelaConstants.minTouchTarget);
+    final Rect triggerRect = triggerOffset & triggerSize;
+
+    final EdgeInsets viewPadding = MediaQuery.paddingOf(context);
+    final EdgeInsets viewInsets = MediaQuery.viewInsetsOf(context);
+
+    final double estimatedHeight =
+        12 +
+        (widget.options.length * VelaConstants.minTouchTarget) +
+        (math.max(0, widget.options.length - 1) * 2);
+    final double topBound = viewPadding.top + _popoverEdgeMargin;
+    final double bottomBound =
+        overlaySize.height - math.max(viewPadding.bottom, viewInsets.bottom) - _popoverEdgeMargin;
+
+    final double spaceBelow = (bottomBound - (triggerRect.bottom + _popoverGap)).clamp(
+      0.0,
+      overlaySize.height,
+    );
+    final double spaceAbove = (triggerRect.top - _popoverGap - topBound).clamp(
+      0.0,
+      overlaySize.height,
+    );
+
+    final bool openUpward =
+        spaceBelow < math.min(estimatedHeight, _popoverMaxHeight) && spaceAbove > spaceBelow;
+    final double availableHeight = openUpward ? spaceAbove : spaceBelow;
+    final double maxMenuHeight = math.min(
+      _popoverMaxHeight,
+      math.max(VelaConstants.minTouchTarget + 12, availableHeight),
+    );
+
+    final double maxAllowedWidth = math.max(160.0, overlaySize.width - (_popoverEdgeMargin * 2));
+    final double menuWidth = math.min(
+      math.max(triggerSize.width, _popoverMinWidth),
+      maxAllowedWidth,
+    );
+
+    double menuLeft = triggerRect.left;
+    if (menuLeft + menuWidth > overlaySize.width - _popoverEdgeMargin) {
+      menuLeft = overlaySize.width - _popoverEdgeMargin - menuWidth;
+    }
+    if (menuLeft < _popoverEdgeMargin) {
+      menuLeft = _popoverEdgeMargin;
+    }
+
+    final double? anchorTop = openUpward ? null : triggerRect.bottom + _popoverGap;
+    final double? anchorBottom = openUpward
+        ? overlaySize.height - (triggerRect.top - _popoverGap)
+        : null;
+
+    final bool reduceMotion = AppMotion.shouldReduceMotion(context);
+    final bool myLocale = widget.isMyanmar || context.isMyanmarLocale;
+    final int selectedIndex = _findSelectedIndex();
+    final CapturedThemes capturedThemes = InheritedTheme.capture(
+      from: context,
+      to: navigator.context,
+    );
+
+    setState(() => _isOpen = true);
+
+    final int? pickedIndex = await navigator.push<int>(
+      _VelaDropdownPopoverRoute<T>(
+        options: List<VelaDropdownOption<T>>.unmodifiable(widget.options),
+        selectedIndex: selectedIndex,
+        menuLeft: menuLeft,
+        anchorTop: anchorTop,
+        anchorBottom: anchorBottom,
+        menuWidth: menuWidth,
+        maxMenuHeight: maxMenuHeight,
+        openUpward: openUpward,
+        reduceMotion: reduceMotion,
+        myLocale: myLocale,
+        capturedThemes: capturedThemes,
+        barrierLabelText: myLocale ? 'မီနူးပိတ်မည်' : 'Dismiss menu',
+        openDuration: _popoverDuration,
+        closeDuration: _popoverReverseDuration,
+        popoverRadius: _popoverRadius,
+      ),
+    );
+
+    if (!mounted) {
+      return;
+    }
+    setState(() => _isOpen = false);
+
+    if (pickedIndex != null && pickedIndex >= 0 && pickedIndex < widget.options.length) {
+      widget.onChanged(widget.options[pickedIndex].value);
+    }
   }
 
   @override
@@ -70,26 +196,32 @@ class VelaDropdownFilter<T> extends StatelessWidget {
     final highContrast = context.isHighContrast;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final selectedIndex = _findSelectedIndex();
-    final selected = selectedIndex >= 0 ? options[selectedIndex] : null;
+    final selected = selectedIndex >= 0 ? widget.options[selectedIndex] : null;
 
     final bool active =
-        isActive ??
-        (options.length > 1 && selected != null && selected.value != options.first.value);
+        widget.isActive ??
+        (widget.options.length > 1 &&
+            selected != null &&
+            selected.value != widget.options.first.value);
 
-    final String activeLabel = selected?.label ?? (label ?? '');
-    final bool myLocale = isMyanmar || context.isMyanmarLocale;
+    final String activeLabel = selected?.label ?? (widget.label ?? '');
+    final bool myLocale = widget.isMyanmar || context.isMyanmarLocale;
     final bool labelHasMyanmar =
-        label != null && (myLocale || VelaConstants.containsMyanmar(label!));
+        widget.label != null && (myLocale || VelaConstants.containsMyanmar(widget.label!));
     final bool valueHasMyanmar = myLocale || VelaConstants.containsMyanmar(activeLabel);
 
-    final Color bgColor = active
-        ? colors.accentSoft
-        : (isDark ? colors.surfaceSubtle : colors.surface);
     final Color fgColor = active ? colors.accent : colors.textPrimary;
-    final Color iconColor = active ? colors.accent : colors.textSecondary;
-    final Color borderColor = active
+    final Color iconColor = active || _isOpen ? colors.accent : colors.textSecondary;
+    final Color borderColor = _isOpen
         ? colors.accent
+        : active
+        ? (highContrast ? colors.accent : colors.accentSoftBorder)
         : (highContrast ? colors.controlBorder : colors.border);
+    final double borderWidth = _isOpen
+        ? VelaConstants.borderWidthFocus
+        : (highContrast
+              ? VelaConstants.borderWidthHighContrast
+              : VelaConstants.borderWidthHairline);
 
     final double iconSize = responsive.iconSize(18, min: 16, max: 22);
     final double chevronSize = responsive.iconSize(20, min: 18, max: 24);
@@ -97,158 +229,395 @@ class VelaDropdownFilter<T> extends StatelessWidget {
     final double prefixFontSize = responsive.fontSize(12.5, min: 11.5, max: 14.5);
 
     final String resolvedSemantic =
-        semanticLabel ??
-        (label != null && label!.trim().isNotEmpty ? '$label: $activeLabel' : activeLabel);
+        widget.semanticLabel ??
+        (widget.label != null && widget.label!.trim().isNotEmpty
+            ? '${widget.label}: $activeLabel'
+            : activeLabel);
 
-    return PopupMenuButton<int>(
-      initialValue: selectedIndex >= 0 ? selectedIndex : null,
-      onSelected: (int index) {
-        if (index >= 0 && index < options.length) {
-          onChanged(options[index].value);
-        }
-      },
-      tooltip: '',
-      enabled: options.isNotEmpty,
-      position: PopupMenuPosition.under,
-      offset: const Offset(0, 6),
-      elevation: VelaConstants.elevationMenu,
-      color: colors.surfaceElevated,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        side: BorderSide(
-          color: highContrast ? colors.controlBorder : colors.border,
-          width: highContrast
-              ? VelaConstants.borderWidthHighContrast
-              : VelaConstants.borderWidthHairline,
-        ),
-      ),
-      itemBuilder: (BuildContext menuContext) {
-        final menuColors = menuContext.appColors;
-        return List<PopupMenuEntry<int>>.generate(options.length, (int index) {
-          final option = options[index];
-          final isSelected = index == selectedIndex;
-          final optionMyanmar = myLocale || VelaConstants.containsMyanmar(option.label);
-          return PopupMenuItem<int>(
-            value: index,
-            height: VelaConstants.minTouchTarget,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: Row(
-              children: <Widget>[
-                if (option.icon != null) ...<Widget>[
-                  Icon(
-                    option.icon,
-                    size: iconSize,
-                    color: isSelected ? menuColors.accent : menuColors.textSecondary,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                ],
-                Expanded(
-                  child: Text(
-                    option.label,
-                    style: AppTypography.withMyanmarSafety(
-                      AppTypography.body(
-                        isSelected ? menuColors.accent : menuColors.textPrimary,
-                        myanmar: optionMyanmar,
-                      ).copyWith(
-                        fontSize: responsive.fontSize(14, min: 12.5, max: 16),
-                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                      ),
-                      forceLineHeight: optionMyanmar,
-                    ),
-                  ),
-                ),
-                if (option.count != null) ...<Widget>[
-                  const SizedBox(width: AppSpacing.sm),
-                  _CountBadge(
-                    count: option.count!,
-                    active: isSelected,
-                    fontSize: responsive.fontSize(11.5, min: 11, max: 13.5),
-                  ),
-                ],
-                const SizedBox(width: AppSpacing.sm),
-                SizedBox(
-                  width: iconSize,
-                  child: isSelected
-                      ? Icon(Icons.check_rounded, size: iconSize, color: menuColors.accent)
-                      : null,
-                ),
-              ],
+    final BorderRadius pillRadius = BorderRadius.circular(AppRadius.pill);
+
+    final BoxDecoration triggerDecoration = active
+        ? BoxDecoration(
+            color: colors.accentSoft,
+            borderRadius: pillRadius,
+            border: Border.all(color: borderColor, width: borderWidth),
+          )
+        : highContrast
+        ? BoxDecoration(
+            color: isDark ? colors.surfaceSubtle : colors.surface,
+            borderRadius: pillRadius,
+            border: Border.all(color: borderColor, width: borderWidth),
+          )
+        : BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: isDark
+                  ? const <Color>[Color(0xFF1D212F), Color(0xFF161A24)]
+                  : const <Color>[Color(0xFFFFFFFF), Color(0xFFF8FAFE)],
             ),
+            borderRadius: pillRadius,
+            border: Border.all(color: borderColor, width: borderWidth),
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: isDark
+                    ? Colors.black.withValues(alpha: 0.24)
+                    : const Color(0xFF0D1B31).withValues(alpha: 0.05),
+                blurRadius: 8,
+                spreadRadius: -2,
+                offset: const Offset(0, 2),
+              ),
+            ],
           );
-        }, growable: false);
-      },
+
+    return VelaScaleTap(
+      enabled: widget.options.isNotEmpty,
+      pressedScale: 0.985,
       child: Semantics(
+        button: true,
+        enabled: widget.options.isNotEmpty,
         label: resolvedSemantic,
         excludeSemantics: true,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: VelaConstants.minTouchTarget,
-            minHeight: VelaConstants.minTouchTarget,
-          ),
-          child: AnimatedContainer(
-            duration: AppMotion.duration(context, AppMotion.micro),
-            curve: AppMotion.curve(context, AppMotion.curveStandard),
-            padding: EdgeInsets.symmetric(
-              horizontal: responsive.isCompactPhone ? 12 : 14,
-              vertical: 10,
-            ),
-            decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: BorderRadius.circular(AppRadius.control),
-              border: Border.all(
-                color: borderColor,
-                width: active || highContrast
-                    ? VelaConstants.borderWidthHighContrast
-                    : VelaConstants.borderWidthHairline,
+        child: DecoratedBox(
+          key: _triggerKey,
+          decoration: triggerDecoration,
+          child: ClipRRect(
+            borderRadius: pillRadius,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: widget.options.isNotEmpty ? () => unawaited(_openMenu()) : null,
+                customBorder: AppRadius.pillShape,
+                splashColor: colors.accent.withValues(alpha: 0.12),
+                highlightColor: colors.accent.withValues(alpha: 0.06),
+                hoverColor: colors.accentSoft.withValues(alpha: 0.5),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: VelaConstants.minTouchTarget,
+                    minHeight: VelaConstants.minTouchTarget,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: responsive.isCompactPhone ? 12 : 14,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      mainAxisSize: widget.expanded ? MainAxisSize.max : MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: <Widget>[
+                        Icon(
+                          selected?.icon ?? widget.leadingIcon,
+                          size: iconSize,
+                          color: iconColor,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        if (widget.expanded)
+                          Expanded(
+                            child: _TriggerText(
+                              label: widget.label,
+                              activeLabel: activeLabel,
+                              fgColor: fgColor,
+                              mutedColor: colors.textSecondary,
+                              labelHasMyanmar: labelHasMyanmar,
+                              valueHasMyanmar: valueHasMyanmar,
+                              prefixFontSize: prefixFontSize,
+                              textFontSize: textFontSize,
+                              active: active,
+                            ),
+                          )
+                        else
+                          Flexible(
+                            child: _TriggerText(
+                              label: widget.label,
+                              activeLabel: activeLabel,
+                              fgColor: fgColor,
+                              mutedColor: colors.textSecondary,
+                              labelHasMyanmar: labelHasMyanmar,
+                              valueHasMyanmar: valueHasMyanmar,
+                              prefixFontSize: prefixFontSize,
+                              textFontSize: textFontSize,
+                              active: active,
+                            ),
+                          ),
+                        if (selected?.count != null) ...<Widget>[
+                          const SizedBox(width: AppSpacing.sm),
+                          _CountBadge(
+                            count: selected!.count!,
+                            active: active,
+                            fontSize: responsive.fontSize(11.5, min: 11, max: 13.5),
+                          ),
+                        ],
+                        const SizedBox(width: AppSpacing.xs),
+                        AnimatedRotation(
+                          turns: _isOpen ? 0.5 : 0.0,
+                          duration: AppMotion.duration(context, _popoverDuration),
+                          curve: AppMotion.curve(context, AppMotion.curveStandard),
+                          child: Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: chevronSize,
+                            color: iconColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-            ),
-            child: Row(
-              mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: <Widget>[
-                Icon(selected?.icon ?? leadingIcon, size: iconSize, color: iconColor),
-                const SizedBox(width: AppSpacing.sm),
-                if (expanded)
-                  Expanded(
-                    child: _TriggerText(
-                      label: label,
-                      activeLabel: activeLabel,
-                      fgColor: fgColor,
-                      mutedColor: colors.textSecondary,
-                      labelHasMyanmar: labelHasMyanmar,
-                      valueHasMyanmar: valueHasMyanmar,
-                      prefixFontSize: prefixFontSize,
-                      textFontSize: textFontSize,
-                    ),
-                  )
-                else
-                  Flexible(
-                    child: _TriggerText(
-                      label: label,
-                      activeLabel: activeLabel,
-                      fgColor: fgColor,
-                      mutedColor: colors.textSecondary,
-                      labelHasMyanmar: labelHasMyanmar,
-                      valueHasMyanmar: valueHasMyanmar,
-                      prefixFontSize: prefixFontSize,
-                      textFontSize: textFontSize,
-                    ),
-                  ),
-                if (selected?.count != null) ...<Widget>[
-                  const SizedBox(width: AppSpacing.sm),
-                  _CountBadge(
-                    count: selected!.count!,
-                    active: active,
-                    fontSize: responsive.fontSize(11.5, min: 11, max: 13.5),
-                  ),
-                ],
-                const SizedBox(width: AppSpacing.xs),
-                Icon(Icons.keyboard_arrow_down_rounded, size: chevronSize, color: iconColor),
-              ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _VelaDropdownPopoverRoute<T> extends PopupRoute<int> {
+  _VelaDropdownPopoverRoute({
+    required this.options,
+    required this.selectedIndex,
+    required this.menuLeft,
+    required this.anchorTop,
+    required this.anchorBottom,
+    required this.menuWidth,
+    required this.maxMenuHeight,
+    required this.openUpward,
+    required this.reduceMotion,
+    required this.myLocale,
+    required this.capturedThemes,
+    required this.barrierLabelText,
+    required this.openDuration,
+    required this.closeDuration,
+    required this.popoverRadius,
+  });
+
+  final List<VelaDropdownOption<T>> options;
+  final int selectedIndex;
+  final double menuLeft;
+  final double? anchorTop;
+  final double? anchorBottom;
+  final double menuWidth;
+  final double maxMenuHeight;
+  final bool openUpward;
+  final bool reduceMotion;
+  final bool myLocale;
+  final CapturedThemes capturedThemes;
+  final String barrierLabelText;
+  final Duration openDuration;
+  final Duration closeDuration;
+  final double popoverRadius;
+
+  @override
+  Color? get barrierColor => Colors.transparent;
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  String get barrierLabel => barrierLabelText;
+
+  @override
+  Duration get transitionDuration => reduceMotion ? Duration.zero : openDuration;
+
+  @override
+  Duration get reverseTransitionDuration => reduceMotion ? Duration.zero : closeDuration;
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    final Widget menuContent = Builder(
+      builder: (BuildContext themedContext) {
+        final colors = themedContext.appColors;
+        final responsive = themedContext.velaResponsive;
+        final highContrast = themedContext.isHighContrast;
+        final isDark = Theme.of(themedContext).brightness == Brightness.dark;
+        final double iconSize = responsive.iconSize(18, min: 16, max: 22);
+        final double optionFontSize = responsive.fontSize(14, min: 12.5, max: 16);
+        final double countFontSize = responsive.fontSize(11.5, min: 11, max: 13.5);
+
+        return CallbackShortcuts(
+          bindings: <ShortcutActivator, VoidCallback>{
+            const SingleActivator(LogicalKeyboardKey.escape): () =>
+                Navigator.of(themedContext).pop(),
+          },
+          child: Focus(
+            autofocus: true,
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                key: const ValueKey<String>('vela_dropdown_popover'),
+                width: menuWidth,
+                constraints: BoxConstraints(maxHeight: maxMenuHeight),
+                decoration: BoxDecoration(
+                  color: colors.surfaceElevated,
+                  borderRadius: BorderRadius.circular(popoverRadius),
+                  border: Border.all(
+                    color: highContrast ? colors.controlBorder : colors.border,
+                    width: highContrast
+                        ? VelaConstants.borderWidthHighContrast
+                        : VelaConstants.borderWidthHairline,
+                  ),
+                  boxShadow: highContrast
+                      ? null
+                      : <BoxShadow>[
+                          BoxShadow(
+                            color: isDark
+                                ? Colors.black.withValues(alpha: 0.44)
+                                : const Color(0xFF0D1B31).withValues(alpha: 0.14),
+                            blurRadius: 20,
+                            spreadRadius: -4,
+                            offset: Offset(0, openUpward ? -6 : 8),
+                          ),
+                        ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(popoverRadius - 1),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(6),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: List<Widget>.generate(options.length, (int index) {
+                        final option = options[index];
+                        final isSelected = index == selectedIndex;
+                        final optionMyanmar =
+                            myLocale || VelaConstants.containsMyanmar(option.label);
+                        final BorderRadius rowRadius = BorderRadius.circular(AppRadius.sm);
+
+                        return Padding(
+                          padding: EdgeInsets.only(bottom: index == options.length - 1 ? 0 : 2),
+                          child: Semantics(
+                            button: true,
+                            selected: isSelected,
+                            child: Material(
+                              color: isSelected ? colors.accentSoft : Colors.transparent,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: rowRadius,
+                                side: isSelected && highContrast
+                                    ? BorderSide(
+                                        color: colors.accent,
+                                        width: VelaConstants.borderWidthHairline,
+                                      )
+                                    : BorderSide.none,
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () => Navigator.of(themedContext).pop(index),
+                                borderRadius: rowRadius,
+                                splashColor: colors.accent.withValues(alpha: 0.12),
+                                highlightColor: colors.accent.withValues(alpha: 0.06),
+                                hoverColor: colors.accentSoft.withValues(alpha: 0.65),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: VelaConstants.minTouchTarget,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.md,
+                                      vertical: 10,
+                                    ),
+                                    child: Row(
+                                      children: <Widget>[
+                                        if (option.icon != null) ...<Widget>[
+                                          Icon(
+                                            option.icon,
+                                            size: iconSize,
+                                            color: isSelected
+                                                ? colors.accent
+                                                : colors.textSecondary,
+                                          ),
+                                          const SizedBox(width: AppSpacing.sm),
+                                        ],
+                                        Expanded(
+                                          child: Text(
+                                            option.label,
+                                            style: AppTypography.withMyanmarSafety(
+                                              AppTypography.body(
+                                                isSelected ? colors.accent : colors.textPrimary,
+                                                myanmar: optionMyanmar,
+                                              ).copyWith(
+                                                fontSize: optionFontSize,
+                                                fontWeight: isSelected
+                                                    ? FontWeight.w600
+                                                    : FontWeight.w500,
+                                              ),
+                                              forceLineHeight: optionMyanmar,
+                                            ),
+                                          ),
+                                        ),
+                                        if (option.count != null) ...<Widget>[
+                                          const SizedBox(width: AppSpacing.sm),
+                                          _CountBadge(
+                                            count: option.count!,
+                                            active: isSelected,
+                                            fontSize: countFontSize,
+                                          ),
+                                        ],
+                                        const SizedBox(width: AppSpacing.sm),
+                                        SizedBox(
+                                          width: iconSize,
+                                          child: isSelected
+                                              ? Icon(
+                                                  Icons.check_rounded,
+                                                  size: iconSize,
+                                                  color: colors.accent,
+                                                )
+                                              : null,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }, growable: false),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    final Widget animatedCard = reduceMotion
+        ? menuContent
+        : AnimatedBuilder(
+            animation: animation,
+            builder: (BuildContext context, Widget? child) {
+              final Curve curve = animation.status == AnimationStatus.reverse
+                  ? AppMotion.curveExit
+                  : AppMotion.curveEnter;
+              final double t = curve.transform(animation.value.clamp(0.0, 1.0));
+              final double scaleY = 0.92 + (0.08 * t);
+              return Opacity(
+                opacity: t.clamp(0.0, 1.0),
+                child: Transform(
+                  alignment: openUpward ? Alignment.bottomCenter : Alignment.topCenter,
+                  transform: Matrix4.diagonal3Values(1.0, scaleY, 1.0),
+                  child: child,
+                ),
+              );
+            },
+            child: menuContent,
+          );
+
+    return capturedThemes.wrap(
+      Stack(
+        children: <Widget>[
+          Positioned(
+            left: menuLeft,
+            top: anchorTop,
+            bottom: anchorBottom,
+            width: menuWidth,
+            child: animatedCard,
+          ),
+        ],
       ),
     );
   }
@@ -264,6 +633,7 @@ class _TriggerText extends StatelessWidget {
     required this.valueHasMyanmar,
     required this.prefixFontSize,
     required this.textFontSize,
+    required this.active,
   });
 
   final String? label;
@@ -274,20 +644,21 @@ class _TriggerText extends StatelessWidget {
   final bool valueHasMyanmar;
   final double prefixFontSize;
   final double textFontSize;
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
     final hasPrefix = label != null && label!.trim().isNotEmpty;
+    final valueStyle = AppTypography.withMyanmarSafety(
+      AppTypography.label(
+        fgColor,
+        myanmar: valueHasMyanmar,
+      ).copyWith(fontSize: textFontSize, fontWeight: active ? FontWeight.w700 : FontWeight.w600),
+      forceLineHeight: valueHasMyanmar,
+    );
+
     if (!hasPrefix) {
-      return Text(
-        activeLabel,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppTypography.withMyanmarSafety(
-          AppTypography.label(fgColor, myanmar: valueHasMyanmar).copyWith(fontSize: textFontSize),
-          forceLineHeight: valueHasMyanmar,
-        ),
-      );
+      return Text(activeLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: valueStyle);
     }
 
     return Text.rich(
@@ -303,16 +674,7 @@ class _TriggerText extends StatelessWidget {
               forceLineHeight: labelHasMyanmar,
             ),
           ),
-          TextSpan(
-            text: activeLabel,
-            style: AppTypography.withMyanmarSafety(
-              AppTypography.label(
-                fgColor,
-                myanmar: valueHasMyanmar,
-              ).copyWith(fontSize: textFontSize),
-              forceLineHeight: valueHasMyanmar,
-            ),
-          ),
+          TextSpan(text: activeLabel, style: valueStyle),
         ],
       ),
       maxLines: 1,

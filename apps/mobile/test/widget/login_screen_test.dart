@@ -13,6 +13,7 @@ import 'package:retail_erp_mobile/features/auth/domain/auth_models.dart';
 import 'package:retail_erp_mobile/features/auth/domain/auth_repository.dart';
 import 'package:retail_erp_mobile/features/auth/presentation/login_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vela_mobile_core/vela_mobile_core.dart' show AppLocaleCode, VelaSegmentedControl;
 
 import 'a11y_test_helper.dart';
 
@@ -80,13 +81,13 @@ void main() {
       expect(find.text('Customer Portal Sign In'), findsOneWidget);
       expect(find.text('Sign In to Customer Portal'), findsOneWidget);
       // Customer mobile app strictly shows Shop Code + Phone Number + Passcode (zero Staff toggle).
-      expect(find.byType(TextFormField), findsNWidgets(3));
+      expect(find.byType(TextField), findsNWidgets(3));
       expect(find.text('Staff'), findsNothing);
       expect(find.text('Shop Code'), findsOneWidget);
       expect(find.byType(SegmentedButton<Object>), findsNothing);
 
-      await tester.enterText(find.byType(TextFormField).at(1), '09123456789');
-      await tester.enterText(find.byType(TextFormField).at(2), '123456');
+      await tester.enterText(find.byType(TextField).at(1), '09123456789');
+      await tester.enterText(find.byType(TextField).at(2), '123456');
 
       await tester.ensureVisible(find.text('Sign In to Customer Portal'));
       await tester.tap(find.text('Sign In to Customer Portal'));
@@ -113,8 +114,8 @@ void main() {
     await tester.pumpWidget(buildHarness(repo));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextFormField).at(1), '09123456789');
-    await tester.enterText(find.byType(TextFormField).at(2), '000000');
+    await tester.enterText(find.byType(TextField).at(1), '09123456789');
+    await tester.enterText(find.byType(TextField).at(2), '000000');
     await tester.ensureVisible(find.text('Sign In to Customer Portal'));
     await tester.tap(find.text('Sign In to Customer Portal'));
     await tester.pumpAndSettle();
@@ -216,10 +217,13 @@ void main() {
 
         expect(find.text(AppL10n.en.appTitle), findsOneWidget);
         expect(find.text(AppL10n.en.loginBrandSubtitle), findsOneWidget);
-        expect(find.byTooltip(AppL10n.en.languageEnglish), findsOneWidget);
+        expect(find.byType(VelaSegmentedControl<AppLocaleCode>), findsOneWidget);
         await expectAccessible(tester);
 
-        final myChip = find.widgetWithText(ChoiceChip, 'မြန်မာ');
+        final myChip = find.descendant(
+          of: find.byType(VelaSegmentedControl<AppLocaleCode>),
+          matching: find.text('မြန်မာ'),
+        );
         await Scrollable.ensureVisible(tester.element(myChip), alignment: 0.5);
         await tester.pumpAndSettle();
         await tester.tap(myChip);
@@ -229,7 +233,10 @@ void main() {
         expect(find.text(AppL10n.my.customerPortalSignIn), findsOneWidget);
         await expectAccessible(tester);
 
-        final enChip = find.widgetWithText(ChoiceChip, 'EN');
+        final enChip = find.descendant(
+          of: find.byType(VelaSegmentedControl<AppLocaleCode>),
+          matching: find.text('EN'),
+        );
         await Scrollable.ensureVisible(tester.element(enChip), alignment: 0.5);
         await tester.pumpAndSettle();
         await tester.tap(enChip);
@@ -254,8 +261,8 @@ void main() {
     await tester.pumpWidget(buildHarness(repo));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextFormField).at(1), '09123456789');
-    await tester.enterText(find.byType(TextFormField).at(2), '12345');
+    await tester.enterText(find.byType(TextField).at(1), '09123456789');
+    await tester.enterText(find.byType(TextField).at(2), '12345');
 
     await tester.ensureVisible(find.text(AppL10n.en.signInCustomerPortal));
     await tester.tap(find.text(AppL10n.en.signInCustomerPortal));
@@ -293,8 +300,8 @@ void main() {
     await tester.pumpWidget(buildHarness(repo));
     await tester.pumpAndSettle();
 
-    final phoneField = find.byType(TextFormField).at(1);
-    final passcodeField = find.byType(TextFormField).at(2);
+    final phoneField = find.byType(TextField).at(1);
+    final passcodeField = find.byType(TextField).at(2);
 
     // Phone allows +, spaces, hyphens while normalizing Myanmar digits (၀-၉ -> 0-9).
     await tester.enterText(phoneField, '+၉၅ ၉-၂၅၀-၀၀၀-၀၀၁');
@@ -334,8 +341,8 @@ void main() {
     await tester.pumpWidget(buildHarness(repo));
     await tester.pumpAndSettle();
 
-    final phoneField = find.byType(TextFormField).at(1);
-    final passcodeField = find.byType(TextFormField).at(2);
+    final phoneField = find.byType(TextField).at(1);
+    final passcodeField = find.byType(TextField).at(2);
     final passcodeEditable = tester.widget<EditableText>(
       find.descendant(of: passcodeField, matching: find.byType(EditableText)),
     );
@@ -377,8 +384,8 @@ void main() {
     await tester.pumpWidget(buildHarness(repo));
     await tester.pumpAndSettle();
 
-    final phoneField = find.byType(TextFormField).at(1);
-    final passcodeField = find.byType(TextFormField).at(2);
+    final phoneField = find.byType(TextField).at(1);
+    final passcodeField = find.byType(TextField).at(2);
     final phoneEditable = tester.widget<EditableText>(
       find.descendant(of: phoneField, matching: find.byType(EditableText)),
     );

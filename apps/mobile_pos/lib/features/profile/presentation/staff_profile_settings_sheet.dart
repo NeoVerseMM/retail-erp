@@ -758,26 +758,15 @@ class _StaffProfileSettingsSheetState extends ConsumerState<StaffProfileSettings
                   // 5. Sign Out CTA
                   if (widget.onSignOut != null) ...<Widget>[
                     const SizedBox(height: AppSpacing.lg),
-                    SizedBox(
-                      height: 52,
-                      child: FilledButton.tonalIcon(
-                        key: const ValueKey<String>('profile-sign-out-button'),
-                        onPressed: widget.onSignOut,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(AppTouchTarget.minSize),
-                          backgroundColor: colors.dangerSoft,
-                          foregroundColor: colors.danger,
-                          shape: AppRadius.pillShape,
-                          side: highContrast
-                              ? BorderSide(color: colors.dangerBorder, width: 1)
-                              : BorderSide.none,
-                        ),
-                        icon: const Icon(Icons.logout_rounded),
-                        label: Text(
-                          isMy ? 'အကောင့်ထွက်မည်' : 'Sign Out',
-                          style: AppTypography.buttonLabel(colors.danger, myanmar: isMy),
-                        ),
-                      ),
+                    VelaButton(
+                      key: const ValueKey<String>('profile-sign-out-button'),
+                      label: isMy ? 'အကောင့်ထွက်မည်' : 'Sign Out',
+                      icon: Icons.logout_rounded,
+                      variant: VelaButtonVariant.softDanger,
+                      size: VelaButtonSize.large,
+                      fullWidth: true,
+                      isMyanmar: isMy,
+                      onPressed: widget.onSignOut,
                     ),
                   ],
                 ],
@@ -923,27 +912,16 @@ class _StaffProfileSettingsSheetState extends ConsumerState<StaffProfileSettings
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          SizedBox(
-            height: AppTouchTarget.minSize,
-            child: OutlinedButton.icon(
-              key: const ValueKey<String>('profile-edit-toggle-button'),
-              onPressed: _isSavingProfile ? null : _toggleEditProfile,
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(AppTouchTarget.minSize),
-                shape: AppRadius.pillShape,
-                side: BorderSide(color: highContrast ? colors.controlBorder : colors.border),
-              ),
-              icon: Icon(
-                _isEditingProfile ? Icons.expand_less_rounded : Icons.edit_outlined,
-                size: 18,
-              ),
-              label: Text(
-                _isEditingProfile
-                    ? (isMy ? 'ပြင်ဆင်မှု ပိတ်မည်' : 'Close Editor')
-                    : (isMy ? 'ပရိုဖိုင် ပြင်ဆင်ရန်' : 'Edit Profile'),
-                style: AppTypography.buttonLabel(colors.textPrimary, myanmar: isMy),
-              ),
-            ),
+          VelaButton(
+            key: const ValueKey<String>('profile-edit-toggle-button'),
+            label: _isEditingProfile
+                ? (isMy ? 'ပြင်ဆင်မှု ပိတ်မည်' : 'Close Editor')
+                : (isMy ? 'ပရိုဖိုင် ပြင်ဆင်ရန်' : 'Edit Profile'),
+            icon: _isEditingProfile ? Icons.expand_less_rounded : Icons.edit_outlined,
+            variant: VelaButtonVariant.secondary,
+            fullWidth: true,
+            isMyanmar: isMy,
+            onPressed: _isSavingProfile ? null : _toggleEditProfile,
           ),
           AnimatedSize(
             duration: AppMotion.duration(context, AppMotion.normal),
@@ -966,70 +944,57 @@ class _StaffProfileSettingsSheetState extends ConsumerState<StaffProfileSettings
                           ),
                           const SizedBox(height: AppSpacing.md),
                         ],
-                        TextField(
-                          key: const ValueKey<String>('profile-edit-fullname-input'),
+                        VelaTextField(
+                          fieldKey: const ValueKey<String>('profile-edit-fullname-input'),
                           controller: _fullNameController,
                           enabled: !_isSavingProfile,
                           textInputAction: TextInputAction.next,
-                          decoration: InputDecoration(
-                            labelText: isMy ? 'အမည်အပြည့်အစုံ' : 'Full Name',
-                            prefixIcon: const Icon(Icons.badge_outlined),
-                          ),
+                          label: isMy ? 'အမည်အပြည့်အစုံ' : 'Full Name',
+                          prefixIcon: Icons.badge_outlined,
+                          isMyanmar: isMy,
                         ),
                         const SizedBox(height: AppSpacing.md),
-                        TextField(
-                          key: const ValueKey<String>('profile-edit-phone-input'),
+                        VelaTextField(
+                          fieldKey: const ValueKey<String>('profile-edit-phone-input'),
                           controller: _phoneController,
                           enabled: !_isSavingProfile,
+                          normalizeMyanmarDigits: true,
                           keyboardType: TextInputType.phone,
                           textInputAction: TextInputAction.done,
+                          label: isMy ? 'ဖုန်းနံပါတ် (ချန်လှပ်နိုင်)' : 'Phone Number (optional)',
+                          hintText: isMy ? 'ဥပမာ - 09250001001' : 'e.g. 09250001001',
+                          helperText: isMy
+                              ? 'မြန်မာဂဏန်း (၀-၉) ကို အလိုအလျောက် ပြောင်းလဲပေးသည်'
+                              : 'Myanmar digits (၀–၉) are normalized automatically',
+                          prefixIcon: Icons.phone_outlined,
+                          isMyanmar: isMy,
                           onSubmitted: (_) => _saveProfile(isMy),
-                          decoration: InputDecoration(
-                            labelText: isMy
-                                ? 'ဖုန်းနံပါတ် (ချန်လှပ်နိုင်)'
-                                : 'Phone Number (optional)',
-                            hintText: isMy ? 'ဥပမာ - 09250001001' : 'e.g. 09250001001',
-                            helperText: isMy
-                                ? 'မြန်မာဂဏန်း (၀-၉) ကို အလိုအလျောက် ပြောင်းလဲပေးသည်'
-                                : 'Myanmar digits (၀–၉) are normalized automatically',
-                            prefixIcon: const Icon(Icons.phone_outlined),
-                          ),
                         ),
                         const SizedBox(height: AppSpacing.md),
                         Row(
                           children: <Widget>[
                             Expanded(
-                              child: OutlinedButton(
+                              child: VelaButton(
                                 key: const ValueKey<String>('profile-edit-cancel-button'),
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size.fromHeight(AppTouchTarget.minSize),
-                                  shape: AppRadius.pillShape,
-                                ),
+                                label: isMy ? 'မလုပ်တော့ပါ' : 'Cancel',
+                                variant: VelaButtonVariant.secondary,
+                                size: VelaButtonSize.compact,
+                                fullWidth: true,
+                                isMyanmar: isMy,
                                 onPressed: _isSavingProfile ? null : _toggleEditProfile,
-                                child: Text(isMy ? 'မလုပ်တော့ပါ' : 'Cancel'),
                               ),
                             ),
                             const SizedBox(width: AppSpacing.sm),
                             Expanded(
-                              child: FilledButton(
+                              child: VelaButton(
                                 key: const ValueKey<String>('profile-edit-save-button'),
-                                style: FilledButton.styleFrom(
-                                  minimumSize: const Size.fromHeight(AppTouchTarget.minSize),
-                                  backgroundColor: colors.primary,
-                                  foregroundColor: colors.onPrimary,
-                                  shape: AppRadius.pillShape,
-                                ),
+                                label: isMy ? 'သိမ်းမည်' : 'Save Changes',
+                                variant: VelaButtonVariant.primary,
+                                size: VelaButtonSize.compact,
+                                fullWidth: true,
+                                isLoading: _isSavingProfile,
+                                isMyanmar: isMy,
                                 onPressed: _isSavingProfile ? null : () => _saveProfile(isMy),
-                                child: _isSavingProfile
-                                    ? SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: colors.onPrimary,
-                                        ),
-                                      )
-                                    : Text(isMy ? 'သိမ်းမည်' : 'Save Changes'),
                               ),
                             ),
                           ],
@@ -1072,32 +1037,31 @@ class _StaffProfileSettingsSheetState extends ConsumerState<StaffProfileSettings
             style: AppTypography.label(colors.textSecondary, myanmar: isMy),
           ),
           const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: <Widget>[
-              _AccessibleChoiceChip(
+          VelaSegmentedControl<AppThemePreference>(
+            key: const ValueKey<String>('profile-pref-theme-segmented'),
+            isMyanmar: isMy,
+            selectedValue: prefs.themeMode,
+            options: <VelaSegmentOption<AppThemePreference>>[
+              VelaSegmentOption<AppThemePreference>(
                 key: const ValueKey<String>('profile-pref-theme-light'),
-                label: isMy ? 'အလင်း' : 'Light',
+                value: AppThemePreference.light,
                 icon: Icons.light_mode_outlined,
-                selected: prefs.themeMode == AppThemePreference.light,
-                onSelected: () => prefsNotifier.setThemeMode(AppThemePreference.light),
+                label: isMy ? 'အလင်း' : 'Light',
               ),
-              _AccessibleChoiceChip(
+              VelaSegmentOption<AppThemePreference>(
                 key: const ValueKey<String>('profile-pref-theme-dark'),
-                label: isMy ? 'အမှောင်' : 'Dark',
+                value: AppThemePreference.dark,
                 icon: Icons.dark_mode_outlined,
-                selected: prefs.themeMode == AppThemePreference.dark,
-                onSelected: () => prefsNotifier.setThemeMode(AppThemePreference.dark),
+                label: isMy ? 'အမှောင်' : 'Dark',
               ),
-              _AccessibleChoiceChip(
+              VelaSegmentOption<AppThemePreference>(
                 key: const ValueKey<String>('profile-pref-theme-system'),
-                label: isMy ? 'စနစ်အတိုင်း' : 'System',
+                value: AppThemePreference.system,
                 icon: Icons.settings_suggest_outlined,
-                selected: prefs.themeMode == AppThemePreference.system,
-                onSelected: () => prefsNotifier.setThemeMode(AppThemePreference.system),
+                label: isMy ? 'စနစ်အတိုင်း' : 'System',
               ),
             ],
+            onChanged: prefsNotifier.setThemeMode,
           ),
           const SizedBox(height: AppSpacing.md),
           Divider(color: highContrast ? colors.controlBorder : colors.border),
@@ -1107,25 +1071,25 @@ class _StaffProfileSettingsSheetState extends ConsumerState<StaffProfileSettings
             style: AppTypography.label(colors.textSecondary, myanmar: isMy),
           ),
           const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: <Widget>[
-              _AccessibleChoiceChip(
-                key: const ValueKey<String>('profile-pref-locale-en'),
+          VelaSegmentedControl<AppLocaleCode>(
+            key: const ValueKey<String>('profile-pref-locale-segmented'),
+            isMyanmar: isMy,
+            selectedValue: prefs.locale,
+            options: const <VelaSegmentOption<AppLocaleCode>>[
+              VelaSegmentOption<AppLocaleCode>(
+                key: ValueKey<String>('profile-pref-locale-en'),
+                value: AppLocaleCode.en,
+                icon: Icons.translate_outlined,
                 label: 'English',
-                icon: Icons.translate_outlined,
-                selected: prefs.locale == AppLocaleCode.en,
-                onSelected: () => prefsNotifier.setLocale(AppLocaleCode.en),
               ),
-              _AccessibleChoiceChip(
-                key: const ValueKey<String>('profile-pref-locale-my'),
-                label: 'မြန်မာ',
+              VelaSegmentOption<AppLocaleCode>(
+                key: ValueKey<String>('profile-pref-locale-my'),
+                value: AppLocaleCode.my,
                 icon: Icons.translate_outlined,
-                selected: prefs.locale == AppLocaleCode.my,
-                onSelected: () => prefsNotifier.setLocale(AppLocaleCode.my),
+                label: 'မြန်မာ',
               ),
             ],
+            onChanged: prefsNotifier.setLocale,
           ),
           const SizedBox(height: AppSpacing.md),
           Divider(color: highContrast ? colors.controlBorder : colors.border),
@@ -1135,58 +1099,54 @@ class _StaffProfileSettingsSheetState extends ConsumerState<StaffProfileSettings
             style: AppTypography.label(colors.textSecondary, myanmar: isMy),
           ),
           const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: <Widget>[
-              _AccessibleChoiceChip(
+          VelaSegmentedControl<bool>(
+            key: const ValueKey<String>('profile-pref-density-segmented'),
+            isMyanmar: isMy,
+            selectedValue: prefs.compactDensity,
+            options: <VelaSegmentOption<bool>>[
+              VelaSegmentOption<bool>(
                 key: const ValueKey<String>('profile-pref-density-comfortable'),
-                label: isMy ? 'ပုံမှန်' : 'Comfortable',
+                value: false,
                 icon: Icons.view_agenda_outlined,
-                selected: !prefs.compactDensity,
-                onSelected: () => prefsNotifier.setCompactDensity(false),
+                label: isMy ? 'ပုံမှန်' : 'Comfortable',
               ),
-              _AccessibleChoiceChip(
+              VelaSegmentOption<bool>(
                 key: const ValueKey<String>('profile-pref-density-compact'),
-                label: isMy ? 'ကျစ်လစ်' : 'Compact',
+                value: true,
                 icon: Icons.view_headline_rounded,
-                selected: prefs.compactDensity,
-                onSelected: () => prefsNotifier.setCompactDensity(true),
+                label: isMy ? 'ကျစ်လစ်' : 'Compact',
               ),
             ],
+            onChanged: prefsNotifier.setCompactDensity,
           ),
           const SizedBox(height: AppSpacing.md),
           Divider(color: highContrast ? colors.controlBorder : colors.border),
           const SizedBox(height: AppSpacing.xs),
-          SwitchListTile(
+          _SettingsSwitchRow(
             key: const ValueKey<String>('profile-pref-autoprint-switch'),
-            contentPadding: EdgeInsets.zero,
+            title: isMy
+                ? 'အရောင်းပြီးတိုင်း ဘောင်ချာအလိုအလျောက်ပရင့်မည်'
+                : 'Auto-Print Receipt on Sale',
             value: prefs.autoPrintReceipts,
-            onChanged: (v) => prefsNotifier.setAutoPrintReceipts(v),
-            title: Text(
-              isMy ? 'အရောင်းပြီးတိုင်း ဘောင်ချာအလိုအလျောက်ပရင့်မည်' : 'Auto-Print Receipt on Sale',
-              style: AppTypography.body(colors.textPrimary, myanmar: isMy),
-            ),
+            onChanged: prefsNotifier.setAutoPrintReceipts,
+            isMy: isMy,
+            enableHaptics: prefs.hapticsEnabled,
           ),
-          SwitchListTile(
+          _SettingsSwitchRow(
             key: const ValueKey<String>('profile-pref-haptics-switch'),
-            contentPadding: EdgeInsets.zero,
+            title: isMy ? 'ထိတွေ့တုန်ခါမှု (Haptic Feedback)' : 'Haptic Feedback',
             value: prefs.hapticsEnabled,
-            onChanged: (v) => prefsNotifier.setHapticsEnabled(v),
-            title: Text(
-              isMy ? 'ထိတွေ့တုန်ခါမှု (Haptic Feedback)' : 'Haptic Feedback',
-              style: AppTypography.body(colors.textPrimary, myanmar: isMy),
-            ),
+            onChanged: prefsNotifier.setHapticsEnabled,
+            isMy: isMy,
+            enableHaptics: prefs.hapticsEnabled,
           ),
-          SwitchListTile(
+          _SettingsSwitchRow(
             key: const ValueKey<String>('profile-pref-scanbeep-switch'),
-            contentPadding: EdgeInsets.zero,
+            title: isMy ? 'Barcode စကင်န်ဖတ်အသံ' : 'Barcode Scan Beep',
             value: prefs.scanBeepEnabled,
-            onChanged: (v) => prefsNotifier.setScanBeepEnabled(v),
-            title: Text(
-              isMy ? 'Barcode စကင်န်ဖတ်အသံ' : 'Barcode Scan Beep',
-              style: AppTypography.body(colors.textPrimary, myanmar: isMy),
-            ),
+            onChanged: prefsNotifier.setScanBeepEnabled,
+            isMy: isMy,
+            enableHaptics: prefs.hapticsEnabled,
           ),
         ],
       ),
@@ -1205,24 +1165,22 @@ class _StaffProfileSettingsSheetState extends ConsumerState<StaffProfileSettings
         child: CircularProgressIndicator(strokeWidth: 2, color: colors.textMuted),
       );
     } else if (mfa != null && mfa.enabled) {
-      mfaTrailingBadge = _StatusPill(
+      mfaTrailingBadge = VelaStatusBadge(
         key: const ValueKey<String>('profile-mfa-status-chip'),
         label: isMy ? 'ဖွင့်ထားသည်' : 'Enabled',
         icon: Icons.verified_user_rounded,
-        bg: colors.successSoft,
-        fg: colors.success,
-        borderColor: colors.successBorder,
-        isMy: isMy,
+        tone: VelaStatusTone.success,
+        compact: true,
+        isMyanmar: isMy,
       );
     } else {
-      mfaTrailingBadge = _StatusPill(
+      mfaTrailingBadge = VelaStatusBadge(
         key: const ValueKey<String>('profile-mfa-status-chip'),
         label: isMy ? 'မဖွင့်ရသေးပါ' : 'Not Enabled',
         icon: Icons.shield_outlined,
-        bg: colors.surfaceSubtle,
-        fg: colors.textSecondary,
-        borderColor: colors.border,
-        isMy: isMy,
+        tone: VelaStatusTone.neutral,
+        compact: true,
+        isMyanmar: isMy,
       );
     }
 
@@ -2736,32 +2694,27 @@ class _StaffDiagnosticsSheetState extends ConsumerState<_StaffDiagnosticsSheet> 
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.sm,
-                    children: <Widget>[
-                      _AccessibleChoiceChip(
+                  VelaSegmentedControl<_DiagnosticsLogFilter>(
+                    isMyanmar: isMy,
+                    selectedValue: _filter,
+                    options: <VelaSegmentOption<_DiagnosticsLogFilter>>[
+                      VelaSegmentOption<_DiagnosticsLogFilter>(
                         key: const ValueKey<String>('diagnostics-filter-all'),
+                        value: _DiagnosticsLogFilter.all,
                         label: '${isMy ? 'အားလုံး' : 'All'} (${entries.length})',
-                        icon: Icons.list_alt_rounded,
-                        selected: _filter == _DiagnosticsLogFilter.all,
-                        onSelected: () => setState(() => _filter = _DiagnosticsLogFilter.all),
                       ),
-                      _AccessibleChoiceChip(
+                      VelaSegmentOption<_DiagnosticsLogFilter>(
                         key: const ValueKey<String>('diagnostics-filter-errors'),
+                        value: _DiagnosticsLogFilter.errors,
                         label: '${isMy ? 'အမှားများ' : 'Errors'} ($errorCount)',
-                        icon: Icons.error_outline_rounded,
-                        selected: _filter == _DiagnosticsLogFilter.errors,
-                        onSelected: () => setState(() => _filter = _DiagnosticsLogFilter.errors),
                       ),
-                      _AccessibleChoiceChip(
+                      VelaSegmentOption<_DiagnosticsLogFilter>(
                         key: const ValueKey<String>('diagnostics-filter-http'),
+                        value: _DiagnosticsLogFilter.http,
                         label: 'HTTP ($httpCount)',
-                        icon: Icons.http_rounded,
-                        selected: _filter == _DiagnosticsLogFilter.http,
-                        onSelected: () => setState(() => _filter = _DiagnosticsLogFilter.http),
                       ),
                     ],
+                    onChanged: (next) => setState(() => _filter = next),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   if (newestFirst.isEmpty)
@@ -3142,7 +3095,6 @@ class _MetaChip extends StatelessWidget {
 
 class _StatusPill extends StatelessWidget {
   const _StatusPill({
-    super.key,
     required this.label,
     required this.icon,
     required this.bg,
@@ -3180,40 +3132,54 @@ class _StatusPill extends StatelessWidget {
   }
 }
 
-class _AccessibleChoiceChip extends StatelessWidget {
-  const _AccessibleChoiceChip({
+class _SettingsSwitchRow extends StatelessWidget {
+  const _SettingsSwitchRow({
     super.key,
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onSelected,
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    required this.isMy,
+    this.enableHaptics = true,
   });
 
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onSelected;
+  final String title;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final bool isMy;
+  final bool enableHaptics;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return ChoiceChip(
-      avatar: Icon(
-        selected ? Icons.check_circle_rounded : icon,
-        size: 18,
-        color: selected ? colors.accent : colors.textSecondary,
-      ),
-      label: Text(
-        label,
-        style: AppTypography.withMyanmarSafety(
-          AppTypography.label(selected ? colors.accent : colors.textPrimary, myanmar: true),
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      onTap: () => onChanged(!value),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: VelaConstants.minTouchTarget),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppTypography.withMyanmarSafety(
+                    AppTypography.body(colors.textPrimary, myanmar: isMy),
+                    forceLineHeight: isMy,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              VelaSwitch(
+                value: value,
+                onChanged: onChanged,
+                semanticLabel: title,
+                enableHaptics: enableHaptics,
+              ),
+            ],
+          ),
         ),
       ),
-      selected: selected,
-      showCheckmark: false,
-      materialTapTargetSize: MaterialTapTargetSize.padded,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-      onSelected: (_) => onSelected(),
     );
   }
 }
@@ -3238,51 +3204,12 @@ class _InlineStatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final bg = isError ? colors.dangerSoft : colors.successSoft;
-    final fg = isError ? colors.danger : colors.success;
-    final border = isError ? colors.dangerBorder : colors.successBorder;
-    final icon = isError ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded;
-
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(AppRadius.control),
-          border: Border.all(color: border),
-        ),
-        child: Row(
-          children: <Widget>[
-            Icon(icon, size: 18, color: fg),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(message, style: AppTypography.body(fg, myanmar: isMy)),
-            ),
-            if (actionLabel != null && onAction != null)
-              TextButton(
-                style: TextButton.styleFrom(
-                  foregroundColor: fg,
-                  minimumSize: const Size(AppTouchTarget.minSize, AppTouchTarget.minSize),
-                ),
-                onPressed: onAction,
-                child: Text(actionLabel!),
-              ),
-            if (onDismiss != null)
-              IconButton(
-                tooltip: isMy ? 'ပိတ်ရန်' : 'Dismiss',
-                constraints: const BoxConstraints(
-                  minWidth: AppTouchTarget.minSize,
-                  minHeight: AppTouchTarget.minSize,
-                ),
-                onPressed: onDismiss,
-                icon: Icon(Icons.close_rounded, size: 18, color: fg),
-              ),
-          ],
-        ),
-      ),
+    return VelaAlert(
+      title: message,
+      tone: isError ? VelaStatusTone.danger : VelaStatusTone.success,
+      actionLabel: actionLabel ?? (onDismiss != null ? (isMy ? 'ပိတ်ရန်' : 'Dismiss') : null),
+      onAction: onAction ?? onDismiss,
+      isMyanmar: isMy,
     );
   }
 }

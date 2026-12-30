@@ -21,7 +21,6 @@ class PortalOverviewScreen extends ConsumerWidget {
     final invoicesAsync = ref.watch(portalRecentInvoicesProvider);
     final hideBalances = ref.watch(preferencesControllerProvider.select((s) => s.hideBalances));
     final hapticsEnabled = ref.watch(preferencesControllerProvider.select((s) => s.hapticsEnabled));
-    final colors = context.appColors;
     final l10n = context.l10n;
     final responsive = context.velaResponsive;
     final horizontalPadding = responsive.pagePadding;
@@ -56,7 +55,7 @@ class PortalOverviewScreen extends ConsumerWidget {
           horizontalPadding,
           AppSpacing.xs,
           horizontalPadding,
-          AppSpacing.xl,
+          VelaBottomNavBar.scrollBottomClearance(context, extra: AppSpacing.xl),
         ),
         children: <Widget>[
           profileAsync.when(
@@ -121,73 +120,56 @@ class PortalOverviewScreen extends ConsumerWidget {
                     },
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final textScale = MediaQuery.textScalerOf(context).scale(1);
-                      final stackMetrics = textScale > 1.35 || constraints.maxWidth < 340;
-
-                      final loyaltyTile = AppMetricTile(
-                        label: l10n.loyaltyPointsLabel,
-                        value: MoneyFormatter.formatPoints(
-                          profile.loyaltyBalance,
-                          unitLabel: l10n.pointsUnitLabel,
-                        ),
-                        icon: Icons.stars_rounded,
-                        accentColor: colors.loyalty,
-                        softBackgroundColor: colors.loyaltySoft,
-                        hint: l10n.viewPointsLedgerHint,
-                        onTap: () => context.go('/portal/loyalty'),
-                      );
-
-                      if (!hasCreditLimit) {
-                        return loyaltyTile;
-                      }
-
-                      final rawAvailableCredit = (creditLimitDec != null)
+                  Builder(
+                    builder: (BuildContext context) {
+                      final rawAvailableCredit = creditLimitDec != null
                           ? creditLimitDec - outstandingDec
                           : null;
                       final availableCredit = rawAvailableCredit == null
                           ? null
                           : (rawAvailableCredit < Decimal.zero ? Decimal.zero : rawAvailableCredit);
-
                       final maskedAmount = '•••••• ${profile.defaultCurrency}';
-                      final creditTile = AppMetricTile(
-                        label: l10n.creditLimitLabel,
-                        value: hideBalances
-                            ? maskedAmount
-                            : MoneyFormatter.formatMoney(
-                                profile.creditLimit!,
-                                scale: profile.currencyScale,
-                                currency: profile.defaultCurrency,
-                              ),
-                        icon: Icons.credit_score_outlined,
-                        accentColor: colors.accent,
-                        softBackgroundColor: colors.accentSoft,
-                        hint: hideBalances
-                            ? l10n.balanceHiddenSemanticLabel
-                            : (availableCredit == null
-                                  ? null
-                                  : '${l10n.availableCreditLabel}: ${MoneyFormatter.formatMoney(availableCredit.toString(), scale: profile.currencyScale, currency: profile.defaultCurrency)}'),
-                      );
+                      final stackMetrics = responsive.isLargeTextScale || responsive.isCompactPhone;
 
-                      if (stackMetrics) {
-                        return Column(
-                          children: <Widget>[
-                            loyaltyTile,
-                            const SizedBox(height: AppSpacing.md),
-                            creditTile,
-                          ],
-                        );
-                      }
-                      return IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            Expanded(child: loyaltyTile),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(child: creditTile),
-                          ],
+                      final metricItems = <VelaMetricItem>[
+                        VelaMetricItem(
+                          key: const ValueKey<String>('vela-overview-loyalty-metric'),
+                          label: l10n.loyaltyPointsLabel,
+                          value: MoneyFormatter.formatPoints(
+                            profile.loyaltyBalance,
+                            unitLabel: l10n.pointsUnitLabel,
+                          ),
+                          detail: l10n.viewPointsLedgerHint,
+                          icon: Icons.stars_rounded,
+                          tone: VelaStatusTone.accent,
+                          onTap: () => context.go('/portal/loyalty'),
                         ),
+                        if (hasCreditLimit)
+                          VelaMetricItem(
+                            key: const ValueKey<String>('vela-overview-credit-metric'),
+                            label: l10n.creditLimitLabel,
+                            value: hideBalances
+                                ? maskedAmount
+                                : MoneyFormatter.formatMoney(
+                                    profile.creditLimit!,
+                                    scale: profile.currencyScale,
+                                    currency: profile.defaultCurrency,
+                                  ),
+                            detail: hideBalances
+                                ? l10n.balanceHiddenSemanticLabel
+                                : (availableCredit == null
+                                      ? null
+                                      : '${l10n.availableCreditLabel}: ${MoneyFormatter.formatMoney(availableCredit.toString(), scale: profile.currencyScale, currency: profile.defaultCurrency)}'),
+                            icon: Icons.credit_score_outlined,
+                            tone: VelaStatusTone.info,
+                          ),
+                      ];
+
+                      return VelaMetricStrip(
+                        key: const ValueKey<String>('vela-overview-metric-strip'),
+                        items: metricItems,
+                        columns: stackMetrics ? 1 : metricItems.length,
+                        isMyanmar: isMyanmar,
                       );
                     },
                   ),

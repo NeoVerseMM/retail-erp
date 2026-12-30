@@ -647,26 +647,27 @@ class _DiscountOverrideSheetState extends State<DiscountOverrideSheet> {
               ],
             ),
             const SizedBox(height: AppSpacing.md),
-            SegmentedButton<_DiscountAuthMode>(
+            VelaSegmentedControl<_DiscountAuthMode>(
               key: const ValueKey<String>('discount-override-mode-toggle'),
-              segments: <ButtonSegment<_DiscountAuthMode>>[
-                ButtonSegment<_DiscountAuthMode>(
+              isMyanmar: isMy,
+              selectedValue: _mode,
+              options: <VelaSegmentOption<_DiscountAuthMode>>[
+                VelaSegmentOption<_DiscountAuthMode>(
                   value: _DiscountAuthMode.pin,
-                  icon: const Icon(Icons.pin_outlined),
-                  label: Text(isMy ? 'မန်နေဂျာ PIN' : 'Manager PIN'),
+                  icon: Icons.pin_outlined,
+                  label: isMy ? 'မန်နေဂျာ PIN' : 'Manager PIN',
                 ),
-                ButtonSegment<_DiscountAuthMode>(
+                VelaSegmentOption<_DiscountAuthMode>(
                   value: _DiscountAuthMode.password,
-                  icon: const Icon(Icons.mail_outline_rounded),
-                  label: Text(isMy ? 'အီးမေးလ် + စကားဝှက်' : 'Email & Password'),
+                  icon: Icons.mail_outline_rounded,
+                  label: isMy ? 'အီးမေးလ် + စကားဝှက်' : 'Email & Password',
                 ),
               ],
-              selected: <_DiscountAuthMode>{_mode},
-              onSelectionChanged: _submitting
+              onChanged: _submitting
                   ? null
-                  : (selection) {
+                  : (next) {
                       setState(() {
-                        _mode = selection.first;
+                        _mode = next;
                         _errorMessage = null;
                       });
                     },

@@ -1007,7 +1007,7 @@ class AppL10n {
     preferencesSaveErrorFallback:
         'အပြင်အဆင် သိမ်းဆည်း၍ မရပါ။ ယခင်အပြင်အဆင်သို့ ပြန်ပြောင်းထားပါသည်။',
     closeTooltip: 'ပိတ်ရန်',
-    clearSearchTooltip: 'ရှာဖွေမှု ရှင်းမည်',
+    clearSearchTooltip: 'ရှာဖွေမှု ဖျက်မည်',
     dismissErrorTooltip: 'အကြောင်းကြားချက် ပိတ်ရန်',
     retryLabel: 'ထပ်စမ်းမည်',
     loadMoreLabel: 'နောက်ထပ် ကြည့်မည်',

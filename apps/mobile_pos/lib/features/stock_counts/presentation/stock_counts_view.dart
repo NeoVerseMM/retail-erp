@@ -117,7 +117,7 @@ class _StockCountsViewState extends ConsumerState<StockCountsView> {
               responsive.pagePadding,
               AppSpacing.md,
               responsive.pagePadding,
-              AppSpacing.xxl,
+              VelaBottomNavBar.scrollBottomClearance(context, extra: AppSpacing.xxl),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -146,19 +146,16 @@ class _StockCountsViewState extends ConsumerState<StockCountsView> {
                     ),
                     if (canManage) ...<Widget>[
                       const SizedBox(width: AppSpacing.sm),
-                      FilledButton.icon(
+                      VelaButton(
                         key: const ValueKey<String>('stock-counts-new-button'),
+                        label: isMy
+                            ? 'စာရင်းစစ်အသစ်'
+                            : (responsive.isCompactPhone ? 'New Count' : 'New Cycle Count'),
+                        icon: Icons.add_rounded,
+                        variant: VelaButtonVariant.primary,
+                        size: VelaButtonSize.compact,
+                        isMyanmar: isMy,
                         onPressed: _openCreateSheet,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(AppTouchTarget.minSize, AppTouchTarget.minSize),
-                          shape: AppRadius.pillShape,
-                        ),
-                        icon: Icon(Icons.add_rounded, size: responsive.iconSize(20)),
-                        label: Text(
-                          isMy
-                              ? 'စာရင်းစစ်အသစ်'
-                              : (responsive.isCompactPhone ? 'New Count' : 'New Cycle Count'),
-                        ),
                       ),
                     ],
                   ],
@@ -198,13 +195,10 @@ class _StockCountsViewState extends ConsumerState<StockCountsView> {
                 ),
                 const SizedBox(height: AppSpacing.md),
                 if (state.errorMessage != null && state.errorMessage!.isNotEmpty) ...<Widget>[
-                  _StockCountBanner(
-                    icon: Icons.error_outline_rounded,
-                    message: state.errorMessage!,
-                    fg: colors.danger,
-                    bg: colors.dangerSoft,
-                    border: colors.dangerBorder,
-                    isMy: isMy,
+                  VelaAlert(
+                    title: state.errorMessage!,
+                    tone: VelaStatusTone.danger,
+                    isMyanmar: isMy,
                   ),
                   const SizedBox(height: AppSpacing.md),
                 ],
@@ -264,7 +258,7 @@ class _StockCountSessionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final (statusFg, statusBg, statusIcon) = _stockCountStatusColors(colors, summary.status);
+    final (statusTone, statusIcon) = _stockCountStatusTone(summary.status);
 
     return _StockCountSurfaceCard(
       padding: EdgeInsets.zero,
@@ -294,11 +288,12 @@ class _StockCountSessionCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  _StockCountBadge(
+                  VelaStatusBadge(
                     label: summary.status.label,
                     icon: statusIcon,
-                    fg: statusFg,
-                    bg: statusBg,
+                    tone: statusTone,
+                    compact: true,
+                    isMyanmar: isMy,
                   ),
                 ],
               ),
@@ -307,27 +302,30 @@ class _StockCountSessionCard extends StatelessWidget {
                 spacing: AppSpacing.xs + 2,
                 runSpacing: AppSpacing.xs,
                 children: <Widget>[
-                  _StockCountBadge(
+                  VelaStatusBadge(
                     label: summary.countType.label,
                     icon: Icons.layers_outlined,
-                    fg: colors.accent,
-                    bg: colors.accentSoft,
+                    tone: VelaStatusTone.info,
+                    compact: true,
+                    isMyanmar: isMy,
                   ),
                   if (summary.isBlind)
-                    _StockCountBadge(
+                    VelaStatusBadge(
                       label: summary.blindMasked
                           ? (isMy ? 'Blind (ဖုံးကွယ်ထား)' : 'Blind Masked')
                           : (isMy ? 'Blind Count' : 'Blind'),
                       icon: Icons.visibility_off_outlined,
-                      fg: colors.warning,
-                      bg: colors.warningSoft,
+                      tone: VelaStatusTone.warning,
+                      compact: true,
+                      isMyanmar: isMy,
                     ),
                   if (summary.makerCheckerBlocked)
-                    _StockCountBadge(
+                    VelaStatusBadge(
                       label: isMy ? 'ကိုယ်တိုင် အတည်ပြုခွင့်မရှိ' : 'Maker-Checker',
                       icon: Icons.shield_outlined,
-                      fg: colors.danger,
-                      bg: colors.dangerSoft,
+                      tone: VelaStatusTone.danger,
+                      compact: true,
+                      isMyanmar: isMy,
                     ),
                 ],
               ),
@@ -539,62 +537,93 @@ class _CreateStockCountSheetState extends ConsumerState<CreateStockCountSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    SegmentedButton<StockCountType>(
+                    VelaSegmentedControl<StockCountType>(
                       key: const ValueKey<String>('create-count-type-selector'),
-                      segments: <ButtonSegment<StockCountType>>[
-                        ButtonSegment<StockCountType>(
+                      isMyanmar: isMy,
+                      selectedValue: _countType,
+                      options: const <VelaSegmentOption<StockCountType>>[
+                        VelaSegmentOption<StockCountType>(
                           value: StockCountType.cycle,
-                          label: Text(isMy ? 'Cycle' : 'Cycle'),
+                          label: 'Cycle',
                         ),
-                        ButtonSegment<StockCountType>(
+                        VelaSegmentOption<StockCountType>(
                           value: StockCountType.spot,
-                          label: Text(isMy ? 'Spot' : 'Spot'),
+                          label: 'Spot',
                         ),
-                        ButtonSegment<StockCountType>(
+                        VelaSegmentOption<StockCountType>(
                           value: StockCountType.full,
-                          label: Text(isMy ? 'Full' : 'Full'),
+                          label: 'Full',
                         ),
                       ],
-                      selected: <StockCountType>{_countType},
-                      onSelectionChanged: (set) => setState(() {
-                        _countType = set.first;
+                      onChanged: (next) => setState(() {
+                        _countType = next;
                         _localError = null;
                       }),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    SwitchListTile.adaptive(
+                    InkWell(
                       key: const ValueKey<String>('create-count-blind-switch'),
-                      contentPadding: EdgeInsets.zero,
-                      value: _isBlind,
-                      onChanged: (v) => setState(() => _isBlind = v),
-                      title: Text(
-                        isMy ? 'Blind Count (လက်ကျန်ဖုံးကွယ်)' : 'Blind Count',
-                        style: AppTypography.bodyStrong(colors.textPrimary, myanmar: isMy),
-                      ),
-                      subtitle: Text(
-                        isMy
-                            ? 'စစ်ဆေးနေစဉ် စနစ်လက်ကျန်ကို ဝှက်ထားပြီး တင်ပြမှသာ ပြသမည်။'
-                            : 'Hide system quantities from counters until manager review.',
-                        style: AppTypography.caption(colors.textSecondary, myanmar: isMy),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      onTap: () => setState(() => _isBlind = !_isBlind),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: VelaConstants.minTouchTarget),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: <Widget>[
+                                    Text(
+                                      isMy ? 'Blind Count (လက်ကျန်ဖုံးကွယ်)' : 'Blind Count',
+                                      style: AppTypography.bodyStrong(
+                                        colors.textPrimary,
+                                        myanmar: isMy,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      isMy
+                                          ? 'စစ်ဆေးနေစဉ် စနစ်လက်ကျန်ကို ဝှက်ထားပြီး တင်ပြမှသာ ပြသမည်။'
+                                          : 'Hide system quantities from counters until manager review.',
+                                      style: AppTypography.caption(
+                                        colors.textSecondary,
+                                        myanmar: isMy,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              VelaSwitch(
+                                value: _isBlind,
+                                onChanged: (v) => setState(() => _isBlind = v),
+                                semanticLabel: isMy
+                                    ? 'Blind Count (လက်ကျန်ဖုံးကွယ်)'
+                                    : 'Blind Count',
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    TextField(
-                      key: const ValueKey<String>('create-count-title-field'),
+                    VelaTextField(
+                      fieldKey: const ValueKey<String>('create-count-title-field'),
                       controller: _titleController,
-                      decoration: InputDecoration(
-                        labelText: isMy ? 'ခေါင်းစဉ် (ရွေးချယ်နိုင်)' : 'Session Title (optional)',
-                        hintText: 'Morning Wire & LED Cycle Count',
-                      ),
+                      label: isMy ? 'ခေါင်းစဉ် (ရွေးချယ်နိုင်)' : 'Session Title (optional)',
+                      hintText: 'Morning Wire & LED Cycle Count',
+                      isMyanmar: isMy,
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    TextField(
-                      key: const ValueKey<String>('create-count-notes-field'),
+                    VelaTextField(
+                      fieldKey: const ValueKey<String>('create-count-notes-field'),
                       controller: _notesController,
                       maxLines: 2,
-                      decoration: InputDecoration(
-                        labelText: isMy ? 'မှတ်ချက် (ရွေးချယ်နိုင်)' : 'Notes (optional)',
-                      ),
+                      label: isMy ? 'မှတ်ချက် (ရွေးချယ်နိုင်)' : 'Notes (optional)',
+                      isMyanmar: isMy,
                     ),
                     if (_countType == StockCountType.cycle ||
                         _countType == StockCountType.spot) ...<Widget>[
@@ -702,34 +731,23 @@ class _CreateStockCountSheetState extends ConsumerState<CreateStockCountSheet> {
             if (_localError != null ||
                 (state.errorMessage != null && state.errorMessage!.isNotEmpty)) ...<Widget>[
               const SizedBox(height: AppSpacing.sm),
-              _StockCountBanner(
-                icon: Icons.error_outline_rounded,
-                message: _localError ?? state.errorMessage!,
-                fg: colors.danger,
-                bg: colors.dangerSoft,
-                border: colors.dangerBorder,
-                isMy: isMy,
+              VelaAlert(
+                title: _localError ?? state.errorMessage!,
+                tone: VelaStatusTone.danger,
+                isMyanmar: isMy,
               ),
             ],
             const SizedBox(height: AppSpacing.md),
-            FilledButton.icon(
+            VelaButton(
               key: const ValueKey<String>('create-count-submit-button'),
+              label: isMy ? 'စာရင်းစစ် စတင်မည်' : 'Start Stock Count',
+              icon: Icons.playlist_add_check_rounded,
+              variant: VelaButtonVariant.primary,
+              size: VelaButtonSize.large,
+              fullWidth: true,
+              isLoading: state.isCreating,
+              isMyanmar: isMy,
               onPressed: state.isCreating ? null : _submit,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-                shape: AppRadius.pillShape,
-              ),
-              icon: state.isCreating
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                    )
-                  : const Icon(Icons.playlist_add_check_rounded),
-              label: Text(
-                isMy ? 'စာရင်းစစ် စတင်မည်' : 'Start Stock Count',
-                style: AppTypography.buttonLabel(colors.onPrimary, myanmar: isMy),
-              ),
             ),
           ],
         ),
@@ -1087,16 +1105,14 @@ class _StockCountWorkbenchSheetState extends ConsumerState<StockCountWorkbenchSh
           const SizedBox(height: AppSpacing.sm),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: _StockCountBanner(
+            child: VelaAlert(
               key: const ValueKey<String>('workbench-blind-banner'),
-              icon: Icons.visibility_off_rounded,
-              message: isMy
+              title: isMy
                   ? 'Blind count — စစ်ဆေးမှု တင်ပြပြီးမှသာ စနစ်လက်ကျန်ကို ပြသပါမည်'
                   : 'Blind count — system quantity hidden until review',
-              fg: colors.warning,
-              bg: colors.warningSoft,
-              border: colors.warningBorder,
-              isMy: isMy,
+              tone: VelaStatusTone.warning,
+              icon: Icons.visibility_off_rounded,
+              isMyanmar: isMy,
             ),
           ),
         ],
@@ -1104,16 +1120,14 @@ class _StockCountWorkbenchSheetState extends ConsumerState<StockCountWorkbenchSh
           const SizedBox(height: AppSpacing.sm),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: _StockCountBanner(
+            child: VelaAlert(
               key: const ValueKey<String>('workbench-maker-checker-banner'),
-              icon: Icons.shield_outlined,
-              message: isMy
+              title: isMy
                   ? 'Maker-checker စည်းကမ်းအရ စာရင်းစစ် ဖန်တီးသူ/တင်ပြသူ ကိုယ်တိုင် အတည်ပြုခွင့် မရှိပါ။ အခြားမန်နေဂျာမှ အတည်ပြုပေးရမည်။'
                   : 'Maker-checker blocked: you created or submitted this count and cannot self-approve it. Another authorized manager must approve.',
-              fg: colors.danger,
-              bg: colors.dangerSoft,
-              border: colors.dangerBorder,
-              isMy: isMy,
+              tone: VelaStatusTone.danger,
+              icon: Icons.shield_outlined,
+              isMyanmar: isMy,
             ),
           ),
         ],
@@ -1121,13 +1135,10 @@ class _StockCountWorkbenchSheetState extends ConsumerState<StockCountWorkbenchSh
           const SizedBox(height: AppSpacing.sm),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: _StockCountBanner(
-              icon: Icons.error_outline_rounded,
-              message: state.errorMessage!,
-              fg: colors.danger,
-              bg: colors.dangerSoft,
-              border: colors.dangerBorder,
-              isMy: isMy,
+            child: VelaAlert(
+              title: state.errorMessage!,
+              tone: VelaStatusTone.danger,
+              isMyanmar: isMy,
             ),
           ),
         ],
@@ -1135,13 +1146,10 @@ class _StockCountWorkbenchSheetState extends ConsumerState<StockCountWorkbenchSh
           const SizedBox(height: AppSpacing.sm),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: _StockCountBanner(
-              icon: Icons.check_circle_outline_rounded,
-              message: state.statusMessage!,
-              fg: colors.success,
-              bg: colors.successSoft,
-              border: colors.successBorder,
-              isMy: isMy,
+            child: VelaAlert(
+              title: state.statusMessage!,
+              tone: VelaStatusTone.success,
+              isMyanmar: isMy,
             ),
           ),
         ],
@@ -1152,50 +1160,23 @@ class _StockCountWorkbenchSheetState extends ConsumerState<StockCountWorkbenchSh
             AppSpacing.lg,
             AppSpacing.sm,
           ),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: TextField(
-                  key: const ValueKey<String>('workbench-line-search'),
-                  controller: _searchController,
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: (value) => ref
-                      .read(stockCountWorkbenchControllerProvider.notifier)
-                      .setLineFilter(search: value.trim()),
-                  decoration: InputDecoration(
-                    hintText: isMy ? 'SKU သို့မဟုတ် အမည်ဖြင့် ရှာပါ' : 'Search SKU or product',
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: _searchController.text.isNotEmpty
-                        ? IconButton(
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() {});
-                              unawaited(
-                                ref
-                                    .read(stockCountWorkbenchControllerProvider.notifier)
-                                    .setLineFilter(search: ''),
-                              );
-                            },
-                            icon: const Icon(Icons.clear_rounded),
-                          )
-                        : null,
-                  ),
-                ),
-              ),
-              if (widget.onScanBarcode != null) ...<Widget>[
-                const SizedBox(width: AppSpacing.sm),
-                IconButton.filledTonal(
-                  key: const ValueKey<String>('workbench-scan-barcode-button'),
-                  tooltip: isMy ? 'ဘားကုဒ်စကန်ဖတ်မည်' : 'Scan Barcode',
-                  constraints: const BoxConstraints(
-                    minWidth: AppTouchTarget.minSize,
-                    minHeight: AppTouchTarget.minSize,
-                  ),
-                  onPressed: _scanAndFilter,
-                  icon: const Icon(Icons.qr_code_scanner_rounded),
-                ),
-              ],
-            ],
+          child: VelaSearchField(
+            fieldKey: const ValueKey<String>('workbench-line-search'),
+            controller: _searchController,
+            hintText: isMy ? 'SKU သို့မဟုတ် အမည်ဖြင့် ရှာပါ' : 'Search SKU or product',
+            isMyanmar: isMy,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (value) => ref
+                .read(stockCountWorkbenchControllerProvider.notifier)
+                .setLineFilter(search: value.trim()),
+            onClear: () {
+              setState(() {});
+              unawaited(
+                ref.read(stockCountWorkbenchControllerProvider.notifier).setLineFilter(search: ''),
+              );
+            },
+            onScanPressed: widget.onScanBarcode != null ? _scanAndFilter : null,
+            scanLabel: isMy ? 'စကင်န်' : 'Scan',
           ),
         ),
         Expanded(
@@ -1243,35 +1224,32 @@ class _StockCountWorkbenchSheetState extends ConsumerState<StockCountWorkbenchSh
               border: Border(top: BorderSide(color: colors.border)),
             ),
             child: isInProgress
-                ? FilledButton.icon(
+                ? VelaButton(
                     key: const ValueKey<String>('workbench-submit-count-button'),
+                    label: isMy ? 'စစ်ဆေးမှု တင်ပြမည်' : 'Submit Count for Review',
+                    icon: Icons.send_rounded,
+                    variant: VelaButtonVariant.primary,
+                    size: VelaButtonSize.large,
+                    fullWidth: true,
+                    isMyanmar: isMy,
                     onPressed: state.isMutating || summary.countedLines == 0
                         ? null
                         : () => _confirmSubmit(summary),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
-                      shape: AppRadius.pillShape,
-                    ),
-                    icon: const Icon(Icons.send_rounded),
-                    label: Text(
-                      isMy ? 'စစ်ဆေးမှု တင်ပြမည်' : 'Submit Count for Review',
-                      style: AppTypography.buttonLabel(colors.onPrimary, myanmar: isMy),
-                    ),
                   )
                 : Row(
                     children: <Widget>[
                       Expanded(
-                        child: OutlinedButton.icon(
+                        child: VelaButton(
                           key: const ValueKey<String>('workbench-recount-button'),
+                          label: isMy ? 'ပြန်စစ်ခိုင်း' : 'Recount',
+                          icon: Icons.replay_rounded,
+                          variant: VelaButtonVariant.secondary,
+                          size: VelaButtonSize.large,
+                          fullWidth: true,
+                          isMyanmar: isMy,
                           onPressed: state.isMutating
                               ? null
                               : () => _openRecountDialog(state.lines),
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size.fromHeight(52),
-                            shape: AppRadius.pillShape,
-                          ),
-                          icon: const Icon(Icons.replay_rounded, size: 18),
-                          label: Text(isMy ? 'ပြန်စစ်ခိုင်း' : 'Recount'),
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
@@ -1370,28 +1348,18 @@ class _StockCountLineTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final (fg, bg, icon) = switch (line.status) {
+    final (tone, icon) = switch (line.status) {
       StockCountLineStatus.pending => (
-        colors.textSecondary,
-        colors.surfaceSubtle,
+        VelaStatusTone.neutral,
         Icons.radio_button_unchecked_rounded,
       ),
-      StockCountLineStatus.counted => (
-        colors.accent,
-        colors.accentSoft,
-        Icons.check_circle_rounded,
-      ),
+      StockCountLineStatus.counted => (VelaStatusTone.info, Icons.check_circle_rounded),
       StockCountLineStatus.recountRequired => (
-        colors.danger,
-        colors.dangerSoft,
+        VelaStatusTone.danger,
         Icons.replay_circle_filled_rounded,
       ),
-      StockCountLineStatus.skipped => (
-        colors.textMuted,
-        colors.surfaceSubtle,
-        Icons.skip_next_rounded,
-      ),
-      StockCountLineStatus.adjusted => (colors.success, colors.successSoft, Icons.verified_rounded),
+      StockCountLineStatus.skipped => (VelaStatusTone.neutral, Icons.skip_next_rounded),
+      StockCountLineStatus.adjusted => (VelaStatusTone.success, Icons.verified_rounded),
     };
 
     final varianceDec = blindMasked ? null : MoneyFormatter.tryParse(line.varianceBaseQuantity);
@@ -1428,7 +1396,13 @@ class _StockCountLineTile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
-                  _StockCountBadge(label: line.status.label, icon: icon, fg: fg, bg: bg),
+                  VelaStatusBadge(
+                    label: line.status.label,
+                    icon: icon,
+                    tone: tone,
+                    compact: true,
+                    isMyanmar: isMy,
+                  ),
                 ],
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -1609,43 +1583,39 @@ class _RecordLineCountSheetState extends State<_RecordLineCountSheet> {
             ),
             const SizedBox(height: AppSpacing.md),
           ],
-          TextField(
-            key: const ValueKey<String>('record-line-qty-field'),
+          VelaTextField(
+            fieldKey: const ValueKey<String>('record-line-qty-field'),
             controller: _qtyController,
             autofocus: true,
+            normalizeMyanmarDigits: true,
             keyboardType: TextInputType.numberWithOptions(decimal: _selectedUnit.allowsDecimal),
-            decoration: InputDecoration(
-              labelText: isMy
-                  ? 'ရေတွက်ရရှိသော အရေအတွက် (${_selectedUnit.unitCode})'
-                  : 'Counted Quantity (${_selectedUnit.unitCode})',
-              helperText: _selectedUnit.allowsDecimal
-                  ? (isMy ? 'ဒသမ ၄ နေရာအထိ ထည့်နိုင်သည်' : 'Up to 4 decimal places allowed')
-                  : (isMy ? 'ကိန်းပြည့်သာ ထည့်သွင်းပါ' : 'Whole numbers only for this unit'),
-              errorText: _validationError,
-            ),
+            label: isMy
+                ? 'ရေတွက်ရရှိသော အရေအတွက် (${_selectedUnit.unitCode})'
+                : 'Counted Quantity (${_selectedUnit.unitCode})',
+            helperText: _selectedUnit.allowsDecimal
+                ? (isMy ? 'ဒသမ ၄ နေရာအထိ ထည့်နိုင်သည်' : 'Up to 4 decimal places allowed')
+                : (isMy ? 'ကိန်းပြည့်သာ ထည့်သွင်းပါ' : 'Whole numbers only for this unit'),
+            errorText: _validationError,
+            isMyanmar: isMy,
             onSubmitted: (_) => _save(),
           ),
           const SizedBox(height: AppSpacing.sm),
-          TextField(
-            key: const ValueKey<String>('record-line-notes-field'),
+          VelaTextField(
+            fieldKey: const ValueKey<String>('record-line-notes-field'),
             controller: _notesController,
-            decoration: InputDecoration(
-              labelText: isMy ? 'မှတ်ချက် (ရွေးချယ်နိုင်)' : 'Notes (optional)',
-            ),
+            label: isMy ? 'မှတ်ချက် (ရွေးချယ်နိုင်)' : 'Notes (optional)',
+            isMyanmar: isMy,
           ),
           const SizedBox(height: AppSpacing.md),
-          FilledButton.icon(
+          VelaButton(
             key: const ValueKey<String>('record-line-save-button'),
+            label: isMy ? 'ရေတွက်မှု သိမ်းမည်' : 'Save Count',
+            icon: Icons.check_rounded,
+            variant: VelaButtonVariant.primary,
+            size: VelaButtonSize.large,
+            fullWidth: true,
+            isMyanmar: isMy,
             onPressed: _save,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-              shape: AppRadius.pillShape,
-            ),
-            icon: const Icon(Icons.check_rounded),
-            label: Text(
-              isMy ? 'ရေတွက်မှု သိမ်းမည်' : 'Save Count',
-              style: AppTypography.buttonLabel(colors.onPrimary, myanmar: isMy),
-            ),
           ),
         ],
       ),
@@ -1653,19 +1623,12 @@ class _RecordLineCountSheetState extends State<_RecordLineCountSheet> {
   }
 }
 
-(Color fg, Color bg, IconData icon) _stockCountStatusColors(
-  AppSemanticColors colors,
-  StockCountStatus status,
-) {
+(VelaStatusTone tone, IconData icon) _stockCountStatusTone(StockCountStatus status) {
   return switch (status) {
-    StockCountStatus.inProgress => (colors.accent, colors.accentSoft, Icons.edit_note_rounded),
-    StockCountStatus.submitted => (
-      colors.warning,
-      colors.warningSoft,
-      Icons.pending_actions_rounded,
-    ),
-    StockCountStatus.approved => (colors.success, colors.successSoft, Icons.verified_rounded),
-    StockCountStatus.cancelled => (colors.danger, colors.dangerSoft, Icons.cancel_outlined),
+    StockCountStatus.inProgress => (VelaStatusTone.info, Icons.edit_note_rounded),
+    StockCountStatus.submitted => (VelaStatusTone.warning, Icons.pending_actions_rounded),
+    StockCountStatus.approved => (VelaStatusTone.success, Icons.verified_rounded),
+    StockCountStatus.cancelled => (VelaStatusTone.danger, Icons.cancel_outlined),
   };
 }
 
@@ -1711,77 +1674,6 @@ class _StockCountSurfaceCard extends StatelessWidget {
         ],
       ),
       child: surface,
-    );
-  }
-}
-
-class _StockCountBanner extends StatelessWidget {
-  const _StockCountBanner({
-    super.key,
-    required this.icon,
-    required this.message,
-    required this.fg,
-    required this.bg,
-    required this.border,
-    required this.isMy,
-  });
-
-  final IconData icon;
-  final String message;
-  final Color fg;
-  final Color bg;
-  final Color border;
-  final bool isMy;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(AppRadius.control),
-        border: Border.all(color: border),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Icon(icon, size: 18, color: fg),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(message, style: AppTypography.caption(fg, myanmar: isMy)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StockCountBadge extends StatelessWidget {
-  const _StockCountBadge({
-    required this.label,
-    required this.icon,
-    required this.fg,
-    required this.bg,
-  });
-
-  final String label;
-  final IconData icon;
-  final Color fg;
-  final Color bg;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm + 2, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadius.pill)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(icon, size: 13, color: fg),
-          const SizedBox(width: 4),
-          Text(label, style: AppTypography.label(fg)),
-        ],
-      ),
     );
   }
 }

@@ -1,8 +1,16 @@
+export 'vela_alert.dart';
+export 'vela_bottom_nav_bar.dart';
 export 'vela_button.dart';
 export 'vela_card.dart';
 export 'vela_dropdown_filter.dart';
 export 'vela_feedback.dart';
 export 'vela_loading.dart';
+export 'vela_metric_strip.dart';
+export 'vela_qty_stepper.dart';
 export 'vela_qr_code_card.dart';
+export 'vela_search_field.dart';
+export 'vela_segmented_control.dart';
 export 'vela_settings.dart';
 export 'vela_status_badge.dart';
+export 'vela_switch.dart';
+export 'vela_text_field.dart';

@@ -66,7 +66,7 @@ class PortalLoyaltyScreen extends ConsumerWidget {
             horizontalPadding,
             AppSpacing.sm,
             horizontalPadding,
-            AppSpacing.xxl,
+            VelaBottomNavBar.scrollBottomClearance(context, extra: AppSpacing.xxl),
           ),
           children: <Widget>[
             if (loyaltyAsync.isLoading)
@@ -106,7 +106,7 @@ class PortalLoyaltyScreen extends ConsumerWidget {
           horizontalPadding,
           AppSpacing.sm,
           horizontalPadding,
-          AppSpacing.xxl,
+          VelaBottomNavBar.scrollBottomClearance(context, extra: AppSpacing.xxl),
         ),
         itemCount: itemCount,
         itemBuilder: (context, index) {

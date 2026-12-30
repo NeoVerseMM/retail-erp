@@ -1,22 +1,29 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:vela_mobile_core/vela_mobile_core.dart' hide VelaBrandMark;
 
-import '../theme/app_theme.dart';
-import '../theme/app_tokens.dart';
-
-/// Shared `DESIGN.md` form input with explicit semantic label, optional visible
-/// top label, and dense mobile input chrome.
-class AppTextField extends StatefulWidget {
+/// Shared form text input delegating directly to [VelaTextField] from
+/// `vela_mobile_core` (`ADR-0023` & `ADR-0027`, zero `BackdropFilter`).
+///
+/// Renders a crisp `14 dp` container with `3 px` Royal Indigo / crimson focus
+/// halo, stable inline helper/error slot, optional live Myanmar digit
+/// normalization (`normalizeMyanmarDigits`), and built-in accessible password
+/// visibility toggle (`isPassword`).
+class AppTextField extends StatelessWidget {
   const AppTextField({
     super.key,
     required this.label,
+    this.fieldKey,
     this.controller,
     this.hintText,
     this.helperText,
     this.errorText,
     this.prefixIcon,
+    this.prefixText,
     this.suffixIcon,
     this.obscureText = false,
+    this.isPassword = false,
+    this.normalizeMyanmarDigits = false,
     this.enabled = true,
     this.readOnly = false,
     this.keyboardType,
@@ -30,18 +37,21 @@ class AppTextField extends StatefulWidget {
     this.autofocus = false,
     this.focusNode,
     this.showVisibleLabel = true,
+    this.semanticLabel,
   });
 
-  static final RegExp _myanmarScriptPattern = RegExp(r'[\u1000-\u109F\uAA60-\uAA7F\uA9E0-\uA9FF]');
-
   final String label;
+  final Key? fieldKey;
   final TextEditingController? controller;
   final String? hintText;
   final String? helperText;
   final String? errorText;
   final Widget? prefixIcon;
+  final String? prefixText;
   final Widget? suffixIcon;
   final bool obscureText;
+  final bool isPassword;
+  final bool normalizeMyanmarDigits;
   final bool enabled;
   final bool readOnly;
   final TextInputType? keyboardType;
@@ -55,145 +65,41 @@ class AppTextField extends StatefulWidget {
   final bool autofocus;
   final FocusNode? focusNode;
   final bool showVisibleLabel;
-
-  @override
-  State<AppTextField> createState() => _AppTextFieldState();
-}
-
-class _AppTextFieldState extends State<AppTextField> {
-  String _uncontrolledText = '';
-  bool _hasMyanmarValue = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _attachController(widget.controller);
-    _syncMyanmarValue();
-  }
-
-  @override
-  void didUpdateWidget(covariant AppTextField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
-      oldWidget.controller?.removeListener(_handleControllerChanged);
-      _attachController(widget.controller);
-      if (widget.controller != null) {
-        _uncontrolledText = '';
-      }
-      _syncMyanmarValue();
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.controller?.removeListener(_handleControllerChanged);
-    super.dispose();
-  }
-
-  void _attachController(TextEditingController? controller) {
-    controller?.addListener(_handleControllerChanged);
-  }
-
-  void _handleControllerChanged() {
-    final nextMyanmar = AppTextField._myanmarScriptPattern.hasMatch(widget.controller?.text ?? '');
-    if (nextMyanmar != _hasMyanmarValue) {
-      setState(() {
-        _hasMyanmarValue = nextMyanmar;
-      });
-    }
-  }
-
-  void _syncMyanmarValue() {
-    final currentText = widget.controller?.text ?? _uncontrolledText;
-    _hasMyanmarValue = AppTextField._myanmarScriptPattern.hasMatch(currentText);
-  }
-
-  void _handleChanged(String value) {
-    if (widget.controller == null) {
-      _uncontrolledText = value;
-      final nextMyanmar = AppTextField._myanmarScriptPattern.hasMatch(value);
-      if (nextMyanmar != _hasMyanmarValue) {
-        setState(() {
-          _hasMyanmarValue = nextMyanmar;
-        });
-      }
-    }
-    widget.onChanged?.call(value);
-  }
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final isMyanmar = context.isMyanmarLocale;
-    final labelMyanmar = isMyanmar || AppTextField._myanmarScriptPattern.hasMatch(widget.label);
-    final valueMyanmar = isMyanmar || _hasMyanmarValue;
-    final effectiveHintText = widget.hintText ?? widget.label;
-    final hintMyanmar = isMyanmar || AppTextField._myanmarScriptPattern.hasMatch(effectiveHintText);
-    final helperMyanmar =
-        widget.helperText != null &&
-        (isMyanmar || AppTextField._myanmarScriptPattern.hasMatch(widget.helperText!));
-    final errorMyanmar =
-        widget.errorText != null &&
-        (isMyanmar || AppTextField._myanmarScriptPattern.hasMatch(widget.errorText!));
+    final IconData? resolvedPrefixIconData = prefixIcon is Icon ? (prefixIcon! as Icon).icon : null;
+    final Widget? customPrefix = resolvedPrefixIconData == null ? prefixIcon : null;
+    final bool useBuiltInPasswordToggle = isPassword || (obscureText && suffixIcon == null);
 
-    final field = TextFormField(
-      controller: widget.controller,
-      focusNode: widget.focusNode,
-      autofocus: widget.autofocus,
-      obscureText: widget.obscureText,
-      enabled: widget.enabled,
-      readOnly: widget.readOnly,
-      keyboardType: widget.keyboardType,
-      textInputAction: widget.textInputAction,
-      inputFormatters: widget.inputFormatters,
-      validator: widget.validator,
-      errorBuilder: widget.errorText != null
-          ? null
-          : (BuildContext context, String errorMessage) {
-              final hasMyanmarError =
-                  isMyanmar || AppTextField._myanmarScriptPattern.hasMatch(errorMessage);
-              return Text(
-                errorMessage,
-                style: AppTypography.helperText(colors.danger, myanmar: hasMyanmarError),
-                overflow: TextOverflow.ellipsis,
-                maxLines: 3,
-              );
-            },
-      onChanged: _handleChanged,
-      onFieldSubmitted: widget.onFieldSubmitted,
-      maxLines: widget.obscureText ? 1 : widget.maxLines,
-      autofillHints: widget.autofillHints,
-      style: AppTypography.body(colors.textPrimary, myanmar: valueMyanmar),
-      decoration: InputDecoration(
-        hintText: effectiveHintText,
-        hintStyle: AppTypography.body(colors.textMuted, myanmar: hintMyanmar),
-        helperText: widget.helperText,
-        helperMaxLines: 3,
-        helperStyle: widget.helperText != null
-            ? AppTypography.helperText(colors.textMuted, myanmar: helperMyanmar)
-            : null,
-        errorText: widget.errorText,
-        errorMaxLines: 3,
-        errorStyle: widget.errorText != null
-            ? AppTypography.helperText(colors.danger, myanmar: errorMyanmar)
-            : null,
-        prefixIcon: widget.prefixIcon,
-        suffixIcon: widget.suffixIcon,
-      ),
-    );
-
-    if (!widget.showVisibleLabel) {
-      return field;
-    }
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(widget.label, style: AppTypography.label(colors.textSecondary, myanmar: labelMyanmar)),
-        const SizedBox(height: 3),
-        field,
-      ],
+    return VelaTextField(
+      fieldKey: fieldKey,
+      label: showVisibleLabel ? label : null,
+      hintText: hintText ?? label,
+      helperText: helperText,
+      errorText: errorText,
+      controller: controller,
+      focusNode: focusNode,
+      prefixIcon: resolvedPrefixIconData,
+      prefixText: prefixText,
+      prefix: customPrefix,
+      suffix: useBuiltInPasswordToggle ? null : suffixIcon,
+      isPassword: useBuiltInPasswordToggle,
+      normalizeMyanmarDigits: normalizeMyanmarDigits,
+      validator: validator,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      inputFormatters: inputFormatters,
+      autofillHints: autofillHints,
+      maxLines: maxLines,
+      autofocus: autofocus,
+      readOnly: readOnly,
+      enabled: enabled,
+      onChanged: onChanged,
+      onSubmitted: onFieldSubmitted,
+      isMyanmar: context.isMyanmarLocale,
+      semanticLabel: semanticLabel,
     );
   }
 }
