@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Android 13-16 Material You monochrome silhouette (star + 2x2 POS grid cutout) -->
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M54,22.5 Q61.8,46.2 85.5,54 Q61.8,61.8 54,85.5 Q46.2,61.8 22.5,54 Q46.2,46.2 54,22.5 Z M47.8,46.0 H51.2 A1.8,1.8 0 0 1 53.0,47.8 V51.2 A1.8,1.8 0 0 1 51.2,53.0 H47.8 A1.8,1.8 0 0 1 46.0,51.2 V47.8 A1.8,1.8 0 0 1 47.8,46.0 Z M56.8,46.0 H60.2 A1.8,1.8 0 0 1 62.0,47.8 V51.2 A1.8,1.8 0 0 1 60.2,53.0 H56.8 A1.8,1.8 0 0 1 55.0,51.2 V47.8 A1.8,1.8 0 0 1 56.8,46.0 Z M47.8,55.0 H51.2 A1.8,1.8 0 0 1 53.0,56.8 V60.2 A1.8,1.8 0 0 1 51.2,62.0 H47.8 A1.8,1.8 0 0 1 46.0,60.2 V56.8 A1.8,1.8 0 0 1 47.8,55.0 Z M56.8,55.0 H60.2 A1.8,1.8 0 0 1 62.0,56.8 V60.2 A1.8,1.8 0 0 1 60.2,62.0 H56.8 A1.8,1.8 0 0 1 55.0,60.2 V56.8 A1.8,1.8 0 0 1 56.8,55.0 Z" />
+</vector>

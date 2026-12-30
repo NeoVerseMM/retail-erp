@@ -2,7 +2,12 @@ import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { describe, expect, it, vi } from "vitest";
 import type { UnitOfWorkPort } from "../../../common/application/unit-of-work.port.js";
-import { NotFoundDomainError } from "../../../common/domain/domain-error.js";
+import {
+  NotFoundDomainError,
+  UnauthorizedDomainError,
+} from "../../../common/domain/domain-error.js";
+import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
+import type { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import type { CustomerTenantContext, TenantContext } from "../../../common/domain/tenant-context.js";
 import {
   EMPTY_PUBLIC_RECEIPT_SHOP_BRANDING,
@@ -13,6 +18,7 @@ import type {
   PortalReceiptDetailRecord,
 } from "../domain/customer-portal.repository.js";
 import {
+  DeactivatePortalAccessDto,
   PortalListInvoicesQueryDto,
   PortalListReceiptsQueryDto,
 } from "../presentation/portal-customers.dto.js";
@@ -478,6 +484,106 @@ describe("PortalCustomersService", () => {
 
       expect(record).toBeNull();
       expect(findUniqueTenant).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("deactivateOwnAccess", () => {
+    it("verifies passcode outside DB tx, deactivates access under SYSTEM tx, revokes tokens, and records audit log", async () => {
+      const hasher = new PasswordHasherService();
+      const passcodeHash = await hasher.hashSecret("847291");
+      const findOwnAccessCredentials = vi.fn().mockResolvedValue({
+        customerUserId: customerPrincipal.actorId,
+        customerId: customerPrincipal.customerId,
+        phone: "09400000001",
+        passcodeHash,
+        isActive: true,
+      });
+      const deactivateOwnPortalAccess = vi.fn().mockResolvedValue(true);
+      const recordInCurrentTx = vi.fn().mockResolvedValue(undefined);
+      const txContexts: TenantContext[] = [];
+      const unitOfWork: UnitOfWorkPort = {
+        async runInTenantTransaction(ctx, work) {
+          txContexts.push(ctx);
+          return work({ tenantId: ctx.tenantId, requestId: ctx.requestId });
+        },
+      };
+
+      const service = new PortalCustomersService(
+        unitOfWork,
+        {
+          findOwnAccessCredentials,
+          deactivateOwnPortalAccess,
+        } as unknown as CustomerPortalRepositoryPort,
+        undefined,
+        hasher,
+        { recordInCurrentTx } as unknown as AuditLogsFacade,
+      );
+
+      const result = await service.deactivateOwnAccess(customerPrincipal, {
+        passcode: "847291",
+        reason: "Switching phones",
+      });
+
+      expect(result.deactivated).toBe(true);
+      expect(result.deactivatedAt).toBeTruthy();
+      expect(txContexts).toHaveLength(2);
+      expect(txContexts[0]?.actorType).toBe("CUSTOMER");
+      expect(txContexts[1]?.actorType).toBe("SYSTEM");
+      expect(deactivateOwnPortalAccess).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId: customerPrincipal.tenantId,
+          customerId: customerPrincipal.customerId,
+          customerUserId: customerPrincipal.actorId,
+        }),
+      );
+      expect(recordInCurrentTx).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "CUSTOMER_PORTAL_SELF_DEACTIVATED",
+          entityType: "customer_user",
+          entityId: customerPrincipal.actorId,
+        }),
+      );
+    });
+
+    it("rejects wrong passcode without invoking SYSTEM deactivation tx", async () => {
+      const hasher = new PasswordHasherService();
+      const passcodeHash = await hasher.hashSecret("847291");
+      const deactivateOwnPortalAccess = vi.fn();
+      const txContexts: TenantContext[] = [];
+      const unitOfWork: UnitOfWorkPort = {
+        async runInTenantTransaction(ctx, work) {
+          txContexts.push(ctx);
+          return work({ tenantId: ctx.tenantId, requestId: ctx.requestId });
+        },
+      };
+      const service = new PortalCustomersService(
+        unitOfWork,
+        {
+          findOwnAccessCredentials: vi.fn().mockResolvedValue({
+            customerUserId: customerPrincipal.actorId,
+            customerId: customerPrincipal.customerId,
+            phone: "09400000001",
+            passcodeHash,
+            isActive: true,
+          }),
+          deactivateOwnPortalAccess,
+        } as unknown as CustomerPortalRepositoryPort,
+        undefined,
+        hasher,
+      );
+
+      await expect(
+        service.deactivateOwnAccess(customerPrincipal, { passcode: "999999" }),
+      ).rejects.toBeInstanceOf(UnauthorizedDomainError);
+      expect(txContexts).toHaveLength(1);
+      expect(deactivateOwnPortalAccess).not.toHaveBeenCalled();
+    });
+
+    it("normalizes Myanmar digits in DeactivatePortalAccessDto", async () => {
+      const dto = plainToInstance(DeactivatePortalAccessDto, { passcode: "၈၄၇၂၉၁" });
+      const errors = await validate(dto);
+      expect(errors).toHaveLength(0);
+      expect(dto.passcode).toBe("847291");
     });
   });
 });

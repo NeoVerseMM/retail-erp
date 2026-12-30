@@ -1744,6 +1744,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal/me/deactivate-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Self-service deactivation of Customer Portal login access (revokes tokens; preserves immutable accounting records) */
+        post: operations["PortalCustomersController_deactivateOwnAccess_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/categories": {
         parameters: {
             query?: never;
@@ -6508,6 +6525,21 @@ export interface components {
             lifetimeRedeemed: string;
             transactions: components["schemas"]["PortalLoyaltyTransactionDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
+        };
+        DeactivatePortalAccessDto: {
+            /**
+             * @description Current 6–12 digit customer portal passcode required to confirm deactivation.
+             * @example 123456
+             */
+            passcode: string;
+            /** @example No longer need mobile access */
+            reason?: string;
+        };
+        DeactivatePortalAccessResponseDto: {
+            /** @example true */
+            deactivated: boolean;
+            /** Format: date-time */
+            deactivatedAt: string;
         };
         CategoryItemDto: {
             /** Format: uuid */
@@ -14758,6 +14790,53 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    PortalCustomersController_deactivateOwnAccess_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeactivatePortalAccessDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeactivatePortalAccessResponseDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

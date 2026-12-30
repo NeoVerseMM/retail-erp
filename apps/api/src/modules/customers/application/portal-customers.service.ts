@@ -5,8 +5,13 @@ import {
   UNIT_OF_WORK_PORT,
   type UnitOfWorkPort,
 } from "../../../common/application/unit-of-work.port.js";
-import { NotFoundDomainError } from "../../../common/domain/domain-error.js";
+import {
+  NotFoundDomainError,
+  UnauthorizedDomainError,
+} from "../../../common/domain/domain-error.js";
+import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
 import type { CustomerTenantContext } from "../../../common/domain/tenant-context.js";
+import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import {
   EMPTY_PUBLIC_RECEIPT_SHOP_BRANDING,
   type PublicReceiptShopBranding,
@@ -29,6 +34,8 @@ export class PortalCustomersService {
     @Inject(CUSTOMER_PORTAL_REPOSITORY_PORT)
     private readonly portalRepo: CustomerPortalRepositoryPort,
     @Optional() private readonly settingsFacade?: SettingsFacade,
+    @Optional() private readonly passwordHasher?: PasswordHasherService,
+    @Optional() private readonly auditLogsFacade?: AuditLogsFacade,
   ) {}
 
   async getMe(principal: CustomerTenantContext) {
@@ -206,6 +213,68 @@ export class PortalCustomersService {
         meta: buildPaginationMeta(query.page, query.limit, ledger.totalItems),
       };
     });
+  }
+
+  async deactivateOwnAccess(
+    principal: CustomerTenantContext,
+    input: { readonly passcode: string; readonly reason?: string },
+  ) {
+    // 1. Read own credentials under strict CUSTOMER dual RLS (tenant_id + customer_id)
+    const credentials = await this.unitOfWork.runInTenantTransaction(principal, () =>
+      this.portalRepo.findOwnAccessCredentials(principal.customerId, principal.actorId),
+    );
+    if (!credentials) {
+      throw new NotFoundDomainError("Customer portal account not found.", "CUSTOMER_NOT_FOUND");
+    }
+
+    // 2. Verify argon2id passcode OUTSIDE the database transaction to avoid holding connections
+    const hasher = this.passwordHasher ?? new PasswordHasherService();
+    const isValid = await hasher.verifySecret(credentials.passcodeHash, input.passcode.trim());
+    if (!isValid) {
+      throw new UnauthorizedDomainError("Invalid passcode.", "INVALID_CREDENTIALS");
+    }
+
+    // 3. Deactivate portal login, revoke all refresh tokens, and append immutable audit log
+    //    (historical invoices, payments, receipts, and loyalty ledger remain immutable).
+    const now = new Date();
+    await this.unitOfWork.runInTenantTransaction(
+      {
+        actorType: "SYSTEM",
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        requestId: principal.requestId,
+      },
+      async () => {
+        const deactivated = await this.portalRepo.deactivateOwnPortalAccess({
+          tenantId: principal.tenantId,
+          customerId: principal.customerId,
+          customerUserId: principal.actorId,
+          now,
+        });
+        if (!deactivated) {
+          throw new NotFoundDomainError("Customer portal account not found.", "CUSTOMER_NOT_FOUND");
+        }
+        await this.auditLogsFacade?.recordInCurrentTx({
+          tenantId: principal.tenantId,
+          actorId: principal.actorId,
+          actorType: "CUSTOMER",
+          action: "CUSTOMER_PORTAL_SELF_DEACTIVATED",
+          entityType: "customer_user",
+          entityId: principal.actorId,
+          oldValues: { isActive: credentials.isActive },
+          newValues: {
+            isActive: false,
+            ...(input.reason?.trim() ? { reason: input.reason.trim() } : {}),
+          },
+          requestId: principal.requestId,
+        });
+      },
+    );
+
+    return {
+      deactivated: true,
+      deactivatedAt: now.toISOString(),
+    };
   }
 
   private buildCustomPaymentMethodLabelMap(

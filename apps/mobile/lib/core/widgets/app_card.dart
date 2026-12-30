@@ -68,14 +68,24 @@ class AppCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final highContrast = context.isHighContrast;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final radius = _resolveRadius();
-    final Color? resolvedBorderColor = borderColor ?? (highContrast ? colors.controlBorder : null);
+    final Color? resolvedBorderColor =
+        borderColor ??
+        (highContrast
+            ? colors.controlBorder
+            : (isDark && groupPosition == AppCardGroupPosition.standalone
+                  ? colors.border.withValues(alpha: 0.75)
+                  : null));
     final shape = RoundedRectangleBorder(
       borderRadius: radius,
       side: resolvedBorderColor != null
           ? BorderSide(color: resolvedBorderColor, width: 1)
           : BorderSide.none,
     );
+
+    final bool showSoftLightShadow =
+        !isDark && !highContrast && groupPosition == AppCardGroupPosition.standalone;
 
     final bool showTopHairline =
         groupPosition == AppCardGroupPosition.middle || groupPosition == AppCardGroupPosition.last;
@@ -130,6 +140,19 @@ class AppCard extends StatelessWidget {
             )
           : inner,
     );
+
+    if (showSoftLightShadow) {
+      content = DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: const <BoxShadow>[
+            BoxShadow(color: Color(0x0D111625), blurRadius: 16, offset: Offset(0, 4)),
+            BoxShadow(color: Color(0x06111625), blurRadius: 3, offset: Offset(0, 1)),
+          ],
+        ),
+        child: content,
+      );
+    }
 
     if (onTap != null) {
       content = AppPressScale(

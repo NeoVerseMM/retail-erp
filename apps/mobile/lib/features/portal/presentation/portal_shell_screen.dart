@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/di/core_providers.dart';
 import '../../../core/errors/app_failure.dart';
 import '../../../core/l10n/app_l10n.dart';
 import '../../../core/network/network_connectivity.dart';
@@ -85,6 +86,7 @@ class PortalShellScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final config = ref.watch(appConfigProvider);
     final session = ref.watch(authControllerProvider).asData?.value;
     final connectivity = ref.watch(networkConnectivityProvider);
     final prefsError = ref.watch(preferencesControllerProvider.select((s) => s.errorMessage));
@@ -161,16 +163,16 @@ class PortalShellScreen extends ConsumerWidget {
       );
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: toolbarHeight,
-        title: MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.34,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
+    final canSwitchShop = activeIndex == 0 && !config.isWhiteLabelLocked;
+    final titleColumn = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Flexible(
+              child: Text(
                 primaryTitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -181,18 +183,61 @@ class PortalShellScreen extends ConsumerWidget {
                   forceLineHeight: primaryMyanmar,
                 ),
               ),
-              if (hasSubtitle)
-                Text(
-                  secondaryTitle,
-                  style: AppTypography.withMyanmarSafety(
-                    AppTypography.caption(colors.textMuted, myanmar: secondaryMyanmar),
-                    forceLineHeight: secondaryMyanmar,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+            ),
+            if (canSwitchShop) ...<Widget>[
+              const SizedBox(width: 2),
+              Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: colors.textSecondary),
             ],
+          ],
+        ),
+        if (hasSubtitle)
+          Text(
+            secondaryTitle,
+            style: AppTypography.withMyanmarSafety(
+              AppTypography.caption(colors.textMuted, myanmar: secondaryMyanmar),
+              forceLineHeight: secondaryMyanmar,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
+      ],
+    );
+
+    final Widget appBarTitleContent = activeIndex == 0
+        ? Row(
+            children: <Widget>[
+              const VelaBrandMark(size: 34, elevated: false),
+              const SizedBox(width: AppSpacing.sm + 2),
+              Expanded(child: titleColumn),
+            ],
+          )
+        : titleColumn;
+
+    return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: toolbarHeight,
+        title: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.34,
+          child: canSwitchShop
+              ? Semantics(
+                  button: true,
+                  hint: l10n.switchOrAddShopLabel,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    onTap: () => showShopSwitcherSheet(context),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: AppTouchTarget.minSize,
+                        minHeight: AppTouchTarget.minSize,
+                      ),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: appBarTitleContent,
+                      ),
+                    ),
+                  ),
+                )
+              : appBarTitleContent,
         ),
         actions: <Widget>[
           PreferencesAppBarButton(monogramName: activeIndex == 0 ? customerName : null),

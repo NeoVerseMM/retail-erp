@@ -174,12 +174,12 @@ void main() {
         expect(find.text(AppL10n.en.sessionRestoreOfflineMessage), findsNothing);
         await expectAccessible(tester);
 
-        // Also verify Dark mode Myanmar a11y at 2.0x scale via PreferencesSheet.
+        // Also verify Dark mode Myanmar a11y at 2.0x scale via CustomerSettingsScreen (/settings).
         await tester.tap(find.byTooltip(AppL10n.my.preferencesTooltip));
         await tester.pumpAndSettle();
         await tester.tap(find.text(AppL10n.my.themeDark));
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip(AppL10n.my.closeTooltip));
+        await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
         await expectAccessible(tester);
 

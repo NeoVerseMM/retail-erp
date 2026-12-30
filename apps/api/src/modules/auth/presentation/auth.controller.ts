@@ -48,6 +48,26 @@ import {
   toStaffMembershipDto,
 } from "./auth-response.helper.js";
 
+function isNativeMobileClient(req: RequestWithContext): boolean {
+  const platformHeader = req.headers["x-client-platform"];
+  const clientPlatform = (
+    Array.isArray(platformHeader) ? (platformHeader[0] ?? "") : (platformHeader ?? "")
+  )
+    .trim()
+    .toLowerCase();
+  const hasHeaderValue = (header: string | string[] | undefined): boolean => {
+    if (typeof header === "string") return header.trim().length > 0;
+    if (Array.isArray(header)) return header.some((v) => v.trim().length > 0);
+    return false;
+  };
+  const hasBrowserHeaders =
+    hasHeaderValue(req.headers.origin) ||
+    hasHeaderValue(req.headers["sec-fetch-site"]) ||
+    hasHeaderValue(req.headers["sec-fetch-mode"]) ||
+    hasHeaderValue(req.headers.referer);
+  return clientPlatform === "mobile" && !hasBrowserHeaders;
+}
+
 function extractPosDeviceToken(
   req: RequestWithContext,
   posDeviceCookieName: string,
@@ -88,10 +108,14 @@ export class AuthController {
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
   @ApiForbiddenResponse({ type: ApiErrorResponseDto })
   async staffLogin(
+    @Req() req: RequestWithContext,
     @Body() body: StaffLoginDto,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthSessionResponseDto> {
     const session = await this.authService.staffLogin(body);
+    if (session.actorType === "STAFF" && isNativeMobileClient(req)) {
+      return toAuthSessionResponse(session, true);
+    }
     setWebAuthCookies(this.configService, res, session);
     return toAuthSessionResponse(session, false);
   }
@@ -121,7 +145,7 @@ export class AuthController {
       terminalId: body.terminalId,
       deviceToken,
     });
-    if (fromBody) {
+    if (fromBody && !isNativeMobileClient(req)) {
       res.cookie(posDeviceCookieName, deviceToken, buildPosDeviceCookieOptions(secure));
     }
     return members.map((m) => ({ ...m }));
@@ -143,7 +167,11 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthSessionResponseDto> {
     const { posDeviceCookieName } = getAuthCookieNames(this.configService);
-    const { deviceToken } = extractPosDeviceToken(req, posDeviceCookieName, body.deviceToken);
+    const { deviceToken, fromBody } = extractPosDeviceToken(
+      req,
+      posDeviceCookieName,
+      body.deviceToken,
+    );
     const session = await this.authService.staffPinLogin({
       domainCode: body.domainCode,
       terminalId: body.terminalId,
@@ -151,6 +179,9 @@ export class AuthController {
       membershipId: body.membershipId,
       pin: body.pin,
     });
+    if (session.actorType === "STAFF" && fromBody && isNativeMobileClient(req)) {
+      return toAuthSessionResponse(session, true);
+    }
     setWebAuthCookies(this.configService, res, session);
     return toAuthSessionResponse(session, false);
   }
@@ -219,7 +250,10 @@ export class AuthController {
     const rawToken = cookieToken ?? body.refreshToken;
     const session = await this.authService.refreshSession(rawToken);
 
-    if (session.actorType === "CUSTOMER") {
+    if (
+      session.actorType === "CUSTOMER" ||
+      (session.actorType === "STAFF" && !cookieToken && isNativeMobileClient(req))
+    ) {
       return toAuthSessionResponse(session, true);
     }
 

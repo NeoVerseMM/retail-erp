@@ -19,6 +19,8 @@ import 'package:retail_erp_mobile/features/auth/domain/auth_models.dart';
 import 'package:retail_erp_mobile/features/auth/domain/auth_repository.dart';
 import 'package:retail_erp_mobile/features/portal/domain/portal_models.dart';
 import 'package:retail_erp_mobile/features/portal/domain/portal_repository.dart';
+import 'package:retail_erp_mobile/features/settings/presentation/customer_diagnostics_screen.dart';
+import 'package:retail_erp_mobile/features/settings/presentation/customer_settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockAuthRepository extends Mock implements AuthRepository {}
@@ -669,23 +671,22 @@ void main() {
           expect(find.byType(NavigationRail), findsNothing);
           expect(find.byType(BackdropFilter), findsNothing);
 
-          // Opening PreferencesSheet and stacking DiagnosticsSheet keeps 0 BackdropFilters.
+          // Pushing CustomerSettingsScreen and CustomerDiagnosticsScreen keeps 0 BackdropFilters.
           await tester.tap(find.byTooltip(AppL10n.en.preferencesTooltip));
           await tester.pumpAndSettle();
-          expect(find.byType(PreferencesSheet), findsOneWidget);
-          expect(find.byType(AppBottomSheetScaffold), findsOneWidget);
+          expect(find.byType(CustomerSettingsScreen), findsOneWidget);
           expect(find.byType(BackdropFilter), findsNothing);
 
           await tester.tap(find.text(AppL10n.en.serverAndErrorLogsLabel));
           await tester.pumpAndSettle();
-          expect(find.byType(DiagnosticsSheet), findsOneWidget);
+          expect(find.byType(CustomerDiagnosticsScreen), findsOneWidget);
           expect(find.byType(BackdropFilter), findsNothing);
 
-          await tester.tap(find.byTooltip(AppL10n.en.closeTooltip).last);
+          await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
           expect(find.byType(BackdropFilter), findsNothing);
 
-          await tester.tap(find.byTooltip(AppL10n.en.closeTooltip));
+          await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
           expect(find.byType(BackdropFilter), findsNothing);
 
@@ -895,18 +896,19 @@ void main() {
           await tester.pumpAndSettle();
           await _expectPortalAccessibility(tester);
 
-          // Open PreferencesSheet at 2.0x textScale
+          // Open CustomerSettingsScreen at 2.0x textScale
           await tester.tap(find.byTooltip(AppL10n.en.preferencesTooltip));
           await tester.pumpAndSettle();
-          expect(find.byType(PreferencesSheet), findsOneWidget);
+          expect(find.byType(CustomerSettingsScreen), findsOneWidget);
           await _expectPortalAccessibility(tester);
-          await tester.tap(find.byTooltip(AppL10n.en.closeTooltip));
+          await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
 
-          // Trigger inline login failure to expose and inspect DiagnosticsSheet
+          // Trigger inline login failure to expose and inspect CustomerDiagnosticsScreen
+          // Field 0 is Shop Code (prefilled DUWUNSTAR in dev); fields 1 and 2 are Phone & Passcode.
           final Finder fields = find.byType(TextFormField);
-          await tester.enterText(fields.at(0), '09400000001');
-          await tester.enterText(fields.at(1), '123456');
+          await tester.enterText(fields.at(1), '09400000001');
+          await tester.enterText(fields.at(2), '123456');
           final Finder signInBtn = find.text(AppL10n.en.signInCustomerPortal);
           await tester.ensureVisible(signInBtn);
           await tester.pumpAndSettle();
@@ -918,7 +920,7 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(diagBtn);
           await tester.pumpAndSettle();
-          expect(find.byType(DiagnosticsSheet), findsOneWidget);
+          expect(find.byType(CustomerDiagnosticsScreen), findsOneWidget);
           await _expectPortalAccessibility(tester);
         } finally {
           handle.dispose();
@@ -1086,26 +1088,19 @@ void main() {
           await tester.pageBack();
           await tester.pumpAndSettle();
 
-          // Loyalty -> PreferencesSheet -> Toggle MY + Dark -> Close
+          // Loyalty -> CustomerSettingsScreen -> Toggle MY + Dark -> Back
           await tester.tap(find.text(AppL10n.en.portalNavLoyalty).last);
           await tester.pumpAndSettle();
           expect(find.text(AppL10n.en.availableLoyaltyBalanceLabel), findsOneWidget);
 
           await tester.tap(find.byTooltip(AppL10n.en.preferencesTooltip));
           await tester.pumpAndSettle();
-          expect(find.byType(PreferencesSheet), findsOneWidget);
-          expect(
-            find.descendant(
-              of: find.byType(PreferencesSheet),
-              matching: find.byType(AppBottomSheetScaffold),
-            ),
-            findsOneWidget,
-          );
+          expect(find.byType(CustomerSettingsScreen), findsOneWidget);
           expect(find.byType(BackdropFilter), findsNothing);
 
           await tester.tap(
             find.descendant(
-              of: find.byType(PreferencesSheet),
+              of: find.byType(CustomerSettingsScreen),
               matching: find.text(AppL10n.en.languageMyanmar),
             ),
           );
@@ -1114,7 +1109,7 @@ void main() {
           await tester.tap(find.text(AppL10n.my.themeDark));
           await tester.pumpAndSettle();
 
-          await tester.tap(find.byTooltip(AppL10n.my.closeTooltip));
+          await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
 
           expect(find.text(AppL10n.my.availableLoyaltyBalanceLabel), findsOneWidget);

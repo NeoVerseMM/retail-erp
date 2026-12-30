@@ -253,7 +253,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // First open Diagnostics from PreferencesSheet -> Server & Error Logs button
+        // First open Diagnostics from CustomerSettingsScreen -> Server & Error Logs button
         await tester.tap(find.byTooltip(AppL10n.en.preferencesTooltip));
         await tester.pumpAndSettle();
         final prefsDiagBtn = find.text(AppL10n.en.serverAndErrorLogsLabel);
@@ -263,14 +263,14 @@ void main() {
         expect(find.text(AppL10n.en.diagnosticsTitle), findsOneWidget);
         await expectAccessible(tester);
 
-        await tester.tap(find.byTooltip(AppL10n.en.closeTooltip).last);
+        await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip(AppL10n.en.closeTooltip).last);
+        await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
 
         // Trigger login error -> View Error Logs & Server Settings appears below AppErrorBanner
-        await tester.enterText(find.byType(TextFormField).at(0), '09400000001');
-        await tester.enterText(find.byType(TextFormField).at(1), '123456');
+        await tester.enterText(find.byType(TextFormField).at(1), '09400000001');
+        await tester.enterText(find.byType(TextFormField).at(2), '123456');
         final signInBtn = find.text(AppL10n.en.signInCustomerPortal);
         await tester.ensureVisible(signInBtn);
         await tester.tap(signInBtn);
@@ -377,8 +377,8 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          await tester.enterText(find.byType(TextFormField).at(0), '09400000001');
-          await tester.enterText(find.byType(TextFormField).at(1), '123456');
+          await tester.enterText(find.byType(TextFormField).at(1), '09400000001');
+          await tester.enterText(find.byType(TextFormField).at(2), '123456');
           final signInBtn = find.text(l10n.signInCustomerPortal);
           await tester.ensureVisible(signInBtn);
           await tester.tap(signInBtn);
@@ -396,8 +396,11 @@ void main() {
 
           // Release DiagnosticsSheet shows ONLY version, tenantCode, and latestRequestId.
           expect(find.text(l10n.supportInfoTitle), findsOneWidget);
-          expect(find.text('0.1.0+1'), findsOneWidget);
-          expect(find.text('DUWUNSTAR'), findsOneWidget);
+          expect(find.text('1.0.0+1'), findsOneWidget);
+          expect(
+            find.descendant(of: find.byType(DiagnosticsSheet), matching: find.text('DUWUNSTAR')),
+            findsOneWidget,
+          );
           expect(find.text('req-prod-9988'), findsOneWidget);
 
           // Raw HTTP URLs, Server URL controls, filter chips, and Copy All Logs are hidden!

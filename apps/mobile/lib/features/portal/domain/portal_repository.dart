@@ -17,4 +17,6 @@ abstract interface class PortalRepository {
   Future<PortalReceiptDetail> getReceiptDetail(String id);
 
   Future<PortalLoyaltySummary> getLoyalty({int page = 1, int limit = 25});
+
+  Future<void> deactivateOwnAccess({required String passcode, String? reason});
 }

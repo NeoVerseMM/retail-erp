@@ -8,8 +8,9 @@ import 'package:retail_erp_mobile/app.dart';
 import 'package:retail_erp_mobile/core/l10n/app_l10n.dart';
 import 'package:retail_erp_mobile/core/logging/app_logger.dart';
 import 'package:retail_erp_mobile/core/preferences/preferences_models.dart';
-import 'package:retail_erp_mobile/core/widgets/app_widgets.dart';
 import 'package:retail_erp_mobile/features/auth/domain/auth_models.dart';
+import 'package:retail_erp_mobile/features/settings/presentation/customer_diagnostics_screen.dart';
+import 'package:retail_erp_mobile/features/settings/presentation/customer_settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'golden_test_helper.dart';
@@ -209,15 +210,16 @@ void main() {
           'goldens/portal_loyalty_${combo.id}.png',
         );
 
-        // 7. PreferencesSheet
+        // 7. CustomerSettingsScreen
         await tester.tap(find.byTooltip(l10n.preferencesTooltip));
         await tester.pumpAndSettle();
+        expect(find.byType(CustomerSettingsScreen), findsOneWidget);
         await _expectGoldenIfPresent(
           find.byType(RetailErpApp),
           'goldens/preferences_sheet_${combo.id}.png',
         );
 
-        // 8. DiagnosticsSheet
+        // 8. CustomerDiagnosticsScreen
         await tester.tap(find.text(l10n.serverAndErrorLogsLabel));
         await tester.pumpAndSettle();
         await _expectGoldenIfPresent(
@@ -225,7 +227,7 @@ void main() {
           'goldens/diagnostics_sheet_${combo.id}.png',
         );
 
-        expect(find.byType(DiagnosticsSheet), findsOneWidget);
+        expect(find.byType(CustomerDiagnosticsScreen), findsOneWidget);
       });
     }
 

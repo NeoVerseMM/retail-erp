@@ -1,0 +1,642 @@
+import 'package:decimal/decimal.dart';
+import 'package:flutter/foundation.dart';
+
+enum PosPaymentMethod {
+  cash('CASH', 'Cash'),
+  kpay('KPAY', 'KBZPay'),
+  mmqr('MMQR', 'MMQR / WavePay'),
+  bankTransfer('BANK_TRANSFER', 'Bank Transfer'),
+  card('CARD', 'Card');
+
+  const PosPaymentMethod(this.apiValue, this.label);
+
+  final String apiValue;
+  final String label;
+
+  static PosPaymentMethod fromApi(String raw) => values.firstWhere(
+    (m) => m.apiValue == raw.trim().toUpperCase(),
+    orElse: () => PosPaymentMethod.cash,
+  );
+}
+
+enum PosDiscountType { none, fixed, percentage }
+
+enum OfflineSaleStatus { pending, synced, failed }
+
+@immutable
+class PosBranch {
+  const PosBranch({
+    required this.id,
+    required this.code,
+    required this.name,
+    this.nameSecondary,
+    this.address,
+    this.phone,
+    this.isDefault = false,
+    this.isActive = true,
+  });
+
+  final String id;
+  final String code;
+  final String name;
+  final String? nameSecondary;
+  final String? address;
+  final String? phone;
+  final bool isDefault;
+  final bool isActive;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'code': code,
+    'name': name,
+    'nameSecondary': nameSecondary,
+    'address': address,
+    'phone': phone,
+    'isDefault': isDefault,
+    'isActive': isActive,
+  };
+
+  factory PosBranch.fromJson(Map<String, dynamic> json) => PosBranch(
+    id: json['id'] as String? ?? '',
+    code: json['code'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    nameSecondary: (json['nameSecondary'] as String?)?.trim(),
+    address: (json['address'] as String?)?.trim(),
+    phone: (json['phone'] as String?)?.trim(),
+    isDefault: json['isDefault'] == true,
+    isActive: json['isActive'] != false,
+  );
+}
+
+@immutable
+class PosCustomer {
+  const PosCustomer({
+    required this.id,
+    required this.code,
+    required this.name,
+    this.nameSecondary,
+    this.phone,
+    this.isWalkIn = false,
+    this.creditLimit,
+    this.outstandingArBalance = '0',
+    this.availableCreditBalance = '0',
+  });
+
+  final String id;
+  final String code;
+  final String name;
+  final String? nameSecondary;
+  final String? phone;
+  final bool isWalkIn;
+  final String? creditLimit;
+  final String outstandingArBalance;
+  final String availableCreditBalance;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'code': code,
+    'name': name,
+    'nameSecondary': nameSecondary,
+    'phone': phone,
+    'isWalkIn': isWalkIn,
+    'creditLimit': creditLimit,
+    'outstandingArBalance': outstandingArBalance,
+    'availableCreditBalance': availableCreditBalance,
+  };
+
+  factory PosCustomer.fromJson(Map<String, dynamic> json) => PosCustomer(
+    id: json['id'] as String? ?? '',
+    code: json['code'] as String? ?? '',
+    name: json['name'] as String? ?? 'Customer',
+    nameSecondary: (json['nameSecondary'] as String?)?.trim(),
+    phone: (json['phone'] as String?)?.trim(),
+    isWalkIn: json['isWalkIn'] == true,
+    creditLimit: json['creditLimit']?.toString(),
+    outstandingArBalance: json['outstandingArBalance']?.toString() ?? '0',
+    availableCreditBalance: json['availableCreditBalance']?.toString() ?? '0',
+  );
+}
+
+@immutable
+class PosShopProfile {
+  const PosShopProfile({
+    required this.name,
+    this.nameSecondary,
+    this.phone,
+    this.address,
+    this.tagline,
+    this.kbzPayPhone,
+    this.kbzPayName,
+    this.wavePayPhone,
+    this.wavePayName,
+    this.receiptHeaderNote,
+    this.receiptFooterNote,
+    this.quantityScale = 2,
+  });
+
+  final String name;
+  final String? nameSecondary;
+  final String? phone;
+  final String? address;
+  final String? tagline;
+  final String? kbzPayPhone;
+  final String? kbzPayName;
+  final String? wavePayPhone;
+  final String? wavePayName;
+  final String? receiptHeaderNote;
+  final String? receiptFooterNote;
+  final int quantityScale;
+
+  String? get formattedReceiptFooter {
+    final parts = <String>[];
+    if (kbzPayPhone != null && kbzPayPhone!.trim().isNotEmpty) {
+      final holder = (kbzPayName != null && kbzPayName!.trim().isNotEmpty)
+          ? ' (${kbzPayName!.trim()})'
+          : '';
+      parts.add('KBZPay: ${kbzPayPhone!.trim()}$holder');
+    }
+    if (wavePayPhone != null && wavePayPhone!.trim().isNotEmpty) {
+      final holder = (wavePayName != null && wavePayName!.trim().isNotEmpty)
+          ? ' (${wavePayName!.trim()})'
+          : '';
+      parts.add('WavePay: ${wavePayPhone!.trim()}$holder');
+    }
+    if (receiptFooterNote != null && receiptFooterNote!.trim().isNotEmpty) {
+      parts.add(receiptFooterNote!.trim());
+    }
+    return parts.isEmpty ? null : parts.join('\n');
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'name': name,
+    'nameSecondary': nameSecondary,
+    'phone': phone,
+    'address': address,
+    'tagline': tagline,
+    'kbzPayPhone': kbzPayPhone,
+    'kbzPayName': kbzPayName,
+    'wavePayPhone': wavePayPhone,
+    'wavePayName': wavePayName,
+    'receiptHeaderNote': receiptHeaderNote,
+    'receiptFooterNote': receiptFooterNote,
+    'quantityScale': quantityScale,
+  };
+
+  factory PosShopProfile.fromJson(Map<String, dynamic> json) => PosShopProfile(
+    name: json['name'] as String? ?? '',
+    nameSecondary: (json['nameSecondary'] as String?)?.trim(),
+    phone: (json['phone'] as String?)?.trim(),
+    address: (json['address'] as String?)?.trim(),
+    tagline: (json['tagline'] as String?)?.trim(),
+    kbzPayPhone: (json['kbzPayPhone'] as String?)?.trim(),
+    kbzPayName: (json['kbzPayName'] as String?)?.trim(),
+    wavePayPhone: (json['wavePayPhone'] as String?)?.trim(),
+    wavePayName: (json['wavePayName'] as String?)?.trim(),
+    receiptHeaderNote: (json['receiptHeaderNote'] as String?)?.trim(),
+    receiptFooterNote: (json['receiptFooterNote'] as String?)?.trim(),
+    quantityScale: (json['quantityScale'] as num?)?.toInt() ?? 2,
+  );
+}
+
+@immutable
+class PosOwnerSnapshot {
+  const PosOwnerSnapshot({
+    required this.netSales,
+    required this.grossSales,
+    required this.cashSales,
+    required this.kpaySales,
+    required this.mmqrSales,
+    required this.creditSales,
+    required this.invoiceCount,
+    this.lowStockCount = 0,
+    this.outOfStockCount = 0,
+    this.openSessionsCount = 0,
+    this.totalOpenAr = '0',
+  });
+
+  final String netSales;
+  final String grossSales;
+  final String cashSales;
+  final String kpaySales;
+  final String mmqrSales;
+  final String creditSales;
+  final int invoiceCount;
+  final int lowStockCount;
+  final int outOfStockCount;
+  final int openSessionsCount;
+  final String totalOpenAr;
+}
+
+@immutable
+class PosUnitOption {
+  const PosUnitOption({
+    required this.unitId,
+    required this.unitCode,
+    required this.unitName,
+    required this.factorToBase,
+    required this.defaultUnitPrice,
+    required this.allowsDecimal,
+    this.isDefaultSaleUnit = false,
+  });
+
+  final String unitId;
+  final String unitCode;
+  final String unitName;
+  final String factorToBase;
+  final String defaultUnitPrice;
+  final bool allowsDecimal;
+  final bool isDefaultSaleUnit;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'unitId': unitId,
+    'unitCode': unitCode,
+    'unitName': unitName,
+    'factorToBase': factorToBase,
+    'defaultUnitPrice': defaultUnitPrice,
+    'allowsDecimal': allowsDecimal,
+    'isDefaultSaleUnit': isDefaultSaleUnit,
+  };
+
+  factory PosUnitOption.fromJson(Map<String, dynamic> json) => PosUnitOption(
+    unitId: json['unitId'] as String? ?? '',
+    unitCode: json['unitCode'] as String? ?? '',
+    unitName: json['unitName'] as String? ?? '',
+    factorToBase: json['factorToBase']?.toString() ?? '1',
+    defaultUnitPrice: json['defaultUnitPrice']?.toString() ?? '0',
+    allowsDecimal: json['allowsDecimal'] == true,
+    isDefaultSaleUnit: json['isDefaultSaleUnit'] == true,
+  );
+}
+
+@immutable
+class PosCatalogItem {
+  const PosCatalogItem({
+    required this.productId,
+    required this.sku,
+    this.barcode,
+    required this.name,
+    this.nameSecondary,
+    this.categoryName,
+    required this.baseUnitId,
+    required this.baseUnitCode,
+    required this.sellingPrice,
+    required this.taxRate,
+    this.reorderLevel = '0',
+    required this.availableStock,
+    required this.units,
+  });
+
+  final String productId;
+  final String sku;
+  final String? barcode;
+  final String name;
+  final String? nameSecondary;
+  final String? categoryName;
+  final String baseUnitId;
+  final String baseUnitCode;
+  final String sellingPrice;
+  final String taxRate;
+  final String reorderLevel;
+  final String availableStock;
+  final List<PosUnitOption> units;
+
+  PosUnitOption get defaultUnit {
+    if (units.isEmpty) {
+      return PosUnitOption(
+        unitId: baseUnitId,
+        unitCode: baseUnitCode,
+        unitName: baseUnitCode,
+        factorToBase: '1',
+        defaultUnitPrice: sellingPrice,
+        allowsDecimal: false,
+      );
+    }
+    for (final unit in units) {
+      if (unit.isDefaultSaleUnit) return unit;
+    }
+    return units.first;
+  }
+
+  PosCatalogItem copyWith({String? availableStock}) => PosCatalogItem(
+    productId: productId,
+    sku: sku,
+    barcode: barcode,
+    name: name,
+    nameSecondary: nameSecondary,
+    categoryName: categoryName,
+    baseUnitId: baseUnitId,
+    baseUnitCode: baseUnitCode,
+    sellingPrice: sellingPrice,
+    taxRate: taxRate,
+    reorderLevel: reorderLevel,
+    availableStock: availableStock ?? this.availableStock,
+    units: units,
+  );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'productId': productId,
+    'sku': sku,
+    'barcode': barcode,
+    'name': name,
+    'nameSecondary': nameSecondary,
+    'categoryName': categoryName,
+    'baseUnitId': baseUnitId,
+    'baseUnitCode': baseUnitCode,
+    'sellingPrice': sellingPrice,
+    'taxRate': taxRate,
+    'reorderLevel': reorderLevel,
+    'availableStock': availableStock,
+    'units': units.map((u) => u.toJson()).toList(growable: false),
+  };
+
+  factory PosCatalogItem.fromJson(Map<String, dynamic> json) => PosCatalogItem(
+    productId: json['productId'] as String? ?? json['id'] as String? ?? '',
+    sku: json['sku'] as String? ?? '',
+    barcode: json['barcode'] as String?,
+    name: json['name'] as String? ?? '',
+    nameSecondary: json['nameSecondary'] as String?,
+    categoryName: json['categoryName'] as String?,
+    baseUnitId: json['baseUnitId'] as String? ?? '',
+    baseUnitCode: json['baseUnitCode'] as String? ?? 'PCS',
+    sellingPrice:
+        json['sellingPrice']?.toString() ?? json['defaultSellingPrice']?.toString() ?? '0',
+    taxRate: json['taxRate']?.toString() ?? '0',
+    reorderLevel: json['reorderLevel']?.toString() ?? '0',
+    availableStock: json['availableStock']?.toString() ?? '0',
+    units: ((json['units'] as List<dynamic>?) ?? const <dynamic>[])
+        .whereType<Map<String, dynamic>>()
+        .map(PosUnitOption.fromJson)
+        .toList(growable: false),
+  );
+}
+
+@immutable
+class PosCartLine {
+  const PosCartLine({
+    required this.product,
+    required this.unit,
+    required this.quantity,
+    required this.unitPrice,
+  });
+
+  final PosCatalogItem product;
+  final PosUnitOption unit;
+  final String quantity;
+  final String unitPrice;
+
+  PosCartLine copyWith({PosUnitOption? unit, String? quantity, String? unitPrice}) => PosCartLine(
+    product: product,
+    unit: unit ?? this.unit,
+    quantity: quantity ?? this.quantity,
+    unitPrice: unitPrice ?? this.unitPrice,
+  );
+}
+
+@immutable
+class OfflineQueuedSaleLine {
+  const OfflineQueuedSaleLine({
+    required this.productId,
+    required this.productName,
+    required this.unitId,
+    required this.unitCode,
+    required this.quantity,
+    required this.baseQuantity,
+    required this.unitPrice,
+    required this.lineTotal,
+  });
+
+  final String productId;
+  final String productName;
+  final String unitId;
+  final String unitCode;
+  final String quantity;
+  final String baseQuantity;
+  final String unitPrice;
+  final String lineTotal;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'productId': productId,
+    'productName': productName,
+    'unitId': unitId,
+    'unitCode': unitCode,
+    'quantity': quantity,
+    'baseQuantity': baseQuantity,
+    'unitPrice': unitPrice,
+    'lineTotal': lineTotal,
+  };
+
+  factory OfflineQueuedSaleLine.fromJson(Map<String, dynamic> json) => OfflineQueuedSaleLine(
+    productId: json['productId'] as String? ?? '',
+    productName: json['productName'] as String? ?? '',
+    unitId: json['unitId'] as String? ?? '',
+    unitCode: json['unitCode'] as String? ?? '',
+    quantity: json['quantity']?.toString() ?? '1',
+    baseQuantity: json['baseQuantity']?.toString() ?? '1',
+    unitPrice: json['unitPrice']?.toString() ?? '0',
+    lineTotal: json['lineTotal']?.toString() ?? '0',
+  );
+}
+
+@immutable
+class PosPaymentTender {
+  const PosPaymentTender({required this.paymentMethod, required this.amount, this.referenceNo});
+
+  final PosPaymentMethod paymentMethod;
+  final String amount;
+  final String? referenceNo;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'paymentMethod': paymentMethod.apiValue,
+    'amount': amount,
+    if (referenceNo != null && referenceNo!.trim().isNotEmpty) 'referenceNo': referenceNo!.trim(),
+  };
+
+  factory PosPaymentTender.fromJson(Map<String, dynamic> json) => PosPaymentTender(
+    paymentMethod: PosPaymentMethod.fromApi(json['paymentMethod'] as String? ?? 'CASH'),
+    amount: json['amount']?.toString() ?? '0',
+    referenceNo: (json['referenceNo'] as String?)?.trim(),
+  );
+}
+
+@immutable
+class OfflineQueuedSale {
+  const OfflineQueuedSale({
+    required this.idempotencyKey,
+    required this.offlineReceiptNumber,
+    required this.branchId,
+    required this.customerId,
+    required this.customerName,
+    required this.cashierName,
+    required this.soldAtIso,
+    required this.paymentMethod,
+    required this.subtotal,
+    required this.discountAmount,
+    required this.taxAmount,
+    required this.grandTotal,
+    required this.amountTendered,
+    required this.changeDue,
+    required this.lines,
+    this.discountType = PosDiscountType.none,
+    this.discountValue = '',
+    this.splitPayments = const <PosPaymentTender>[],
+    this.isCreditSale = false,
+    this.parkedSaleId,
+    this.discountOverrideToken,
+    this.creditLimitApprovalToken,
+    this.status = OfflineSaleStatus.pending,
+    this.syncedInvoiceNumber,
+    this.lastError,
+  });
+
+  final String idempotencyKey;
+  final String offlineReceiptNumber;
+  final String branchId;
+  final String customerId;
+  final String customerName;
+  final String cashierName;
+  final String soldAtIso;
+  final PosPaymentMethod paymentMethod;
+  final String subtotal;
+  final String discountAmount;
+  final String taxAmount;
+  final String grandTotal;
+  final String amountTendered;
+  final String changeDue;
+  final List<OfflineQueuedSaleLine> lines;
+  final PosDiscountType discountType;
+  final String discountValue;
+  final List<PosPaymentTender> splitPayments;
+  final bool isCreditSale;
+  final String? parkedSaleId;
+  final String? discountOverrideToken;
+  final String? creditLimitApprovalToken;
+  final OfflineSaleStatus status;
+  final String? syncedInvoiceNumber;
+  final String? lastError;
+
+  OfflineQueuedSale copyWith({
+    OfflineSaleStatus? status,
+    String? syncedInvoiceNumber,
+    String? lastError,
+    bool clearError = false,
+    bool clearApprovalTokens = false,
+    String? idempotencyKey,
+    String? creditLimitApprovalToken,
+  }) => OfflineQueuedSale(
+    idempotencyKey: idempotencyKey ?? this.idempotencyKey,
+    offlineReceiptNumber: offlineReceiptNumber,
+    branchId: branchId,
+    customerId: customerId,
+    customerName: customerName,
+    cashierName: cashierName,
+    soldAtIso: soldAtIso,
+    paymentMethod: paymentMethod,
+    subtotal: subtotal,
+    discountAmount: discountAmount,
+    taxAmount: taxAmount,
+    grandTotal: grandTotal,
+    amountTendered: amountTendered,
+    changeDue: changeDue,
+    lines: lines,
+    discountType: discountType,
+    discountValue: discountValue,
+    splitPayments: splitPayments,
+    isCreditSale: isCreditSale,
+    parkedSaleId: parkedSaleId,
+    discountOverrideToken: clearApprovalTokens ? null : discountOverrideToken,
+    creditLimitApprovalToken: clearApprovalTokens
+        ? null
+        : (creditLimitApprovalToken ?? this.creditLimitApprovalToken),
+    status: status ?? this.status,
+    syncedInvoiceNumber: syncedInvoiceNumber ?? this.syncedInvoiceNumber,
+    lastError: clearError ? null : (lastError ?? this.lastError),
+  );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'idempotencyKey': idempotencyKey,
+    'offlineReceiptNumber': offlineReceiptNumber,
+    'branchId': branchId,
+    'customerId': customerId,
+    'customerName': customerName,
+    'cashierName': cashierName,
+    'soldAtIso': soldAtIso,
+    'paymentMethod': paymentMethod.apiValue,
+    'subtotal': subtotal,
+    'discountAmount': discountAmount,
+    'taxAmount': taxAmount,
+    'grandTotal': grandTotal,
+    'amountTendered': amountTendered,
+    'changeDue': changeDue,
+    'lines': lines.map((l) => l.toJson()).toList(growable: false),
+    'discountType': discountType.name,
+    'discountValue': discountValue,
+    if (splitPayments.isNotEmpty)
+      'splitPayments': splitPayments.map((p) => p.toJson()).toList(growable: false),
+    'isCreditSale': isCreditSale,
+    if (parkedSaleId != null && parkedSaleId!.isNotEmpty) 'parkedSaleId': parkedSaleId,
+    'status': status.name,
+    'syncedInvoiceNumber': syncedInvoiceNumber,
+    'lastError': lastError,
+  };
+
+  factory OfflineQueuedSale.fromJson(Map<String, dynamic> json) => OfflineQueuedSale(
+    idempotencyKey: json['idempotencyKey'] as String? ?? '',
+    offlineReceiptNumber: json['offlineReceiptNumber'] as String? ?? '',
+    branchId: json['branchId'] as String? ?? '',
+    customerId: json['customerId'] as String? ?? '',
+    customerName: json['customerName'] as String? ?? 'Walk-in Customer',
+    cashierName: json['cashierName'] as String? ?? '',
+    soldAtIso: json['soldAtIso'] as String? ?? '',
+    paymentMethod: PosPaymentMethod.fromApi(json['paymentMethod'] as String? ?? 'CASH'),
+    subtotal: json['subtotal']?.toString() ?? '0',
+    discountAmount: json['discountAmount']?.toString() ?? '0',
+    taxAmount: json['taxAmount']?.toString() ?? '0',
+    grandTotal: json['grandTotal']?.toString() ?? '0',
+    amountTendered: json['amountTendered']?.toString() ?? '0',
+    changeDue: json['changeDue']?.toString() ?? '0',
+    lines: ((json['lines'] as List<dynamic>?) ?? const <dynamic>[])
+        .whereType<Map<String, dynamic>>()
+        .map(OfflineQueuedSaleLine.fromJson)
+        .toList(growable: false),
+    discountType: PosDiscountType.values.firstWhere(
+      (v) => v.name == (json['discountType'] as String? ?? 'none'),
+      orElse: () => PosDiscountType.none,
+    ),
+    discountValue: json['discountValue']?.toString() ?? '',
+    splitPayments: ((json['splitPayments'] as List<dynamic>?) ?? const <dynamic>[])
+        .whereType<Map<String, dynamic>>()
+        .map(PosPaymentTender.fromJson)
+        .toList(growable: false),
+    isCreditSale: json['isCreditSale'] == true,
+    parkedSaleId: json['parkedSaleId'] as String?,
+    status: OfflineSaleStatus.values.firstWhere(
+      (v) => v.name == (json['status'] as String? ?? 'pending'),
+      orElse: () => OfflineSaleStatus.pending,
+    ),
+    syncedInvoiceNumber: json['syncedInvoiceNumber'] as String?,
+    lastError: json['lastError'] as String?,
+  );
+}
+
+@immutable
+class PosCartTotals {
+  const PosCartTotals({
+    required this.subtotal,
+    required this.discountAmount,
+    required this.taxAmount,
+    required this.grandTotal,
+    required this.effectiveDiscountPercent,
+    required this.exceedsRoleDiscountCap,
+    required this.lineTotals,
+    required this.baseQuantities,
+  });
+
+  final Decimal subtotal;
+  final Decimal discountAmount;
+  final Decimal taxAmount;
+  final Decimal grandTotal;
+  final Decimal effectiveDiscountPercent;
+  final bool exceedsRoleDiscountCap;
+  final List<Decimal> lineTotals;
+  final List<Decimal> baseQuantities;
+}

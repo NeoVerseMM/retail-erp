@@ -172,6 +172,26 @@ export interface CustomerPortalRepositoryPort {
     readonly page: number;
     readonly limit: number;
   }): Promise<PortalLoyaltyLedgerRecord>;
+
+  findOwnAccessCredentials(
+    customerId: string,
+    customerUserId: string,
+  ): Promise<PortalAccessCredentialRecord | null>;
+
+  deactivateOwnPortalAccess(input: {
+    readonly tenantId: string;
+    readonly customerId: string;
+    readonly customerUserId: string;
+    readonly now: Date;
+  }): Promise<boolean>;
+}
+
+export interface PortalAccessCredentialRecord {
+  readonly customerUserId: string;
+  readonly customerId: string;
+  readonly phone: string;
+  readonly passcodeHash: string;
+  readonly isActive: boolean;
 }
 
 export const CUSTOMER_PORTAL_REPOSITORY_PORT = Symbol("CUSTOMER_PORTAL_REPOSITORY_PORT");

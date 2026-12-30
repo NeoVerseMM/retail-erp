@@ -274,10 +274,12 @@ void main() {
     // Switch to Invoices tab and select Voided filter -> Invoices tab shows INV-2026-0999.
     await tester.tap(find.text(AppL10n.en.portalNavInvoices).last);
     await tester.pumpAndSettle();
-    final voidedChip = find.widgetWithText(FilterChip, AppL10n.en.filterVoided);
-    await tester.ensureVisible(voidedChip);
+    final filterDropdown = find.byKey(const ValueKey<String>('portal-invoice-filter-dropdown'));
+    await tester.ensureVisible(filterDropdown);
     await tester.pumpAndSettle();
-    await tester.tap(voidedChip);
+    await tester.tap(filterDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppL10n.en.filterVoided).last);
     await tester.pumpAndSettle();
     expect(find.text('INV-2026-0999'), findsOneWidget);
 
@@ -679,9 +681,13 @@ void main() {
       expect(find.text(AppL10n.en.loadMoreLabel), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsNothing);
 
-      // Tap Unpaid filter while request is pending -> NO blank flash, prior item stays visible,
+      // Select Unpaid from dropdown while request is pending -> NO blank flash, prior item stays visible,
       // Load More is suppressed, and non-blocking LinearProgressIndicator renders with static 0.72 under reduce motion!
-      await tester.tap(find.widgetWithText(FilterChip, AppL10n.en.filterUnpaid));
+      final filterDropdown = find.byKey(const ValueKey<String>('portal-invoice-filter-dropdown'));
+      await tester.tap(filterDropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AppL10n.en.filterUnpaid).last);
+      await tester.pump();
       await tester.pump();
 
       expect(find.text('INV-2026-0001'), findsOneWidget);
@@ -705,10 +711,12 @@ void main() {
       expect(find.text('INV-2026-0001'), findsNothing);
 
       // Switching to Voided filter and encountering a network error surfaces AppErrorBanner cleanly.
-      final voidedChip = find.widgetWithText(FilterChip, AppL10n.en.filterVoided);
-      await tester.ensureVisible(voidedChip);
+      await tester.ensureVisible(filterDropdown);
       await tester.pumpAndSettle();
-      await tester.tap(voidedChip);
+      await tester.tap(filterDropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AppL10n.en.filterVoided).last);
+      await tester.pump();
       await tester.pump();
 
       expect(indicatorFinder, findsOneWidget);

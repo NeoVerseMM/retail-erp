@@ -1,3 +1,4 @@
+import '../../../core/errors/app_failure.dart';
 import '../../../core/network/api_client.dart';
 import '../domain/portal_models.dart';
 import '../domain/portal_repository.dart';
@@ -47,7 +48,12 @@ class RemotePortalRepository implements PortalRepository {
 
   @override
   Future<PortalInvoiceDetail> getInvoiceDetail(String id) async {
-    final response = await _apiClient.get<Map<String, dynamic>>('/api/v1/portal/invoices/$id');
+    final trimmed = id.trim();
+    if (trimmed.isEmpty) {
+      throw const ValidationFailure(message: 'Invalid invoice identifier.');
+    }
+    final encoded = Uri.encodeComponent(trimmed);
+    final response = await _apiClient.get<Map<String, dynamic>>('/api/v1/portal/invoices/$encoded');
     return PortalInvoiceDetail.fromJson(response.data ?? const <String, dynamic>{});
   }
 
@@ -77,7 +83,12 @@ class RemotePortalRepository implements PortalRepository {
 
   @override
   Future<PortalReceiptDetail> getReceiptDetail(String id) async {
-    final response = await _apiClient.get<Map<String, dynamic>>('/api/v1/portal/receipts/$id');
+    final trimmed = id.trim();
+    if (trimmed.isEmpty) {
+      throw const ValidationFailure(message: 'Invalid receipt identifier.');
+    }
+    final encoded = Uri.encodeComponent(trimmed);
+    final response = await _apiClient.get<Map<String, dynamic>>('/api/v1/portal/receipts/$encoded');
     return PortalReceiptDetail.fromJson(response.data ?? const <String, dynamic>{});
   }
 
@@ -88,5 +99,16 @@ class RemotePortalRepository implements PortalRepository {
       queryParameters: <String, Object?>{'page': page, 'limit': limit},
     );
     return PortalLoyaltySummary.fromJson(response.data ?? const <String, dynamic>{});
+  }
+
+  @override
+  Future<void> deactivateOwnAccess({required String passcode, String? reason}) async {
+    await _apiClient.post<Map<String, dynamic>>(
+      '/api/v1/portal/me/deactivate-access',
+      data: <String, Object?>{
+        'passcode': passcode.trim(),
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      },
+    );
   }
 }

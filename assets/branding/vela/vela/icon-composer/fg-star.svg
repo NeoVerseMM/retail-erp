@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="vela-star-fill" x1="15%" y1="12%" x2="85%" y2="88%">
+      <stop offset="0%" stop-color="#5B73FF"/>
+      <stop offset="50%" stop-color="#2D43D6"/>
+      <stop offset="100%" stop-color="#1B2A9E"/>
+    </linearGradient>
+  </defs>
+  <!-- Crisp-edged outer 4-point Vela star strictly within 66dp (60.5%) safe circle.
+       Zero baked shadows/blurs so Apple Icon Composer applies live Liquid Glass lighting. -->
+  <path d="M 512 202 Q 586 438 822 512 Q 586 586 512 822 Q 438 586 202 512 Q 438 438 512 202 Z" fill="url(#vela-star-fill)"/>
+  <path d="M 512 202 Q 438 438 202 512 L 512 512 Z" fill="#FFFFFF" fill-opacity="0.24"/>
+  <path d="M 512 202 Q 586 438 822 512 L 512 512 Z" fill="#A5B4FC" fill-opacity="0.14"/>
+  <path d="M 202 512 Q 438 586 512 822 L 512 512 Z" fill="#1E3A8A" fill-opacity="0.16"/>
+  <path d="M 822 512 Q 586 586 512 822 L 512 512 Z" fill="#0F172A" fill-opacity="0.24"/>
+</svg>

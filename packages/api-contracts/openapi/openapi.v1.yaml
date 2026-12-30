@@ -4693,6 +4693,47 @@ paths:
       summary: Get authenticated customer loyalty point balance and ledger history
       tags:
         - Customer Portal
+  /api/v1/portal/me/deactivate-access:
+    post:
+      operationId: PortalCustomersController_deactivateOwnAccess_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeactivatePortalAccessDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeactivatePortalAccessResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Self-service deactivation of Customer Portal login access (revokes
+        tokens; preserves immutable accounting records)
+      tags:
+        - Customer Portal
   /api/v1/categories:
     get:
       operationId: CategoriesController_listCategories_v1
@@ -17844,6 +17885,33 @@ components:
         - lifetimeRedeemed
         - transactions
         - meta
+    DeactivatePortalAccessDto:
+      type: object
+      properties:
+        passcode:
+          type: string
+          pattern: ^\d{6,12}$
+          example: "123456"
+          description: Current 6–12 digit customer portal passcode required to confirm
+            deactivation.
+        reason:
+          type: string
+          maxLength: 250
+          example: No longer need mobile access
+      required:
+        - passcode
+    DeactivatePortalAccessResponseDto:
+      type: object
+      properties:
+        deactivated:
+          type: boolean
+          example: true
+        deactivatedAt:
+          type: string
+          format: date-time
+      required:
+        - deactivated
+        - deactivatedAt
     CategoryItemDto:
       type: object
       properties:

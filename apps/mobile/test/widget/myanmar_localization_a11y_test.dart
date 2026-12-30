@@ -17,6 +17,7 @@ import 'package:retail_erp_mobile/features/auth/domain/auth_repository.dart';
 import 'package:retail_erp_mobile/features/portal/domain/portal_models.dart';
 import 'package:retail_erp_mobile/features/portal/domain/portal_repository.dart';
 import 'package:retail_erp_mobile/features/portal/presentation/portal_overview_screen.dart';
+import 'package:retail_erp_mobile/features/settings/presentation/customer_settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'a11y_test_helper.dart';
@@ -112,12 +113,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Open PreferencesSheet from Login AppBar and switch to Myanmar + Dark.
+        // Open CustomerSettingsScreen from Login AppBar and switch to Myanmar + Dark.
         await tester.tap(find.byTooltip(AppL10n.en.preferencesTooltip));
         await tester.pumpAndSettle();
         expect(
           find.descendant(
-            of: find.byType(PreferencesSheet),
+            of: find.byType(CustomerSettingsScreen),
             matching: find.byIcon(Icons.check_circle),
           ),
           findsNWidgets(2),
@@ -125,14 +126,14 @@ void main() {
         await expectAccessible(tester);
 
         await tester.tap(
-          find.descendant(of: find.byType(PreferencesSheet), matching: find.text('မြန်မာ')),
+          find.descendant(of: find.byType(CustomerSettingsScreen), matching: find.text('မြန်မာ')),
         );
         await tester.pumpAndSettle();
         await tester.tap(find.text(AppL10n.my.themeDark));
         await tester.pumpAndSettle();
         await expectAccessible(tester);
 
-        await tester.tap(find.byTooltip(AppL10n.my.closeTooltip));
+        await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
 
         expect(find.text(AppL10n.my.customerPortalSignIn), findsOneWidget);
@@ -356,7 +357,7 @@ void main() {
         expect(find.text(AppL10n.my.statusFinalized), findsOneWidget);
         await expectAccessible(tester);
 
-        // Open PreferencesSheet, switch to Dark mode via PATCH /api/v1/portal/me/preferences
+        // Open CustomerSettingsScreen, switch to Dark mode via PATCH /api/v1/portal/me/preferences
         await tester.tap(find.byTooltip(AppL10n.my.preferencesTooltip));
         await tester.pumpAndSettle();
         await expectAccessible(tester);
@@ -372,14 +373,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           find.descendant(
-            of: find.byType(PreferencesSheet),
+            of: find.byType(CustomerSettingsScreen),
             matching: find.text(AppL10n.my.errorNetworkOffline),
           ),
           findsOneWidget,
         );
         await expectAccessible(tester);
 
-        await tester.tap(find.byTooltip(AppL10n.my.closeTooltip));
+        await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
         await expectAccessible(tester);
 

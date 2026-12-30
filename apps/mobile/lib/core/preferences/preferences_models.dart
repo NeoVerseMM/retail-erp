@@ -1,81 +1,19 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:vela_mobile_core/preferences/preferences_models.dart'
+    show AppLocaleCode, AppThemePreference;
 
-enum AppThemePreference {
-  light('LIGHT'),
-  dark('DARK'),
-  system('SYSTEM');
+export 'package:vela_mobile_core/preferences/preferences_models.dart'
+    show AppLocaleCode, AppThemePreference, PortalPreferences;
 
-  const AppThemePreference(this.apiValue);
-
-  final String apiValue;
-
-  ThemeMode toThemeMode() => switch (this) {
-    AppThemePreference.light => ThemeMode.light,
-    AppThemePreference.dark => ThemeMode.dark,
-    AppThemePreference.system => ThemeMode.system,
-  };
-
-  static AppThemePreference fromApi(String? raw) => switch (raw?.toUpperCase()) {
-    'LIGHT' => AppThemePreference.light,
-    'DARK' => AppThemePreference.dark,
-    'SYSTEM' => AppThemePreference.system,
-    _ => AppThemePreference.system,
-  };
-}
-
-enum AppLocaleCode {
-  en('EN', Locale('en')),
-  my('MY', Locale('my'));
-
-  const AppLocaleCode(this.apiValue, this.locale);
-
-  final String apiValue;
-  final Locale locale;
-
-  Locale toLocale() => locale;
-
-  static AppLocaleCode fromApi(String? raw) => switch (raw?.toUpperCase()) {
-    'MY' => AppLocaleCode.my,
-    _ => AppLocaleCode.en,
-  };
-}
-
-@immutable
-class PortalPreferences {
-  const PortalPreferences({
-    this.themeMode = AppThemePreference.system,
-    this.locale = AppLocaleCode.en,
-    this.updatedAt,
-  });
-
-  final AppThemePreference themeMode;
-  final AppLocaleCode locale;
-  final String? updatedAt;
-
-  factory PortalPreferences.fromJson(Map<String, dynamic> json) => PortalPreferences(
-    themeMode: AppThemePreference.fromApi(json['themeMode'] as String?),
-    locale: AppLocaleCode.fromApi(json['locale'] as String?),
-    updatedAt: json['updatedAt'] as String?,
-  );
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is PortalPreferences &&
-          runtimeType == other.runtimeType &&
-          themeMode == other.themeMode &&
-          locale == other.locale &&
-          updatedAt == other.updatedAt;
-
-  @override
-  int get hashCode => Object.hash(themeMode, locale, updatedAt);
-}
-
+/// Combined server-synced (`themeMode`, `locale`) and per-device
+/// (`hideBalances`, `hapticsEnabled`) preference state for Vela Customer App.
 @immutable
 class AppPreferencesState {
   const AppPreferencesState({
     this.themeMode = AppThemePreference.system,
     this.locale = AppLocaleCode.en,
+    this.hideBalances = false,
+    this.hapticsEnabled = true,
     this.isUpdating = false,
     this.errorMessage,
     this.errorRequestId,
@@ -83,6 +21,8 @@ class AppPreferencesState {
 
   final AppThemePreference themeMode;
   final AppLocaleCode locale;
+  final bool hideBalances;
+  final bool hapticsEnabled;
   final bool isUpdating;
   final String? errorMessage;
   final String? errorRequestId;
@@ -90,6 +30,8 @@ class AppPreferencesState {
   AppPreferencesState copyWith({
     AppThemePreference? themeMode,
     AppLocaleCode? locale,
+    bool? hideBalances,
+    bool? hapticsEnabled,
     bool? isUpdating,
     String? errorMessage,
     String? errorRequestId,
@@ -97,6 +39,8 @@ class AppPreferencesState {
   }) => AppPreferencesState(
     themeMode: themeMode ?? this.themeMode,
     locale: locale ?? this.locale,
+    hideBalances: hideBalances ?? this.hideBalances,
+    hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
     isUpdating: isUpdating ?? this.isUpdating,
     errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     errorRequestId: clearError ? null : (errorRequestId ?? this.errorRequestId),
@@ -109,10 +53,20 @@ class AppPreferencesState {
           runtimeType == other.runtimeType &&
           themeMode == other.themeMode &&
           locale == other.locale &&
+          hideBalances == other.hideBalances &&
+          hapticsEnabled == other.hapticsEnabled &&
           isUpdating == other.isUpdating &&
           errorMessage == other.errorMessage &&
           errorRequestId == other.errorRequestId;
 
   @override
-  int get hashCode => Object.hash(themeMode, locale, isUpdating, errorMessage, errorRequestId);
+  int get hashCode => Object.hash(
+    themeMode,
+    locale,
+    hideBalances,
+    hapticsEnabled,
+    isUpdating,
+    errorMessage,
+    errorRequestId,
+  );
 }

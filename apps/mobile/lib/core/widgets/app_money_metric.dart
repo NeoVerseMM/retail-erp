@@ -76,40 +76,64 @@ class AppMetricTile extends StatelessWidget {
     final hintMyanmar = hint != null && (isMyanmar || _myanmarScriptPattern.hasMatch(hint!));
     final fg = accentColor ?? colors.accent;
     final bg = softBackgroundColor ?? colors.accentSoft;
+    final isLargeText = MediaQuery.textScalerOf(context).scale(1) > 1.35;
     final resolvedValueStyle = AppTypography.withMyanmarSafety(
       valueStyle ?? AppTypography.financialAmount(colors.textPrimary, myanmar: valueMyanmar),
       forceLineHeight: valueMyanmar,
     ).copyWith(fontFeatures: AppTypography.tabularFeatures);
 
+    final valueWidget = isLargeText
+        ? Text(value, style: resolvedValueStyle)
+        : FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(value, maxLines: 1, softWrap: false, style: resolvedValueStyle),
+          );
+
     return AppCard(
       onTap: onTap,
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.md + 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: <Widget>[
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              ExcludeSemantics(
-                child: Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-                  alignment: Alignment.center,
-                  child: Icon(icon, size: 16, color: fg),
-                ),
+              Row(
+                children: <Widget>[
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+                      alignment: Alignment.center,
+                      child: Icon(icon, size: 17, color: fg),
+                    ),
+                  ),
+                  const Spacer(),
+                  if (onTap != null)
+                    Icon(Icons.chevron_right_rounded, size: 18, color: colors.textMuted),
+                ],
               ),
-              const Spacer(),
-              if (onTap != null)
-                Icon(Icons.chevron_right_rounded, size: 18, color: colors.textMuted),
+              const SizedBox(height: AppSpacing.md),
+              Text(label, style: AppTypography.caption(colors.textMuted, myanmar: labelMyanmar)),
+              const SizedBox(height: 3),
+              valueWidget,
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(label, style: AppTypography.caption(colors.textMuted, myanmar: labelMyanmar)),
-          const SizedBox(height: 2),
-          Text(value, style: resolvedValueStyle),
           if (hint != null) ...<Widget>[
-            const SizedBox(height: 2),
-            Text(hint!, style: AppTypography.helperText(colors.textMuted, myanmar: hintMyanmar)),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              hint!,
+              maxLines: isLargeText ? 3 : 1,
+              overflow: isLargeText ? TextOverflow.visible : TextOverflow.ellipsis,
+              style: AppTypography.helperText(
+                colors.textMuted,
+                myanmar: hintMyanmar,
+              ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+            ),
           ],
         ],
       ),

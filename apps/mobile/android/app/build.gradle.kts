@@ -57,7 +57,7 @@ val configuredApplicationId =
         .orNull
         ?.trim()
         ?.takeIf { it.isNotEmpty() }
-        ?: "com.retailerp.retail_erp_mobile"
+        ?: "com.duwunstar.vela"
 
 val releaseSigningError: String? =
     when {
@@ -92,7 +92,7 @@ if (releaseSigningError != null && (requireReleaseSigning || hasAnyReleaseSignin
 
 android {
     namespace = "com.retailerp.retail_erp_mobile"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

@@ -23,6 +23,15 @@ class RemoteAuthRepository implements AuthRepository {
         await _tokenStorage.clearTokens();
         return null;
       }
+      final latestTokens = await _tokenStorage.readTokens();
+      final domainCode = session.tenant?.domainCode.trim().toUpperCase() ?? '';
+      if (domainCode.isNotEmpty && latestTokens != null && latestTokens.accessToken.isNotEmpty) {
+        await _tokenStorage.writeTokensForShop(
+          tenantCode: domainCode,
+          accessToken: latestTokens.accessToken,
+          refreshToken: latestTokens.refreshToken,
+        );
+      }
       return session;
     } on UnauthorizedFailure {
       await _tokenStorage.clearTokens();
@@ -42,16 +51,20 @@ class RemoteAuthRepository implements AuthRepository {
     required String phone,
     required String passcode,
   }) async {
+    final normalizedTenantCode = tenantCode.trim().toUpperCase();
     final response = await _apiClient.post<Map<String, dynamic>>(
       '/api/v1/auth/portal/login',
       skipAuth: true,
       data: <String, Object?>{
-        'tenantCode': tenantCode.trim().toUpperCase(),
+        'tenantCode': normalizedTenantCode,
         'phone': phone.trim(),
         'passcode': passcode.trim(),
       },
     );
-    return _persistAndParseSession(response.data ?? const <String, dynamic>{});
+    return _persistAndParseSession(
+      response.data ?? const <String, dynamic>{},
+      fallbackTenantCode: normalizedTenantCode,
+    );
   }
 
   @override
@@ -73,7 +86,10 @@ class RemoteAuthRepository implements AuthRepository {
     }
   }
 
-  Future<AuthSession> _persistAndParseSession(Map<String, dynamic> body) async {
+  Future<AuthSession> _persistAndParseSession(
+    Map<String, dynamic> body, {
+    required String fallbackTenantCode,
+  }) async {
     final session = AuthSession.fromJson(body);
     if (session.actorType != AppActorType.customer) {
       await _tokenStorage.clearTokens();
@@ -86,6 +102,16 @@ class RemoteAuthRepository implements AuthRepository {
     final refreshToken = body['refreshToken'] as String?;
     if (accessToken.isNotEmpty) {
       await _tokenStorage.writeTokens(accessToken: accessToken, refreshToken: refreshToken);
+      final vaultCode = (session.tenant?.domainCode.trim().isNotEmpty ?? false)
+          ? session.tenant!.domainCode.trim().toUpperCase()
+          : fallbackTenantCode;
+      if (vaultCode.isNotEmpty) {
+        await _tokenStorage.writeTokensForShop(
+          tenantCode: vaultCode,
+          accessToken: accessToken,
+          refreshToken: refreshToken,
+        );
+      }
     }
     return session;
   }

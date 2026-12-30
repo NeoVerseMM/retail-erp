@@ -1,27 +1,31 @@
-# Retail ERP Mobile (`apps/mobile`)
+# Vela — Retail ERP Customer Mobile App (`apps/mobile`)
 
-Native **iOS & Android** Flutter application sharing the NestJS REST API (`/api/v1`). Per `ADR-0008` / `ADR-0013`, `apps/mobile` is **strictly the Customer App** (Phone Number + Passcode login consuming `/api/v1/auth/portal/login` and `/api/v1/portal/*`). All staff POS, inventory, and shop administration workflows live exclusively in the Next.js Staff Admin ERP Web Portal (`apps/web`).
+Native **iOS & Android** Flutter application sharing the NestJS REST API (`/api/v1`). Per `ADR-0008` / `ADR-0013` / `ADR-0025`, `apps/mobile` is **Vela**, the dedicated **Customer Rewards, Invoices & Receipts Wallet App** (consuming `/api/v1/auth/portal/login` and `/api/v1/portal/*`). All staff POS, inventory, and shop administration workflows live in `apps/web` (and the upcoming separate `Vela POS` Flutter app per `ADR-0025`).
 
 > **Scope Restriction**: **Flutter Web is explicitly excluded.** Target platforms are `--platforms=ios,android` only. Staff POS/inventory screens are prohibited in `apps/mobile`.
 
 ## Environment Configuration (`--dart-define`)
 
-Customers do **not** enter a shop or domain code at login; the app binds to the configured shop tenant via `--dart-define` (enforced by [`lib/core/config/app_config.dart`](./lib/core/config/app_config.dart)):
+Vela supports **Multi-Shop SaaS Mode** (default — customers link one or more shops such as `DUWUNSTAR` or `URBANCAFE` via Shop Code) and **Optional Enterprise White-Label Mode** (`LOCKED_TENANT_CODE` — hides the Shop Code field and locks to one shop):
 
 - `API_BASE_URL`: Backend API origin (`http://localhost:4000` on iOS/macOS or `http://10.0.2.2:4000` on Android emulator in debug/dev; **`https://...` strictly required in release builds** — omitting it or passing non-HTTPS throws a startup `StateError` under `kReleaseMode`).
-- `TENANT_CODE`: Configured shop domain code sent to `POST /api/v1/auth/portal/login` (normalized to uppercase; defaults to `DUWUNSTAR` in non-release dev builds; **required in release builds**).
-- `APP_VERSION` *(optional)*: Overrides the diagnostic app version string (defaults to `0.1.0+1`).
+- `LOCKED_TENANT_CODE` *(optional)*: When set (e.g. `DUWUNSTAR`), builds a single-shop Enterprise white-label binary. Leave unset for the standard multi-shop **Vela** App Store / Google Play release.
+- `TENANT_CODE` *(optional)*: Dev prefill shop code (defaults to `DUWUNSTAR` in non-release debug builds; empty in multi-shop release builds).
+- `PRIVACY_POLICY_URL`, `SUPPORT_URL`, `ACCOUNT_DELETION_URL` *(recommended in release builds)*: Public store compliance links surfaced in **Privacy & Legal**.
+- `APP_VERSION` *(optional)*: Overrides the diagnostic app version string (defaults to `1.0.0+1`).
 
 ```bash
-# Local debug run
+# Local debug run (multi-shop mode, prefilled with DUWUNSTAR)
 flutter run \
-  --dart-define=API_BASE_URL=http://localhost:4000 \
-  --dart-define=TENANT_CODE=DUWUNSTAR
+  --dart-define=API_BASE_URL=http://localhost:4000
 
-# Release build example (both API_BASE_URL https:// and TENANT_CODE required)
+# Multi-shop Vela App Store / Google Play release build
 flutter build appbundle --release \
+  -PrequireReleaseSigning=true \
+  -PappApplicationId=com.<yourdomain>.vela \
   --dart-define=API_BASE_URL=https://api.example.com \
-  --dart-define=TENANT_CODE=DUWUNSTAR
+  --dart-define=PRIVACY_POLICY_URL=https://example.com/privacy \
+  --dart-define=SUPPORT_URL=https://example.com/support
 ```
 
 ## Android Release Signing

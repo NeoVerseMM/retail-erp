@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:vela_mobile_core/vela_mobile_core.dart' show VelaApiErrorParser;
 
 import '../l10n/app_l10n.dart';
 import '../preferences/preferences_models.dart';
@@ -187,24 +188,7 @@ final class ServerFailure extends AppFailure {
 }
 
 /// Parses positive `Retry-After` header seconds safely.
-int? parseRetryAfterSeconds(String? raw) {
-  if (raw == null) {
-    return null;
-  }
-  final trimmed = raw.trim();
-  if (trimmed.isEmpty) {
-    return null;
-  }
-  final asInt = int.tryParse(trimmed);
-  if (asInt != null) {
-    return asInt > 0 ? asInt : null;
-  }
-  final asNum = double.tryParse(trimmed);
-  if (asNum != null && asNum.isFinite && asNum > 0) {
-    return asNum.ceil();
-  }
-  return null;
-}
+int? parseRetryAfterSeconds(String? raw) => VelaApiErrorParser.parseRetryAfterSeconds(raw);
 
 String? _nonEmptyString(Object? raw) {
   if (raw == null) {
@@ -214,20 +198,7 @@ String? _nonEmptyString(Object? raw) {
   return trimmed.isEmpty ? null : trimmed;
 }
 
-String? _extractRequestId(DioException error) {
-  final data = error.response?.data;
-  if (data is Map<String, dynamic>) {
-    final bodyReqId = _nonEmptyString(data['requestId']);
-    if (bodyReqId != null) {
-      return bodyReqId;
-    }
-  }
-  final respHeaderReqId = _nonEmptyString(error.response?.headers.value('x-request-id'));
-  if (respHeaderReqId != null) {
-    return respHeaderReqId;
-  }
-  return _nonEmptyString(error.requestOptions.headers['x-request-id']);
-}
+String? _extractRequestId(DioException error) => VelaApiErrorParser.extractRequestId(error);
 
 AppFailure mapDioException(DioException error) {
   if (error.error is AppFailure) {
@@ -264,50 +235,46 @@ AppFailure mapDioException(DioException error) {
         return _mapConnectionFailure(error, requestId: requestId);
       }
       final status = response.statusCode;
-      final data = response.data;
-      String message = 'Unexpected error (${status ?? "network"}).';
-      bool hasBodyMessage = false;
-      String? envelopeCode;
-      if (data is Map<String, dynamic>) {
-        final bodyMsg = _nonEmptyString(data['message']);
-        if (bodyMsg != null) {
-          message = bodyMsg;
-          hasBodyMessage = true;
-        }
-        envelopeCode = _nonEmptyString(data['code']);
-      }
-      final retryAfterSeconds = parseRetryAfterSeconds(response.headers.value('retry-after'));
+      const fallbackSentinel = '__VELA_NO_BODY_MESSAGE__';
+      final parsed = VelaApiErrorParser.parseDioException(error, fallbackMessage: fallbackSentinel);
+      final hasBodyMessage = parsed.message != fallbackSentinel;
+      final message = hasBodyMessage
+          ? parsed.message
+          : 'Unexpected error (${status ?? "network"}).';
+      final envelopeCode = parsed.code;
+      final resolvedRequestId = parsed.requestId ?? requestId;
+      final retryAfterSeconds = parsed.retryAfterSeconds;
       return switch (status) {
         401 => UnauthorizedFailure(
           message: message,
           code: envelopeCode ?? 'UNAUTHORIZED',
           errorCode: envelopeCode,
-          requestId: requestId,
+          requestId: resolvedRequestId,
         ),
         403 => ForbiddenFailure(
           message: message,
           code: envelopeCode ?? 'FORBIDDEN',
           errorCode: envelopeCode,
-          requestId: requestId,
+          requestId: resolvedRequestId,
         ),
         404 => NotFoundFailure(
           message: message,
           code: envelopeCode ?? 'NOT_FOUND',
           errorCode: envelopeCode,
-          requestId: requestId,
+          requestId: resolvedRequestId,
         ),
         409 => ConflictFailure(
           message: message,
           code: envelopeCode ?? 'CONFLICT',
           errorCode: envelopeCode,
-          requestId: requestId,
+          requestId: resolvedRequestId,
         ),
         400 || 422 => ValidationFailure(
           message: message,
           code: envelopeCode ?? 'VALIDATION_ERROR',
           errorCode: envelopeCode,
           statusCode: status,
-          requestId: requestId,
+          requestId: resolvedRequestId,
         ),
         429 => RateLimitFailure(
           message: hasBodyMessage
@@ -316,7 +283,7 @@ AppFailure mapDioException(DioException error) {
           code: envelopeCode ?? 'RATE_LIMIT_EXCEEDED',
           errorCode: envelopeCode ?? 'RATE_LIMIT_EXCEEDED',
           statusCode: 429,
-          requestId: requestId,
+          requestId: resolvedRequestId,
           retryAfterSeconds: retryAfterSeconds,
         ),
         502 || 503 || 504 => ServiceUnavailableFailure(
@@ -326,14 +293,14 @@ AppFailure mapDioException(DioException error) {
           code: envelopeCode ?? 'SERVICE_UNAVAILABLE',
           errorCode: envelopeCode,
           statusCode: status,
-          requestId: requestId,
+          requestId: resolvedRequestId,
         ),
         _ => ServerFailure(
           message: message,
           code: envelopeCode ?? 'INTERNAL_SERVER_ERROR',
           errorCode: envelopeCode,
           statusCode: status,
-          requestId: requestId,
+          requestId: resolvedRequestId,
         ),
       };
   }

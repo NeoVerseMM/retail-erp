@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from "@nestjs/common";
 import {
   ApiBearerAuth,
   ApiForbiddenResponse,
@@ -17,8 +28,11 @@ import {
   ApiErrorResponseDto,
   PaginationQueryDto,
 } from "../../../common/presentation/dto/common.dto.js";
+import { Throttle } from "../../../common/presentation/guards/throttle.decorator.js";
 import { PortalCustomersService } from "../application/portal-customers.service.js";
 import {
+  DeactivatePortalAccessDto,
+  DeactivatePortalAccessResponseDto,
   PaginatedPortalInvoicesResponseDto,
   PaginatedPortalReceiptsResponseDto,
   PortalInvoiceDetailDto,
@@ -139,5 +153,23 @@ export class PortalCustomersController {
       page: query.page ?? 1,
       limit: query.limit ?? 20,
     });
+  }
+
+  @Post("me/deactivate-access")
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({
+    summary:
+      "Self-service deactivation of Customer Portal login access (revokes tokens; preserves immutable accounting records)",
+  })
+  @ApiOkResponse({ type: DeactivatePortalAccessResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  async deactivateOwnAccess(
+    @CurrentPrincipal() principal: CustomerTenantContext,
+    @Body() body: DeactivatePortalAccessDto,
+  ): Promise<DeactivatePortalAccessResponseDto> {
+    return this.portalService.deactivateOwnAccess(principal, body);
   }
 }

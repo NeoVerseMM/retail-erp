@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#354EEB"/>
+      <stop offset="52%" stop-color="#2538BA"/>
+      <stop offset="100%" stop-color="#111966"/>
+    </linearGradient>
+    <linearGradient id="star" x1="15%" y1="12%" x2="85%" y2="88%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="50%" stop-color="#EAF1FF"/>
+      <stop offset="100%" stop-color="#BDD0FF"/>
+    </linearGradient>
+    <linearGradient id="tile" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#2D43D6"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <path d="M 512 202 Q 586 438 822 512 Q 586 586 512 822 Q 438 586 202 512 Q 438 438 512 202 Z" fill="url(#star)"/>
+  <path d="M 512 202 Q 438 438 202 512 L 512 512 Z" fill="#FFFFFF" fill-opacity="0.52"/>
+  <path d="M 512 202 Q 586 438 822 512 L 512 512 Z" fill="#DBEAFE" fill-opacity="0.22"/>
+  <path d="M 202 512 Q 438 586 512 822 L 512 512 Z" fill="#93C5FD" fill-opacity="0.20"/>
+  <path d="M 822 512 Q 586 586 512 822 L 512 512 Z" fill="#1E3A8A" fill-opacity="0.20"/>
+  <rect x="434" y="434" width="68" height="68" rx="18" fill="url(#tile)"/>
+  <rect x="522" y="434" width="68" height="68" rx="18" fill="url(#tile)"/>
+  <rect x="434" y="522" width="68" height="68" rx="18" fill="url(#tile)"/>
+  <rect x="522" y="522" width="68" height="68" rx="18" fill="url(#tile)"/>
+</svg>

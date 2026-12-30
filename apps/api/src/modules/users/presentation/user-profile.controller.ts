@@ -50,6 +50,27 @@ import {
   UserProfileResponseDto,
 } from "./users.dto.js";
 
+function isNativeMobileClient(req: RequestWithContext): boolean {
+  const headers = req.headers ?? {};
+  const platformHeader = headers["x-client-platform"];
+  const clientPlatform = (
+    Array.isArray(platformHeader) ? (platformHeader[0] ?? "") : (platformHeader ?? "")
+  )
+    .trim()
+    .toLowerCase();
+  const hasHeaderValue = (header: string | string[] | undefined): boolean => {
+    if (typeof header === "string") return header.trim().length > 0;
+    if (Array.isArray(header)) return header.some((v) => v.trim().length > 0);
+    return false;
+  };
+  const hasBrowserHeaders =
+    hasHeaderValue(headers.origin) ||
+    hasHeaderValue(headers["sec-fetch-site"]) ||
+    hasHeaderValue(headers["sec-fetch-mode"]) ||
+    hasHeaderValue(headers.referer);
+  return clientPlatform === "mobile" && !hasBrowserHeaders;
+}
+
 function toUserProfileDto(record: UserProfileRecord): UserProfileResponseDto {
   return {
     id: record.id,
@@ -117,10 +138,19 @@ export class UserProfileController {
   ): Promise<ChangePasswordResponseDto> {
     const { refreshCookieName } = getAuthCookieNames(this.configService);
     const cookies = (req.cookies ?? {}) as Record<string, unknown>;
-    const currentRefreshToken =
-      typeof cookies[refreshCookieName] === "string" && cookies[refreshCookieName].length > 0
-        ? cookies[refreshCookieName]
+    const cookieToken =
+      typeof cookies[refreshCookieName] === "string" && cookies[refreshCookieName].trim().length > 0
+        ? cookies[refreshCookieName].trim()
         : undefined;
+    const bodyToken = body.currentRefreshToken?.trim();
+    const currentRefreshToken =
+      cookieToken ??
+      (principal.actorType === "STAFF" &&
+      isNativeMobileClient(req) &&
+      bodyToken &&
+      bodyToken.length > 0
+        ? bodyToken
+        : undefined);
 
     return this.usersService.changeMyPassword(principal, {
       currentPassword: body.currentPassword,

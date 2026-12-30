@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="velapos-bg-light" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#354EEB"/>
+      <stop offset="52%" stop-color="#2538BA"/>
+      <stop offset="100%" stop-color="#111966"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#velapos-bg-light)"/>
+</svg>

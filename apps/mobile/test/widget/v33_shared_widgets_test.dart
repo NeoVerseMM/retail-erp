@@ -19,6 +19,7 @@ import 'package:retail_erp_mobile/features/auth/presentation/login_screen.dart';
 import 'package:retail_erp_mobile/features/portal/domain/portal_models.dart';
 import 'package:retail_erp_mobile/features/portal/domain/portal_repository.dart';
 import 'package:retail_erp_mobile/features/portal/presentation/portal_overview_screen.dart';
+import 'package:retail_erp_mobile/features/settings/presentation/customer_settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'a11y_test_helper.dart';
@@ -1254,15 +1255,15 @@ void main() {
 
           await tester.tap(find.byTooltip(AppL10n.en.preferencesTooltip));
           await tester.pumpAndSettle();
-          expect(find.byType(PreferencesSheet), findsOneWidget);
+          expect(find.byType(CustomerSettingsScreen), findsOneWidget);
           expect(find.text(AppL10n.en.accountSectionLabel), findsNothing);
           expect(find.text(AppL10n.en.signOutLabel), findsNothing);
           await expectAccessible(tester);
 
-          await tester.tap(find.byTooltip(AppL10n.en.closeTooltip));
+          await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
 
-          // 2. Authenticated PortalShellScreen -> toolbar omits 1-tap logout; PreferencesSheet shows account + Sign Out
+          // 2. Authenticated PortalShellScreen -> toolbar omits 1-tap logout; CustomerSettingsScreen shows account + Sign Out with confirmation
           final authRepo = _MockAuthRepository();
           _stubPortal(authRepo, portalRepo);
           when(() => authRepo.logout()).thenAnswer((_) async {});
@@ -1287,28 +1288,39 @@ void main() {
           await tester.pumpAndSettle();
           expect(
             find.descendant(
-              of: find.byType(PreferencesSheet),
+              of: find.byType(CustomerSettingsScreen),
               matching: find.text(AppL10n.en.accountSectionLabel),
             ),
             findsOneWidget,
           );
           expect(
             find.descendant(
-              of: find.byType(PreferencesSheet),
+              of: find.byType(CustomerSettingsScreen),
               matching: find.text('CUST-0001 • 09400000001'),
             ),
             findsOneWidget,
           );
           expect(
             find.descendant(
-              of: find.byType(PreferencesSheet),
+              of: find.byType(CustomerSettingsScreen),
               matching: find.text(AppL10n.en.signOutLabel),
             ),
             findsOneWidget,
           );
           await expectAccessible(tester);
 
-          await tester.tap(find.text(AppL10n.en.signOutLabel));
+          final signOutBtn = find.byKey(const ValueKey<String>('vela-settings-sign-out-btn'));
+          await tester.ensureVisible(signOutBtn);
+          await tester.pumpAndSettle();
+          await tester.tap(signOutBtn);
+          await tester.pumpAndSettle();
+
+          // Confirm Sign Out via showVelaConfirmDialog
+          expect(find.text(AppL10n.en.signOutConfirmTitle), findsOneWidget);
+          await expectAccessible(tester);
+          await tester.tap(
+            find.descendant(of: find.byType(Dialog), matching: find.text(AppL10n.en.signOutLabel)),
+          );
           await tester.pumpAndSettle();
           verify(() => authRepo.logout()).called(1);
           expect(find.byType(LoginScreen), findsOneWidget);

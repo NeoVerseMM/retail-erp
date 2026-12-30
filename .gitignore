@@ -57,12 +57,22 @@ apps/api/.storage/
 .ignored_*
 **/.ignored_*
 
-# flutter / mobile
+# flutter / mobile (Dart Pub Workspace + Vela + Vela POS)
+apps/.dart_tool/
+apps/mobile_core/.dart_tool/
+apps/mobile_core/build/
 apps/mobile/.dart_tool/
 apps/mobile/build/
 apps/mobile/.flutter-plugins*
 apps/mobile/**/google-services.json
 apps/mobile/**/GoogleService-Info.plist
+apps/mobile/android/key.properties
+apps/mobile_pos/.dart_tool/
+apps/mobile_pos/build/
+apps/mobile_pos/.flutter-plugins*
+apps/mobile_pos/**/google-services.json
+apps/mobile_pos/**/GoogleService-Info.plist
+apps/mobile_pos/android/key.properties
 
 # playwright
 playwright-report/

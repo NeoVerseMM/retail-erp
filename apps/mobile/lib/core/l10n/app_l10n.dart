@@ -108,6 +108,8 @@ class AppL10n {
     required this.loadingOverview,
     required this.failedLoadProfile,
     required this.creditLimitLabel,
+    required this.availableCreditLabel,
+    required this.memberPassShortLabel,
     required this.outstandingBalanceLabel,
     required this.reviewUnpaidInvoicesHint,
     required this.allSettledHint,
@@ -244,6 +246,67 @@ class AppL10n {
     required this.accountSectionLabel,
     required this.copyWalletTooltip,
     required this.walletCopiedMessage,
+    // Vela Multi-Shop Wallet, Member Pass & Store Compliance
+    required this.shopCodeLabel,
+    required this.shopCodeHint,
+    required this.shopCodeInvalidError,
+    required this.linkedShopsTitle,
+    required this.switchOrAddShopLabel,
+    required this.addAnotherShopLabel,
+    required this.activeShopBadgeLabel,
+    required this.removeShopTooltip,
+    required this.howToGetAccessLabel,
+    required this.howToGetAccessTitle,
+    required this.howToGetAccessBody,
+    required this.privacyAndLegalLabel,
+    required this.privacyAndLegalTitle,
+    required this.privacySummaryBody,
+    required this.privacyPolicyUrlLabel,
+    required this.supportUrlLabel,
+    required this.copyUrlTooltip,
+    required this.urlCopiedMessage,
+    required this.memberPassTitle,
+    required this.showMemberPassAction,
+    required this.memberBarcodeSemanticLabel,
+    required this.memberPassCounterHint,
+    required this.copyMemberCodeAction,
+    required this.memberCodeCopiedMessage,
+    required this.copySummaryTooltip,
+    required this.summaryCopiedMessage,
+    required this.deactivateAccessLabel,
+    required this.deactivateAccessTitle,
+    required this.deactivateAccessDescription,
+    required this.deactivateAccessConfirmAction,
+    required this.deactivateAccessSuccessNotice,
+    // Customer Profile & Device Preferences
+    required this.viewProfileHint,
+    required this.customerProfileTitle,
+    required this.syncedWithServerLabel,
+    required this.privacyAndExperienceTitle,
+    required this.hideBalancesLabel,
+    required this.hapticsEnabledLabel,
+    required this.memberPassQrShortcutLabel,
+    required this.showBalancesTooltip,
+    required this.hideBalancesTooltip,
+    required this.balanceHiddenSemanticLabel,
+    required this.memberCodeLabel,
+    required this.showMemberPassQrAction,
+    required this.contactDetailsTitle,
+    required this.emailLabel,
+    required this.addressLabel,
+    required this.activeShopAndStandingTitle,
+    required this.activeShopLabel,
+    required this.accountStatusLabel,
+    required this.noCreditLimitLabel,
+    required this.lastLoginLabel,
+    required this.refreshProfileAction,
+    required this.profileRefreshedMessage,
+    required this.loadingProfileDetails,
+    required this.openProfileTooltip,
+    required this.filterLabel,
+    required this.cancelLabel,
+    required this.signOutConfirmTitle,
+    required this.signOutConfirmMessage,
   });
 
   final AppLocaleCode localeCode;
@@ -328,6 +391,8 @@ class AppL10n {
   final String loadingOverview;
   final String failedLoadProfile;
   final String creditLimitLabel;
+  final String availableCreditLabel;
+  final String memberPassShortLabel;
   final String outstandingBalanceLabel;
   final String reviewUnpaidInvoicesHint;
   final String allSettledHint;
@@ -463,6 +528,66 @@ class AppL10n {
   final String accountSectionLabel;
   final String copyWalletTooltip;
   final String walletCopiedMessage;
+  final String shopCodeLabel;
+  final String shopCodeHint;
+  final String shopCodeInvalidError;
+  final String linkedShopsTitle;
+  final String switchOrAddShopLabel;
+  final String addAnotherShopLabel;
+  final String activeShopBadgeLabel;
+  final String removeShopTooltip;
+  final String howToGetAccessLabel;
+  final String howToGetAccessTitle;
+  final String howToGetAccessBody;
+  final String privacyAndLegalLabel;
+  final String privacyAndLegalTitle;
+  final String privacySummaryBody;
+  final String privacyPolicyUrlLabel;
+  final String supportUrlLabel;
+  final String copyUrlTooltip;
+  final String urlCopiedMessage;
+  final String memberPassTitle;
+  final String showMemberPassAction;
+  final String memberBarcodeSemanticLabel;
+  final String memberPassCounterHint;
+  final String copyMemberCodeAction;
+  final String memberCodeCopiedMessage;
+  final String copySummaryTooltip;
+  final String summaryCopiedMessage;
+  final String deactivateAccessLabel;
+  final String deactivateAccessTitle;
+  final String deactivateAccessDescription;
+  final String deactivateAccessConfirmAction;
+  final String deactivateAccessSuccessNotice;
+
+  final String viewProfileHint;
+  final String customerProfileTitle;
+  final String syncedWithServerLabel;
+  final String privacyAndExperienceTitle;
+  final String hideBalancesLabel;
+  final String hapticsEnabledLabel;
+  final String memberPassQrShortcutLabel;
+  final String showBalancesTooltip;
+  final String hideBalancesTooltip;
+  final String balanceHiddenSemanticLabel;
+  final String memberCodeLabel;
+  final String showMemberPassQrAction;
+  final String contactDetailsTitle;
+  final String emailLabel;
+  final String addressLabel;
+  final String activeShopAndStandingTitle;
+  final String activeShopLabel;
+  final String accountStatusLabel;
+  final String noCreditLimitLabel;
+  final String lastLoginLabel;
+  final String refreshProfileAction;
+  final String profileRefreshedMessage;
+  final String loadingProfileDetails;
+  final String openProfileTooltip;
+  final String filterLabel;
+  final String cancelLabel;
+  final String signOutConfirmTitle;
+  final String signOutConfirmMessage;
 
   static const LocalizationsDelegate<AppL10n> delegate = _AppL10nDelegate();
 
@@ -568,7 +693,7 @@ class AppL10n {
 
   static const AppL10n en = AppL10n._(
     localeCode: AppLocaleCode.en,
-    appTitle: 'Duwun Star Customer',
+    appTitle: 'Vela',
     restoringSession: 'Restoring customer session...',
     sessionRestoreFailedTitle: 'Unable to Restore Session',
     sessionRestoreOfflineMessage: 'Unable to reach the server right now. Your saved sign-in is preserved — check your internet connection and tap Retry.',
@@ -649,6 +774,8 @@ class AppL10n {
     loadingOverview: 'Loading account overview...',
     failedLoadProfile: 'Failed to load profile.',
     creditLimitLabel: 'Credit Limit',
+    availableCreditLabel: 'Available',
+    memberPassShortLabel: 'Pass',
     outstandingBalanceLabel: 'Outstanding Balance',
     reviewUnpaidInvoicesHint: 'Review unpaid invoices',
     allSettledHint: 'All settled',
@@ -763,7 +890,7 @@ class AppL10n {
     logsClearedMessage: 'Logs cleared.',
     noLogsTitle: 'No Matching Logs',
     noLogsMessage: 'Network requests, errors, and diagnostics appear here.',
-    loginBrandSubtitle: 'Electronics & Electrical Customer Portal',
+    loginBrandSubtitle: 'Receipts, balances & loyalty rewards across your favorite shops',
     kbzPayLabel: 'KBZPay',
     wavePayLabel: 'WavePay',
     balanceSettledStatus: 'Account Settled',
@@ -783,11 +910,72 @@ class AppL10n {
     accountSectionLabel: 'Signed-In Account',
     copyWalletTooltip: 'Copy wallet number',
     walletCopiedMessage: 'Wallet number copied to clipboard.',
+    shopCodeLabel: 'Shop Code',
+    shopCodeHint: 'e.g. DUWUNSTAR or URBANCAFE',
+    shopCodeInvalidError: 'Enter a valid shop code (2–32 letters or numbers)',
+    linkedShopsTitle: 'My Shops',
+    switchOrAddShopLabel: 'Switch or Add Shop',
+    addAnotherShopLabel: 'Add Another Shop',
+    activeShopBadgeLabel: 'Active',
+    removeShopTooltip: 'Remove saved shop',
+    howToGetAccessLabel: 'How to get access?',
+    howToGetAccessTitle: 'How to Sign In with Vela',
+    howToGetAccessBody: 'Vela connects you to participating shops. Ask the cashier at your shop to enable Customer Portal access using your phone number, and enter the shop’s code (for example DUWUNSTAR) with your 6–12 digit passcode.',
+    privacyAndLegalLabel: 'Privacy & Legal',
+    privacyAndLegalTitle: 'Privacy & Data Transparency',
+    privacySummaryBody: 'Vela uses your phone number and shop member ID solely to display your invoices, receipts, account balance, and loyalty points. We never sell your data or track you across other apps. Official invoices and payment receipts are retained by your shop for statutory accounting records, while your mobile login can be deactivated anytime.',
+    privacyPolicyUrlLabel: 'Privacy Policy URL',
+    supportUrlLabel: 'Support URL',
+    copyUrlTooltip: 'Copy link',
+    urlCopiedMessage: 'Link copied to clipboard.',
+    memberPassTitle: 'Member Pass',
+    showMemberPassAction: 'Member Pass',
+    memberBarcodeSemanticLabel: 'Scannable member QR code',
+    memberPassCounterHint:
+        'Show this QR code at the shop counter to earn points or look up your account.',
+    copyMemberCodeAction: 'Copy Member Code',
+    memberCodeCopiedMessage: 'Member code copied to clipboard.',
+    copySummaryTooltip: 'Copy summary to share',
+    summaryCopiedMessage: 'Summary copied — ready to paste into Viber or messages.',
+    deactivateAccessLabel: 'Deactivate Portal Access',
+    deactivateAccessTitle: 'Deactivate Mobile Portal Access',
+    deactivateAccessDescription: 'Enter your current passcode to deactivate your mobile login for this shop and revoke all active sessions. Your shop will still retain historical invoices and receipts required for accounting records.',
+    deactivateAccessConfirmAction: 'Deactivate My Access',
+    deactivateAccessSuccessNotice:
+        'Your portal access for that shop has been deactivated and removed from this device.',
+    viewProfileHint: 'View Profile',
+    customerProfileTitle: 'Customer Profile',
+    syncedWithServerLabel: 'Synced with server',
+    privacyAndExperienceTitle: 'Privacy & Experience',
+    hideBalancesLabel: 'Hide Balances on Overview',
+    hapticsEnabledLabel: 'Haptic Feedback',
+    memberPassQrShortcutLabel: 'Member Pass QR',
+    showBalancesTooltip: 'Show balances',
+    hideBalancesTooltip: 'Hide balances',
+    balanceHiddenSemanticLabel: 'Balance hidden',
+    memberCodeLabel: 'Member Code',
+    showMemberPassQrAction: 'Show Member Pass QR',
+    contactDetailsTitle: 'Contact Details',
+    emailLabel: 'Email',
+    addressLabel: 'Address',
+    activeShopAndStandingTitle: 'Active Shop & Account Standing',
+    activeShopLabel: 'Active Shop',
+    accountStatusLabel: 'Account Status',
+    noCreditLimitLabel: 'Not set',
+    lastLoginLabel: 'Last Sign-In',
+    refreshProfileAction: 'Refresh Profile',
+    profileRefreshedMessage: 'Profile refreshed.',
+    loadingProfileDetails: 'Loading profile details...',
+    openProfileTooltip: 'Open customer profile',
+    filterLabel: 'Filter',
+    cancelLabel: 'Cancel',
+    signOutConfirmTitle: 'Sign Out?',
+    signOutConfirmMessage: 'You can sign back in anytime using your phone number and passcode.',
   );
 
   static const AppL10n my = AppL10n._(
     localeCode: AppLocaleCode.my,
-    appTitle: 'ဓူဝံကြယ် ဖောက်သည်အက်ပ်',
+    appTitle: 'Vela',
     restoringSession: 'ဖောက်သည် အချက်အလက် ပြန်လည်ဖွင့်နေသည်...',
     sessionRestoreFailedTitle: 'အကောင့်ပြန်လည်ချိတ်ဆက်၍ မရသေးပါ',
     sessionRestoreOfflineMessage: 'လက်ရှိတွင် ဆာဗာသို့ ချိတ်ဆက်၍ မရသေးပါ။ သင့်အကောင့်ဝင်ရောက်မှုကို သိမ်းဆည်းထားဆဲဖြစ်ပါသည် — အင်တာနက်ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်စမ်းမည် ကို နှိပ်ပါ။',
@@ -871,6 +1059,8 @@ class AppL10n {
     loadingOverview: 'အကောင့် ခြုံငုံသုံးသပ်ချက် ဖွင့်နေသည်...',
     failedLoadProfile: 'ပရိုဖိုင် ဖွင့်၍ မရပါ။',
     creditLimitLabel: 'အကြွေးကန့်သတ်ချက်',
+    availableCreditLabel: 'သုံးနိုင်သေးသော',
+    memberPassShortLabel: 'ကတ်',
     outstandingBalanceLabel: 'ပေးရန်ကျန်ငွေ',
     reviewUnpaidInvoicesHint: 'မပေးရသေးသော ဘောင်ချာများ ကြည့်ရန်',
     allSettledHint: 'အားလုံး ရှင်းလင်းပြီး',
@@ -984,7 +1174,7 @@ class AppL10n {
     logsClearedMessage: 'မှတ်တမ်းများကို ရှင်းလင်းပြီးပါပြီ။',
     noLogsTitle: 'မှတ်တမ်း မရှိသေးပါ',
     noLogsMessage: 'ကွန်ရက်တောင်းဆိုမှုများ၊ အမှားများနှင့် စစ်ဆေးချက်များ ဤနေရာတွင် ပေါ်လာပါမည်။',
-    loginBrandSubtitle: 'လျှပ်စစ်နှင့် အီလက်ထရောနစ် ဖောက်သည် ပေါ်တယ်',
+    loginBrandSubtitle: 'သင့်နှစ်သက်ရာ ဆိုင်များ၏ ဘောင်ချာ၊ ငွေလက်ကျန်နှင့် သစ္စာရှိအမှတ်များ',
     kbzPayLabel: 'KBZPay',
     wavePayLabel: 'WavePay',
     balanceSettledStatus: 'အကြွေးရှင်းပြီး',
@@ -1004,5 +1194,67 @@ class AppL10n {
     accountSectionLabel: 'ဝင်ရောက်ထားသော အကောင့်',
     copyWalletTooltip: 'အကောင့်နံပါတ် ကူးယူမည်',
     walletCopiedMessage: 'အကောင့်နံပါတ်ကို ကူးယူပြီးပါပြီ။',
+    shopCodeLabel: 'ဆိုင်ကုဒ်',
+    shopCodeHint: 'ဥပမာ - DUWUNSTAR သို့မဟုတ် URBANCAFE',
+    shopCodeInvalidError: 'မှန်ကန်သော ဆိုင်ကုဒ် (စာလုံး ၂ မှ ၃၂ လုံး) ထည့်ပါ',
+    linkedShopsTitle: 'ကျွန်ုပ်၏ ဆိုင်များ',
+    switchOrAddShopLabel: 'ဆိုင်ပြောင်းရန် သို့မဟုတ် ဆိုင်အသစ်ထည့်ရန်',
+    addAnotherShopLabel: 'နောက်ထပ်ဆိုင် ထည့်မည်',
+    activeShopBadgeLabel: 'လက်ရှိဆိုင်',
+    removeShopTooltip: 'သိမ်းထားသော ဆိုင်ကို ဖယ်ရှားမည်',
+    howToGetAccessLabel: 'အကောင့် ဘယ်လိုရယူမလဲ?',
+    howToGetAccessTitle: 'Vela ဖြင့် အကောင့်ဝင်ရောက်နည်း',
+    howToGetAccessBody: 'Vela သည် ချိတ်ဆက်ထားသော ဆိုင်များနှင့် သင့်ကို ဆက်သွယ်ပေးပါသည်။ ဆိုင်ကောင်တာတွင် သင့်ဖုန်းနံပါတ်ဖြင့် ဖောက်သည်ပေါ်တယ် ဖွင့်ခိုင်းပြီး ဆိုင်ကုဒ် (ဥပမာ DUWUNSTAR) နှင့် ဂဏန်း ၆–၁၂ လုံး လျှို့ဝှက်ကုဒ်ဖြင့် ဝင်ရောက်နိုင်ပါသည်။',
+    privacyAndLegalLabel: 'ကိုယ်ရေးလုံခြုံမှုနှင့် စည်းကမ်းချက်',
+    privacyAndLegalTitle: 'ကိုယ်ရေးလုံခြုံမှုနှင့် အချက်အလက် ပွင့်လင်းမြင်သာမှု',
+    privacySummaryBody: 'Vela သည် သင့်ဘောင်ချာများ၊ ဖြတ်ပိုင်းများ၊ ပေးရန်ကျန်ငွေနှင့် သစ္စာရှိအမှတ်များကို ပြသရန်အတွက်သာ ဖုန်းနံပါတ်နှင့် ဖောက်သည်အမှတ်ကို အသုံးပြုပါသည်။ ကြော်ငြာခြေရာခံခြင်း လုံးဝမရှိပါ။ တရားဝင်စာရင်းဘောင်ချာများကို ဆိုင်ဘက်မှ ဥပဒေအရ ထိန်းသိမ်းထားပြီး မိုဘိုင်းဝင်ရောက်ခွင့်ကို အချိန်မရွေး ပိတ်သိမ်းနိုင်ပါသည်။',
+    privacyPolicyUrlLabel: 'ကိုယ်ရေးလုံခြုံမှု မူဝါဒ လင့်ခ်',
+    supportUrlLabel: 'အကူအညီ လင့်ခ်',
+    copyUrlTooltip: 'လင့်ခ် ကူးယူမည်',
+    urlCopiedMessage: 'လင့်ခ်ကို ကူးယူပြီးပါပြီ။',
+    memberPassTitle: 'အသင်းဝင်ကတ်',
+    showMemberPassAction: 'အသင်းဝင်ကတ်',
+    memberBarcodeSemanticLabel: 'စကန်ဖတ်နိုင်သော အသင်းဝင် QR Code',
+    memberPassCounterHint: 'ဆိုင်ကောင်တာတွင် ဤ QR Code ကို ပြသပါ။',
+    copyMemberCodeAction: 'အသင်းဝင်ကုဒ် ကူးယူမည်',
+    memberCodeCopiedMessage: 'အသင်းဝင်ကုဒ်ကို ကူးယူပြီးပါပြီ။',
+    copySummaryTooltip: 'မျှဝေရန် အကျဉ်းချုပ် ကူးယူမည်',
+    summaryCopiedMessage:
+        'အကျဉ်းချုပ်ကို ကူးယူပြီးပါပြီ — Viber သို့မဟုတ် မက်ဆေ့ချ်တွင် မျှဝေနိုင်ပါသည်။',
+    deactivateAccessLabel: 'ပေါ်တယ် ဝင်ရောက်ခွင့် ပိတ်သိမ်းမည်',
+    deactivateAccessTitle: 'မိုဘိုင်းပေါ်တယ် ဝင်ရောက်ခွင့် ပိတ်သိမ်းရန်',
+    deactivateAccessDescription: 'ဤဆိုင်အတွက် မိုဘိုင်းဝင်ရောက်ခွင့်ကို ပိတ်သိမ်းပြီး စက်အားလုံးမှ ထွက်ရန် လက်ရှိလျှို့ဝှက်ကုဒ်ကို ထည့်ပါ။ စာရင်းကိုင်အတွက် လိုအပ်သော ယခင်ဘောင်ချာနှင့် ဖြတ်ပိုင်းမှတ်တမ်းများကို ဆိုင်ဘက်မှ ဆက်လက်ထိန်းသိမ်းထားပါမည်။',
+    deactivateAccessConfirmAction: 'ဝင်ရောက်ခွင့် ပိတ်သိမ်းမည်',
+    deactivateAccessSuccessNotice:
+        'ဤဆိုင်အတွက် ပေါ်တယ်ဝင်ရောက်ခွင့်ကို ပိတ်သိမ်းပြီး စက်မှ ဖယ်ရှားပြီးပါပြီ။',
+    viewProfileHint: 'ပရိုဖိုင် ကြည့်မည်',
+    customerProfileTitle: 'ဖောက်သည် ပရိုဖိုင်',
+    syncedWithServerLabel: 'ဆာဗာနှင့် ချိတ်ဆက်ပြီး',
+    privacyAndExperienceTitle: 'ကိုယ်ရေးလုံခြုံမှုနှင့် အသုံးပြုမှု',
+    hideBalancesLabel: 'ခြုံငုံသုံးသပ်ချက်တွင် ငွေပမာဏ ဖုံးကွယ်မည်',
+    hapticsEnabledLabel: 'ထိတွေ့တုန်ခါမှု',
+    memberPassQrShortcutLabel: 'အသင်းဝင်ကတ် QR',
+    showBalancesTooltip: 'ငွေပမာဏ ပြမည်',
+    hideBalancesTooltip: 'ငွေပမာဏ ဖုံးကွယ်မည်',
+    balanceHiddenSemanticLabel: 'ငွေပမာဏ ဖုံးကွယ်ထားသည်',
+    memberCodeLabel: 'အသင်းဝင်ကုဒ်',
+    showMemberPassQrAction: 'အသင်းဝင်ကတ် QR ပြမည်',
+    contactDetailsTitle: 'ဆက်သွယ်ရန် အချက်အလက်',
+    emailLabel: 'အီးမေးလ်',
+    addressLabel: 'လိပ်စာ',
+    activeShopAndStandingTitle: 'လက်ရှိဆိုင်နှင့် အကောင့်အခြေအနေ',
+    activeShopLabel: 'လက်ရှိဆိုင်',
+    accountStatusLabel: 'အကောင့်အခြေအနေ',
+    noCreditLimitLabel: 'သတ်မှတ်မထားပါ',
+    lastLoginLabel: 'နောက်ဆုံး ဝင်ရောက်ချိန်',
+    refreshProfileAction: 'ပရိုဖိုင် အသစ်ပြန်ဖွင့်မည်',
+    profileRefreshedMessage: 'ပရိုဖိုင် အချက်အလက် အသစ်ပြန်ဖွင့်ပြီးပါပြီ။',
+    loadingProfileDetails: 'ပရိုဖိုင် အချက်အလက် ဖွင့်နေသည်...',
+    openProfileTooltip: 'ဖောက်သည် ပရိုဖိုင် ဖွင့်မည်',
+    filterLabel: 'စစ်ထုတ်ရန်',
+    cancelLabel: 'မလုပ်တော့ပါ',
+    signOutConfirmTitle: 'အကောင့်မှ ထွက်မည်လား?',
+    signOutConfirmMessage:
+        'သင့်ဖုန်းနံပါတ်နှင့် လျှို့ဝှက်ကုဒ်ဖြင့် အချိန်မရွေး ပြန်လည်ဝင်ရောက်နိုင်ပါသည်။',
   );
 }

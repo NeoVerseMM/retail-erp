@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="vela-gem-fill" x1="12%" y1="12%" x2="88%" y2="88%">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="48%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+  <!-- Crisp-edged Warm Gold 4-point loyalty spark core (Layer 2 for Apple Icon Composer). -->
+  <path d="M 512 408 Q 542 482 616 512 Q 542 542 512 616 Q 482 542 408 512 Q 482 482 512 408 Z" fill="url(#vela-gem-fill)"/>
+  <path d="M 512 408 Q 482 482 408 512 L 512 512 Z" fill="#FFFFFF" fill-opacity="0.38"/>
+  <path d="M 616 512 Q 542 542 512 616 L 512 512 Z" fill="#92400E" fill-opacity="0.26"/>
+</svg>

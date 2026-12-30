@@ -5,6 +5,7 @@ import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-o
 import type { Prisma } from "../../../generated/prisma-business/client.js";
 import type {
   CustomerPortalRepositoryPort,
+  PortalAccessCredentialRecord,
   PortalCustomerProfileRecord,
   PortalInvoiceDetailRecord,
   PortalInvoiceSummaryRecord,
@@ -466,5 +467,67 @@ export class PrismaCustomerPortalRepository implements CustomerPortalRepositoryP
       })),
       totalItems,
     };
+  }
+
+  async findOwnAccessCredentials(
+    customerId: string,
+    customerUserId: string,
+  ): Promise<PortalAccessCredentialRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const user = await tx.customerUser.findFirst({
+      where: {
+        id: customerUserId,
+        customerId,
+      },
+      select: {
+        id: true,
+        customerId: true,
+        phone: true,
+        passcodeHash: true,
+        isActive: true,
+      },
+    });
+    if (!user) {
+      return null;
+    }
+    return {
+      customerUserId: user.id,
+      customerId: user.customerId,
+      phone: user.phone,
+      passcodeHash: user.passcodeHash,
+      isActive: user.isActive,
+    };
+  }
+
+  async deactivateOwnPortalAccess(input: {
+    readonly tenantId: string;
+    readonly customerId: string;
+    readonly customerUserId: string;
+    readonly now: Date;
+  }): Promise<boolean> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const updated = await tx.customerUser.updateMany({
+      where: {
+        id: input.customerUserId,
+        tenantId: input.tenantId,
+        customerId: input.customerId,
+      },
+      data: {
+        isActive: false,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+      },
+    });
+    await tx.customerRefreshToken.updateMany({
+      where: {
+        tenantId: input.tenantId,
+        customerUserId: input.customerUserId,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: input.now,
+      },
+    });
+    return updated.count > 0;
   }
 }

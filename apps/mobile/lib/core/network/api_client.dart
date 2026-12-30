@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:uuid/uuid.dart';
+import 'package:vela_mobile_core/vela_mobile_core.dart'
+    show VelaApiErrorParser, VelaDioConfig, VelaDioFactory;
 
 import '../config/app_config.dart';
 import '../errors/app_failure.dart';
@@ -29,31 +31,27 @@ class ApiClient {
   }) : _uuid = uuid ?? const Uuid(),
        _dio =
            dio ??
-           Dio(
-             BaseOptions(
+           VelaDioFactory.create(
+             VelaDioConfig(
                baseUrl: config.apiBaseUrl,
                connectTimeout: config.connectTimeout,
-               sendTimeout: kIsWeb ? null : config.sendTimeout,
+               sendTimeout: config.sendTimeout,
                receiveTimeout: config.receiveTimeout,
-               headers: const <String, Object?>{
-                 'Accept': 'application/json',
-                 'x-client-platform': 'mobile',
-               },
+               clientPlatform: 'mobile',
              ),
+             includeRequestIdInterceptor: false,
            ),
        _refreshDio =
            refreshDio ??
-           Dio(
-             BaseOptions(
+           VelaDioFactory.create(
+             VelaDioConfig(
                baseUrl: config.apiBaseUrl,
                connectTimeout: config.connectTimeout,
-               sendTimeout: kIsWeb ? null : config.sendTimeout,
+               sendTimeout: config.sendTimeout,
                receiveTimeout: config.receiveTimeout,
-               headers: const <String, Object?>{
-                 'Accept': 'application/json',
-                 'x-client-platform': 'mobile',
-               },
+               clientPlatform: 'mobile',
              ),
+             includeRequestIdInterceptor: false,
            ) {
     _dio.interceptors.add(
       InterceptorsWrapper(
@@ -228,24 +226,14 @@ class ApiClient {
     required String? fallbackCode,
     required String? fallbackRequestId,
   }) {
-    String? envelopeCode = fallbackCode;
-    String? envelopeRequestId = fallbackRequestId;
-    int? envelopeStatus = statusCode;
-
-    if (responseData is Map) {
-      final rawStatus = responseData['statusCode'];
-      if (rawStatus is int) {
-        envelopeStatus = rawStatus;
-      }
-      final rawCode = responseData['code'];
-      if (rawCode is String && rawCode.trim().isNotEmpty) {
-        envelopeCode = rawCode.trim();
-      }
-      final rawRequestId = responseData['requestId'];
-      if (rawRequestId is String && rawRequestId.trim().isNotEmpty) {
-        envelopeRequestId = rawRequestId.trim();
-      }
-    }
+    final parsed = VelaApiErrorParser.parseEnvelope(
+      responseData,
+      statusCode: statusCode,
+      requestId: fallbackRequestId,
+    );
+    final envelopeStatus = parsed.statusCode ?? statusCode;
+    final envelopeCode = parsed.code ?? fallbackCode;
+    final envelopeRequestId = parsed.requestId ?? fallbackRequestId;
 
     final fields = <String>[
       if (envelopeStatus != null) 'statusCode=$envelopeStatus',

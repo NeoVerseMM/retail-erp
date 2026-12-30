@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Single-color monochrome silhouette for Apple Icon Composer Mono/Clear/Tinted
+       and Android 15/16 Material You monochrome adaptive icons.
+       Inner 2x2 grid cutout preserves instant distinction from Vela Customer app. -->
+  <path fill="#000000" fill-rule="evenodd" d="M 512 202 Q 586 438 822 512 Q 586 586 512 822 Q 438 586 202 512 Q 438 438 512 202 Z M 452 434 H 484 A 18 18 0 0 1 502 452 V 484 A 18 18 0 0 1 484 502 H 452 A 18 18 0 0 1 434 484 V 452 A 18 18 0 0 1 452 434 Z M 540 434 H 572 A 18 18 0 0 1 590 452 V 484 A 18 18 0 0 1 572 502 H 540 A 18 18 0 0 1 522 484 V 452 A 18 18 0 0 1 540 434 Z M 452 522 H 484 A 18 18 0 0 1 502 540 V 572 A 18 18 0 0 1 484 590 H 452 A 18 18 0 0 1 434 572 V 540 A 18 18 0 0 1 452 522 Z M 540 522 H 572 A 18 18 0 0 1 590 540 V 572 A 18 18 0 0 1 572 590 H 540 A 18 18 0 0 1 522 572 V 540 A 18 18 0 0 1 540 522 Z"/>
+</svg>

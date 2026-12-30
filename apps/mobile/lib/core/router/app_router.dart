@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vela_mobile_core/vela_mobile_core.dart' hide VelaBrandMark;
 
 import '../../features/auth/domain/auth_models.dart';
 import '../../features/auth/presentation/auth_controller.dart';
@@ -10,13 +12,13 @@ import '../../features/portal/presentation/portal_loyalty_screen.dart';
 import '../../features/portal/presentation/portal_overview_screen.dart';
 import '../../features/portal/presentation/portal_receipts_screen.dart';
 import '../../features/portal/presentation/portal_shell_screen.dart';
+import '../../features/settings/presentation/customer_diagnostics_screen.dart';
+import '../../features/settings/presentation/customer_legal_screen.dart';
+import '../../features/settings/presentation/customer_profile_screen.dart';
+import '../../features/settings/presentation/customer_settings_screen.dart';
 import '../errors/app_failure.dart';
 import '../l10n/app_l10n.dart';
 import '../preferences/preferences_controller.dart';
-import '../preferences/preferences_models.dart';
-import '../theme/app_motion.dart';
-import '../theme/app_theme.dart';
-import '../theme/app_tokens.dart';
 import '../widgets/app_widgets.dart';
 
 class _RouterRefreshNotifier extends ChangeNotifier {
@@ -25,19 +27,35 @@ class _RouterRefreshNotifier extends ChangeNotifier {
   }
 }
 
+bool _isPublicUtilityRoute(String location) =>
+    location == '/settings' || location == '/diagnostics' || location == '/legal';
+
+bool _resolveReleaseMode(Object? extra) => kReleaseMode || (extra is bool ? extra : false);
+
 /// Pure audience and session state router redirect evaluator.
+///
+/// Public utility screens (`/settings`, `/diagnostics`, `/legal`) are accessible
+/// both pre-auth (from Login or Splash offline recovery) and post-auth, whereas
+/// every `/portal*` route (including `/portal/profile`) is strictly restricted
+/// to authenticated customers.
 String? redirectForAuthState(AsyncValue<AuthSession?> authState, String location) {
   if (authState.isLoading) {
     return location == '/splash' ? null : '/splash';
   }
   final session = authState.asData?.value;
   if (authState.hasError && session == null) {
+    if (_isPublicUtilityRoute(location)) {
+      return null;
+    }
     return location == '/splash' ? null : '/splash';
   }
   if (session == null || session.actorType != AppActorType.customer) {
+    if (_isPublicUtilityRoute(location)) {
+      return null;
+    }
     return location == '/login' ? null : '/login';
   }
-  if (location.startsWith('/portal')) {
+  if (location.startsWith('/portal') || _isPublicUtilityRoute(location)) {
     return null;
   }
   return '/portal';
@@ -60,6 +78,69 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+      GoRoute(
+        path: '/settings',
+        pageBuilder: (context, state) => buildVelaTransitionPage<void>(
+          context: context,
+          key: state.pageKey,
+          type: VelaTransitionType.slideFade,
+          child: CustomerSettingsScreen(isReleaseMode: _resolveReleaseMode(state.extra)),
+        ),
+      ),
+      GoRoute(
+        path: '/diagnostics',
+        pageBuilder: (context, state) => buildVelaTransitionPage<void>(
+          context: context,
+          key: state.pageKey,
+          type: VelaTransitionType.slideFade,
+          child: CustomerDiagnosticsScreen(isReleaseMode: _resolveReleaseMode(state.extra)),
+        ),
+      ),
+      GoRoute(
+        path: '/legal',
+        pageBuilder: (context, state) => buildVelaTransitionPage<void>(
+          context: context,
+          key: state.pageKey,
+          type: VelaTransitionType.slideFade,
+          child: const CustomerLegalScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/portal/settings',
+        pageBuilder: (context, state) => buildVelaTransitionPage<void>(
+          context: context,
+          key: state.pageKey,
+          type: VelaTransitionType.slideFade,
+          child: CustomerSettingsScreen(isReleaseMode: _resolveReleaseMode(state.extra)),
+        ),
+      ),
+      GoRoute(
+        path: '/portal/profile',
+        pageBuilder: (context, state) => buildVelaTransitionPage<void>(
+          context: context,
+          key: state.pageKey,
+          type: VelaTransitionType.slideFade,
+          child: const CustomerProfileScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/portal/diagnostics',
+        pageBuilder: (context, state) => buildVelaTransitionPage<void>(
+          context: context,
+          key: state.pageKey,
+          type: VelaTransitionType.slideFade,
+          child: CustomerDiagnosticsScreen(isReleaseMode: _resolveReleaseMode(state.extra)),
+        ),
+      ),
+      GoRoute(
+        path: '/portal/legal',
+        pageBuilder: (context, state) => buildVelaTransitionPage<void>(
+          context: context,
+          key: state.pageKey,
+          type: VelaTransitionType.slideFade,
+          child: const CustomerLegalScreen(),
+        ),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return PortalShellScreen(navigationShell: navigationShell);
@@ -79,9 +160,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: ':id',
                     parentNavigatorKey: rootKey,
-                    pageBuilder: (context, state) => buildAppPage<void>(
+                    pageBuilder: (context, state) => buildVelaTransitionPage<void>(
                       context: context,
                       key: state.pageKey,
+                      type: VelaTransitionType.slideFade,
                       child: PortalInvoiceDetailScreen(invoiceId: state.pathParameters['id'] ?? ''),
                     ),
                   ),
@@ -98,9 +180,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: ':id',
                     parentNavigatorKey: rootKey,
-                    pageBuilder: (context, state) => buildAppPage<void>(
+                    pageBuilder: (context, state) => buildVelaTransitionPage<void>(
                       context: context,
                       key: state.pageKey,
+                      type: VelaTransitionType.slideFade,
                       child: PortalReceiptDetailScreen(receiptId: state.pathParameters['id'] ?? ''),
                     ),
                   ),
@@ -164,17 +247,7 @@ class SplashScreen extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  ExcludeSemantics(
-                    child: Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        color: colors.primary,
-                        borderRadius: BorderRadius.circular(AppRadius.control),
-                      ),
-                      child: Icon(Icons.storefront_rounded, color: colors.onPrimary, size: 28),
-                    ),
-                  ),
+                  const VelaBrandMark(size: 56),
                   const SizedBox(height: AppSpacing.md),
                   AppLoadingState(message: l10n.restoringSession),
                 ],
@@ -273,23 +346,7 @@ class SplashScreen extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        Center(
-                          child: ExcludeSemantics(
-                            child: Container(
-                              width: 56,
-                              height: 56,
-                              decoration: BoxDecoration(
-                                color: colors.primary,
-                                borderRadius: BorderRadius.circular(AppRadius.control),
-                              ),
-                              child: Icon(
-                                Icons.storefront_rounded,
-                                color: colors.onPrimary,
-                                size: 28,
-                              ),
-                            ),
-                          ),
-                        ),
+                        const Center(child: VelaBrandMark(size: 56)),
                         const SizedBox(height: AppSpacing.md),
                         Semantics(
                           header: true,

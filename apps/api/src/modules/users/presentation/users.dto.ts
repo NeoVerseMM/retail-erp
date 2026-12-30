@@ -346,6 +346,18 @@ export class ChangePasswordDto {
   @MinLength(10)
   @MaxLength(128)
   readonly newPassword!: string;
+
+  @ApiPropertyOptional({
+    minLength: 16,
+    maxLength: 512,
+    description:
+      "Active refresh token for native mobile clients (non-cookie) to keep the current mobile session active while revoking other sessions.",
+  })
+  @IsOptional()
+  @IsString()
+  @MinLength(16)
+  @MaxLength(512)
+  readonly currentRefreshToken?: string;
 }
 
 export class ChangePasswordResponseDto {

@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
-import { IsBoolean, IsIn, IsOptional, IsString, MaxLength } from "class-validator";
+import { IsBoolean, IsIn, IsOptional, IsString, Matches, MaxLength } from "class-validator";
+import { normalizeMyanmarDigits } from "@retail-erp/shared-utils";
 import {
   PaginationMetaDto,
   PaginationQueryDto,
@@ -412,4 +413,35 @@ export class PortalLoyaltyResponseDto {
 
   @ApiProperty({ type: PaginationMetaDto })
   readonly meta!: PaginationMetaDto;
+}
+
+export class DeactivatePortalAccessDto {
+  @ApiProperty({
+    example: "123456",
+    description: "Current 6–12 digit customer portal passcode required to confirm deactivation.",
+  })
+  @Transform(({ value }) =>
+    typeof value === "string" ? normalizeMyanmarDigits(value).trim() : value,
+  )
+  @IsString()
+  @Matches(/^\d{6,12}$/, { message: "Passcode must be between 6 and 12 digits." })
+  readonly passcode!: string;
+
+  @ApiPropertyOptional({
+    example: "No longer need mobile access",
+    maxLength: 250,
+  })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(250)
+  readonly reason?: string;
+}
+
+export class DeactivatePortalAccessResponseDto {
+  @ApiProperty({ example: true })
+  readonly deactivated!: boolean;
+
+  @ApiProperty({ format: "date-time" })
+  readonly deactivatedAt!: string;
 }

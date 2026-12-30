@@ -62,7 +62,7 @@ void main() {
   }
 
   testWidgets(
-    'renders customer-only login with phone + passcode and submits configured tenantCode',
+    'renders customer-only Vela multi-shop login (shop code + phone + passcode, zero staff toggle)',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -79,14 +79,14 @@ void main() {
 
       expect(find.text('Customer Portal Sign In'), findsOneWidget);
       expect(find.text('Sign In to Customer Portal'), findsOneWidget);
-      // Customer mobile app strictly shows Phone Number + Passcode only (no shop/domain field or Staff toggle).
-      expect(find.byType(TextFormField), findsNWidgets(2));
+      // Customer mobile app strictly shows Shop Code + Phone Number + Passcode (zero Staff toggle).
+      expect(find.byType(TextFormField), findsNWidgets(3));
       expect(find.text('Staff'), findsNothing);
-      expect(find.text('Shop Code'), findsNothing);
+      expect(find.text('Shop Code'), findsOneWidget);
       expect(find.byType(SegmentedButton<Object>), findsNothing);
 
-      await tester.enterText(find.byType(TextFormField).at(0), '09123456789');
-      await tester.enterText(find.byType(TextFormField).at(1), '123456');
+      await tester.enterText(find.byType(TextFormField).at(1), '09123456789');
+      await tester.enterText(find.byType(TextFormField).at(2), '123456');
 
       await tester.ensureVisible(find.text('Sign In to Customer Portal'));
       await tester.tap(find.text('Sign In to Customer Portal'));
@@ -113,8 +113,8 @@ void main() {
     await tester.pumpWidget(buildHarness(repo));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextFormField).at(0), '09123456789');
-    await tester.enterText(find.byType(TextFormField).at(1), '000000');
+    await tester.enterText(find.byType(TextFormField).at(1), '09123456789');
+    await tester.enterText(find.byType(TextFormField).at(2), '000000');
     await tester.ensureVisible(find.text('Sign In to Customer Portal'));
     await tester.tap(find.text('Sign In to Customer Portal'));
     await tester.pumpAndSettle();
@@ -254,8 +254,8 @@ void main() {
     await tester.pumpWidget(buildHarness(repo));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextFormField).at(0), '09123456789');
-    await tester.enterText(find.byType(TextFormField).at(1), '12345');
+    await tester.enterText(find.byType(TextFormField).at(1), '09123456789');
+    await tester.enterText(find.byType(TextFormField).at(2), '12345');
 
     await tester.ensureVisible(find.text(AppL10n.en.signInCustomerPortal));
     await tester.tap(find.text(AppL10n.en.signInCustomerPortal));
@@ -293,8 +293,8 @@ void main() {
     await tester.pumpWidget(buildHarness(repo));
     await tester.pumpAndSettle();
 
-    final phoneField = find.byType(TextFormField).at(0);
-    final passcodeField = find.byType(TextFormField).at(1);
+    final phoneField = find.byType(TextFormField).at(1);
+    final passcodeField = find.byType(TextFormField).at(2);
 
     // Phone allows +, spaces, hyphens while normalizing Myanmar digits (၀-၉ -> 0-9).
     await tester.enterText(phoneField, '+၉၅ ၉-၂၅၀-၀၀၀-၀၀၁');
@@ -334,8 +334,8 @@ void main() {
     await tester.pumpWidget(buildHarness(repo));
     await tester.pumpAndSettle();
 
-    final phoneField = find.byType(TextFormField).at(0);
-    final passcodeField = find.byType(TextFormField).at(1);
+    final phoneField = find.byType(TextFormField).at(1);
+    final passcodeField = find.byType(TextFormField).at(2);
     final passcodeEditable = tester.widget<EditableText>(
       find.descendant(of: passcodeField, matching: find.byType(EditableText)),
     );
@@ -377,8 +377,8 @@ void main() {
     await tester.pumpWidget(buildHarness(repo));
     await tester.pumpAndSettle();
 
-    final phoneField = find.byType(TextFormField).at(0);
-    final passcodeField = find.byType(TextFormField).at(1);
+    final phoneField = find.byType(TextFormField).at(1);
+    final passcodeField = find.byType(TextFormField).at(2);
     final phoneEditable = tester.widget<EditableText>(
       find.descendant(of: phoneField, matching: find.byType(EditableText)),
     );

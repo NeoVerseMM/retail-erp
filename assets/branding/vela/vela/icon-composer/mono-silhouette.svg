@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Single-color monochrome silhouette for Apple Icon Composer Mono/Clear/Tinted
+       and Android 15/16 Material You monochrome adaptive icons.
+       Inner diamond cutout preserves instant distinction from Vela POS. -->
+  <path fill="#000000" fill-rule="evenodd" d="M 512 202 Q 586 438 822 512 Q 586 586 512 822 Q 438 586 202 512 Q 438 438 512 202 Z M 512 408 Q 542 482 616 512 Q 542 542 512 616 Q 482 542 408 512 Q 482 482 512 408 Z"/>
+</svg>
