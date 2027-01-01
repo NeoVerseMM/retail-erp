@@ -1,0 +1,1044 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show kReleaseMode;
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:vela_mobile_core/vela_mobile_core.dart';
+
+import '../../../core/config/pos_server_url_controller.dart';
+import '../../../core/permissions/pos_permission_dialogs.dart';
+import '../../../core/preferences/pos_preferences_controller.dart';
+import '../../auth/domain/staff_auth_models.dart';
+import '../../auth/presentation/staff_auth_controller.dart';
+import 'pos_controller.dart';
+
+/// Clean, modular **Settings Hub** tab organizing Vela POS settings into
+/// dedicated, single-purpose section cards (Printer Settings, Profile & Account,
+/// Display & Preferences, Sync & Local Data, API Activity Logs) so users never
+/// face a single cluttered wall of forms (`ADR-0023` / `ADR-0027`).
+class PosSettingsHubTab extends ConsumerWidget {
+  const PosSettingsHubTab({
+    super.key,
+    required this.session,
+    required this.isMy,
+    required this.onOpenProfileSettings,
+    required this.onOpenPrinterSettings,
+    required this.onOpenDisplayPreferences,
+    required this.onOpenSyncData,
+    required this.onOpenApiLogs,
+    this.activeBranchName,
+  });
+
+  final StaffSession session;
+  final bool isMy;
+  final String? activeBranchName;
+  final Future<void> Function() onOpenProfileSettings;
+  final Future<void> Function() onOpenPrinterSettings;
+  final Future<void> Function() onOpenDisplayPreferences;
+  final Future<void> Function() onOpenSyncData;
+  final Future<void> Function() onOpenApiLogs;
+
+  String _themeLabel(AppThemePreference pref) => switch (pref) {
+    AppThemePreference.light => isMy ? 'အလင်း' : 'Light',
+    AppThemePreference.dark => isMy ? 'အမှောင်' : 'Dark',
+    AppThemePreference.system => isMy ? 'စနစ်အတိုင်း' : 'System',
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.appColors;
+    final responsive = context.velaResponsive;
+    final workspace = ref.watch(posWorkspaceControllerProvider);
+    final prefs = ref.watch(posPreferencesProvider);
+    final branchLabel = (activeBranchName ?? workspace.activeBranch?.name ?? '').trim();
+
+    final String printerSubtitle = workspace.printerConfig.isConfigured
+        ? workspace.printerConfig.displayLabel
+        : (isMy ? 'ပရင်တာ မချိတ်ရသေး' : 'Not configured yet');
+    final String displaySubtitle =
+        '${_themeLabel(prefs.themeMode)} · ${prefs.locale == AppLocaleCode.my ? 'မြန်မာ' : 'English'}';
+    final String syncSubtitle =
+        '${workspace.catalog.length} ${isMy ? 'ပစ္စည်း' : 'items'} · ${workspace.pendingOutboxCount} ${isMy ? 'ကျန်' : 'pending'}';
+
+    final sections = <_SettingsHubTileSpec>[
+      _SettingsHubTileSpec(
+        key: const ValueKey<String>('settings-tile-printer'),
+        icon: Icons.print_rounded,
+        title: isMy ? 'ပရင်တာ ဆက်တင်' : 'Printer Settings',
+        subtitle: printerSubtitle,
+        iconBg: colors.accentSoft,
+        iconFg: colors.accent,
+        onTap: onOpenPrinterSettings,
+      ),
+      _SettingsHubTileSpec(
+        key: const ValueKey<String>('settings-tile-profile'),
+        icon: Icons.manage_accounts_rounded,
+        title: isMy ? 'ပရိုဖိုင်နှင့် အကောင့်' : 'Profile & Account',
+        subtitle: isMy ? 'အမည်၊ စကားဝှက်၊ PIN နှင့် 2FA' : 'Name, password, PIN & 2FA',
+        iconBg: colors.successSoft,
+        iconFg: colors.success,
+        onTap: onOpenProfileSettings,
+      ),
+      _SettingsHubTileSpec(
+        key: const ValueKey<String>('settings-tile-preferences'),
+        icon: Icons.tune_rounded,
+        title: isMy ? 'အပြင်အဆင်နှင့် ဘာသာ' : 'Display & Preferences',
+        subtitle: displaySubtitle,
+        iconBg: colors.warningSoft,
+        iconFg: colors.warning,
+        onTap: onOpenDisplayPreferences,
+      ),
+      _SettingsHubTileSpec(
+        key: const ValueKey<String>('settings-tile-sync'),
+        icon: Icons.sync_rounded,
+        title: isMy ? 'စင့်ခ်နှင့် စက်တွင်းဒေတာ' : 'Sync & Local Data',
+        subtitle: syncSubtitle,
+        iconBg: workspace.pendingOutboxCount > 0 ? colors.warningSoft : colors.surfaceSubtle,
+        iconFg: workspace.pendingOutboxCount > 0 ? colors.warning : colors.textPrimary,
+        badgeCount: workspace.pendingOutboxCount,
+        onTap: onOpenSyncData,
+      ),
+      _SettingsHubTileSpec(
+        key: const ValueKey<String>('pos-open-api-logs-tile'),
+        icon: Icons.receipt_long_outlined,
+        title: isMy ? 'API လှုပ်ရှားမှု မှတ်တမ်း' : 'API Activity Logs',
+        subtitle: isMy ? 'ဆာဗာတောင်းဆိုမှု မှတ်တမ်းများ' : 'Local sanitized request history',
+        iconBg: colors.accentSoft,
+        iconFg: colors.accent,
+        onTap: onOpenApiLogs,
+      ),
+    ];
+
+    return ListView(
+      key: const ValueKey<String>('pos-settings-tab-scroll'),
+      padding: EdgeInsets.zero,
+      children: <Widget>[
+        VelaResponsiveContainer(
+          maxWidth: VelaConstants.maxShellContentWidth,
+          padding: EdgeInsets.fromLTRB(
+            responsive.pagePadding,
+            AppSpacing.sm + 2,
+            responsive.pagePadding,
+            VelaBottomNavBar.scrollBottomClearance(context, extra: AppSpacing.xxl),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              // Compact Staff Account Summary Card
+              VelaCard(
+                key: const ValueKey<String>('pos-open-profile-settings-card'),
+                padding: const EdgeInsets.all(AppSpacing.md),
+                onTap: () => unawaited(onOpenProfileSettings()),
+                child: Row(
+                  children: <Widget>[
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(color: colors.accentSoft, shape: BoxShape.circle),
+                      alignment: Alignment.center,
+                      child: Icon(Icons.badge_outlined, size: 21, color: colors.accent),
+                    ),
+                    const SizedBox(width: AppSpacing.sm + 2),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            session.fullName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.bodyStrong(colors.textPrimary, myanmar: isMy),
+                          ),
+                          Text(
+                            session.email,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption(colors.textSecondary),
+                          ),
+                          Text(
+                            '${branchLabel.isNotEmpty ? '$branchLabel · ' : ''}${session.shopName} (${session.domainCode}) · Max Discount ${session.maxDiscountPercent}%',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption(colors.textMuted, myanmar: isMy),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: colors.textSecondary),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // Clean Section Grid View
+              LayoutBuilder(
+                builder: (BuildContext ctx, BoxConstraints constraints) {
+                  final double width = constraints.maxWidth;
+                  final int columns = width >= 680 ? 3 : (width >= 340 ? 2 : 1);
+                  final double textScale = MediaQuery.textScalerOf(ctx)
+                      .scale(1.0)
+                      .clamp(1.0, 1.6)
+                      .toDouble();
+                  final double baseExtent = isMy ? 142 : 128;
+                  final double tileExtent = (baseExtent * textScale).ceilToDouble();
+
+                  return GridView.builder(
+                    key: const ValueKey<String>('pos-settings-section-grid'),
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      crossAxisSpacing: AppSpacing.sm + 2,
+                      mainAxisSpacing: AppSpacing.sm + 2,
+                      mainAxisExtent: tileExtent,
+                    ),
+                    itemCount: sections.length,
+                    itemBuilder: (BuildContext gridCtx, int index) {
+                      final spec = sections[index];
+                      return _SettingsHubTileCard(spec: spec, isMy: isMy);
+                    },
+                  );
+                },
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // Sign Out Action
+              VelaButton(
+                key: const ValueKey<String>('pos-signout-button'),
+                label: isMy ? 'အကောင့်ထွက်မည်' : 'Sign Out',
+                icon: Icons.logout_rounded,
+                variant: VelaButtonVariant.softDanger,
+                fullWidth: true,
+                isMyanmar: isMy,
+                onPressed: () async {
+                  final confirmed = await showVelaConfirmDialog(
+                    context: context,
+                    title: isMy ? 'အကောင့်ထွက်မည်လား?' : 'Sign Out of Vela POS?',
+                    message: isMy
+                        ? 'ဆာဗာသို့ မပို့ရသေးသော အော့ဖ်လိုင်းအရောင်းများကို စက်တွင် ထိန်းသိမ်းထားပါသည်။'
+                        : 'Your session will end on this device. Any unsynced offline sales remain safely stored.',
+                    confirmLabel: isMy ? 'အကောင့်ထွက်မည်' : 'Sign Out',
+                    tone: VelaDialogTone.danger,
+                    icon: Icons.logout_rounded,
+                    isMyanmar: isMy,
+                  );
+                  if (!confirmed || !context.mounted) return;
+                  await ref.read(staffAuthControllerProvider.notifier).logout();
+                },
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+@immutable
+class _SettingsHubTileSpec {
+  const _SettingsHubTileSpec({
+    required this.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.iconBg,
+    required this.iconFg,
+    required this.onTap,
+    this.badgeCount = 0,
+  });
+
+  final Key key;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color iconBg;
+  final Color iconFg;
+  final Future<void> Function() onTap;
+  final int badgeCount;
+}
+
+class _SettingsHubTileCard extends StatelessWidget {
+  const _SettingsHubTileCard({required this.spec, required this.isMy});
+
+  final _SettingsHubTileSpec spec;
+  final bool isMy;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return VelaCard(
+      key: spec.key,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      onTap: () => unawaited(spec.onTap()),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: spec.iconBg,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                alignment: Alignment.center,
+                child: Icon(spec.icon, size: 19, color: spec.iconFg),
+              ),
+              const Spacer(),
+              if (spec.badgeCount > 0)
+                VelaStatusBadge(
+                  label: '${spec.badgeCount}',
+                  tone: VelaStatusTone.warning,
+                  compact: true,
+                )
+              else
+                Icon(Icons.chevron_right_rounded, size: 18, color: colors.textMuted),
+            ],
+          ),
+          const Spacer(),
+          Text(
+            spec.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.bodyStrong(
+              colors.textPrimary,
+              myanmar: isMy,
+            ).copyWith(fontSize: 13.5),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            spec.subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.caption(colors.textMuted, myanmar: isMy).copyWith(fontSize: 11.5),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Dedicated full-page **Printer Settings** screen containing ONLY thermal
+/// receipt printing and cash-drawer configuration (`ADR-0023` / `ADR-0027`,
+/// zero `BackdropFilter`).
+class PosPrinterSettingsScreen extends ConsumerStatefulWidget {
+  const PosPrinterSettingsScreen({super.key});
+
+  @override
+  ConsumerState<PosPrinterSettingsScreen> createState() => _PosPrinterSettingsScreenState();
+}
+
+class _PosPrinterSettingsScreenState extends ConsumerState<PosPrinterSettingsScreen> {
+  late ThermalPrinterConnectionType _connType;
+  late TextEditingController _hostController;
+  late TextEditingController _portController;
+  late TextEditingController _btNameController;
+  late TextEditingController _btAddressController;
+  late int _paperWidthMm;
+  late bool _autoOpenDrawer;
+  late bool _preferBitmapForMyanmar;
+  bool _isScanningBt = false;
+  List<BluetoothPrinterDevice> _pairedPrinters = const <BluetoothPrinterDevice>[];
+
+  @override
+  void initState() {
+    super.initState();
+    final cfg = ref.read(posWorkspaceControllerProvider).printerConfig;
+    _connType = cfg.connectionType;
+    _hostController = TextEditingController(text: cfg.host);
+    _portController = TextEditingController(text: cfg.port.toString());
+    _btNameController = TextEditingController(text: cfg.bluetoothName);
+    _btAddressController = TextEditingController(text: cfg.bluetoothAddress);
+    _paperWidthMm = cfg.paperWidthMm;
+    _autoOpenDrawer = cfg.autoOpenCashDrawer;
+    _preferBitmapForMyanmar = cfg.preferBitmapForMyanmar;
+  }
+
+  @override
+  void dispose() {
+    _hostController.dispose();
+    _portController.dispose();
+    _btNameController.dispose();
+    _btAddressController.dispose();
+    super.dispose();
+  }
+
+  ThermalPrinterConfig _buildConfig() {
+    final parsedPort = int.tryParse(normalizeMyanmarDigits(_portController.text.trim())) ?? 9100;
+    return ThermalPrinterConfig(
+      connectionType: _connType,
+      host: _hostController.text.trim(),
+      port: parsedPort,
+      bluetoothName: _btNameController.text.trim(),
+      bluetoothAddress: _btAddressController.text.trim(),
+      paperWidthMm: _paperWidthMm,
+      autoOpenCashDrawer: _autoOpenDrawer,
+      preferBitmapForMyanmar: _preferBitmapForMyanmar,
+    );
+  }
+
+  Future<void> _scanBluetoothPrinters(bool isMy) async {
+    try {
+      final permissionService = ref.read(velaPermissionServiceProvider);
+      final permResult = await requestPosBluetoothPrinterPermission(
+        context,
+        permissionService: permissionService,
+        isMy: isMy,
+      );
+      if (!mounted) return;
+      if (!permResult.isGranted && permResult.status != VelaPermissionStatus.unsupported) {
+        if (!permResult.needsAppSettings) {
+          VelaToast.show(
+            context,
+            title: isMy ? 'Bluetooth ခွင့်ပြုချက် လိုအပ်သည်' : 'Bluetooth permission required',
+            description: isMy
+                ? 'Bluetooth ပရင်တာရှာရန် ခွင့်ပြုချက် လိုအပ်ပါသည်။'
+                : 'Allow Bluetooth access to scan paired thermal printers.',
+            tone: VelaStatusTone.warning,
+            isMyanmar: isMy,
+          );
+        }
+        return;
+      }
+
+      setState(() => _isScanningBt = true);
+      final devices = await ref
+          .read(posWorkspaceControllerProvider.notifier)
+          .discoverBluetoothPrinters();
+      if (!mounted) return;
+      setState(() => _pairedPrinters = devices);
+      if (devices.isEmpty) {
+        VelaToast.show(
+          context,
+          title: isMy ? 'Bluetooth ပရင်တာ မတွေ့ပါ' : 'No paired printers found',
+          description: isMy
+              ? 'OS Settings တွင် ဦးစွာတွဲချိတ်ပါ။'
+              : 'Pair your thermal printer in OS Settings first.',
+          tone: VelaStatusTone.info,
+          isMyanmar: isMy,
+        );
+      }
+    } on PlatformException catch (err) {
+      if (!mounted) return;
+      VelaToast.show(
+        context,
+        title: isMy ? 'Bluetooth မရရှိပါ' : 'Bluetooth unavailable',
+        description: err.message?.trim().isNotEmpty == true ? err.message!.trim() : err.code,
+        tone: VelaStatusTone.danger,
+        isMyanmar: isMy,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      VelaToast.show(
+        context,
+        title: isMy ? 'Bluetooth ရှာဖွေ၍မရပါ' : 'Bluetooth scan failed',
+        tone: VelaStatusTone.danger,
+        isMyanmar: isMy,
+      );
+    } finally {
+      if (mounted) setState(() => _isScanningBt = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final responsive = context.velaResponsive;
+    final prefs = ref.watch(posPreferencesProvider);
+    final prefsNotifier = ref.read(posPreferencesProvider.notifier);
+    final isMy = prefs.locale == AppLocaleCode.my;
+
+    return Scaffold(
+      key: const ValueKey<String>('pos-printer-settings-screen'),
+      backgroundColor: colors.canvas,
+      appBar: AppBar(
+        title: Text(
+          isMy ? 'ပရင်တာ ဆက်တင်များ' : 'Printer Settings',
+          style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMy),
+        ),
+      ),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: <Widget>[
+            VelaResponsiveContainer(
+              maxWidth: VelaConstants.maxDetailWidth,
+              padding: EdgeInsets.all(responsive.pagePadding),
+              child: VelaCard(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Text(
+                      isMy ? 'ချိတ်ဆက်မှု အမျိုးအစား' : 'Connection Type',
+                      style: AppTypography.label(colors.textSecondary, myanmar: isMy),
+                    ),
+                    const SizedBox(height: AppSpacing.xs + 2),
+                    VelaSegmentedControl<ThermalPrinterConnectionType>(
+                      key: const ValueKey<String>('pos-printer-conn-toggle'),
+                      isMyanmar: isMy,
+                      selectedValue: _connType,
+                      options: const <VelaSegmentOption<ThermalPrinterConnectionType>>[
+                        VelaSegmentOption<ThermalPrinterConnectionType>(
+                          value: ThermalPrinterConnectionType.lanTcp,
+                          icon: Icons.wifi_rounded,
+                          label: 'LAN (:9100)',
+                        ),
+                        VelaSegmentOption<ThermalPrinterConnectionType>(
+                          value: ThermalPrinterConnectionType.bluetooth,
+                          icon: Icons.bluetooth_rounded,
+                          label: 'Bluetooth',
+                        ),
+                      ],
+                      onChanged: (next) => setState(() => _connType = next),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    if (_connType == ThermalPrinterConnectionType.lanTcp) ...<Widget>[
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Expanded(
+                            flex: 3,
+                            child: VelaTextField(
+                              fieldKey: const ValueKey<String>('pos-printer-host'),
+                              controller: _hostController,
+                              label: isMy ? 'ပရင်တာ IP လိပ်စာ' : 'Printer IP Address',
+                              hintText: '192.168.1.100',
+                              prefixIcon: Icons.router_rounded,
+                              keyboardType: TextInputType.url,
+                              isMyanmar: isMy,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            flex: 2,
+                            child: VelaTextField(
+                              fieldKey: const ValueKey<String>('pos-printer-port'),
+                              controller: _portController,
+                              normalizeMyanmarDigits: true,
+                              label: 'TCP Port',
+                              hintText: '9100',
+                              prefixIcon: Icons.settings_ethernet_rounded,
+                              keyboardType: TextInputType.number,
+                              isMyanmar: isMy,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ] else ...<Widget>[
+                      VelaButton(
+                        key: const ValueKey<String>('pos-bt-discover-button'),
+                        label: isMy
+                            ? 'တွဲထားသော Bluetooth ပရင်တာရှာမည်'
+                            : 'Scan Paired Bluetooth Printers',
+                        icon: Icons.bluetooth_searching_rounded,
+                        variant: VelaButtonVariant.secondary,
+                        size: VelaButtonSize.compact,
+                        fullWidth: true,
+                        isLoading: _isScanningBt,
+                        isMyanmar: isMy,
+                        onPressed: _isScanningBt ? null : () => _scanBluetoothPrinters(isMy),
+                      ),
+                      if (_pairedPrinters.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: AppSpacing.sm),
+                        for (final device in _pairedPrinters)
+                          ListTile(
+                            dense: true,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(AppRadius.control),
+                            ),
+                            tileColor: colors.surfaceSubtle,
+                            leading: Icon(Icons.print_outlined, color: colors.accent),
+                            title: Text(
+                              device.name,
+                              style: AppTypography.bodyStrong(colors.textPrimary),
+                            ),
+                            subtitle: Text(
+                              device.address,
+                              style: AppTypography.caption(colors.textMuted),
+                            ),
+                            onTap: () {
+                              _btNameController.text = device.name;
+                              _btAddressController.text = device.address;
+                              setState(() {});
+                            },
+                          ),
+                      ],
+                      const SizedBox(height: AppSpacing.sm),
+                      VelaTextField(
+                        controller: _btNameController,
+                        label: 'Bluetooth Printer Name',
+                        hintText: 'XP-58 / Sunmi InnerPrinter',
+                        prefixIcon: Icons.bluetooth_connected_rounded,
+                        isMyanmar: isMy,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      VelaTextField(
+                        controller: _btAddressController,
+                        label: 'Bluetooth MAC / UUID',
+                        hintText: '00:11:22:33:44:55',
+                        prefixIcon: Icons.tag_rounded,
+                        isMyanmar: isMy,
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      isMy ? 'စက္ကူအကျယ်' : 'Receipt Paper Width',
+                      style: AppTypography.label(colors.textSecondary, myanmar: isMy),
+                    ),
+                    const SizedBox(height: AppSpacing.xs + 2),
+                    VelaSegmentedControl<int>(
+                      key: const ValueKey<String>('pos-printer-width-toggle'),
+                      isMyanmar: isMy,
+                      selectedValue: _paperWidthMm,
+                      options: const <VelaSegmentOption<int>>[
+                        VelaSegmentOption<int>(value: 80, label: '80mm (48 col)'),
+                        VelaSegmentOption<int>(value: 58, label: '58mm (32 col)'),
+                      ],
+                      onChanged: (next) => setState(() => _paperWidthMm = next),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    _SettingsSwitchTile(
+                      key: const ValueKey<String>('pos-settings-autoprint-switch'),
+                      title: isMy
+                          ? 'အရောင်းအတည်ပြုတိုင်း ပရင့်ဖွင့်ထားမည်'
+                          : 'Default Print Receipt ON at Checkout',
+                      subtitle: isMy
+                          ? 'အရောင်းအတည်ပြု Dialog တွင် ပရင့်ခလုတ်ကို အလိုအလျောက်ဖွင့်ထားမည်'
+                          : 'Pre-selects thermal print inside the sale confirmation dialog',
+                      value: prefs.autoPrintReceipts,
+                      onChanged: prefsNotifier.setAutoPrintReceipts,
+                      isMy: isMy,
+                      enableHaptics: prefs.hapticsEnabled,
+                    ),
+                    _SettingsSwitchTile(
+                      key: const ValueKey<String>('pos-bitmap-myanmar-switch'),
+                      title: isMy
+                          ? 'မြန်မာစာ ဘောင်ချာ Bitmap ပရင့် (GS v 0)'
+                          : 'Myanmar Unicode Bitmap Mode (GS v 0)',
+                      subtitle: isMy
+                          ? 'မြန်မာစာလုံးများ ပရင်တာတိုင်းတွင် ကြည်လင်စွာထွက်စေရန်'
+                          : 'Rasterizes Burmese text cleanly on 58mm/80mm printers',
+                      value: _preferBitmapForMyanmar,
+                      onChanged: (v) => setState(() => _preferBitmapForMyanmar = v),
+                      isMy: isMy,
+                      enableHaptics: prefs.hapticsEnabled,
+                    ),
+                    _SettingsSwitchTile(
+                      key: const ValueKey<String>('pos-auto-drawer-switch'),
+                      title: isMy
+                          ? 'ငွေသားအရောင်းတွင် Cash Drawer အလိုအလျောက်ဖွင့်မည်'
+                          : 'Auto-open Cash Drawer on Cash sales',
+                      value: _autoOpenDrawer,
+                      onChanged: (v) => setState(() => _autoOpenDrawer = v),
+                      isMy: isMy,
+                      enableHaptics: prefs.hapticsEnabled,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: VelaButton(
+                            key: const ValueKey<String>('pos-save-printer-button'),
+                            label: isMy ? 'သိမ်းမည်' : 'Save',
+                            icon: Icons.save_rounded,
+                            variant: VelaButtonVariant.secondary,
+                            size: VelaButtonSize.standard,
+                            fullWidth: true,
+                            isMyanmar: isMy,
+                            onPressed: () async {
+                              final config = _buildConfig();
+                              await ref
+                                  .read(posWorkspaceControllerProvider.notifier)
+                                  .savePrinterConfig(config);
+                              if (context.mounted) {
+                                VelaToast.show(
+                                  context,
+                                  title: isMy
+                                      ? 'ပရင်တာ ဆက်တင် သိမ်းဆည်းပြီး'
+                                      : 'Printer settings saved',
+                                  description: config.displayLabel,
+                                  tone: VelaStatusTone.success,
+                                  isMyanmar: isMy,
+                                );
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: VelaButton(
+                            key: const ValueKey<String>('pos-test-print-button'),
+                            label: isMy ? 'စမ်းသပ်ပရင့်' : 'Test Print',
+                            icon: Icons.print_rounded,
+                            variant: VelaButtonVariant.primary,
+                            size: VelaButtonSize.standard,
+                            fullWidth: true,
+                            isMyanmar: isMy,
+                            onPressed: () async {
+                              final config = _buildConfig();
+                              if (config.connectionType == ThermalPrinterConnectionType.bluetooth) {
+                                final permissionService = ref.read(velaPermissionServiceProvider);
+                                final permResult = await requestPosBluetoothPrinterPermission(
+                                  context,
+                                  permissionService: permissionService,
+                                  isMy: isMy,
+                                );
+                                if (!context.mounted) return;
+                                if (!permResult.isGranted &&
+                                    permResult.status != VelaPermissionStatus.unsupported) {
+                                  return;
+                                }
+                              }
+                              final notifier = ref.read(posWorkspaceControllerProvider.notifier);
+                              await notifier.savePrinterConfig(config);
+                              final result = await notifier.testPrint();
+                              if (context.mounted) {
+                                VelaToast.show(
+                                  context,
+                                  title: result.ok
+                                      ? (isMy ? 'စမ်းသပ်ပရင့် အောင်မြင်သည်' : 'Test print sent')
+                                      : (isMy ? 'စမ်းသပ်ပရင့် မအောင်မြင်ပါ' : 'Test print failed'),
+                                  description: result.message,
+                                  tone: result.ok ? VelaStatusTone.success : VelaStatusTone.warning,
+                                  isMyanmar: isMy,
+                                );
+                              }
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Dedicated full-page **Display & Counter Preferences** screen (Theme,
+/// Language, Haptics only — clean and uncluttered).
+class PosDisplayPreferencesScreen extends ConsumerWidget {
+  const PosDisplayPreferencesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.appColors;
+    final responsive = context.velaResponsive;
+    final prefs = ref.watch(posPreferencesProvider);
+    final prefsNotifier = ref.read(posPreferencesProvider.notifier);
+    final isMy = prefs.locale == AppLocaleCode.my;
+
+    return Scaffold(
+      key: const ValueKey<String>('pos-display-prefs-screen'),
+      backgroundColor: colors.canvas,
+      appBar: AppBar(
+        title: Text(
+          isMy ? 'အပြင်အဆင်နှင့် ဘာသာစကား' : 'Display & Preferences',
+          style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMy),
+        ),
+      ),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: <Widget>[
+            VelaResponsiveContainer(
+              maxWidth: VelaConstants.maxDetailWidth,
+              padding: EdgeInsets.all(responsive.pagePadding),
+              child: VelaCard(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Text(
+                      isMy ? 'အရောင်အပြင်အဆင်' : 'Appearance',
+                      style: AppTypography.label(colors.textSecondary, myanmar: isMy),
+                    ),
+                    const SizedBox(height: AppSpacing.xs + 2),
+                    VelaSegmentedControl<AppThemePreference>(
+                      key: const ValueKey<String>('pos-printer-theme-toggle'),
+                      isMyanmar: isMy,
+                      selectedValue: prefs.themeMode,
+                      options: <VelaSegmentOption<AppThemePreference>>[
+                        VelaSegmentOption<AppThemePreference>(
+                          value: AppThemePreference.light,
+                          label: isMy ? 'အလင်း' : 'Light',
+                        ),
+                        VelaSegmentOption<AppThemePreference>(
+                          value: AppThemePreference.dark,
+                          label: isMy ? 'အမှောင်' : 'Dark',
+                        ),
+                        VelaSegmentOption<AppThemePreference>(
+                          value: AppThemePreference.system,
+                          label: isMy ? 'စနစ်အတိုင်း' : 'System',
+                        ),
+                      ],
+                      onChanged: prefsNotifier.setThemeMode,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      isMy ? 'ဘာသာစကား' : 'Language',
+                      style: AppTypography.label(colors.textSecondary, myanmar: isMy),
+                    ),
+                    const SizedBox(height: AppSpacing.xs + 2),
+                    VelaSegmentedControl<AppLocaleCode>(
+                      key: const ValueKey<String>('pos-printer-locale-toggle'),
+                      isMyanmar: isMy,
+                      selectedValue: prefs.locale,
+                      options: const <VelaSegmentOption<AppLocaleCode>>[
+                        VelaSegmentOption<AppLocaleCode>(value: AppLocaleCode.en, label: 'English'),
+                        VelaSegmentOption<AppLocaleCode>(value: AppLocaleCode.my, label: 'မြန်မာ'),
+                      ],
+                      onChanged: prefsNotifier.setLocale,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    _SettingsSwitchTile(
+                      key: const ValueKey<String>('pos-settings-haptics-switch'),
+                      title: isMy ? 'ထိတွေ့တုန်ခါမှု (Haptics)' : 'Haptic Feedback',
+                      subtitle: isMy
+                          ? 'ခလုတ်နှိပ်ချိန်နှင့် အရောင်းပြီးချိန်တွင် တုန်ခါမှုပေးမည်'
+                          : 'Subtle tactile vibration on taps, scans, and checkout',
+                      value: prefs.hapticsEnabled,
+                      onChanged: prefsNotifier.setHapticsEnabled,
+                      isMy: isMy,
+                      enableHaptics: prefs.hapticsEnabled,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Dedicated full-page **Sync & Local Data** screen (Cached counts, manual
+/// catalog refresh, clear cache, and debug server configuration).
+class PosSyncDataSettingsScreen extends ConsumerStatefulWidget {
+  const PosSyncDataSettingsScreen({super.key});
+
+  @override
+  ConsumerState<PosSyncDataSettingsScreen> createState() => _PosSyncDataSettingsScreenState();
+}
+
+class _PosSyncDataSettingsScreenState extends ConsumerState<PosSyncDataSettingsScreen> {
+  bool _isClearingCache = false;
+
+  Future<void> _confirmClearLocalCache(bool isMy) async {
+    if (_isClearingCache) return;
+    final confirmed = await showVelaConfirmDialog(
+      context: context,
+      title: isMy ? 'စက်တွင်း Cache ရှင်းလင်းမည်လား?' : 'Clear Local Cache?',
+      message: isMy
+          ? 'ကုန်ပစ္စည်းနှင့် ဖောက်သည် cache ကို ရှင်းလင်းပြီး ပြန်လည်ဖတ်ရှုမည်။ မပို့ရသေးသော အော့ဖ်လိုင်းအရောင်းများ မပျက်စီးပါ။'
+          : 'Cached products and customers will be cleared and refreshed. Unsynced offline sales are always preserved.',
+      confirmLabel: isMy ? 'ရှင်းလင်းမည်' : 'Clear Cache',
+      cancelLabel: isMy ? 'မလုပ်တော့ပါ' : 'Cancel',
+      tone: VelaDialogTone.warning,
+      icon: Icons.cleaning_services_outlined,
+      isMyanmar: isMy,
+    );
+    if (!confirmed || !mounted) return;
+    setState(() => _isClearingCache = true);
+    try {
+      await ref.read(posWorkspaceControllerProvider.notifier).clearLocalCatalogCache();
+      if (!mounted) return;
+      VelaToast.show(
+        context,
+        title: isMy ? 'Cache ရှင်းလင်းပြီးပါပြီ' : 'Local cache cleared',
+        tone: VelaStatusTone.success,
+        isMyanmar: isMy,
+      );
+    } finally {
+      if (mounted) setState(() => _isClearingCache = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final responsive = context.velaResponsive;
+    final workspace = ref.watch(posWorkspaceControllerProvider);
+    final prefs = ref.watch(posPreferencesProvider);
+    final activeServerUrl = ref.watch(posAppConfigProvider).apiBaseUrl;
+    final isMy = prefs.locale == AppLocaleCode.my;
+
+    return Scaffold(
+      key: const ValueKey<String>('pos-sync-data-screen'),
+      backgroundColor: colors.canvas,
+      appBar: AppBar(
+        title: Text(
+          isMy ? 'စင့်ခ်နှင့် စက်တွင်းဒေတာ' : 'Sync & Local Data',
+          style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMy),
+        ),
+      ),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: <Widget>[
+            VelaResponsiveContainer(
+              maxWidth: VelaConstants.maxDetailWidth,
+              padding: EdgeInsets.all(responsive.pagePadding),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  VelaMetricStrip(
+                    isMyanmar: isMy,
+                    items: <VelaMetricItem>[
+                      VelaMetricItem(
+                        label: isMy ? 'ကုန်ပစ္စည်း' : 'Catalog',
+                        value: '${workspace.catalog.length}',
+                      ),
+                      VelaMetricItem(
+                        label: isMy ? 'ဖောက်သည်' : 'Customers',
+                        value: '${workspace.customers.length}',
+                      ),
+                      VelaMetricItem(
+                        label: isMy ? 'စင့်ခ်ရန်ကျန်' : 'Pending Outbox',
+                        value: '${workspace.pendingOutboxCount}',
+                        tone: workspace.pendingOutboxCount > 0
+                            ? VelaStatusTone.warning
+                            : VelaStatusTone.success,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  VelaCard(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        VelaButton(
+                          key: const ValueKey<String>('pos-settings-sync-catalog-button'),
+                          label: isMy ? 'ကုန်ပစ္စည်း ယခုစင့်ခ်လုပ်မည်' : 'Sync Catalog Now',
+                          icon: Icons.sync_rounded,
+                          variant: VelaButtonVariant.primary,
+                          fullWidth: true,
+                          isLoading: workspace.isSyncingCatalog,
+                          isMyanmar: isMy,
+                          onPressed: workspace.isSyncingCatalog
+                              ? null
+                              : () async {
+                                  await ref
+                                      .read(posWorkspaceControllerProvider.notifier)
+                                      .syncCatalog();
+                                  if (!context.mounted) return;
+                                  final latest = ref.read(posWorkspaceControllerProvider);
+                                  VelaToast.show(
+                                    context,
+                                    title: isMy ? 'ကုန်ပစ္စည်း စင့်ခ်ပြီးပါပြီ' : 'Catalog synced',
+                                    description:
+                                        '${latest.catalog.length} ${isMy ? 'မျိုး' : 'items'}',
+                                    tone: VelaStatusTone.success,
+                                    isMyanmar: isMy,
+                                  );
+                                },
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        VelaButton(
+                          key: const ValueKey<String>('pos-settings-clear-cache-button'),
+                          label: isMy ? 'စက်တွင်း Cache ရှင်းမည်' : 'Clear Local Cache',
+                          icon: Icons.cleaning_services_outlined,
+                          variant: VelaButtonVariant.secondary,
+                          fullWidth: true,
+                          isLoading: _isClearingCache,
+                          isMyanmar: isMy,
+                          onPressed: _isClearingCache
+                              ? null
+                              : () => unawaited(_confirmClearLocalCache(isMy)),
+                        ),
+                        if (!kReleaseMode) ...<Widget>[
+                          const SizedBox(height: AppSpacing.sm),
+                          VelaButton(
+                            key: const ValueKey<String>('pos-settings-dev-server-button'),
+                            label: 'Dev Server: $activeServerUrl',
+                            icon: Icons.dns_outlined,
+                            variant: VelaButtonVariant.tonal,
+                            fullWidth: true,
+                            onPressed: () => showPosDevServerSheet(context),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsSwitchTile extends StatelessWidget {
+  const _SettingsSwitchTile({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.value,
+    required this.onChanged,
+    required this.isMy,
+    required this.enableHaptics,
+  });
+
+  final String title;
+  final String? subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final bool isMy;
+  final bool enableHaptics;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      onTap: () => onChanged(!value),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: VelaConstants.minTouchTarget),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs + 2),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(title, style: AppTypography.body(colors.textPrimary, myanmar: isMy)),
+                    if (subtitle != null && subtitle!.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        style: AppTypography.caption(colors.textMuted, myanmar: isMy),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              VelaSwitch(
+                value: value,
+                onChanged: onChanged,
+                semanticLabel: title,
+                enableHaptics: enableHaptics,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

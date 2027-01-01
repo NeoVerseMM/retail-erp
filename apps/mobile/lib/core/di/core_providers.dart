@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:vela_mobile_core/vela_mobile_core.dart' show velaApiLogStoreProvider;
 
 import '../../features/auth/data/remote_auth_repository.dart';
 import '../../features/auth/domain/auth_repository.dart';
@@ -50,11 +51,14 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   final dispatcher = ref.watch(sessionExpiredDispatcherProvider);
   final connectivityTracker = ref.watch(networkConnectivityTrackerProvider);
   final logger = ref.watch(appLoggerProvider);
+  final apiLogStore = ref.watch(velaApiLogStoreProvider);
 
   return ApiClient(
     config: config,
     tokenStorage: tokenStorage,
     logger: logger,
+    apiLogStore: apiLogStore,
+    appName: 'vela',
     onSessionExpired: dispatcher.notify,
     connectivityTracker: connectivityTracker,
   );

@@ -654,6 +654,10 @@ void main() {
 
       const signedOut = AsyncValue<StaffSession?>.data(null);
       expect(redirectForPosAuthState(signedOut, PosRoutes.pos), PosRoutes.login);
+      expect(redirectForPosAuthState(signedOut, PosRoutes.apiLogs), PosRoutes.login);
+      expect(redirectForPosAuthState(signedOut, PosRoutes.invoices), PosRoutes.login);
+      expect(redirectForPosAuthState(signedOut, PosRoutes.returns), PosRoutes.login);
+      expect(redirectForPosAuthState(signedOut, PosRoutes.outbox), PosRoutes.login);
       expect(redirectForPosAuthState(signedOut, PosRoutes.settings), PosRoutes.login);
       expect(redirectForPosAuthState(signedOut, PosRoutes.shift), PosRoutes.login);
       expect(redirectForPosAuthState(signedOut, PosRoutes.heldCarts), PosRoutes.login);
@@ -679,6 +683,10 @@ void main() {
       expect(redirectForPosAuthState(authed, PosRoutes.boot), PosRoutes.pos);
       expect(redirectForPosAuthState(authed, PosRoutes.login), PosRoutes.pos);
       expect(redirectForPosAuthState(authed, PosRoutes.pos), isNull);
+      expect(redirectForPosAuthState(authed, PosRoutes.apiLogs), isNull);
+      expect(redirectForPosAuthState(authed, PosRoutes.invoices), isNull);
+      expect(redirectForPosAuthState(authed, PosRoutes.returns), isNull);
+      expect(redirectForPosAuthState(authed, PosRoutes.outbox), isNull);
       expect(redirectForPosAuthState(authed, PosRoutes.settings), isNull);
       expect(redirectForPosAuthState(authed, PosRoutes.shift), isNull);
       expect(redirectForPosAuthState(authed, PosRoutes.heldCarts), isNull);
@@ -971,8 +979,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Navigate to Printer tab and switch to Bluetooth mode
-        await tester.tap(find.text('Printer'));
+        // Navigate to Settings tab -> Printer Settings and switch to Bluetooth mode
+        await tester.tap(find.text('Settings'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey<String>('settings-tile-printer')));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Bluetooth'));
         await tester.pumpAndSettle();
@@ -1015,7 +1025,7 @@ void main() {
     for (final viewport in const <({String label, Size size, int expectedColumns})>[
       (label: '320dp compact phone', size: Size(320, 640), expectedColumns: 2),
       (label: '390dp standard phone', size: Size(390, 844), expectedColumns: 2),
-      (label: '840dp tablet', size: Size(840, 1024), expectedColumns: 3),
+      (label: '840dp tablet', size: Size(840, 1024), expectedColumns: 4),
     ]) {
       testWidgets('PosShellScreen renders cleanly without overflow on ${viewport.label}', (
         tester,
@@ -1240,8 +1250,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 1. VelaAlert top status banner + VelaSearchField with integrated Scan pill
-        expect(find.byType(VelaAlert), findsAtLeastNWidgets(1));
+        // 1. Zero permanent top status banner when online + VelaSearchField with integrated Scan pill
+        expect(find.byKey(const ValueKey<String>('pos-shell-status-alert')), findsNothing);
         expect(find.byType(VelaSearchField), findsOneWidget);
         expect(find.byKey(const ValueKey<String>('vela_search_scan_button')), findsOneWidget);
         expect(find.byType(BackdropFilter), findsNothing);
@@ -1324,13 +1334,16 @@ void main() {
         expect(find.byType(VelaTextField), findsAtLeastNWidgets(1));
         expect(find.byType(VelaButton), findsAtLeastNWidgets(2));
 
-        // 4. Printer tab uses VelaSegmentedControl, VelaTextField (Myanmar digits), VelaSwitch & VelaButton
-        await tester.tap(find.text('Printer'));
+        // 4. Settings hub -> Printer Settings uses VelaSegmentedControl, VelaTextField (Myanmar digits), VelaSwitch & VelaButton
+        await tester.tap(find.text('Settings'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey<String>('pos-settings-section-grid')), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey<String>('settings-tile-printer')));
         await tester.pumpAndSettle();
 
         expect(find.byKey(const ValueKey<String>('pos-printer-conn-toggle')), findsOneWidget);
         expect(find.byKey(const ValueKey<String>('pos-printer-width-toggle')), findsOneWidget);
-        expect(find.byType(VelaSwitch), findsNWidgets(2));
+        expect(find.byType(VelaSwitch), findsNWidgets(3));
         expect(find.byType(SwitchListTile), findsNothing);
 
         // Myanmar digits normalize live in TCP Port VelaTextField
@@ -1347,6 +1360,8 @@ void main() {
           matching: find.byType(VelaSwitch),
         );
         final beforeDrawer = tester.widget<VelaSwitch>(autoDrawerSwitch).value;
+        await tester.ensureVisible(autoDrawerSwitch);
+        await tester.pumpAndSettle();
         await tester.tap(autoDrawerSwitch);
         await tester.pumpAndSettle();
         expect(tester.widget<VelaSwitch>(autoDrawerSwitch).value, !beforeDrawer);
@@ -1570,15 +1585,22 @@ void main() {
 
         final Rect dockRect = tester.getRect(find.byKey(VelaBottomNavBar.dockKey));
         final Rect gliderRect = tester.getRect(find.byKey(VelaBottomNavBar.gliderKey));
-        expect(gliderRect.top - dockRect.top, closeTo(5, 0.01));
-        expect(dockRect.bottom - gliderRect.bottom, closeTo(5, 0.01));
-        expect(gliderRect.left - dockRect.left, closeTo(5, 0.01));
+        expect(gliderRect.top - dockRect.top, closeTo(4, 0.01));
+        expect(dockRect.bottom - gliderRect.bottom, closeTo(4, 0.01));
+        expect(gliderRect.left - dockRect.left, closeTo(4, 0.01));
 
-        // Tab 0 (Register) active -> filled icon; Tab 4 (Printer) inactive -> outlined icon.
+        // Tab 0 (POS) active -> filled icon; Tab 4 (Settings) inactive -> outlined icon.
         expect(
           find.descendant(
             of: find.byType(VelaBottomNavBar),
             matching: find.byIcon(Icons.point_of_sale_rounded),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(VelaBottomNavBar),
+            matching: find.byIcon(Icons.grid_view_outlined),
           ),
           findsOneWidget,
         );
@@ -1592,18 +1614,18 @@ void main() {
         expect(
           find.descendant(
             of: find.byType(VelaBottomNavBar),
-            matching: find.byIcon(Icons.print_outlined),
+            matching: find.byIcon(Icons.settings_outlined),
           ),
           findsOneWidget,
         );
 
-        // Tap Printer tab -> swaps to solid filled icon and Register swaps back to outlined.
+        // Tap Settings tab -> swaps to solid filled icon and POS swaps back to outlined.
         await tester.tap(find.byKey(VelaBottomNavBar.itemKey(4)));
         await tester.pumpAndSettle();
         expect(
           find.descendant(
             of: find.byType(VelaBottomNavBar),
-            matching: find.byIcon(Icons.print_rounded),
+            matching: find.byIcon(Icons.settings_rounded),
           ),
           findsOneWidget,
         );

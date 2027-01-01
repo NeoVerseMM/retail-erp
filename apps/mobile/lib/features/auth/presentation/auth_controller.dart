@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:vela_mobile_core/logging/vela_api_log_store.dart';
 
 import '../../../core/di/core_providers.dart';
 import '../../../core/errors/app_failure.dart';
@@ -333,6 +334,7 @@ class AuthController extends AsyncNotifier<AuthSession?> {
 
   void _clearCustomerSessionArtifacts() {
     ref.read(appLoggerProvider).clear();
+    unawaited(ref.read(velaApiLogStoreProvider).clear());
     ref.read(networkConnectivityProvider.notifier).reset();
     ref.invalidate(portalInvoiceFilterProvider);
   }

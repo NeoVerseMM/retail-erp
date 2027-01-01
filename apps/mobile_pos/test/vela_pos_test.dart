@@ -466,24 +466,38 @@ void main() {
         await tester.tap(find.byKey(const ValueKey<String>('pos-complete-sale-button')));
         await tester.pumpAndSettle();
 
-        // Verify Outbox tab shows queued receipt for selected customer
-        await tester.tap(find.text('Outbox'));
+        // Confirm sale overview dialog & verify no permanent top status banner appears
+        expect(find.byKey(const ValueKey<String>('pos-sale-confirm-dialog')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('sale-confirm-print-switch')), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey<String>('sale-confirm-submit-button')));
         await tester.pumpAndSettle();
-        expect(find.text('OFF-POS-20261228-0001'), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('pos-shell-status-alert')), findsNothing);
 
-        // Verify Stock tab Myanmar search
+        // Verify Services -> Offline Outbox screen shows queued receipt for selected customer
+        await tester.tap(find.text('Services'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey<String>('service-tile-outbox')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey<String>('pos-outbox-screen')), findsOneWidget);
+        expect(find.text('OFF-POS-20261228-0001'), findsOneWidget);
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+
+        // Verify Stock tab summary strip & Myanmar search
         await tester.tap(find.text('Stock'));
         await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey<String>('pos-stock-summary-strip')), findsOneWidget);
         await tester.enterText(find.byKey(const ValueKey<String>('pos-stock-search')), 'မီးသီး');
         await tester.pumpAndSettle();
         expect(find.text('LED Bulb 12W'), findsOneWidget);
         expect(find.text('Copper Cable 2.5mm'), findsNothing);
 
-        // Verify Printer & Owner Today Snapshot (Cash / KBZPay / MMQR breakdown) + Test Print
-        await tester.tap(find.text('Printer'));
+        // Verify modular Settings hub -> dedicated Printer Settings screen + Test Print
+        await tester.tap(find.text('Settings'));
         await tester.pumpAndSettle();
-        expect(find.text('Owner Today Snapshot'), findsOneWidget);
-        expect(find.textContaining('425,000'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey<String>('settings-tile-printer')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey<String>('pos-printer-settings-screen')), findsOneWidget);
         await tester.enterText(
           find.byKey(const ValueKey<String>('pos-printer-host')),
           '192.168.1.55',

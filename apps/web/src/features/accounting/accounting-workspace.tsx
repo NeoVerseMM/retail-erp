@@ -85,6 +85,8 @@ const JOURNAL_SOURCES: readonly JournalSourceType[] = [
   "EXPENSE",
   "EXPENSE_VOID",
   "STOCK_ADJUSTMENT",
+  "CASH_MOVEMENT",
+  "CASH_VARIANCE",
   "REVERSAL",
 ];
 

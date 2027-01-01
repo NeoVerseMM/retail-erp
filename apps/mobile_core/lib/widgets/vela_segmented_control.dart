@@ -34,7 +34,8 @@ class VelaSegmentedControl<T> extends StatelessWidget {
     this.semanticLabel,
   });
 
-  static const double _trackPadding = 4;
+  static const double _trackPadding = 3;
+  static const double _visualTrackHeight = 38;
   static const Color _lightTrackColor = Color(0xFFE8ECF5);
   static const Color _darkTrackColor = Color(0xFF11141D);
 
@@ -147,8 +148,8 @@ class VelaSegmentedControl<T> extends StatelessWidget {
                     child: ExcludeSemantics(
                       child: Padding(
                         padding: EdgeInsets.symmetric(
-                          horizontal: responsive.isCompactPhone ? 8 : 12,
-                          vertical: 8,
+                          horizontal: responsive.isCompactPhone ? 6 : 10,
+                          vertical: 4,
                         ),
                         child: Center(
                           child: Row(
@@ -158,10 +159,10 @@ class VelaSegmentedControl<T> extends StatelessWidget {
                               if (option.icon != null) ...<Widget>[
                                 Icon(
                                   option.icon,
-                                  size: responsive.iconSize(16, min: 14, max: 20),
+                                  size: responsive.iconSize(14.5, min: 13.5, max: 17),
                                   color: iconColor,
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: 5),
                               ],
                               Flexible(
                                 child: AnimatedDefaultTextStyle(
@@ -169,7 +170,7 @@ class VelaSegmentedControl<T> extends StatelessWidget {
                                   curve: standardCurve,
                                   style: AppTypography.withMyanmarSafety(
                                     AppTypography.label(fgColor, myanmar: optionMyanmar).copyWith(
-                                      fontSize: responsive.fontSize(13, min: 11.5, max: 16),
+                                      fontSize: responsive.fontSize(12, min: 11, max: 14.5),
                                       fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                                     ),
                                     forceLineHeight: optionMyanmar,
@@ -221,18 +222,30 @@ class VelaSegmentedControl<T> extends StatelessWidget {
           return Stack(
             alignment: Alignment.center,
             children: <Widget>[
+              Positioned.fill(
+                child: Center(
+                  child: SizedBox(
+                    height: _visualTrackHeight,
+                    width: double.infinity,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: trackColor,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                        border: Border.all(color: trackBorderColor, width: trackBorderWidth),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               if (selectedIndex >= 0)
                 AnimatedPositioned(
                   duration: glideDuration,
                   curve: standardCurve,
-                  top: _trackPadding,
-                  bottom: _trackPadding,
+                  top: (VelaConstants.minTouchTarget - _visualTrackHeight) / 2 + _trackPadding,
+                  bottom: (VelaConstants.minTouchTarget - _visualTrackHeight) / 2 + _trackPadding,
                   left: thumbLeft,
                   width: segmentWidth,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 40),
-                    child: thumbPill,
-                  ),
+                  child: thumbPill,
                 ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: _trackPadding),
@@ -259,17 +272,22 @@ class VelaSegmentedControl<T> extends StatelessWidget {
             segmentButtons: buildSegmentButtons(),
           );
 
-    Widget control = DecoratedBox(
-      decoration: BoxDecoration(
-        color: trackColor,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: trackBorderColor, width: trackBorderWidth),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: VelaConstants.minTouchTarget),
-        child: innerContent,
-      ),
-    );
+    Widget control = expand
+        ? ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: VelaConstants.minTouchTarget),
+            child: innerContent,
+          )
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              color: trackColor,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              border: Border.all(color: trackBorderColor, width: trackBorderWidth),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: VelaConstants.minTouchTarget),
+              child: innerContent,
+            ),
+          );
 
     if (semanticLabel != null) {
       control = Semantics(container: true, label: semanticLabel, child: control);

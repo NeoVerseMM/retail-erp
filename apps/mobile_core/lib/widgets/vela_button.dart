@@ -56,19 +56,19 @@ class VelaButton extends StatelessWidget {
     final isDisabled = onPressed == null && !isLoading;
 
     final double baseFontSize = switch (size) {
-      VelaButtonSize.compact => 13.5,
-      VelaButtonSize.standard => 14.5,
-      VelaButtonSize.large => 15.5,
+      VelaButtonSize.compact => 12.5,
+      VelaButtonSize.standard => 13.5,
+      VelaButtonSize.large => 14.5,
     };
     final double baseIconSize = switch (size) {
-      VelaButtonSize.compact => VelaConstants.iconSm,
-      VelaButtonSize.standard => 18,
-      VelaButtonSize.large => VelaConstants.iconMd,
+      VelaButtonSize.compact => 14.5,
+      VelaButtonSize.standard => 16,
+      VelaButtonSize.large => 18,
     };
 
-    final double resolvedFontSize = responsive.fontSize(baseFontSize, min: 12, max: 18);
-    final double resolvedIconSize = responsive.iconSize(baseIconSize, min: 15, max: 24);
-    final double iconGap = size == VelaButtonSize.compact ? 6 : AppSpacing.sm;
+    final double resolvedFontSize = responsive.fontSize(baseFontSize, min: 11.5, max: 16);
+    final double resolvedIconSize = responsive.iconSize(baseIconSize, min: 14, max: 20);
+    final double iconGap = size == VelaButtonSize.compact ? 5 : 6;
     final Color foreground = _foregroundFor(colors);
 
     final TextStyle textStyle = AppTypography.withMyanmarSafety(
@@ -135,7 +135,7 @@ class VelaButton extends StatelessWidget {
 
     final EdgeInsets padding = EdgeInsets.symmetric(
       horizontal: variant == VelaButtonVariant.ghost
-          ? (size == VelaButtonSize.compact ? 12 : 16)
+          ? (size == VelaButtonSize.compact ? 10 : 12)
           : responsive.spacing(size.horizontalPadding),
       vertical: size.verticalPadding,
     );
@@ -158,7 +158,7 @@ class VelaButton extends StatelessWidget {
             child: ConstrainedBox(
               constraints: BoxConstraints(
                 minWidth: fullWidth ? double.infinity : VelaConstants.minTouchTarget,
-                minHeight: size.minHeight,
+                minHeight: size.visualHeight,
               ),
               child: Stack(
                 alignment: Alignment.center,
@@ -166,8 +166,8 @@ class VelaButton extends StatelessWidget {
                   if (visuals.topHighlightColor != null)
                     Positioned(
                       top: 1,
-                      left: 14,
-                      right: 14,
+                      left: 12,
+                      right: 12,
                       height: 1,
                       child: IgnorePointer(
                         child: DecoratedBox(
@@ -197,6 +197,25 @@ class VelaButton extends StatelessWidget {
       capsule = Opacity(opacity: 0.5, child: capsule);
     }
 
+    // Center the sleek visual capsule inside the accessible >= 48dp hit target.
+    final Widget touchWrapper = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: effectivePressed,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minWidth: fullWidth ? double.infinity : VelaConstants.minTouchTarget,
+          minHeight: size.minHeight,
+        ),
+        child: Align(
+          alignment: Alignment.center,
+          widthFactor: fullWidth ? null : 1,
+          heightFactor: 1,
+          child: capsule,
+        ),
+      ),
+    );
+
     final Widget semanticButton = Semantics(
       button: true,
       enabled: effectivePressed != null,
@@ -204,7 +223,7 @@ class VelaButton extends StatelessWidget {
       liveRegion: isLoading,
       value: isLoading ? (hasMyanmar ? 'လုပ်ဆောင်နေသည်...' : 'Loading...') : null,
       excludeSemantics: semanticLabel != null,
-      child: capsule,
+      child: touchWrapper,
     );
 
     return VelaScaleTap(

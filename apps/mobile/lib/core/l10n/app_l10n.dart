@@ -307,6 +307,9 @@ class AppL10n {
     required this.cancelLabel,
     required this.signOutConfirmTitle,
     required this.signOutConfirmMessage,
+    required this.apiActivityLogsLabel,
+    required this.refreshActionTooltip,
+    required this.refreshingStatusLabel,
   });
 
   final AppLocaleCode localeCode;
@@ -588,6 +591,9 @@ class AppL10n {
   final String cancelLabel;
   final String signOutConfirmTitle;
   final String signOutConfirmMessage;
+  final String apiActivityLogsLabel;
+  final String refreshActionTooltip;
+  final String refreshingStatusLabel;
 
   static const LocalizationsDelegate<AppL10n> delegate = _AppL10nDelegate();
 
@@ -971,6 +977,9 @@ class AppL10n {
     cancelLabel: 'Cancel',
     signOutConfirmTitle: 'Sign Out?',
     signOutConfirmMessage: 'You can sign back in anytime using your phone number and passcode.',
+    apiActivityLogsLabel: 'API Activity Logs',
+    refreshActionTooltip: 'Refresh',
+    refreshingStatusLabel: 'Refreshing...',
   );
 
   static const AppL10n my = AppL10n._(
@@ -1256,5 +1265,8 @@ class AppL10n {
     signOutConfirmTitle: 'အကောင့်မှ ထွက်မည်လား?',
     signOutConfirmMessage:
         'သင့်ဖုန်းနံပါတ်နှင့် လျှို့ဝှက်ကုဒ်ဖြင့် အချိန်မရွေး ပြန်လည်ဝင်ရောက်နိုင်ပါသည်။',
+    apiActivityLogsLabel: 'API လှုပ်ရှားမှု မှတ်တမ်း',
+    refreshActionTooltip: 'ပြန်လည်ဖတ်မည်',
+    refreshingStatusLabel: 'အသစ်ပြန်ဖွင့်နေသည်...',
   );
 }

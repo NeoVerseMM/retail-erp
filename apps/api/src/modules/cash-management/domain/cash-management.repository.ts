@@ -416,6 +416,13 @@ export interface CashManagementRepositoryPort {
   listSessions(
     filter: ListCashierSessionsFilter,
   ): Promise<{ readonly items: readonly CashierSessionRecord[]; readonly totalItems: number }>;
+  countPendingReviewSessions(filter: {
+    readonly tenantId: string;
+    readonly branchId?: string;
+    readonly allowedBranchIds?: readonly string[];
+  }): Promise<number>;
+  hasIncomingHandoverSession(tenantId: string, sessionId: string): Promise<boolean>;
+  convertHandoverToEndOfDay(tenantId: string, sessionId: string): Promise<CashierSessionRecord>;
   createSessionWithOpeningCount(input: {
     readonly sessionId: string;
     readonly countId: string;

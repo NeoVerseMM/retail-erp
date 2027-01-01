@@ -46,50 +46,50 @@ void main() {
       expect(compact.screenClass, VelaScreenClass.compactPhone);
       expect(compact.isCompactPhone, isTrue);
       expect(compact.isTabletUp, isFalse);
-      expect(compact.scale, 0.90);
-      expect(compact.pagePadding, 12);
-      expect(compact.cardPadding, 12);
-      expect(compact.sectionGap, 14);
+      expect(compact.scale, 0.86);
+      expect(compact.pagePadding, 10);
+      expect(compact.cardPadding, 10);
+      expect(compact.sectionGap, 10);
       expect(compact.gridColumns, 2);
       expect(compact.qrSize(), 168);
-      expect(compact.fontSize(16), closeTo(14.4, 0.001));
+      expect(compact.fontSize(16), closeTo(13.76, 0.001));
       expect(compact.fontSize(10), 11); // clamped to min
-      expect(compact.iconSize(20), closeTo(18.0, 0.001));
+      expect(compact.iconSize(20), closeTo(17.2, 0.001));
       expect(compact.iconSize(12), 14); // clamped to min
-      expect(compact.spacing(16), closeTo(14.4, 0.001));
-      expect(compact.screenPadding, const EdgeInsets.all(12));
+      expect(compact.spacing(16), closeTo(13.76, 0.001));
+      expect(compact.screenPadding, const EdgeInsets.all(10));
 
       final phone = VelaResponsiveData.fromSize(const Size(390, 844));
       expect(phone.screenClass, VelaScreenClass.phone);
       expect(phone.isCompactPhone, isFalse);
       expect(phone.isTabletUp, isFalse);
-      expect(phone.scale, 0.96);
-      expect(phone.pagePadding, 16);
-      expect(phone.cardPadding, 14);
-      expect(phone.sectionGap, 16);
+      expect(phone.scale, 0.90);
+      expect(phone.pagePadding, 12);
+      expect(phone.cardPadding, 12);
+      expect(phone.sectionGap, 12);
       expect(phone.gridColumns, 2);
       expect(phone.qrSize(), 196);
-      expect(phone.fontSize(16), closeTo(15.36, 0.001));
-      expect(phone.iconSize(20), closeTo(19.2, 0.001));
+      expect(phone.fontSize(16), closeTo(14.4, 0.001));
+      expect(phone.iconSize(20), closeTo(18.0, 0.001));
 
       final largePhone = VelaResponsiveData.fromSize(const Size(430, 932));
       expect(largePhone.screenClass, VelaScreenClass.largePhone);
-      expect(largePhone.scale, 1.00);
-      expect(largePhone.pagePadding, 16);
-      expect(largePhone.cardPadding, 16);
-      expect(largePhone.sectionGap, 18);
+      expect(largePhone.scale, 0.93);
+      expect(largePhone.pagePadding, 14);
+      expect(largePhone.cardPadding, 12);
+      expect(largePhone.sectionGap, 12);
       expect(largePhone.gridColumns, 2);
       expect(largePhone.qrSize(), 196);
-      expect(largePhone.fontSize(16), 16.0);
-      expect(largePhone.iconSize(24), 24.0);
+      expect(largePhone.fontSize(16), closeTo(14.88, 0.001));
+      expect(largePhone.iconSize(24), closeTo(22.32, 0.001));
 
       final tablet = VelaResponsiveData.fromSize(const Size(768, 1024));
       expect(tablet.screenClass, VelaScreenClass.tablet);
       expect(tablet.isTabletUp, isTrue);
-      expect(tablet.scale, 1.06);
-      expect(tablet.pagePadding, 20);
-      expect(tablet.cardPadding, 18);
-      expect(tablet.sectionGap, 20);
+      expect(tablet.scale, 0.94);
+      expect(tablet.pagePadding, 16);
+      expect(tablet.cardPadding, 14);
+      expect(tablet.sectionGap, 14);
       expect(tablet.gridColumns, 3);
       expect(tablet.qrSize(), 224);
       expect(tablet.fontSize(40), 36); // clamped to max
@@ -99,10 +99,10 @@ void main() {
       expect(desktop.screenClass, VelaScreenClass.desktop);
       expect(desktop.isTabletUp, isTrue);
       expect(desktop.isDesktop, isTrue);
-      expect(desktop.scale, 1.08);
-      expect(desktop.pagePadding, 24);
-      expect(desktop.cardPadding, 20);
-      expect(desktop.sectionGap, 24);
+      expect(desktop.scale, 0.96);
+      expect(desktop.pagePadding, 18);
+      expect(desktop.cardPadding, 14);
+      expect(desktop.sectionGap, 14);
       expect(desktop.gridColumns, 4);
       expect(desktop.qrSize(), 224);
     });
@@ -138,13 +138,13 @@ void main() {
       );
 
       expect(captured.screenClass, VelaScreenClass.desktop);
-      expect(icon20, closeTo(21.6, 0.001));
-      expect(font16, closeTo(17.28, 0.001));
+      expect(icon20, closeTo(19.2, 0.001));
+      expect(font16, closeTo(15.36, 0.001));
       expect(tabletUp, isTrue);
 
       final rect = tester.getRect(find.byKey(const ValueKey<String>('inner_content')));
-      // Max width 760 minus desktop screenPadding (24 left + 24 right) = 712
-      expect(rect.width, closeTo(VelaConstants.maxDetailWidth - 48, 0.1));
+      // Max width 760 minus desktop screenPadding (18 left + 18 right) = 724
+      expect(rect.width, closeTo(VelaConstants.maxDetailWidth - 36, 0.1));
     });
   });
 

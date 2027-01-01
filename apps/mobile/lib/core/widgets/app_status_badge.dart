@@ -247,13 +247,18 @@ class AppStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final resolvedLabel = labelBuilder != null ? labelBuilder!(context.l10n) : label;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final highContrast = context.isHighContrast;
     return VelaStatusBadge(
       label: resolvedLabel,
       tone: _velaTone,
       icon: icon,
       compact: size == AppStatusBadgeSize.sm,
       isMyanmar: context.isMyanmarLocale,
-      showBorder: true,
+      // On compact 3dp-padded Dark badges (non-high-contrast), omit the subtle
+      // hairline border so tonal dark pills stay crisp and border pixels never
+      // intrude into 10.5dp Myanmar text contrast bounds.
+      showBorder: !isDark || highContrast || size != AppStatusBadgeSize.sm,
     );
   }
 }

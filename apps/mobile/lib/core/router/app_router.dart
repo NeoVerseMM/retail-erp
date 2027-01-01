@@ -16,6 +16,8 @@ import '../../features/settings/presentation/customer_diagnostics_screen.dart';
 import '../../features/settings/presentation/customer_legal_screen.dart';
 import '../../features/settings/presentation/customer_profile_screen.dart';
 import '../../features/settings/presentation/customer_settings_screen.dart';
+import '../config/app_config.dart';
+import '../di/core_providers.dart';
 import '../errors/app_failure.dart';
 import '../l10n/app_l10n.dart';
 import '../preferences/preferences_controller.dart';
@@ -28,7 +30,10 @@ class _RouterRefreshNotifier extends ChangeNotifier {
 }
 
 bool _isPublicUtilityRoute(String location) =>
-    location == '/settings' || location == '/diagnostics' || location == '/legal';
+    location == '/settings' ||
+    location == '/settings/api-logs' ||
+    location == '/diagnostics' ||
+    location == '/legal';
 
 bool _resolveReleaseMode(Object? extra) => kReleaseMode || (extra is bool ? extra : false);
 
@@ -85,6 +90,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           key: state.pageKey,
           type: VelaTransitionType.slideFade,
           child: CustomerSettingsScreen(isReleaseMode: _resolveReleaseMode(state.extra)),
+        ),
+      ),
+      GoRoute(
+        path: '/settings/api-logs',
+        pageBuilder: (context, state) => buildVelaTransitionPage<void>(
+          context: context,
+          key: state.pageKey,
+          type: VelaTransitionType.slideFade,
+          child: Consumer(
+            builder: (BuildContext context, WidgetRef ref, Widget? _) {
+              final store = ref.watch(velaApiLogStoreProvider);
+              final activeServerUrl = ref.watch(
+                appConfigProvider.select((AppConfig config) => config.apiBaseUrl),
+              );
+              return VelaApiLogsScreen(
+                store: store,
+                activeServerUrl: activeServerUrl,
+                isMyanmar: context.isMyanmarLocale,
+              );
+            },
+          ),
         ),
       ),
       GoRoute(
@@ -281,27 +307,45 @@ class SplashScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
                       Flexible(
-                        child: VelaSegmentedControl<AppLocaleCode>(
-                          key: const ValueKey<String>('vela-splash-locale-segment'),
-                          semanticLabel: l10n.languageLabel,
-                          expand: false,
-                          selectedValue: activeLocale,
-                          isMyanmar: isMyanmar,
-                          onChanged: (AppLocaleCode next) => ref
-                              .read(preferencesControllerProvider.notifier)
-                              .updatePreferences(locale: next),
-                          options: const <VelaSegmentOption<AppLocaleCode>>[
-                            VelaSegmentOption<AppLocaleCode>(
-                              key: ValueKey<String>('vela-splash-locale-en'),
-                              value: AppLocaleCode.en,
-                              label: 'EN',
-                            ),
-                            VelaSegmentOption<AppLocaleCode>(
-                              key: ValueKey<String>('vela-splash-locale-my'),
-                              value: AppLocaleCode.my,
-                              label: 'မြန်မာ',
-                            ),
-                          ],
+                        child: Builder(
+                          builder: (BuildContext segContext) {
+                            final theme = Theme.of(segContext);
+                            final isLight = theme.brightness == Brightness.light;
+                            final highContrast = segContext.isHighContrast;
+                            final segment = VelaSegmentedControl<AppLocaleCode>(
+                              key: const ValueKey<String>('vela-splash-locale-segment'),
+                              semanticLabel: l10n.languageLabel,
+                              expand: false,
+                              selectedValue: activeLocale,
+                              isMyanmar: isMyanmar,
+                              onChanged: (AppLocaleCode next) => ref
+                                  .read(preferencesControllerProvider.notifier)
+                                  .updatePreferences(locale: next),
+                              options: const <VelaSegmentOption<AppLocaleCode>>[
+                                VelaSegmentOption<AppLocaleCode>(
+                                  key: ValueKey<String>('vela-splash-locale-en'),
+                                  value: AppLocaleCode.en,
+                                  label: 'EN',
+                                ),
+                                VelaSegmentOption<AppLocaleCode>(
+                                  key: ValueKey<String>('vela-splash-locale-my'),
+                                  value: AppLocaleCode.my,
+                                  label: 'မြန်မာ',
+                                ),
+                              ],
+                            );
+                            if (!isLight || highContrast) {
+                              return segment;
+                            }
+                            final crispColors = colors.copyWith(textSecondary: colors.textPrimary);
+                            final extensions = Map<Object, ThemeExtension<dynamic>>.of(
+                              theme.extensions,
+                            )..[AppSemanticColors] = crispColors;
+                            return Theme(
+                              data: theme.copyWith(extensions: extensions.values),
+                              child: segment,
+                            );
+                          },
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),

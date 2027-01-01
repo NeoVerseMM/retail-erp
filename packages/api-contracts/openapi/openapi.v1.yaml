@@ -428,6 +428,8 @@ paths:
               - EXPENSE
               - EXPENSE_VOID
               - STOCK_ADJUSTMENT
+              - CASH_MOVEMENT
+              - CASH_VARIANCE
               - REVERSAL
         - name: status
           required: false
@@ -2516,6 +2518,45 @@ paths:
         - bearer: []
       summary: Record a controlled closing count correction on an unconfirmed closed
         session
+      tags:
+        - Cashier Sessions
+  /api/v1/cashier-sessions/{id}/convert-handover:
+    post:
+      operationId: CashierSessionsController_convertHandoverToEndOfDay_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConvertHandoverDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashierSessionDto"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Convert an unacknowledged HANDOVER closed session into END_OF_DAY
       tags:
         - Cashier Sessions
   /api/v1/approvals/approvers:
@@ -11051,6 +11092,8 @@ components:
             - EXPENSE
             - EXPENSE_VOID
             - STOCK_ADJUSTMENT
+            - CASH_MOVEMENT
+            - CASH_VARIANCE
             - REVERSAL
           type: string
         referenceNo:
@@ -14342,6 +14385,25 @@ components:
         - suggestedOpeningFloat
         - drawerDefaultOpeningFloat
         - requiresOverrideApproval
+    CashOperationsPolicyDto:
+      type: object
+      properties:
+        blindCloseForCashiers:
+          type: boolean
+          example: false
+        defaultCloseReason:
+          enum:
+            - END_OF_DAY
+            - HANDOVER
+          type: string
+          example: END_OF_DAY
+        singleDrawerQuickMode:
+          type: boolean
+          example: true
+      required:
+        - blindCloseForCashiers
+        - defaultCloseReason
+        - singleDrawerQuickMode
     CurrentCashierSessionResponseDto:
       type: object
       properties:
@@ -14368,9 +14430,16 @@ components:
           anyOf:
             - $ref: "#/components/schemas/OpeningFloatSuggestionDto"
             - type: "null"
+        cashPolicy:
+          $ref: "#/components/schemas/CashOperationsPolicyDto"
+        pendingReviewCount:
+          type: number
+          example: 0
       required:
         - openDrawerSessions
         - activeDrawerCount
+        - cashPolicy
+        - pendingReviewCount
     PaginatedCashierSessionsResponseDto:
       type: object
       properties:
@@ -14579,10 +14648,20 @@ components:
       properties:
         session:
           $ref: "#/components/schemas/CashierSessionDto"
+        blindCountActive:
+          type: boolean
+          example: false
+        canConvertHandoverToEndOfDay:
+          type: boolean
+          example: false
         expectedCash:
-          type: string
+          type:
+            - string
+            - "null"
         cashBreakdown:
-          $ref: "#/components/schemas/SessionCashBreakdownDto"
+          anyOf:
+            - $ref: "#/components/schemas/SessionCashBreakdownDto"
+            - type: "null"
         salesCount:
           type: number
         salesTotal:
@@ -14601,8 +14680,8 @@ components:
             $ref: "#/components/schemas/CashCountDto"
       required:
         - session
-        - expectedCash
-        - cashBreakdown
+        - blindCountActive
+        - canConvertHandoverToEndOfDay
         - salesCount
         - salesTotal
         - paymentsByMethod
@@ -14684,6 +14763,13 @@ components:
       required:
         - actualClosingCash
         - reason
+    ConvertHandoverDto:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          example: Shop closed for the night
     ApproverOptionDto:
       type: object
       properties:
@@ -15638,6 +15724,7 @@ components:
             - invoices.void_window_hours
             - procurement.three_way_match
             - controls.maker_checker
+            - cash.operations
           example: finance.currency
         value:
           type: object
@@ -16510,6 +16597,12 @@ components:
           type: string
           minLength: 10
           maxLength: 128
+        currentRefreshToken:
+          type: string
+          minLength: 16
+          maxLength: 512
+          description: Active refresh token for native mobile clients (non-cookie) to keep
+            the current mobile session active while revoking other sessions.
       required:
         - currentPassword
         - newPassword

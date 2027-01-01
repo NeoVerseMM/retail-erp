@@ -37,10 +37,10 @@ class VelaResponsiveData {
       return VelaResponsiveData(
         screenSize: size,
         screenClass: VelaScreenClass.compactPhone,
-        scale: 0.90,
-        pagePadding: 12,
-        cardPadding: 12,
-        sectionGap: 14,
+        scale: 0.86,
+        pagePadding: 10,
+        cardPadding: 10,
+        sectionGap: 10,
         gridColumns: 2,
         textScaler: textScaler,
       );
@@ -49,10 +49,10 @@ class VelaResponsiveData {
       return VelaResponsiveData(
         screenSize: size,
         screenClass: VelaScreenClass.phone,
-        scale: 0.96,
-        pagePadding: 16,
-        cardPadding: 14,
-        sectionGap: 16,
+        scale: 0.90,
+        pagePadding: 12,
+        cardPadding: 12,
+        sectionGap: 12,
         gridColumns: 2,
         textScaler: textScaler,
       );
@@ -61,10 +61,10 @@ class VelaResponsiveData {
       return VelaResponsiveData(
         screenSize: size,
         screenClass: VelaScreenClass.largePhone,
-        scale: 1.00,
-        pagePadding: 16,
-        cardPadding: 16,
-        sectionGap: 18,
+        scale: 0.93,
+        pagePadding: 14,
+        cardPadding: 12,
+        sectionGap: 12,
         gridColumns: 2,
         textScaler: textScaler,
       );
@@ -73,10 +73,10 @@ class VelaResponsiveData {
       return VelaResponsiveData(
         screenSize: size,
         screenClass: VelaScreenClass.tablet,
-        scale: 1.06,
-        pagePadding: 20,
-        cardPadding: 18,
-        sectionGap: 20,
+        scale: 0.94,
+        pagePadding: 16,
+        cardPadding: 14,
+        sectionGap: 14,
         gridColumns: 3,
         textScaler: textScaler,
       );
@@ -84,10 +84,10 @@ class VelaResponsiveData {
     return VelaResponsiveData(
       screenSize: size,
       screenClass: VelaScreenClass.desktop,
-      scale: 1.08,
-      pagePadding: 24,
-      cardPadding: 20,
-      sectionGap: 24,
+      scale: 0.96,
+      pagePadding: 18,
+      cardPadding: 14,
+      sectionGap: 14,
       gridColumns: 4,
       textScaler: textScaler,
     );

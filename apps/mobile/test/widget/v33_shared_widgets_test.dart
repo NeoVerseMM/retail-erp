@@ -933,7 +933,7 @@ void main() {
           final AnimatedContainer smContainer = tester.widget<AnimatedContainer>(
             find.descendant(of: smBadgeFinder, matching: find.byType(AnimatedContainer)),
           );
-          expect(smContainer.padding, const EdgeInsets.symmetric(horizontal: 8.5, vertical: 3.5));
+          expect(smContainer.padding, const EdgeInsets.symmetric(horizontal: 7.5, vertical: 2.5));
           final BoxDecoration smDecoration = smContainer.decoration! as BoxDecoration;
           expect(smDecoration.borderRadius, BorderRadius.circular(AppRadius.badge));
           expect(smDecoration.boxShadow, isNull);
@@ -946,7 +946,7 @@ void main() {
           final Icon smIcon = tester.widget<Icon>(
             find.descendant(of: smBadgeFinder, matching: find.byType(Icon)),
           );
-          expect(smIcon.size, greaterThanOrEqualTo(11.5));
+          expect(smIcon.size, greaterThanOrEqualTo(11.0));
           expect(smIcon.color, AppSemanticColors.light.success);
           final Row smRow = tester.widget<Row>(
             find.descendant(of: smBadgeFinder, matching: find.byType(Row)),
@@ -961,11 +961,11 @@ void main() {
           final AnimatedContainer mdContainer = tester.widget<AnimatedContainer>(
             find.descendant(of: mdBadgeFinder, matching: find.byType(AnimatedContainer)),
           );
-          expect(mdContainer.padding, const EdgeInsets.symmetric(horizontal: 10.5, vertical: 4.5));
+          expect(mdContainer.padding, const EdgeInsets.symmetric(horizontal: 9.5, vertical: 3.5));
           final Icon mdIcon = tester.widget<Icon>(
             find.descendant(of: mdBadgeFinder, matching: find.byType(Icon)),
           );
-          expect(mdIcon.size, greaterThanOrEqualTo(13));
+          expect(mdIcon.size, greaterThanOrEqualTo(12.0));
           expect(mdIcon.color, AppSemanticColors.light.accent);
           await expectAccessible(tester);
 
@@ -991,7 +991,7 @@ void main() {
           final AnimatedContainer mySmContainer = tester.widget<AnimatedContainer>(
             find.descendant(of: mySmBadgeFinder, matching: find.byType(AnimatedContainer)),
           );
-          expect(mySmContainer.padding, const EdgeInsets.symmetric(horizontal: 8.5, vertical: 4));
+          expect(mySmContainer.padding, const EdgeInsets.symmetric(horizontal: 7.5, vertical: 3));
 
           final Finder myMdBadgeFinder = find.ancestor(
             of: find.text(AppL10n.my.statusMigrated),
@@ -1000,10 +1000,7 @@ void main() {
           final AnimatedContainer myMdContainer = tester.widget<AnimatedContainer>(
             find.descendant(of: myMdBadgeFinder, matching: find.byType(AnimatedContainer)),
           );
-          expect(
-            myMdContainer.padding,
-            const EdgeInsets.symmetric(horizontal: 10.5, vertical: 5.5),
-          );
+          expect(myMdContainer.padding, const EdgeInsets.symmetric(horizontal: 9.5, vertical: 4));
           final Text myMdText = tester.widget<Text>(find.text(AppL10n.my.statusMigrated));
           expect(myMdText.style?.height, 1.75);
           await expectAccessible(tester);

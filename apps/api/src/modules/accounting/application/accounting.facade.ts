@@ -13,6 +13,8 @@ import {
 import type { JournalSourceTypeValue } from "../domain/chart-of-accounts.js";
 import {
   buildReversingJournalLines,
+  planCashMovementJournalLines,
+  planCashVarianceJournalLines,
   planCustomerPaymentJournalLines,
   planExpenseJournalLines,
   planGoodsReceiptJournalLines,
@@ -411,6 +413,71 @@ export class AccountingFacade {
       sourceId: input.adjustmentId,
       referenceNo: input.adjustmentNumber,
       memo: `Stock adjustment ${input.adjustmentNumber} (${input.reasonCode})`,
+      specs,
+    });
+  }
+
+  async postCashMovementInCurrentTx(input: {
+    readonly tenantId: string;
+    readonly branchId: string;
+    readonly actorId: string;
+    readonly requestId?: string;
+    readonly movementSourceId: string;
+    readonly sessionNumber: string;
+    readonly movementType: "CASH_DROP" | "OTHER_CASH_IN";
+    readonly amount: string;
+    readonly reason: string;
+    readonly entryDate: Date;
+  }): Promise<JournalEntryDetailRecord | null> {
+    const specs = planCashMovementJournalLines({
+      sessionNumber: input.sessionNumber,
+      movementType: input.movementType,
+      amount: input.amount,
+      reason: input.reason,
+    });
+    return this.postSystemLinesInCurrentTx({
+      tenantId: input.tenantId,
+      branchId: input.branchId,
+      actorId: input.actorId,
+      requestId: input.requestId,
+      entryDate: input.entryDate,
+      sourceType: "CASH_MOVEMENT",
+      sourceId: input.movementSourceId,
+      referenceNo: input.sessionNumber,
+      memo:
+        input.movementType === "CASH_DROP"
+          ? `Cash drop ${input.sessionNumber}: ${input.reason}`
+          : `Other cash-in ${input.sessionNumber}: ${input.reason}`,
+      specs,
+    });
+  }
+
+  async postCashVarianceInCurrentTx(input: {
+    readonly tenantId: string;
+    readonly branchId: string;
+    readonly actorId: string;
+    readonly requestId?: string;
+    readonly sessionId: string;
+    readonly sessionNumber: string;
+    readonly cashVariance: string;
+    readonly reason?: string | null;
+    readonly entryDate: Date;
+  }): Promise<JournalEntryDetailRecord | null> {
+    const specs = planCashVarianceJournalLines({
+      sessionNumber: input.sessionNumber,
+      cashVariance: input.cashVariance,
+      reason: input.reason,
+    });
+    return this.postSystemLinesInCurrentTx({
+      tenantId: input.tenantId,
+      branchId: input.branchId,
+      actorId: input.actorId,
+      requestId: input.requestId,
+      entryDate: input.entryDate,
+      sourceType: "CASH_VARIANCE",
+      sourceId: input.sessionId,
+      referenceNo: input.sessionNumber,
+      memo: `Cash drawer variance (${input.sessionNumber})`,
       specs,
     });
   }

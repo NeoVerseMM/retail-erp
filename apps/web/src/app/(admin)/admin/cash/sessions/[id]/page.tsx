@@ -72,6 +72,7 @@ function CashSessionDetailContent() {
   const [reviewNotes, setReviewNotes] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [closeModalOpen, setCloseModalOpen] = useState(false);
+  const [convertHandoverModalOpen, setConvertHandoverModalOpen] = useState(false);
   const [correctionModalOpen, setCorrectionModalOpen] = useState(false);
   const [correctionError, setCorrectionError] = useState<string | null>(null);
   const [correctedActualCashInput, setCorrectedActualCashInput] = useState("");
@@ -198,6 +199,39 @@ function CashSessionDetailContent() {
     },
   });
 
+  const convertHandoverMutation = useMutation({
+    mutationFn: async () => {
+      if (!sessionId) {
+        throw new Error(t("cash.detailDrawer.noSessionSelectedError"));
+      }
+      const { data, error } = await apiClient.POST(
+        "/api/v1/cashier-sessions/{id}/convert-handover",
+        {
+          params: { path: { id: sessionId } },
+          body: {},
+        },
+      );
+      if (error || !data) {
+        throw new Error(extractApiErrorMessage(error, t("cash.convertHandoverError")));
+      }
+      return data;
+    },
+    onSuccess: (updated) => {
+      setConvertHandoverModalOpen(false);
+      setActionError(null);
+      pushToast({
+        title: t("cash.convertHandoverToast", { sessionNumber: updated.sessionNumber }),
+        variant: "success",
+      });
+      void summaryQuery.refetch();
+      invalidateCashQueries();
+    },
+    onError: (err) => {
+      setConvertHandoverModalOpen(false);
+      setActionError(err instanceof Error ? err.message : t("cash.convertHandoverError"));
+    },
+  });
+
   const summary = summaryQuery.data;
   const sessionRow = summary?.session;
 
@@ -238,6 +272,7 @@ function CashSessionDetailContent() {
     sessionRow?.status === "OPEN" &&
     canOperate &&
     (sessionRow?.cashierUserId === authSession?.user.id || canReview);
+  const canConvertHandover = Boolean(summary?.canConvertHandoverToEndOfDay);
 
   const nonCashTotal = summary
     ? sumNonCashPaymentsTotal(summary.paymentsByMethod, currencyScale)
@@ -270,17 +305,33 @@ function CashSessionDetailContent() {
         backLabel={t("detailNav.backToModule", { module: t("pages.cash.title") })}
         breadcrumbs={breadcrumbs}
         actions={
-          canCloseOpenSession ? (
-            <Button
-              type="button"
-              size="sm"
-              data-testid="session-detail-close-trigger"
-              onClick={() => setCloseModalOpen(true)}
-              className="min-h-[max(1.75rem,var(--target-size))] gap-1.5"
-            >
-              <Clock className="size-3.5" aria-hidden="true" />
-              <span>{t("cash.closeHandoverButton")}</span>
-            </Button>
+          canCloseOpenSession || canConvertHandover ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {canConvertHandover ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="session-convert-handover-trigger"
+                  onClick={() => setConvertHandoverModalOpen(true)}
+                  className="min-h-[max(1.75rem,var(--target-size))]"
+                >
+                  {t("cash.convertHandoverButton")}
+                </Button>
+              ) : null}
+              {canCloseOpenSession ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  data-testid="session-detail-close-trigger"
+                  onClick={() => setCloseModalOpen(true)}
+                  className="min-h-[max(1.75rem,var(--target-size))] gap-1.5"
+                >
+                  <Clock className="size-3.5" aria-hidden="true" />
+                  <span>{t("cash.closeHandoverButton")}</span>
+                </Button>
+              ) : null}
+            </div>
           ) : undefined
         }
       />
@@ -327,11 +378,16 @@ function CashSessionDetailContent() {
               {
                 id: "session-expected-cash",
                 label: t("cash.expectedCashLabel"),
-                value: formatMoneyDisplay(
-                  sessionRow.expectedClosingCash ?? summary.expectedCash,
-                  currencyScale,
-                  currency,
-                ),
+                value:
+                  summary.blindCountActive && sessionRow.expectedClosingCash === null
+                    ? t("cash.blindCountHiddenValue")
+                    : (sessionRow.expectedClosingCash ?? summary.expectedCash) !== null
+                      ? formatMoneyDisplay(
+                          (sessionRow.expectedClosingCash ?? summary.expectedCash)!,
+                          currencyScale,
+                          currency,
+                        )
+                      : "—",
                 tone: "accent",
               },
               {
@@ -813,6 +869,42 @@ function CashSessionDetailContent() {
             </Button>
           </div>
         </form>
+      </ModalDialog>
+
+      <ModalDialog
+        open={convertHandoverModalOpen}
+        onClose={() => {
+          if (!convertHandoverMutation.isPending) {
+            setConvertHandoverModalOpen(false);
+          }
+        }}
+        title={t("cash.convertHandoverTitle")}
+        description={t("cash.convertHandoverDesc")}
+        testId="convert-handover-modal"
+        maxWidthClassName="max-w-md"
+      >
+        <div className="flex justify-end gap-2 pt-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={convertHandoverMutation.isPending}
+            onClick={() => setConvertHandoverModalOpen(false)}
+            className="min-h-[max(2rem,var(--target-size))]"
+          >
+            {t("common.cancel")}
+          </Button>
+          <Button
+            type="button"
+            data-testid="confirm-convert-handover-button"
+            disabled={convertHandoverMutation.isPending}
+            onClick={() => convertHandoverMutation.mutate()}
+            className="min-h-[max(2rem,var(--target-size))]"
+          >
+            {convertHandoverMutation.isPending
+              ? t("actions.saving")
+              : t("cash.convertHandoverConfirmButton")}
+          </Button>
+        </div>
       </ModalDialog>
     </div>
   );

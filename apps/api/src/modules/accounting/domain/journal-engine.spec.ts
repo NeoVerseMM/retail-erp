@@ -2,6 +2,8 @@ import { addMoney, compareDecimal } from "@retail-erp/shared-utils";
 import { describe, expect, it } from "vitest";
 import {
   buildReversingJournalLines,
+  planCashMovementJournalLines,
+  planCashVarianceJournalLines,
   planCustomerPaymentJournalLines,
   planExpenseJournalLines,
   planGoodsReceiptJournalLines,
@@ -159,6 +161,66 @@ describe("journal-engine", () => {
     assertBalancedSpecs(damageAdj);
     expect(damageAdj).toContainEqual(
       expect.objectContaining({ role: "INVENTORY_SHRINKAGE", debit: "10000.00" }),
+    );
+  });
+
+  it("plans balanced GL entries for cash drops, other cash-in, and drawer variances", () => {
+    const drop = planCashMovementJournalLines({
+      sessionNumber: "CSH-1",
+      movementType: "CASH_DROP",
+      amount: "200000.00",
+      reason: "Midday bank deposit",
+    });
+    assertBalancedSpecs(drop);
+    expect(drop).toContainEqual(
+      expect.objectContaining({ role: "BANK_AND_WALLET", debit: "200000.00" }),
+    );
+    expect(drop).toContainEqual(
+      expect.objectContaining({ role: "CASH_ON_HAND", credit: "200000.00" }),
+    );
+
+    const topUp = planCashMovementJournalLines({
+      sessionNumber: "CSH-1",
+      movementType: "OTHER_CASH_IN",
+      amount: "50000.00",
+      reason: "Small bills change float",
+    });
+    assertBalancedSpecs(topUp);
+    expect(topUp).toContainEqual(
+      expect.objectContaining({ role: "CASH_ON_HAND", debit: "50000.00" }),
+    );
+    expect(topUp).toContainEqual(
+      expect.objectContaining({ role: "BANK_AND_WALLET", credit: "50000.00" }),
+    );
+
+    const shortage = planCashVarianceJournalLines({
+      sessionNumber: "CSH-1",
+      cashVariance: "-5000.00",
+      reason: "Short change",
+    });
+    assertBalancedSpecs(shortage);
+    expect(shortage).toContainEqual(
+      expect.objectContaining({ role: "CASH_OVER_SHORT", debit: "5000.00" }),
+    );
+    expect(shortage).toContainEqual(
+      expect.objectContaining({ role: "CASH_ON_HAND", credit: "5000.00" }),
+    );
+
+    const overage = planCashVarianceJournalLines({
+      sessionNumber: "CSH-2",
+      cashVariance: "3000.00",
+      reason: "Extra cash in till",
+    });
+    assertBalancedSpecs(overage);
+    expect(overage).toContainEqual(
+      expect.objectContaining({ role: "CASH_ON_HAND", debit: "3000.00" }),
+    );
+    expect(overage).toContainEqual(
+      expect.objectContaining({ role: "CASH_OVER_SHORT", credit: "3000.00" }),
+    );
+
+    expect(planCashVarianceJournalLines({ sessionNumber: "CSH-3", cashVariance: "0.00" })).toEqual(
+      [],
     );
   });
 });

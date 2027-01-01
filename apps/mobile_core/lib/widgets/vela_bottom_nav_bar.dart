@@ -59,13 +59,13 @@ class VelaBottomNavBar extends StatelessWidget {
   });
 
   /// Uniform inset between the outer dock capsule and inner gliding active pill.
-  static const double dockInset = 5;
+  static const double dockInset = 4;
 
-  /// Inner track height in English (`54 dp` -> inner radius `27 dp`, outer height `64 dp`, outer radius `32 dp`).
-  static const double enTrackHeight = 54;
+  /// Inner track height in English (`48 dp` -> inner radius `24 dp`, outer height `56 dp`, outer radius `28 dp`).
+  static const double enTrackHeight = 48;
 
-  /// Inner track height in Myanmar (`58 dp` -> inner radius `29 dp`, outer height `68 dp`, outer radius `34 dp`).
-  static const double myTrackHeight = 58;
+  /// Inner track height in Myanmar (`52 dp` -> inner radius `26 dp`, outer height `60 dp`, outer radius `30 dp`).
+  static const double myTrackHeight = 52;
 
   /// Default active pill glide duration when Reduce Motion is disabled.
   static const Duration defaultGlideDuration = Duration(milliseconds: 280);
@@ -214,7 +214,7 @@ class VelaBottomNavBar extends StatelessWidget {
     final Color pillTopRim = isDark
         ? const Color(0xFF8EA8FF).withValues(alpha: 0.22)
         : Colors.white.withValues(alpha: 0.92);
-    final double iconSize = (hasMyanmar || (count >= 5 && viewportWidth < 380)) ? 21 : 22;
+    final double iconSize = (hasMyanmar || (count >= 5 && viewportWidth < 380)) ? 19.5 : 20.5;
 
     return Semantics(
       container: true,
@@ -222,7 +222,7 @@ class VelaBottomNavBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(horizontalMargin, 6, horizontalMargin, 10),
+          padding: EdgeInsets.fromLTRB(horizontalMargin, 4, horizontalMargin, 8),
           child: Align(
             alignment: Alignment.bottomCenter,
             heightFactor: 1,
@@ -319,8 +319,8 @@ class VelaBottomNavBar extends StatelessWidget {
                                               ? colors.accent
                                               : colors.textMuted;
                                           final double fontSize = itemMyanmar
-                                              ? (count >= 5 && viewportWidth < 380 ? 10.0 : 10.5)
-                                              : (count >= 5 && viewportWidth < 380 ? 10.5 : 11.0);
+                                              ? (count >= 5 && viewportWidth < 380 ? 9.5 : 10.0)
+                                              : (count >= 5 && viewportWidth < 380 ? 10.0 : 10.5);
                                           final String resolvedSemantic =
                                               dest.semanticLabel ??
                                               (dest.badgeCount > 0

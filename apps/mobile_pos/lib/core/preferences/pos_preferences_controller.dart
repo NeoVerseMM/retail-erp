@@ -171,10 +171,6 @@ class PosPreferencesController extends Notifier<PosPreferencesState> {
     var initial = preloaded ?? const PosPreferencesState();
 
     ref.listen<AsyncValue<StaffSession?>>(staffAuthControllerProvider, _onAuthStateChanged);
-    ref.listen<bool>(
-      networkConnectivityProvider.select((NetworkConnectivityState s) => s.isOffline),
-      _onConnectivityChanged,
-    );
 
     final currentSession = ref.read(staffAuthControllerProvider).asData?.value;
     if (currentSession != null && currentSession.isStaff) {
@@ -247,12 +243,6 @@ class PosPreferencesController extends Notifier<PosPreferencesState> {
         state = merged;
         unawaited(_persistSyncedFields(merged));
       }
-    }
-  }
-
-  void _onConnectivityChanged(bool? wasOffline, bool isOffline) {
-    if (wasOffline == true && !isOffline && state.hasPendingServerSync && !state.isSyncing) {
-      unawaited(_flushPendingServerSync());
     }
   }
 

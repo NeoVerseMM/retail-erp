@@ -1,4 +1,5 @@
 export 'vela_alert.dart';
+export 'vela_api_logs_screen.dart';
 export 'vela_bottom_nav_bar.dart';
 export 'vela_button.dart';
 export 'vela_card.dart';

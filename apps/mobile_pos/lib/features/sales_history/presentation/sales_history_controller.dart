@@ -87,9 +87,11 @@ class SalesHistoryController extends Notifier<SalesHistoryState> {
     return SalesHistoryState(branchId: session?.branchId);
   }
 
-  Future<void> load({String? branchId}) async {
+  Future<void> load({String? branchId, SalesHistoryViewMode? viewMode}) async {
     final effectiveBranch = (branchId ?? state.branchId ?? '').trim();
+    final effectiveMode = viewMode ?? state.viewMode;
     state = state.copyWith(
+      viewMode: effectiveMode,
       branchId: effectiveBranch.isNotEmpty ? effectiveBranch : state.branchId,
       isLoading: true,
       clearError: true,
@@ -97,7 +99,7 @@ class SalesHistoryController extends Notifier<SalesHistoryState> {
 
     try {
       final repo = ref.read(salesHistoryRepositoryProvider);
-      if (state.viewMode == SalesHistoryViewMode.invoices) {
+      if (effectiveMode == SalesHistoryViewMode.invoices) {
         final (statusParam, unpaidOnly) = switch (state.filter) {
           SalesHistoryFilter.all => (null, false),
           SalesHistoryFilter.finalized => (InvoiceStatusValue.finalized, false),

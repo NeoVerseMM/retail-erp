@@ -234,7 +234,7 @@ class _VelaMetricCell extends StatelessWidget {
 
     final TextStyle valueStyle = AppTypography.withMyanmarSafety(
       AppTypography.financialAmount(valueColor, myanmar: valueMyanmar).copyWith(
-        fontSize: responsive.fontSize(19, min: 16, max: 24),
+        fontSize: responsive.fontSize(16.5, min: 14.5, max: 20),
         fontFeatures: AppTypography.tabularFeatures,
       ),
       forceLineHeight: valueMyanmar,

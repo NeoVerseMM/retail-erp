@@ -1,6 +1,11 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { ValidationDomainError } from "../../../common/domain/domain-error.js";
 import {
+  CASH_OPERATIONS_SETTING_KEY,
+  type CashOperationsConfig,
+  parseCashOperationsConfig,
+} from "../domain/cash-operations-config.js";
+import {
   CONTROLS_MAKER_CHECKER_SETTING_KEY,
   type MakerCheckerConfig,
   parseMakerCheckerConfig,
@@ -82,6 +87,11 @@ export class SettingsFacade {
   async getMakerCheckerConfigInCurrentTx(): Promise<MakerCheckerConfig> {
     const row = await this.settingRepo.findByKey(CONTROLS_MAKER_CHECKER_SETTING_KEY);
     return parseMakerCheckerConfig(row?.value ?? null);
+  }
+
+  async getCashOperationsConfigInCurrentTx(): Promise<CashOperationsConfig> {
+    const row = await this.settingRepo.findByKey(CASH_OPERATIONS_SETTING_KEY);
+    return parseCashOperationsConfig(row?.value ?? null);
   }
 
   async getReceiptShopBrandingInCurrentTx(): Promise<PublicReceiptShopBranding> {

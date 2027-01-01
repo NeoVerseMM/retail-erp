@@ -19,6 +19,8 @@ export type JournalSourceTypeValue =
   | "EXPENSE"
   | "EXPENSE_VOID"
   | "STOCK_ADJUSTMENT"
+  | "CASH_MOVEMENT"
+  | "CASH_VARIANCE"
   | "REVERSAL";
 
 export const GL_ACCOUNT_TYPES: readonly GlAccountTypeValue[] = [
@@ -55,6 +57,8 @@ export const JOURNAL_SOURCE_TYPES: readonly JournalSourceTypeValue[] = [
   "EXPENSE",
   "EXPENSE_VOID",
   "STOCK_ADJUSTMENT",
+  "CASH_MOVEMENT",
+  "CASH_VARIANCE",
   "REVERSAL",
 ];
 
@@ -73,6 +77,7 @@ export type SystemAccountRole =
   | "SALES_RETURNS_DISCOUNTS"
   | "COGS"
   | "INVENTORY_SHRINKAGE"
+  | "CASH_OVER_SHORT"
   | "OPERATING_EXPENSES";
 
 export interface DefaultGlAccountTemplate {
@@ -226,6 +231,16 @@ export const DEFAULT_CHART_OF_ACCOUNTS: readonly DefaultGlAccountTemplate[] = [
     normalBalance: "DEBIT",
     cashFlowCategory: "OPERATING",
     description: "Stock count variances, damage write-offs, and shrinkage adjustments.",
+  },
+  {
+    code: "5300",
+    systemRole: "CASH_OVER_SHORT",
+    name: "Cash Over & Short",
+    nameSecondary: "ငွေပို/ငွေလို ကွာခြားချက်",
+    accountType: "EXPENSE",
+    normalBalance: "DEBIT",
+    cashFlowCategory: "OPERATING",
+    description: "Approved cashier drawer overages and shortages reconciled on shift close.",
   },
   {
     code: "6000",

@@ -46,6 +46,8 @@ class PosApiClient {
     this._connectivityTracker,
     this._onSessionExpired,
     AppLogger? logger,
+    VelaApiLogStore? apiLogStore,
+    String appName = 'vela_pos',
     Dio? dio,
     Dio? refreshDio,
     Uuid? uuid,
@@ -61,6 +63,8 @@ class PosApiClient {
                clientPlatform: 'mobile',
              ),
              logger: logger,
+             apiLogStore: apiLogStore,
+             appName: appName,
              uuid: uuid,
            ),
        _refreshDio =
@@ -74,6 +78,8 @@ class PosApiClient {
                clientPlatform: 'mobile',
              ),
              logger: logger,
+             apiLogStore: apiLogStore,
+             appName: appName,
              uuid: uuid,
            ) {
     _dio.interceptors.add(

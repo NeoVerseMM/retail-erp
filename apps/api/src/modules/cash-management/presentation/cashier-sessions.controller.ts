@@ -46,6 +46,7 @@ import {
   CashierSessionSummaryDto,
   CloseCashierSessionDto,
   ClosingCorrectionDto,
+  ConvertHandoverDto,
   CurrentCashierSessionResponseDto,
   GetCurrentCashierSessionQueryDto,
   ListCashierSessionsQueryDto,
@@ -108,8 +109,10 @@ function toSessionDto(row: CashierSessionRecord): CashierSessionDto {
 function toSummaryDto(summary: SerializedCashierSessionSummary): CashierSessionSummaryDto {
   return {
     session: toSessionDto(summary.session),
+    blindCountActive: summary.blindCountActive,
+    canConvertHandoverToEndOfDay: summary.canConvertHandoverToEndOfDay,
     expectedCash: summary.expectedCash,
-    cashBreakdown: { ...summary.cashBreakdown },
+    cashBreakdown: summary.cashBreakdown ? { ...summary.cashBreakdown } : null,
     salesCount: summary.salesCount,
     salesTotal: summary.salesTotal,
     paymentsByMethod: summary.paymentsByMethod.map((p) => ({ ...p })),
@@ -197,6 +200,8 @@ export class CashierSessionsController {
           }
         : null,
       openingFloatSuggestion: res.openingFloatSuggestion,
+      cashPolicy: { ...res.cashPolicy },
+      pendingReviewCount: res.pendingReviewCount,
     };
   }
 
@@ -319,5 +324,23 @@ export class CashierSessionsController {
   ): Promise<CashierSessionDto> {
     const corrected = await this.service.applyClosingCorrection(principal, id, body);
     return toSessionDto(corrected);
+  }
+
+  @Post(":id/convert-handover")
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions("cash.session.review")
+  @ApiOperation({
+    summary: "Convert an unacknowledged HANDOVER closed session into END_OF_DAY",
+  })
+  @ApiOkResponse({ type: CashierSessionDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiConflictResponse({ type: ApiErrorResponseDto })
+  async convertHandoverToEndOfDay(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: ConvertHandoverDto,
+  ): Promise<CashierSessionDto> {
+    const updated = await this.service.convertHandoverToEndOfDay(principal, id, body.reason);
+    return toSessionDto(updated);
   }
 }

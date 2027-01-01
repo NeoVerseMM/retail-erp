@@ -74,6 +74,8 @@ export const STATUS_REGISTRY: Readonly<Record<string, StatusRegistryEntry>> = {
   ASSET: { tone: "info", icon: "file" },
   BANK_TRANSFER: { tone: "info", icon: "info" },
   CARD: { tone: "info", icon: "info" },
+  CASH_MOVEMENT: { tone: "info", icon: "info" },
+  CASH_VARIANCE: { tone: "warning", icon: "alert" },
   CATEGORY: { tone: "info", icon: "file" },
   CLOSING: { tone: "info", icon: "file" },
   COUNTED: { tone: "info", icon: "info" },

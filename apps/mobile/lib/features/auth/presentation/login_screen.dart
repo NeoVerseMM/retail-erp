@@ -133,29 +133,51 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: <Widget>[
                         Flexible(
-                          child: VelaSegmentedControl<AppLocaleCode>(
-                            key: const ValueKey<String>('vela-login-locale-segment'),
-                            semanticLabel: l10n.languageLabel,
-                            expand: false,
-                            selectedValue: activeLocale,
-                            isMyanmar: isMyanmar,
-                            onChanged: isBusy
-                                ? null
-                                : (AppLocaleCode next) => ref
-                                      .read(preferencesControllerProvider.notifier)
-                                      .updatePreferences(locale: next),
-                            options: const <VelaSegmentOption<AppLocaleCode>>[
-                              VelaSegmentOption<AppLocaleCode>(
-                                key: ValueKey<String>('vela-locale-en'),
-                                value: AppLocaleCode.en,
-                                label: 'EN',
-                              ),
-                              VelaSegmentOption<AppLocaleCode>(
-                                key: ValueKey<String>('vela-locale-my'),
-                                value: AppLocaleCode.my,
-                                label: 'မြန်မာ',
-                              ),
-                            ],
+                          child: Builder(
+                            builder: (BuildContext segContext) {
+                              final theme = Theme.of(segContext);
+                              final isLight = theme.brightness == Brightness.light;
+                              final highContrast = segContext.isHighContrast;
+                              final segment = VelaSegmentedControl<AppLocaleCode>(
+                                key: const ValueKey<String>('vela-login-locale-segment'),
+                                semanticLabel: l10n.languageLabel,
+                                expand: false,
+                                selectedValue: activeLocale,
+                                isMyanmar: isMyanmar,
+                                onChanged: isBusy
+                                    ? null
+                                    : (AppLocaleCode next) => ref
+                                          .read(preferencesControllerProvider.notifier)
+                                          .updatePreferences(locale: next),
+                                options: const <VelaSegmentOption<AppLocaleCode>>[
+                                  VelaSegmentOption<AppLocaleCode>(
+                                    key: ValueKey<String>('vela-locale-en'),
+                                    value: AppLocaleCode.en,
+                                    label: 'EN',
+                                  ),
+                                  VelaSegmentOption<AppLocaleCode>(
+                                    key: ValueKey<String>('vela-locale-my'),
+                                    value: AppLocaleCode.my,
+                                    label: 'မြန်မာ',
+                                  ),
+                                ],
+                              );
+                              if (!isLight || highContrast) {
+                                return segment;
+                              }
+                              // Ensure crisp WCAG AA >= 4.5:1 contrast for compact 11dp
+                              // Burmese glyphs on the cool-mist recessed track at 1.0x DPR.
+                              final crispColors = colors.copyWith(
+                                textSecondary: colors.textPrimary,
+                              );
+                              final extensions = Map<Object, ThemeExtension<dynamic>>.of(
+                                theme.extensions,
+                              )..[AppSemanticColors] = crispColors;
+                              return Theme(
+                                data: theme.copyWith(extensions: extensions.values),
+                                child: segment,
+                              );
+                            },
                           ),
                         ),
                         const SizedBox(width: AppSpacing.sm),

@@ -3857,6 +3857,9 @@ export default function PosPage() {
         <CashSessionCloseDialog
           open={closeCashDialog}
           sessionId={currentCashSessionQuery.data?.session?.id ?? null}
+          defaultCloseReason={
+            currentCashSessionQuery.data?.cashPolicy?.defaultCloseReason ?? "END_OF_DAY"
+          }
           onClose={() => setCloseCashDialog(false)}
           onClosed={(closed) => {
             setCloseCashDialog(false);

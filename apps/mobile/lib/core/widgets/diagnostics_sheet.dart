@@ -44,6 +44,31 @@ void openCustomerDiagnostics(
   unawaited(showDiagnosticsSheet(context, isReleaseMode: isReleaseMode));
 }
 
+/// Navigates to the full-page local SQLite API Activity Logs route
+/// (`/settings/api-logs`) when a [GoRouter] is in scope, falling back to a
+/// standard Material route in isolated widget tests without a router.
+void openCustomerApiLogs(BuildContext context) {
+  final router = GoRouter.maybeOf(context);
+  if (router != null) {
+    unawaited(router.push('/settings/api-logs'));
+    return;
+  }
+  final container = ProviderScope.containerOf(context, listen: false);
+  final store = container.read(velaApiLogStoreProvider);
+  final activeServerUrl = container.read(appConfigProvider).apiBaseUrl;
+  unawaited(
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext routeContext) => VelaApiLogsScreen(
+          store: store,
+          activeServerUrl: activeServerUrl,
+          isMyanmar: routeContext.isMyanmarLocale,
+        ),
+      ),
+    ),
+  );
+}
+
 /// Modal bottom sheet exposing runtime dev server URL overrides (`!isReleaseMode`),
 /// `/api/v1/health` connectivity testing, and sanitized error/HTTP diagnostics logs.
 /// In release builds (`isReleaseMode == true`), shows only safe customer support metadata
@@ -461,6 +486,16 @@ class _CustomerDiagnosticsBodyState extends ConsumerState<CustomerDiagnosticsBod
             ),
           ),
         ],
+        SizedBox(height: responsive.sectionGap),
+        AppButton(
+          key: const ValueKey<String>('customer-diagnostics-api-logs-button'),
+          label: l10n.apiActivityLogsLabel,
+          icon: Icons.history_rounded,
+          variant: AppButtonVariant.secondary,
+          compact: true,
+          fullWidth: true,
+          onPressed: () => openCustomerApiLogs(context),
+        ),
         SizedBox(height: responsive.sectionGap),
         AppResponsiveHeader(
           rowCrossAxisAlignment: CrossAxisAlignment.center,

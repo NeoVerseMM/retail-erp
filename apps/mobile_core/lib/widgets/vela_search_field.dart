@@ -203,120 +203,133 @@ class _VelaSearchFieldState extends State<VelaSearchField> {
         : const <BoxShadow>[];
 
     final Color iconTargetColor = focused ? colors.accent : colors.textMuted;
-    final double searchIconSize = responsive.iconSize(VelaConstants.iconMd, min: 18, max: 24);
+    final double searchIconSize = responsive.iconSize(17.5, min: 16, max: 20);
     final bool hasScanButton = widget.onScanPressed != null;
 
     Widget pill = GestureDetector(
       behavior: HitTestBehavior.translucent,
       excludeFromSemantics: true,
       onTap: widget.enabled ? () => _effectiveFocusNode.requestFocus() : null,
-      child: AnimatedContainer(
-        duration: focusDuration,
-        curve: standardCurve,
+      child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: VelaConstants.minTouchTarget),
-        decoration: BoxDecoration(
-          color: fillColor,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          border: Border.all(color: borderColor, width: borderWidth),
-          boxShadow: focusHalo,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+        child: Stack(
+          alignment: Alignment.center,
           children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.only(left: 14, right: 8),
-              child: TweenAnimationBuilder<Color?>(
-                duration: focusDuration,
-                curve: standardCurve,
-                tween: ColorTween(end: iconTargetColor),
-                builder: (BuildContext context, Color? animatedColor, Widget? _) {
-                  return Icon(
-                    Icons.search_rounded,
-                    size: searchIconSize,
-                    color: animatedColor ?? iconTargetColor,
-                  );
-                },
-              ),
-            ),
-            Expanded(
-              child: TextField(
-                key: widget.fieldKey,
-                controller: _effectiveController,
-                focusNode: _effectiveFocusNode,
-                autofocus: widget.autofocus,
-                enabled: widget.enabled,
-                textInputAction: widget.textInputAction,
-                maxLines: 1,
-                onChanged: widget.onChanged,
-                onSubmitted: widget.onSubmitted,
-                style: AppTypography.withMyanmarSafety(
-                  AppTypography.body(
-                    widget.enabled ? colors.textPrimary : colors.textMuted,
-                    myanmar: valueMyanmar,
-                  ).copyWith(fontSize: responsive.fontSize(14.5, min: 13, max: 17)),
-                  forceLineHeight: valueMyanmar,
-                ),
-                decoration: InputDecoration(
-                  hintText: effectiveHint,
-                  hintStyle: AppTypography.withMyanmarSafety(
-                    AppTypography.body(
-                      colors.textMuted,
-                      myanmar: hintMyanmar,
-                    ).copyWith(fontSize: responsive.fontSize(14.5, min: 13, max: 17)),
-                    forceLineHeight: hintMyanmar,
+            Positioned.fill(
+              child: Center(
+                child: AnimatedContainer(
+                  duration: focusDuration,
+                  curve: standardCurve,
+                  height: 40,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: fillColor,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    border: Border.all(color: borderColor, width: borderWidth),
+                    boxShadow: focusHalo,
                   ),
-                  filled: false,
-                  fillColor: Colors.transparent,
-                  isDense: true,
-                  constraints: const BoxConstraints(minHeight: VelaConstants.minTouchTarget),
-                  contentPadding: EdgeInsets.only(
-                    top: 12,
-                    bottom: 12,
-                    right: (_hasText || hasScanButton) ? 4 : 14,
-                  ),
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  disabledBorder: InputBorder.none,
-                  errorBorder: InputBorder.none,
-                  focusedErrorBorder: InputBorder.none,
                 ),
               ),
             ),
-            AnimatedSwitcher(
-              duration: microDuration,
-              switchInCurve: AppMotion.curve(context, AppMotion.curveEnter),
-              switchOutCurve: AppMotion.curve(context, AppMotion.curveExit),
-              child: _hasText && widget.enabled
-                  ? IconButton(
-                      key: const ValueKey<String>('vela_search_clear_button'),
-                      tooltip: clearSemanticLabel,
-                      onPressed: _handleClear,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: VelaConstants.minTouchTarget,
-                        minHeight: VelaConstants.minTouchTarget,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.only(left: 12, right: 6),
+                  child: TweenAnimationBuilder<Color?>(
+                    duration: focusDuration,
+                    curve: standardCurve,
+                    tween: ColorTween(end: iconTargetColor),
+                    builder: (BuildContext context, Color? animatedColor, Widget? _) {
+                      return Icon(
+                        Icons.search_rounded,
+                        size: searchIconSize,
+                        color: animatedColor ?? iconTargetColor,
+                      );
+                    },
+                  ),
+                ),
+                Expanded(
+                  child: TextField(
+                    key: widget.fieldKey,
+                    controller: _effectiveController,
+                    focusNode: _effectiveFocusNode,
+                    autofocus: widget.autofocus,
+                    enabled: widget.enabled,
+                    textInputAction: widget.textInputAction,
+                    maxLines: 1,
+                    onChanged: widget.onChanged,
+                    onSubmitted: widget.onSubmitted,
+                    style: AppTypography.withMyanmarSafety(
+                      AppTypography.body(
+                        widget.enabled ? colors.textPrimary : colors.textMuted,
+                        myanmar: valueMyanmar,
+                      ).copyWith(fontSize: responsive.fontSize(13.5, min: 12.5, max: 15.5)),
+                      forceLineHeight: valueMyanmar,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: effectiveHint,
+                      hintStyle: AppTypography.withMyanmarSafety(
+                        AppTypography.body(
+                          colors.textMuted,
+                          myanmar: hintMyanmar,
+                        ).copyWith(fontSize: responsive.fontSize(13.5, min: 12.5, max: 15.5)),
+                        forceLineHeight: hintMyanmar,
                       ),
-                      icon: Container(
-                        width: 24,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          color: isDark ? colors.surfaceElevated : colors.border,
-                          shape: BoxShape.circle,
-                        ),
-                        alignment: Alignment.center,
-                        child: Icon(Icons.close_rounded, size: 15, color: colors.textSecondary),
+                      filled: false,
+                      fillColor: Colors.transparent,
+                      isDense: true,
+                      constraints: const BoxConstraints(minHeight: VelaConstants.minTouchTarget),
+                      contentPadding: EdgeInsets.only(
+                        top: 13,
+                        bottom: 13,
+                        right: (_hasText || hasScanButton) ? 4 : 12,
                       ),
-                    )
-                  : const SizedBox.shrink(key: ValueKey<String>('vela_search_clear_empty')),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                    ),
+                  ),
+                ),
+                AnimatedSwitcher(
+                  duration: microDuration,
+                  switchInCurve: AppMotion.curve(context, AppMotion.curveEnter),
+                  switchOutCurve: AppMotion.curve(context, AppMotion.curveExit),
+                  child: _hasText && widget.enabled
+                      ? IconButton(
+                          key: const ValueKey<String>('vela_search_clear_button'),
+                          tooltip: clearSemanticLabel,
+                          onPressed: _handleClear,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: VelaConstants.minTouchTarget,
+                            minHeight: VelaConstants.minTouchTarget,
+                          ),
+                          icon: Container(
+                            width: 22,
+                            height: 22,
+                            decoration: BoxDecoration(
+                              color: isDark ? colors.surfaceElevated : colors.border,
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(Icons.close_rounded, size: 14, color: colors.textSecondary),
+                          ),
+                        )
+                      : const SizedBox.shrink(key: ValueKey<String>('vela_search_clear_empty')),
+                ),
+                if (hasScanButton)
+                  _VelaSearchScanPill(
+                    onPressed: widget.enabled ? widget.onScanPressed : null,
+                    label: widget.scanLabel,
+                    icon: widget.scanIcon,
+                    isMyanmar: myLocale,
+                  ),
+              ],
             ),
-            if (hasScanButton)
-              _VelaSearchScanPill(
-                onPressed: widget.enabled ? widget.onScanPressed : null,
-                label: widget.scanLabel,
-                icon: widget.scanIcon,
-                isMyanmar: myLocale,
-              ),
           ],
         ),
       ),
@@ -391,8 +404,8 @@ class _VelaSearchScanPill extends StatelessWidget {
                     ),
                     child: Padding(
                       padding: EdgeInsets.symmetric(
-                        horizontal: hasVisibleLabel ? 11 : 10,
-                        vertical: 6,
+                        horizontal: hasVisibleLabel ? 9 : 8,
+                        vertical: 4,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -400,18 +413,18 @@ class _VelaSearchScanPill extends StatelessWidget {
                         children: <Widget>[
                           Icon(
                             icon,
-                            size: responsive.iconSize(16, min: 15, max: 20),
+                            size: responsive.iconSize(15, min: 14, max: 18),
                             color: colors.accent,
                           ),
                           if (hasVisibleLabel) ...<Widget>[
-                            const SizedBox(width: 5),
+                            const SizedBox(width: 4),
                             Text(
                               trimmedLabel,
                               style: AppTypography.withMyanmarSafety(
                                 AppTypography.label(
                                   colors.accent,
                                   myanmar: labelMyanmar,
-                                ).copyWith(fontSize: responsive.fontSize(12.5, min: 11.5, max: 15)),
+                                ).copyWith(fontSize: responsive.fontSize(11.5, min: 11, max: 14)),
                                 forceLineHeight: labelMyanmar,
                               ),
                             ),

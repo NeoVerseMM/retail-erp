@@ -58,6 +58,7 @@ export function CashSessionOpenDialog({
 
   const [selectedDrawerId, setSelectedDrawerId] = useState("");
   const [openingFloatInput, setOpeningFloatInput] = useState("");
+  const [hasEditedFloat, setHasEditedFloat] = useState(false);
   const [openingNote, setOpeningNote] = useState("");
   const [floatOverrideReason, setFloatOverrideReason] = useState("");
   const [overrideApprovalToken, setOverrideApprovalToken] = useState<string | null>(null);
@@ -73,6 +74,7 @@ export function CashSessionOpenDialog({
 
   function resetFormState(): void {
     setOpeningFloatInput("");
+    setHasEditedFloat(false);
     setOpeningNote("");
     setFloatOverrideReason("");
     setOverrideApprovalToken(null);
@@ -180,13 +182,25 @@ export function CashSessionOpenDialog({
       ? null
       : (resolvedDrawerData?.openingFloatSuggestion ?? null);
 
+  const singleDrawerQuickMode = resolvedDrawerData?.cashPolicy?.singleDrawerQuickMode ?? true;
+  const autoPrefilledFloat =
+    !hasEditedFloat &&
+    singleDrawerQuickMode &&
+    !activePendingHandover &&
+    !occupiedSessionOnSelectedDrawer &&
+    floatSuggestion
+      ? formatSuggestedIntegerFloat(floatSuggestion.suggestedOpeningFloat)
+      : null;
+  const effectiveOpeningFloatInput =
+    hasEditedFloat || autoPrefilledFloat === null ? openingFloatInput : autoPrefilledFloat;
+
   const parsedOpening = parseIntegerCashInput(
-    openingFloatInput,
+    effectiveOpeningFloatInput,
     currencyScale,
     t("table.openingFloat"),
   );
   const isFloatOverridden = needsFloatOverrideReason(
-    openingFloatInput,
+    effectiveOpeningFloatInput,
     floatSuggestion,
     Boolean(activePendingHandover),
     currencyScale,
@@ -443,6 +457,8 @@ export function CashSessionOpenDialog({
                   value={effectiveDrawerId}
                   onChange={(event) => {
                     setSelectedDrawerId(event.target.value);
+                    setHasEditedFloat(false);
+                    setOpeningFloatInput("");
                     setConflictHandover(null);
                     setOverrideApprovalToken(null);
                   }}
@@ -505,6 +521,7 @@ export function CashSessionOpenDialog({
                   variant="outline"
                   data-testid="use-suggested-float-button"
                   onClick={() => {
+                    setHasEditedFloat(true);
                     setOpeningFloatInput(
                       formatSuggestedIntegerFloat(floatSuggestion.suggestedOpeningFloat),
                     );
@@ -528,8 +545,9 @@ export function CashSessionOpenDialog({
                 inputMode="numeric"
                 pattern="[0-9]*"
                 autoComplete="off"
-                value={openingFloatInput}
+                value={effectiveOpeningFloatInput}
                 onChange={(event) => {
+                  setHasEditedFloat(true);
                   setOpeningFloatInput(sanitizeIntegerCashTyping(event.target.value));
                   setOverrideApprovalToken(null);
                 }}
@@ -537,10 +555,12 @@ export function CashSessionOpenDialog({
                 className="erp-type-financial-amount h-11"
                 required
               />
-              {openingFloatInput.trim() && !parsedOpening.valid && parsedOpening.error ? (
+              {effectiveOpeningFloatInput.trim() && !parsedOpening.valid && parsedOpening.error ? (
                 <p className="erp-type-helper-text text-[var(--status-danger-fg)]">
                   {parsedOpening.error}
                 </p>
+              ) : autoPrefilledFloat !== null ? (
+                <p className="erp-type-helper-text">{t("cash.quickOpenPrefilledHint")}</p>
               ) : (
                 <p className="erp-type-helper-text">{t("cash.openingFloatHelper")}</p>
               )}

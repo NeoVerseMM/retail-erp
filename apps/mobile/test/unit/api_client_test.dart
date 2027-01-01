@@ -11,6 +11,8 @@ import 'package:retail_erp_mobile/core/logging/app_logger.dart';
 import 'package:retail_erp_mobile/core/network/api_client.dart';
 import 'package:retail_erp_mobile/core/network/network_connectivity.dart';
 import 'package:retail_erp_mobile/core/security/token_storage.dart';
+import 'package:vela_mobile_core/vela_mobile_core.dart'
+    show InMemoryVelaApiLogStore, VelaApiLogFilter;
 
 typedef AdapterHandler = Future<ResponseBody> Function(
   RequestOptions options,
@@ -664,5 +666,73 @@ void main() {
     expect(errorEntry.errorDetail, isNot(contains('Daw Mya Mya')));
     expect(errorEntry.errorDetail, isNot(contains('09450011223')));
     expect(errorEntry.errorDetail, isNot(contains('1850000')));
+  });
+
+  test('records sanitized API activity logs into VelaApiLogStore with appName vela and redacted secrets', () async {
+    final apiLogStore = InMemoryVelaApiLogStore();
+    final storage = InMemoryTokenStorage();
+    await storage.writeTokens(accessToken: 'secret-jwt-access', refreshToken: 'secret-refresh');
+
+    final client = ApiClient(
+      config: testConfig,
+      tokenStorage: storage,
+      apiLogStore: apiLogStore,
+      appName: 'vela',
+    );
+    client.raw.httpClientAdapter = _FakeHttpClientAdapter((options, _, _) async {
+      if (options.path.contains('/login')) {
+        return _jsonResponse(<String, Object?>{
+          'accessToken': 'leaked-access-jwt',
+          'refreshToken': 'leaked-refresh-jwt',
+          'status': 'ok',
+        }, 200);
+      }
+      return _jsonResponse(<String, Object?>{
+        'statusCode': 503,
+        'code': 'SERVICE_UNAVAILABLE',
+        'message': 'Temporary outage',
+        'requestId': 'req-log-503',
+      }, 503);
+    });
+
+    await client.post<Map<String, dynamic>>(
+      '/api/v1/auth/customer/login',
+      skipAuth: true,
+      data: <String, Object?>{
+        'tenantCode': 'DUWUNSTAR',
+        'phone': '09400000101',
+        'passcode': '847291',
+      },
+    );
+
+    await expectLater(
+      client.get<Map<String, dynamic>>('/api/v1/portal/invoices'),
+      throwsA(isA<ServiceUnavailableFailure>()),
+    );
+
+    // Allow unawaited async inserts to complete cleanly.
+    await Future<void>.delayed(Duration.zero);
+
+    final allLogs = await apiLogStore.query(filter: VelaApiLogFilter.all);
+    expect(allLogs, hasLength(2));
+
+    final errorLog = allLogs.first;
+    expect(errorLog.appName, 'vela');
+    expect(errorLog.endpointPath, '/api/v1/portal/invoices');
+    expect(errorLog.isError, isTrue);
+    expect(errorLog.statusCode, 503);
+    expect(errorLog.requestId, 'req-log-503');
+
+    final loginLog = allLogs.last;
+    expect(loginLog.appName, 'vela');
+    expect(loginLog.friendlyTitle, 'Customer Sign In');
+    expect(loginLog.isError, isFalse);
+    expect(loginLog.statusCode, 200);
+    expect(loginLog.requestPreview, contains('[REDACTED]'));
+    expect(loginLog.requestPreview, isNot(contains('847291')));
+    expect(loginLog.requestPreview, isNot(contains('09400000101')));
+    expect(loginLog.responsePreview, contains('[REDACTED]'));
+    expect(loginLog.responsePreview, isNot(contains('leaked-access-jwt')));
+    expect(loginLog.responsePreview, isNot(contains('leaked-refresh-jwt')));
   });
 }

@@ -87,4 +87,35 @@ describe("erp-navigation POS_PIN confinement", () => {
     const pinModel = getSidebarNavigationModel(fullOwnerPermissions, { sessionKind: "POS_PIN" });
     expect(pinModel.adminModules).toEqual([]);
   });
+
+  it("keeps Cashier sidebar focused by hiding admin/backoffice modules (branches, imports, loyalty, accounting)", () => {
+    const cashierPerms = new Set([
+      "branches.read",
+      "products.read",
+      "inventory.read",
+      "customers.read",
+      "customers.write",
+      "sales.create",
+      "invoices.read",
+      "invoices.finalize",
+      "payments.write",
+      "receipts.read",
+      "cash.session.operate",
+      "inventory.count",
+      "expenses.write",
+    ]);
+    const visible = getVisibleModules((code) => cashierPerms.has(code), {
+      sessionKind: "PASSWORD",
+    });
+    const keys = visible.map((m) => m.key);
+    expect(keys).toContain("pos");
+    expect(keys).toContain("cash");
+    expect(keys).toContain("invoices");
+    expect(keys).not.toContain("branches");
+    expect(keys).not.toContain("imports");
+    expect(keys).not.toContain("loyalty");
+    expect(keys).not.toContain("accounting");
+    expect(keys).not.toContain("reports");
+    expect(keys).not.toContain("users");
+  });
 });

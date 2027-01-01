@@ -999,6 +999,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cashier-sessions/{id}/convert-handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Convert an unacknowledged HANDOVER closed session into END_OF_DAY */
+        post: operations["CashierSessionsController_convertHandoverToEndOfDay_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approvals/approvers": {
         parameters: {
             query?: never;
@@ -3738,7 +3755,7 @@ export interface components {
             /** @enum {string} */
             status: "POSTED" | "REVERSED";
             /** @enum {string} */
-            sourceType: "MANUAL" | "INVOICE" | "INVOICE_VOID" | "SALES_RETURN" | "CUSTOMER_PAYMENT" | "CUSTOMER_PAYMENT_REVERSAL" | "GOODS_RECEIPT" | "PURCHASE_PAYMENT" | "SUPPLIER_PAYMENT" | "PURCHASE_RETURN" | "EXPENSE" | "EXPENSE_VOID" | "STOCK_ADJUSTMENT" | "REVERSAL";
+            sourceType: "MANUAL" | "INVOICE" | "INVOICE_VOID" | "SALES_RETURN" | "CUSTOMER_PAYMENT" | "CUSTOMER_PAYMENT_REVERSAL" | "GOODS_RECEIPT" | "PURCHASE_PAYMENT" | "SUPPLIER_PAYMENT" | "PURCHASE_RETURN" | "EXPENSE" | "EXPENSE_VOID" | "STOCK_ADJUSTMENT" | "CASH_MOVEMENT" | "CASH_VARIANCE" | "REVERSAL";
             referenceNo?: string | null;
             memo: string;
             /** Format: uuid */
@@ -3775,7 +3792,7 @@ export interface components {
             /** @enum {string} */
             status: "POSTED" | "REVERSED";
             /** @enum {string} */
-            sourceType: "MANUAL" | "INVOICE" | "INVOICE_VOID" | "SALES_RETURN" | "CUSTOMER_PAYMENT" | "CUSTOMER_PAYMENT_REVERSAL" | "GOODS_RECEIPT" | "PURCHASE_PAYMENT" | "SUPPLIER_PAYMENT" | "PURCHASE_RETURN" | "EXPENSE" | "EXPENSE_VOID" | "STOCK_ADJUSTMENT" | "REVERSAL";
+            sourceType: "MANUAL" | "INVOICE" | "INVOICE_VOID" | "SALES_RETURN" | "CUSTOMER_PAYMENT" | "CUSTOMER_PAYMENT_REVERSAL" | "GOODS_RECEIPT" | "PURCHASE_PAYMENT" | "SUPPLIER_PAYMENT" | "PURCHASE_RETURN" | "EXPENSE" | "EXPENSE_VOID" | "STOCK_ADJUSTMENT" | "CASH_MOVEMENT" | "CASH_VARIANCE" | "REVERSAL";
             /** Format: uuid */
             sourceId?: string | null;
             referenceNo?: string | null;
@@ -3831,7 +3848,7 @@ export interface components {
             /** @enum {string} */
             status: "POSTED" | "REVERSED";
             /** @enum {string} */
-            sourceType: "MANUAL" | "INVOICE" | "INVOICE_VOID" | "SALES_RETURN" | "CUSTOMER_PAYMENT" | "CUSTOMER_PAYMENT_REVERSAL" | "GOODS_RECEIPT" | "PURCHASE_PAYMENT" | "SUPPLIER_PAYMENT" | "PURCHASE_RETURN" | "EXPENSE" | "EXPENSE_VOID" | "STOCK_ADJUSTMENT" | "REVERSAL";
+            sourceType: "MANUAL" | "INVOICE" | "INVOICE_VOID" | "SALES_RETURN" | "CUSTOMER_PAYMENT" | "CUSTOMER_PAYMENT_REVERSAL" | "GOODS_RECEIPT" | "PURCHASE_PAYMENT" | "SUPPLIER_PAYMENT" | "PURCHASE_RETURN" | "EXPENSE" | "EXPENSE_VOID" | "STOCK_ADJUSTMENT" | "CASH_MOVEMENT" | "CASH_VARIANCE" | "REVERSAL";
             /** Format: uuid */
             sourceId?: string | null;
             referenceNo?: string | null;
@@ -5129,6 +5146,17 @@ export interface components {
             drawerDefaultOpeningFloat: string;
             requiresOverrideApproval: boolean;
         };
+        CashOperationsPolicyDto: {
+            /** @example false */
+            blindCloseForCashiers: boolean;
+            /**
+             * @example END_OF_DAY
+             * @enum {string}
+             */
+            defaultCloseReason: "END_OF_DAY" | "HANDOVER";
+            /** @example true */
+            singleDrawerQuickMode: boolean;
+        };
         CurrentCashierSessionResponseDto: {
             session?: components["schemas"]["CashierSessionDto"] | null;
             activeDrawerSession?: components["schemas"]["ActiveDrawerSessionSummaryDto"] | null;
@@ -5137,6 +5165,9 @@ export interface components {
             activeDrawerCount: number;
             pendingHandover?: components["schemas"]["PendingHandoverDto"] | null;
             openingFloatSuggestion?: components["schemas"]["OpeningFloatSuggestionDto"] | null;
+            cashPolicy: components["schemas"]["CashOperationsPolicyDto"];
+            /** @example 0 */
+            pendingReviewCount: number;
         };
         PaginatedCashierSessionsResponseDto: {
             data: components["schemas"]["CashierSessionDto"][];
@@ -5217,8 +5248,12 @@ export interface components {
         };
         CashierSessionSummaryDto: {
             session: components["schemas"]["CashierSessionDto"];
-            expectedCash: string;
-            cashBreakdown: components["schemas"]["SessionCashBreakdownDto"];
+            /** @example false */
+            blindCountActive: boolean;
+            /** @example false */
+            canConvertHandoverToEndOfDay: boolean;
+            expectedCash?: string | null;
+            cashBreakdown?: components["schemas"]["SessionCashBreakdownDto"] | null;
             salesCount: number;
             salesTotal: string;
             paymentsByMethod: components["schemas"]["SessionPaymentMethodSummaryDto"][];
@@ -5259,6 +5294,10 @@ export interface components {
             actualClosingCash: string;
             /** @example Found 5000 note under drawer tray */
             reason: string;
+        };
+        ConvertHandoverDto: {
+            /** @example Shop closed for the night */
+            reason?: string;
         };
         ApproverOptionDto: {
             /** Format: uuid */
@@ -5607,7 +5646,7 @@ export interface components {
              * @example finance.currency
              * @enum {string}
              */
-            key: "finance.currency" | "inventory.allow_negative_stock" | "inventory.quantity_scale" | "tax.default_rate_percent" | "receipt.footer_note" | "shop.profile" | "payments.methods" | "pos.require_manager_pin_for_override" | "invoices.void_window_hours" | "procurement.three_way_match" | "controls.maker_checker";
+            key: "finance.currency" | "inventory.allow_negative_stock" | "inventory.quantity_scale" | "tax.default_rate_percent" | "receipt.footer_note" | "shop.profile" | "payments.methods" | "pos.require_manager_pin_for_override" | "invoices.void_window_hours" | "procurement.three_way_match" | "controls.maker_checker" | "cash.operations";
             /**
              * @example {
              *       "currency": "MMK",
@@ -5975,6 +6014,8 @@ export interface components {
         ChangePasswordDto: {
             currentPassword: string;
             newPassword: string;
+            /** @description Active refresh token for native mobile clients (non-cookie) to keep the current mobile session active while revoking other sessions. */
+            currentRefreshToken?: string;
         };
         ChangePasswordResponseDto: {
             /** @example true */
@@ -10577,7 +10618,7 @@ export interface operations {
                 limit?: number;
                 sortOrder?: "asc" | "desc";
                 branchId?: string;
-                sourceType?: "MANUAL" | "INVOICE" | "INVOICE_VOID" | "SALES_RETURN" | "CUSTOMER_PAYMENT" | "CUSTOMER_PAYMENT_REVERSAL" | "GOODS_RECEIPT" | "PURCHASE_PAYMENT" | "SUPPLIER_PAYMENT" | "PURCHASE_RETURN" | "EXPENSE" | "EXPENSE_VOID" | "STOCK_ADJUSTMENT" | "REVERSAL";
+                sourceType?: "MANUAL" | "INVOICE" | "INVOICE_VOID" | "SALES_RETURN" | "CUSTOMER_PAYMENT" | "CUSTOMER_PAYMENT_REVERSAL" | "GOODS_RECEIPT" | "PURCHASE_PAYMENT" | "SUPPLIER_PAYMENT" | "PURCHASE_RETURN" | "EXPENSE" | "EXPENSE_VOID" | "STOCK_ADJUSTMENT" | "CASH_MOVEMENT" | "CASH_VARIANCE" | "REVERSAL";
                 status?: "POSTED" | "REVERSED";
                 accountId?: string;
                 fromDate?: string;
@@ -12614,6 +12655,47 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    CashierSessionsController_convertHandoverToEndOfDay_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConvertHandoverDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashierSessionDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

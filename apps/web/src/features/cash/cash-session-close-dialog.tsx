@@ -26,6 +26,7 @@ type CashierSessionDto = components["schemas"]["CashierSessionDto"];
 interface CashSessionCloseDialogProps {
   readonly open: boolean;
   readonly sessionId: string | null;
+  readonly defaultCloseReason?: "HANDOVER" | "END_OF_DAY";
   readonly onClose: () => void;
   readonly onClosed: (closedSession: CashierSessionDto) => void;
 }
@@ -33,6 +34,7 @@ interface CashSessionCloseDialogProps {
 export function CashSessionCloseDialog({
   open,
   sessionId,
+  defaultCloseReason = "END_OF_DAY",
   onClose,
   onClosed,
 }: CashSessionCloseDialogProps) {
@@ -42,7 +44,10 @@ export function CashSessionCloseDialog({
   const currency = session?.tenant?.defaultCurrency ?? "MMK";
   const currencyScale = session?.tenant?.currencyScale ?? 0;
 
-  const [closeReason, setCloseReason] = useState<"HANDOVER" | "END_OF_DAY">("HANDOVER");
+  const [closeReasonOverride, setCloseReasonOverride] = useState<"HANDOVER" | "END_OF_DAY" | null>(
+    null,
+  );
+  const closeReason = closeReasonOverride ?? defaultCloseReason;
   const [actualCashInput, setActualCashInput] = useState("");
   const [varianceReason, setVarianceReason] = useState("");
   const [closingNote, setClosingNote] = useState("");
@@ -65,6 +70,7 @@ export function CashSessionCloseDialog({
   });
 
   function resetCloseForm(): void {
+    setCloseReasonOverride(null);
     setActualCashInput("");
     setVarianceReason("");
     setClosingNote("");
@@ -98,8 +104,13 @@ export function CashSessionCloseDialog({
       ? (parsedNextFloat.error ?? t("cash.closeDialog.invalidNextFloatError"))
       : null;
 
+  const isBlindCount = Boolean(summary?.blindCountActive) || summary?.expectedCash == null;
   const variancePreview =
-    summary && parsedActual.valid && parsedActual.normalized !== null
+    summary &&
+    !isBlindCount &&
+    typeof summary.expectedCash === "string" &&
+    parsedActual.valid &&
+    parsedActual.normalized !== null
       ? computeClosingVariancePreview(parsedActual.normalized, summary.expectedCash, currencyScale)
       : null;
 
@@ -225,30 +236,14 @@ export function CashSessionCloseDialog({
             </Alert>
           ) : null}
 
-          {/* Purpose selector: Handover vs End of Day */}
+          {/* Purpose selector: End of Day (primary for 1-drawer shops) vs Shift Handover */}
           <div className="space-y-1.5">
             <Label>{t("cash.closeReasonLabel")}</Label>
             <div className="grid gap-2 sm:grid-cols-2">
               <button
                 type="button"
-                aria-pressed={closeReason === "HANDOVER"}
-                onClick={() => setCloseReason("HANDOVER")}
-                className={`rounded-[var(--radius-md)] border p-3 text-left transition-colors ${
-                  closeReason === "HANDOVER"
-                    ? "border-[var(--accent-primary)] bg-[var(--accent-soft-bg)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-muted)]"
-                }`}
-              >
-                <p className="erp-type-body-strong">{t("cash.handoverOptionTitle")}</p>
-                <p className="erp-type-helper-text mt-0.5 text-[var(--text-secondary)]">
-                  {t("cash.handoverOptionDesc")}
-                </p>
-              </button>
-
-              <button
-                type="button"
                 aria-pressed={closeReason === "END_OF_DAY"}
-                onClick={() => setCloseReason("END_OF_DAY")}
+                onClick={() => setCloseReasonOverride("END_OF_DAY")}
                 className={`rounded-[var(--radius-md)] border p-3 text-left transition-colors ${
                   closeReason === "END_OF_DAY"
                     ? "border-[var(--accent-primary)] bg-[var(--accent-soft-bg)]"
@@ -260,11 +255,34 @@ export function CashSessionCloseDialog({
                   {t("cash.endOfDayOptionDesc")}
                 </p>
               </button>
+
+              <button
+                type="button"
+                aria-pressed={closeReason === "HANDOVER"}
+                onClick={() => setCloseReasonOverride("HANDOVER")}
+                className={`rounded-[var(--radius-md)] border p-3 text-left transition-colors ${
+                  closeReason === "HANDOVER"
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-soft-bg)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-muted)]"
+                }`}
+              >
+                <p className="erp-type-body-strong">{t("cash.handoverOptionTitle")}</p>
+                <p className="erp-type-helper-text mt-0.5 text-[var(--text-secondary)]">
+                  {t("cash.handoverOptionDesc")}
+                </p>
+              </button>
             </div>
           </div>
 
-          {/* Backend Authoritative Drawer Cash Breakdown */}
-          {breakdown ? (
+          {isBlindCount ? (
+            <Alert data-testid="close-blind-count-alert">
+              <AlertTitle>{t("cash.blindCountActiveTitle")}</AlertTitle>
+              <AlertDescription>{t("cash.blindCountActiveDesc")}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          {/* Backend Authoritative Drawer Cash Breakdown (hidden during Blind Count) */}
+          {!isBlindCount && breakdown ? (
             <div
               data-testid="close-cash-breakdown"
               className="erp-type-body rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3"
@@ -391,59 +409,63 @@ export function CashSessionCloseDialog({
             ) : null}
           </div>
 
-          {/* Live Expected vs Actual vs Variance Reconciliation Strip */}
-          <div className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-3">
-            <div>
-              <p className="erp-type-label text-[var(--text-muted)]">
-                {t("cash.expectedCashLabel")}
-              </p>
-              <p className="erp-type-financial-amount">
-                {formatMoneyDisplay(summary.expectedCash, currencyScale, currency)}
-              </p>
-            </div>
-
-            <div>
-              <p className="erp-type-label text-[var(--text-muted)]">{t("cash.actualCashLabel")}</p>
-              <p className="erp-type-financial-amount">
-                {variancePreview
-                  ? formatMoneyDisplay(variancePreview.actualCash, currencyScale, currency)
-                  : "—"}
-              </p>
-            </div>
-
-            <div>
-              <p className="erp-type-label text-[var(--text-muted)]">{t("cash.varianceLabel")}</p>
-              <p
-                data-testid="close-variance-amount"
-                className={`erp-type-financial-amount ${
-                  !variancePreview
-                    ? "text-[var(--text-muted)]"
-                    : variancePreview.isBalanced
-                      ? "text-[var(--status-success-fg)]"
-                      : variancePreview.isShort
-                        ? "text-[var(--status-danger-fg)]"
-                        : "text-[var(--status-warning-fg)]"
-                }`}
-              >
-                {!variancePreview
-                  ? t("cash.closeDialog.enterActualCashPrompt")
-                  : `${variancePreview.isOver ? "+" : ""}${formatMoneyDisplay(
-                      variancePreview.variance,
-                      currencyScale,
-                      currency,
-                    )}`}
-              </p>
-              {variancePreview ? (
-                <p className="erp-type-caption">
-                  {variancePreview.isBalanced
-                    ? t("cash.varianceBalanced")
-                    : variancePreview.isShort
-                      ? t("cash.varianceShort")
-                      : t("cash.varianceOver")}
+          {/* Live Expected vs Actual vs Variance Reconciliation Strip (hidden during Blind Count) */}
+          {!isBlindCount && typeof summary.expectedCash === "string" ? (
+            <div className="erp-surface-subtle grid gap-2.5 rounded-[var(--radius-md)] p-3 sm:grid-cols-3">
+              <div>
+                <p className="erp-type-label text-[var(--text-muted)]">
+                  {t("cash.expectedCashLabel")}
                 </p>
-              ) : null}
+                <p className="erp-type-financial-amount">
+                  {formatMoneyDisplay(summary.expectedCash, currencyScale, currency)}
+                </p>
+              </div>
+
+              <div>
+                <p className="erp-type-label text-[var(--text-muted)]">
+                  {t("cash.actualCashLabel")}
+                </p>
+                <p className="erp-type-financial-amount">
+                  {variancePreview
+                    ? formatMoneyDisplay(variancePreview.actualCash, currencyScale, currency)
+                    : "—"}
+                </p>
+              </div>
+
+              <div>
+                <p className="erp-type-label text-[var(--text-muted)]">{t("cash.varianceLabel")}</p>
+                <p
+                  data-testid="close-variance-amount"
+                  className={`erp-type-financial-amount ${
+                    !variancePreview
+                      ? "text-[var(--text-muted)]"
+                      : variancePreview.isBalanced
+                        ? "text-[var(--status-success-fg)]"
+                        : variancePreview.isShort
+                          ? "text-[var(--status-danger-fg)]"
+                          : "text-[var(--status-warning-fg)]"
+                  }`}
+                >
+                  {!variancePreview
+                    ? t("cash.closeDialog.enterActualCashPrompt")
+                    : `${variancePreview.isOver ? "+" : ""}${formatMoneyDisplay(
+                        variancePreview.variance,
+                        currencyScale,
+                        currency,
+                      )}`}
+                </p>
+                {variancePreview ? (
+                  <p className="erp-type-caption">
+                    {variancePreview.isBalanced
+                      ? t("cash.varianceBalanced")
+                      : variancePreview.isShort
+                        ? t("cash.varianceShort")
+                        : t("cash.varianceOver")}
+                  </p>
+                ) : null}
+              </div>
             </div>
-          </div>
+          ) : null}
 
           {closeReason === "END_OF_DAY" ? (
             <div className="space-y-1.5">
@@ -473,30 +495,32 @@ export function CashSessionCloseDialog({
             </div>
           ) : null}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="close-variance-reason">
-              {t("cash.varianceReasonLabel")}{" "}
-              {variancePreview && !variancePreview.isBalanced
-                ? "*"
-                : t("cash.closeDialog.optionalTag")}
-            </Label>
-            <Input
-              id="close-variance-reason"
-              data-testid="close-variance-reason-input"
-              value={varianceReason}
-              required={Boolean(variancePreview && !variancePreview.isBalanced)}
-              minLength={variancePreview && !variancePreview.isBalanced ? 3 : undefined}
-              maxLength={500}
-              onChange={(event) => setVarianceReason(event.target.value)}
-              placeholder={t("cash.varianceReasonRequiredHint")}
-              className="min-h-[max(2rem,var(--target-size))]"
-            />
-            {variancePreview && !variancePreview.isBalanced ? (
-              <p className="erp-type-helper-text text-[var(--status-warning-fg)]">
-                {t("cash.varianceReasonRequiredHint")}
-              </p>
-            ) : null}
-          </div>
+          {!isBlindCount ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="close-variance-reason">
+                {t("cash.varianceReasonLabel")}{" "}
+                {variancePreview && !variancePreview.isBalanced
+                  ? "*"
+                  : t("cash.closeDialog.optionalTag")}
+              </Label>
+              <Input
+                id="close-variance-reason"
+                data-testid="close-variance-reason-input"
+                value={varianceReason}
+                required={Boolean(variancePreview && !variancePreview.isBalanced)}
+                minLength={variancePreview && !variancePreview.isBalanced ? 3 : undefined}
+                maxLength={500}
+                onChange={(event) => setVarianceReason(event.target.value)}
+                placeholder={t("cash.varianceReasonRequiredHint")}
+                className="min-h-[max(2rem,var(--target-size))]"
+              />
+              {variancePreview && !variancePreview.isBalanced ? (
+                <p className="erp-type-helper-text text-[var(--status-warning-fg)]">
+                  {t("cash.varianceReasonRequiredHint")}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className="space-y-1.5">
             <Label htmlFor="close-session-note">{t("cash.closingNoteLabel")}</Label>

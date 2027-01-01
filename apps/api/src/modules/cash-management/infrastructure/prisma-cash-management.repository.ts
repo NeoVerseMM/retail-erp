@@ -1177,6 +1177,53 @@ export class PrismaCashManagementRepository implements CashManagementRepositoryP
     };
   }
 
+  async countPendingReviewSessions(filter: {
+    readonly tenantId: string;
+    readonly branchId?: string;
+    readonly allowedBranchIds?: readonly string[];
+  }): Promise<number> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    return tx.cashierSession.count({
+      where: {
+        tenantId: filter.tenantId,
+        status: "CLOSED",
+        ...(filter.branchId ? { branchId: filter.branchId } : {}),
+        ...(filter.allowedBranchIds ? { branchId: { in: [...filter.allowedBranchIds] } } : {}),
+      },
+    });
+  }
+
+  async hasIncomingHandoverSession(tenantId: string, sessionId: string): Promise<boolean> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const count = await tx.cashierSession.count({
+      where: {
+        tenantId,
+        handoverFromSessionId: sessionId,
+      },
+    });
+    return count > 0;
+  }
+
+  async convertHandoverToEndOfDay(
+    tenantId: string,
+    sessionId: string,
+  ): Promise<CashierSessionRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.cashierSession.update({
+      where: { tenantId_id: { tenantId, id: sessionId } },
+      data: {
+        closeReason: "END_OF_DAY",
+        handoverAcknowledgedByOutgoingAt: null,
+        version: { increment: 1 },
+      },
+    });
+    const updated = await this.findSessionById(tenantId, sessionId);
+    if (!updated) {
+      throw new Error("Updated cashier session could not be loaded.");
+    }
+    return updated;
+  }
+
   async createSessionWithOpeningCount(input: {
     readonly sessionId: string;
     readonly countId: string;

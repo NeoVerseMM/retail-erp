@@ -305,7 +305,7 @@ class _VelaTextFieldState extends State<VelaTextField> {
             key: const ValueKey<String>('vela_text_field_container'),
             duration: focusDuration,
             curve: standardCurve,
-            constraints: const BoxConstraints(minHeight: VelaConstants.minTouchTarget),
+            constraints: const BoxConstraints(minHeight: 44),
             decoration: BoxDecoration(
               color: fillColor,
               borderRadius: BorderRadius.circular(_fieldRadius),
@@ -319,7 +319,7 @@ class _VelaTextFieldState extends State<VelaTextField> {
               children: <Widget>[
                 if (widget.prefixIcon != null)
                   Padding(
-                    padding: EdgeInsets.only(left: 14, top: isMultiline ? 14 : 0, right: 6),
+                    padding: EdgeInsets.only(left: 12, top: isMultiline ? 12 : 0, right: 6),
                     child: TweenAnimationBuilder<Color?>(
                       duration: focusDuration,
                       curve: standardCurve,
@@ -327,7 +327,7 @@ class _VelaTextFieldState extends State<VelaTextField> {
                       builder: (BuildContext context, Color? animatedColor, Widget? _) {
                         return Icon(
                           widget.prefixIcon,
-                          size: responsive.iconSize(VelaConstants.iconMd, min: 18, max: 22),
+                          size: responsive.iconSize(18, min: 16, max: 20),
                           color: animatedColor ?? prefixIconColor,
                         );
                       },

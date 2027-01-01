@@ -288,6 +288,12 @@ describe("cash management helpers and terminal storage", () => {
       isCurrentUser: false,
     };
 
+    const defaultPolicy = {
+      blindCloseForCashiers: false,
+      defaultCloseReason: "END_OF_DAY" as const,
+      singleDrawerQuickMode: true,
+    };
+
     // Single-drawer shop where Admin already opened MAIN-DRAWER and Staff logs in
     const singleOccupied = resolveCounterDrawerOccupancy({
       session: null,
@@ -296,6 +302,8 @@ describe("cash management helpers and terminal storage", () => {
       activeDrawerCount: 1,
       pendingHandover: null,
       openingFloatSuggestion: null,
+      cashPolicy: defaultPolicy,
+      pendingReviewCount: 0,
     });
     expect(singleOccupied.state).toBe("OCCUPIED_NO_FREE_DRAWER");
     expect(singleOccupied.canOpenNewSession).toBe(false);
@@ -310,6 +318,8 @@ describe("cash management helpers and terminal storage", () => {
       activeDrawerCount: 2,
       pendingHandover: null,
       openingFloatSuggestion: null,
+      cashPolicy: defaultPolicy,
+      pendingReviewCount: 0,
     });
     expect(partiallyOccupied.state).toBe("PARTIALLY_OCCUPIED_HAS_FREE_DRAWER");
     expect(partiallyOccupied.canOpenNewSession).toBe(true);
@@ -324,6 +334,8 @@ describe("cash management helpers and terminal storage", () => {
         activeDrawerCount: 2,
         pendingHandover: null,
         openingFloatSuggestion: null,
+        cashPolicy: defaultPolicy,
+        pendingReviewCount: 0,
       },
       "drawer-main",
     );
@@ -338,6 +350,8 @@ describe("cash management helpers and terminal storage", () => {
       activeDrawerCount: 1,
       pendingHandover: null,
       openingFloatSuggestion: null,
+      cashPolicy: defaultPolicy,
+      pendingReviewCount: 0,
     });
     expect(allClosed.state).toBe("ALL_CLOSED");
     expect(allClosed.canOpenNewSession).toBe(true);

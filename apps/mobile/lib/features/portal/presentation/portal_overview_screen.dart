@@ -10,6 +10,7 @@ import '../../../core/l10n/app_l10n.dart';
 import '../../../core/preferences/preferences_controller.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../domain/portal_models.dart';
+import '../domain/portal_nav_permissions.dart';
 import 'portal_providers.dart';
 
 class PortalOverviewScreen extends ConsumerWidget {
@@ -19,6 +20,7 @@ class PortalOverviewScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profileAsync = ref.watch(portalProfileProvider);
     final invoicesAsync = ref.watch(portalRecentInvoicesProvider);
+    final navPermissions = ref.watch(portalNavPermissionsProvider);
     final hideBalances = ref.watch(preferencesControllerProvider.select((s) => s.hideBalances));
     final hapticsEnabled = ref.watch(preferencesControllerProvider.select((s) => s.hapticsEnabled));
     final l10n = context.l10n;
@@ -142,7 +144,9 @@ class PortalOverviewScreen extends ConsumerWidget {
                           detail: l10n.viewPointsLedgerHint,
                           icon: Icons.stars_rounded,
                           tone: VelaStatusTone.accent,
-                          onTap: () => context.go('/portal/loyalty'),
+                          onTap: navPermissions.isTabVisible(PortalNavTab.loyalty)
+                              ? () => context.go('/portal/loyalty')
+                              : null,
                         ),
                         if (hasCreditLimit)
                           VelaMetricItem(

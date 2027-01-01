@@ -119,6 +119,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
                   onSelectDate: controller.selectBusinessDate,
                   onOpenCalendar: () => _pickCalendarDate(context, state.businessDate),
                   onToggleAllBranches: controller.setAllBranches,
+                  onRefresh: () => unawaited(controller.load()),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 if (state.isForbidden ||
@@ -197,6 +198,7 @@ class _OwnerFilterBar extends StatelessWidget {
     required this.onSelectDate,
     required this.onOpenCalendar,
     required this.onToggleAllBranches,
+    required this.onRefresh,
   });
 
   final String businessDate;
@@ -209,9 +211,11 @@ class _OwnerFilterBar extends StatelessWidget {
   final Future<void> Function(String yyyyMmDd) onSelectDate;
   final VoidCallback onOpenCalendar;
   final Future<void> Function(bool allBranches) onToggleAllBranches;
+  final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     final isCustomDate = businessDate != todayStr && businessDate != yesterdayStr;
     final String selectedRange = businessDate == todayStr
         ? 'today'
@@ -255,23 +259,46 @@ class _OwnerFilterBar extends StatelessWidget {
                 },
         ),
         const SizedBox(height: AppSpacing.sm),
-        VelaSegmentedControl<bool>(
-          key: const ValueKey<String>('owner-branch-scope-toggle'),
-          isMyanmar: isMy,
-          selectedValue: allBranches,
-          options: <VelaSegmentOption<bool>>[
-            VelaSegmentOption<bool>(
-              value: false,
-              icon: Icons.storefront_outlined,
-              label: selectedBranchLabel,
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: VelaSegmentedControl<bool>(
+                key: const ValueKey<String>('owner-branch-scope-toggle'),
+                isMyanmar: isMy,
+                selectedValue: allBranches,
+                options: <VelaSegmentOption<bool>>[
+                  VelaSegmentOption<bool>(
+                    value: false,
+                    icon: Icons.storefront_outlined,
+                    label: selectedBranchLabel,
+                  ),
+                  VelaSegmentOption<bool>(
+                    value: true,
+                    icon: Icons.domain_rounded,
+                    label: isMy ? 'ဆိုင်ခွဲအားလုံး' : 'All Branches',
+                  ),
+                ],
+                onChanged: isLoading ? null : (next) => unawaited(onToggleAllBranches(next)),
+              ),
             ),
-            VelaSegmentOption<bool>(
-              value: true,
-              icon: Icons.domain_rounded,
-              label: isMy ? 'ဆိုင်ခွဲအားလုံး' : 'All Branches',
+            const SizedBox(width: AppSpacing.xs),
+            IconButton(
+              key: const ValueKey<String>('owner-dashboard-refresh-button'),
+              tooltip: isMy ? 'ပြန်လည်ဖတ်မည်' : 'Refresh dashboard',
+              constraints: const BoxConstraints(
+                minWidth: AppTouchTarget.minSize,
+                minHeight: AppTouchTarget.minSize,
+              ),
+              onPressed: isLoading ? null : onRefresh,
+              icon: isLoading
+                  ? SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: colors.accent),
+                    )
+                  : Icon(Icons.refresh_rounded, color: colors.textPrimary),
             ),
           ],
-          onChanged: isLoading ? null : (next) => unawaited(onToggleAllBranches(next)),
         ),
       ],
     );
@@ -356,15 +383,17 @@ class _OwnerHeroKpiCard extends StatelessWidget {
       children: <Widget>[
         Row(
           children: <Widget>[
-            VelaStatusBadge(
-              label:
-                  '${report.businessDate} · ${report.branchId == null ? (isMy ? 'ဆိုင်ခွဲအားလုံး' : 'All Branches') : (isMy ? 'ဆိုင်ခွဲ' : 'Branch')}',
-              icon: Icons.calendar_today_rounded,
-              tone: VelaStatusTone.info,
-              compact: true,
-              isMyanmar: isMy,
+            Flexible(
+              child: VelaStatusBadge(
+                label:
+                    '${report.businessDate} · ${report.branchId == null ? (isMy ? 'ဆိုင်ခွဲအားလုံး' : 'All Branches') : (isMy ? 'ဆိုင်ခွဲ' : 'Branch')}',
+                icon: Icons.calendar_today_rounded,
+                tone: VelaStatusTone.info,
+                compact: true,
+                isMyanmar: isMy,
+              ),
             ),
-            const Spacer(),
+            const SizedBox(width: AppSpacing.xs),
             VelaStatusBadge(
               label: '${sales.invoiceCount} ${isMy ? 'ဘောက်ချာ' : 'invoices'}',
               icon: Icons.receipt_long_outlined,
@@ -449,9 +478,11 @@ class _PaymentMixCashFlowCard extends StatelessWidget {
             children: <Widget>[
               Icon(Icons.payments_outlined, size: 20, color: colors.accent),
               const SizedBox(width: AppSpacing.sm),
-              Text(
-                isMy ? 'ငွေပေးချေမှုနှင့် ငွေစီးဆင်းမှု' : 'Payment Mix & Cash Flow',
-                style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMy),
+              Expanded(
+                child: Text(
+                  isMy ? 'ငွေပေးချေမှုနှင့် ငွေစီးဆင်းမှု' : 'Payment Mix & Cash Flow',
+                  style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMy),
+                ),
               ),
             ],
           ),
@@ -796,9 +827,11 @@ class _InventorySummaryCard extends StatelessWidget {
             children: <Widget>[
               Icon(Icons.inventory_2_outlined, size: 20, color: colors.accent),
               const SizedBox(width: AppSpacing.sm),
-              Text(
-                isMy ? 'ကုန်ပစ္စည်း လက်ကျန်အနှစ်ချုပ်' : 'Inventory & Stock Counts',
-                style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMy),
+              Expanded(
+                child: Text(
+                  isMy ? 'ကုန်ပစ္စည်း လက်ကျန်အနှစ်ချုပ်' : 'Inventory & Stock Counts',
+                  style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMy),
+                ),
               ),
             ],
           ),
@@ -883,11 +916,13 @@ class _CreditAndPayablesCard extends StatelessWidget {
             children: <Widget>[
               Icon(Icons.account_balance_wallet_outlined, size: 20, color: colors.accent),
               const SizedBox(width: AppSpacing.sm),
-              Text(
-                isMy
-                    ? 'ရရန်အကြွေး (AR) နှင့် ပေးရန်အကြွေး (AP)'
-                    : 'Receivables (AR) & Payables (AP)',
-                style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMy),
+              Expanded(
+                child: Text(
+                  isMy
+                      ? 'ရရန်အကြွေး (AR) နှင့် ပေးရန်အကြွေး (AP)'
+                      : 'Receivables (AR) & Payables (AP)',
+                  style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMy),
+                ),
               ),
             ],
           ),

@@ -615,6 +615,26 @@ export class ActiveDrawerSessionSummaryDto {
   readonly isCurrentUser!: boolean;
 }
 
+export class CashOperationsPolicyDto {
+  @ApiProperty({ example: false })
+  readonly blindCloseForCashiers!: boolean;
+
+  @ApiProperty({ enum: ["END_OF_DAY", "HANDOVER"], example: "END_OF_DAY" })
+  readonly defaultCloseReason!: CashierCloseReasonValue;
+
+  @ApiProperty({ example: true })
+  readonly singleDrawerQuickMode!: boolean;
+}
+
+export class ConvertHandoverDto {
+  @ApiPropertyOptional({ maxLength: 500, example: "Shop closed for the night" })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(500)
+  readonly reason?: string;
+}
+
 export class CurrentCashierSessionResponseDto {
   @ApiPropertyOptional({ type: CashierSessionDto, nullable: true })
   readonly session!: CashierSessionDto | null;
@@ -633,6 +653,12 @@ export class CurrentCashierSessionResponseDto {
 
   @ApiPropertyOptional({ type: OpeningFloatSuggestionDto, nullable: true })
   readonly openingFloatSuggestion!: OpeningFloatSuggestionDto | null;
+
+  @ApiProperty({ type: CashOperationsPolicyDto })
+  readonly cashPolicy!: CashOperationsPolicyDto;
+
+  @ApiProperty({ example: 0 })
+  readonly pendingReviewCount!: number;
 }
 
 export class PaginatedCashierSessionsResponseDto {
@@ -768,11 +794,17 @@ export class CashierSessionSummaryDto {
   @ApiProperty({ type: CashierSessionDto })
   readonly session!: CashierSessionDto;
 
-  @ApiProperty()
-  readonly expectedCash!: string;
+  @ApiProperty({ example: false })
+  readonly blindCountActive!: boolean;
 
-  @ApiProperty({ type: SessionCashBreakdownDto })
-  readonly cashBreakdown!: SessionCashBreakdownDto;
+  @ApiProperty({ example: false })
+  readonly canConvertHandoverToEndOfDay!: boolean;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly expectedCash!: string | null;
+
+  @ApiPropertyOptional({ type: SessionCashBreakdownDto, nullable: true })
+  readonly cashBreakdown!: SessionCashBreakdownDto | null;
 
   @ApiProperty()
   readonly salesCount!: number;

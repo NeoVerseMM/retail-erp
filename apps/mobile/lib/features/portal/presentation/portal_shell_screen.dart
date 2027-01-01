@@ -2,16 +2,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vela_mobile_core/vela_mobile_core.dart' hide VelaBrandMark;
 
 import '../../../core/di/core_providers.dart';
 import '../../../core/errors/app_failure.dart';
 import '../../../core/l10n/app_l10n.dart';
-import '../../../core/network/network_connectivity.dart';
 import '../../../core/preferences/preferences_controller.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../domain/portal_nav_permissions.dart';
 import 'portal_providers.dart';
 
 class PortalShellScreen extends ConsumerWidget {
@@ -30,6 +29,46 @@ class PortalShellScreen extends ConsumerWidget {
     );
   }
 
+  ({String label, IconData icon, IconData selectedIcon}) _navMetaFor(
+    PortalNavTab tab,
+    AppL10n l10n,
+  ) => switch (tab) {
+    PortalNavTab.overview => (
+      label: l10n.portalNavOverview,
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home_rounded,
+    ),
+    PortalNavTab.invoices => (
+      label: l10n.portalNavInvoices,
+      icon: Icons.receipt_long_outlined,
+      selectedIcon: Icons.receipt_long_rounded,
+    ),
+    PortalNavTab.receipts => (
+      label: l10n.portalNavReceipts,
+      icon: Icons.payments_outlined,
+      selectedIcon: Icons.payments_rounded,
+    ),
+    PortalNavTab.loyalty => (
+      label: l10n.portalNavLoyalty,
+      icon: Icons.stars_outlined,
+      selectedIcon: Icons.stars_rounded,
+    ),
+  };
+
+  NavigationRailDestination _buildRailDestination(PortalNavTab tab, AppL10n l10n) {
+    final meta = _navMetaFor(tab, l10n);
+    return NavigationRailDestination(
+      icon: Icon(meta.icon),
+      selectedIcon: Icon(meta.selectedIcon),
+      label: _railDestinationLabel(meta.label),
+    );
+  }
+
+  VelaNavDestination _buildBottomDestination(PortalNavTab tab, AppL10n l10n) {
+    final meta = _navMetaFor(tab, l10n);
+    return VelaNavDestination(icon: meta.icon, selectedIcon: meta.selectedIcon, label: meta.label);
+  }
+
   Future<void> _reconnectActivePortal(BuildContext context, WidgetRef ref) async {
     final notifier = ref.read(networkConnectivityProvider.notifier);
     if (ref.read(networkConnectivityProvider).isReconnecting) {
@@ -38,18 +77,18 @@ class PortalShellScreen extends ConsumerWidget {
     notifier.setReconnecting(true);
     try {
       AppFailure? failure;
-      switch (navigationShell.currentIndex) {
-        case 0:
+      switch (PortalNavTab.fromBranchIndex(navigationShell.currentIndex)) {
+        case PortalNavTab.overview:
           final results = await Future.wait(<Future<AppFailure?>>[
             ref.read(portalProfileProvider.notifier).refresh(),
             ref.read(portalRecentInvoicesProvider.notifier).refresh(),
           ]);
           failure = results[0] ?? results[1];
-        case 1:
+        case PortalNavTab.invoices:
           failure = await ref.read(portalInvoicesProvider.notifier).refresh();
-        case 2:
+        case PortalNavTab.receipts:
           failure = await ref.read(portalReceiptsProvider.notifier).refresh();
-        case 3:
+        case PortalNavTab.loyalty:
           failure = await ref.read(portalLoyaltyProvider.notifier).refresh();
       }
       if (failure != null && context.mounted) {
@@ -60,11 +99,20 @@ class PortalShellScreen extends ConsumerWidget {
     }
   }
 
-  void _selectDestination(int index, int activeIndex) {
-    if (index != activeIndex) {
+  void _selectVisibleDestination(
+    int visibleIndex,
+    PortalNavPermissions permissions,
+    int currentBranchIndex,
+    bool hapticsEnabled,
+  ) {
+    final targetTab = permissions.tabForVisibleIndex(visibleIndex);
+    if (targetTab.branchIndex != currentBranchIndex && hapticsEnabled) {
       HapticFeedback.selectionClick();
     }
-    navigationShell.goBranch(index, initialLocation: index == activeIndex);
+    navigationShell.goBranch(
+      targetTab.branchIndex,
+      initialLocation: targetTab.branchIndex == currentBranchIndex,
+    );
   }
 
   @override
@@ -72,6 +120,8 @@ class PortalShellScreen extends ConsumerWidget {
     final config = ref.watch(appConfigProvider);
     final session = ref.watch(authControllerProvider).asData?.value;
     final connectivity = ref.watch(networkConnectivityProvider);
+    final navPermissions = ref.watch(portalNavPermissionsProvider);
+    final hapticsEnabled = ref.watch(preferencesControllerProvider.select((s) => s.hapticsEnabled));
     final prefsError = ref.watch(preferencesControllerProvider.select((s) => s.errorMessage));
     final prefsErrorRequestId = ref.watch(
       preferencesControllerProvider.select((s) => s.errorRequestId),
@@ -80,15 +130,28 @@ class PortalShellScreen extends ConsumerWidget {
     final isMyanmar = context.isMyanmarLocale;
     final shopName = session?.tenant?.name ?? l10n.customerPortalDefaultTitle;
     final customerName = session?.customer?.name;
-    final activeIndex = navigationShell.currentIndex;
 
-    final String primaryTitle = switch (activeIndex) {
-      0 => shopName,
-      1 => l10n.portalNavInvoices,
-      2 => l10n.portalNavReceipts,
-      _ => l10n.portalNavLoyalty,
+    final visibleTabs = navPermissions.resolveVisibleTabs();
+    final currentBranchIndex = navigationShell.currentIndex;
+    final currentTab = PortalNavTab.fromBranchIndex(currentBranchIndex);
+    final activeVisibleIndex = navPermissions.visibleIndexForBranch(currentBranchIndex);
+    final effectiveTab = visibleTabs[activeVisibleIndex];
+
+    if (!visibleTabs.contains(currentTab)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (navigationShell.currentIndex != effectiveTab.branchIndex) {
+          navigationShell.goBranch(effectiveTab.branchIndex);
+        }
+      });
+    }
+
+    final String primaryTitle = switch (effectiveTab) {
+      PortalNavTab.overview => shopName,
+      PortalNavTab.invoices => l10n.portalNavInvoices,
+      PortalNavTab.receipts => l10n.portalNavReceipts,
+      PortalNavTab.loyalty => l10n.portalNavLoyalty,
     };
-    final String? secondaryTitle = activeIndex == 0
+    final String? secondaryTitle = effectiveTab == PortalNavTab.overview
         ? ((customerName != null && customerName.isNotEmpty) ? customerName : null)
         : shopName;
 
@@ -101,13 +164,14 @@ class PortalShellScreen extends ConsumerWidget {
     final colors = context.appColors;
     final highContrast = context.isHighContrast;
     final hasSubtitle = secondaryTitle != null && secondaryTitle.isNotEmpty;
-    final useLargeTabTitle = activeIndex != 0;
+    final useLargeTabTitle = effectiveTab != PortalNavTab.overview;
     final baseHeight = useLargeTabTitle
-        ? (hasSubtitle ? (anyMyanmar ? 68.0 : 60.0) : (anyMyanmar ? 56.0 : 52.0))
-        : (hasSubtitle ? (anyMyanmar ? 62.0 : 56.0) : (anyMyanmar ? 54.0 : 52.0));
+        ? (hasSubtitle ? (anyMyanmar ? 64.0 : 56.0) : (anyMyanmar ? 54.0 : 50.0))
+        : (hasSubtitle ? (anyMyanmar ? 60.0 : 54.0) : (anyMyanmar ? 52.0 : 50.0));
     final toolbarHeight = (baseHeight * effectiveTitleScale).ceilToDouble();
     final viewportWidth = MediaQuery.sizeOf(context).width;
     final useNavigationRail = AppBreakpoints.isDesktopOrWider(viewportWidth);
+    final showNavigationRail = useNavigationRail && visibleTabs.length >= 2;
     final constrainTabletContent = AppBreakpoints.isTabletOrWider(viewportWidth);
     final hasPrefsError = prefsError != null && prefsError.isNotEmpty;
 
@@ -146,7 +210,7 @@ class PortalShellScreen extends ConsumerWidget {
       );
     }
 
-    final canSwitchShop = activeIndex == 0 && !config.isWhiteLabelLocked;
+    final canSwitchShop = effectiveTab == PortalNavTab.overview && !config.isWhiteLabelLocked;
     final titleColumn = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -186,15 +250,17 @@ class PortalShellScreen extends ConsumerWidget {
       ],
     );
 
-    final Widget appBarTitleContent = activeIndex == 0
+    final Widget appBarTitleContent = effectiveTab == PortalNavTab.overview
         ? Row(
             children: <Widget>[
-              const VelaBrandMark(size: 34, elevated: false),
-              const SizedBox(width: AppSpacing.sm + 2),
+              const VelaBrandMark(size: 32, elevated: false),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(child: titleColumn),
             ],
           )
         : titleColumn;
+
+    final bool isRefreshing = connectivity.isReconnecting;
 
     return Scaffold(
       extendBody: !useNavigationRail,
@@ -224,10 +290,57 @@ class PortalShellScreen extends ConsumerWidget {
               : appBarTitleContent,
         ),
         actions: <Widget>[
-          PreferencesAppBarButton(monogramName: activeIndex == 0 ? customerName : null),
+          IconButton(
+            key: const ValueKey<String>('portal-manual-refresh-button'),
+            tooltip: isRefreshing ? l10n.refreshingStatusLabel : l10n.refreshActionTooltip,
+            constraints: const BoxConstraints(
+              minWidth: AppTouchTarget.minSize,
+              minHeight: AppTouchTarget.minSize,
+            ),
+            padding: EdgeInsets.zero,
+            onPressed: isRefreshing
+                ? null
+                : () {
+                    if (hapticsEnabled) {
+                      HapticFeedback.selectionClick();
+                    }
+                    _reconnectActivePortal(context, ref);
+                  },
+            icon: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: colors.surface,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: highContrast ? colors.controlBorder : colors.border,
+                  width: 1,
+                ),
+              ),
+              alignment: Alignment.center,
+              child: isRefreshing
+                  ? SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        value: AppMotion.shouldReduceMotion(context) ? 0.72 : null,
+                        valueColor: AlwaysStoppedAnimation<Color>(colors.accent),
+                      ),
+                    )
+                  : Icon(
+                      Icons.refresh_rounded,
+                      size: context.velaIcon(19, min: 17, max: 21),
+                      color: colors.textPrimary,
+                    ),
+            ),
+          ),
+          PreferencesAppBarButton(
+            monogramName: effectiveTab == PortalNavTab.overview ? customerName : null,
+          ),
         ],
       ),
-      body: useNavigationRail
+      body: showNavigationRail
           ? SafeArea(
               top: false,
               child: Row(
@@ -235,29 +348,15 @@ class PortalShellScreen extends ConsumerWidget {
                   MediaQuery.withClampedTextScaling(
                     maxScaleFactor: 1.35,
                     child: NavigationRail(
-                      selectedIndex: activeIndex,
-                      onDestinationSelected: (index) => _selectDestination(index, activeIndex),
+                      selectedIndex: activeVisibleIndex,
+                      onDestinationSelected: (index) => _selectVisibleDestination(
+                        index,
+                        navPermissions,
+                        currentBranchIndex,
+                        hapticsEnabled,
+                      ),
                       destinations: <NavigationRailDestination>[
-                        NavigationRailDestination(
-                          icon: const Icon(Icons.home_outlined),
-                          selectedIcon: const Icon(Icons.home_rounded),
-                          label: _railDestinationLabel(l10n.portalNavOverview),
-                        ),
-                        NavigationRailDestination(
-                          icon: const Icon(Icons.receipt_long_outlined),
-                          selectedIcon: const Icon(Icons.receipt_long_rounded),
-                          label: _railDestinationLabel(l10n.portalNavInvoices),
-                        ),
-                        NavigationRailDestination(
-                          icon: const Icon(Icons.payments_outlined),
-                          selectedIcon: const Icon(Icons.payments_rounded),
-                          label: _railDestinationLabel(l10n.portalNavReceipts),
-                        ),
-                        NavigationRailDestination(
-                          icon: const Icon(Icons.stars_outlined),
-                          selectedIcon: const Icon(Icons.stars_rounded),
-                          label: _railDestinationLabel(l10n.portalNavLoyalty),
-                        ),
+                        for (final tab in visibleTabs) _buildRailDestination(tab, l10n),
                       ],
                     ),
                   ),
@@ -274,31 +373,17 @@ class PortalShellScreen extends ConsumerWidget {
       bottomNavigationBar: useNavigationRail
           ? null
           : VelaBottomNavBar(
-              selectedIndex: activeIndex,
+              selectedIndex: activeVisibleIndex,
               isMyanmar: isMyanmar,
               animationDuration: AppMotion.duration(context, VelaBottomNavBar.defaultGlideDuration),
-              onDestinationSelected: (index) => _selectDestination(index, activeIndex),
+              onDestinationSelected: (index) => _selectVisibleDestination(
+                index,
+                navPermissions,
+                currentBranchIndex,
+                hapticsEnabled,
+              ),
               destinations: <VelaNavDestination>[
-                VelaNavDestination(
-                  icon: Icons.home_outlined,
-                  selectedIcon: Icons.home_rounded,
-                  label: l10n.portalNavOverview,
-                ),
-                VelaNavDestination(
-                  icon: Icons.receipt_long_outlined,
-                  selectedIcon: Icons.receipt_long_rounded,
-                  label: l10n.portalNavInvoices,
-                ),
-                VelaNavDestination(
-                  icon: Icons.payments_outlined,
-                  selectedIcon: Icons.payments_rounded,
-                  label: l10n.portalNavReceipts,
-                ),
-                VelaNavDestination(
-                  icon: Icons.stars_outlined,
-                  selectedIcon: Icons.stars_rounded,
-                  label: l10n.portalNavLoyalty,
-                ),
+                for (final tab in visibleTabs) _buildBottomDestination(tab, l10n),
               ],
             ),
     );

@@ -37,8 +37,14 @@ import {
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AUTH_SESSION_VERIFIER_PORT } from "../../../common/application/auth-session-verifier.port.js";
 import { PasswordHasherService } from "../../../common/infrastructure/security/password-hasher.service.js";
+import { AccountingFacade } from "../../accounting/application/accounting.facade.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import type { AuthSessionVerifierAdapter } from "../../auth/infrastructure/auth-session-verifier.adapter.js";
+import { SettingsFacade } from "../../settings/application/settings.facade.js";
+import {
+  DEFAULT_CASH_OPERATIONS_CONFIG,
+  type CashOperationsConfig,
+} from "../../settings/domain/cash-operations-config.js";
 import {
   assertVarianceExplained,
   calculateExpectedCash,
@@ -65,8 +71,10 @@ import { ApprovalsFacade } from "./approvals.facade.js";
 import { CashManagementFacade } from "./cash-management.facade.js";
 
 export interface SerializedCashierSessionSummary extends CashierSessionSummaryData {
-  readonly expectedCash: string;
-  readonly cashBreakdown: SessionCashBreakdown;
+  readonly blindCountActive: boolean;
+  readonly canConvertHandoverToEndOfDay: boolean;
+  readonly expectedCash: string | null;
+  readonly cashBreakdown: SessionCashBreakdown | null;
 }
 
 @Injectable()
@@ -82,6 +90,8 @@ export class CashManagementService {
     private readonly approvalsFacade: ApprovalsFacade,
     private readonly passwordHasher: PasswordHasherService,
     private readonly auditLogs: AuditLogsFacade,
+    private readonly settingsFacade: SettingsFacade,
+    private readonly accountingFacade: AccountingFacade,
     @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
@@ -193,6 +203,25 @@ export class CashManagementService {
         );
       }
       assertBranchAccess(principal, existing.branchId);
+      if (patch.isActive === false && existing.isActive) {
+        const openSession = await this.repo.findOpenSessionForDrawer(principal.tenantId, drawerId);
+        if (openSession) {
+          throw new ConflictDomainError(
+            `Cash drawer "${existing.code}" cannot be deactivated while session ${openSession.sessionNumber} is open. Close that session first.`,
+            "CASH_DRAWER_HAS_OPEN_SESSION",
+          );
+        }
+        const pendingHandover = await this.repo.findLatestHandoverPendingSession(
+          principal.tenantId,
+          drawerId,
+        );
+        if (pendingHandover) {
+          throw new ConflictDomainError(
+            `Cash drawer "${existing.code}" has a pending handover from session ${pendingHandover.sessionNumber}. Accept or convert that handover to End of Day first.`,
+            "CASH_DRAWER_HAS_PENDING_HANDOVER",
+          );
+        }
+      }
       const updated = await this.repo.updateDrawer(principal.tenantId, drawerId, {
         ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
         ...(normalizedDefaultFloat !== undefined
@@ -382,6 +411,20 @@ export class CashManagementService {
     return principal.isOwner === true && principal.sessionKind !== "POS_PIN";
   }
 
+  private shouldApplyBlindCount(
+    principal: StaffTenantContext,
+    branchId: string,
+    policy: CashOperationsConfig,
+  ): boolean {
+    if (!policy.blindCloseForCashiers) {
+      return false;
+    }
+    return (
+      !this.isOwnerAdminPrincipal(principal) &&
+      !hasBranchPermission(principal, branchId, "cash.session.review")
+    );
+  }
+
   private toActiveDrawerSummary(
     record: CashierSessionRecord,
     actorId: string,
@@ -424,6 +467,8 @@ export class CashManagementService {
       readonly handoverAcknowledgedByOutgoingAt: Date | null;
     } | null;
     readonly openingFloatSuggestion: OpeningFloatSuggestion | null;
+    readonly cashPolicy: CashOperationsConfig;
+    readonly pendingReviewCount: number;
   }> {
     const targetBranchId = branchId ?? principal.branchId;
     if (!targetBranchId) {
@@ -434,6 +479,8 @@ export class CashManagementService {
         activeDrawerCount: 0,
         pendingHandover: null,
         openingFloatSuggestion: null,
+        cashPolicy: DEFAULT_CASH_OPERATIONS_CONFIG,
+        pendingReviewCount: 0,
       };
     }
     assertBranchAnyPermission(
@@ -451,6 +498,19 @@ export class CashManagementService {
     const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
 
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const cashPolicy = await this.settingsFacade.getCashOperationsConfigInCurrentTx();
+      const canReviewPending = hasBranchPermission(
+        principal,
+        targetBranchId,
+        "cash.session.review",
+      );
+      const pendingReviewCount = canReviewPending
+        ? await this.repo.countPendingReviewSessions({
+            tenantId: principal.tenantId,
+            ...(principal.allowedBranchIds ? { allowedBranchIds: principal.allowedBranchIds } : {}),
+          })
+        : 0;
+
       const drawers = await this.repo.listDrawers(principal.tenantId, {
         branchId: targetBranchId,
         includeInactive: false,
@@ -486,6 +546,8 @@ export class CashManagementService {
           activeDrawerCount,
           pendingHandover: null,
           openingFloatSuggestion: null,
+          cashPolicy,
+          pendingReviewCount,
         };
       }
 
@@ -511,6 +573,8 @@ export class CashManagementService {
             handoverAcknowledgedByOutgoingAt: pending.handoverAcknowledgedByOutgoingAt,
           },
           openingFloatSuggestion: null,
+          cashPolicy,
+          pendingReviewCount,
         };
       }
 
@@ -543,6 +607,8 @@ export class CashManagementService {
         activeDrawerCount,
         pendingHandover: null,
         openingFloatSuggestion,
+        cashPolicy,
+        pendingReviewCount,
       };
     });
   }
@@ -874,6 +940,17 @@ export class CashManagementService {
         );
       }
 
+      const cashPolicy = await this.settingsFacade.getCashOperationsConfigInCurrentTx();
+      const blindCountActive =
+        summary.session.status === "OPEN" &&
+        this.shouldApplyBlindCount(principal, summary.session.branchId, cashPolicy);
+
+      const canConvertHandoverToEndOfDay =
+        summary.session.status !== "OPEN" &&
+        summary.session.closeReason === "HANDOVER" &&
+        hasBranchPermission(principal, summary.session.branchId, "cash.session.review") &&
+        !(await this.repo.hasIncomingHandoverSession(principal.tenantId, summary.session.id));
+
       const cashBreakdown = summarizeSessionCashMovements(
         summary.session.openingFloat,
         summary.movements.map((m) => ({ movementType: m.movementType, amount: m.amount })),
@@ -882,8 +959,10 @@ export class CashManagementService {
 
       return {
         ...summary,
-        expectedCash: cashBreakdown.expectedClosingCash,
-        cashBreakdown,
+        blindCountActive,
+        canConvertHandoverToEndOfDay,
+        expectedCash: blindCountActive ? null : cashBreakdown.expectedClosingCash,
+        cashBreakdown: blindCountActive ? null : cashBreakdown,
       };
     });
   }
@@ -988,6 +1067,7 @@ export class CashManagementService {
           }
 
           const movementSourceId = uuidv7();
+          const occurredAt = new Date();
           await this.cashFacade.postCashMovementInCurrentTx(principal, {
             cashierSessionId: locked.id,
             branchId: locked.branchId,
@@ -995,10 +1075,30 @@ export class CashManagementService {
             amount: amountStr,
             sourceType: input.type,
             sourceId: movementSourceId,
-            occurredAt: new Date(),
+            occurredAt,
             reason: trimmedReason,
             approvedById,
           });
+
+          await this.accountingFacade.postCashMovementInCurrentTx({
+            tenantId: principal.tenantId,
+            branchId: locked.branchId,
+            actorId: principal.actorId,
+            requestId: principal.requestId,
+            movementSourceId,
+            sessionNumber: locked.sessionNumber,
+            movementType: input.type,
+            amount: amountStr,
+            reason: trimmedReason,
+            entryDate: occurredAt,
+          });
+
+          const cashPolicy = await this.settingsFacade.getCashOperationsConfigInCurrentTx();
+          const blindCountActive = this.shouldApplyBlindCount(
+            principal,
+            locked.branchId,
+            cashPolicy,
+          );
 
           const summary = await this.repo.getSessionSummaryData(principal.tenantId, locked.id);
           if (!summary) {
@@ -1009,7 +1109,13 @@ export class CashManagementService {
             summary.movements.map((m) => ({ movementType: m.movementType, amount: m.amount })),
             calendar.currencyScale,
           );
-          return { ...summary, expectedCash: cashBreakdown.expectedClosingCash, cashBreakdown };
+          return {
+            ...summary,
+            blindCountActive,
+            canConvertHandoverToEndOfDay: false,
+            expectedCash: blindCountActive ? null : cashBreakdown.expectedClosingCash,
+            cashBreakdown: blindCountActive ? null : cashBreakdown,
+          };
         },
       });
     });
@@ -1104,6 +1210,12 @@ export class CashManagementService {
             designatedNextFloat = normalizedNext;
           }
 
+          const cashPolicy = await this.settingsFacade.getCashOperationsConfigInCurrentTx();
+          const isBlindCountCashier = this.shouldApplyBlindCount(
+            principal,
+            locked.branchId,
+            cashPolicy,
+          );
           const movements = await this.repo.listMovementsForSession(principal.tenantId, locked.id);
           const expectedClosingCash = calculateExpectedCash(
             locked.openingFloat,
@@ -1115,7 +1227,9 @@ export class CashManagementService {
             expectedClosingCash,
             calendar.currencyScale,
           );
-          const normalizedReason = assertVarianceExplained(cashVariance, input.varianceReason);
+          const normalizedReason = isBlindCountCashier
+            ? input.varianceReason?.trim() || null
+            : assertVarianceExplained(cashVariance, input.varianceReason);
           const closedAt = new Date();
           const closingNote = input.closingNote?.trim() || null;
           const autoApprove = this.isOwnerAdminPrincipal(principal);
@@ -1137,6 +1251,20 @@ export class CashManagementService {
             handoverAcknowledgedByOutgoingAt: input.closeReason === "HANDOVER" ? closedAt : null,
             autoApprove,
           });
+
+          if (autoApprove && compareDecimal(cashVariance, "0") !== 0) {
+            await this.accountingFacade.postCashVarianceInCurrentTx({
+              tenantId: principal.tenantId,
+              branchId: locked.branchId,
+              actorId: principal.actorId,
+              requestId: principal.requestId,
+              sessionId: locked.id,
+              sessionNumber: closed.sessionNumber,
+              cashVariance,
+              reason: normalizedReason ?? closingNote,
+              entryDate: closedAt,
+            });
+          }
 
           await this.auditLogs.recordInCurrentTx({
             tenantId: principal.tenantId,
@@ -1231,14 +1359,33 @@ export class CashManagementService {
         );
       }
 
+      const reviewedAt = new Date();
       const reviewed = await this.repo.reviewSession({
         tenantId: principal.tenantId,
         sessionId: locked.id,
         decision,
         reviewedById: principal.actorId,
-        reviewedAt: new Date(),
+        reviewedAt,
         reviewNotes: trimmedNotes.length > 0 ? trimmedNotes : null,
       });
+
+      if (
+        decision === "APPROVED" &&
+        reviewed.cashVariance !== null &&
+        compareDecimal(reviewed.cashVariance, "0") !== 0
+      ) {
+        await this.accountingFacade.postCashVarianceInCurrentTx({
+          tenantId: principal.tenantId,
+          branchId: locked.branchId,
+          actorId: principal.actorId,
+          requestId: principal.requestId,
+          sessionId: locked.id,
+          sessionNumber: reviewed.sessionNumber,
+          cashVariance: reviewed.cashVariance,
+          reason: reviewed.varianceReason ?? reviewed.reviewNotes,
+          entryDate: reviewedAt,
+        });
+      }
 
       await this.auditLogs.recordInCurrentTx({
         tenantId: principal.tenantId,
@@ -1316,6 +1463,20 @@ export class CashManagementService {
         calendar.currencyScale,
       );
 
+      if (locked.status === "REVIEWED") {
+        await this.accountingFacade.reverseSourceEntryInCurrentTx({
+          tenantId: principal.tenantId,
+          actorId: principal.actorId,
+          requestId: principal.requestId,
+          originalSourceType: "CASH_VARIANCE",
+          originalSourceId: locked.id,
+          reversalSourceType: "REVERSAL",
+          reversalDate: new Date(),
+          referenceNo: locked.sessionNumber,
+          reason: `Cash closing correction: ${trimmedReason}`,
+        });
+      }
+
       const corrected = await this.repo.applyClosingCorrection({
         tenantId: principal.tenantId,
         sessionId: locked.id,
@@ -1351,6 +1512,83 @@ export class CashManagementService {
       });
 
       return corrected;
+    });
+  }
+
+  async convertHandoverToEndOfDay(
+    principal: StaffTenantContext,
+    sessionId: string,
+    reason?: string,
+  ): Promise<CashierSessionRecord> {
+    const trimmedReason = reason?.trim() || "Converted unacknowledged handover to End of Day";
+    return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const existing = await this.repo.findSessionById(principal.tenantId, sessionId);
+      if (!existing) {
+        throw new NotFoundDomainError(
+          `Cashier session "${sessionId}" not found.`,
+          "CASHIER_SESSION_NOT_FOUND",
+        );
+      }
+      assertBranchAccess(principal, existing.branchId);
+      await this.cashFacade.assertBusinessDateStringOpenInCurrentTx(
+        principal.tenantId,
+        existing.branchId,
+        existing.businessDate,
+      );
+
+      const locked = await this.repo.lockSessionById(principal.tenantId, sessionId);
+      if (!locked) {
+        throw new NotFoundDomainError(
+          `Cashier session "${sessionId}" not found.`,
+          "CASHIER_SESSION_NOT_FOUND",
+        );
+      }
+      if (locked.status === "OPEN") {
+        throw new ConflictDomainError(
+          "An open cashier session cannot be converted from handover.",
+          "CASHIER_SESSION_STILL_OPEN",
+        );
+      }
+      if (locked.closeReason !== "HANDOVER") {
+        throw new ConflictDomainError(
+          "Only sessions closed as HANDOVER can be converted to End of Day.",
+          "CASHIER_SESSION_NOT_HANDOVER",
+        );
+      }
+      const alreadyAccepted = await this.repo.hasIncomingHandoverSession(
+        principal.tenantId,
+        locked.id,
+      );
+      if (alreadyAccepted) {
+        throw new ConflictDomainError(
+          "This handover has already been accepted by a subsequent cashier session.",
+          "HANDOVER_ALREADY_ACCEPTED",
+        );
+      }
+
+      const updated = await this.repo.convertHandoverToEndOfDay(principal.tenantId, locked.id);
+
+      await this.auditLogs.recordInCurrentTx({
+        tenantId: principal.tenantId,
+        actorId: principal.actorId,
+        actorType: "STAFF",
+        action: "CASHIER_SESSION_HANDOVER_CONVERTED_TO_EOD",
+        entityType: "CASHIER_SESSION",
+        entityId: updated.id,
+        oldValues: {
+          closeReason: locked.closeReason,
+          handoverAcknowledgedByOutgoingAt:
+            locked.handoverAcknowledgedByOutgoingAt?.toISOString() ?? null,
+        },
+        newValues: {
+          closeReason: updated.closeReason,
+          handoverAcknowledgedByOutgoingAt: null,
+          reason: trimmedReason,
+        },
+        requestId: principal.requestId,
+      });
+
+      return updated;
     });
   }
 }

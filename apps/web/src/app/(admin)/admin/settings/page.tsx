@@ -153,6 +153,9 @@ export default function AdminSettingsPage() {
     makerCheckerPurchaseThreshold?: string;
     makerCheckerEnforceStockAdjustment?: boolean;
     makerCheckerEnforceStockCount?: boolean;
+    cashSingleDrawerQuickMode?: boolean;
+    cashBlindCloseForCashiers?: boolean;
+    cashDefaultCloseReason?: "END_OF_DAY" | "HANDOVER";
   }>({});
 
   // Number sequence edit dialog state
@@ -486,6 +489,31 @@ export default function AdminSettingsPage() {
       true,
       "enforceStockCountApproval",
     );
+  const cashSingleDrawerQuickMode =
+    settingsDraft.cashSingleDrawerQuickMode ??
+    readSettingBoolean(
+      serverSettings?.settings ?? [],
+      "cash.operations",
+      true,
+      "singleDrawerQuickMode",
+    );
+  const cashBlindCloseForCashiers =
+    settingsDraft.cashBlindCloseForCashiers ??
+    readSettingBoolean(
+      serverSettings?.settings ?? [],
+      "cash.operations",
+      false,
+      "blindCloseForCashiers",
+    );
+  const rawDefaultCloseReason = readSettingString(
+    serverSettings?.settings ?? [],
+    "cash.operations",
+    "defaultCloseReason",
+    "END_OF_DAY",
+  );
+  const cashDefaultCloseReason: "END_OF_DAY" | "HANDOVER" =
+    settingsDraft.cashDefaultCloseReason ??
+    (rawDefaultCloseReason === "HANDOVER" ? "HANDOVER" : "END_OF_DAY");
 
   const branchesQuery = useQuery({
     queryKey: queryKeys.branches.options(session?.tenant?.id),
@@ -590,6 +618,14 @@ export default function AdminSettingsPage() {
             purchaseApprovalThreshold: makerCheckerPurchaseThreshold.trim() || "0.00",
             enforceStockAdjustmentApproval: makerCheckerEnforceStockAdjustment,
             enforceStockCountApproval: makerCheckerEnforceStockCount,
+          },
+        },
+        {
+          key: "cash.operations",
+          value: {
+            singleDrawerQuickMode: cashSingleDrawerQuickMode,
+            blindCloseForCashiers: cashBlindCloseForCashiers,
+            defaultCloseReason: cashDefaultCloseReason,
           },
         },
       ];
@@ -1886,6 +1922,97 @@ export default function AdminSettingsPage() {
                             ) : null}
                           </div>
                         ) : null}
+                      </div>
+
+                      <div
+                        className="erp-surface-subtle space-y-2.5 rounded-[var(--radius-sm)] p-3"
+                        data-testid="cash-operations-settings"
+                      >
+                        <div className="space-y-0.5">
+                          <p className="erp-type-body-strong text-[var(--text-primary)]">
+                            {t("settings.cashOperationsHeading")}
+                          </p>
+                          <p className="erp-type-helper-text text-[var(--text-secondary)]">
+                            {t("settings.cashOperationsDesc")}
+                          </p>
+                        </div>
+
+                        <div className="space-y-2">
+                          <label
+                            htmlFor="set-cash-quick-mode"
+                            className="erp-type-body flex cursor-pointer items-start gap-2"
+                          >
+                            <Checkbox
+                              id="set-cash-quick-mode"
+                              checked={cashSingleDrawerQuickMode}
+                              disabled={!canWriteSettings}
+                              onChange={(e) =>
+                                setSettingsDraft((prev) => ({
+                                  ...prev,
+                                  cashSingleDrawerQuickMode: e.target.checked,
+                                }))
+                              }
+                            />
+                            <span className="space-y-0.5">
+                              <span className="block font-medium">
+                                {t("settings.cashSingleDrawerQuickModeLabel")}
+                              </span>
+                              <span className="erp-type-helper-text block text-[var(--text-secondary)]">
+                                {t("settings.cashSingleDrawerQuickModeDesc")}
+                              </span>
+                            </span>
+                          </label>
+
+                          <label
+                            htmlFor="set-cash-blind-close"
+                            className="erp-type-body flex cursor-pointer items-start gap-2"
+                          >
+                            <Checkbox
+                              id="set-cash-blind-close"
+                              checked={cashBlindCloseForCashiers}
+                              disabled={!canWriteSettings}
+                              onChange={(e) =>
+                                setSettingsDraft((prev) => ({
+                                  ...prev,
+                                  cashBlindCloseForCashiers: e.target.checked,
+                                }))
+                              }
+                            />
+                            <span className="space-y-0.5">
+                              <span className="block font-medium">
+                                {t("settings.cashBlindCloseLabel")}
+                              </span>
+                              <span className="erp-type-helper-text block text-[var(--text-secondary)]">
+                                {t("settings.cashBlindCloseDesc")}
+                              </span>
+                            </span>
+                          </label>
+                        </div>
+
+                        <div className="max-w-sm space-y-1">
+                          <Label htmlFor="set-cash-default-close-reason">
+                            {t("settings.cashDefaultCloseReasonLabel")}
+                          </Label>
+                          <Select
+                            id="set-cash-default-close-reason"
+                            disabled={!canWriteSettings}
+                            value={cashDefaultCloseReason}
+                            onChange={(e) =>
+                              setSettingsDraft((prev) => ({
+                                ...prev,
+                                cashDefaultCloseReason:
+                                  e.target.value === "HANDOVER" ? "HANDOVER" : "END_OF_DAY",
+                              }))
+                            }
+                          >
+                            <option value="END_OF_DAY">
+                              {t("settings.cashDefaultCloseEndOfDayOption")}
+                            </option>
+                            <option value="HANDOVER">
+                              {t("settings.cashDefaultCloseHandoverOption")}
+                            </option>
+                          </Select>
+                        </div>
                       </div>
                     </div>
                   </form>

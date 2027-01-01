@@ -96,7 +96,7 @@ void main() {
           // Zero BackdropFilters (ADR-0023 / ADR-0027).
           expect(find.byType(BackdropFilter), findsNothing);
 
-          // Verify exact outer/inner concentric BorderRadius values in EN.
+          // Verify exact outer/inner concentric BorderRadius values in EN (28dp outer / 24dp inner + 4dp inset).
           final DecoratedBox dockBox = tester.widget<DecoratedBox>(
             find.byKey(VelaBottomNavBar.dockKey),
           );
@@ -106,17 +106,17 @@ void main() {
           final BoxDecoration dockDeco = dockBox.decoration as BoxDecoration;
           final BoxDecoration gliderDeco = gliderBox.decoration as BoxDecoration;
 
-          expect(dockDeco.borderRadius, BorderRadius.circular(32));
-          expect(gliderDeco.borderRadius, BorderRadius.circular(27));
+          expect(dockDeco.borderRadius, BorderRadius.circular(28));
+          expect(gliderDeco.borderRadius, BorderRadius.circular(24));
 
-          // Verify uniform 5dp geometric inset on top, bottom, and left when index 0 is active.
+          // Verify uniform 4dp geometric inset on top, bottom, and left when index 0 is active.
           final Rect dockRect = tester.getRect(find.byKey(VelaBottomNavBar.dockKey));
           final Rect gliderFirstRect = tester.getRect(find.byKey(VelaBottomNavBar.gliderKey));
-          expect(dockRect.height, closeTo(64, 0.01));
-          expect(gliderFirstRect.height, closeTo(54, 0.01));
-          expect(gliderFirstRect.top - dockRect.top, closeTo(5, 0.01));
-          expect(dockRect.bottom - gliderFirstRect.bottom, closeTo(5, 0.01));
-          expect(gliderFirstRect.left - dockRect.left, closeTo(5, 0.01));
+          expect(dockRect.height, closeTo(56, 0.01));
+          expect(gliderFirstRect.height, closeTo(48, 0.01));
+          expect(gliderFirstRect.top - dockRect.top, closeTo(4, 0.01));
+          expect(dockRect.bottom - gliderFirstRect.bottom, closeTo(4, 0.01));
+          expect(gliderFirstRect.left - dockRect.left, closeTo(4, 0.01));
 
           // Selected tab shows solid filled icon; unselected tabs show outlined icons.
           expect(find.byIcon(Icons.home_rounded), findsOneWidget);
@@ -137,9 +137,9 @@ void main() {
           expect(find.byIcon(Icons.stars_outlined), findsNothing);
 
           final Rect gliderLastRect = tester.getRect(find.byKey(VelaBottomNavBar.gliderKey));
-          expect(dockRect.right - gliderLastRect.right, closeTo(5, 0.01));
-          expect(gliderLastRect.top - dockRect.top, closeTo(5, 0.01));
-          expect(dockRect.bottom - gliderLastRect.bottom, closeTo(5, 0.01));
+          expect(dockRect.right - gliderLastRect.right, closeTo(4, 0.01));
+          expect(gliderLastRect.top - dockRect.top, closeTo(4, 0.01));
+          expect(dockRect.bottom - gliderLastRect.bottom, closeTo(4, 0.01));
 
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
           await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
@@ -207,15 +207,15 @@ void main() {
           expect(find.byIcon(Icons.cloud_sync_rounded), findsOneWidget);
           expect(find.byIcon(Icons.analytics_outlined), findsOneWidget);
 
-          // Myanmar concentric radii: inner 29dp + inset 5dp = outer 34dp.
+          // Myanmar concentric radii: inner 26dp + inset 4dp = outer 30dp.
           final DecoratedBox dockBox = tester.widget<DecoratedBox>(
             find.byKey(VelaBottomNavBar.dockKey),
           );
           final DecoratedBox gliderBox = tester.widget<DecoratedBox>(
             find.byKey(VelaBottomNavBar.gliderKey),
           );
-          expect((dockBox.decoration as BoxDecoration).borderRadius, BorderRadius.circular(34));
-          expect((gliderBox.decoration as BoxDecoration).borderRadius, BorderRadius.circular(29));
+          expect((dockBox.decoration as BoxDecoration).borderRadius, BorderRadius.circular(30));
+          expect((gliderBox.decoration as BoxDecoration).borderRadius, BorderRadius.circular(26));
 
           // All 5 tabs meet >= 48x48dp tap targets even on a 320px narrow phone.
           final Rect dockRect = tester.getRect(find.byKey(VelaBottomNavBar.dockKey));
@@ -272,7 +272,7 @@ void main() {
       // In RTL, index 0 sits at the right edge of the dock.
       final Rect dockRect = tester.getRect(find.byKey(VelaBottomNavBar.dockKey));
       final Rect gliderRect = tester.getRect(find.byKey(VelaBottomNavBar.gliderKey));
-      expect(dockRect.right - gliderRect.right, closeTo(5, 0.01));
+      expect(dockRect.right - gliderRect.right, closeTo(4, 0.01));
     });
 
     testWidgets(
@@ -318,8 +318,8 @@ void main() {
         expect(listRect.bottom, closeTo(844, 0.01));
         expect(dockRect.bottom, lessThan(844));
 
-        // scrollBottomClearance automatically includes measured dock height (6 + 64 + 10 = 80) + extra 16.
-        expect(capturedClearance, closeTo(96, 0.01));
+        // scrollBottomClearance automatically includes measured dock height (4 + 56 + 8 = 68) + extra 16.
+        expect(capturedClearance, closeTo(84, 0.01));
 
         // Scrolling to the end puts the last item cleanly above the floating dock.
         await tester.drag(

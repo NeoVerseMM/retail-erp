@@ -116,7 +116,7 @@ export const ERP_MODULES: readonly ErpModuleDefinition[] = [
     href: "/admin/loyalty",
     domain: "crm",
     icon: Gift,
-    isAllowed: (hasPermission) => hasPermission("customers.read"),
+    isAllowed: (hasPermission) => hasPermission("loyalty.manage") || hasPermission("reports.read"),
   },
   {
     key: "expenses",
@@ -144,7 +144,10 @@ export const ERP_MODULES: readonly ErpModuleDefinition[] = [
     href: "/admin/branches",
     domain: "admin",
     icon: Building2,
-    isAllowed: (hasPermission) => hasPermission("branches.read"),
+    isAllowed: (hasPermission) =>
+      hasPermission("branches.write") ||
+      hasPermission("settings.read") ||
+      hasPermission("users.read"),
   },
   {
     key: "users",
@@ -158,8 +161,7 @@ export const ERP_MODULES: readonly ErpModuleDefinition[] = [
     href: "/admin/imports",
     domain: "admin",
     icon: FileSpreadsheet,
-    isAllowed: (hasPermission) =>
-      hasPermission("settings.read") || hasPermission("invoices.finalize"),
+    isAllowed: (hasPermission) => hasPermission("settings.read") || hasPermission("products.write"),
   },
   {
     key: "settings",

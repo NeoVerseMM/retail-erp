@@ -41,11 +41,11 @@ All shared mobile UI tokens, responsive scaling helpers, motion primitives, dial
 
 | `VelaScreenClass` | Viewport Width | `scale` | `pagePadding` | `cardPadding` | `sectionGap` | `gridColumns` | `qrSize()` |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
-| `compactPhone` | `< 360 dp` | `0.90` | `12 dp` | `12 dp` | `14 dp` | `2` | `168 dp` |
-| `phone` | `360–419 dp` | `0.96` | `16 dp` | `14 dp` | `16 dp` | `2` | `196 dp` |
-| `largePhone` | `420–599 dp` | `1.00` | `16 dp` | `16 dp` | `18 dp` | `2` | `196 dp` |
-| `tablet` | `600–899 dp` | `1.06` | `20 dp` | `18 dp` | `20 dp` | `3` | `224 dp` |
-| `desktop` | `>= 900 dp` | `1.08` | `24 dp` | `20 dp` | `24 dp` | `4` | `224 dp` |
+| `compactPhone` | `< 360 dp` | `0.86` | `10 dp` | `10 dp` | `10 dp` | `2` | `168 dp` |
+| `phone` | `360–419 dp` | `0.90` | `12 dp` | `12 dp` | `12 dp` | `2` | `196 dp` |
+| `largePhone` | `420–599 dp` | `0.93` | `14 dp` | `12 dp` | `12 dp` | `2` | `196 dp` |
+| `tablet` | `600–899 dp` | `0.94` | `16 dp` | `14 dp` | `14 dp` | `3` | `224 dp` |
+| `desktop` | `>= 900 dp` | `0.96` | `18 dp` | `14 dp` | `14 dp` | `4` | `224 dp` |
 
 - **Clamped Scaling:** `fontSize(base, min: 11, max: 36)` and `iconSize(base, min: 14, max: 40)` prevent typography or icons from looking oversized on `360 dp` Android phones or undersized on counter tablets.
 - **Centered Wide Layouts:** `VelaResponsiveContainer` constrains content to canonical max widths (`VelaConstants.maxFormWidth = 560`, `maxDetailWidth = 760`, `maxShellContentWidth = 840`) with adaptive `screenPadding`.
@@ -85,8 +85,9 @@ apps/
 │   ├── dialogs/vela_dialogs.dart          # Confirm, Alert, Prompt (owned controller), Loading, VelaSnackBar
 │   ├── widgets/                           # Modular M3 UI kit + VelaBrandMark
 │   │   ├── vela_widgets.dart              # Barrel export for shared UI kit
-│   │   ├── vela_bottom_nav_bar.dart       # Concentric floating capsule dock (32/27+5dp EN, 34/29+5dp MY, filled active icons)
-│   │   ├── vela_button.dart               # >=48dp tactile capsule button
+│   │   ├── vela_api_logs_screen.dart      # User-friendly local SQLite API Activity Logs viewer
+│   │   ├── vela_bottom_nav_bar.dart       # Compact concentric floating capsule dock (28/24+4dp EN, 30/26+4dp MY, filled active icons)
+│   │   ├── vela_button.dart               # Sleek compact capsule button (34/38/44dp visual inside >=48dp touch floor)
 │   │   ├── vela_card.dart                 # Opaque tonal card + VelaSectionHeader
 │   │   ├── vela_dropdown_filter.dart      # Tactile M3 dropdown filter
 │   │   ├── vela_qr_code_card.dart         # Scannable Member Pass QR card
@@ -96,7 +97,8 @@ apps/
 │   │   └── vela_status_badge.dart         # Semantic WCAG AA pill badges
 │   ├── theme/                             # AppTokens, AppSemanticColors, AppTypography, AppTheme, AppMotion
 │   ├── format/ & money/                   # DateFormatter, Myanmar search, Decimal MoneyFormatter
-│   ├── network/, printing/, security/, logging/, preferences/
+│   ├── logging/                           # AppLogger + SqliteVelaApiLogStore (local sanitized API log DB)
+│   ├── network/, printing/, security/, preferences/
 │
 ├── mobile/lib/                      # App 1: Vela (Customer App — INTERNET-only, strict customer scope)
 │   ├── core/                              # Customer config, API client, l10n, router

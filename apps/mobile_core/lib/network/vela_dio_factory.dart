@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:io' show SocketException;
 
 import 'package:dio/dio.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/foundation.dart'
 import 'package:uuid/uuid.dart';
 
 import '../logging/app_logger.dart';
+import '../logging/vela_api_log_store.dart';
 
 /// Immutable transport configuration for [VelaDioFactory.create].
 @immutable
@@ -370,7 +372,9 @@ class VelaApiErrorParser {
 class VelaRequestIdInterceptor extends Interceptor {
   VelaRequestIdInterceptor({
     this.clientPlatform = 'mobile',
+    this.appName = 'vela',
     this.logger,
+    this.apiLogStore,
     Uuid? uuid,
     this.isReleaseMode = kReleaseMode,
   }) : _uuid = uuid ?? const Uuid();
@@ -378,7 +382,9 @@ class VelaRequestIdInterceptor extends Interceptor {
   static const String _stopwatchExtraKey = '_velaRequestStopwatch';
 
   final String clientPlatform;
+  final String appName;
   final AppLogger? logger;
+  final VelaApiLogStore? apiLogStore;
   final Uuid _uuid;
   final bool isReleaseMode;
 
@@ -430,6 +436,31 @@ class VelaRequestIdInterceptor extends Interceptor {
       logger?.recordRequestId(requestId);
     }
 
+    if (apiLogStore != null) {
+      final cleanPath = VelaApiLogFormatter.normalizePath(safePath);
+      unawaited(
+        apiLogStore!.insert(
+          VelaApiLogRecord(
+            timestampMs: DateTime.now().millisecondsSinceEpoch,
+            appName: appName,
+            method: response.requestOptions.method.toUpperCase(),
+            endpointPath: cleanPath,
+            friendlyTitle: VelaApiLogFormatter.friendlyTitle(
+              response.requestOptions.method,
+              cleanPath,
+            ),
+            statusCode: response.statusCode ?? 200,
+            durationMs: durationMs,
+            isError: (response.statusCode ?? 200) >= 400,
+            isOffline: false,
+            requestId: requestId,
+            requestPreview: VelaApiLogFormatter.sanitizePayload(response.requestOptions.data),
+            responsePreview: VelaApiLogFormatter.sanitizePayload(response.data),
+          ),
+        ),
+      );
+    }
+
     handler.next(response);
   }
 
@@ -462,6 +493,30 @@ class VelaRequestIdInterceptor extends Interceptor {
       errorDetail: detailParts.isEmpty ? null : detailParts.join(', '),
     );
 
+    if (apiLogStore != null) {
+      final cleanPath = VelaApiLogFormatter.normalizePath(safePath);
+      unawaited(
+        apiLogStore!.insert(
+          VelaApiLogRecord(
+            timestampMs: DateTime.now().millisecondsSinceEpoch,
+            appName: appName,
+            method: options.method.toUpperCase(),
+            endpointPath: cleanPath,
+            friendlyTitle: VelaApiLogFormatter.friendlyTitle(options.method, cleanPath),
+            statusCode: statusCode,
+            durationMs: durationMs,
+            isError: true,
+            isOffline: parsed.isNetworkOffline,
+            requestId: requestId,
+            errorCode: parsed.code ?? err.type.name,
+            errorMessage: parsed.message,
+            requestPreview: VelaApiLogFormatter.sanitizePayload(options.data),
+            responsePreview: VelaApiLogFormatter.sanitizePayload(err.response?.data),
+          ),
+        ),
+      );
+    }
+
     handler.next(err);
   }
 
@@ -493,6 +548,8 @@ class VelaDioFactory {
   static Dio create(
     VelaDioConfig config, {
     AppLogger? logger,
+    VelaApiLogStore? apiLogStore,
+    String appName = 'vela',
     Uuid? uuid,
     bool includeRequestIdInterceptor = true,
     bool isReleaseMode = kReleaseMode,
@@ -516,7 +573,9 @@ class VelaDioFactory {
       dio.interceptors.add(
         VelaRequestIdInterceptor(
           clientPlatform: config.clientPlatform,
+          appName: appName,
           logger: logger,
+          apiLogStore: apiLogStore,
           uuid: uuid,
           isReleaseMode: isReleaseMode,
         ),

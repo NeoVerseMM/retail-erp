@@ -203,7 +203,7 @@ function CashManagementPageContent() {
 
   const currentQuery = useQuery({
     queryKey: ["cashier-session-current", effectiveBranchId, session?.cashDrawerId ?? null],
-    enabled: canOperate && Boolean(effectiveBranchId),
+    enabled: (canOperate || canReview || canViewAll) && Boolean(effectiveBranchId),
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/v1/cashier-sessions/current", {
         params: {
@@ -222,6 +222,11 @@ function CashManagementPageContent() {
 
   const currentSession: CashierSessionDto | null = currentQuery.data?.session ?? null;
   const pendingHandover = currentQuery.data?.pendingHandover ?? null;
+  const cashPolicy = currentQuery.data?.cashPolicy;
+  const pendingReviewCount = currentQuery.data?.pendingReviewCount ?? 0;
+  const activeDrawerCount = currentQuery.data?.activeDrawerCount ?? 0;
+  const isCashierOnlyView = canOperate && !canViewAll && !canReview;
+  const showDrawerColumn = activeDrawerCount !== 1;
   const drawerOccupancy = resolveCounterDrawerOccupancy(
     currentQuery.data,
     session?.cashDrawerId ?? null,
@@ -378,7 +383,15 @@ function CashManagementPageContent() {
             className="erp-tab inline-flex items-center gap-1.5"
           >
             <ClipboardCheck className="size-3.5" aria-hidden="true" />
-            <span>{t("cash.tabSessionsReview")}</span>
+            <span>{isCashierOnlyView ? t("cash.tabMyShifts") : t("cash.tabSessionsReview")}</span>
+            {canReview && pendingReviewCount > 0 ? (
+              <span
+                data-testid="cash-pending-review-badge"
+                className="erp-type-caption rounded-[var(--radius-pill)] bg-[var(--status-warning-bg)] px-1.5 py-0.5 font-semibold text-[var(--status-warning-fg)] tabular-nums"
+              >
+                {pendingReviewCount}
+              </span>
+            ) : null}
           </button>
         ) : null}
 
@@ -540,12 +553,18 @@ function CashManagementPageContent() {
                 {
                   id: "cash-expected-drawer",
                   label: t("cash.expectedCashLabel"),
-                  value: formatMoneyDisplay(
-                    summary?.expectedCash ?? currentSession.openingFloat,
-                    currencyScale,
-                    currency,
-                  ),
-                  detail: t("cash.expectedCashDetail"),
+                  value:
+                    summary?.blindCountActive || summary?.expectedCash === null
+                      ? t("cash.blindCountHiddenValue")
+                      : formatMoneyDisplay(
+                          summary?.expectedCash ?? currentSession.openingFloat,
+                          currencyScale,
+                          currency,
+                        ),
+                  detail:
+                    summary?.blindCountActive || summary?.expectedCash === null
+                      ? t("cash.blindCountMetricDetail")
+                      : t("cash.expectedCashDetail"),
                   icon: <Wallet className="size-4" />,
                 },
                 {
@@ -706,6 +725,22 @@ function CashManagementPageContent() {
             })}
             filters={
               <div className="flex flex-wrap items-center gap-2">
+                {canReview && pendingReviewCount > 0 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={statusFilter === "CLOSED" ? "default" : "outline"}
+                    data-testid="cash-needs-review-chip"
+                    onClick={() => {
+                      setStatusFilter(statusFilter === "CLOSED" ? "" : "CLOSED");
+                      setPage(1);
+                    }}
+                    className="min-h-[max(1.75rem,var(--target-size))]"
+                  >
+                    {t("cash.pendingReviewChip", { count: pendingReviewCount })}
+                  </Button>
+                ) : null}
+
                 <FilterDropdown<"" | "OPEN" | "CLOSED" | "REVIEWED" | "REJECTED">
                   ariaLabel={t("table.status")}
                   testId="cash-sessions-status-filter"
@@ -789,7 +824,7 @@ function CashManagementPageContent() {
                       <tr>
                         <th>{t("table.sessionNumber")}</th>
                         <th>{t("table.cashier")}</th>
-                        <th>{t("table.drawer")}</th>
+                        {showDrawerColumn ? <th>{t("table.drawer")}</th> : null}
                         <th>{t("table.date")}</th>
                         <th>{t("table.status")}</th>
                         <th className="text-end">{t("table.openingFloat")}</th>
@@ -828,7 +863,9 @@ function CashManagementPageContent() {
                               {row.sessionNumber}
                             </td>
                             <td data-label={t("table.cashier")}>{row.cashierName}</td>
-                            <td data-label={t("table.drawer")}>{row.cashDrawerName}</td>
+                            {showDrawerColumn ? (
+                              <td data-label={t("table.drawer")}>{row.cashDrawerName}</td>
+                            ) : null}
                             <td data-label={t("table.date")} className="whitespace-nowrap">
                               {row.businessDate}
                             </td>
@@ -953,6 +990,7 @@ function CashManagementPageContent() {
       <CashSessionCloseDialog
         open={closeDialogOpen}
         sessionId={currentSession?.id ?? null}
+        defaultCloseReason={cashPolicy?.defaultCloseReason ?? "END_OF_DAY"}
         onClose={() => setCloseDialogOpen(false)}
         onClosed={(closed) => {
           setCloseDialogOpen(false);
@@ -974,9 +1012,12 @@ function CashManagementPageContent() {
         onRecorded={(updated) => {
           setMovementDialogOpen(false);
           pushToast({
-            title: t("cash.toastUpdatedDrawerBalance", {
-              amount: formatMoneyDisplay(updated.expectedCash, currencyScale, currency),
-            }),
+            title:
+              typeof updated.expectedCash === "string"
+                ? t("cash.toastUpdatedDrawerBalance", {
+                    amount: formatMoneyDisplay(updated.expectedCash, currencyScale, currency),
+                  })
+                : t("cash.toastCashMovementSaved"),
             variant: "success",
           });
           invalidateCashQueries();

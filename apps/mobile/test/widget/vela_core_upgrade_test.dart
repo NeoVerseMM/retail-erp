@@ -937,7 +937,10 @@ void main() {
 
           // Toggle Hide Balances VelaSwitch and verify value updates.
           final hideSwitchRow = find.byKey(const ValueKey<String>('vela-hide-balances-switch'));
-          await tester.ensureVisible(hideSwitchRow);
+          await Scrollable.ensureVisible(
+            tester.element(hideSwitchRow),
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          );
           await tester.pumpAndSettle();
           expect(
             tester

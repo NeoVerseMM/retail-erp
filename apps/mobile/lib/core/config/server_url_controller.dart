@@ -2,7 +2,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vela_mobile_core/vela_mobile_core.dart' show VelaDioConfig, VelaDioFactory;
+import 'package:vela_mobile_core/vela_mobile_core.dart'
+    show VelaDioConfig, VelaDioFactory, velaApiLogStoreProvider;
 
 import '../errors/app_failure.dart';
 import '../logging/app_logger.dart';
@@ -120,6 +121,7 @@ final serverPrefsFactoryProvider = Provider<SharedPreferencesFactory>(
 );
 
 final healthDioFactoryProvider = Provider<HealthDioFactory>((ref) {
+  final apiLogStore = ref.watch(velaApiLogStoreProvider);
   return (String baseUrl) => VelaDioFactory.create(
     VelaDioConfig(
       baseUrl: baseUrl,
@@ -128,7 +130,8 @@ final healthDioFactoryProvider = Provider<HealthDioFactory>((ref) {
       receiveTimeout: const Duration(seconds: 5),
       clientPlatform: 'mobile',
     ),
-    includeRequestIdInterceptor: false,
+    apiLogStore: apiLogStore,
+    appName: 'vela',
   );
 });
 

@@ -7,12 +7,16 @@ import '../../features/auth/domain/staff_auth_models.dart';
 import '../../features/auth/presentation/staff_auth_controller.dart';
 import '../../features/auth/presentation/staff_login_screen.dart';
 import '../../features/held_carts/presentation/held_carts_screen.dart';
+import '../../features/pos/presentation/pos_outbox_screen.dart';
+import '../../features/pos/presentation/pos_settings_screens.dart';
 import '../../features/pos/presentation/pos_shell_screen.dart';
 import '../../features/profile/presentation/staff_profile_settings_screen.dart';
 import '../../features/sales_history/presentation/invoice_detail_screen.dart';
+import '../../features/sales_history/presentation/sales_history_screens.dart';
 import '../../features/scanner/presentation/barcode_scanner_screen.dart';
 import '../../features/shifts/presentation/cash_shift_screen.dart';
 import '../../features/stock_counts/presentation/stock_count_workbench_screen.dart';
+import '../preferences/pos_preferences_controller.dart';
 import '../widgets/pos_brand_mark.dart';
 
 /// Canonical route paths for **Vela POS** declarative [GoRouter] navigation.
@@ -20,7 +24,14 @@ abstract final class PosRoutes {
   static const String boot = '/boot';
   static const String login = '/login';
   static const String pos = '/pos';
+  static const String apiLogs = '/pos/api-logs';
+  static const String invoices = '/pos/invoices';
+  static const String returns = '/pos/returns';
+  static const String outbox = '/pos/outbox';
   static const String settings = '/pos/settings';
+  static const String printerSettings = '/pos/settings/printer';
+  static const String displayPreferences = '/pos/settings/preferences';
+  static const String syncData = '/pos/settings/sync';
   static const String shift = '/pos/shift';
   static const String heldCarts = '/pos/held-carts';
   static const String scanner = '/pos/scanner';
@@ -124,6 +135,54 @@ final posRouterProvider = Provider<GoRouter>((ref) {
         ),
         routes: <RouteBase>[
           GoRoute(
+            path: 'api-logs',
+            name: 'pos_api_logs',
+            pageBuilder: (BuildContext context, GoRouterState state) =>
+                buildVelaTransitionPage<void>(
+                  context: context,
+                  key: state.pageKey,
+                  type: VelaTransitionType.slideFade,
+                  name: PosRoutes.apiLogs,
+                  child: const _PosApiLogsRouteView(),
+                ),
+          ),
+          GoRoute(
+            path: 'invoices',
+            name: 'pos_invoices',
+            pageBuilder: (BuildContext context, GoRouterState state) =>
+                buildVelaTransitionPage<void>(
+                  context: context,
+                  key: state.pageKey,
+                  type: VelaTransitionType.slideFade,
+                  name: PosRoutes.invoices,
+                  child: const PosSalesInvoicesScreen(),
+                ),
+          ),
+          GoRoute(
+            path: 'returns',
+            name: 'pos_returns',
+            pageBuilder: (BuildContext context, GoRouterState state) =>
+                buildVelaTransitionPage<void>(
+                  context: context,
+                  key: state.pageKey,
+                  type: VelaTransitionType.slideFade,
+                  name: PosRoutes.returns,
+                  child: const PosSalesReturnsScreen(),
+                ),
+          ),
+          GoRoute(
+            path: 'outbox',
+            name: 'pos_outbox',
+            pageBuilder: (BuildContext context, GoRouterState state) =>
+                buildVelaTransitionPage<void>(
+                  context: context,
+                  key: state.pageKey,
+                  type: VelaTransitionType.slideFade,
+                  name: PosRoutes.outbox,
+                  child: const PosOfflineOutboxScreen(),
+                ),
+          ),
+          GoRoute(
             path: 'settings',
             name: 'pos_settings',
             pageBuilder: (BuildContext context, GoRouterState state) =>
@@ -134,6 +193,44 @@ final posRouterProvider = Provider<GoRouter>((ref) {
                   name: PosRoutes.settings,
                   child: const StaffProfileSettingsScreen(),
                 ),
+            routes: <RouteBase>[
+              GoRoute(
+                path: 'printer',
+                name: 'pos_printer_settings',
+                pageBuilder: (BuildContext context, GoRouterState state) =>
+                    buildVelaTransitionPage<void>(
+                      context: context,
+                      key: state.pageKey,
+                      type: VelaTransitionType.slideFade,
+                      name: PosRoutes.printerSettings,
+                      child: const PosPrinterSettingsScreen(),
+                    ),
+              ),
+              GoRoute(
+                path: 'preferences',
+                name: 'pos_display_preferences',
+                pageBuilder: (BuildContext context, GoRouterState state) =>
+                    buildVelaTransitionPage<void>(
+                      context: context,
+                      key: state.pageKey,
+                      type: VelaTransitionType.slideFade,
+                      name: PosRoutes.displayPreferences,
+                      child: const PosDisplayPreferencesScreen(),
+                    ),
+              ),
+              GoRoute(
+                path: 'sync',
+                name: 'pos_sync_data',
+                pageBuilder: (BuildContext context, GoRouterState state) =>
+                    buildVelaTransitionPage<void>(
+                      context: context,
+                      key: state.pageKey,
+                      type: VelaTransitionType.slideFade,
+                      name: PosRoutes.syncData,
+                      child: const PosSyncDataSettingsScreen(),
+                    ),
+              ),
+            ],
           ),
           GoRoute(
             path: 'shift',
@@ -279,6 +376,23 @@ class _PosShellRouteView extends ConsumerWidget {
       return const PosBootScreen();
     }
     return PosShellScreen(session: session);
+  }
+}
+
+class _PosApiLogsRouteView extends ConsumerWidget {
+  const _PosApiLogsRouteView();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final store = ref.watch(velaApiLogStoreProvider);
+    final config = ref.watch(posAppConfigProvider);
+    final isMy = ref.watch(posPreferencesProvider).locale == AppLocaleCode.my;
+    return VelaApiLogsScreen(
+      key: const ValueKey<String>('pos-api-logs-screen'),
+      store: store,
+      activeServerUrl: config.apiBaseUrl,
+      isMyanmar: isMy,
+    );
   }
 }
 

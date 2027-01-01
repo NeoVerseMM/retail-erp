@@ -182,13 +182,14 @@ describe("ADR-0024 — Double-Entry General Ledger, Auto-Postings, Financial Sta
   });
 
   it("auto-provisions COA, posts automatic double-entry journals across ERP operations, reconciles Trial Balance / Balance Sheet / Cash Flow, and enforces RLS + immutability", async () => {
-    // 1. Default COA auto-provisioned with 15 canonical accounts
+    // 1. Default COA auto-provisioned with 16 canonical accounts (including 5300 Cash Over & Short)
     const coaRes = await request(app.getHttpServer())
       .get("/api/v1/accounting/accounts")
       .set("Authorization", `Bearer ${ownerAToken}`)
       .expect(200);
     const accounts = coaRes.body.data as Array<{ id: string; code: string; isSystem: boolean }>;
-    expect(accounts.length).toBeGreaterThanOrEqual(15);
+    expect(accounts.length).toBeGreaterThanOrEqual(16);
+    expect(accounts.some((a) => a.code === "5300")).toBe(true);
 
     const cashAccount = accounts.find((a) => a.code === "1010")!;
     const equityAccount = accounts.find((a) => a.code === "3000")!;
@@ -433,5 +434,142 @@ describe("ADR-0024 — Double-Entry General Ledger, Auto-Postings, Financial Sta
     } finally {
       client.release();
     }
+  }, 60_000);
+
+  it("posts GL entries for cash drops and drawer variance, enforces drawer deactivation guard, and converts unacknowledged HANDOVER to END_OF_DAY under PostgreSQL trigger", async () => {
+    // Save cash.operations policy
+    await request(app.getHttpServer())
+      .patch("/api/v1/settings")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({
+        settings: [
+          {
+            key: "cash.operations",
+            value: {
+              singleDrawerQuickMode: true,
+              blindCloseForCashiers: true,
+              defaultCloseReason: "END_OF_DAY",
+            },
+          },
+        ],
+      })
+      .expect(200);
+
+    const currentBeforeRes = await request(app.getHttpServer())
+      .get(`/api/v1/cashier-sessions/current?branchId=${branchAId}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(currentBeforeRes.body.cashPolicy).toEqual({
+      singleDrawerQuickMode: true,
+      blindCloseForCashiers: true,
+      defaultCloseReason: "END_OF_DAY",
+    });
+
+    const drawersRes = await request(app.getHttpServer())
+      .get(`/api/v1/cash/drawers?branchId=${branchAId}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    const mainDrawerId = drawersRes.body[0].id as string;
+
+    // Open session with 50,000 float
+    const openRes = await request(app.getHttpServer())
+      .post("/api/v1/cashier-sessions/open")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", `cash-open-${randomUUID()}`)
+      .send({
+        branchId: branchAId,
+        cashDrawerId: mainDrawerId,
+        openingFloatAmount: "50000",
+      })
+      .expect(201);
+    const sessionId = openRes.body.id as string;
+
+    // Deactivating drawer while session is OPEN must fail with 409
+    await request(app.getHttpServer())
+      .patch(`/api/v1/cash/drawers/${mainDrawerId}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({ isActive: false })
+      .expect(409);
+
+    // Post CASH_DROP of 20,000 -> auto-posts CASH_MOVEMENT (Dr 1020 Bank / Cr 1010 Cash)
+    await request(app.getHttpServer())
+      .post(`/api/v1/cashier-sessions/${sessionId}/cash-movements`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", `cash-drop-${randomUUID()}`)
+      .send({
+        type: "CASH_DROP",
+        amount: "20000",
+        reason: "Midday deposit to safe",
+      })
+      .expect(201);
+
+    // Close as HANDOVER with 28,000 actual vs 30,000 expected (-2,000 shortage)
+    // Owner auto-approves -> immediately posts CASH_VARIANCE (Dr 5300 Cash Over & Short / Cr 1010 Cash)
+    const closeRes = await request(app.getHttpServer())
+      .post(`/api/v1/cashier-sessions/${sessionId}/close`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", `cash-close-${randomUUID()}`)
+      .send({
+        closeReason: "HANDOVER",
+        actualClosingCash: "28000",
+        varianceReason: "Short 2000 note",
+      })
+      .expect(200);
+    expect(closeRes.body.status).toBe("REVIEWED");
+    expect(closeRes.body.cashVariance).toBe("-2000.00");
+
+    // Deactivating drawer while unacknowledged HANDOVER exists must also fail with 409
+    await request(app.getHttpServer())
+      .patch(`/api/v1/cash/drawers/${mainDrawerId}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({ isActive: false })
+      .expect(409);
+
+    // Summary marks canConvertHandoverToEndOfDay = true for reviewer
+    const summaryRes = await request(app.getHttpServer())
+      .get(`/api/v1/cashier-sessions/${sessionId}/summary`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(summaryRes.body.canConvertHandoverToEndOfDay).toBe(true);
+
+    // Convert unacknowledged HANDOVER to END_OF_DAY (passes updated PostgreSQL immutability trigger!)
+    const convertedRes = await request(app.getHttpServer())
+      .post(`/api/v1/cashier-sessions/${sessionId}/convert-handover`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send({ reason: "Shop closed for the night" })
+      .expect(200);
+    expect(convertedRes.body.closeReason).toBe("END_OF_DAY");
+    expect(convertedRes.body.handoverAcknowledgedByOutgoingAt).toBeNull();
+
+    // Verify CASH_MOVEMENT and CASH_VARIANCE journals exist and Trial Balance + Cash Flow reconcile
+    const cashMoveJournals = await request(app.getHttpServer())
+      .get("/api/v1/accounting/journal-entries?sourceType=CASH_MOVEMENT")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(cashMoveJournals.body.data.length).toBeGreaterThanOrEqual(1);
+
+    const cashVarJournals = await request(app.getHttpServer())
+      .get("/api/v1/accounting/journal-entries?sourceType=CASH_VARIANCE")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(cashVarJournals.body.data.length).toBeGreaterThanOrEqual(1);
+
+    const tbRes = await request(app.getHttpServer())
+      .get("/api/v1/accounting/reports/trial-balance")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(tbRes.body.isBalanced).toBe(true);
+
+    const bsRes = await request(app.getHttpServer())
+      .get("/api/v1/accounting/reports/balance-sheet")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(bsRes.body.isBalanced).toBe(true);
+
+    const cfRes = await request(app.getHttpServer())
+      .get("/api/v1/accounting/reports/cash-flow")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(cfRes.body.isReconciled).toBe(true);
   }, 60_000);
 });

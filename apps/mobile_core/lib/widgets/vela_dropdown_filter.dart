@@ -69,11 +69,12 @@ class VelaDropdownFilter<T> extends StatefulWidget {
 class _VelaDropdownFilterState<T> extends State<VelaDropdownFilter<T>> {
   static const Duration _popoverDuration = Duration(milliseconds: 210);
   static const Duration _popoverReverseDuration = Duration(milliseconds: 150);
-  static const double _popoverRadius = 18;
-  static const double _popoverEdgeMargin = 12;
-  static const double _popoverGap = 6;
-  static const double _popoverMinWidth = 220;
-  static const double _popoverMaxHeight = 320;
+  static const double _popoverRadius = 14;
+  static const double _popoverEdgeMargin = 10;
+  static const double _popoverGap = 5;
+  static const double _popoverMinWidth = 176;
+  static const double _popoverMaxHeight = 296;
+  static const double _visualTriggerHeight = 38;
 
   final GlobalKey _triggerKey = GlobalKey();
   bool _isOpen = false;
@@ -223,10 +224,10 @@ class _VelaDropdownFilterState<T> extends State<VelaDropdownFilter<T>> {
               ? VelaConstants.borderWidthHighContrast
               : VelaConstants.borderWidthHairline);
 
-    final double iconSize = responsive.iconSize(18, min: 16, max: 22);
-    final double chevronSize = responsive.iconSize(20, min: 18, max: 24);
-    final double textFontSize = responsive.fontSize(13.5, min: 12, max: 16);
-    final double prefixFontSize = responsive.fontSize(12.5, min: 11.5, max: 14.5);
+    final double iconSize = responsive.iconSize(15.5, min: 14, max: 18);
+    final double chevronSize = responsive.iconSize(17.5, min: 16, max: 20);
+    final double textFontSize = responsive.fontSize(12.5, min: 11.5, max: 14.5);
+    final double prefixFontSize = responsive.fontSize(12, min: 11, max: 13.5);
 
     final String resolvedSemantic =
         widget.semanticLabel ??
@@ -270,6 +271,91 @@ class _VelaDropdownFilterState<T> extends State<VelaDropdownFilter<T>> {
             ],
           );
 
+    final Widget pillTrigger = DecoratedBox(
+      key: _triggerKey,
+      decoration: triggerDecoration,
+      child: ClipRRect(
+        borderRadius: pillRadius,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: widget.options.isNotEmpty ? () => unawaited(_openMenu()) : null,
+            customBorder: AppRadius.pillShape,
+            splashColor: colors.accent.withValues(alpha: 0.12),
+            highlightColor: colors.accent.withValues(alpha: 0.06),
+            hoverColor: colors.accentSoft.withValues(alpha: 0.5),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: VelaConstants.minTouchTarget,
+                minHeight: _visualTriggerHeight,
+              ),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: responsive.isCompactPhone ? 10 : 12,
+                  vertical: 6,
+                ),
+                child: Row(
+                  mainAxisSize: widget.expanded ? MainAxisSize.max : MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: <Widget>[
+                    Icon(selected?.icon ?? widget.leadingIcon, size: iconSize, color: iconColor),
+                    const SizedBox(width: 6),
+                    if (widget.expanded)
+                      Expanded(
+                        child: _TriggerText(
+                          label: widget.label,
+                          activeLabel: activeLabel,
+                          fgColor: fgColor,
+                          mutedColor: colors.textSecondary,
+                          labelHasMyanmar: labelHasMyanmar,
+                          valueHasMyanmar: valueHasMyanmar,
+                          prefixFontSize: prefixFontSize,
+                          textFontSize: textFontSize,
+                          active: active,
+                        ),
+                      )
+                    else
+                      Flexible(
+                        child: _TriggerText(
+                          label: widget.label,
+                          activeLabel: activeLabel,
+                          fgColor: fgColor,
+                          mutedColor: colors.textSecondary,
+                          labelHasMyanmar: labelHasMyanmar,
+                          valueHasMyanmar: valueHasMyanmar,
+                          prefixFontSize: prefixFontSize,
+                          textFontSize: textFontSize,
+                          active: active,
+                        ),
+                      ),
+                    if (selected?.count != null) ...<Widget>[
+                      const SizedBox(width: AppSpacing.sm),
+                      _CountBadge(
+                        count: selected!.count!,
+                        active: active,
+                        fontSize: responsive.fontSize(11.5, min: 11, max: 13.5),
+                      ),
+                    ],
+                    const SizedBox(width: AppSpacing.xs),
+                    AnimatedRotation(
+                      turns: _isOpen ? 0.5 : 0.0,
+                      duration: AppMotion.duration(context, _popoverDuration),
+                      curve: AppMotion.curve(context, AppMotion.curveStandard),
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: chevronSize,
+                        color: iconColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
     return VelaScaleTap(
       enabled: widget.options.isNotEmpty,
       pressedScale: 0.985,
@@ -278,91 +364,20 @@ class _VelaDropdownFilterState<T> extends State<VelaDropdownFilter<T>> {
         enabled: widget.options.isNotEmpty,
         label: resolvedSemantic,
         excludeSemantics: true,
-        child: DecoratedBox(
-          key: _triggerKey,
-          decoration: triggerDecoration,
-          child: ClipRRect(
-            borderRadius: pillRadius,
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                onTap: widget.options.isNotEmpty ? () => unawaited(_openMenu()) : null,
-                customBorder: AppRadius.pillShape,
-                splashColor: colors.accent.withValues(alpha: 0.12),
-                highlightColor: colors.accent.withValues(alpha: 0.06),
-                hoverColor: colors.accentSoft.withValues(alpha: 0.5),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: VelaConstants.minTouchTarget,
-                    minHeight: VelaConstants.minTouchTarget,
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: responsive.isCompactPhone ? 12 : 14,
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      mainAxisSize: widget.expanded ? MainAxisSize.max : MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: <Widget>[
-                        Icon(
-                          selected?.icon ?? widget.leadingIcon,
-                          size: iconSize,
-                          color: iconColor,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        if (widget.expanded)
-                          Expanded(
-                            child: _TriggerText(
-                              label: widget.label,
-                              activeLabel: activeLabel,
-                              fgColor: fgColor,
-                              mutedColor: colors.textSecondary,
-                              labelHasMyanmar: labelHasMyanmar,
-                              valueHasMyanmar: valueHasMyanmar,
-                              prefixFontSize: prefixFontSize,
-                              textFontSize: textFontSize,
-                              active: active,
-                            ),
-                          )
-                        else
-                          Flexible(
-                            child: _TriggerText(
-                              label: widget.label,
-                              activeLabel: activeLabel,
-                              fgColor: fgColor,
-                              mutedColor: colors.textSecondary,
-                              labelHasMyanmar: labelHasMyanmar,
-                              valueHasMyanmar: valueHasMyanmar,
-                              prefixFontSize: prefixFontSize,
-                              textFontSize: textFontSize,
-                              active: active,
-                            ),
-                          ),
-                        if (selected?.count != null) ...<Widget>[
-                          const SizedBox(width: AppSpacing.sm),
-                          _CountBadge(
-                            count: selected!.count!,
-                            active: active,
-                            fontSize: responsive.fontSize(11.5, min: 11, max: 13.5),
-                          ),
-                        ],
-                        const SizedBox(width: AppSpacing.xs),
-                        AnimatedRotation(
-                          turns: _isOpen ? 0.5 : 0.0,
-                          duration: AppMotion.duration(context, _popoverDuration),
-                          curve: AppMotion.curve(context, AppMotion.curveStandard),
-                          child: Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: chevronSize,
-                            color: iconColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: widget.options.isNotEmpty ? () => unawaited(_openMenu()) : null,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: VelaConstants.minTouchTarget,
+              minHeight: VelaConstants.minTouchTarget,
+            ),
+            child: Align(
+              alignment: Alignment.center,
+              widthFactor: widget.expanded ? null : 1,
+              heightFactor: 1,
+              child: pillTrigger,
             ),
           ),
         ),

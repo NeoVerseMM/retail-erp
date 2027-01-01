@@ -64,6 +64,8 @@ final posApiClientProvider = Provider<PosApiClient>((ref) {
     connectivityTracker: ref.watch(networkConnectivityTrackerProvider),
     onSessionExpired: ref.watch(posSessionExpiredBridgeProvider).notify,
     logger: ref.watch(appLoggerProvider),
+    apiLogStore: ref.watch(velaApiLogStoreProvider),
+    appName: 'vela_pos',
   );
 });
 
@@ -180,6 +182,7 @@ class StaffAuthController extends AsyncNotifier<StaffSession?> {
         previousSession.domainCode.trim().toUpperCase() != normalizedDomain) {
       await _clearCachedSessionSafely();
       await _clearSqliteOperationalCache();
+      await _clearApiLogsForTenantSwitch();
       _clearSessionDiagnostics();
     }
 
@@ -195,6 +198,7 @@ class StaffAuthController extends AsyncNotifier<StaffSession?> {
       if (switchedTenant) {
         await _clearCachedSessionSafely();
         await _clearSqliteOperationalCache();
+        await _clearApiLogsForTenantSwitch();
         _clearSessionDiagnostics();
       }
       try {
@@ -358,6 +362,14 @@ class StaffAuthController extends AsyncNotifier<StaffSession?> {
     await _clearCachedSessionSafely();
     await _clearSqliteOperationalCache();
     _clearSessionDiagnostics();
+  }
+
+  Future<void> _clearApiLogsForTenantSwitch() async {
+    try {
+      await ref.read(velaApiLogStoreProvider).clear();
+    } catch (_) {
+      // Never block tenant switch on local diagnostic DB cleanup.
+    }
   }
 
   void _clearSessionDiagnostics() {

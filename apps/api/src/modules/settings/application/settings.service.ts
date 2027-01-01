@@ -19,6 +19,10 @@ import {
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import {
+  CASH_OPERATIONS_SETTING_KEY,
+  normalizeCashOperationsSettingValue,
+} from "../domain/cash-operations-config.js";
+import {
   CONTROLS_MAKER_CHECKER_SETTING_KEY,
   normalizeMakerCheckerSettingValue,
   normalizeThreeWayMatchSettingValue,
@@ -57,6 +61,7 @@ export const ALLOWED_SETTING_KEYS = [
   "invoices.void_window_hours",
   PROCUREMENT_THREE_WAY_MATCH_SETTING_KEY,
   CONTROLS_MAKER_CHECKER_SETTING_KEY,
+  CASH_OPERATIONS_SETTING_KEY,
 ] as const;
 
 export type AllowedSettingKey = (typeof ALLOWED_SETTING_KEYS)[number];
@@ -242,6 +247,16 @@ function validateAndNormalizeSetting(
       return {
         key: CONTROLS_MAKER_CHECKER_SETTING_KEY,
         normalizedValue: normalizeMakerCheckerSettingValue(value) as unknown as Record<
+          string,
+          unknown
+        >,
+      };
+    }
+
+    case CASH_OPERATIONS_SETTING_KEY: {
+      return {
+        key: CASH_OPERATIONS_SETTING_KEY,
+        normalizedValue: normalizeCashOperationsSettingValue(value) as unknown as Record<
           string,
           unknown
         >,

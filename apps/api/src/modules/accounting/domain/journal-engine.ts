@@ -501,3 +501,94 @@ export function planStockAdjustmentJournalLines(input: {
     },
   ];
 }
+
+export function planCashMovementJournalLines(input: {
+  readonly sessionNumber: string;
+  readonly movementType: "CASH_DROP" | "OTHER_CASH_IN";
+  readonly amount: string;
+  readonly reason: string;
+}): readonly SystemJournalLineSpec[] {
+  const value = toMoney2(input.amount);
+  if (!isPositiveMoney(value)) {
+    return [];
+  }
+
+  if (input.movementType === "CASH_DROP") {
+    return [
+      {
+        role: "BANK_AND_WALLET",
+        debit: value,
+        credit: "0.00",
+        description: `Cash drop to safe/bank (${input.sessionNumber}): ${input.reason}`,
+      },
+      {
+        role: "CASH_ON_HAND",
+        debit: "0.00",
+        credit: value,
+        description: `Cash drop from drawer (${input.sessionNumber}): ${input.reason}`,
+      },
+    ];
+  }
+
+  return [
+    {
+      role: "CASH_ON_HAND",
+      debit: value,
+      credit: "0.00",
+      description: `Other cash-in to drawer (${input.sessionNumber}): ${input.reason}`,
+    },
+    {
+      role: "BANK_AND_WALLET",
+      debit: "0.00",
+      credit: value,
+      description: `Drawer float top-up from safe/bank (${input.sessionNumber}): ${input.reason}`,
+    },
+  ];
+}
+
+export function planCashVarianceJournalLines(input: {
+  readonly sessionNumber: string;
+  readonly cashVariance: string;
+  readonly reason?: string | null;
+}): readonly SystemJournalLineSpec[] {
+  const variance = toDecimal(input.cashVariance);
+  const absValue = toMoney2(variance.abs().toFixed(4));
+  if (!isPositiveMoney(absValue)) {
+    return [];
+  }
+
+  const suffix = input.reason?.trim() ? ` — ${input.reason.trim()}` : "";
+  if (variance.lt(0)) {
+    // Shortage: actual cash < expected cash
+    return [
+      {
+        role: "CASH_OVER_SHORT",
+        debit: absValue,
+        credit: "0.00",
+        description: `Cash shortage on ${input.sessionNumber}${suffix}`,
+      },
+      {
+        role: "CASH_ON_HAND",
+        debit: "0.00",
+        credit: absValue,
+        description: `Cash drawer shortage adjustment ${input.sessionNumber}`,
+      },
+    ];
+  }
+
+  // Overage: actual cash > expected cash
+  return [
+    {
+      role: "CASH_ON_HAND",
+      debit: absValue,
+      credit: "0.00",
+      description: `Cash drawer overage adjustment ${input.sessionNumber}`,
+    },
+    {
+      role: "CASH_OVER_SHORT",
+      debit: "0.00",
+      credit: absValue,
+      description: `Cash overage on ${input.sessionNumber}${suffix}`,
+    },
+  ];
+}

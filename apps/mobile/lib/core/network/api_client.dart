@@ -4,7 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:uuid/uuid.dart';
 import 'package:vela_mobile_core/vela_mobile_core.dart'
-    show VelaApiErrorParser, VelaDioConfig, VelaDioFactory;
+    show VelaApiErrorParser, VelaApiLogStore, VelaDioConfig, VelaDioFactory;
 
 import '../config/app_config.dart';
 import '../errors/app_failure.dart';
@@ -23,6 +23,8 @@ class ApiClient {
     required AppConfig config,
     required this._tokenStorage,
     this._logger,
+    VelaApiLogStore? apiLogStore,
+    String appName = 'vela',
     Dio? dio,
     Dio? refreshDio,
     Uuid? uuid,
@@ -39,7 +41,10 @@ class ApiClient {
                receiveTimeout: config.receiveTimeout,
                clientPlatform: 'mobile',
              ),
-             includeRequestIdInterceptor: false,
+             apiLogStore: apiLogStore,
+             appName: appName,
+             uuid: uuid,
+             includeRequestIdInterceptor: apiLogStore != null,
            ),
        _refreshDio =
            refreshDio ??
@@ -51,7 +56,10 @@ class ApiClient {
                receiveTimeout: config.receiveTimeout,
                clientPlatform: 'mobile',
              ),
-             includeRequestIdInterceptor: false,
+             apiLogStore: apiLogStore,
+             appName: appName,
+             uuid: uuid,
+             includeRequestIdInterceptor: apiLogStore != null,
            ) {
     _dio.interceptors.add(
       InterceptorsWrapper(
@@ -81,7 +89,8 @@ class ApiClient {
   }
 
   Future<void> _handleRequest(RequestOptions options, RequestInterceptorHandler handler) async {
-    final requestId = _uuid.v4();
+    final existingId = options.headers['x-request-id']?.toString().trim();
+    final requestId = (existingId != null && existingId.isNotEmpty) ? existingId : _uuid.v4();
     options.headers['x-request-id'] = requestId;
     options.headers['x-client-platform'] = 'mobile';
     options.extra['_stopwatch'] = Stopwatch()..start();

@@ -95,8 +95,8 @@ class PreferencesAppBarButton extends ConsumerWidget {
           authenticated: hasActiveSession,
         ),
         icon: Container(
-          width: 40,
-          height: 40,
+          width: 38,
+          height: 38,
           decoration: BoxDecoration(
             color: hasAccountBadge ? colors.accentSoft : colors.surface,
             shape: BoxShape.circle,
@@ -112,7 +112,7 @@ class PreferencesAppBarButton extends ConsumerWidget {
               ? Text(initials, style: AppTypography.label(colors.accent))
               : Icon(
                   hasAccountBadge ? Icons.person_rounded : Icons.tune_outlined,
-                  size: context.velaIcon(20, min: 18, max: 22),
+                  size: context.velaIcon(19, min: 17, max: 21),
                   color: hasAccountBadge ? colors.accent : colors.textPrimary,
                 ),
         ),
@@ -278,6 +278,18 @@ class CustomerSettingsBody extends ConsumerWidget {
             unawaited(showMemberPassSheet(context, profile: profile));
           },
         ),
+      _SettingsActionRow(
+        key: const ValueKey<String>('customer-open-api-logs-tile'),
+        icon: Icons.history_rounded,
+        label: l10n.apiActivityLogsLabel,
+        onTap: () {
+          _maybeHaptic(prefs.hapticsEnabled);
+          if (isSheet && Navigator.of(context).canPop()) {
+            Navigator.of(context).pop();
+          }
+          openCustomerApiLogs(context);
+        },
+      ),
       _SettingsActionRow(
         icon: isReleaseMode ? Icons.help_outline : Icons.bug_report_outlined,
         label: isReleaseMode ? l10n.supportInfoTitle : l10n.serverAndErrorLogsLabel,

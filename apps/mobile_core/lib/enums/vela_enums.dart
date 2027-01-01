@@ -26,20 +26,38 @@ enum VelaStatusTone { neutral, info, success, warning, danger, accent }
 /// Visual hierarchy variants for [VelaButton].
 enum VelaButtonVariant { primary, secondary, tonal, ghost, danger, softDanger }
 
-/// Size presets for [VelaButton]. Every size enforces the `>= 48 dp` mobile
-/// accessibility touch target floor (`ADR-0023`).
+/// Size presets for [VelaButton]. Each preset renders a sleek compact visual
+/// capsule ([visualHeight]) centered inside the `>= 48 dp` mobile accessibility
+/// touch target floor ([minHeight], `ADR-0023`).
 enum VelaButtonSize {
-  compact(minHeight: VelaConstants.minTouchTarget, horizontalPadding: 14, verticalPadding: 8),
-  standard(minHeight: 50, horizontalPadding: 18, verticalPadding: 12),
-  large(minHeight: 54, horizontalPadding: 22, verticalPadding: 14);
+  compact(
+    minHeight: VelaConstants.minTouchTarget,
+    visualHeight: 34,
+    horizontalPadding: 12,
+    verticalPadding: 5,
+  ),
+  standard(
+    minHeight: VelaConstants.minTouchTarget,
+    visualHeight: 38,
+    horizontalPadding: 15,
+    verticalPadding: 7,
+  ),
+  large(
+    minHeight: VelaConstants.minTouchTarget,
+    visualHeight: 44,
+    horizontalPadding: 18,
+    verticalPadding: 9,
+  );
 
   const VelaButtonSize({
     required this.minHeight,
+    required this.visualHeight,
     required this.horizontalPadding,
     required this.verticalPadding,
   });
 
   final double minHeight;
+  final double visualHeight;
   final double horizontalPadding;
   final double verticalPadding;
 }

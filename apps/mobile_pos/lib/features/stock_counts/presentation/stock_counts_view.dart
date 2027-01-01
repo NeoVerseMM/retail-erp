@@ -141,11 +141,36 @@ class _StockCountsViewState extends ConsumerState<StockCountsView> {
                               widget.activeBranchName!,
                               style: AppTypography.caption(colors.textSecondary, myanmar: isMy),
                             ),
+                          Text(
+                            isMy
+                                ? 'ဆိုင်စင်ပေါ်ရှိ လက်တွေ့ကုန်လက်ကျန်ကို ရေတွက်ပြီး စနစ်လက်ကျန်နှင့် တိုက်ဆိုင်စစ်ဆေးရန်'
+                                : 'Count physical shelf stock and compare against system stock to post verified adjustments.',
+                            style: AppTypography.caption(colors.textMuted, myanmar: isMy),
+                          ),
                         ],
                       ),
                     ),
+                    IconButton(
+                      key: const ValueKey<String>('stock-counts-refresh-button'),
+                      tooltip: isMy ? 'ပြန်လည်ဖတ်မည်' : 'Refresh stock counts',
+                      constraints: const BoxConstraints(
+                        minWidth: AppTouchTarget.minSize,
+                        minHeight: AppTouchTarget.minSize,
+                      ),
+                      onPressed: state.isLoading ? null : _load,
+                      icon: state.isLoading
+                          ? SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: colors.accent,
+                              ),
+                            )
+                          : Icon(Icons.refresh_rounded, color: colors.textPrimary),
+                    ),
                     if (canManage) ...<Widget>[
-                      const SizedBox(width: AppSpacing.sm),
+                      const SizedBox(width: AppSpacing.xs),
                       VelaButton(
                         key: const ValueKey<String>('stock-counts-new-button'),
                         label: isMy

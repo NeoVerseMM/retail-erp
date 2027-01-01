@@ -243,7 +243,7 @@ void main() {
             find.byType(AnimatedPositioned),
           );
           expect(initialPositioned.duration, AppMotion.moderate);
-          expect(initialPositioned.left, closeTo(4.0, 0.1));
+          expect(initialPositioned.left, closeTo(3.0, 0.1));
 
           final controlSize = tester.getSize(find.byType(VelaSegmentedControl<String>));
           expect(controlSize.height, greaterThanOrEqualTo(48));

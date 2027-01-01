@@ -22,6 +22,9 @@ class SalesHistoryView extends ConsumerStatefulWidget {
     this.activeBranchId,
     this.isMy = false,
     this.defaultPaperWidthMm = 80,
+    this.initialMode,
+    this.lockMode = false,
+    this.showRefreshButton = true,
     this.onRequestApprovalToken,
     this.onPrintInvoice,
   });
@@ -30,6 +33,9 @@ class SalesHistoryView extends ConsumerStatefulWidget {
   final String? activeBranchId;
   final bool isMy;
   final int defaultPaperWidthMm;
+  final SalesHistoryViewMode? initialMode;
+  final bool lockMode;
+  final bool showRefreshButton;
   final SalesHistoryApprovalCallback? onRequestApprovalToken;
   final SalesHistoryPrintCallback? onPrintInvoice;
 
@@ -43,14 +49,15 @@ class _SalesHistoryViewState extends ConsumerState<SalesHistoryView> {
   @override
   void initState() {
     super.initState();
-    Future<void>.microtask(_load);
+    Future<void>.microtask(() => _load(overrideMode: widget.initialMode));
   }
 
   @override
   void didUpdateWidget(covariant SalesHistoryView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.activeBranchId != widget.activeBranchId) {
-      unawaited(_load());
+    if (oldWidget.activeBranchId != widget.activeBranchId ||
+        (widget.lockMode && oldWidget.initialMode != widget.initialMode)) {
+      unawaited(_load(overrideMode: widget.lockMode ? widget.initialMode : null));
     }
   }
 
@@ -60,11 +67,14 @@ class _SalesHistoryViewState extends ConsumerState<SalesHistoryView> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({SalesHistoryViewMode? overrideMode}) async {
     final branchId = (widget.activeBranchId ?? '').trim().isNotEmpty
         ? widget.activeBranchId
         : widget.session.branchId;
-    await ref.read(salesHistoryControllerProvider.notifier).load(branchId: branchId);
+    final mode = overrideMode ?? (widget.lockMode ? widget.initialMode : null);
+    await ref
+        .read(salesHistoryControllerProvider.notifier)
+        .load(branchId: branchId, viewMode: mode);
   }
 
   Future<void> _openInvoiceDetail(InvoiceSummary inv) async {
@@ -116,12 +126,16 @@ class _SalesHistoryViewState extends ConsumerState<SalesHistoryView> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     final responsive = context.velaResponsive;
     final state = ref.watch(salesHistoryControllerProvider);
     final controller = ref.read(salesHistoryControllerProvider.notifier);
     final isMy = widget.isMy;
     final currency = widget.session.defaultCurrency;
     final scale = widget.session.currencyScale;
+    final activeMode = (widget.lockMode && widget.initialMode != null)
+        ? widget.initialMode!
+        : state.viewMode;
 
     final searchField = VelaSearchField(
       fieldKey: const ValueKey<String>('sales-history-search-field'),
@@ -146,6 +160,23 @@ class _SalesHistoryViewState extends ConsumerState<SalesHistoryView> {
       onChanged: (next) => unawaited(controller.setFilter(next)),
     );
 
+    final refreshButton = IconButton(
+      key: const ValueKey<String>('sales-history-refresh-button'),
+      tooltip: isMy ? 'ပြန်လည်ဖတ်မည်' : 'Refresh',
+      constraints: const BoxConstraints(
+        minWidth: AppTouchTarget.minSize,
+        minHeight: AppTouchTarget.minSize,
+      ),
+      onPressed: state.isLoading ? null : _load,
+      icon: state.isLoading
+          ? SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2, color: colors.accent),
+            )
+          : Icon(Icons.refresh_rounded, color: colors.textPrimary),
+    );
+
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -156,33 +187,48 @@ class _SalesHistoryViewState extends ConsumerState<SalesHistoryView> {
             maxWidth: VelaConstants.maxShellContentWidth,
             padding: EdgeInsets.fromLTRB(
               responsive.pagePadding,
-              AppSpacing.md,
+              AppSpacing.sm + 2,
               responsive.pagePadding,
               VelaBottomNavBar.scrollBottomClearance(context, extra: AppSpacing.xxl),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                VelaSegmentedControl<SalesHistoryViewMode>(
-                  key: const ValueKey<String>('sales-history-mode-toggle'),
-                  isMyanmar: isMy,
-                  selectedValue: state.viewMode,
-                  options: <VelaSegmentOption<SalesHistoryViewMode>>[
-                    VelaSegmentOption<SalesHistoryViewMode>(
-                      value: SalesHistoryViewMode.invoices,
-                      icon: Icons.receipt_long_outlined,
-                      label: isMy ? 'ဘောက်ချာများ' : 'Invoices',
-                    ),
-                    VelaSegmentOption<SalesHistoryViewMode>(
-                      value: SalesHistoryViewMode.returns,
-                      icon: Icons.assignment_return_outlined,
-                      label: isMy ? 'ပြန်အမ်းမှတ်တမ်း' : 'Sales Returns',
-                    ),
-                  ],
-                  onChanged: controller.setViewMode,
-                ),
-                if (state.viewMode == SalesHistoryViewMode.invoices) ...<Widget>[
-                  const SizedBox(height: AppSpacing.md),
+                if (!widget.lockMode) ...<Widget>[
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: VelaSegmentedControl<SalesHistoryViewMode>(
+                          key: const ValueKey<String>('sales-history-mode-toggle'),
+                          isMyanmar: isMy,
+                          selectedValue: activeMode,
+                          options: <VelaSegmentOption<SalesHistoryViewMode>>[
+                            VelaSegmentOption<SalesHistoryViewMode>(
+                              value: SalesHistoryViewMode.invoices,
+                              icon: Icons.receipt_long_outlined,
+                              label: isMy ? 'ဘောက်ချာများ' : 'Invoices',
+                            ),
+                            VelaSegmentOption<SalesHistoryViewMode>(
+                              value: SalesHistoryViewMode.returns,
+                              icon: Icons.assignment_return_outlined,
+                              label: isMy ? 'ပြန်အမ်းမှတ်တမ်း' : 'Sales Returns',
+                            ),
+                          ],
+                          onChanged: controller.setViewMode,
+                        ),
+                      ),
+                      if (widget.showRefreshButton) ...<Widget>[
+                        const SizedBox(width: AppSpacing.xs),
+                        refreshButton,
+                      ],
+                    ],
+                  ),
+                ] else if (widget.showRefreshButton &&
+                    activeMode == SalesHistoryViewMode.returns) ...<Widget>[
+                  Align(alignment: AlignmentDirectional.centerEnd, child: refreshButton),
+                ],
+                if (activeMode == SalesHistoryViewMode.invoices) ...<Widget>[
+                  if (!widget.lockMode) const SizedBox(height: AppSpacing.sm + 2),
                   if (responsive.isTabletUp)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
@@ -193,32 +239,44 @@ class _SalesHistoryViewState extends ConsumerState<SalesHistoryView> {
                           constraints: const BoxConstraints(minWidth: 196, maxWidth: 260),
                           child: statusDropdown,
                         ),
+                        if (widget.lockMode && widget.showRefreshButton) ...<Widget>[
+                          const SizedBox(width: AppSpacing.xs),
+                          refreshButton,
+                        ],
                       ],
                     )
                   else ...<Widget>[
-                    searchField,
+                    Row(
+                      children: <Widget>[
+                        Expanded(child: searchField),
+                        if (widget.lockMode && widget.showRefreshButton) ...<Widget>[
+                          const SizedBox(width: AppSpacing.xs),
+                          refreshButton,
+                        ],
+                      ],
+                    ),
                     const SizedBox(height: AppSpacing.sm),
                     statusDropdown,
                   ],
                 ],
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.sm + 2),
                 if (state.errorMessage != null && state.errorMessage!.isNotEmpty) ...<Widget>[
                   VelaAlert(
                     title: state.errorMessage!,
                     tone: VelaStatusTone.danger,
                     isMyanmar: isMy,
                   ),
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: AppSpacing.sm + 2),
                 ],
                 if (state.isLoading &&
-                    (state.viewMode == SalesHistoryViewMode.invoices
+                    (activeMode == SalesHistoryViewMode.invoices
                         ? state.invoices.isEmpty
                         : state.returns.isEmpty))
                   const VelaListSkeleton(
                     key: ValueKey<String>('sales-history-loading-skeleton'),
                     itemCount: 5,
                   )
-                else if (state.viewMode == SalesHistoryViewMode.invoices) ...<Widget>[
+                else if (activeMode == SalesHistoryViewMode.invoices) ...<Widget>[
                   if (state.invoices.isEmpty)
                     _SalesHistoryEmptyCard(
                       icon: Icons.receipt_long_outlined,
@@ -237,7 +295,7 @@ class _SalesHistoryViewState extends ConsumerState<SalesHistoryView> {
                         isMy: isMy,
                         onTap: () => _openInvoiceDetail(inv),
                       ),
-                      const SizedBox(height: AppSpacing.sm + 2),
+                      const SizedBox(height: AppSpacing.sm),
                     ],
                 ] else ...<Widget>[
                   if (state.returns.isEmpty)
@@ -254,7 +312,7 @@ class _SalesHistoryViewState extends ConsumerState<SalesHistoryView> {
                   else
                     for (final ret in state.returns) ...<Widget>[
                       _SalesReturnCard(record: ret, currency: currency, scale: scale, isMy: isMy),
-                      const SizedBox(height: AppSpacing.sm + 2),
+                      const SizedBox(height: AppSpacing.sm),
                     ],
                 ],
               ],
@@ -293,7 +351,7 @@ class _InvoiceListCard extends StatelessWidget {
         key: ValueKey<String>('invoice-row-${invoice.id}'),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[

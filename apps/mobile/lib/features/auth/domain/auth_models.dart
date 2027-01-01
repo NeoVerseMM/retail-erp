@@ -103,6 +103,8 @@ class AuthSession {
     this.tenant,
     this.customer,
     this.portalPreferences,
+    this.permissions,
+    this.disabledModules,
   });
 
   final AppActorType actorType;
@@ -111,15 +113,73 @@ class AuthSession {
   final AuthTenant? tenant;
   final AuthCustomerSummary? customer;
   final PortalPreferences? portalPreferences;
+  final Set<String>? permissions;
+  final Set<String>? disabledModules;
 
-  AuthSession copyWith({PortalPreferences? portalPreferences}) => AuthSession(
+  AuthSession copyWith({
+    PortalPreferences? portalPreferences,
+    Set<String>? permissions,
+    Set<String>? disabledModules,
+  }) => AuthSession(
     actorType: actorType,
     audience: audience,
     user: user,
     tenant: tenant,
     customer: customer,
     portalPreferences: portalPreferences ?? this.portalPreferences,
+    permissions: permissions ?? this.permissions,
+    disabledModules: disabledModules ?? this.disabledModules,
   );
+
+  static Set<String>? _parseStringSet(Object? raw) {
+    if (raw is! Iterable<Object?>) {
+      return null;
+    }
+    final normalized = raw
+        .map((Object? item) => item?.toString().trim() ?? '')
+        .where((String s) => s.isNotEmpty)
+        .toSet();
+    return Set<String>.unmodifiable(normalized);
+  }
+
+  static Set<String>? _parseDisabledModules(
+    Map<String, dynamic> json,
+    Map<String, dynamic>? tenantMap,
+  ) {
+    final disabled = <String>{};
+
+    void addList(Object? raw) {
+      if (raw is Iterable<Object?>) {
+        for (final item in raw) {
+          final value = item?.toString().trim() ?? '';
+          if (value.isNotEmpty) {
+            disabled.add(value);
+          }
+        }
+      }
+    }
+
+    void addFalseFlags(Object? raw) {
+      if (raw is Map<dynamic, dynamic>) {
+        for (final entry in raw.entries) {
+          if (entry.value == false) {
+            final key = entry.key.toString().trim();
+            if (key.isNotEmpty) {
+              disabled.add(key);
+            }
+          }
+        }
+      }
+    }
+
+    addList(json['disabledModules']);
+    addList(tenantMap?['disabledModules']);
+    addFalseFlags(json['portalCapabilities']);
+    addFalseFlags(tenantMap?['features']);
+    addFalseFlags(tenantMap?['modules']);
+
+    return disabled.isEmpty ? null : Set<String>.unmodifiable(disabled);
+  }
 
   factory AuthSession.fromJson(Map<String, dynamic> json) {
     final tenantMap = json['tenant'] as Map<String, dynamic>?;
@@ -127,6 +187,9 @@ class AuthSession {
     final userMap = json['user'] as Map<String, dynamic>? ?? const <String, dynamic>{};
     final portalPrefsMap = json['portalPreferences'] as Map<String, dynamic>?;
     final actorType = AppActorType.fromApi(json['actorType'] as String? ?? '');
+    final permissions =
+        _parseStringSet(json['permissions']) ?? _parseStringSet(json['capabilities']);
+    final disabledModules = _parseDisabledModules(json, tenantMap);
 
     return AuthSession(
       actorType: actorType,
@@ -135,6 +198,8 @@ class AuthSession {
       tenant: tenantMap != null ? AuthTenant.fromJson(tenantMap) : null,
       customer: customerMap != null ? AuthCustomerSummary.fromJson(customerMap) : null,
       portalPreferences: portalPrefsMap != null ? PortalPreferences.fromJson(portalPrefsMap) : null,
+      permissions: permissions,
+      disabledModules: disabledModules,
     );
   }
 }

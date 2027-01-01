@@ -68,11 +68,11 @@ class VelaStatusBadge extends StatelessWidget {
       ),
     };
 
-    final double fontSize = responsive.fontSize(compact ? 11.5 : 12.5, min: 11, max: 15);
-    final double iconSize = responsive.iconSize(compact ? 12.5 : 14, min: 11.5, max: 17);
+    final double fontSize = responsive.fontSize(compact ? 10.5 : 11.5, min: 10.5, max: 14);
+    final double iconSize = responsive.iconSize(compact ? 12 : 13, min: 11, max: 16);
     final EdgeInsets padding = EdgeInsets.symmetric(
-      horizontal: compact ? 8.5 : 10.5,
-      vertical: hasMyanmar ? (compact ? 4 : 5.5) : (compact ? 3.5 : 4.5),
+      horizontal: compact ? 7.5 : 9.5,
+      vertical: hasMyanmar ? (compact ? 3 : 4) : (compact ? 2.5 : 3.5),
     );
     final bool renderBorder = showBorder || highContrast;
 

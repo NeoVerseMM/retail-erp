@@ -13,7 +13,6 @@ import '../../held_carts/data/remote_held_cart_repository.dart';
 import '../../held_carts/domain/held_cart_models.dart';
 import '../../scanner/data/remote_product_lookup_repository.dart';
 import '../../scanner/domain/scan_result_parser.dart';
-import '../data/pos_auto_sync_service.dart';
 import '../data/sqlite_pos_local_store.dart';
 import '../domain/pos_cart_calculator.dart';
 import '../domain/pos_models.dart';
@@ -221,51 +220,16 @@ class PosWorkspaceState {
 class PosWorkspaceController extends Notifier<PosWorkspaceState> {
   static const Uuid _uuid = Uuid();
 
-  PosAutoSyncService? _autoSyncService;
-
   @override
   PosWorkspaceState build() {
     final session = ref.watch(staffAuthControllerProvider).asData?.value;
-    final autoSyncEnabled = ref.watch(posAutoSyncEnabledProvider);
-
-    _autoSyncService?.dispose();
-    _autoSyncService = null;
 
     if (session != null && session.isStaff) {
+      // Load local cache and run initial catalog sync once when catalog is empty;
+      // subsequent refreshes & outbox syncs are strictly user-initiated.
       Future<void>.microtask(_hydrateLocalAndSync);
-      if (autoSyncEnabled) {
-        final service = PosAutoSyncService(
-          connectivityTracker: ref.read(networkConnectivityTrackerProvider),
-          hasPendingOutbox: () => ref.mounted && state.pendingOutboxCount > 0,
-          onTriggerSync: ({required bool hasPendingOutbox}) async {
-            if (!ref.mounted) return;
-            if (hasPendingOutbox) {
-              await syncOutbox(rethrowOnError: true);
-            }
-            if (ref.mounted && !state.isSyncingCatalog) {
-              await syncCatalog(rethrowOnError: true);
-            }
-          },
-        );
-        _autoSyncService = service;
-        _startAutoSyncSafely(service);
-        ref.onDispose(() {
-          service.dispose();
-          if (identical(_autoSyncService, service)) {
-            _autoSyncService = null;
-          }
-        });
-      }
     }
     return PosWorkspaceState(activeBranchId: session?.branchId ?? '');
-  }
-
-  void _startAutoSyncSafely(PosAutoSyncService service) {
-    try {
-      service.start();
-    } catch (_) {
-      // Ignore platform connectivity channel errors on unsupported hosts.
-    }
   }
 
   String _currentBranchId(String sessionBranchId) {
@@ -818,6 +782,7 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
     required String amountTenderedRaw,
     bool forceOffline = false,
     String? creditLimitApprovalToken,
+    bool? printReceiptAfterSale,
   }) async {
     final session = ref.read(staffAuthControllerProvider).asData?.value;
     if (session == null || !session.isStaff || state.cart.isEmpty || state.isCheckingOut) {
@@ -1047,7 +1012,9 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
       await local.writeCatalog(tenantId: session.tenantId, branchId: branchId, items: nextCatalog);
       await local.writeOutbox(tenantId: session.tenantId, branchId: branchId, sales: nextOutbox);
 
-      if (state.printerConfig.isConfigured && ref.read(posPreferencesProvider).autoPrintReceipts) {
+      final shouldPrint =
+          printReceiptAfterSale ?? ref.read(posPreferencesProvider).autoPrintReceipts;
+      if (shouldPrint && state.printerConfig.isConfigured) {
         await printReceipt(saleRecord);
       }
 
@@ -1066,9 +1033,6 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
         lastStatusMessage: statusMsg,
       );
 
-      if (saleRecord.status != OfflineSaleStatus.synced && !forceOffline) {
-        unawaited(_autoSyncService?.triggerNow(forceFollowUp: true));
-      }
       return saleRecord;
     } finally {
       if (ref.mounted && state.isCheckingOut) {
@@ -1076,6 +1040,10 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
       }
     }
   }
+
+  /// Alias for [syncOutbox] triggered manually from the Offline Outbox screen.
+  Future<int> syncPendingOutbox({bool rethrowOnError = false}) =>
+      syncOutbox(rethrowOnError: rethrowOnError);
 
   /// Replays all pending/failed offline sales using their original `Idempotency-Key`.
   Future<int> syncOutbox({bool rethrowOnError = false}) async {
