@@ -61,7 +61,7 @@ class PosSettingsHubTab extends ConsumerWidget {
     final String syncSubtitle =
         '${workspace.catalog.length} ${isMy ? 'ပစ္စည်း' : 'items'} · ${workspace.pendingOutboxCount} ${isMy ? 'ကျန်' : 'pending'}';
 
-    final sections = <_SettingsHubTileSpec>[
+    final counterSections = <_SettingsHubTileSpec>[
       _SettingsHubTileSpec(
         key: const ValueKey<String>('settings-tile-printer'),
         icon: Icons.print_rounded,
@@ -72,15 +72,6 @@ class PosSettingsHubTab extends ConsumerWidget {
         onTap: onOpenPrinterSettings,
       ),
       _SettingsHubTileSpec(
-        key: const ValueKey<String>('settings-tile-profile'),
-        icon: Icons.manage_accounts_rounded,
-        title: isMy ? 'ပရိုဖိုင်နှင့် အကောင့်' : 'Profile & Account',
-        subtitle: isMy ? 'အမည်၊ စကားဝှက်၊ PIN နှင့် 2FA' : 'Name, password, PIN & 2FA',
-        iconBg: colors.successSoft,
-        iconFg: colors.success,
-        onTap: onOpenProfileSettings,
-      ),
-      _SettingsHubTileSpec(
         key: const ValueKey<String>('settings-tile-preferences'),
         icon: Icons.tune_rounded,
         title: isMy ? 'အပြင်အဆင်နှင့် ဘာသာ' : 'Display & Preferences',
@@ -88,6 +79,18 @@ class PosSettingsHubTab extends ConsumerWidget {
         iconBg: colors.warningSoft,
         iconFg: colors.warning,
         onTap: onOpenDisplayPreferences,
+      ),
+    ];
+
+    final accountDataSections = <_SettingsHubTileSpec>[
+      _SettingsHubTileSpec(
+        key: const ValueKey<String>('settings-tile-profile'),
+        icon: Icons.manage_accounts_rounded,
+        title: isMy ? 'ပရိုဖိုင်နှင့် အကောင့်' : 'Profile & Account',
+        subtitle: isMy ? 'အမည်၊ စကားဝှက်၊ PIN နှင့် 2FA' : 'Name, password, PIN & 2FA',
+        iconBg: colors.successSoft,
+        iconFg: colors.success,
+        onTap: onOpenProfileSettings,
       ),
       _SettingsHubTileSpec(
         key: const ValueKey<String>('settings-tile-sync'),
@@ -115,7 +118,7 @@ class PosSettingsHubTab extends ConsumerWidget {
       padding: EdgeInsets.zero,
       children: <Widget>[
         VelaResponsiveContainer(
-          maxWidth: VelaConstants.maxShellContentWidth,
+          maxWidth: VelaConstants.maxDetailWidth,
           padding: EdgeInsets.fromLTRB(
             responsive.pagePadding,
             AppSpacing.sm + 2,
@@ -123,9 +126,10 @@ class PosSettingsHubTab extends ConsumerWidget {
             VelaBottomNavBar.scrollBottomClearance(context, extra: AppSpacing.xxl),
           ),
           child: Column(
+            key: const ValueKey<String>('pos-settings-section-list'),
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              // Compact Staff Account Summary Card
+              // Top Section: User Profile Summary Card
               VelaCard(
                 key: const ValueKey<String>('pos-open-profile-settings-card'),
                 padding: const EdgeInsets.all(AppSpacing.md),
@@ -133,13 +137,13 @@ class PosSettingsHubTab extends ConsumerWidget {
                 child: Row(
                   children: <Widget>[
                     Container(
-                      width: 42,
-                      height: 42,
+                      width: 44,
+                      height: 44,
                       decoration: BoxDecoration(color: colors.accentSoft, shape: BoxShape.circle),
                       alignment: Alignment.center,
-                      child: Icon(Icons.badge_outlined, size: 21, color: colors.accent),
+                      child: Icon(Icons.badge_outlined, size: 22, color: colors.accent),
                     ),
-                    const SizedBox(width: AppSpacing.sm + 2),
+                    const SizedBox(width: AppSpacing.sm + 4),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -171,36 +175,26 @@ class PosSettingsHubTab extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.md),
 
-              // Clean Section Grid View
-              LayoutBuilder(
-                builder: (BuildContext ctx, BoxConstraints constraints) {
-                  final double width = constraints.maxWidth;
-                  final int columns = width >= 680 ? 3 : (width >= 340 ? 2 : 1);
-                  final double textScale = MediaQuery.textScalerOf(ctx)
-                      .scale(1.0)
-                      .clamp(1.0, 1.6)
-                      .toDouble();
-                  final double baseExtent = isMy ? 142 : 128;
-                  final double tileExtent = (baseExtent * textScale).ceilToDouble();
-
-                  return GridView.builder(
-                    key: const ValueKey<String>('pos-settings-section-grid'),
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: columns,
-                      crossAxisSpacing: AppSpacing.sm + 2,
-                      mainAxisSpacing: AppSpacing.sm + 2,
-                      mainAxisExtent: tileExtent,
-                    ),
-                    itemCount: sections.length,
-                    itemBuilder: (BuildContext gridCtx, int index) {
-                      final spec = sections[index];
-                      return _SettingsHubTileCard(spec: spec, isMy: isMy);
-                    },
-                  );
-                },
+              // Section 1: Counter & Hardware
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 6),
+                child: Text(
+                  isMy ? 'ကောင်တာနှင့် စက်ပစ္စည်း' : 'Counter & Hardware',
+                  style: AppTypography.label(colors.textMuted, myanmar: isMy),
+                ),
               ),
+              _SettingsGroupedListCard(items: counterSections, isMy: isMy),
+              const SizedBox(height: AppSpacing.md),
+
+              // Section 2: Account & Data
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 6),
+                child: Text(
+                  isMy ? 'အကောင့်နှင့် ဒေတာ' : 'Account & Data',
+                  style: AppTypography.label(colors.textMuted, myanmar: isMy),
+                ),
+              ),
+              _SettingsGroupedListCard(items: accountDataSections, isMy: isMy),
               const SizedBox(height: AppSpacing.md),
 
               // Sign Out Action
@@ -258,8 +252,32 @@ class _SettingsHubTileSpec {
   final int badgeCount;
 }
 
-class _SettingsHubTileCard extends StatelessWidget {
-  const _SettingsHubTileCard({required this.spec, required this.isMy});
+class _SettingsGroupedListCard extends StatelessWidget {
+  const _SettingsGroupedListCard({required this.items, required this.isMy});
+
+  final List<_SettingsHubTileSpec> items;
+  final bool isMy;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return VelaCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          for (var i = 0; i < items.length; i++) ...<Widget>[
+            if (i > 0) Divider(height: 1, indent: 60, color: colors.border),
+            _SettingsListRow(spec: items[i], isMy: isMy),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsListRow extends StatelessWidget {
+  const _SettingsListRow({required this.spec, required this.isMy});
 
   final _SettingsHubTileSpec spec;
   final bool isMy;
@@ -267,14 +285,17 @@ class _SettingsHubTileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return VelaCard(
+    return InkWell(
       key: spec.key,
-      padding: const EdgeInsets.all(AppSpacing.md),
       onTap: () => unawaited(spec.onTap()),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: VelaConstants.minTouchTarget + 8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm + 2,
+          ),
+          child: Row(
             children: <Widget>[
               Container(
                 width: 36,
@@ -286,35 +307,47 @@ class _SettingsHubTileCard extends StatelessWidget {
                 alignment: Alignment.center,
                 child: Icon(spec.icon, size: 19, color: spec.iconFg),
               ),
-              const Spacer(),
-              if (spec.badgeCount > 0)
+              const SizedBox(width: AppSpacing.sm + 4),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      spec.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.bodyStrong(
+                        colors.textPrimary,
+                        myanmar: isMy,
+                      ).copyWith(fontSize: 13.5),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      spec.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption(
+                        colors.textMuted,
+                        myanmar: isMy,
+                      ).copyWith(fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs + 2),
+              if (spec.badgeCount > 0) ...<Widget>[
                 VelaStatusBadge(
                   label: '${spec.badgeCount}',
                   tone: VelaStatusTone.warning,
                   compact: true,
-                )
-              else
-                Icon(Icons.chevron_right_rounded, size: 18, color: colors.textMuted),
+                ),
+                const SizedBox(width: 4),
+              ],
+              Icon(Icons.chevron_right_rounded, size: 20, color: colors.textMuted),
             ],
           ),
-          const Spacer(),
-          Text(
-            spec.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.bodyStrong(
-              colors.textPrimary,
-              myanmar: isMy,
-            ).copyWith(fontSize: 13.5),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            spec.subtitle,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.caption(colors.textMuted, myanmar: isMy).copyWith(fontSize: 11.5),
-          ),
-        ],
+        ),
       ),
     );
   }

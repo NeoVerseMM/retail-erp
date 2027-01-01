@@ -812,7 +812,7 @@ void main() {
           find.byKey(const ValueKey<String>('pos-open-profile-settings-card')),
           findsOneWidget,
         );
-        expect(find.byKey(const ValueKey<String>('pos-settings-section-grid')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('pos-settings-section-list')), findsOneWidget);
         expect(find.byKey(const ValueKey<String>('settings-tile-printer')), findsOneWidget);
         expect(find.byKey(const ValueKey<String>('settings-tile-profile')), findsOneWidget);
         expect(find.byKey(const ValueKey<String>('settings-tile-preferences')), findsOneWidget);

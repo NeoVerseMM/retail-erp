@@ -139,7 +139,11 @@ class AuthSession {
         .map((Object? item) => item?.toString().trim() ?? '')
         .where((String s) => s.isNotEmpty)
         .toSet();
-    return Set<String>.unmodifiable(normalized);
+    // Standard CUSTOMER portal auth payloads return `permissions: []` because
+    // customers do not carry staff RBAC permission keys. Treat an empty list
+    // as omitted so callers can fall back to `capabilities` or default portal
+    // access unless explicitly restricted by `disabledModules`.
+    return normalized.isEmpty ? null : Set<String>.unmodifiable(normalized);
   }
 
   static Set<String>? _parseDisabledModules(

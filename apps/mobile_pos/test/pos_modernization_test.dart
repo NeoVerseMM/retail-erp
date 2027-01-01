@@ -1337,7 +1337,7 @@ void main() {
         // 4. Settings hub -> Printer Settings uses VelaSegmentedControl, VelaTextField (Myanmar digits), VelaSwitch & VelaButton
         await tester.tap(find.text('Settings'));
         await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey<String>('pos-settings-section-grid')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('pos-settings-section-list')), findsOneWidget);
         await tester.tap(find.byKey(const ValueKey<String>('settings-tile-printer')));
         await tester.pumpAndSettle();
 

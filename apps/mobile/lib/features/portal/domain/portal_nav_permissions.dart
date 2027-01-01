@@ -63,8 +63,9 @@ class PortalNavPermissions {
     if (session == null) {
       return const PortalNavPermissions.unrestricted();
     }
+    final perms = session.permissions;
     return PortalNavPermissions(
-      allowedPermissions: session.permissions,
+      allowedPermissions: (perms == null || perms.isEmpty) ? null : perms,
       disabledModules: session.disabledModules,
     );
   }

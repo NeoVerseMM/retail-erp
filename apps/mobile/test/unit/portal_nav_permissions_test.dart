@@ -111,5 +111,46 @@ void main() {
         PortalNavTab.invoices,
       ]);
     });
+
+    test('treats backend empty permissions array on CUSTOMER session as full portal access', () {
+      // Mirrors the actual NestJS `/api/v1/auth/customer/login` and `/auth/me`
+      // payload where customer sessions emit `permissions: []`.
+      final session = AuthSession.fromJson(<String, dynamic>{
+        'actorType': 'CUSTOMER',
+        'audience': 'retail-erp:portal',
+        'user': <String, dynamic>{'id': 'cu-1', 'fullName': 'U Aung Gyi'},
+        'permissions': <String>[],
+      });
+
+      expect(session.permissions, isNull);
+      expect(PortalNavPermissions.fromSession(session).resolveVisibleTabs(), PortalNavTab.values);
+
+      // Even if constructed directly with an empty Set, fromSession preserves
+      // standard customer tabs while still honoring disabledModules.
+      const directEmpty = AuthSession(
+        actorType: AppActorType.customer,
+        audience: 'retail-erp:portal',
+        user: AuthUser(id: 'cu-1', fullName: 'U Aung Gyi'),
+        permissions: <String>{},
+        disabledModules: <String>{'loyalty'},
+      );
+      expect(
+        PortalNavPermissions.fromSession(directEmpty).resolveVisibleTabs(),
+        const <PortalNavTab>[PortalNavTab.overview, PortalNavTab.invoices, PortalNavTab.receipts],
+      );
+
+      // Empty `permissions: []` still falls back to `capabilities` when present.
+      final capabilityFallback = AuthSession.fromJson(<String, dynamic>{
+        'actorType': 'CUSTOMER',
+        'audience': 'retail-erp:portal',
+        'user': <String, dynamic>{'id': 'cu-1', 'fullName': 'U Aung Gyi'},
+        'permissions': <String>[],
+        'capabilities': <String>['portal.overview.view', 'portal.receipts.view'],
+      });
+      expect(
+        PortalNavPermissions.fromSession(capabilityFallback).resolveVisibleTabs(),
+        const <PortalNavTab>[PortalNavTab.overview, PortalNavTab.receipts],
+      );
+    });
   });
 }
