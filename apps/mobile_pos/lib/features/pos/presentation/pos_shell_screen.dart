@@ -8,7 +8,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vela_mobile_core/vela_mobile_core.dart';
 
-import '../../../core/config/pos_server_url_controller.dart';
 import '../../../core/preferences/pos_preferences_controller.dart';
 import '../../../core/router/pos_router.dart';
 import '../../../core/widgets/pos_brand_mark.dart';
@@ -202,59 +201,16 @@ class _PosShellScreenState extends ConsumerState<PosShellScreen> {
       return;
     }
     final workspace = ref.read(posWorkspaceControllerProvider);
-    final config = ref.read(posAppConfigProvider);
     await showStaffProfileSettingsSheet(
       context: context,
       session: widget.session,
+      mode: StaffSettingsSectionMode.profileOnly,
       activeBranchName: workspace.activeBranch?.name,
-      activeServerUrl: config.apiBaseUrl,
-      appVersion: config.appVersion,
-      cachedCatalogCount: workspace.catalog.length,
-      cachedCustomerCount: workspace.customers.length,
-      pendingOutboxCount: workspace.pendingOutboxCount,
-      onOpenDevServer: kReleaseMode
-          ? null
-          : () {
-              Navigator.of(context).maybePop();
-              unawaited(showPosDevServerSheet(this.context));
-            },
-      onOpenShift: () {
-        Navigator.of(context).maybePop();
-        unawaited(_openShiftSheet(this.context, isMy: isMy));
-      },
-      onOpenPinSwitch: () {
-        Navigator.of(context).maybePop();
-        unawaited(_openPinSwitchSheet(this.context, isMy: isMy));
-      },
-      onSignOut: () {
-        Navigator.of(context).maybePop();
-        unawaited(() async {
-          if (!mounted) return;
-          final latestPending = await ref
-              .read(posWorkspaceControllerProvider.notifier)
-              .countPendingOutboxAcrossAllBranches();
-          if (!mounted) return;
-          final confirmed = await confirmPosSignOutWithOutboxGuard(
-            this.context,
-            pendingOutboxCount: latestPending,
-            isMy: isMy,
-          );
-          if (!confirmed || !mounted) return;
-          await ref.read(staffAuthControllerProvider.notifier).logout();
-        }());
-      },
-      countTenantPendingOutbox: () =>
-          ref.read(posWorkspaceControllerProvider.notifier).countPendingOutboxAcrossAllBranches(),
-      onForceResync: () => ref.read(posWorkspaceControllerProvider.notifier).syncCatalog(),
-      onClearLocalCache: () =>
-          ref.read(posWorkspaceControllerProvider.notifier).clearLocalCatalogCache(),
       onProfileUpdated: (updated) {
         ref
             .read(staffAuthControllerProvider.notifier)
             .updateCurrentSessionProfile(fullName: updated.fullName, phone: updated.phone);
       },
-      readCurrentRefreshToken: () async =>
-          (await ref.read(posTokenStorageProvider).readTokens())?.refreshToken,
     );
   }
 
@@ -591,10 +547,28 @@ class _PosShellScreenState extends ConsumerState<PosShellScreen> {
         onOpenProfileSettings: () => _openProfileSettingsSheet(context, isMy: isMy),
         onOpenPrinterSettings: () => _openPrinterSettings(context),
         onOpenDisplayPreferences: () => _openDisplayPreferences(context),
+        onOpenShift:
+            (PosPermissions(widget.session.permissions).canAccessShifts &&
+                resolvedBranchId.isNotEmpty)
+            ? () => _openShiftSheet(context, isMy: isMy)
+            : null,
+        onOpenPinSwitch: resolvedBranchId.isNotEmpty
+            ? () => _openPinSwitchSheet(context, isMy: isMy)
+            : null,
+        onOpenSecuritySettings: () => _openSecuritySettings(context),
         onOpenSyncData: () => _openSyncData(context),
         onOpenApiLogs: () => _openApiLogsScreen(context, isMy: isMy),
       ),
     };
+  }
+
+  Future<void> _openSecuritySettings(BuildContext context) async {
+    if (GoRouter.maybeOf(context) != null) {
+      await context.push<void>(PosRoutes.securitySettings);
+      return;
+    }
+    await Navigator.of(context)
+        .push<void>(MaterialPageRoute<void>(builder: (_) => const PosSecuritySettingsScreen()));
   }
 
   Future<void> _openPrinterSettings(BuildContext context) async {
@@ -865,7 +839,7 @@ class _PosShellScreenState extends ConsumerState<PosShellScreen> {
           ),
           IconButton(
             key: const ValueKey<String>('pos-profile-settings-button'),
-            tooltip: isMy ? 'အကောင့်နှင့် ဆက်တင်များ' : 'Profile & Settings',
+            tooltip: isMy ? 'ပရိုဖိုင် စီမံရန်' : 'Manage Profile',
             constraints: const BoxConstraints(
               minWidth: AppTouchTarget.minSize,
               minHeight: AppTouchTarget.minSize,
@@ -1050,7 +1024,6 @@ class _PosSwitchRow extends StatelessWidget {
   const _PosSwitchRow({
     super.key,
     required this.title,
-    this.subtitle,
     required this.value,
     required this.onChanged,
     required this.isMy,
@@ -1058,7 +1031,6 @@ class _PosSwitchRow extends StatelessWidget {
   });
 
   final String title;
-  final String? subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
   final bool isMy;
@@ -1077,28 +1049,12 @@ class _PosSwitchRow extends StatelessWidget {
           child: Row(
             children: <Widget>[
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      title,
-                      style: AppTypography.withMyanmarSafety(
-                        AppTypography.body(colors.textPrimary, myanmar: isMy),
-                        forceLineHeight: isMy,
-                      ),
-                    ),
-                    if (subtitle != null && subtitle!.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle!,
-                        style: AppTypography.withMyanmarSafety(
-                          AppTypography.caption(colors.textMuted, myanmar: isMy),
-                          forceLineHeight: isMy,
-                        ),
-                      ),
-                    ],
-                  ],
+                child: Text(
+                  title,
+                  style: AppTypography.withMyanmarSafety(
+                    AppTypography.body(colors.textPrimary, myanmar: isMy),
+                    forceLineHeight: isMy,
+                  ),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -1931,7 +1887,7 @@ class _RegisterTabState extends ConsumerState<_RegisterTab> {
                                 label: inCartQty != null
                                     ? '×$inCartQty'
                                     : (widget.isMy ? 'ထည့်' : 'Add'),
-                                icon: Icons.add_rounded,
+                                icon: inCartQty != null ? null : Icons.add_rounded,
                                 variant: inCartQty != null
                                     ? VelaButtonVariant.primary
                                     : VelaButtonVariant.tonal,
@@ -2163,6 +2119,10 @@ class _CartCheckoutPanelState extends ConsumerState<_CartCheckoutPanel> {
               unitId: line.unit.unitId,
               quantity: line.quantity,
               actualUnitPrice: line.unitPrice,
+              discountType: line.hasLineDiscount
+                  ? (line.discountType == PosDiscountType.percentage ? 'PERCENTAGE' : 'FIXED')
+                  : null,
+              discountValue: line.hasLineDiscount ? line.discountValue.trim() : null,
             ),
           )
           .toList(growable: false),
@@ -2353,6 +2313,9 @@ class _CartCheckoutPanelState extends ConsumerState<_CartCheckoutPanel> {
                     index: i,
                     line: workspace.cart[i],
                     lineTotal: totals.lineTotals[i],
+                    itemDiscountAmount: i < totals.lineDiscountAmounts.length
+                        ? totals.lineDiscountAmounts[i]
+                        : Decimal.zero,
                     session: widget.session,
                     isMy: widget.isMy,
                   ),
@@ -2466,18 +2429,81 @@ class _CartCheckoutPanelState extends ConsumerState<_CartCheckoutPanel> {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xs),
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xs,
-                  children: PosPaymentMethod.values
-                      .map(
-                        (method) => ChoiceChip(
-                          label: Text(method.label),
-                          selected: workspace.paymentMethod == method,
-                          onSelected: (_) => controller.setPaymentMethod(method),
+                Builder(
+                  builder: (BuildContext pillCtx) {
+                    final shopProfile = workspace.shopProfile;
+                    final enabledMethods =
+                        shopProfile?.enabledPaymentMethods ?? PosShopProfile.orderedPaymentMethods;
+                    final hapticsEnabled = ref.watch(posPreferencesProvider).hapticsEnabled;
+                    final creditLabel =
+                        shopProfile?.shopCreditLabel(isMy: widget.isMy) ??
+                        (widget.isMy ? 'ဆိုင်အကြွေး' : 'Shop Credit');
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Wrap(
+                          key: const ValueKey<String>('pos-payment-method-pills'),
+                          spacing: AppSpacing.xs + 2,
+                          runSpacing: 0,
+                          children: <Widget>[
+                            for (final method in enabledMethods)
+                              _PosPaymentMethodPill(
+                                key: ValueKey<String>('pos-pay-pill-${method.apiValue}'),
+                                label:
+                                    shopProfile?.pillLabelFor(method) ??
+                                    PosShopProfile.defaultPillLabelFor(method),
+                                selected:
+                                    !workspace.isCreditSale && workspace.paymentMethod == method,
+                                isMy: widget.isMy,
+                                onTap: () {
+                                  if (hapticsEnabled) {
+                                    unawaited(HapticFeedback.selectionClick());
+                                  }
+                                  controller.setPaymentMethod(method);
+                                },
+                              ),
+                            _PosPaymentMethodPill(
+                              key: const ValueKey<String>('pos-pay-pill-SHOP_CREDIT'),
+                              label: creditLabel,
+                              selected: workspace.isCreditSale,
+                              enabled: workspace.canUseCreditSale || workspace.isCreditSale,
+                              isMy: widget.isMy,
+                              onTap: () {
+                                if (!workspace.canUseCreditSale && !workspace.isCreditSale) {
+                                  VelaToast.show(
+                                    pillCtx,
+                                    title: widget.isMy
+                                        ? 'ဖောက်သည်အကောင့် ရွေးချယ်ပါ'
+                                        : 'Select a customer first',
+                                    description: widget.isMy
+                                        ? 'ဆိုင်အကြွေး (Shop Credit) အသုံးပြုရန် မှတ်ပုံတင်ထားသော ဖောက်သည်ကို ဦးစွာရွေးပါ။'
+                                        : 'Shop Credit is only available for registered customers.',
+                                    tone: VelaStatusTone.warning,
+                                    isMyanmar: widget.isMy,
+                                  );
+                                  return;
+                                }
+                                if (hapticsEnabled) {
+                                  unawaited(HapticFeedback.selectionClick());
+                                }
+                                controller.setCreditSale(!workspace.isCreditSale);
+                              },
+                            ),
+                          ],
                         ),
-                      )
-                      .toList(growable: false),
+                        if (workspace.isCreditSale) ...<Widget>[
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            widget.isMy
+                                ? 'ကျန်ငွေကို ဖောက်သည်အကြွေးစာရင်း (AR) သို့ ထည့်သွင်းပါမည်။'
+                                : 'Unpaid balance will be recorded on the customer credit account (AR).',
+                            style: AppTypography.caption(colors.accent, myanmar: widget.isMy),
+                          ),
+                        ],
+                      ],
+                    );
+                  },
                 ),
                 if (workspace.splitTenders.isNotEmpty) ...<Widget>[
                   const SizedBox(height: AppSpacing.sm),
@@ -2488,7 +2514,7 @@ class _CartCheckoutPanelState extends ConsumerState<_CartCheckoutPanel> {
                       for (var i = 0; i < workspace.splitTenders.length; i++)
                         InputChip(
                           label: Text(
-                            '${workspace.splitTenders[i].paymentMethod.label}: ${MoneyFormatter.formatMoney(workspace.splitTenders[i].amount, scale: widget.session.currencyScale, currency: widget.session.defaultCurrency)}',
+                            '${workspace.shopProfile?.pillLabelFor(workspace.splitTenders[i].paymentMethod) ?? PosShopProfile.defaultPillLabelFor(workspace.splitTenders[i].paymentMethod)}: ${MoneyFormatter.formatMoney(workspace.splitTenders[i].amount, scale: widget.session.currencyScale, currency: widget.session.defaultCurrency)}',
                             style: AppTypography.caption(colors.textPrimary),
                           ),
                           onDeleted: () => controller.removeSplitTenderAt(i),
@@ -2540,21 +2566,8 @@ class _CartCheckoutPanelState extends ConsumerState<_CartCheckoutPanel> {
                     ),
                   ],
                 ),
-                if (workspace.canUseCreditSale) ...<Widget>[
-                  const SizedBox(height: AppSpacing.xs),
-                  _PosSwitchRow(
-                    key: const ValueKey<String>('pos-credit-sale-switch'),
-                    title: widget.isMy ? 'အကြွေးအရောင်း (Credit / AR)' : 'Credit Sale (Account AR)',
-                    subtitle: widget.isMy
-                        ? 'ကျန်ငွေကို ဖောက်သည်အကြွေးစာရင်းသို့ ထည့်မည်'
-                        : 'Record unpaid balance on customer credit account',
-                    value: workspace.isCreditSale,
-                    onChanged: controller.setCreditSale,
-                    isMy: widget.isMy,
-                    enableHaptics: ref.watch(posPreferencesProvider).hapticsEnabled,
-                  ),
-                ],
-                if (workspace.paymentMethod == PosPaymentMethod.cash) ...<Widget>[
+                if (!workspace.isCreditSale &&
+                    workspace.paymentMethod == PosPaymentMethod.cash) ...<Widget>[
                   const SizedBox(height: AppSpacing.xs + 2),
                   Wrap(
                     spacing: AppSpacing.xs,
@@ -2647,9 +2660,25 @@ class _CartCheckoutPanelState extends ConsumerState<_CartCheckoutPanel> {
                             currency: widget.session.defaultCurrency,
                           ),
                         ),
-                        if (totals.discountAmount > Decimal.zero)
+                        if (totals.lineDiscountTotal > Decimal.zero &&
+                            totals.invoiceDiscountAmount > Decimal.zero) ...<Widget>[
                           _TotalRow(
-                            label: widget.isMy ? 'လျှော့စျေး' : 'Discount',
+                            label: widget.isMy ? 'ပစ္စည်းလျှော့ဈေးများ' : 'Item Discounts',
+                            value:
+                                '-${MoneyFormatter.formatMoney(totals.lineDiscountTotal.toString(), scale: widget.session.currencyScale, currency: widget.session.defaultCurrency)}',
+                            valueColor: colors.warning,
+                          ),
+                          _TotalRow(
+                            label: widget.isMy ? 'ဘောက်ချာလျှော့ဈေး' : 'Bill Discount',
+                            value:
+                                '-${MoneyFormatter.formatMoney(totals.invoiceDiscountAmount.toString(), scale: widget.session.currencyScale, currency: widget.session.defaultCurrency)}',
+                            valueColor: colors.warning,
+                          ),
+                        ] else if (totals.discountAmount > Decimal.zero)
+                          _TotalRow(
+                            label: totals.lineDiscountTotal > Decimal.zero
+                                ? (widget.isMy ? 'ပစ္စည်းလျှော့ဈေးများ' : 'Item Discounts')
+                                : (widget.isMy ? 'လျှော့စျေး' : 'Discount'),
                             value:
                                 '-${MoneyFormatter.formatMoney(totals.discountAmount.toString(), scale: widget.session.currencyScale, currency: widget.session.defaultCurrency)}',
                             valueColor: colors.warning,
@@ -2711,11 +2740,139 @@ class _CartCheckoutPanelState extends ConsumerState<_CartCheckoutPanel> {
   }
 }
 
+class _PosPaymentMethodPill extends StatelessWidget {
+  const _PosPaymentMethodPill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    required this.isMy,
+    this.enabled = true,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final bool isMy;
+  final bool enabled;
+
+  static const LinearGradient _lightSelectedGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: <Color>[Color(0xFF3C54E8), Color(0xFF2D43D6)],
+  );
+
+  static const LinearGradient _darkSelectedGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: <Color>[Color(0xFF4B65FF), Color(0xFF344CE6)],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final highContrast = context.isHighContrast;
+    final bool hasMyanmar = isMy || VelaConstants.containsMyanmar(label);
+    final double pillHeight = hasMyanmar ? 36.0 : 34.0;
+
+    final Color textColor = selected
+        ? colors.onPrimary
+        : (enabled ? colors.textPrimary : colors.textSecondary);
+
+    final BoxDecoration decoration = selected
+        ? BoxDecoration(
+            color: highContrast ? colors.primary : null,
+            gradient: highContrast
+                ? null
+                : (isDark ? _darkSelectedGradient : _lightSelectedGradient),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: highContrast
+                ? Border.all(color: colors.primary, width: 1.5)
+                : (isDark
+                      ? Border.all(color: Colors.white.withValues(alpha: 0.14), width: 1)
+                      : null),
+            boxShadow: highContrast
+                ? const <BoxShadow>[]
+                : <BoxShadow>[
+                    BoxShadow(
+                      color: isDark ? const Color(0x523B55FF) : const Color(0x472D43D6),
+                      blurRadius: isDark ? 8 : 5,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+          )
+        : BoxDecoration(
+            color: enabled ? colors.surface : colors.surfaceSubtle,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(
+              color: highContrast ? colors.controlBorder : colors.border,
+              width: highContrast ? 1.5 : 1,
+            ),
+          );
+
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: VelaScaleTap(
+          pressedScale: 0.96,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            splashColor: colors.accent.withValues(alpha: 0.12),
+            highlightColor: colors.accent.withValues(alpha: 0.06),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: AppTouchTarget.minSize,
+                minHeight: AppTouchTarget.minSize,
+              ),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: AnimatedContainer(
+                  duration: AppMotion.duration(context, AppMotion.fast),
+                  curve: AppMotion.curve(context, AppMotion.curveStandard),
+                  constraints: BoxConstraints(minHeight: pillHeight),
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: hasMyanmar ? 4 : 5),
+                  decoration: decoration,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      Text(
+                        label,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.withMyanmarSafety(
+                          AppTypography.body(textColor, myanmar: hasMyanmar).copyWith(
+                            fontSize: 12.5,
+                            height: hasMyanmar ? AppTypography.myanmarLineHeight : 1.2,
+                            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                          ),
+                          forceLineHeight: hasMyanmar,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _CartLineTile extends ConsumerWidget {
   const _CartLineTile({
     required this.index,
     required this.line,
     required this.lineTotal,
+    required this.itemDiscountAmount,
     required this.session,
     required this.isMy,
   });
@@ -2723,8 +2880,54 @@ class _CartLineTile extends ConsumerWidget {
   final int index;
   final PosCartLine line;
   final Decimal lineTotal;
+  final Decimal itemDiscountAmount;
   final StaffSession session;
   final bool isMy;
+
+  Future<void> _showItemDiscountSheet(BuildContext context, PosWorkspaceController controller) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (BuildContext sheetCtx) => _ItemDiscountBottomSheet(
+        productName: line.product.name,
+        initialType: line.discountType == PosDiscountType.none
+            ? PosDiscountType.fixed
+            : line.discountType,
+        initialValue: line.discountValue,
+        currency: session.defaultCurrency,
+        isMy: isMy,
+        onApply: (PosDiscountType type, String value) {
+          controller.setLineDiscount(index, type: type, value: value);
+        },
+      ),
+    );
+  }
+
+  void _removeLineWithUndo(
+    BuildContext context,
+    PosWorkspaceController controller, {
+    required bool hapticsEnabled,
+  }) {
+    final removedLine = line;
+    final removedIndex = index;
+    if (hapticsEnabled) {
+      unawaited(HapticFeedback.mediumImpact());
+    }
+    controller.updateLineQuantity(removedIndex, '0');
+    VelaToast.show(
+      context,
+      title: isMy
+          ? '${removedLine.product.name} ဖယ်ရှားပြီး'
+          : 'Removed ${removedLine.product.name}',
+      description: isMy ? 'စျေးခြင်းမှ ဖယ်ရှားလိုက်ပါပြီ' : 'Removed from current cart.',
+      tone: VelaStatusTone.info,
+      actionLabel: isMy ? 'ပြန်ထည့်' : 'Undo',
+      onAction: () => controller.restoreLine(removedIndex, removedLine),
+      isMyanmar: isMy,
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -2732,97 +2935,307 @@ class _CartLineTile extends ConsumerWidget {
     final controller = ref.read(posWorkspaceControllerProvider.notifier);
     final hapticsEnabled = ref.watch(posPreferencesProvider).hapticsEnabled;
 
-    return _PosSurfaceCard(
-      padding: const EdgeInsets.all(AppSpacing.md),
+    return Dismissible(
+      key: ValueKey<String>('pos-cart-dismissible-${line.product.productId}-${line.unit.unitId}'),
+      direction: DismissDirection.endToStart,
+      dismissThresholds: const <DismissDirection, double>{DismissDirection.endToStart: 0.35},
+      background: Container(
+        key: ValueKey<String>('pos-cart-delete-bg-${line.product.productId}'),
+        decoration: BoxDecoration(
+          color: colors.dangerSolid,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        alignment: AlignmentDirectional.centerEnd,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(Icons.delete_outline_rounded, color: colors.onDanger, size: 20),
+            const SizedBox(width: AppSpacing.xs + 2),
+            Text(
+              isMy ? 'ဖျက်မည်' : 'Delete',
+              style: AppTypography.label(colors.onDanger, myanmar: isMy),
+            ),
+          ],
+        ),
+      ),
+      onDismissed: (_) => _removeLineWithUndo(context, controller, hapticsEnabled: hapticsEnabled),
+      child: _PosSurfaceCard(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    line.product.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.bodyStrong(colors.textPrimary, myanmar: isMy),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  MoneyFormatter.formatMoney(
+                    lineTotal.toString(),
+                    scale: session.currencyScale,
+                    currency: session.defaultCurrency,
+                  ),
+                  style: AppTypography.financialAmount(colors.primary),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: <Widget>[
+                if (line.product.units.length > 1)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceSubtle,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: DropdownButton<String>(
+                      value: line.unit.unitId,
+                      isDense: true,
+                      underline: const SizedBox.shrink(),
+                      items: line.product.units
+                          .map(
+                            (u) =>
+                                DropdownMenuItem<String>(value: u.unitId, child: Text(u.unitCode)),
+                          )
+                          .toList(growable: false),
+                      onChanged: (nextId) {
+                        if (nextId == null) return;
+                        final chosen = line.product.units.firstWhere((u) => u.unitId == nextId);
+                        controller.selectLineUnit(index, chosen);
+                      },
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: Text(
+                      '${MoneyFormatter.formatMoney(line.unitPrice, scale: session.currencyScale, currency: session.defaultCurrency)} / ${line.unit.unitCode}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption(colors.textMuted),
+                    ),
+                  ),
+                if (line.product.units.length > 1) const Spacer(),
+                const SizedBox(width: AppSpacing.xs),
+                InkWell(
+                  key: ValueKey<String>('pos-cart-line-discount-${line.product.productId}'),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  onTap: () => _showItemDiscountSheet(context, controller),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: itemDiscountAmount > Decimal.zero
+                          ? colors.warningSoft
+                          : colors.surfaceSubtle,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      border: Border.all(
+                        color: itemDiscountAmount > Decimal.zero ? colors.warning : colors.border,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(
+                          Icons.local_offer_outlined,
+                          size: 13,
+                          color: itemDiscountAmount > Decimal.zero
+                              ? colors.warning
+                              : colors.textMuted,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          itemDiscountAmount > Decimal.zero
+                              ? (line.discountType == PosDiscountType.percentage
+                                    ? '-${line.discountValue.trim()}%'
+                                    : '-${MoneyFormatter.formatMoney(itemDiscountAmount.toString(), scale: session.currencyScale, currency: '')}')
+                              : '%',
+                          style:
+                              AppTypography.caption(
+                                itemDiscountAmount > Decimal.zero
+                                    ? colors.warning
+                                    : colors.textMuted,
+                              ).copyWith(
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: AppTypography.tabularFeatures,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                VelaQtyStepper(
+                  key: ValueKey<String>('pos-cart-qty-stepper-${line.product.productId}'),
+                  quantity: line.quantity,
+                  step: '1',
+                  minQuantity: '1',
+                  compact: true,
+                  isMyanmar: isMy,
+                  itemLabel: line.product.name,
+                  enableHaptics: hapticsEnabled,
+                  onChanged: (nextQty) => controller.updateLineQuantity(index, nextQty),
+                  onRemove: () =>
+                      _removeLineWithUndo(context, controller, hapticsEnabled: hapticsEnabled),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ItemDiscountBottomSheet extends StatefulWidget {
+  const _ItemDiscountBottomSheet({
+    required this.productName,
+    required this.initialType,
+    required this.initialValue,
+    required this.currency,
+    required this.isMy,
+    required this.onApply,
+  });
+
+  final String productName;
+  final PosDiscountType initialType;
+  final String initialValue;
+  final String currency;
+  final bool isMy;
+  final void Function(PosDiscountType type, String value) onApply;
+
+  @override
+  State<_ItemDiscountBottomSheet> createState() => _ItemDiscountBottomSheetState();
+}
+
+class _ItemDiscountBottomSheetState extends State<_ItemDiscountBottomSheet> {
+  late PosDiscountType _selectedType;
+  late final TextEditingController _textController;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedType = widget.initialType;
+    _textController = TextEditingController(text: widget.initialValue);
+  }
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final isMy = widget.isMy;
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.xs,
+        AppSpacing.lg,
+        MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          Text(
+            isMy ? 'ပစ္စည်းလျှော့ဈေး' : 'Item Discount',
+            style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMy),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            widget.productName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.caption(colors.textSecondary, myanmar: true),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          VelaSegmentedControl<PosDiscountType>(
+            key: const ValueKey<String>('pos-line-discount-type-toggle'),
+            isMyanmar: isMy,
+            selectedValue: _selectedType,
+            options: <VelaSegmentOption<PosDiscountType>>[
+              VelaSegmentOption<PosDiscountType>(
+                value: PosDiscountType.none,
+                label: isMy ? 'မရှိ' : 'None',
+              ),
+              VelaSegmentOption<PosDiscountType>(
+                value: PosDiscountType.fixed,
+                label: isMy ? 'ပမာဏ' : 'Fixed',
+              ),
+              const VelaSegmentOption<PosDiscountType>(
+                value: PosDiscountType.percentage,
+                label: '%',
+              ),
+            ],
+            onChanged: (nextType) {
+              setState(() {
+                _selectedType = nextType;
+                if (nextType == PosDiscountType.none) {
+                  _textController.clear();
+                }
+              });
+            },
+          ),
+          if (_selectedType != PosDiscountType.none) ...<Widget>[
+            const SizedBox(height: AppSpacing.md),
+            VelaTextField(
+              fieldKey: const ValueKey<String>('pos-line-discount-value-input'),
+              controller: _textController,
+              normalizeMyanmarDigits: true,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              label: _selectedType == PosDiscountType.percentage
+                  ? (isMy ? 'လျှော့ဈေး (%)' : 'Discount (%)')
+                  : (isMy
+                        ? 'လျှော့ဈေး ပမာဏ (${widget.currency})'
+                        : 'Discount Amount (${widget.currency})'),
+              prefixText: _selectedType == PosDiscountType.percentage ? '%' : widget.currency,
+              isMyanmar: isMy,
+            ),
+          ],
+          const SizedBox(height: AppSpacing.md),
           Row(
             children: <Widget>[
               Expanded(
-                child: Text(
-                  line.product.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.bodyStrong(colors.textPrimary, myanmar: isMy),
+                child: VelaButton(
+                  key: const ValueKey<String>('pos-line-discount-clear-button'),
+                  label: isMy ? 'ရှင်းမည်' : 'Clear',
+                  variant: VelaButtonVariant.secondary,
+                  fullWidth: true,
+                  isMyanmar: isMy,
+                  onPressed: () {
+                    widget.onApply(PosDiscountType.none, '');
+                    Navigator.of(context).pop();
+                  },
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              Text(
-                MoneyFormatter.formatMoney(
-                  lineTotal.toString(),
-                  scale: session.currencyScale,
-                  currency: session.defaultCurrency,
+              Expanded(
+                flex: 2,
+                child: VelaButton(
+                  key: const ValueKey<String>('pos-line-discount-apply-button'),
+                  label: isMy ? 'အသုံးပြုမည်' : 'Apply',
+                  variant: VelaButtonVariant.primary,
+                  fullWidth: true,
+                  isMyanmar: isMy,
+                  onPressed: () {
+                    widget.onApply(
+                      _selectedType,
+                      normalizeMyanmarDigits(_textController.text.trim()),
+                    );
+                    Navigator.of(context).pop();
+                  },
                 ),
-                style: AppTypography.financialAmount(colors.primary),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Row(
-            children: <Widget>[
-              if (line.product.units.length > 1)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceSubtle,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: DropdownButton<String>(
-                    value: line.unit.unitId,
-                    isDense: true,
-                    underline: const SizedBox.shrink(),
-                    items: line.product.units
-                        .map(
-                          (u) => DropdownMenuItem<String>(value: u.unitId, child: Text(u.unitCode)),
-                        )
-                        .toList(growable: false),
-                    onChanged: (nextId) {
-                      if (nextId == null) return;
-                      final chosen = line.product.units.firstWhere((u) => u.unitId == nextId);
-                      controller.selectLineUnit(index, chosen);
-                    },
-                  ),
-                )
-              else
-                Expanded(
-                  child: Text(
-                    '${MoneyFormatter.formatMoney(line.unitPrice, scale: session.currencyScale, currency: session.defaultCurrency)} / ${line.unit.unitCode}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.caption(colors.textMuted),
-                  ),
-                ),
-              if (line.product.units.length > 1) const Spacer(),
-              const SizedBox(width: AppSpacing.xs),
-              VelaQtyStepper(
-                key: ValueKey<String>('pos-cart-qty-stepper-${line.product.productId}'),
-                quantity: line.quantity,
-                step: '1',
-                minQuantity: '1',
-                compact: true,
-                isMyanmar: isMy,
-                itemLabel: line.product.name,
-                enableHaptics: hapticsEnabled,
-                onChanged: (nextQty) => controller.updateLineQuantity(index, nextQty),
-                onRemove: () {
-                  final removedLine = line;
-                  final removedIndex = index;
-                  controller.updateLineQuantity(removedIndex, '0');
-                  VelaToast.show(
-                    context,
-                    title: isMy
-                        ? '${removedLine.product.name} ဖယ်ရှားပြီး'
-                        : 'Removed ${removedLine.product.name}',
-                    description: isMy
-                        ? 'စျေးခြင်းမှ ဖယ်ရှားလိုက်ပါပြီ'
-                        : 'Removed from current cart.',
-                    tone: VelaStatusTone.info,
-                    actionLabel: isMy ? 'ပြန်ထည့်' : 'Undo',
-                    onAction: () => controller.restoreLine(removedIndex, removedLine),
-                    isMyanmar: isMy,
-                  );
-                },
               ),
             ],
           ),

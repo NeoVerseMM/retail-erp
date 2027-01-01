@@ -23,6 +23,7 @@ import {
 } from "../../cash-management/application/pos-access.facade.js";
 import {
   type ComputedCartResult,
+  type DiscountTypeValue,
   type InvoiceDiscountInput,
   calculateCartTotals,
 } from "../../sales/domain/sales-calculator.js";
@@ -154,6 +155,8 @@ export class DiscountOverrideFacade {
         readonly unitId?: string;
         readonly quantity: string;
         readonly actualUnitPrice?: string;
+        readonly discountType?: DiscountTypeValue | null;
+        readonly discountValue?: string | null;
       }>;
       readonly invoiceDiscount?: InvoiceDiscountInput | null;
       readonly reason: string;
@@ -202,6 +205,8 @@ export class DiscountOverrideFacade {
             quantity: item.quantity,
             catalogUnitPrice: meta.catalogUnitPrice,
             actualUnitPrice: item.actualUnitPrice,
+            discountType: item.discountType,
+            discountValue: item.discountValue,
             productTaxRate: meta.productTaxRate,
             isTaxExempt: meta.isTaxExempt,
           };
@@ -391,6 +396,8 @@ export class DiscountOverrideFacade {
         readonly unitId?: string;
         readonly quantity: string;
         readonly actualUnitPrice?: string;
+        readonly discountType?: DiscountTypeValue | null;
+        readonly discountValue?: string | null;
       }>;
       readonly invoiceDiscount?: InvoiceDiscountInput | null;
       readonly reason: string;
@@ -450,6 +457,8 @@ export class DiscountOverrideFacade {
           quantity: item.quantity,
           catalogUnitPrice: meta.catalogUnitPrice,
           actualUnitPrice: item.actualUnitPrice,
+          discountType: item.discountType,
+          discountValue: item.discountValue,
           productTaxRate: meta.productTaxRate,
           isTaxExempt: meta.isTaxExempt,
         };

@@ -90,6 +90,18 @@ describe("BRANCH_QUERY_KEYS", () => {
       "tenant-a",
       { search: "HQ" },
     ]);
+    expect(queryKeys.offlineConflicts.openCount("tenant-a", "branch-1")).toEqual([
+      "offline-conflicts",
+      "tenant-a",
+      "open-count",
+      "branch-1",
+    ]);
+    expect(queryKeys.offlineConflicts.list("tenant-a", { status: "OPEN", page: 1 })).toEqual([
+      "offline-conflicts",
+      "tenant-a",
+      "list",
+      { status: "OPEN", page: 1 },
+    ]);
 
     queryClient.setQueryData(queryKeys.shopProfile("tenant-a"), {
       tenantId: "tenant-a",

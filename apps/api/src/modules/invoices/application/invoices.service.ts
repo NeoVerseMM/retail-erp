@@ -341,6 +341,8 @@ export class InvoicesService {
         readonly unitId?: string;
         readonly quantity: string;
         readonly actualUnitPrice?: string;
+        readonly discountType?: DiscountTypeValue | null;
+        readonly discountValue?: string | null;
       }>;
     },
   ): Promise<SerializedInvoiceDetail> {
@@ -378,6 +380,9 @@ export class InvoicesService {
           baseQuantity: line.baseQuantity,
           catalogUnitPrice: line.catalogUnitPrice,
           actualUnitPrice: line.actualUnitPrice,
+          discountType: line.discountType,
+          discountValue: line.discountValue,
+          itemDiscountAmount: line.itemDiscountAmount,
           discountAmount: line.discountAmount,
           taxRate: line.taxRate,
           taxAmount: line.taxAmount,
@@ -388,7 +393,7 @@ export class InvoicesService {
             ? {
                 discountType: computed.invoiceDiscountType,
                 discountValue: computed.invoiceDiscountValue,
-                computedAmount: computed.discountTotal,
+                computedAmount: computed.invoiceDiscountAmount,
                 reason: input.invoiceDiscount?.reason?.trim() || null,
                 appliedById: principal.actorId,
               }
@@ -427,6 +432,8 @@ export class InvoicesService {
         readonly unitId?: string;
         readonly quantity: string;
         readonly actualUnitPrice?: string;
+        readonly discountType?: DiscountTypeValue | null;
+        readonly discountValue?: string | null;
       }>;
     },
   ): Promise<SerializedInvoiceDetail> {
@@ -461,6 +468,8 @@ export class InvoicesService {
             unitId: item.unitId,
             quantity: item.quantity,
             actualUnitPrice: item.actualUnitPrice,
+            discountType: item.discountType,
+            discountValue: item.discountValue,
           };
         });
       const nextDiscount =
@@ -503,6 +512,9 @@ export class InvoicesService {
           baseQuantity: line.baseQuantity,
           catalogUnitPrice: line.catalogUnitPrice,
           actualUnitPrice: line.actualUnitPrice,
+          discountType: line.discountType,
+          discountValue: line.discountValue,
+          itemDiscountAmount: line.itemDiscountAmount,
           discountAmount: line.discountAmount,
           taxRate: line.taxRate,
           taxAmount: line.taxAmount,
@@ -513,7 +525,7 @@ export class InvoicesService {
             ? {
                 discountType: computed.invoiceDiscountType,
                 discountValue: computed.invoiceDiscountValue,
-                computedAmount: computed.discountTotal,
+                computedAmount: computed.invoiceDiscountAmount,
                 reason: nextDiscount?.reason?.trim() || null,
                 appliedById: principal.actorId,
               }
@@ -671,6 +683,8 @@ export class InvoicesService {
                   unitId: item.unitId,
                   quantity: item.quantity,
                   actualUnitPrice: item.actualUnitPrice,
+                  discountType: item.discountType,
+                  discountValue: item.discountValue,
                 };
               }),
               invoiceDiscount: draft.discount,
@@ -805,12 +819,16 @@ export class InvoicesService {
               baseQuantity: line.baseQuantity,
               catalogUnitPrice: line.catalogUnitPrice,
               actualUnitPrice: line.actualUnitPrice,
+              discountType: line.discountType,
+              discountValue: line.discountValue,
+              itemDiscountAmount: line.itemDiscountAmount,
               discountAmount: line.discountAmount,
               taxRate: line.taxRate,
               taxAmount: line.taxAmount,
               lineTotal: line.lineTotal,
               priceOverrideApprovedById:
-                compareDecimal(line.actualUnitPrice, line.catalogUnitPrice) < 0
+                compareDecimal(line.actualUnitPrice, line.catalogUnitPrice) < 0 ||
+                compareDecimal(line.itemDiscountAmount, "0") > 0
                   ? (override?.approvedById ?? null)
                   : null,
             })),
@@ -819,7 +837,7 @@ export class InvoicesService {
                 ? {
                     discountType: computed.invoiceDiscountType,
                     discountValue: computed.invoiceDiscountValue,
-                    computedAmount: computed.discountTotal,
+                    computedAmount: computed.invoiceDiscountAmount,
                     reason: draft.discount?.reason?.trim() || null,
                     appliedById: draft.discount?.appliedById ?? principal.actorId,
                     approvedById: override?.approvedById ?? null,

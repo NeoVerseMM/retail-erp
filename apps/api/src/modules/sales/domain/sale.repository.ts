@@ -16,6 +16,9 @@ export interface SaleItemRecord {
   readonly conversionFactor: string;
   readonly catalogUnitPrice: string;
   readonly actualUnitPrice: string;
+  readonly discountType: DiscountTypeValue | null;
+  readonly discountValue: string | null;
+  readonly discountAmount: string;
   readonly lineTotal: string;
 }
 
@@ -110,6 +113,8 @@ export interface CompletedSaleByIdempotencyKeyRecord {
     readonly unitId: string;
     readonly quantity: string;
     readonly actualUnitPrice: string;
+    readonly discountType: DiscountTypeValue | null;
+    readonly discountValue: string | null;
   }>;
   readonly oversoldItems: ReadonlyArray<{
     readonly productId: string;
@@ -157,6 +162,8 @@ export interface LockedSaleForMutation {
     readonly unitId: string;
     readonly quantity: string;
     readonly actualUnitPrice: string;
+    readonly discountType: DiscountTypeValue | null;
+    readonly discountValue: string | null;
   }>;
 }
 
@@ -199,6 +206,9 @@ export interface SaleRepositoryPort {
       readonly conversionFactor: string;
       readonly catalogUnitPrice: string;
       readonly actualUnitPrice: string;
+      readonly discountType: DiscountTypeValue | null;
+      readonly discountValue: string | null;
+      readonly discountAmount: string;
       readonly lineTotal: string;
     }>;
   }): Promise<SaleRecord>;
@@ -224,6 +234,9 @@ export interface SaleRepositoryPort {
       readonly conversionFactor: string;
       readonly catalogUnitPrice: string;
       readonly actualUnitPrice: string;
+      readonly discountType: DiscountTypeValue | null;
+      readonly discountValue: string | null;
+      readonly discountAmount: string;
       readonly lineTotal: string;
     }>;
   }): Promise<SaleRecord>;

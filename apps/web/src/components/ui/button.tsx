@@ -28,12 +28,12 @@ const buttonVariants = cva(
           "erp-lg-host erp-btn-floating-danger relative overflow-hidden border text-white",
       },
       size: {
-        xs: "erp-type-label min-h-[max(var(--button-height-xs),var(--target-size))] gap-[var(--button-icon-gap-sm)] rounded-[var(--radius-button)] px-[var(--button-padding-inline-xs)] py-[var(--button-padding-block-xs)] [&>svg]:size-3.5",
+        xs: "erp-type-label min-h-[max(var(--button-height-xs),var(--target-size))] gap-[var(--button-icon-gap-sm)] rounded-[var(--radius-button)] px-[var(--button-padding-inline-xs)] py-[var(--button-padding-block-xs)] [&>svg]:size-3",
         sm: "erp-type-button-label min-h-[max(var(--button-height-sm),var(--target-size))] gap-[var(--button-icon-gap-sm)] rounded-[var(--radius-button)] px-[var(--button-padding-inline-sm)] py-[var(--button-padding-block-sm)] [&>svg]:size-3.5",
         default:
-          "erp-type-button-label min-h-[max(var(--button-height-md),var(--target-size))] gap-[var(--button-icon-gap)] rounded-[var(--radius-button)] px-[var(--button-padding-inline-md)] py-[var(--button-padding-block-md)] [&>svg]:size-4",
+          "erp-type-button-label min-h-[max(var(--button-height-md),var(--target-size))] gap-[var(--button-icon-gap)] rounded-[var(--radius-button)] px-[var(--button-padding-inline-md)] py-[var(--button-padding-block-md)] [&>svg]:size-3.5",
         lg: "erp-type-button-label min-h-[max(var(--button-height-lg),var(--target-size))] gap-[var(--button-icon-gap)] rounded-[var(--radius-button)] px-[var(--button-padding-inline-lg)] py-[var(--button-padding-block-lg)] [&>svg]:size-4",
-        icon: "erp-type-button-label min-h-[max(var(--button-height-icon),var(--target-size))] min-w-[max(var(--button-height-icon),var(--target-size))] rounded-[var(--radius-circle)] p-0 [&>svg]:size-4",
+        icon: "erp-type-button-label min-h-[max(var(--button-height-icon),var(--target-size))] min-w-[max(var(--button-height-icon),var(--target-size))] rounded-[var(--radius-circle)] p-0 [&>svg]:size-3.5",
       },
     },
     defaultVariants: {

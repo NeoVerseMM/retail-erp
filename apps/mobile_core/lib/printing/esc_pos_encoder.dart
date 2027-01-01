@@ -33,12 +33,14 @@ class EscPosReceiptLine {
     required this.quantityLabel,
     required this.unitPriceLabel,
     required this.lineTotalLabel,
+    this.discountNote,
   });
 
   final String name;
   final String quantityLabel;
   final String unitPriceLabel;
   final String lineTotalLabel;
+  final String? discountNote;
 }
 
 @immutable
@@ -229,6 +231,10 @@ class EscPosReceiptEncoder {
     for (final line in doc.lines) {
       writeLine(line.name.trim());
       writeKeyValue('  ${line.quantityLabel} x ${line.unitPriceLabel}', line.lineTotalLabel);
+      final note = line.discountNote?.trim();
+      if (note != null && note.isNotEmpty) {
+        writeLine('  $note');
+      }
     }
 
     // Totals

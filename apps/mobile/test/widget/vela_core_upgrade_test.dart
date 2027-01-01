@@ -614,10 +614,11 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'Loyalty overflow at ${vp.name}');
 
-          // Full-page Settings + Profile
-          await tester.tap(find.byTooltip(AppL10n.en.preferencesTooltip));
+          // Settings tab (5th VelaBottomNavBar / NavigationRail destination) + Profile
+          await tester.tap(find.text(AppL10n.en.portalNavSettings).last);
           await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull, reason: 'Settings overflow at ${vp.name}');
+          expect(find.byType(PortalSettingsTab), findsOneWidget);
+          expect(tester.takeException(), isNull, reason: 'Settings tab overflow at ${vp.name}');
 
           final profileCard = find.byKey(const ValueKey<String>('vela-open-profile-card'));
           await tester.ensureVisible(profileCard);

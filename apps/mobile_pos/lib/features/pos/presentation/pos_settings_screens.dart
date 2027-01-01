@@ -11,7 +11,9 @@ import '../../../core/permissions/pos_permission_dialogs.dart';
 import '../../../core/preferences/pos_preferences_controller.dart';
 import '../../auth/domain/staff_auth_models.dart';
 import '../../auth/presentation/staff_auth_controller.dart';
+import '../../profile/presentation/staff_profile_settings_sheet.dart';
 import '../../scanner/presentation/pos_hardware_scanner_listener.dart';
+import '../domain/pos_permissions.dart';
 import 'pos_controller.dart';
 
 /// Shared pending-outbox safety guard displayed before signing out of Vela POS.
@@ -55,9 +57,10 @@ Future<bool> confirmPosSignOutWithOutboxGuard(
 }
 
 /// Clean, modular **Settings Hub** tab organizing Vela POS settings into
-/// dedicated, single-purpose section cards (Printer Settings, Profile & Account,
-/// Display & Preferences, Sync & Local Data, API Activity Logs) so users never
-/// face a single cluttered wall of forms (`ADR-0023` / `ADR-0027`).
+/// a top Staff Profile summary card (tapping straight into profile-only
+/// Manage Profile) followed by dedicated grouped sections (Counter & Hardware,
+/// Counter Operations, Security & Counter Access, Offline Storage & Diagnostics)
+/// without duplicate entries (`ADR-0023` / `ADR-0027`).
 class PosSettingsHubTab extends ConsumerWidget {
   const PosSettingsHubTab({
     super.key,
@@ -68,6 +71,9 @@ class PosSettingsHubTab extends ConsumerWidget {
     required this.onOpenDisplayPreferences,
     required this.onOpenSyncData,
     required this.onOpenApiLogs,
+    this.onOpenShift,
+    this.onOpenPinSwitch,
+    this.onOpenSecuritySettings,
     this.activeBranchName,
   });
 
@@ -79,6 +85,9 @@ class PosSettingsHubTab extends ConsumerWidget {
   final Future<void> Function() onOpenDisplayPreferences;
   final Future<void> Function() onOpenSyncData;
   final Future<void> Function() onOpenApiLogs;
+  final Future<void> Function()? onOpenShift;
+  final Future<void> Function()? onOpenPinSwitch;
+  final Future<void> Function()? onOpenSecuritySettings;
 
   String _themeLabel(AppThemePreference pref) => switch (pref) {
     AppThemePreference.light => isMy ? 'အလင်း' : 'Light',
@@ -92,7 +101,10 @@ class PosSettingsHubTab extends ConsumerWidget {
     final responsive = context.velaResponsive;
     final workspace = ref.watch(posWorkspaceControllerProvider);
     final prefs = ref.watch(posPreferencesProvider);
+    final permissions = PosPermissions(session.permissions);
     final branchLabel = (activeBranchName ?? workspace.activeBranch?.name ?? '').trim();
+    final hasBranch =
+        workspace.activeBranchId.trim().isNotEmpty || session.branchId.trim().isNotEmpty;
 
     final String printerSubtitle = workspace.printerConfig.isConfigured
         ? workspace.printerConfig.displayLabel
@@ -123,20 +135,56 @@ class PosSettingsHubTab extends ConsumerWidget {
       ),
     ];
 
-    final accountDataSections = <_SettingsHubTileSpec>[
+    final counterOperationSections = <_SettingsHubTileSpec>[
+      if (onOpenShift != null && permissions.canAccessShifts && hasBranch)
+        _SettingsHubTileSpec(
+          key: const ValueKey<String>('settings-tile-shift'),
+          icon: Icons.point_of_sale_rounded,
+          title: isMy ? 'ကောင်တာအဆိုင်း စီမံရန်' : 'Cashier Shift',
+          subtitle: isMy
+              ? 'ငွေသေတ္တာဖွင့်ခြင်း၊ ငွေထည့်/ထုတ်နှင့် အဆိုင်းပိတ်ခြင်း'
+              : 'Open drawer, cash movements & shift close',
+          iconBg: colors.accentSoft,
+          iconFg: colors.accent,
+          onTap: onOpenShift!,
+        ),
+      if (onOpenPinSwitch != null && hasBranch)
+        _SettingsHubTileSpec(
+          key: const ValueKey<String>('settings-tile-pin-switch'),
+          icon: Icons.dialpad_rounded,
+          title: isMy ? 'ဝန်ထမ်း PIN အမြန်ပြောင်းရန်' : 'Quick Staff PIN Switch',
+          subtitle: isMy
+              ? 'ကောင်တာစက်ပေါ်တွင် ဝန်ထမ်းအမြန်ပြောင်းလဲရန်'
+              : 'Switch active cashier at the counter terminal',
+          iconBg: colors.accentSoft,
+          iconFg: colors.accent,
+          onTap: onOpenPinSwitch!,
+        ),
+    ];
+
+    final securitySections = <_SettingsHubTileSpec>[
       _SettingsHubTileSpec(
-        key: const ValueKey<String>('settings-tile-profile'),
-        icon: Icons.manage_accounts_rounded,
-        title: isMy ? 'ပရိုဖိုင်နှင့် အကောင့်' : 'Profile & Account',
-        subtitle: isMy ? 'အမည်၊ စကားဝှက်၊ PIN နှင့် 2FA' : 'Name, password, PIN & 2FA',
-        iconBg: colors.successSoft,
-        iconFg: colors.success,
-        onTap: onOpenProfileSettings,
+        key: const ValueKey<String>('settings-tile-security'),
+        icon: Icons.security_rounded,
+        title: isMy ? 'လုံခြုံရေးနှင့် ကောင်တာဝင်ခွင့်' : 'Security & Counter Access',
+        subtitle: isMy
+            ? 'စကားဝှက်၊ POS PIN၊ 2FA နှင့် စက်များ'
+            : 'Password, POS PIN, 2FA & active devices',
+        iconBg: colors.accentSoft,
+        iconFg: colors.accent,
+        onTap:
+            onOpenSecuritySettings ??
+            () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(builder: (_) => const PosSecuritySettingsScreen()),
+            ),
       ),
+    ];
+
+    final dataDiagnosticSections = <_SettingsHubTileSpec>[
       _SettingsHubTileSpec(
         key: const ValueKey<String>('settings-tile-sync'),
         icon: Icons.sync_rounded,
-        title: isMy ? 'စင့်ခ်နှင့် စက်တွင်းဒေတာ' : 'Sync & Local Data',
+        title: isMy ? 'အော့ဖ်လိုင်း ဒေတာနှင့် စစ်ဆေးရန်' : 'Offline Storage & Diagnostics',
         subtitle: syncSubtitle,
         iconBg: workspace.pendingOutboxCount > 0 ? colors.warningSoft : colors.surfaceSubtle,
         iconFg: workspace.pendingOutboxCount > 0 ? colors.warning : colors.textPrimary,
@@ -170,7 +218,7 @@ class PosSettingsHubTab extends ConsumerWidget {
             key: const ValueKey<String>('pos-settings-section-list'),
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              // Top Section: User Profile Summary Card
+              // Top Section: User Profile Summary Card -> Manage Profile
               VelaCard(
                 key: const ValueKey<String>('pos-open-profile-settings-card'),
                 padding: const EdgeInsets.all(AppSpacing.md),
@@ -207,6 +255,13 @@ class PosSettingsHubTab extends ConsumerWidget {
                             overflow: TextOverflow.ellipsis,
                             style: AppTypography.caption(colors.textMuted, myanmar: isMy),
                           ),
+                          const SizedBox(height: 2),
+                          Text(
+                            isMy ? 'ပရိုဖိုင် ပြင်ဆင်ရန် နှိပ်ပါ' : 'Tap to manage profile',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption(colors.accent, myanmar: isMy),
+                          ),
                         ],
                       ),
                     ),
@@ -227,15 +282,39 @@ class PosSettingsHubTab extends ConsumerWidget {
               _SettingsGroupedListCard(items: counterSections, isMy: isMy),
               const SizedBox(height: AppSpacing.md),
 
-              // Section 2: Account & Data
+              // Section 2: Counter Operations
+              if (counterOperationSections.isNotEmpty) ...<Widget>[
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 6),
+                  child: Text(
+                    isMy ? 'ကောင်တာ လုပ်ငန်းများ' : 'Counter Operations',
+                    style: AppTypography.label(colors.textMuted, myanmar: isMy),
+                  ),
+                ),
+                _SettingsGroupedListCard(items: counterOperationSections, isMy: isMy),
+                const SizedBox(height: AppSpacing.md),
+              ],
+
+              // Section 3: Security & Counter Access
               Padding(
                 padding: const EdgeInsets.only(left: 4, bottom: 6),
                 child: Text(
-                  isMy ? 'အကောင့်နှင့် ဒေတာ' : 'Account & Data',
+                  isMy ? 'လုံခြုံရေးနှင့် ကောင်တာဝင်ခွင့်' : 'Security & Counter Access',
                   style: AppTypography.label(colors.textMuted, myanmar: isMy),
                 ),
               ),
-              _SettingsGroupedListCard(items: accountDataSections, isMy: isMy),
+              _SettingsGroupedListCard(items: securitySections, isMy: isMy),
+              const SizedBox(height: AppSpacing.md),
+
+              // Section 4: Offline Storage & Diagnostics
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 6),
+                child: Text(
+                  isMy ? 'အော့ဖ်လိုင်း ဒေတာနှင့် စစ်ဆေးရန်' : 'Offline Storage & Diagnostics',
+                  style: AppTypography.label(colors.textMuted, myanmar: isMy),
+                ),
+              ),
+              _SettingsGroupedListCard(items: dataDiagnosticSections, isMy: isMy),
               const SizedBox(height: AppSpacing.md),
 
               // Sign Out Action
@@ -264,6 +343,51 @@ class PosSettingsHubTab extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Dedicated full-page **Security & Counter Access** screen (`/pos/settings/security`)
+/// exposing Change Password, Counter POS PIN, Two-Factor Authentication (2FA),
+/// and Sign Out All Devices (with multi-branch pending-outbox guard).
+class PosSecuritySettingsScreen extends ConsumerWidget {
+  const PosSecuritySettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(staffAuthControllerProvider).asData?.value;
+    final workspace = ref.watch(posWorkspaceControllerProvider);
+    final prefs = ref.watch(posPreferencesProvider);
+    final isMy = prefs.locale == AppLocaleCode.my;
+
+    if (session == null || !session.isStaff) {
+      return const Scaffold(body: Center(child: VelaLoadingIndicator()));
+    }
+
+    return StaffProfileSettingsSheet(
+      fullPage: true,
+      mode: StaffSettingsSectionMode.securityOnly,
+      session: session,
+      activeBranchName: workspace.activeBranch?.name,
+      pendingOutboxCount: workspace.pendingOutboxCount,
+      readCurrentRefreshToken: () async =>
+          (await ref.read(posTokenStorageProvider).readTokens())?.refreshToken,
+      countTenantPendingOutbox: () =>
+          ref.read(posWorkspaceControllerProvider.notifier).countPendingOutboxAcrossAllBranches(),
+      onForceSignOut: () => unawaited(ref.read(staffAuthControllerProvider.notifier).logout()),
+      onSignOut: () async {
+        final totalPending = await ref
+            .read(posWorkspaceControllerProvider.notifier)
+            .countPendingOutboxAcrossAllBranches();
+        if (!context.mounted) return;
+        final confirmed = await confirmPosSignOutWithOutboxGuard(
+          context,
+          pendingOutboxCount: totalPending,
+          isMy: isMy,
+        );
+        if (!confirmed || !context.mounted) return;
+        await ref.read(staffAuthControllerProvider.notifier).logout();
+      },
     );
   }
 }
@@ -796,7 +920,8 @@ class _PosPrinterSettingsScreenState extends ConsumerState<PosPrinterSettingsScr
 }
 
 /// Dedicated full-page **Display, Input & Hardware Preferences** screen
-/// (Theme, Language, Haptics, Hardware HID Barcode Gun toggle & test card).
+/// (Theme, Language, Display Density, Haptics, Barcode Scan Beep, and
+/// Hardware HID Barcode Gun toggle & test card).
 class PosDisplayPreferencesScreen extends ConsumerWidget {
   const PosDisplayPreferencesScreen({super.key});
 
@@ -858,7 +983,7 @@ class PosDisplayPreferencesScreen extends ConsumerWidget {
                           ],
                           onChanged: prefsNotifier.setThemeMode,
                         ),
-                        const SizedBox(height: AppSpacing.md),
+                        const SizedBox(height: AppSpacing.sm + 4),
                         Text(
                           isMy ? 'ဘာသာစကား' : 'Language',
                           style: AppTypography.label(colors.textSecondary, myanmar: isMy),
@@ -880,6 +1005,32 @@ class PosDisplayPreferencesScreen extends ConsumerWidget {
                           ],
                           onChanged: prefsNotifier.setLocale,
                         ),
+                        const SizedBox(height: AppSpacing.sm + 4),
+                        Text(
+                          isMy ? 'ဇယားနှင့် စာရင်းအကွာအဝေး' : 'Display Density',
+                          style: AppTypography.label(colors.textSecondary, myanmar: isMy),
+                        ),
+                        const SizedBox(height: AppSpacing.xs + 2),
+                        VelaSegmentedControl<bool>(
+                          key: const ValueKey<String>('pos-settings-density-toggle'),
+                          isMyanmar: isMy,
+                          selectedValue: prefs.compactDensity,
+                          options: <VelaSegmentOption<bool>>[
+                            VelaSegmentOption<bool>(
+                              key: const ValueKey<String>('pos-settings-density-comfortable'),
+                              value: false,
+                              icon: Icons.view_agenda_outlined,
+                              label: isMy ? 'ပုံမှန်' : 'Comfortable',
+                            ),
+                            VelaSegmentOption<bool>(
+                              key: const ValueKey<String>('pos-settings-density-compact'),
+                              value: true,
+                              icon: Icons.view_headline_rounded,
+                              label: isMy ? 'ကျစ်လစ်' : 'Compact',
+                            ),
+                          ],
+                          onChanged: prefsNotifier.setCompactDensity,
+                        ),
                         const SizedBox(height: AppSpacing.sm),
                         _SettingsSwitchTile(
                           key: const ValueKey<String>('pos-settings-haptics-switch'),
@@ -889,6 +1040,17 @@ class PosDisplayPreferencesScreen extends ConsumerWidget {
                               : 'Subtle tactile vibration on taps, scans, and checkout',
                           value: prefs.hapticsEnabled,
                           onChanged: prefsNotifier.setHapticsEnabled,
+                          isMy: isMy,
+                          enableHaptics: prefs.hapticsEnabled,
+                        ),
+                        _SettingsSwitchTile(
+                          key: const ValueKey<String>('pos-settings-scanbeep-switch'),
+                          title: isMy ? 'Barcode စကင်န်ဖတ်အသံ' : 'Barcode Scan Beep',
+                          subtitle: isMy
+                              ? 'ဘားကုဒ်ဖတ်ပြီးချိန်တွင် အသံဖြင့် အချက်ပြမည်'
+                              : 'Play audible beep confirmation after scanning a barcode',
+                          value: prefs.scanBeepEnabled,
+                          onChanged: prefsNotifier.setScanBeepEnabled,
                           isMy: isMy,
                           enableHaptics: prefs.hapticsEnabled,
                         ),
@@ -924,10 +1086,13 @@ class PosDisplayPreferencesScreen extends ConsumerWidget {
   }
 }
 
-/// Dedicated full-page **Sync & Local Data** screen (Cached counts, manual
-/// catalog refresh, clear cache, and debug server configuration).
+/// Dedicated full-page **Offline Storage & Diagnostics** screen (Cached counts,
+/// manual catalog refresh, safe cache clear, sanitized diagnostics & error logs,
+/// debug server configuration, and read-only app version).
 class PosSyncDataSettingsScreen extends ConsumerStatefulWidget {
-  const PosSyncDataSettingsScreen({super.key});
+  const PosSyncDataSettingsScreen({super.key, this.isReleaseMode = kReleaseMode});
+
+  final bool isReleaseMode;
 
   @override
   ConsumerState<PosSyncDataSettingsScreen> createState() => _PosSyncDataSettingsScreenState();
@@ -972,15 +1137,19 @@ class _PosSyncDataSettingsScreenState extends ConsumerState<PosSyncDataSettingsS
     final responsive = context.velaResponsive;
     final workspace = ref.watch(posWorkspaceControllerProvider);
     final prefs = ref.watch(posPreferencesProvider);
-    final activeServerUrl = ref.watch(posAppConfigProvider).apiBaseUrl;
+    final config = ref.watch(posAppConfigProvider);
+    final session = ref.watch(staffAuthControllerProvider).asData?.value;
     final isMy = prefs.locale == AppLocaleCode.my;
+    final domainCode = (session?.domainCode.trim().isNotEmpty ?? false)
+        ? session!.domainCode.trim()
+        : config.defaultDomainCode;
 
     return Scaffold(
       key: const ValueKey<String>('pos-sync-data-screen'),
       backgroundColor: colors.canvas,
       appBar: AppBar(
         title: Text(
-          isMy ? 'စင့်ခ်နှင့် စက်တွင်းဒေတာ' : 'Sync & Local Data',
+          isMy ? 'အော့ဖ်လိုင်း ဒေတာနှင့် စစ်ဆေးရန်' : 'Offline Storage & Diagnostics',
           style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMy),
         ),
       ),
@@ -1028,6 +1197,22 @@ class _PosSyncDataSettingsScreenState extends ConsumerState<PosSyncDataSettingsS
                       style: AppTypography.caption(colors.textMuted, myanmar: isMy),
                     ),
                   ],
+                  const SizedBox(height: AppSpacing.xs + 2),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Icon(Icons.verified_outlined, size: 16, color: colors.success),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          isMy
+                              ? 'ဆာဗာသို့ မပို့ရသေးသော အော့ဖ်လိုင်းအရောင်းများကို အမြဲထိန်းသိမ်းထားပါသည်။'
+                              : 'Unsynced offline sales are always preserved.',
+                          style: AppTypography.caption(colors.textSecondary, myanmar: isMy),
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: AppSpacing.md),
                   VelaCard(
                     padding: const EdgeInsets.all(AppSpacing.md),
@@ -1073,17 +1258,82 @@ class _PosSyncDataSettingsScreenState extends ConsumerState<PosSyncDataSettingsS
                               ? null
                               : () => unawaited(_confirmClearLocalCache(isMy)),
                         ),
-                        if (!kReleaseMode) ...<Widget>[
+                        const SizedBox(height: AppSpacing.sm),
+                        VelaButton(
+                          key: const ValueKey<String>('pos-settings-diagnostics-button'),
+                          label: isMy
+                              ? 'စစ်ဆေးချက်နှင့် အမှားမှတ်တမ်းများ'
+                              : 'Diagnostics & Error Logs',
+                          icon: Icons.bug_report_outlined,
+                          variant: VelaButtonVariant.secondary,
+                          fullWidth: true,
+                          isMyanmar: isMy,
+                          onPressed: () => unawaited(
+                            showStaffDiagnosticsSheet(
+                              context,
+                              activeServerUrl: config.apiBaseUrl,
+                              appVersion: config.appVersion,
+                              domainCode: domainCode,
+                              isReleaseMode: widget.isReleaseMode,
+                              isMy: isMy,
+                            ),
+                          ),
+                        ),
+                        if (!widget.isReleaseMode) ...<Widget>[
                           const SizedBox(height: AppSpacing.sm),
                           VelaButton(
                             key: const ValueKey<String>('pos-settings-dev-server-button'),
-                            label: 'Dev Server: $activeServerUrl',
+                            label: 'Dev Server: ${config.apiBaseUrl}',
                             icon: Icons.dns_outlined,
                             variant: VelaButtonVariant.tonal,
                             fullWidth: true,
                             onPressed: () => showPosDevServerSheet(context),
                           ),
                         ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  VelaCard(
+                    key: const ValueKey<String>('pos-settings-app-version-row'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm + 4,
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        ExcludeSemantics(
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: colors.surfaceSubtle,
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              Icons.info_outline_rounded,
+                              size: 19,
+                              color: colors.textMuted,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                isMy ? 'အက်ပ်ဗားရှင်း' : 'App Version',
+                                style: AppTypography.bodyStrong(colors.textPrimary, myanmar: isMy),
+                              ),
+                              Text(
+                                'Vela POS v${config.appVersion}${domainCode.isNotEmpty ? ' · $domainCode' : ''}',
+                                style: AppTypography.caption(colors.textMuted, myanmar: isMy),
+                              ),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),

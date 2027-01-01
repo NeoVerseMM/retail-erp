@@ -84,15 +84,15 @@ describe("StatusBadge", () => {
   it("supports sm (default) and md size geometry with matching icon sizes", () => {
     const smHtml = renderToStaticMarkup(createElement(StatusBadge, { status: "ACTIVE" }));
     expect(smHtml).toContain('data-status-size="sm"');
-    expect(smHtml).toContain("px-2 py-0.5 font-medium");
-    expect(smHtml).toContain("size-3.5 shrink-0");
+    expect(smHtml).toContain("px-1.5 py-0.5 font-medium");
+    expect(smHtml).toContain("size-3 shrink-0");
 
     const mdHtml = renderToStaticMarkup(
       createElement(StatusBadge, { status: "ACTIVE", size: "md" }),
     );
     expect(mdHtml).toContain('data-status-size="md"');
-    expect(mdHtml).toContain("erp-type-navigation-label px-2.5 py-1 font-medium");
-    expect(mdHtml).toContain("size-4 shrink-0");
+    expect(mdHtml).toContain("erp-type-navigation-label gap-1.5 px-2 py-0.5 font-medium");
+    expect(mdHtml).toContain("size-3.5 shrink-0");
   });
 
   it("auto-localizes known statuses in both EN and MY without raw enum leaks", () => {
@@ -168,6 +168,9 @@ describe("StatusBadge", () => {
       "ADJUST",
       "POS_PIN",
       "OUT_OF_STOCK",
+      "OVERSOLD_OFFLINE",
+      "LATE_OFFLINE_SYNC",
+      "RESOLVED",
       "BLIND_COUNT",
       "INFO",
       "SUCCESS",

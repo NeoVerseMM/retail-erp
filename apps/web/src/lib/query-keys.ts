@@ -115,4 +115,25 @@ export const queryKeys = {
         ? (["permissions", resolveTenantQueryScope(tenantId)] as const)
         : ROLE_QUERY_KEYS.permissions,
   },
+  offlineConflicts: {
+    all: (tenantId?: string | null) =>
+      tenantId !== undefined
+        ? (["offline-conflicts", resolveTenantQueryScope(tenantId)] as const)
+        : (["offline-conflicts"] as const),
+    list: (
+      tenantId: string | null | undefined,
+      filters: {
+        readonly branchId?: string;
+        readonly status?: string;
+        readonly page?: number;
+      },
+    ) => ["offline-conflicts", resolveTenantQueryScope(tenantId), "list", filters] as const,
+    openCount: (tenantId?: string | null, branchId?: string) =>
+      [
+        "offline-conflicts",
+        resolveTenantQueryScope(tenantId),
+        "open-count",
+        branchId ?? "",
+      ] as const,
+  },
 } as const;

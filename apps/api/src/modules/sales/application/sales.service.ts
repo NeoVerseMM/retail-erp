@@ -84,6 +84,8 @@ export interface OfflineSyncSaleItemInput {
     readonly unitId?: string;
     readonly quantity: string;
     readonly actualUnitPrice?: string;
+    readonly discountType?: DiscountTypeValue | null;
+    readonly discountValue?: string | null;
   }>;
   readonly invoiceDiscount?: InvoiceDiscountInput | null;
   readonly payments: readonly SplitTenderInput[];
@@ -105,6 +107,8 @@ interface CanonicalComparableSaleLine {
   readonly unitId: string;
   readonly quantity: string;
   readonly actualUnitPrice: string;
+  readonly discountType: DiscountTypeValue | null;
+  readonly discountValue: string | null;
 }
 
 function compareCanonicalSaleLines(
@@ -117,7 +121,14 @@ function compareCanonicalSaleLines(
   if (unitCmp !== 0) return unitCmp;
   const qtyCmp = compareDecimal(a.quantity, b.quantity);
   if (qtyCmp !== 0) return qtyCmp;
-  return compareDecimal(a.actualUnitPrice, b.actualUnitPrice);
+  const priceCmp = compareDecimal(a.actualUnitPrice, b.actualUnitPrice);
+  if (priceCmp !== 0) return priceCmp;
+  const typeCmp = (a.discountType ?? "").localeCompare(b.discountType ?? "");
+  if (typeCmp !== 0) return typeCmp;
+  if (a.discountValue === null && b.discountValue === null) return 0;
+  if (a.discountValue === null) return -1;
+  if (b.discountValue === null) return 1;
+  return compareDecimal(a.discountValue, b.discountValue);
 }
 
 function matchesCommittedSalePayload(
@@ -158,7 +169,12 @@ function matchesCommittedSalePayload(
       exp.productId !== got.productId ||
       exp.unitId !== got.unitId ||
       compareDecimal(exp.quantity, got.quantity) !== 0 ||
-      compareDecimal(exp.actualUnitPrice, got.actualUnitPrice) !== 0
+      compareDecimal(exp.actualUnitPrice, got.actualUnitPrice) !== 0 ||
+      exp.discountType !== got.discountType ||
+      (exp.discountValue === null) !== (got.discountValue === null) ||
+      (exp.discountValue !== null &&
+        got.discountValue !== null &&
+        compareDecimal(exp.discountValue, got.discountValue) !== 0)
     ) {
       return false;
     }
@@ -307,6 +323,8 @@ export class SalesService {
         readonly unitId?: string;
         readonly quantity: string;
         readonly actualUnitPrice?: string;
+        readonly discountType?: DiscountTypeValue | null;
+        readonly discountValue?: string | null;
       }>;
       readonly invoiceDiscount?: InvoiceDiscountInput | null;
     },
@@ -349,6 +367,10 @@ export class SalesService {
           baseQuantity: line.baseQuantity,
           catalogUnitPrice: line.catalogUnitPrice,
           actualUnitPrice: line.actualUnitPrice,
+          discountType: line.discountType,
+          discountValue: line.discountValue,
+          itemDiscountAmount: line.itemDiscountAmount,
+          allocatedInvoiceDiscountAmount: line.allocatedInvoiceDiscountAmount,
           discountAmount: line.discountAmount,
           taxRate: line.taxRate,
           taxAmount: line.taxAmount,
@@ -370,6 +392,8 @@ export class SalesService {
         catalogSubtotal: computed.catalogSubtotal,
         subtotal: computed.subtotal,
         linePriceReductionTotal: computed.linePriceReductionTotal,
+        lineDiscountTotal: computed.lineDiscountTotal,
+        invoiceDiscountAmount: computed.invoiceDiscountAmount,
         discountTotal: computed.discountTotal,
         taxTotal: computed.taxTotal,
         grandTotal: computed.grandTotal,
@@ -394,6 +418,8 @@ export class SalesService {
         readonly unitId?: string;
         readonly quantity: string;
         readonly actualUnitPrice?: string;
+        readonly discountType?: DiscountTypeValue | null;
+        readonly discountValue?: string | null;
       }>;
       readonly invoiceDiscount?: InvoiceDiscountInput | null;
       readonly reason: string;
@@ -466,6 +492,8 @@ export class SalesService {
         readonly unitId?: string;
         readonly quantity: string;
         readonly actualUnitPrice?: string;
+        readonly discountType?: DiscountTypeValue | null;
+        readonly discountValue?: string | null;
       }>;
     },
   ): Promise<SerializedSaleRecord> {
@@ -509,6 +537,9 @@ export class SalesService {
           conversionFactor: line.conversionFactor,
           catalogUnitPrice: line.catalogUnitPrice,
           actualUnitPrice: line.actualUnitPrice,
+          discountType: line.discountType,
+          discountValue: line.discountValue,
+          discountAmount: line.itemDiscountAmount,
           lineTotal: line.lineTotal,
         })),
       });
@@ -544,6 +575,8 @@ export class SalesService {
         readonly unitId?: string;
         readonly quantity: string;
         readonly actualUnitPrice?: string;
+        readonly discountType?: DiscountTypeValue | null;
+        readonly discountValue?: string | null;
       }>;
     },
   ): Promise<SerializedSaleRecord> {
@@ -568,6 +601,8 @@ export class SalesService {
           unitId: item.unitId,
           quantity: item.quantity,
           actualUnitPrice: item.actualUnitPrice,
+          discountType: item.discountType,
+          discountValue: item.discountValue,
         }));
       const nextDiscount =
         input.invoiceDiscount !== undefined
@@ -610,6 +645,9 @@ export class SalesService {
           conversionFactor: line.conversionFactor,
           catalogUnitPrice: line.catalogUnitPrice,
           actualUnitPrice: line.actualUnitPrice,
+          discountType: line.discountType,
+          discountValue: line.discountValue,
+          discountAmount: line.itemDiscountAmount,
           lineTotal: line.lineTotal,
         })),
       });
@@ -682,6 +720,8 @@ export class SalesService {
         readonly unitId?: string;
         readonly quantity: string;
         readonly actualUnitPrice?: string;
+        readonly discountType?: DiscountTypeValue | null;
+        readonly discountValue?: string | null;
       }>;
       readonly payments?: readonly SplitTenderInput[];
     },
@@ -769,6 +809,9 @@ export class SalesService {
             conversionFactor: line.conversionFactor,
             catalogUnitPrice: line.catalogUnitPrice,
             actualUnitPrice: line.actualUnitPrice,
+            discountType: line.discountType,
+            discountValue: line.discountValue,
+            discountAmount: line.itemDiscountAmount,
             lineTotal: line.lineTotal,
           }));
 
@@ -1054,11 +1097,31 @@ export class SalesService {
                       if (!qtyDec.isFinite() || !priceDec.isFinite()) {
                         throw new Error("non-finite");
                       }
+                      const rawDiscVal =
+                        line.discountValue !== undefined && line.discountValue !== null
+                          ? String(line.discountValue).trim()
+                          : "";
+                      let normalizedDiscountType: DiscountTypeValue | null = null;
+                      let normalizedDiscountValue: string | null = null;
+                      if (line.discountType && rawDiscVal.length > 0) {
+                        const discDec = toDecimal(rawDiscVal);
+                        if (!discDec.isFinite() || discDec.isNegative()) {
+                          throw new Error("invalid-discount");
+                        }
+                        if (discDec.gt(0)) {
+                          normalizedDiscountType = line.discountType;
+                          normalizedDiscountValue = roundMoney(discDec, 2);
+                        }
+                      } else if (line.discountType || rawDiscVal.length > 0) {
+                        throw new Error("unpaired-discount");
+                      }
                       return {
                         productId: line.productId,
                         unitId: line.unitId!,
                         quantity: qtyDec.toFixed(4),
                         actualUnitPrice: roundMoney(priceDec, 2),
+                        discountType: normalizedDiscountType,
+                        discountValue: normalizedDiscountValue,
                       };
                     });
                   } catch {
@@ -1083,6 +1146,8 @@ export class SalesService {
                     unitId: line.unitId,
                     quantity: line.quantity,
                     actualUnitPrice: line.actualUnitPrice,
+                    discountType: line.discountType,
+                    discountValue: line.discountValue,
                   }));
                 }
 
@@ -1198,6 +1263,9 @@ export class SalesService {
                   conversionFactor: line.conversionFactor,
                   catalogUnitPrice: line.catalogUnitPrice,
                   actualUnitPrice: line.actualUnitPrice,
+                  discountType: line.discountType,
+                  discountValue: line.discountValue,
+                  discountAmount: line.itemDiscountAmount,
                   lineTotal: line.lineTotal,
                 })),
               });

@@ -91,28 +91,31 @@ class VelaBottomNavBar extends StatelessWidget {
   static double scrollBottomClearance(BuildContext context, {double extra = 0}) =>
       MediaQuery.paddingOf(context).bottom + extra;
 
+  // Subtle translucent surface tint (zero BackdropFilter per ADR-0023 / ADR-0027)
+  // so scrolling cards peek cleanly behind the floating capsule dock while keeping
+  // WCAG 2.1 AA >= 4.5:1 contrast. High Contrast mode stays 100% opaque.
   static const LinearGradient _lightDockGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: <Color>[Color(0xFFFFFFFF), Color(0xFFF9FAFE)],
+    colors: <Color>[Color(0xE0FFFFFF), Color(0xD6F9FAFE)],
   );
 
   static const LinearGradient _darkDockGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: <Color>[Color(0xFF1E2332), Color(0xFF161A24)],
+    colors: <Color>[Color(0xDE1E2332), Color(0xD4161A24)],
   );
 
   static const LinearGradient _lightPillGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: <Color>[Color(0xFFEEF2FF), Color(0xFFE1E8FF)],
+    colors: <Color>[Color(0xF2EEF2FF), Color(0xECE1E8FF)],
   );
 
   static const LinearGradient _darkPillGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: <Color>[Color(0xFF253056), Color(0xFF1B2340)],
+    colors: <Color>[Color(0xF2253056), Color(0xEC1B2340)],
   );
 
   final List<VelaNavDestination> destinations;
@@ -317,7 +320,7 @@ class VelaBottomNavBar extends StatelessWidget {
                                               VelaConstants.containsMyanmar(dest.label);
                                           final Color fgColor = isSelected
                                               ? colors.accent
-                                              : colors.textMuted;
+                                              : colors.textSecondary;
                                           final double fontSize = itemMyanmar
                                               ? (count >= 5 && viewportWidth < 380 ? 9.5 : 10.0)
                                               : (count >= 5 && viewportWidth < 380 ? 10.0 : 10.5);

@@ -182,7 +182,7 @@ export function AdminUtilityBar({
       >
         <div
           className={`flex min-h-10 items-center justify-between gap-2 py-1 ${
-            isDrawer ? "lg:min-h-12" : ""
+            isDrawer ? "lg:min-h-[42px]" : ""
           }`}
         >
           {/* Left cluster: menu trigger / collapse + page title + inline badge slot */}
@@ -198,9 +198,9 @@ export function AdminUtilityBar({
                 data-testid="mobile-nav-trigger"
                 onClick={onOpenMobileDrawer}
                 aria-label={t("shell.openNavMenu")}
-                className="size-8 min-h-[max(var(--control-height-sm),var(--target-size))] min-w-[max(var(--control-height-sm),var(--target-size))] shrink-0 lg:hidden"
+                className="size-7 min-h-[max(var(--control-height-sm),var(--target-size))] min-w-[max(var(--control-height-sm),var(--target-size))] shrink-0 lg:hidden"
               >
-                <Menu className="size-4 shrink-0" aria-hidden="true" />
+                <Menu className="size-3.5 shrink-0" aria-hidden="true" />
               </Button>
             ) : null}
 
@@ -223,12 +223,12 @@ export function AdminUtilityBar({
                     ? t("shell.expandSidebar")
                     : t("shell.collapseSidebar")
                 }
-                className="hidden size-8 min-h-[max(var(--control-height-sm),var(--target-size))] min-w-[max(var(--control-height-sm),var(--target-size))] shrink-0 lg:inline-flex"
+                className="hidden size-7 min-h-[max(var(--control-height-sm),var(--target-size))] min-w-[max(var(--control-height-sm),var(--target-size))] shrink-0 lg:inline-flex"
               >
                 {preferences.sidebarCollapsed ? (
-                  <PanelLeftOpen className="size-4 shrink-0" aria-hidden="true" />
+                  <PanelLeftOpen className="size-3.5 shrink-0" aria-hidden="true" />
                 ) : (
-                  <PanelLeftClose className="size-4 shrink-0" aria-hidden="true" />
+                  <PanelLeftClose className="size-3.5 shrink-0" aria-hidden="true" />
                 )}
               </Button>
             ) : null}
@@ -236,7 +236,7 @@ export function AdminUtilityBar({
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-clip sm:gap-2">
               <h1
                 data-testid="header-page-title"
-                className="erp-type-workspace-title min-w-0 py-1 break-words sm:truncate text-[var(--text-primary)]"
+                className="erp-type-workspace-title min-w-0 py-0.5 break-words sm:truncate text-[var(--text-primary)]"
               >
                 {t(`pages.${activeModuleKey}.title`)}
               </h1>
@@ -287,7 +287,7 @@ export function AdminUtilityBar({
               onClick={onOpenCommandPalette}
               aria-label={t("shell.commandPaletteTitle")}
               title={t("shell.commandPaletteTitle")}
-              className="size-8 min-h-[max(var(--control-height-sm),var(--target-size))] min-w-[max(var(--control-height-sm),var(--target-size))] shrink-0 px-0 py-0 wide:size-auto wide:min-h-[max(var(--control-height-sm),var(--target-size))] wide:min-w-[var(--target-size)] wide:gap-1.5 wide:px-2.5 wide:py-1"
+              className="size-7 min-h-[max(var(--control-height-sm),var(--target-size))] min-w-[max(var(--control-height-sm),var(--target-size))] shrink-0 px-0 py-0 wide:size-auto wide:min-h-[max(var(--control-height-sm),var(--target-size))] wide:min-w-[var(--target-size)] wide:gap-1.5 wide:px-2.5 wide:py-0.5"
             >
               <Search className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="erp-type-navigation-label hidden text-[var(--text-primary)] wide:inline">
@@ -308,7 +308,7 @@ export function AdminUtilityBar({
                 data-testid="header-user-menu-trigger"
                 aria-label={`${displayName} — ${t("shell.userMenuLabel")}`}
                 title={`${displayName} (${t("shell.userMenuLabel")})`}
-                className="erp-btn-primary inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] border text-[var(--accent-primary-ink)] transition-[background-color,box-shadow,transform] duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                className="erp-btn-primary inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-circle)] border text-[var(--accent-primary-ink)] transition-[background-color,box-shadow,transform] duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
               >
                 <span
                   data-testid="header-user-initials"

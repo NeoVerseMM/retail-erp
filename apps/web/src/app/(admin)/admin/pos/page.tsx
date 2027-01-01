@@ -185,6 +185,8 @@ interface PosCartRow {
   readonly unitId: string;
   readonly quantity: string;
   readonly actualUnitPrice: string;
+  readonly discountType?: "" | "FIXED" | "PERCENTAGE";
+  readonly discountValue?: string;
 }
 
 interface TenderRow {
@@ -812,12 +814,22 @@ export default function PosPage() {
           if (!pid || !line.quantity.trim()) {
             return null;
           }
+          const rawLineDiscountVal = (line.discountValue ?? "").trim();
+          const hasLineDiscount =
+            (line.discountType === "FIXED" || line.discountType === "PERCENTAGE") &&
+            rawLineDiscountVal.length > 0;
           return {
             productId: pid,
             ...(uid ? { unitId: uid } : {}),
             quantity: line.quantity.trim(),
             ...(line.actualUnitPrice.trim()
               ? { actualUnitPrice: line.actualUnitPrice.trim() }
+              : {}),
+            ...(hasLineDiscount
+              ? {
+                  discountType: line.discountType,
+                  discountValue: rawLineDiscountVal,
+                }
               : {}),
           };
         })
@@ -2094,17 +2106,14 @@ export default function PosPage() {
                     disabled={activeCartItemCount === 0}
                     aria-label={t("actions.parkCart")}
                     title={t("actions.parkCart")}
-                    className={`erp-compact-hit erp-type-label inline-flex min-h-[max(1.75rem,var(--target-size))] max-w-full shrink-0 items-center justify-center gap-1 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] py-1 font-medium text-[var(--text-primary)] transition-[background-color,color,transform,scale] duration-[var(--motion-micro)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] hover:border-[var(--border-default)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-45 ${
+                    className={`erp-compact-hit erp-type-label inline-flex min-h-[max(1.75rem,var(--target-size))] max-w-full shrink-0 items-center justify-center gap-1 rounded-[var(--radius-pill)] border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] py-1 font-semibold text-[var(--accent-interactive)] transition-[background-color,color,transform,scale] duration-[var(--motion-micro)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] hover:bg-[var(--accent-soft-bg)]/80 focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-45 ${
                       isTwoPane
                         ? "w-7 px-0 @[380px]/cart:w-auto @[380px]/cart:px-2.5 [@media(pointer:coarse)]:w-[30px] @[380px]/cart:[@media(pointer:coarse)]:w-auto [html[data-locale=MY]_&]:w-7 [html[data-locale=MY]_&]:px-0 @[500px]/cart:[html[data-locale=MY]_&]:w-auto @[500px]/cart:[html[data-locale=MY]_&]:px-2.5"
                         : "px-2.5"
                     }`}
                     onClick={handleHoldCurrentCart}
                   >
-                    <PauseCircle
-                      className="size-3.5 shrink-0 text-[var(--text-secondary)]"
-                      aria-hidden="true"
-                    />
+                    <PauseCircle className="size-3.5 shrink-0" aria-hidden="true" />
                     <span
                       className={
                         isTwoPane
@@ -2121,7 +2130,7 @@ export default function PosPage() {
                     disabled={activeCartItemCount === 0 && !hasDiscountOrNotes && !pickedCustomer}
                     aria-label={t("actions.clearCart")}
                     title={t("actions.clearCart")}
-                    className={`erp-compact-hit erp-type-label inline-flex min-h-[max(1.75rem,var(--target-size))] shrink-0 items-center justify-center gap-1 rounded-[var(--radius-pill)] border border-transparent bg-[var(--bg-surface-muted)] py-1 font-medium text-[var(--text-muted)] transition-[background-color,color,transform,scale] duration-[var(--motion-micro)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] hover:bg-[var(--status-danger-bg)]/80 hover:text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-45 ${
+                    className={`erp-compact-hit erp-type-label inline-flex min-h-[max(1.75rem,var(--target-size))] shrink-0 items-center justify-center gap-1 rounded-[var(--radius-pill)] border border-transparent bg-transparent py-1 font-medium text-[var(--text-secondary)] transition-[background-color,color,transform,scale] duration-[var(--motion-micro)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] hover:bg-[var(--status-danger-bg)]/80 hover:text-[var(--status-danger-fg)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-45 ${
                       isTwoPane
                         ? "w-7 px-0 @[380px]/cart:w-auto @[380px]/cart:px-2.5 [@media(pointer:coarse)]:w-[30px] @[380px]/cart:[@media(pointer:coarse)]:w-auto [html[data-locale=MY]_&]:w-7 [html[data-locale=MY]_&]:px-0 @[500px]/cart:[html[data-locale=MY]_&]:w-auto @[500px]/cart:[html[data-locale=MY]_&]:px-2.5"
                         : "px-2.5"
@@ -2204,14 +2213,14 @@ export default function PosPage() {
           </div>
         </div>
 
-        {/* Zone B — Dedicated Scrollable Cart Items Region (preserved with hidden on Pay step) */}
+        {/* Zone B — Dedicated Scrollable Vela Cart Cards Region (preserved with hidden on Pay step) */}
         <div
           ref={cartScrollContainerRef}
           data-testid="pos-cart-scroll-body"
           role="region"
           aria-label={t("pos.activeCart")}
           hidden={mobileSheetTab !== "cart"}
-          className="@container/cart-body min-h-[160px] min-w-0 flex-1 divide-y divide-[var(--border-subtle)]/75 overflow-x-hidden overflow-y-auto overscroll-contain"
+          className="@container/cart-body min-h-[150px] min-w-0 flex-1 space-y-1.5 overflow-x-hidden overflow-y-auto overscroll-contain bg-[var(--bg-canvas)]/70 p-2 @[365px]/cart:p-2.5"
         >
           {cartLines.length === 0 ? (
             <div
@@ -2230,59 +2239,67 @@ export default function PosPage() {
             </div>
           ) : (
             <>
-              {cartLines.map((row, index) => {
-                const prodId = row.productId;
-                const prod = prodId ? productMap.get(prodId) : undefined;
-                const baseUnitOption = prod ? unitMap.get(prod.baseUnitId) : undefined;
-                const effectiveUnitId = row.unitId || prod?.baseUnitId || "";
-                const matchedPreviewLine =
-                  isTotalsFresh && effectivePreview
-                    ? effectivePreview.lines.find(
-                        (line) => line.productId === prodId && line.unitId === effectiveUnitId,
-                      )
+              {(() => {
+                let normalizedIdx = 0;
+                return cartLines.map((row, index) => {
+                  const prodId = row.productId.trim();
+                  const prod = prodId ? productMap.get(prodId) : undefined;
+                  const baseUnitOption = prod ? unitMap.get(prod.baseUnitId) : undefined;
+                  const isActiveNormalized = Boolean(prodId && row.quantity.trim());
+                  const matchedPreviewLine =
+                    isTotalsFresh && effectivePreview && isActiveNormalized
+                      ? effectivePreview.lines[normalizedIdx]
+                      : undefined;
+                  if (isActiveNormalized) {
+                    normalizedIdx += 1;
+                  }
+                  const lineStockIssue = prodId
+                    ? cartStockEvaluation.issuesByProductId.get(prodId)
                     : undefined;
-                const lineStockIssue = prodId
-                  ? cartStockEvaluation.issuesByProductId.get(prodId)
-                  : undefined;
 
-                return (
-                  <PosCartLineItem
-                    key={row.key}
-                    row={row}
-                    index={index}
-                    product={prod}
-                    baseUnitOption={baseUnitOption}
-                    matchedPreviewLine={matchedPreviewLine}
-                    lineStockIssue={lineStockIssue}
-                    currency={currency}
-                    currencyScale={currencyScale}
-                    quantityScale={quantityScale}
-                    isEditing={editingLineKey === row.key}
-                    isSwipedOpen={swipedLineKey === row.key}
-                    labels={{
-                      deleteAction: t("actions.delete"),
-                      doneAction: t("actions.done"),
-                      loadingAction: t("actions.loading"),
-                      quantityCol: t("table.quantity"),
-                      unitCol: t("table.unit"),
-                      unitPriceLabel: t("pos.unitPrice"),
-                      catalogPriceLabel: t("pos.catalogPriceLabel"),
-                      editLineDetails: t("pos.editLineDetails"),
-                      removeLineLabel: t("pos.removeLineLabel", { n: index + 1 }),
-                      decreaseQtyLabel: t("pos.decreaseQtyLabel", { n: index + 1 }),
-                      increaseQtyLabel: t("pos.increaseQtyLabel", { n: index + 1 }),
-                      outOfStockCue: t("pos.cartLineOutOfStockCue", {
-                        unit: lineStockIssue?.baseUnitCode ?? "",
-                      }),
-                      insufficientStockCue: t("pos.cartLineInsufficientStockCue"),
-                    }}
-                    onToggleEdit={handleToggleEditLine}
-                    onSwipeOpenChange={setSwipedLineKey}
-                    onUpdateLine={updateCartLine}
-                    onRemoveLine={handleRemoveCartLine}
-                  />
-                );
-              })}
+                  return (
+                    <PosCartLineItem
+                      key={row.key}
+                      row={row}
+                      index={index}
+                      product={prod}
+                      baseUnitOption={baseUnitOption}
+                      matchedPreviewLine={matchedPreviewLine}
+                      lineStockIssue={lineStockIssue}
+                      currency={currency}
+                      currencyScale={currencyScale}
+                      quantityScale={quantityScale}
+                      isEditing={editingLineKey === row.key}
+                      isSwipedOpen={swipedLineKey === row.key}
+                      labels={{
+                        deleteAction: t("actions.delete"),
+                        doneAction: t("actions.done"),
+                        loadingAction: t("actions.loading"),
+                        quantityCol: t("table.quantity"),
+                        unitCol: t("table.unit"),
+                        unitPriceLabel: t("pos.unitPrice"),
+                        catalogPriceLabel: t("pos.catalogPriceLabel"),
+                        editLineDetails: t("pos.editLineDetails"),
+                        itemDiscountLabel: t("pos.itemDiscountLabel"),
+                        itemDiscountAmountShort: t("pos.itemDiscountAmountShort"),
+                        itemDiscountPercentShort: t("pos.itemDiscountPercentShort"),
+                        clearItemDiscount: t("pos.clearItemDiscount"),
+                        removeLineLabel: t("pos.removeLineLabel", { n: index + 1 }),
+                        decreaseQtyLabel: t("pos.decreaseQtyLabel", { n: index + 1 }),
+                        increaseQtyLabel: t("pos.increaseQtyLabel", { n: index + 1 }),
+                        outOfStockCue: t("pos.cartLineOutOfStockCue", {
+                          unit: lineStockIssue?.baseUnitCode ?? "",
+                        }),
+                        insufficientStockCue: t("pos.cartLineInsufficientStockCue"),
+                      }}
+                      onToggleEdit={handleToggleEditLine}
+                      onSwipeOpenChange={setSwipedLineKey}
+                      onUpdateLine={updateCartLine}
+                      onRemoveLine={handleRemoveCartLine}
+                    />
+                  );
+                });
+              })()}
             </>
           )}
         </div>
@@ -2330,14 +2347,62 @@ export default function PosPage() {
                 ) : null}
               </div>
             ) : null}
-            <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
-              <span className="erp-type-body font-medium text-[var(--text-secondary)]">
-                {t("table.grandTotal")}
-              </span>
-              {renderGrandTotalAmount(false)}
+            <div className="space-y-1 rounded-[var(--radius-md)] bg-[var(--bg-surface-muted)]/75 px-2.5 py-1.5">
+              {isTotalsFresh && effectivePreview ? (
+                <>
+                  <div className="erp-type-caption hidden min-w-0 items-baseline justify-between gap-2 text-[var(--text-secondary)] tabular-nums [@media(min-height:800px)]:flex">
+                    <span className="truncate">{t("table.subtotal")}</span>
+                    <span className="shrink-0 font-semibold text-[var(--text-primary)]">
+                      {formatMoneyDisplay(effectivePreview.subtotal, currencyScale, currency)}
+                    </span>
+                  </div>
+                  {compareDecimal(effectivePreview.lineDiscountTotal, "0") > 0 ? (
+                    <div className="erp-type-caption flex min-w-0 items-baseline justify-between gap-2 text-[var(--text-secondary)] tabular-nums">
+                      <span className="truncate">{t("pos.itemDiscountsTotal")}</span>
+                      <span className="shrink-0 font-semibold text-[var(--status-warning-fg)]">
+                        -
+                        {formatMoneyDisplay(
+                          effectivePreview.lineDiscountTotal,
+                          currencyScale,
+                          currency,
+                        )}
+                      </span>
+                    </div>
+                  ) : null}
+                  {compareDecimal(effectivePreview.invoiceDiscountAmount, "0") > 0 ? (
+                    <div className="erp-type-caption flex min-w-0 items-baseline justify-between gap-2 text-[var(--text-secondary)] tabular-nums">
+                      <span className="truncate">{t("pos.billDiscountLabel")}</span>
+                      <span className="shrink-0 font-semibold text-[var(--status-warning-fg)]">
+                        -
+                        {formatMoneyDisplay(
+                          effectivePreview.invoiceDiscountAmount,
+                          currencyScale,
+                          currency,
+                        )}
+                      </span>
+                    </div>
+                  ) : null}
+                  {compareDecimal(effectivePreview.taxTotal, "0") > 0 ? (
+                    <div className="erp-type-caption flex min-w-0 items-baseline justify-between gap-2 text-[var(--text-secondary)] tabular-nums">
+                      <span className="truncate">{t("table.tax")}</span>
+                      <span className="shrink-0 font-semibold text-[var(--text-primary)]">
+                        {formatMoneyDisplay(effectivePreview.taxTotal, currencyScale, currency)}
+                      </span>
+                    </div>
+                  ) : null}
+                  <div className="hidden border-t border-[var(--border-subtle)] pt-1 [@media(min-height:800px)]:block" />
+                </>
+              ) : null}
+              <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
+                <span className="erp-type-body-strong font-semibold text-[var(--text-primary)]">
+                  {t("table.grandTotal")}
+                </span>
+                {renderGrandTotalAmount(false)}
+              </div>
             </div>
             <Button
               type="button"
+              size="lg"
               ref={continueRef}
               data-testid="pos-continue-checkout"
               onClick={goToPayStep}
@@ -2356,10 +2421,10 @@ export default function PosPage() {
             aria-label={t("pos.inspectorTitle")}
             className="erp-step-forward pos-register-checkout pos-register-checkout--fill min-w-0 space-y-2.5 scroll-pb-3 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 pt-2 pb-2.5 @[365px]/cart:px-3.5 @[365px]/cart:pt-2.5 @[365px]/cart:pb-3"
           >
-            {/* 1. Payment Method Header + Responsive Method Grid */}
-            <div className="space-y-1.5">
+            {/* 1. Payment Method Header + Vela Pill Group */}
+            <div className="space-y-2">
               <div className="flex min-w-0 items-center justify-between gap-2">
-                <span className="erp-type-label min-w-0 truncate text-[var(--text-muted)]">
+                <span className="erp-type-label min-w-0 truncate font-semibold text-[var(--text-secondary)]">
                   {t("table.paymentMethod")}
                 </span>
                 <Button
@@ -2393,7 +2458,7 @@ export default function PosPage() {
                 role="group"
                 aria-label={t("pos.quickPayLabel")}
                 data-testid="pos-payment-method-chips"
-                className="flex flex-wrap items-center gap-1.5"
+                className="flex flex-wrap items-center gap-2"
               >
                 {filterEnabledPaymentMethods(
                   posLoyaltyQuery.data?.programActive
@@ -2986,11 +3051,22 @@ export default function PosPage() {
                         </span>
                       </div>
                       <div className="flex min-w-0 items-baseline justify-between gap-2">
-                        <span className="min-w-0 truncate">{t("pos.invoiceDiscount")}</span>
+                        <span className="min-w-0 truncate">{t("pos.itemDiscountsTotal")}</span>
                         <span className="shrink-0 font-sans tabular-nums">
                           -
                           {formatMoneyDisplay(
-                            effectivePreview.discountTotal,
+                            effectivePreview.lineDiscountTotal,
+                            currencyScale,
+                            currency,
+                          )}
+                        </span>
+                      </div>
+                      <div className="flex min-w-0 items-baseline justify-between gap-2">
+                        <span className="min-w-0 truncate">{t("pos.billDiscountLabel")}</span>
+                        <span className="shrink-0 font-sans tabular-nums">
+                          -
+                          {formatMoneyDisplay(
+                            effectivePreview.invoiceDiscountAmount,
                             currencyScale,
                             currency,
                           )}
@@ -3060,7 +3136,7 @@ export default function PosPage() {
             </div>
             <Button
               type="submit"
-              size="default"
+              size="lg"
               data-testid="pos-complete-checkout-btn"
               className="erp-touch-primary w-full gap-1.5 rounded-[var(--radius-pill)]"
               disabled={isCheckoutDisabled}
@@ -3590,6 +3666,7 @@ export default function PosPage() {
                     inCartBadgeLabel={t("pos.inCartBadge")}
                     stockOutCueLabel={t("pos.stockOutCue")}
                     stockLowCueLabel={t("pos.stockLowCue")}
+                    addShortLabel={t("pos.addToCartShort")}
                     productColumnLabel={t("table.product")}
                     stockColumnLabel={t("table.stock")}
                     priceColumnLabel={t("table.price")}
@@ -3899,9 +3976,15 @@ export default function PosPage() {
       <PosConfirmSaleModal
         open={confirmSaleOpen}
         isPending={checkoutMutation.isPending}
+        subtotal={effectivePreview?.subtotal ?? "0"}
+        lineDiscountTotal={effectivePreview?.lineDiscountTotal ?? "0"}
+        invoiceDiscountAmount={effectivePreview?.invoiceDiscountAmount ?? "0"}
+        discountTotal={effectivePreview?.discountTotal ?? "0"}
+        taxTotal={effectivePreview?.taxTotal ?? "0"}
         grandTotal={effectivePreview?.grandTotal ?? "0"}
         currency={currency}
         currencyScale={currencyScale}
+        quantityScale={quantityScale}
         customerName={
           selectedCustomer
             ? selectedCustomer.isWalkIn
@@ -3909,6 +3992,21 @@ export default function PosPage() {
               : formatBilingualName(selectedCustomer.name, selectedCustomer.nameSecondary).primary
             : t("pos.walkInCustomer")
         }
+        customerCode={selectedCustomer?.code ?? null}
+        items={(effectivePreview?.lines ?? []).map((line, idx) => {
+          const prod = productMap.get(line.productId);
+          return {
+            key: `${line.productId}-${line.unitId}-${idx}`,
+            name: prod ? prod.name.trim().normalize("NFC") : line.descriptionSnapshot,
+            quantity: line.quantity,
+            unitCode: line.unitCode,
+            unitPrice: line.actualUnitPrice,
+            discountType: line.discountType ?? null,
+            discountValue: line.discountValue ?? null,
+            itemDiscountAmount: line.itemDiscountAmount,
+            lineTotal: line.lineTotal,
+          };
+        })}
         itemsSummary={(() => {
           let totalQty = toDecimal("0");
           for (const line of normalizedLines) {
@@ -3944,6 +4042,7 @@ export default function PosPage() {
           );
           return uniqueLabels.join(" + ");
         })()}
+        saleNotes={saleNotes}
         paidTotal={settlementSummary.paidTotal}
         changeDue={settlementSummary.changeDue}
         balanceDue={settlementSummary.balanceDue}

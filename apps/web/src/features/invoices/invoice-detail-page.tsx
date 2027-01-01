@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { compareDecimal } from "@retail-erp/shared-utils";
+import { compareDecimal, subtractMoney, sumMoney } from "@retail-erp/shared-utils";
 import type { components } from "@retail-erp/api-client";
 import { CheckCircle2, ChevronRight, FileText, Printer, Receipt } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -646,55 +646,116 @@ export function InvoiceDetailPage({ invoiceId }: { readonly invoiceId: string })
             </CardHeader>
             <CardContent className="space-y-3 pt-3">
               <ul className="erp-surface-subtle divide-y divide-[var(--border-subtle)] rounded-[var(--radius-md)]">
-                {detail.items.map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex min-w-0 flex-wrap items-center justify-between gap-3 px-3 py-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-medium text-[var(--text-primary)]">
-                        {item.descriptionSnapshot}
-                      </p>
-                      <p className="erp-type-caption">
-                        <QuantityDisplay
-                          value={item.quantity}
-                          scale={quantityScale}
-                          unitCode={item.unitCode}
-                        />{" "}
-                        @ {formatMoneyDisplay(item.actualUnitPrice, currencyScale, currency)}{" "}
-                        {t("invoices.catalogPriceInline", {
-                          price: formatMoneyDisplay(item.catalogUnitPrice, currencyScale, currency),
-                        })}
-                      </p>
-                    </div>
-                    <span className="erp-type-body-strong shrink-0 tabular-nums">
-                      {formatMoneyDisplay(item.lineTotal, currencyScale, currency)}
-                    </span>
-                  </li>
-                ))}
+                {detail.items.map((item) => {
+                  const hasItemDiscount = compareDecimal(item.itemDiscountAmount, "0") > 0;
+                  return (
+                    <li
+                      key={item.id}
+                      className="flex min-w-0 flex-wrap items-center justify-between gap-3 px-3 py-2"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="font-medium text-[var(--text-primary)]">
+                          {item.descriptionSnapshot}
+                        </p>
+                        <p className="erp-type-caption">
+                          <QuantityDisplay
+                            value={item.quantity}
+                            scale={quantityScale}
+                            unitCode={item.unitCode}
+                          />{" "}
+                          @ {formatMoneyDisplay(item.actualUnitPrice, currencyScale, currency)}{" "}
+                          {t("invoices.catalogPriceInline", {
+                            price: formatMoneyDisplay(
+                              item.catalogUnitPrice,
+                              currencyScale,
+                              currency,
+                            ),
+                          })}
+                        </p>
+                        {hasItemDiscount ? (
+                          <p className="erp-type-caption font-medium text-[var(--status-warning-fg)] tabular-nums">
+                            {item.discountType === "PERCENTAGE" && item.discountValue
+                              ? t("documents.itemDiscountPercentNote", {
+                                  percent: item.discountValue.replace(/\.00$/, ""),
+                                  amount: formatMoneyDisplay(
+                                    item.itemDiscountAmount,
+                                    currencyScale,
+                                    currency,
+                                  ),
+                                })
+                              : t("documents.itemDiscountAmountNote", {
+                                  amount: formatMoneyDisplay(
+                                    item.itemDiscountAmount,
+                                    currencyScale,
+                                    currency,
+                                  ),
+                                })}
+                          </p>
+                        ) : null}
+                      </div>
+                      <span className="erp-type-body-strong shrink-0 tabular-nums">
+                        {formatMoneyDisplay(item.lineTotal, currencyScale, currency)}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
 
-              <div className="erp-type-caption flex flex-wrap items-center justify-end gap-x-4 gap-y-1 border-t border-[var(--border-subtle)] pt-2 tabular-nums">
-                <span>
-                  {t("invoices.subtotalSummary", {
-                    amount: formatMoneyDisplay(detail.subtotal, currencyScale, currency),
-                  })}
-                </span>
-                <span>
-                  {t("invoices.discountSummary", {
-                    amount: formatMoneyDisplay(detail.discountTotal, currencyScale, currency),
-                  })}
-                </span>
-                <span>
-                  {t("invoices.taxSummary", {
-                    amount: formatMoneyDisplay(detail.taxTotal, currencyScale, currency),
-                  })}
-                </span>
-                <span className="erp-type-body-strong text-[var(--text-primary)]">
-                  {t("table.grandTotal")}:{" "}
-                  {formatMoneyDisplay(detail.grandTotal, currencyScale, currency)}
-                </span>
-              </div>
+              {(() => {
+                const itemDiscountsTotal = sumMoney(
+                  detail.items.map((item) => item.itemDiscountAmount),
+                  2,
+                );
+                const billDiscountTotal = subtractMoney(
+                  detail.discountTotal,
+                  itemDiscountsTotal,
+                  2,
+                );
+                const hasItemDiscounts = compareDecimal(itemDiscountsTotal, "0") > 0;
+                const hasBillDiscount = compareDecimal(billDiscountTotal, "0") > 0;
+                return (
+                  <div className="erp-type-caption flex flex-wrap items-center justify-end gap-x-4 gap-y-1 border-t border-[var(--border-subtle)] pt-2 tabular-nums">
+                    <span>
+                      {t("invoices.subtotalSummary", {
+                        amount: formatMoneyDisplay(detail.subtotal, currencyScale, currency),
+                      })}
+                    </span>
+                    {hasItemDiscounts && hasBillDiscount ? (
+                      <>
+                        <span>
+                          {t("invoices.itemDiscountsSummary", {
+                            amount: formatMoneyDisplay(
+                              itemDiscountsTotal,
+                              currencyScale,
+                              currency,
+                            ),
+                          })}
+                        </span>
+                        <span>
+                          {t("invoices.billDiscountSummary", {
+                            amount: formatMoneyDisplay(billDiscountTotal, currencyScale, currency),
+                          })}
+                        </span>
+                      </>
+                    ) : (
+                      <span>
+                        {t("invoices.discountSummary", {
+                          amount: formatMoneyDisplay(detail.discountTotal, currencyScale, currency),
+                        })}
+                      </span>
+                    )}
+                    <span>
+                      {t("invoices.taxSummary", {
+                        amount: formatMoneyDisplay(detail.taxTotal, currencyScale, currency),
+                      })}
+                    </span>
+                    <span className="erp-type-body-strong text-[var(--text-primary)]">
+                      {t("table.grandTotal")}:{" "}
+                      {formatMoneyDisplay(detail.grandTotal, currencyScale, currency)}
+                    </span>
+                  </div>
+                );
+              })()}
             </CardContent>
           </Card>
 

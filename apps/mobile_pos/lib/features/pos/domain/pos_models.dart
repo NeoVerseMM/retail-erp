@@ -228,6 +228,27 @@ class PosCustomer {
 }
 
 @immutable
+class PosPaymentMethodConfig {
+  const PosPaymentMethodConfig({required this.method, this.enabled = true, this.label = ''});
+
+  final String method;
+  final bool enabled;
+  final String label;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'method': method,
+    'enabled': enabled,
+    'label': label,
+  };
+
+  factory PosPaymentMethodConfig.fromJson(Map<String, dynamic> json) => PosPaymentMethodConfig(
+    method: (json['method'] as String? ?? '').trim().toUpperCase(),
+    enabled: json['enabled'] != false,
+    label: (json['label'] as String? ?? '').trim(),
+  );
+}
+
+@immutable
 class PosShopProfile {
   const PosShopProfile({
     required this.name,
@@ -242,6 +263,7 @@ class PosShopProfile {
     this.receiptHeaderNote,
     this.receiptFooterNote,
     this.quantityScale = 2,
+    this.paymentMethods = const <PosPaymentMethodConfig>[],
   });
 
   final String name;
@@ -256,6 +278,57 @@ class PosShopProfile {
   final String? receiptHeaderNote;
   final String? receiptFooterNote;
   final int quantityScale;
+  final List<PosPaymentMethodConfig> paymentMethods;
+
+  static const List<PosPaymentMethod> orderedPaymentMethods = <PosPaymentMethod>[
+    PosPaymentMethod.cash,
+    PosPaymentMethod.mmqr,
+    PosPaymentMethod.kpay,
+    PosPaymentMethod.bankTransfer,
+    PosPaymentMethod.card,
+  ];
+
+  static String defaultPillLabelFor(PosPaymentMethod method) => switch (method) {
+    PosPaymentMethod.cash => 'Cash',
+    PosPaymentMethod.mmqr => 'MMQR',
+    PosPaymentMethod.kpay => 'KPay',
+    PosPaymentMethod.bankTransfer => 'Bank Transfer',
+    PosPaymentMethod.card => 'Card',
+  };
+
+  bool isPaymentMethodEnabled(PosPaymentMethod method) {
+    if (method == PosPaymentMethod.cash) return true;
+    if (paymentMethods.isEmpty) return true;
+    for (final entry in paymentMethods) {
+      if (entry.method == method.apiValue) {
+        return entry.enabled;
+      }
+    }
+    return true;
+  }
+
+  List<PosPaymentMethod> get enabledPaymentMethods {
+    final enabled = orderedPaymentMethods.where(isPaymentMethodEnabled).toList(growable: false);
+    return enabled.isEmpty ? const <PosPaymentMethod>[PosPaymentMethod.cash] : enabled;
+  }
+
+  String pillLabelFor(PosPaymentMethod method) {
+    for (final entry in paymentMethods) {
+      if (entry.method == method.apiValue && entry.label.trim().isNotEmpty) {
+        return entry.label.trim();
+      }
+    }
+    return defaultPillLabelFor(method);
+  }
+
+  String shopCreditLabel({required bool isMy}) {
+    for (final entry in paymentMethods) {
+      if (entry.method == 'CREDIT_NOTE' && entry.label.trim().isNotEmpty) {
+        return entry.label.trim();
+      }
+    }
+    return isMy ? 'ဆိုင်အကြွေး' : 'Shop Credit';
+  }
 
   String? get formattedReceiptFooter {
     final parts = <String>[];
@@ -290,6 +363,8 @@ class PosShopProfile {
     'receiptHeaderNote': receiptHeaderNote,
     'receiptFooterNote': receiptFooterNote,
     'quantityScale': quantityScale,
+    if (paymentMethods.isNotEmpty)
+      'paymentMethods': paymentMethods.map((m) => m.toJson()).toList(growable: false),
   };
 
   factory PosShopProfile.fromJson(Map<String, dynamic> json) => PosShopProfile(
@@ -305,6 +380,11 @@ class PosShopProfile {
     receiptHeaderNote: (json['receiptHeaderNote'] as String?)?.trim(),
     receiptFooterNote: (json['receiptFooterNote'] as String?)?.trim(),
     quantityScale: (json['quantityScale'] as num?)?.toInt() ?? 2,
+    paymentMethods: ((json['paymentMethods'] as List<dynamic>?) ?? const <dynamic>[])
+        .whereType<Map<String, dynamic>>()
+        .map(PosPaymentMethodConfig.fromJson)
+        .where((m) => m.method.isNotEmpty)
+        .toList(growable: false),
   );
 }
 
@@ -487,18 +567,33 @@ class PosCartLine {
     required this.unit,
     required this.quantity,
     required this.unitPrice,
+    this.discountType = PosDiscountType.none,
+    this.discountValue = '',
   });
 
   final PosCatalogItem product;
   final PosUnitOption unit;
   final String quantity;
   final String unitPrice;
+  final PosDiscountType discountType;
+  final String discountValue;
 
-  PosCartLine copyWith({PosUnitOption? unit, String? quantity, String? unitPrice}) => PosCartLine(
+  bool get hasLineDiscount =>
+      discountType != PosDiscountType.none && discountValue.trim().isNotEmpty;
+
+  PosCartLine copyWith({
+    PosUnitOption? unit,
+    String? quantity,
+    String? unitPrice,
+    PosDiscountType? discountType,
+    String? discountValue,
+  }) => PosCartLine(
     product: product,
     unit: unit ?? this.unit,
     quantity: quantity ?? this.quantity,
     unitPrice: unitPrice ?? this.unitPrice,
+    discountType: discountType ?? this.discountType,
+    discountValue: discountValue ?? this.discountValue,
   );
 }
 
@@ -513,6 +608,9 @@ class OfflineQueuedSaleLine {
     required this.baseQuantity,
     required this.unitPrice,
     required this.lineTotal,
+    this.discountType = PosDiscountType.none,
+    this.discountValue = '',
+    this.itemDiscountAmount = '0',
   });
 
   final String productId;
@@ -523,6 +621,9 @@ class OfflineQueuedSaleLine {
   final String baseQuantity;
   final String unitPrice;
   final String lineTotal;
+  final PosDiscountType discountType;
+  final String discountValue;
+  final String itemDiscountAmount;
 
   Map<String, Object?> toJson() => <String, Object?>{
     'productId': productId,
@@ -533,6 +634,12 @@ class OfflineQueuedSaleLine {
     'baseQuantity': baseQuantity,
     'unitPrice': unitPrice,
     'lineTotal': lineTotal,
+    if (discountType != PosDiscountType.none &&
+        discountValue.trim().isNotEmpty) ...<String, Object?>{
+      'discountType': discountType.name,
+      'discountValue': discountValue.trim(),
+      'itemDiscountAmount': itemDiscountAmount,
+    },
   };
 
   factory OfflineQueuedSaleLine.fromJson(Map<String, dynamic> json) => OfflineQueuedSaleLine(
@@ -544,6 +651,12 @@ class OfflineQueuedSaleLine {
     baseQuantity: json['baseQuantity']?.toString() ?? '1',
     unitPrice: json['unitPrice']?.toString() ?? '0',
     lineTotal: json['lineTotal']?.toString() ?? '0',
+    discountType: PosDiscountType.values.firstWhere(
+      (v) => v.name == (json['discountType'] as String? ?? 'none'),
+      orElse: () => PosDiscountType.none,
+    ),
+    discountValue: json['discountValue']?.toString() ?? '',
+    itemDiscountAmount: json['itemDiscountAmount']?.toString() ?? '0',
   );
 }
 
@@ -825,7 +938,7 @@ class PosReceiptArchiveEntry {
 
 @immutable
 class PosCartTotals {
-  const PosCartTotals({
+  PosCartTotals({
     required this.subtotal,
     required this.discountAmount,
     required this.taxAmount,
@@ -834,14 +947,21 @@ class PosCartTotals {
     required this.exceedsRoleDiscountCap,
     required this.lineTotals,
     required this.baseQuantities,
-  });
+    Decimal? lineDiscountTotal,
+    Decimal? invoiceDiscountAmount,
+    this.lineDiscountAmounts = const <Decimal>[],
+  }) : lineDiscountTotal = lineDiscountTotal ?? Decimal.zero,
+       invoiceDiscountAmount = invoiceDiscountAmount ?? discountAmount;
 
   final Decimal subtotal;
+  final Decimal lineDiscountTotal;
+  final Decimal invoiceDiscountAmount;
   final Decimal discountAmount;
   final Decimal taxAmount;
   final Decimal grandTotal;
   final Decimal effectiveDiscountPercent;
   final bool exceedsRoleDiscountCap;
   final List<Decimal> lineTotals;
+  final List<Decimal> lineDiscountAmounts;
   final List<Decimal> baseQuantities;
 }

@@ -13,6 +13,39 @@ import '../data/remote_staff_profile_repository.dart';
 import '../domain/staff_profile_models.dart';
 import '../domain/staff_profile_repository.dart';
 
+/// Controls which sections [StaffProfileSettingsSheet] displays so dedicated
+/// routes can present focused Profile-only or Security-only pages while keeping
+/// [full] mode backward-compatible for standalone sheet callers and tests.
+enum StaffSettingsSectionMode { full, profileOnly, securityOnly }
+
+/// Opens the opaque Material 3 sanitized **Diagnostics & Recent Logs** bottom sheet.
+Future<void> showStaffDiagnosticsSheet(
+  BuildContext context, {
+  required String activeServerUrl,
+  required String appVersion,
+  required String domainCode,
+  required bool isReleaseMode,
+  required bool isMy,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: context.appColors.canvas,
+    sheetAnimationStyle: AppMotion.sheetAnimationStyle(context),
+    builder: (sheetCtx) => SizedBox(
+      height: MediaQuery.sizeOf(sheetCtx).height * 0.88,
+      child: _StaffDiagnosticsSheet(
+        activeServerUrl: activeServerUrl,
+        appVersion: appVersion,
+        domainCode: domainCode,
+        isReleaseMode: isReleaseMode,
+        isMy: isMy,
+      ),
+    ),
+  );
+}
+
 /// Opens the opaque Material 3 **Vela POS Staff Profile & Settings Hub** bottom sheet.
 ///
 /// All callbacks are optional so host shells can wire counter operations, cache
@@ -23,6 +56,7 @@ import '../domain/staff_profile_repository.dart';
 Future<void> showStaffProfileSettingsSheet({
   required BuildContext context,
   required StaffSession session,
+  StaffSettingsSectionMode mode = StaffSettingsSectionMode.full,
   VoidCallback? onOpenDevServer,
   VoidCallback? onOpenShift,
   VoidCallback? onOpenPinSwitch,
@@ -51,6 +85,7 @@ Future<void> showStaffProfileSettingsSheet({
       height: MediaQuery.sizeOf(sheetCtx).height * 0.92,
       child: StaffProfileSettingsSheet(
         session: session,
+        mode: mode,
         onOpenDevServer: onOpenDevServer,
         onOpenShift: onOpenShift,
         onOpenPinSwitch: onOpenPinSwitch,
@@ -79,6 +114,7 @@ class StaffProfileSettingsSheet extends ConsumerStatefulWidget {
   const StaffProfileSettingsSheet({
     super.key,
     required this.session,
+    this.mode = StaffSettingsSectionMode.full,
     this.onOpenDevServer,
     this.onOpenShift,
     this.onOpenPinSwitch,
@@ -100,6 +136,7 @@ class StaffProfileSettingsSheet extends ConsumerStatefulWidget {
   });
 
   final StaffSession session;
+  final StaffSettingsSectionMode mode;
   final VoidCallback? onOpenDevServer;
   final VoidCallback? onOpenShift;
   final VoidCallback? onOpenPinSwitch;
@@ -186,20 +223,27 @@ class _StaffProfileSettingsSheetState extends ConsumerState<StaffProfileSettings
     StaffMfaStatus? loadedMfa = _mfaStatus;
     String? loadError;
 
-    try {
-      loadedProfile = await repo.getProfile();
-    } on PosApiException catch (err) {
-      loadError = err.message;
-    } catch (_) {
-      loadError = 'Unable to load latest staff profile.';
+    final shouldLoadProfile = widget.mode != StaffSettingsSectionMode.securityOnly;
+    final shouldLoadMfa = widget.mode != StaffSettingsSectionMode.profileOnly;
+
+    if (shouldLoadProfile) {
+      try {
+        loadedProfile = await repo.getProfile();
+      } on PosApiException catch (err) {
+        loadError = err.message;
+      } catch (_) {
+        loadError = 'Unable to load latest staff profile.';
+      }
     }
 
-    try {
-      loadedMfa = await repo.getMfaStatus();
-    } on PosApiException catch (err) {
-      loadError ??= err.message;
-    } catch (_) {
-      loadError ??= 'Unable to load two-factor authentication status.';
+    if (shouldLoadMfa) {
+      try {
+        loadedMfa = await repo.getMfaStatus();
+      } on PosApiException catch (err) {
+        loadError ??= err.message;
+      } catch (_) {
+        loadError ??= 'Unable to load two-factor authentication status.';
+      }
     }
 
     if (!mounted) return;
@@ -523,22 +567,13 @@ class _StaffProfileSettingsSheetState extends ConsumerState<StaffProfileSettings
   }
 
   Future<void> _openDiagnosticsSheet(bool isMy) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: context.appColors.canvas,
-      sheetAnimationStyle: AppMotion.sheetAnimationStyle(context),
-      builder: (sheetCtx) => SizedBox(
-        height: MediaQuery.sizeOf(sheetCtx).height * 0.88,
-        child: _StaffDiagnosticsSheet(
-          activeServerUrl: widget.activeServerUrl,
-          appVersion: widget.appVersion,
-          domainCode: widget.session.domainCode,
-          isReleaseMode: widget.isReleaseMode,
-          isMy: isMy,
-        ),
-      ),
+    await showStaffDiagnosticsSheet(
+      context,
+      activeServerUrl: widget.activeServerUrl,
+      appVersion: widget.appVersion,
+      domainCode: widget.session.domainCode,
+      isReleaseMode: widget.isReleaseMode,
+      isMy: isMy,
     );
   }
 
@@ -551,9 +586,24 @@ class _StaffProfileSettingsSheetState extends ConsumerState<StaffProfileSettings
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final initials = _extractMonogramInitials(_effectiveFullName);
 
+    final String headerTitle = switch (widget.mode) {
+      StaffSettingsSectionMode.profileOnly => isMy ? 'ပရိုဖိုင် စီမံရန်' : 'Manage Profile',
+      StaffSettingsSectionMode.securityOnly =>
+        isMy ? 'လုံခြုံရေးနှင့် ကောင်တာဝင်ခွင့်' : 'Security & Counter Access',
+      StaffSettingsSectionMode.full => isMy ? 'အကောင့်နှင့် ဆက်တင်များ' : 'Account & Settings',
+    };
+
+    final String refreshTooltip = switch (widget.mode) {
+      StaffSettingsSectionMode.securityOnly =>
+        isMy ? '2FA အခြေအနေ ပြန်လည်စစ်ဆေးရန်' : 'Refresh security status',
+      StaffSettingsSectionMode.profileOnly =>
+        isMy ? 'ပရိုဖိုင် ပြန်လည်စစ်ဆေးရန်' : 'Refresh profile',
+      StaffSettingsSectionMode.full => isMy ? 'ပြန်လည်စစ်ဆေးရန်' : 'Refresh profile',
+    };
+
     final refreshAction = IconButton(
       key: const ValueKey<String>('staff-profile-refresh-button'),
-      tooltip: isMy ? 'ပြန်လည်စစ်ဆေးရန်' : 'Refresh profile',
+      tooltip: refreshTooltip,
       constraints: const BoxConstraints(
         minWidth: AppTouchTarget.minSize,
         minHeight: AppTouchTarget.minSize,
@@ -567,6 +617,127 @@ class _StaffProfileSettingsSheetState extends ConsumerState<StaffProfileSettings
             )
           : const Icon(Icons.refresh_rounded),
     );
+
+    final List<Widget> listChildren = switch (widget.mode) {
+      StaffSettingsSectionMode.profileOnly => <Widget>[
+        _buildProfileHeaderCard(context, isMy: isMy, initials: initials),
+      ],
+      StaffSettingsSectionMode.securityOnly => <Widget>[_buildSecurityCard(context, isMy: isMy)],
+      StaffSettingsSectionMode.full => <Widget>[
+        // 1. Profile Header & Edit Profile Card
+        _buildProfileHeaderCard(context, isMy: isMy, initials: initials),
+
+        // Optional Counter Shortcuts when provided by host shell
+        if (widget.onOpenShift != null || widget.onOpenPinSwitch != null) ...<Widget>[
+          const SizedBox(height: AppSpacing.lg),
+          _SectionHeader(title: isMy ? 'ကောင်တာ လုပ်ငန်းများ' : 'Counter Operations', isMy: isMy),
+          const SizedBox(height: AppSpacing.sm),
+          _GroupedSurfaceCard(
+            children: <Widget>[
+              if (widget.onOpenShift != null)
+                _SettingsActionRow(
+                  key: const ValueKey<String>('profile-open-shift-tile'),
+                  icon: Icons.point_of_sale_rounded,
+                  iconBg: colors.accentSoft,
+                  iconColor: colors.accent,
+                  title: isMy ? 'ကောင်တာအဆိုင်း စီမံရန်' : 'Cashier Shift',
+                  subtitle: isMy
+                      ? 'ငွေသေတ္တာဖွင့်ခြင်း၊ ငွေထည့်/ထုတ်နှင့် အဆိုင်းပိတ်ခြင်း'
+                      : 'Open drawer, cash movements & shift close',
+                  isMy: isMy,
+                  onTap: widget.onOpenShift!,
+                ),
+              if (widget.onOpenPinSwitch != null)
+                _SettingsActionRow(
+                  key: const ValueKey<String>('profile-open-pin-switch-tile'),
+                  icon: Icons.dialpad_rounded,
+                  iconBg: colors.accentSoft,
+                  iconColor: colors.accent,
+                  title: isMy ? 'ဝန်ထမ်း PIN အမြန်ပြောင်းရန်' : 'Quick Staff PIN Switch',
+                  subtitle: isMy
+                      ? 'ကောင်တာစက်ပေါ်တွင် ဝန်ထမ်းအမြန်ပြောင်းလဲရန်'
+                      : 'Switch active cashier at the counter terminal',
+                  isMy: isMy,
+                  onTap: widget.onOpenPinSwitch!,
+                ),
+            ],
+          ),
+        ],
+
+        // 2. Preferences Section (Server-Synced)
+        const SizedBox(height: AppSpacing.lg),
+        _SectionHeader(
+          title: isMy ? 'အပြင်အဆင်နှင့် ဘာသာစကား' : 'Preferences',
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (prefs.isSyncing) ...<Widget>[
+                SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: colors.accent),
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  isMy ? 'စင့်ခ်လုပ်နေသည်...' : 'Syncing...',
+                  style: AppTypography.caption(colors.accent, myanmar: isMy),
+                ),
+              ] else if (prefs.hasPendingServerSync) ...<Widget>[
+                Icon(Icons.cloud_upload_outlined, size: 15, color: colors.warning),
+                const SizedBox(width: 4),
+                Text(
+                  isMy ? 'အွန်လိုင်းရောက်မှ စင့်ခ်မည်' : 'Pending sync',
+                  style: AppTypography.caption(colors.warning, myanmar: isMy),
+                ),
+              ] else ...<Widget>[
+                Icon(Icons.cloud_done_outlined, size: 15, color: colors.textMuted),
+                const SizedBox(width: 4),
+                Text(
+                  isMy ? 'စက်အားလုံးနှင့် ချိတ်ဆက်ထားသည်' : 'Synced with server',
+                  style: AppTypography.caption(colors.textMuted, myanmar: isMy),
+                ),
+              ],
+            ],
+          ),
+          isMy: isMy,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        _buildPreferencesCard(context, prefs: prefs, isMy: isMy),
+
+        // 3. Security & Counter Access Section
+        const SizedBox(height: AppSpacing.lg),
+        _SectionHeader(
+          title: isMy ? 'လုံခြုံရေးနှင့် ကောင်တာဝင်ခွင့်' : 'Security & Counter Access',
+          isMy: isMy,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        _buildSecurityCard(context, isMy: isMy),
+
+        // 4. Offline Storage, Diagnostics & About Section
+        const SizedBox(height: AppSpacing.lg),
+        _SectionHeader(
+          title: isMy ? 'အော့ဖ်လိုင်း ဒေတာနှင့် စစ်ဆေးရန်' : 'Offline Storage & Diagnostics',
+          isMy: isMy,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        _buildOfflineAndDiagnosticsCard(context, isMy: isMy),
+
+        // 5. Sign Out CTA
+        if (widget.onSignOut != null) ...<Widget>[
+          const SizedBox(height: AppSpacing.lg),
+          VelaButton(
+            key: const ValueKey<String>('profile-sign-out-button'),
+            label: isMy ? 'အကောင့်ထွက်မည်' : 'Sign Out',
+            icon: Icons.logout_rounded,
+            variant: VelaButtonVariant.softDanger,
+            size: VelaButtonSize.large,
+            fullWidth: true,
+            isMyanmar: isMy,
+            onPressed: widget.onSignOut,
+          ),
+        ],
+      ],
+    };
 
     final bodyContent = Column(
       children: <Widget>[
@@ -598,7 +769,7 @@ class _StaffProfileSettingsSheetState extends ConsumerState<StaffProfileSettings
                       child: Semantics(
                         header: true,
                         child: Text(
-                          isMy ? 'အကောင့်နှင့် ဆက်တင်များ' : 'Account & Settings',
+                          headerTitle,
                           style: AppTypography.pageTitle(colors.textPrimary, myanmar: isMy),
                         ),
                       ),
@@ -677,125 +848,7 @@ class _StaffProfileSettingsSheetState extends ConsumerState<StaffProfileSettings
                   AppSpacing.lg,
                   AppSpacing.xxl,
                 ),
-                children: <Widget>[
-                  // 1. Profile Header & Edit Profile Card
-                  _buildProfileHeaderCard(context, isMy: isMy, initials: initials),
-
-                  // Optional Counter Shortcuts when provided by host shell
-                  if (widget.onOpenShift != null || widget.onOpenPinSwitch != null) ...<Widget>[
-                    const SizedBox(height: AppSpacing.lg),
-                    _SectionHeader(
-                      title: isMy ? 'ကောင်တာ လုပ်ငန်းများ' : 'Counter Operations',
-                      isMy: isMy,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    _GroupedSurfaceCard(
-                      children: <Widget>[
-                        if (widget.onOpenShift != null)
-                          _SettingsActionRow(
-                            key: const ValueKey<String>('profile-open-shift-tile'),
-                            icon: Icons.point_of_sale_rounded,
-                            iconBg: colors.accentSoft,
-                            iconColor: colors.accent,
-                            title: isMy ? 'ကောင်တာအဆိုင်း စီမံရန်' : 'Cashier Shift',
-                            subtitle: isMy
-                                ? 'ငွေသေတ္တာဖွင့်ခြင်း၊ ငွေထည့်/ထုတ်နှင့် အဆိုင်းပိတ်ခြင်း'
-                                : 'Open drawer, cash movements & shift close',
-                            isMy: isMy,
-                            onTap: widget.onOpenShift!,
-                          ),
-                        if (widget.onOpenPinSwitch != null)
-                          _SettingsActionRow(
-                            key: const ValueKey<String>('profile-open-pin-switch-tile'),
-                            icon: Icons.dialpad_rounded,
-                            iconBg: colors.accentSoft,
-                            iconColor: colors.accent,
-                            title: isMy ? 'ဝန်ထမ်း PIN အမြန်ပြောင်းရန်' : 'Quick Staff PIN Switch',
-                            subtitle: isMy
-                                ? 'ကောင်တာစက်ပေါ်တွင် ဝန်ထမ်းအမြန်ပြောင်းလဲရန်'
-                                : 'Switch active cashier at the counter terminal',
-                            isMy: isMy,
-                            onTap: widget.onOpenPinSwitch!,
-                          ),
-                      ],
-                    ),
-                  ],
-
-                  // 2. Preferences Section (Server-Synced)
-                  const SizedBox(height: AppSpacing.lg),
-                  _SectionHeader(
-                    title: isMy ? 'အပြင်အဆင်နှင့် ဘာသာစကား' : 'Preferences',
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        if (prefs.isSyncing) ...<Widget>[
-                          SizedBox(
-                            width: 12,
-                            height: 12,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: colors.accent),
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            isMy ? 'စင့်ခ်လုပ်နေသည်...' : 'Syncing...',
-                            style: AppTypography.caption(colors.accent, myanmar: isMy),
-                          ),
-                        ] else if (prefs.hasPendingServerSync) ...<Widget>[
-                          Icon(Icons.cloud_upload_outlined, size: 15, color: colors.warning),
-                          const SizedBox(width: 4),
-                          Text(
-                            isMy ? 'အွန်လိုင်းရောက်မှ စင့်ခ်မည်' : 'Pending sync',
-                            style: AppTypography.caption(colors.warning, myanmar: isMy),
-                          ),
-                        ] else ...<Widget>[
-                          Icon(Icons.cloud_done_outlined, size: 15, color: colors.textMuted),
-                          const SizedBox(width: 4),
-                          Text(
-                            isMy ? 'စက်အားလုံးနှင့် ချိတ်ဆက်ထားသည်' : 'Synced with server',
-                            style: AppTypography.caption(colors.textMuted, myanmar: isMy),
-                          ),
-                        ],
-                      ],
-                    ),
-                    isMy: isMy,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  _buildPreferencesCard(context, prefs: prefs, isMy: isMy),
-
-                  // 3. Security & Counter Access Section
-                  const SizedBox(height: AppSpacing.lg),
-                  _SectionHeader(
-                    title: isMy ? 'လုံခြုံရေးနှင့် ကောင်တာဝင်ခွင့်' : 'Security & Counter Access',
-                    isMy: isMy,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  _buildSecurityCard(context, isMy: isMy),
-
-                  // 4. Offline Storage, Diagnostics & About Section
-                  const SizedBox(height: AppSpacing.lg),
-                  _SectionHeader(
-                    title: isMy
-                        ? 'အော့ဖ်လိုင်း ဒေတာနှင့် စစ်ဆေးရန်'
-                        : 'Offline Storage & Diagnostics',
-                    isMy: isMy,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  _buildOfflineAndDiagnosticsCard(context, isMy: isMy),
-
-                  // 5. Sign Out CTA
-                  if (widget.onSignOut != null) ...<Widget>[
-                    const SizedBox(height: AppSpacing.lg),
-                    VelaButton(
-                      key: const ValueKey<String>('profile-sign-out-button'),
-                      label: isMy ? 'အကောင့်ထွက်မည်' : 'Sign Out',
-                      icon: Icons.logout_rounded,
-                      variant: VelaButtonVariant.softDanger,
-                      size: VelaButtonSize.large,
-                      fullWidth: true,
-                      isMyanmar: isMy,
-                      onPressed: widget.onSignOut,
-                    ),
-                  ],
-                ],
+                children: listChildren,
               ),
             ),
           ),
@@ -805,11 +858,15 @@ class _StaffProfileSettingsSheetState extends ConsumerState<StaffProfileSettings
 
     if (widget.fullPage) {
       return Scaffold(
-        key: const ValueKey<String>('pos-profile-settings-screen'),
+        key: ValueKey<String>(
+          widget.mode == StaffSettingsSectionMode.securityOnly
+              ? 'pos-security-settings-screen'
+              : 'pos-profile-settings-screen',
+        ),
         backgroundColor: colors.canvas,
         appBar: AppBar(
           title: Text(
-            isMy ? 'အကောင့်နှင့် ဆက်တင်များ' : 'Account & Settings',
+            headerTitle,
             style: AppTypography.sectionTitle(colors.textPrimary, myanmar: isMy),
           ),
           actions: <Widget>[refreshAction],

@@ -95,6 +95,19 @@ export class CommercialCartLineDto {
     message: "actualUnitPrice must be a non-negative decimal with up to 2 fractional digits.",
   })
   readonly actualUnitPrice?: string;
+
+  @ApiPropertyOptional({ enum: DISCOUNT_TYPES, nullable: true, example: "PERCENTAGE" })
+  @IsOptional()
+  @IsIn(DISCOUNT_TYPES)
+  readonly discountType?: DiscountTypeValue | null;
+
+  @ApiPropertyOptional({ example: "10.00", nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(MONEY_PATTERN, {
+    message: "discountValue must be a non-negative decimal with up to 2 fractional digits.",
+  })
+  readonly discountValue?: string | null;
 }
 
 export class SplitPaymentTenderDto {
@@ -460,6 +473,15 @@ export class InvoiceItemDto {
   @ApiProperty({ example: "600.00" })
   readonly actualUnitPrice!: string;
 
+  @ApiPropertyOptional({ enum: DISCOUNT_TYPES, nullable: true })
+  readonly discountType!: DiscountTypeValue | null;
+
+  @ApiPropertyOptional({ example: "10.00", nullable: true })
+  readonly discountValue!: string | null;
+
+  @ApiProperty({ example: "0.00" })
+  readonly itemDiscountAmount!: string;
+
   @ApiProperty({ example: "0.00" })
   readonly discountAmount!: string;
 
@@ -809,6 +831,10 @@ export class InvoicePrintLineDto {
   @ApiProperty() readonly quantity!: string;
   @ApiProperty() readonly catalogUnitPrice!: string;
   @ApiProperty() readonly actualUnitPrice!: string;
+  @ApiPropertyOptional({ enum: DISCOUNT_TYPES, nullable: true })
+  readonly discountType!: DiscountTypeValue | null;
+  @ApiPropertyOptional({ nullable: true }) readonly discountValue!: string | null;
+  @ApiProperty() readonly itemDiscountAmount!: string;
   @ApiProperty() readonly discountAmount!: string;
   @ApiProperty() readonly taxAmount!: string;
   @ApiProperty() readonly lineTotal!: string;
@@ -872,6 +898,8 @@ export class InvoicePrintDataDto {
   @ApiPropertyOptional({ nullable: true }) readonly cashierName!: string | null;
   @ApiPropertyOptional({ nullable: true }) readonly notes!: string | null;
   @ApiProperty() readonly subtotal!: string;
+  @ApiProperty() readonly lineDiscountTotal!: string;
+  @ApiProperty() readonly invoiceDiscountAmount!: string;
   @ApiProperty() readonly discountTotal!: string;
   @ApiProperty() readonly taxTotal!: string;
   @ApiProperty() readonly grandTotal!: string;

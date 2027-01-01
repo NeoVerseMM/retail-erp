@@ -322,4 +322,243 @@ describe("sales-calculator domain rules", () => {
     expect(res.lines[1]?.lineSubtotal).toBe("126.00");
     expect(res.grandTotal).toBe("4514.00");
   });
+
+  it("supports FIXED (line-total) and PERCENTAGE item-level discounts with cascading bill-level discount and post-discount tax", () => {
+    const res = calculateCartTotals({
+      branchId: BRANCH_ID,
+      customerId: CUSTOMER_ID,
+      items: [
+        {
+          productId: PROD_A,
+          unitId: UNIT_PCS,
+          descriptionSnapshot: "Item A (3 pcs @ 10,000, -2,000 fixed line discount)",
+          unitAllowsDecimal: false,
+          conversionFactor: "1.0",
+          quantity: "3",
+          catalogUnitPrice: "10000.00",
+          discountType: "FIXED",
+          discountValue: "2000",
+          productTaxRate: "5.00",
+          isTaxExempt: false,
+        },
+        {
+          productId: PROD_B,
+          unitId: UNIT_PCS,
+          descriptionSnapshot: "Item B (2 pcs @ 10,000, -10% line discount)",
+          unitAllowsDecimal: false,
+          conversionFactor: "1.0",
+          quantity: "2",
+          catalogUnitPrice: "10000.00",
+          discountType: "PERCENTAGE",
+          discountValue: "10",
+          productTaxRate: "0.00",
+          isTaxExempt: true,
+        },
+      ],
+      tenantDefaultTaxRate: "5.00",
+      // Gross subtotal = 30,000 + 20,000 = 50,000
+      // Line discounts = 2,000 + 2,000 = 4,000 -> net after line discounts = 46,000
+      // Cascading 10% bill discount on 46,000 = 4,600 (allocated 2,800 to line A, 1,800 to line B)
+      invoiceDiscount: { discountType: "PERCENTAGE", discountValue: "10" },
+      callerMaxDiscountPercent: "25.00",
+      currencyScale: 2,
+    });
+
+    expect(res.subtotal).toBe("50000.00");
+    expect(res.lineDiscountTotal).toBe("4000.00");
+    expect(res.invoiceDiscountAmount).toBe("4600.00");
+    expect(res.discountTotal).toBe("8600.00");
+    expect(res.lines[0]).toMatchObject({
+      lineSubtotal: "30000.00",
+      discountType: "FIXED",
+      discountValue: "2000.00",
+      itemDiscountAmount: "2000.00",
+      allocatedInvoiceDiscountAmount: "2800.00",
+      discountAmount: "4800.00",
+      // Taxable base = 30,000 - 4,800 = 25,200; 5% tax = 1,260.00; lineTotal = 26,460.00
+      taxAmount: "1260.00",
+      lineTotal: "26460.00",
+    });
+    expect(res.lines[1]).toMatchObject({
+      lineSubtotal: "20000.00",
+      discountType: "PERCENTAGE",
+      discountValue: "10.00",
+      itemDiscountAmount: "2000.00",
+      allocatedInvoiceDiscountAmount: "1800.00",
+      discountAmount: "3800.00",
+      taxAmount: "0.00",
+      lineTotal: "16200.00",
+    });
+    expect(res.taxTotal).toBe("1260.00");
+    expect(res.grandTotal).toBe("42660.00");
+    // Cumulative effective discount = 8,600 / 50,000 = 17.20%
+    expect(res.effectiveDiscountAmount).toBe("8600.00");
+    expect(res.effectiveDiscountPercent).toBe("17.20");
+    expect(res.requiresDiscountOverride).toBe(false);
+  });
+
+  it("allocates zero bill discount to a 100%-discounted line and normalizes zero line discounts to null", () => {
+    const res = calculateCartTotals({
+      branchId: BRANCH_ID,
+      customerId: CUSTOMER_ID,
+      items: [
+        {
+          productId: PROD_A,
+          unitId: UNIT_PCS,
+          descriptionSnapshot: "Free promo item",
+          unitAllowsDecimal: false,
+          conversionFactor: "1.0",
+          quantity: "1",
+          catalogUnitPrice: "5000.00",
+          discountType: "PERCENTAGE",
+          discountValue: "100",
+          productTaxRate: "0.00",
+          isTaxExempt: true,
+        },
+        {
+          productId: PROD_B,
+          unitId: UNIT_PCS,
+          descriptionSnapshot: "Paid item with zero discount input",
+          unitAllowsDecimal: false,
+          conversionFactor: "1.0",
+          quantity: "1",
+          catalogUnitPrice: "10000.00",
+          discountType: "FIXED",
+          discountValue: "0",
+          productTaxRate: "0.00",
+          isTaxExempt: true,
+        },
+      ],
+      tenantDefaultTaxRate: "0.00",
+      invoiceDiscount: { discountType: "FIXED", discountValue: "1000.00" },
+      callerMaxDiscountPercent: "100.00",
+      currencyScale: 0,
+    });
+
+    expect(res.lines[0]?.itemDiscountAmount).toBe("5000.00");
+    expect(res.lines[0]?.allocatedInvoiceDiscountAmount).toBe("0.00");
+    expect(res.lines[0]?.lineTotal).toBe("0.00");
+    expect(res.lines[1]?.discountType).toBeNull();
+    expect(res.lines[1]?.discountValue).toBeNull();
+    expect(res.lines[1]?.itemDiscountAmount).toBe("0.00");
+    expect(res.lines[1]?.allocatedInvoiceDiscountAmount).toBe("1000.00");
+    expect(res.lines[1]?.lineTotal).toBe("9000.00");
+    expect(res.grandTotal).toBe("9000.00");
+  });
+
+  it("enforces role maxDiscountPercent across item discounts and changes cartPayloadHash on item discount tamper", () => {
+    const base = calculateCartTotals({
+      branchId: BRANCH_ID,
+      customerId: CUSTOMER_ID,
+      items: [
+        {
+          productId: PROD_A,
+          unitId: UNIT_PCS,
+          descriptionSnapshot: "Item",
+          unitAllowsDecimal: false,
+          conversionFactor: "1.0",
+          quantity: "1",
+          catalogUnitPrice: "10000.00",
+          discountType: "PERCENTAGE",
+          discountValue: "6.00",
+          productTaxRate: "0.00",
+          isTaxExempt: true,
+        },
+      ],
+      tenantDefaultTaxRate: "0.00",
+      callerMaxDiscountPercent: "5.00",
+    });
+
+    expect(base.effectiveDiscountPercent).toBe("6.00");
+    expect(base.requiresDiscountOverride).toBe(true);
+
+    const tampered = calculateCartTotals({
+      branchId: BRANCH_ID,
+      customerId: CUSTOMER_ID,
+      items: [
+        {
+          productId: PROD_A,
+          unitId: UNIT_PCS,
+          descriptionSnapshot: "Item",
+          unitAllowsDecimal: false,
+          conversionFactor: "1.0",
+          quantity: "1",
+          catalogUnitPrice: "10000.00",
+          discountType: "FIXED",
+          discountValue: "600.00",
+          productTaxRate: "0.00",
+          isTaxExempt: true,
+        },
+      ],
+      tenantDefaultTaxRate: "0.00",
+      callerMaxDiscountPercent: "5.00",
+    });
+    expect(tampered.cartPayloadHash).not.toBe(base.cartPayloadHash);
+  });
+
+  it("rejects invalid line item discounts (unpaired type/value, fixed > line subtotal, percentage > 100, bill fixed > net after line discounts)", () => {
+    const baseItem = {
+      productId: PROD_A,
+      unitId: UNIT_PCS,
+      descriptionSnapshot: "Item",
+      unitAllowsDecimal: false,
+      conversionFactor: "1.0",
+      quantity: "1",
+      catalogUnitPrice: "10000.00",
+      productTaxRate: "0.00",
+      isTaxExempt: true,
+    };
+
+    expect(() =>
+      calculateCartTotals({
+        branchId: BRANCH_ID,
+        customerId: CUSTOMER_ID,
+        items: [{ ...baseItem, discountType: "FIXED" }],
+        tenantDefaultTaxRate: "0.00",
+        callerMaxDiscountPercent: "100.00",
+      }),
+    ).toThrow(ValidationDomainError);
+
+    expect(() =>
+      calculateCartTotals({
+        branchId: BRANCH_ID,
+        customerId: CUSTOMER_ID,
+        items: [{ ...baseItem, discountValue: "500.00" }],
+        tenantDefaultTaxRate: "0.00",
+        callerMaxDiscountPercent: "100.00",
+      }),
+    ).toThrow(ValidationDomainError);
+
+    expect(() =>
+      calculateCartTotals({
+        branchId: BRANCH_ID,
+        customerId: CUSTOMER_ID,
+        items: [{ ...baseItem, discountType: "FIXED", discountValue: "10001.00" }],
+        tenantDefaultTaxRate: "0.00",
+        callerMaxDiscountPercent: "100.00",
+      }),
+    ).toThrow(ValidationDomainError);
+
+    expect(() =>
+      calculateCartTotals({
+        branchId: BRANCH_ID,
+        customerId: CUSTOMER_ID,
+        items: [{ ...baseItem, discountType: "PERCENTAGE", discountValue: "100.01" }],
+        tenantDefaultTaxRate: "0.00",
+        callerMaxDiscountPercent: "100.00",
+      }),
+    ).toThrow(ValidationDomainError);
+
+    // Line discount 8,000 leaves net 2,000 -> bill fixed discount 2,500 must be rejected
+    expect(() =>
+      calculateCartTotals({
+        branchId: BRANCH_ID,
+        customerId: CUSTOMER_ID,
+        items: [{ ...baseItem, discountType: "FIXED", discountValue: "8000.00" }],
+        tenantDefaultTaxRate: "0.00",
+        invoiceDiscount: { discountType: "FIXED", discountValue: "2500.00" },
+        callerMaxDiscountPercent: "100.00",
+      }),
+    ).toThrow(ValidationDomainError);
+  });
 });

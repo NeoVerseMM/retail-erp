@@ -7,6 +7,7 @@ import {
   roundMoney,
   roundMoneyForCurrency,
   subtractMoney,
+  sumMoney,
   toDecimal,
 } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
@@ -202,6 +203,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         baseQuantity: formatBaseQuantity(item.baseQuantity.toString()),
         catalogUnitPrice: item.catalogUnitPrice.toFixed(2),
         actualUnitPrice: item.actualUnitPrice.toFixed(2),
+        discountType: item.discountType,
+        discountValue: item.discountValue ? item.discountValue.toFixed(2) : null,
+        itemDiscountAmount: item.itemDiscountAmount.toFixed(2),
         discountAmount: item.discountAmount.toFixed(2),
         taxRate: item.taxRate.toFixed(2),
         taxAmount: item.taxAmount.toFixed(2),
@@ -348,6 +352,18 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         ? Math.min(rawQtyScale, 4)
         : DEFAULT_QUANTITY_DISPLAY_SCALE;
 
+    const lineDiscountTotal = roundMoneyForCurrency(
+      sumMoney(
+        row.items.map((item) => item.itemDiscountAmount.toFixed(2)),
+        2,
+      ),
+      tenant.currencyScale,
+    );
+    const invoiceDiscountAmount = roundMoneyForCurrency(
+      subtractMoney(row.discountTotal.toFixed(2), lineDiscountTotal, 2),
+      tenant.currencyScale,
+    );
+
     return {
       tenantId: row.tenantId,
       tenantName: tenant.name,
@@ -393,6 +409,8 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       cashierName: userMap.get(row.createdById) ?? null,
       notes: row.notes,
       subtotal: row.subtotal.toFixed(2),
+      lineDiscountTotal,
+      invoiceDiscountAmount,
       discountTotal: row.discountTotal.toFixed(2),
       taxTotal: row.taxTotal.toFixed(2),
       grandTotal: row.grandTotal.toFixed(2),
@@ -411,6 +429,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         quantity: item.quantity.toFixed(4),
         catalogUnitPrice: item.catalogUnitPrice.toFixed(2),
         actualUnitPrice: item.actualUnitPrice.toFixed(2),
+        discountType: item.discountType,
+        discountValue: item.discountValue ? item.discountValue.toFixed(2) : null,
+        itemDiscountAmount: item.itemDiscountAmount.toFixed(2),
         discountAmount: item.discountAmount.toFixed(2),
         taxAmount: item.taxAmount.toFixed(2),
         lineTotal: item.lineTotal.toFixed(2),
@@ -953,6 +974,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       readonly baseQuantity: string;
       readonly catalogUnitPrice: string;
       readonly actualUnitPrice: string;
+      readonly discountType?: "FIXED" | "PERCENTAGE" | null;
+      readonly discountValue?: string | null;
+      readonly itemDiscountAmount?: string;
       readonly discountAmount: string;
       readonly taxRate: string;
       readonly taxAmount: string;
@@ -1005,6 +1029,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
           baseQuantity: item.baseQuantity,
           catalogUnitPrice: item.catalogUnitPrice,
           actualUnitPrice: item.actualUnitPrice,
+          discountType: item.discountType ?? null,
+          discountValue: item.discountValue ?? null,
+          itemDiscountAmount: item.itemDiscountAmount ?? "0.00",
           discountAmount: item.discountAmount,
           taxRate: item.taxRate,
           taxAmount: item.taxAmount,
@@ -1087,6 +1114,8 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
         descriptionSnapshot: item.descriptionSnapshot,
         quantity: item.quantity.toFixed(4),
         actualUnitPrice: item.actualUnitPrice.toFixed(2),
+        discountType: item.discountType,
+        discountValue: item.discountValue ? item.discountValue.toFixed(2) : null,
       })),
       discount: discount
         ? {
@@ -1120,6 +1149,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       readonly baseQuantity: string;
       readonly catalogUnitPrice: string;
       readonly actualUnitPrice: string;
+      readonly discountType?: "FIXED" | "PERCENTAGE" | null;
+      readonly discountValue?: string | null;
+      readonly itemDiscountAmount?: string;
       readonly discountAmount: string;
       readonly taxRate: string;
       readonly taxAmount: string;
@@ -1156,6 +1188,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       readonly baseQuantity: string;
       readonly catalogUnitPrice: string;
       readonly actualUnitPrice: string;
+      readonly discountType?: "FIXED" | "PERCENTAGE" | null;
+      readonly discountValue?: string | null;
+      readonly itemDiscountAmount?: string;
       readonly discountAmount: string;
       readonly taxRate: string;
       readonly taxAmount: string;
@@ -1192,6 +1227,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       readonly baseQuantity: string;
       readonly catalogUnitPrice: string;
       readonly actualUnitPrice: string;
+      readonly discountType?: "FIXED" | "PERCENTAGE" | null;
+      readonly discountValue?: string | null;
+      readonly itemDiscountAmount?: string;
       readonly discountAmount: string;
       readonly taxRate: string;
       readonly taxAmount: string;
@@ -1239,6 +1277,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
           baseQuantity: item.baseQuantity,
           catalogUnitPrice: item.catalogUnitPrice,
           actualUnitPrice: item.actualUnitPrice,
+          discountType: item.discountType ?? null,
+          discountValue: item.discountValue ?? null,
+          itemDiscountAmount: item.itemDiscountAmount ?? "0.00",
           discountAmount: item.discountAmount,
           taxRate: item.taxRate,
           taxAmount: item.taxAmount,
@@ -1304,6 +1345,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       readonly baseQuantity: string;
       readonly catalogUnitPrice: string;
       readonly actualUnitPrice: string;
+      readonly discountType?: "FIXED" | "PERCENTAGE" | null;
+      readonly discountValue?: string | null;
+      readonly itemDiscountAmount?: string;
       readonly discountAmount: string;
       readonly taxRate: string;
       readonly taxAmount: string;
@@ -1360,12 +1404,16 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
           baseQuantity: item.baseQuantity,
           catalogUnitPrice: item.catalogUnitPrice,
           actualUnitPrice: item.actualUnitPrice,
+          discountType: item.discountType ?? null,
+          discountValue: item.discountValue ?? null,
+          itemDiscountAmount: item.itemDiscountAmount ?? "0.00",
           discountAmount: item.discountAmount,
           taxRate: item.taxRate,
           taxAmount: item.taxAmount,
           lineTotal: item.lineTotal,
           priceOverrideApprovedById:
-            compareDecimal(item.actualUnitPrice, item.catalogUnitPrice) < 0
+            compareDecimal(item.actualUnitPrice, item.catalogUnitPrice) < 0 ||
+            compareDecimal(item.itemDiscountAmount ?? "0.00", "0") > 0
               ? input.overrideApprovedById
               : null,
         })),
@@ -2077,6 +2125,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
       readonly baseQuantity: string;
       readonly catalogUnitPrice: string;
       readonly actualUnitPrice: string;
+      readonly discountType?: "FIXED" | "PERCENTAGE" | null;
+      readonly discountValue?: string | null;
+      readonly itemDiscountAmount?: string;
       readonly discountAmount: string;
       readonly taxRate: string;
       readonly taxAmount: string;
@@ -2137,6 +2188,9 @@ export class PrismaInvoiceRepository implements InvoiceRepositoryPort {
           baseQuantity: item.baseQuantity,
           catalogUnitPrice: item.catalogUnitPrice,
           actualUnitPrice: item.actualUnitPrice,
+          discountType: item.discountType ?? null,
+          discountValue: item.discountValue ?? null,
+          itemDiscountAmount: item.itemDiscountAmount ?? "0.00",
           discountAmount: item.discountAmount,
           taxRate: item.taxRate,
           taxAmount: item.taxAmount,

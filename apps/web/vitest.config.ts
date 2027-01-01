@@ -5,6 +5,11 @@ import { defineConfig } from "vitest/config";
 const currentDir = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
+  oxc: {
+    jsx: {
+      runtime: "automatic",
+    },
+  },
   resolve: {
     alias: {
       "@": resolve(currentDir, "src"),

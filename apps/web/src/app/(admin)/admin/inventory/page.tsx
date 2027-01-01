@@ -12,6 +12,7 @@ import {
   DetailField,
   DetailSummaryGrid,
   EmptyState,
+  ExceptionBanner,
   FilterDropdown,
   FilterToolbar,
   isInteractiveRowTarget,
@@ -27,6 +28,7 @@ import { PermissionDeniedAlert, ResponsiveTableWrapper } from "@/components/resp
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { OfflineConflictsTab } from "@/features/inventory/offline-conflicts-tab";
 import { StockAdjustmentsTab } from "@/features/inventory/stock-adjustments-tab";
 import { StockCountsTab } from "@/features/inventory/stock-counts-tab";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -41,7 +43,7 @@ import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useTenantQuantityScale } from "@/lib/use-tenant-quantity-scale";
 import { useAuth } from "@/providers/auth-provider";
 
-type InventoryTab = "balances" | "movements" | "adjustments" | "counts";
+type InventoryTab = "balances" | "movements" | "adjustments" | "counts" | "offline-conflicts";
 type StockBandFilter = "all" | "normal" | "low" | "out";
 type MovementTypeFilter =
   | ""
@@ -55,7 +57,12 @@ type MovementTypeFilter =
   | "TRANSFER_OUT";
 
 function parseInventoryTab(raw: string | null): InventoryTab {
-  if (raw === "movements" || raw === "adjustments" || raw === "counts") {
+  if (
+    raw === "movements" ||
+    raw === "adjustments" ||
+    raw === "counts" ||
+    raw === "offline-conflicts"
+  ) {
     return raw;
   }
   return "balances";
@@ -358,6 +365,28 @@ function AdminInventoryContent({
     },
   });
 
+  const openOfflineConflictsQuery = useQuery({
+    queryKey: queryKeys.offlineConflicts.openCount(session?.tenant?.id, branchFilter),
+    enabled: canRead,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/v1/sales/offline-conflicts", {
+        params: {
+          query: {
+            page: 1,
+            limit: 1,
+            sortOrder: "desc",
+            status: "OPEN",
+            ...(branchFilter ? { branchId: branchFilter } : {}),
+          },
+        },
+      });
+      if (error || !data) {
+        return 0;
+      }
+      return data.meta.totalItems;
+    },
+  });
+
   if (!canRead) {
     return (
       <div className="space-y-3">
@@ -417,6 +446,15 @@ function AdminInventoryContent({
   const balancesMeta = inventoryQuery.data?.meta;
   const movementsMeta = movementsQuery.data?.meta;
   const movementTypeFilters = getMovementTypeFilters(t);
+  const openOfflineConflictsCount = openOfflineConflictsQuery.data ?? 0;
+
+  const offlineConflictsHref = buildInventoryListUrl({
+    tab: "offline-conflicts",
+    branchId: branchFilter,
+    search: "",
+    stock: "all",
+    page: 1,
+  });
 
   const newAdjustmentHref = appendReturnTo(
     branchFilter
@@ -474,6 +512,43 @@ function AdminInventoryContent({
         ]}
       />
 
+      {openOfflineConflictsCount > 0 && activeTab !== "offline-conflicts" ? (
+        <ExceptionBanner
+          testId="inventory-offline-conflicts-banner"
+          tone="warning"
+          title={t("inventory.offlineConflicts.bannerTitle", {
+            count: openOfflineConflictsCount,
+          })}
+          detail={t("inventory.offlineConflicts.bannerDetail")}
+          action={
+            <Button
+              asChild
+              size="sm"
+              variant="outline"
+              data-testid="inventory-offline-conflicts-banner-cta"
+            >
+              <Link
+                href={offlineConflictsHref}
+                onClick={(event) => {
+                  if (
+                    event.button === 0 &&
+                    !event.metaKey &&
+                    !event.ctrlKey &&
+                    !event.shiftKey &&
+                    !event.altKey
+                  ) {
+                    event.preventDefault();
+                    updateTab("offline-conflicts");
+                  }
+                }}
+              >
+                {t("inventory.offlineConflicts.bannerAction")}
+              </Link>
+            </Button>
+          }
+        />
+      ) : null}
+
       <Card variant="worklist">
         <WorklistTabs<InventoryTab>
           ariaLabel={t("inventory.tabs.ariaLabel")}
@@ -501,6 +576,12 @@ function AdminInventoryContent({
               id: "counts",
               label: t("inventoryOps.tabStockCounts"),
               testId: "inv-tab-counts",
+            },
+            {
+              id: "offline-conflicts",
+              label: t("inventoryOps.tabOfflineConflicts"),
+              count: openOfflineConflictsCount > 0 ? openOfflineConflictsCount : undefined,
+              testId: "inv-tab-offline-conflicts",
             },
           ]}
           trailing={
@@ -604,6 +685,19 @@ function AdminInventoryContent({
               quantityScale={quantityScale}
               currencyScale={currencyScale}
               currency={currency}
+            />
+          ) : activeTab === "offline-conflicts" ? (
+            <OfflineConflictsTab
+              branchFilter={branchFilter}
+              returnTo={currentListUrl}
+              quantityScale={quantityScale}
+              activeBranches={activeBranches}
+              onNavigateToTab={(targetTab, targetBranchId) => {
+                if (targetBranchId !== branchFilter) {
+                  updateBranch(targetBranchId);
+                }
+                updateTab(targetTab);
+              }}
             />
           ) : activeTab === "balances" ? (
             <>

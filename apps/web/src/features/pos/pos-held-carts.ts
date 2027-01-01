@@ -7,6 +7,8 @@ export interface PersistedPosCartRow {
   readonly unitId: string;
   readonly quantity: string;
   readonly actualUnitPrice: string;
+  readonly discountType?: "" | "FIXED" | "PERCENTAGE";
+  readonly discountValue?: string;
 }
 
 export interface ActivePosDraftSnapshot {
@@ -154,12 +156,19 @@ function sanitizeCartRows(candidate: unknown): PersistedPosCartRow[] {
         : "1";
     const actualUnitPrice =
       typeof item["actualUnitPrice"] === "string" ? item["actualUnitPrice"].trim() : "";
+    const rawLineDiscType = item["discountType"];
+    const discountType: "" | "FIXED" | "PERCENTAGE" =
+      rawLineDiscType === "FIXED" || rawLineDiscType === "PERCENTAGE" ? rawLineDiscType : "";
+    const discountValue =
+      typeof item["discountValue"] === "string" ? item["discountValue"].trim() : "";
     rows.push({
       key,
       productId,
       unitId,
       quantity,
       actualUnitPrice,
+      ...(discountType ? { discountType } : {}),
+      ...(discountValue ? { discountValue } : {}),
     });
   }
   return rows;

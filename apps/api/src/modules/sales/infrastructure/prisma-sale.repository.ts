@@ -136,6 +136,8 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
             unitId: true,
             quantity: true,
             actualUnitPrice: true,
+            discountType: true,
+            discountValue: true,
           },
           orderBy: { id: "asc" },
         },
@@ -175,6 +177,8 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
         unitId: item.unitId,
         quantity: item.quantity.toFixed(4),
         actualUnitPrice: item.actualUnitPrice.toFixed(2),
+        discountType: item.discountType,
+        discountValue: item.discountValue ? item.discountValue.toFixed(2) : null,
       })),
       oversoldItems: row.offlineSyncConflicts.map((c) => ({
         productId: c.productId,
@@ -223,6 +227,9 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
       readonly conversionFactor: string;
       readonly catalogUnitPrice: string;
       readonly actualUnitPrice: string;
+      readonly discountType: DiscountTypeValue | null;
+      readonly discountValue: string | null;
+      readonly discountAmount: string;
       readonly lineTotal: string;
     }>;
   }): Promise<SaleRecord> {
@@ -269,6 +276,9 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
           conversionFactor: item.conversionFactor,
           catalogUnitPrice: item.catalogUnitPrice,
           actualUnitPrice: item.actualUnitPrice,
+          discountType: item.discountType,
+          discountValue: item.discountValue,
+          discountAmount: item.discountAmount,
           lineTotal: item.lineTotal,
         })),
       });
@@ -336,6 +346,8 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
         unitId: item.unitId,
         quantity: item.quantity.toFixed(4),
         actualUnitPrice: item.actualUnitPrice.toFixed(2),
+        discountType: item.discountType,
+        discountValue: item.discountValue ? item.discountValue.toFixed(2) : null,
       })),
     };
   }
@@ -361,6 +373,9 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
       readonly conversionFactor: string;
       readonly catalogUnitPrice: string;
       readonly actualUnitPrice: string;
+      readonly discountType: DiscountTypeValue | null;
+      readonly discountValue: string | null;
+      readonly discountAmount: string;
       readonly lineTotal: string;
     }>;
   }): Promise<SaleRecord> {
@@ -397,6 +412,9 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
           conversionFactor: item.conversionFactor,
           catalogUnitPrice: item.catalogUnitPrice,
           actualUnitPrice: item.actualUnitPrice,
+          discountType: item.discountType,
+          discountValue: item.discountValue,
+          discountAmount: item.discountAmount,
           lineTotal: item.lineTotal,
         })),
       });
@@ -628,6 +646,9 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
       conversionFactor: Prisma.Decimal;
       catalogUnitPrice: Prisma.Decimal;
       actualUnitPrice: Prisma.Decimal;
+      discountType: DiscountTypeValue | null;
+      discountValue: Prisma.Decimal | null;
+      discountAmount: Prisma.Decimal;
       lineTotal: Prisma.Decimal;
     }>;
   }): SaleRecord {
@@ -669,6 +690,9 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
         conversionFactor: item.conversionFactor.toFixed(6),
         catalogUnitPrice: item.catalogUnitPrice.toFixed(2),
         actualUnitPrice: item.actualUnitPrice.toFixed(2),
+        discountType: item.discountType,
+        discountValue: item.discountValue ? item.discountValue.toFixed(2) : null,
+        discountAmount: item.discountAmount.toFixed(2),
         lineTotal: item.lineTotal.toFixed(2),
       })),
     };

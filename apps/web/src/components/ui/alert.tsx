@@ -7,7 +7,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const alertVariants = cva(
-  "erp-alert relative w-full rounded-[var(--radius-card)] border px-3.5 py-3 text-[var(--text-primary)]",
+  "erp-alert relative w-full rounded-[var(--radius-card)] border px-3 py-2 text-[var(--text-primary)]",
   {
     variants: {
       variant: {
@@ -59,13 +59,13 @@ export function Alert({
       {!hideIcon ? (
         <span
           aria-hidden="true"
-          className="erp-alert-icon-well pointer-events-none inline-flex size-8 shrink-0 items-center justify-center rounded-full"
+          className="erp-alert-icon-well pointer-events-none inline-flex size-7 shrink-0 items-center justify-center rounded-full"
         >
-          <AppleSemanticFillGlyph kind={ALERT_FILL_KIND[resolvedVariant]} className="size-[18px]" />
+          <AppleSemanticFillGlyph kind={ALERT_FILL_KIND[resolvedVariant]} className="size-4" />
         </span>
       ) : null}
       {action ? (
-        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5">
           <div className="min-w-[min(100%,15rem)] basis-60 flex-1">{children}</div>
           <div className="max-w-full shrink-0">{action}</div>
         </div>

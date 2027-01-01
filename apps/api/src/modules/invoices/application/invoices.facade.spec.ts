@@ -275,6 +275,10 @@ describe("InvoicesFacade.createAndFinalizeFromCheckoutInCurrentTx (ADR-0028)", (
               catalogUnitPrice: "1000.00",
               actualUnitPrice: "1000.00",
               lineSubtotal: "5000.00",
+              discountType: null,
+              discountValue: null,
+              itemDiscountAmount: "0.00",
+              allocatedInvoiceDiscountAmount: "0.00",
               discountAmount: "0.00",
               taxRate: "0.00",
               taxAmount: "0.00",
@@ -284,8 +288,10 @@ describe("InvoicesFacade.createAndFinalizeFromCheckoutInCurrentTx (ADR-0028)", (
           catalogSubtotal: "5000.00",
           subtotal: "5000.00",
           linePriceReductionTotal: "0.00",
+          lineDiscountTotal: "0.00",
           invoiceDiscountType: null,
           invoiceDiscountValue: null,
+          invoiceDiscountAmount: "0.00",
           discountTotal: "0.00",
           taxTotal: "0.00",
           grandTotal: "5000.00",
@@ -313,5 +319,152 @@ describe("InvoicesFacade.createAndFinalizeFromCheckoutInCurrentTx (ADR-0028)", (
     expect(glArg.entryDate.getTime()).toBe(invArg.finalizedAt.getTime());
 
     expect(result.oversoldItems).toEqual(oversoldItems);
+  });
+
+  it("persists line item discount fields and records only bill-level invoiceDiscountAmount in invoice_discounts (no double-counting)", async () => {
+    const createAndFinalizeInvoice = vi.fn().mockResolvedValue(null);
+    const invoiceRepo = {
+      lockCustomerCreditSnapshot: vi.fn().mockResolvedValue({
+        isWalkIn: true,
+        creditLimit: null,
+        creditDays: 0,
+        openArBalance: "0.00",
+      }),
+      createAndFinalizeInvoice,
+      findDetailById: vi.fn().mockImplementation(async (id: string) => ({
+        id,
+        tenantId: "tenant-1",
+        branchId: "branch-1",
+        branchCode: "MAIN",
+        branchName: "Main",
+        customerId: "cust-1",
+        customerCode: "WALK-IN",
+        customerName: "Walk-In",
+        saleId: "sale-1",
+        invoiceNumber: "INV-2027-00002",
+        originalInvoiceNumber: null,
+        sourceType: "LIVE_SALE",
+        status: "FINALIZED",
+        issuedAt: new Date(),
+        dueAt: null,
+        finalizedAt: new Date(),
+        subtotal: "10000.00",
+        discountTotal: "1900.00",
+        taxTotal: "0.00",
+        grandTotal: "8100.00",
+        paidTotal: "8100.00",
+        creditedTotal: "0.00",
+        returnedTotal: "0.00",
+        outstandingAmount: "0.00",
+        notes: null,
+        createdById: "user-1",
+        overrideApprovedById: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        items: [],
+      })),
+    } as unknown as InvoiceRepositoryPort;
+
+    const facade = new InvoicesFacade(
+      invoiceRepo,
+      { nextSequenceNumber: vi.fn().mockResolvedValue("INV-2027-00002") } as NumberSequencePort,
+      {
+        applyBatchSaleOutMovementsInCurrentTx: vi.fn().mockResolvedValue({
+          totalCost: "5000.00",
+          oversoldItems: [],
+        }),
+      } as unknown as InventoryFacade,
+      {
+        recordSplitPaymentsForInvoiceInCurrentTx: vi.fn().mockResolvedValue([]),
+      } as unknown as PaymentsFacade,
+      {
+        lockAndVerifyOverrideForCheckoutInCurrentTx: vi.fn().mockResolvedValue(null),
+      } as unknown as DiscountOverrideFacade,
+      { recordInCurrentTx: vi.fn().mockResolvedValue(undefined) } as unknown as AuditLogsFacade,
+      {} as AttachmentsFacade,
+      {} as ApprovalsFacade,
+    );
+
+    await facade.createAndFinalizeFromCheckoutInCurrentTx({
+      principal: {
+        ...makeStaffPrincipal(),
+        permissions: ["invoices.write", "payments.write"],
+      },
+      branchId: "branch-1",
+      customerId: "cust-1",
+      saleId: "sale-1",
+      overrideSaleId: null,
+      dueAt: null,
+      notes: null,
+      items: [
+        {
+          productId: "prod-1",
+          quantity: "1.0000",
+          discountType: "FIXED",
+          discountValue: "1000.00",
+        },
+      ],
+      invoiceDiscount: { discountType: "PERCENTAGE", discountValue: "10.00" },
+      precomputedCart: {
+        computed: {
+          lines: [
+            {
+              productId: "prod-1",
+              unitId: "unit-pcs",
+              descriptionSnapshot: "Panel",
+              quantity: "1.0000",
+              conversionFactor: "1.000000",
+              baseQuantity: "1.0000",
+              catalogUnitPrice: "10000.00",
+              actualUnitPrice: "10000.00",
+              lineSubtotal: "10000.00",
+              discountType: "FIXED",
+              discountValue: "1000.00",
+              itemDiscountAmount: "1000.00",
+              allocatedInvoiceDiscountAmount: "900.00",
+              discountAmount: "1900.00",
+              taxRate: "0.00",
+              taxAmount: "0.00",
+              lineTotal: "8100.00",
+            },
+          ],
+          catalogSubtotal: "10000.00",
+          subtotal: "10000.00",
+          linePriceReductionTotal: "0.00",
+          lineDiscountTotal: "1000.00",
+          invoiceDiscountType: "PERCENTAGE",
+          invoiceDiscountValue: "10.00",
+          invoiceDiscountAmount: "900.00",
+          discountTotal: "1900.00",
+          taxTotal: "0.00",
+          grandTotal: "8100.00",
+          effectiveDiscountAmount: "1900.00",
+          effectiveDiscountPercent: "19.00",
+          callerMaxDiscountPercent: "25.00",
+          requiresDiscountOverride: false,
+          cartPayloadHash: "hash-item-bill",
+        },
+      },
+      payments: [{ paymentMethod: "CASH", amount: "8100.00" }],
+    });
+
+    const persisted = createAndFinalizeInvoice.mock.calls[0]?.[0] as {
+      discountTotal: string;
+      invoiceDiscount: { computedAmount: string };
+      items: Array<{
+        discountType: string | null;
+        discountValue: string | null;
+        itemDiscountAmount: string;
+        discountAmount: string;
+      }>;
+    };
+    expect(persisted.discountTotal).toBe("1900.00");
+    expect(persisted.invoiceDiscount.computedAmount).toBe("900.00");
+    expect(persisted.items[0]).toMatchObject({
+      discountType: "FIXED",
+      discountValue: "1000.00",
+      itemDiscountAmount: "1000.00",
+      discountAmount: "1900.00",
+    });
   });
 });

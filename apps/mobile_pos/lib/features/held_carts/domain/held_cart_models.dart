@@ -15,6 +15,9 @@ class HeldSaleItem {
     required this.conversionFactor,
     required this.catalogUnitPrice,
     required this.actualUnitPrice,
+    this.discountType,
+    this.discountValue,
+    this.discountAmount = '0',
     required this.lineTotal,
   });
 
@@ -28,6 +31,9 @@ class HeldSaleItem {
   final String conversionFactor;
   final String catalogUnitPrice;
   final String actualUnitPrice;
+  final String? discountType;
+  final String? discountValue;
+  final String discountAmount;
   final String lineTotal;
 
   factory HeldSaleItem.fromJson(Map<String, dynamic> json) => HeldSaleItem(
@@ -41,6 +47,9 @@ class HeldSaleItem {
     conversionFactor: json['conversionFactor']?.toString() ?? '1',
     catalogUnitPrice: json['catalogUnitPrice']?.toString() ?? '0',
     actualUnitPrice: json['actualUnitPrice']?.toString() ?? '0',
+    discountType: json['discountType'] as String?,
+    discountValue: json['discountValue']?.toString(),
+    discountAmount: json['discountAmount']?.toString() ?? '0',
     lineTotal: json['lineTotal']?.toString() ?? '0',
   );
 }
@@ -141,22 +150,35 @@ class HeldCartLineInput {
     this.unitId,
     required this.quantity,
     this.actualUnitPrice,
+    this.discountType,
+    this.discountValue,
   });
 
   final String productId;
   final String? unitId;
   final String quantity;
   final String? actualUnitPrice;
+  final String? discountType;
+  final String? discountValue;
 
   Map<String, Object?> toJson() {
     final trimmedUnitId = unitId?.trim();
     final trimmedPrice = actualUnitPrice?.trim();
+    final trimmedDiscType = discountType?.trim().toUpperCase();
+    final trimmedDiscVal = discountValue?.trim();
     return <String, Object?>{
       'productId': productId.trim(),
       if (trimmedUnitId != null && trimmedUnitId.isNotEmpty) 'unitId': trimmedUnitId,
       'quantity': _formatQuantityForApi(quantity),
       if (trimmedPrice != null && trimmedPrice.isNotEmpty)
         'actualUnitPrice': _formatMoneyForApi(trimmedPrice),
+      if (trimmedDiscType != null &&
+          trimmedDiscType.isNotEmpty &&
+          trimmedDiscVal != null &&
+          trimmedDiscVal.isNotEmpty) ...<String, Object?>{
+        'discountType': trimmedDiscType,
+        'discountValue': _formatMoneyForApi(trimmedDiscVal),
+      },
     };
   }
 }

@@ -49,27 +49,27 @@
   --space-14: 56px;
   --space-16: 64px;
 
-  /* Semantic Spacing Categories */
+  /* Semantic Spacing Categories (Compact Operational Density) */
   --space-inline-xs: var(--space-1);
   --space-inline-sm: var(--space-2);
   --space-inline-md: var(--space-3);
-  --space-field-gap: var(--space-4);
-  --space-label-gap: 6px;
-  --space-card-pad: var(--space-4);
-  --space-card-pad-lg: var(--space-5);
-  --space-card-gap: var(--space-3);
-  --space-section-gap: var(--space-4);
-  --space-dialog-pad: var(--space-5);
-  --space-table-cell-y: var(--space-2);
-  --space-table-cell-x: var(--space-3);
+  --space-field-gap: var(--space-3);
+  --space-label-gap: 4px;
+  --space-card-pad: var(--space-3);
+  --space-card-pad-lg: var(--space-4);
+  --space-card-gap: var(--space-2);
+  --space-section-gap: var(--space-3);
+  --space-dialog-pad: var(--space-4);
+  --space-table-cell-y: 6px;
+  --space-table-cell-x: 10px;
   --radius-card-lg: var(--radius-xl);
 
-  /* Canonical Control-Height Scale (Liquid Mist v3.5.2, Web-only) */
-  --control-height-xs: 1.75rem; /* 28px: inline chips, table row actions */
-  --control-height-sm: 2rem; /* 32px: compact toolbar, segmented sm, chips, quick-cash bills, Exact/+Ref */
-  --control-height-md: 2.25rem; /* 36px: toolbar search/filters, segmented md, tabs, POS pay pills, tender row, icon buttons */
-  --control-height-lg: 2.5rem; /* 40px: default Button, form Input/Select/GlassSelect/GlassDatePicker field triggers */
-  --control-height-xl: 2.75rem; /* 44px: large Button, primary page CTA, POS Complete & Print */
+  /* Canonical Control-Height Scale (Compact Desktop-First; scales up automatically on pointer: coarse) */
+  --control-height-xs: 1.625rem; /* 26px: inline chips, table row actions, compact badges */
+  --control-height-sm: 1.75rem; /* 28px: compact toolbar, segmented sm, chips, qty stepper, quick-cash bills */
+  --control-height-md: 2rem; /* 32px: toolbar search/filters, segmented md, tabs, POS pay pills, icon buttons */
+  --control-height-lg: 2.125rem; /* 34px: default Button, form Input/Select/GlassSelect/GlassDatePicker */
+  --control-height-xl: 2.375rem; /* 38px: large Button, primary page CTA, POS Complete & Print */
 
   /* Canonical Button & Icon Alignment Contract Tokens (aliases onto --control-height-*) */
   --button-height-xs: var(--control-height-xs);
@@ -77,22 +77,22 @@
   --button-height-md: var(--control-height-lg);
   --button-height-lg: var(--control-height-xl);
   --button-height-icon: var(--control-height-md);
-  --button-padding-block-xs: 0.25rem;
-  --button-padding-block-sm: 0.25rem;
-  --button-padding-block-md: 0.5rem;
-  --button-padding-block-lg: 0.625rem;
-  --button-padding-inline-xs: 0.625rem;
-  --button-padding-inline-sm: 0.75rem;
-  --button-padding-inline-md: 1rem;
-  --button-padding-inline-lg: 1.25rem;
-  --button-icon-gap-sm: 0.375rem;
-  --button-icon-gap: 0.5rem;
-  --button-line-height: 1.35;
+  --button-padding-block-xs: 0.125rem;
+  --button-padding-block-sm: 0.1875rem;
+  --button-padding-block-md: 0.3125rem;
+  --button-padding-block-lg: 0.4375rem;
+  --button-padding-inline-xs: 0.5rem;
+  --button-padding-inline-sm: 0.625rem;
+  --button-padding-inline-md: 0.75rem;
+  --button-padding-inline-lg: 1rem;
+  --button-icon-gap-sm: 0.25rem;
+  --button-icon-gap: 0.375rem;
+  --button-line-height: 1.32;
   --button-line-height-my: 1.55;
   --icon-size-xs: 0.75rem;
   --icon-size-sm: 0.875rem;
-  --icon-size-md: 1rem;
-  --icon-size-lg: 1.25rem;
+  --icon-size-md: 0.9375rem;
+  --icon-size-lg: 1.125rem;
 
   /* Liquid Glass v3.5 · Diamond-Rim Minimal-Shadow Optical Tokens (Light defaults; --lg-* emitted by @retail-erp/design-tokens) */
   --t1-card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 1px 2px 0 rgb(13 27 49 / 0.035);
@@ -430,7 +430,7 @@ html {
 @layer components {
   .erp-type-workspace-title {
     font-family: var(--font-family-base);
-    font-size: clamp(0.9375rem, 0.91rem + 0.1vw, 1rem);
+    font-size: clamp(0.84375rem, 0.82rem + 0.08vw, 0.90625rem);
     line-height: 1.25;
     font-weight: 600;
     letter-spacing: -0.015em;
@@ -439,8 +439,8 @@ html {
 
   .erp-type-display-hero {
     font-family: var(--font-family-base);
-    font-size: clamp(1.375rem, 1.3rem + 0.22vw, 1.5625rem);
-    line-height: 1.25;
+    font-size: clamp(1.25rem, 1.2rem + 0.18vw, 1.375rem);
+    line-height: 1.24;
     font-weight: var(--type-display-hero-weight);
     letter-spacing: var(--type-display-hero-tracking);
     color: var(--text-primary);
@@ -449,7 +449,7 @@ html {
 
   .erp-type-page-title {
     font-family: var(--font-family-base);
-    font-size: clamp(1.125rem, 1.075rem + 0.18vw, 1.25rem);
+    font-size: clamp(1rem, 0.97rem + 0.12vw, 1.0625rem);
     line-height: 1.3;
     font-weight: var(--type-page-title-weight);
     letter-spacing: var(--type-page-title-tracking);
@@ -532,7 +532,7 @@ html {
 
   .erp-type-financial-amount {
     font-family: var(--font-family-base);
-    font-size: clamp(1rem, 0.97rem + 0.12vw, 1.125rem);
+    font-size: clamp(0.875rem, 0.85rem + 0.1vw, 0.9375rem);
     line-height: 1.3;
     font-weight: var(--type-financial-amount-weight);
     letter-spacing: var(--type-financial-amount-tracking);
@@ -606,12 +606,12 @@ html {
   .erp-page-stack {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--space-2);
   }
 
   @media (min-width: 640px) {
     .erp-page-stack {
-      gap: var(--space-4);
+      gap: var(--space-3);
     }
   }
 
@@ -748,7 +748,7 @@ html[data-locale="MY"],
 :is([data-locale="MY"], [lang="my"]) .erp-type-workspace-title,
 .font-myanmar .erp-type-workspace-title,
 .erp-type-workspace-title:is([lang="my"], .font-myanmar) {
-  font-size: clamp(0.875rem, 0.85rem + 0.08vw, 0.9375rem);
+  font-size: clamp(0.8125rem, 0.79rem + 0.08vw, 0.875rem);
   line-height: var(--type-page-title-my-line);
   letter-spacing: normal;
   text-transform: none;
@@ -757,7 +757,7 @@ html[data-locale="MY"],
 :is([data-locale="MY"], [lang="my"]) .erp-type-display-hero,
 .font-myanmar .erp-type-display-hero,
 .erp-type-display-hero:is([lang="my"], .font-myanmar) {
-  font-size: clamp(1.25rem, 1.18rem + 0.2vw, 1.4375rem);
+  font-size: clamp(1.125rem, 1.08rem + 0.16vw, 1.25rem);
   line-height: var(--type-display-hero-my-line);
   letter-spacing: normal;
   text-transform: none;
@@ -766,7 +766,7 @@ html[data-locale="MY"],
 :is([data-locale="MY"], [lang="my"]) .erp-type-page-title,
 .font-myanmar .erp-type-page-title,
 .erp-type-page-title:is([lang="my"], .font-myanmar) {
-  font-size: clamp(1.0625rem, 1.01rem + 0.16vw, 1.1875rem);
+  font-size: clamp(0.9375rem, 0.91rem + 0.12vw, 1rem);
   line-height: var(--type-page-title-my-line);
   letter-spacing: normal;
   text-transform: none;
@@ -775,7 +775,7 @@ html[data-locale="MY"],
 :is([data-locale="MY"], [lang="my"]) .erp-type-section-title,
 .font-myanmar .erp-type-section-title,
 .erp-type-section-title:is([lang="my"], .font-myanmar) {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   line-height: var(--type-section-title-my-line);
   letter-spacing: normal;
   text-transform: none;
@@ -784,7 +784,7 @@ html[data-locale="MY"],
 :is([data-locale="MY"], [lang="my"]) .erp-type-subsection-title,
 .font-myanmar .erp-type-subsection-title,
 .erp-type-subsection-title:is([lang="my"], .font-myanmar) {
-  font-size: 0.84375rem;
+  font-size: 0.78125rem;
   line-height: var(--type-subsection-title-my-line);
   letter-spacing: normal;
   text-transform: none;
@@ -825,6 +825,7 @@ html[data-locale="MY"],
 :is([data-locale="MY"], [lang="my"]) .erp-type-caption,
 .font-myanmar .erp-type-caption,
 .erp-type-caption:is([lang="my"], .font-myanmar) {
+  font-size: 0.71875rem;
   line-height: var(--type-caption-my-line);
   letter-spacing: normal;
   text-transform: none;
@@ -833,6 +834,7 @@ html[data-locale="MY"],
 :is([data-locale="MY"], [lang="my"]) .erp-type-helper-text,
 .font-myanmar .erp-type-helper-text,
 .erp-type-helper-text:is([lang="my"], .font-myanmar) {
+  font-size: 0.71875rem;
   line-height: var(--type-helper-text-my-line);
   letter-spacing: normal;
   text-transform: none;
@@ -894,7 +896,7 @@ html[data-locale="MY"],
 :is([data-locale="MY"], [lang="my"]) .erp-segmented > button,
 .font-myanmar .erp-segmented > button,
 .erp-segmented:has(.font-myanmar) > button {
-  min-block-size: 2rem;
+  min-block-size: max(var(--control-height-sm), var(--target-size));
 }
 
 :is([data-locale="MY"], [lang="my"]) .erp-segmented > button:not([lang="en"]),
@@ -2316,15 +2318,15 @@ dialog:modal {
   }
 }
 
-/* Card-embedded tables: first/last columns share the card's 16px content edge with its header
+/* Card-embedded tables: first/last columns share the card's 12px content edge with its header
    (only in tabular layout; stacked mobile cards keep their own padding). */
 @container erp-table (width >= 560px) {
   :is(.erp-table-edge, .erp-worklist-table) .responsive-table :is(th, td):first-child {
-    padding-inline-start: var(--space-4);
+    padding-inline-start: var(--space-3);
   }
 
   :is(.erp-table-edge, .erp-worklist-table) .responsive-table :is(th, td):last-child {
-    padding-inline-end: var(--space-4);
+    padding-inline-end: var(--space-3);
   }
 }
 
@@ -2335,7 +2337,7 @@ dialog:modal {
 
 .responsive-table th,
 .responsive-table td {
-  padding: 0.5rem 0.625rem;
+  padding: 0.375rem 0.5rem;
   vertical-align: middle;
   overflow-wrap: break-word;
 }
@@ -3544,7 +3546,7 @@ html.dark .erp-disc-porcelain,
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
-    padding: 0.25rem 0.625rem;
+    padding: 0.1875rem 0.5rem;
     min-block-size: max(var(--control-height-xs), var(--target-size));
     white-space: nowrap;
     font-family: var(--font-sans-ui);
@@ -3572,8 +3574,8 @@ html.dark .erp-disc-porcelain,
 
   @media (min-width: 640px) {
     .erp-tab {
-      gap: 0.3rem;
-      padding: 0.25rem 0.75rem;
+      gap: 0.25rem;
+      padding: 0.1875rem 0.625rem;
       font-size: var(--type-navigation-label-size);
       line-height: var(--type-navigation-label-line);
     }
@@ -3583,10 +3585,10 @@ html.dark .erp-disc-porcelain,
   .erp-tab.font-myanmar,
   .font-myanmar .erp-tab {
     font-family: var(--font-myanmar-ui);
-    font-size: 0.78125rem;
+    font-size: 0.75rem;
     min-block-size: max(var(--control-height-sm), var(--target-size));
-    padding-block: 0.28125rem;
-    line-height: 1.65;
+    padding-block: 0.21875rem;
+    line-height: 1.6;
     letter-spacing: normal;
   }
 
@@ -3684,7 +3686,7 @@ html.dark .erp-radio:checked,
   white-space: normal;
   overflow-wrap: anywhere;
   text-wrap: balance;
-  font-size: clamp(0.8125rem, 6.2cqi, 1.0625rem);
+  font-size: clamp(0.8125rem, 5.2cqi, 0.9375rem);
   line-height: 1.25;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -3706,34 +3708,34 @@ html.dark .erp-radio:checked,
 
 .erp-pos-grid {
   display: grid;
-  gap: 0.625rem;
+  gap: 0.5rem;
   grid-template-columns: minmax(0, 1fr);
 }
 
 .erp-pos-tile {
   content-visibility: auto;
-  contain-intrinsic-size: auto 112px;
+  contain-intrinsic-size: auto 108px;
 }
 
-@container (min-width: 320px) {
+@container (min-width: 300px) {
   .erp-pos-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@container (min-width: 520px) {
+@container (min-width: 480px) {
   .erp-pos-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@container (min-width: 720px) {
+@container (min-width: 680px) {
   .erp-pos-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
-@container (min-width: 1380px) {
+@container (min-width: 1200px) {
   .erp-pos-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
@@ -3851,11 +3853,11 @@ html.dark .erp-radio:checked,
   --alert-disc-glyph: #007aff;
   position: relative;
   overflow: hidden;
-  min-height: 3.5rem;
+  min-height: 2.75rem;
   border-color: color-mix(in oklab, var(--alert-accent) 28%, var(--border-subtle));
   background-color: var(--bg-surface);
   background-image: radial-gradient(
-    160px 118px at 27px 50%,
+    140px 104px at 24px 50%,
     color-mix(in oklab, var(--alert-accent) 12%, transparent),
     transparent 78%
   );
@@ -3865,7 +3867,7 @@ html.dark .erp-radio:checked,
 }
 
 .erp-alert:not(:has([data-alert-description])) {
-  min-height: 3.25rem;
+  min-height: 2.5rem;
 }
 
 .erp-alert[data-alert-variant="success"] {
@@ -4220,12 +4222,12 @@ html.dark .pos-view-lens-thumb,
   -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 94%, transparent 100%);
 }
 
-/* Dynamic Screen-Responsive POS Typography (Option A Precision 4-Column Tiles) */
+/* Dynamic Screen-Responsive POS Typography (Compact Operational Density) */
 .pos-tile-title {
   font-family: var(--font-sans-ui);
-  font-size: clamp(0.8125rem, 0.78rem + 0.1vw, 0.875rem);
+  font-size: clamp(0.75rem, 0.73rem + 0.08vw, 0.8125rem);
   font-weight: 500;
-  line-height: 1.42;
+  line-height: 1.4;
   letter-spacing: -0.006em;
 }
 
@@ -4238,14 +4240,14 @@ html.dark .pos-view-lens-thumb,
 }
 
 .pos-tile-price {
-  font-size: clamp(0.90625rem, 0.86rem + 0.14vw, 0.96875rem);
+  font-size: clamp(0.8125rem, 0.78rem + 0.1vw, 0.875rem);
   font-weight: 600;
   letter-spacing: -0.02em;
 }
 
 .pos-tile-curr,
 .pos-tile-unit {
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   font-weight: 500;
   line-height: 1.35;
 }
@@ -4333,9 +4335,9 @@ html.dark .pos-stock-pill-oos,
 .pos-list-title,
 .pos-cart-title {
   font-family: var(--font-sans-ui);
-  font-size: clamp(0.8125rem, 0.78rem + 0.1vw, 0.875rem);
+  font-size: clamp(0.75rem, 0.73rem + 0.08vw, 0.8125rem);
   font-weight: 500;
-  line-height: 1.44;
+  line-height: 1.42;
 }
 
 .pos-list-title.font-myanmar,
@@ -4355,12 +4357,14 @@ html.dark .pos-stock-pill-oos,
   display: none;
 }
 
-/* Option A Precision 4-Column Product Tile (Apple / Square Restraint, 100% Opaque) */
+/* Vela POS Product Grid Tile (Opaque Sculpted Card matching apps/mobile_pos _PosSurfaceCard) */
 .pos-tile-v4 {
-  border-radius: 14px;
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: var(--radius-card);
+  border: 1px solid rgba(15, 23, 42, 0.055);
   background-color: var(--bg-surface);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  box-shadow:
+    0 4px 14px rgba(17, 22, 37, 0.05),
+    0 1px 3px rgba(17, 22, 37, 0.025);
   transition:
     background-color 130ms var(--ease-standard),
     border-color 130ms var(--ease-standard),
@@ -4369,20 +4373,23 @@ html.dark .pos-stock-pill-oos,
 }
 
 .pos-tile-v4:hover:not([aria-disabled="true"]):not([data-in-cart="true"]) {
-  border-color: rgba(15, 23, 42, 0.16);
+  border-color: rgba(15, 23, 42, 0.14);
   background-color: #ffffff;
-  box-shadow: 0 5px 14px -8px rgba(15, 23, 42, 0.12);
+  box-shadow:
+    0 8px 20px -6px rgba(17, 22, 37, 0.1),
+    0 2px 6px -2px rgba(17, 22, 37, 0.04);
 }
 
 .pos-tile-v4:active:not([aria-disabled="true"]) {
   transform: scale(0.985);
 }
 
-/* Light Mode selected tile stays clean & airy (crisp white surface + refined Royal Indigo rim, no pastel blue flood) */
 .pos-tile-v4[data-in-cart="true"] {
-  border-color: rgba(45, 67, 214, 0.42);
-  background-color: #fbfcff;
-  box-shadow: none;
+  border-color: var(--accent-soft-border);
+  background-color: var(--bg-surface);
+  box-shadow:
+    0 4px 14px rgba(45, 67, 214, 0.08),
+    0 1px 3px rgba(17, 22, 37, 0.03);
 }
 
 .pos-tile-v4[aria-disabled="true"] {
@@ -4391,6 +4398,95 @@ html.dark .pos-stock-pill-oos,
   border-color: rgba(15, 23, 42, 0.14);
   background-color: #f6f7fa;
   box-shadow: none;
+}
+
+/* Vela POS Semantic Stock Pill on Grid Tiles */
+.pos-vela-stock-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  border-radius: var(--radius-pill);
+  padding: 1.5px 6px;
+  font-size: 0.65625rem;
+  font-weight: 600;
+  line-height: 1.42;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pos-vela-stock-pill--ok {
+  background-color: var(--status-success-bg);
+  color: var(--status-success-fg);
+}
+
+.pos-vela-stock-pill--low {
+  background-color: var(--status-warning-bg);
+  color: var(--status-warning-fg);
+}
+
+.pos-vela-stock-pill--oos {
+  background-color: var(--status-danger-bg);
+  color: var(--status-danger-fg);
+}
+
+/* Vela POS Full-Width Compact Add / ×Qty Capsule inside Product Grid Tile */
+.pos-vela-add-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 1.6875rem;
+  padding: 0.1875rem 0.5rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.71875rem;
+  font-weight: 600;
+  line-height: 1.32;
+  transition:
+    background-color 140ms var(--ease-standard),
+    border-color 140ms var(--ease-standard),
+    color 140ms var(--ease-standard),
+    box-shadow 140ms var(--ease-standard);
+}
+
+:is([data-locale="MY"], [lang="my"]) .pos-vela-add-pill,
+.pos-vela-add-pill.font-myanmar {
+  line-height: 1.5;
+}
+
+.pos-vela-add-pill--tonal {
+  border: 1px solid var(--accent-soft-border);
+  background-color: var(--accent-soft-bg);
+  color: var(--accent-interactive);
+}
+
+.pos-tile-v4:hover:not([aria-disabled="true"]) .pos-vela-add-pill--tonal,
+.pos-list-row:hover:not([aria-disabled="true"]) .pos-vela-add-pill--tonal {
+  border-color: var(--accent-interactive);
+}
+
+.pos-vela-add-pill--active {
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: linear-gradient(180deg, #4760f2 0%, #2d43d6 45%, #2436b5 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 3px 10px -3px rgba(45, 67, 214, 0.32);
+  color: #ffffff;
+}
+
+html.dark .pos-vela-add-pill--active,
+[data-theme-preview="dark"] .pos-vela-add-pill--active {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: linear-gradient(180deg, #435eff 0%, #2d43d6 45%, #263ac2 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 3px 10px -3px rgba(45, 67, 214, 0.36);
+}
+
+.pos-vela-add-pill--disabled {
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface-muted);
+  color: var(--text-muted);
 }
 
 html.dark .pos-tile-v4,
@@ -4501,44 +4597,50 @@ html.dark .pos-list-card,
   }
 }
 
-/* Slide-to-Delete Cart Line & Apple Red Liquid Glass Delete Pill */
+/* Slide-to-Delete Vela Cart Card Wrapper & Solid Crimson Delete Rail */
 .pos-swipe-wrapper {
   position: relative;
+  overflow: visible;
+}
+
+.pos-swipe-wrapper[data-swipe-active="true"] {
   overflow: hidden;
+}
+
+.pos-cart-card-shell {
+  border-radius: var(--radius-md);
 }
 
 .pos-swipe-delete-rail {
   position: absolute;
-  inset: 0;
+  inset: 1px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding: 6px 12px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(220, 38, 38, 0.08) 52%,
-    rgba(220, 38, 38, 0.18) 100%
-  );
+  padding: 6px 14px;
+  border-radius: calc(var(--radius-md) - 1px);
+  background-color: #c41e22;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 110ms var(--ease-standard);
 }
 
-.pos-swipe-wrapper[data-full-commit="true"] .pos-swipe-delete-rail {
-  background: linear-gradient(180deg, #ff564d 0%, #e5241b 60%, #c81710 100%);
+.pos-swipe-delete-rail[aria-hidden="true"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .pos-swipe-delete-pill {
-  min-height: 2.25rem;
-  padding: 0.375rem 0.75rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.625rem;
   border-radius: var(--radius-pill);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: linear-gradient(180deg, #ff564d 0%, #e5241b 60%, #c81710 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    0 3px 10px -3px rgba(220, 38, 38, 0.42);
+  border: 0;
+  background: transparent;
   color: #ffffff;
   font-size: 0.75rem;
   line-height: 1.4;
-  font-weight: 700;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
@@ -4550,12 +4652,6 @@ html.dark .pos-list-card,
   transform: scale(0.95);
 }
 
-.pos-swipe-wrapper[data-full-commit="true"] .pos-swipe-delete-pill {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-}
-
 .pos-cart-line-surface {
   position: relative;
   z-index: 2;
@@ -4565,21 +4661,42 @@ html.dark .pos-list-card,
   transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.pos-cart-card {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  box-shadow:
+    0 3px 10px rgba(17, 22, 37, 0.045),
+    0 1px 2px rgba(17, 22, 37, 0.025);
+}
+
+html.dark .pos-cart-card,
+[data-theme-preview="dark"] .pos-cart-card {
+  border-color: var(--border-subtle);
+  box-shadow: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="LIGHT"]) .pos-cart-card {
+    border-color: var(--border-subtle);
+    box-shadow: none;
+  }
+}
+
 .pos-cart-line-surface[data-dragging="true"] {
   transition: none;
   cursor: grabbing;
 }
 
-/* Compact Design-System Quantity Stepper Capsule */
+/* Vela Sculpted Quantity Stepper Capsule (matches VelaQtyStepper) */
 .pos-qty-capsule {
   display: inline-flex;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
   min-height: max(var(--control-height-sm), var(--target-size));
   padding: 2px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-subtle);
-  background-color: var(--bg-input);
+  background-color: var(--bg-surface-muted);
   box-shadow: none;
   transition: border-color 150ms var(--ease-standard), box-shadow 150ms var(--ease-standard);
 }
@@ -4589,6 +4706,66 @@ html.dark .pos-list-card,
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--focus-ring) 22%, transparent);
 }
 
+.pos-qty-circle-btn {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-circle);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease-standard),
+    border-color 140ms var(--ease-standard),
+    color 140ms var(--ease-standard),
+    transform 100ms var(--ease-standard);
+}
+
+.pos-qty-circle-btn:active {
+  transform: scale(0.9);
+}
+
+.pos-qty-circle-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.pos-qty-circle-btn--neutral {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 1px 3px rgba(17, 22, 37, 0.08);
+}
+
+.pos-qty-circle-btn--neutral:hover {
+  border-color: var(--border-default);
+}
+
+html.dark .pos-qty-circle-btn--neutral,
+[data-theme-preview="dark"] .pos-qty-circle-btn--neutral {
+  background-color: var(--bg-surface-elevated);
+  box-shadow: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="LIGHT"]) .pos-qty-circle-btn--neutral {
+    background-color: var(--bg-surface-elevated);
+    box-shadow: none;
+  }
+}
+
+.pos-qty-circle-btn--danger {
+  border-color: var(--status-danger-border);
+  background-color: var(--status-danger-bg);
+  color: var(--status-danger-fg);
+  box-shadow: none;
+}
+
+.pos-qty-circle-btn--danger:hover {
+  filter: brightness(0.96);
+}
+
 /* Bare inline input nested inside an outer capsule that renders the unified focus-within ring */
 .pos-inline-bare-input:focus,
 .pos-inline-bare-input:focus-visible {
@@ -4596,7 +4773,7 @@ html.dark .pos-list-card,
   box-shadow: none;
 }
 
-/* Compact Content-Aware Payment Method Pill */
+/* Vela POS-Aligned Sculpted Payment Method Pill */
 .pos-pay-pill {
   position: relative;
   display: inline-flex;
@@ -4604,14 +4781,14 @@ html.dark .pos-list-card,
   justify-content: center;
   gap: 0.25rem;
   min-width: 0;
-  min-height: max(var(--control-height-sm), var(--target-size));
-  padding: 0.25rem 0.625rem;
+  min-height: max(2.125rem, var(--target-size));
+  padding: 0.25rem 0.75rem;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-subtle);
-  background-color: var(--bg-input);
+  background-color: var(--bg-surface);
   box-shadow: none;
   color: var(--text-primary);
-  font-size: 0.8125rem;
+  font-size: 0.78125rem;
   font-weight: 500;
   line-height: 1.35;
   text-align: center;
@@ -4627,6 +4804,7 @@ html.dark .pos-list-card,
 
 :is([data-locale="MY"], [lang="my"]) .pos-pay-pill,
 .pos-pay-pill.font-myanmar {
+  min-height: max(2.25rem, var(--target-size));
   line-height: 1.5;
 }
 
@@ -4636,15 +4814,15 @@ html.dark .pos-list-card,
 }
 
 .pos-pay-pill:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
 .pos-pay-pill[aria-pressed="true"] {
   border-color: transparent;
   background: linear-gradient(180deg, #3c54e8 0%, #2d43d6 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 1px 4px rgba(45, 67, 214, 0.28);
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 2px 6px rgba(45, 67, 214, 0.28);
   color: #ffffff;
   font-weight: 600;
 }
@@ -4655,7 +4833,7 @@ html.dark .pos-pay-pill[aria-pressed="true"],
   background: linear-gradient(180deg, #4b65ff 0%, #344ce6 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 2px 6px rgba(59, 85, 255, 0.32);
+    0 2px 8px rgba(59, 85, 255, 0.32);
   color: #ffffff;
 }
 
@@ -4665,7 +4843,7 @@ html.dark .pos-pay-pill[aria-pressed="true"],
     background: linear-gradient(180deg, #4b65ff 0%, #344ce6 100%);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.22),
-      0 2px 6px rgba(59, 85, 255, 0.32);
+      0 2px 8px rgba(59, 85, 255, 0.32);
     color: #ffffff;
   }
 }

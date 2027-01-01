@@ -1,7 +1,11 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { formatBaseQuantity, generateSafeUuid } from "@retail-erp/shared-utils";
+import {
+  formatBaseQuantity,
+  generateSafeUuid,
+  normalizeMyanmarDigits,
+} from "@retail-erp/shared-utils";
 import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -29,6 +33,8 @@ interface DraftLine {
   readonly unitId: string;
   readonly quantity: string;
   readonly actualUnitPrice: string;
+  readonly discountType?: "" | "FIXED" | "PERCENTAGE";
+  readonly discountValue?: string;
 }
 
 export function InvoiceCreatePage() {
@@ -152,11 +158,21 @@ export function InvoiceCreatePage() {
           const resolvedPrice =
             line.actualUnitPrice.trim() ||
             (resolvedUnitId ? resolveProductUnitPrice(prod, resolvedUnitId, currencyScale) : "");
+          const rawLineDisc = (line.discountValue ?? "").trim();
+          const hasLineDiscount =
+            (line.discountType === "FIXED" || line.discountType === "PERCENTAGE") &&
+            rawLineDisc.length > 0;
           return {
             productId: pid,
             unitId: resolvedUnitId,
             quantity: line.quantity.trim(),
             ...(resolvedPrice ? { actualUnitPrice: resolvedPrice } : {}),
+            ...(hasLineDiscount
+              ? {
+                  discountType: line.discountType,
+                  discountValue: rawLineDisc,
+                }
+              : {}),
           };
         })
         .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
@@ -508,6 +524,65 @@ export function InvoiceCreatePage() {
                             </Button>
                           ) : null}
                         </div>
+                      </div>
+
+                      <div className="space-y-1 sm:col-span-6">
+                        <Label htmlFor={`draft-disc-type-${line.key}`}>
+                          {t("invoices.itemDiscountTypeLabel")}
+                        </Label>
+                        <Select
+                          id={`draft-disc-type-${line.key}`}
+                          data-testid={`draft-line-discount-type-${idx}`}
+                          value={line.discountType ?? ""}
+                          onChange={(event) => {
+                            const nextType = event.target.value as "" | "FIXED" | "PERCENTAGE";
+                            setDraftLines((prev) =>
+                              prev.map((row) =>
+                                row.key === line.key
+                                  ? {
+                                      ...row,
+                                      discountType: nextType,
+                                      ...(nextType === "" ? { discountValue: "" } : {}),
+                                    }
+                                  : row,
+                              ),
+                            );
+                          }}
+                          className="min-h-[max(2rem,var(--target-size))]"
+                        >
+                          <option value="">{t("invoices.itemDiscountNoneOption")}</option>
+                          <option value="FIXED">
+                            {t("pos.fixedAmountOption")} ({currency})
+                          </option>
+                          <option value="PERCENTAGE">{t("pos.percentageOption")}</option>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-1 sm:col-span-6">
+                        <Label htmlFor={`draft-disc-val-${line.key}`}>
+                          {t("invoices.itemDiscountValueLabel")}
+                        </Label>
+                        <Input
+                          id={`draft-disc-val-${line.key}`}
+                          data-testid={`draft-line-discount-val-${idx}`}
+                          inputMode="decimal"
+                          disabled={!line.discountType}
+                          value={line.discountValue ?? ""}
+                          placeholder={line.discountType === "PERCENTAGE" ? "10" : "0"}
+                          onChange={(event) =>
+                            setDraftLines((prev) =>
+                              prev.map((row) =>
+                                row.key === line.key
+                                  ? {
+                                      ...row,
+                                      discountValue: normalizeMyanmarDigits(event.target.value),
+                                    }
+                                  : row,
+                              ),
+                            )
+                          }
+                          className="min-h-[max(2rem,var(--target-size))] tabular-nums"
+                        />
                       </div>
                     </div>
                   );

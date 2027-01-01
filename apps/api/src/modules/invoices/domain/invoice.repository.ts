@@ -52,6 +52,9 @@ export interface InvoiceItemRecord {
   readonly baseQuantity: string;
   readonly catalogUnitPrice: string;
   readonly actualUnitPrice: string;
+  readonly discountType: "FIXED" | "PERCENTAGE" | null;
+  readonly discountValue: string | null;
+  readonly itemDiscountAmount: string;
   readonly discountAmount: string;
   readonly taxRate: string;
   readonly taxAmount: string;
@@ -172,6 +175,8 @@ export interface InvoicePrintDataRecord {
   readonly cashierName: string | null;
   readonly notes: string | null;
   readonly subtotal: string;
+  readonly lineDiscountTotal: string;
+  readonly invoiceDiscountAmount: string;
   readonly discountTotal: string;
   readonly taxTotal: string;
   readonly grandTotal: string;
@@ -190,6 +195,9 @@ export interface InvoicePrintDataRecord {
     readonly quantity: string;
     readonly catalogUnitPrice: string;
     readonly actualUnitPrice: string;
+    readonly discountType: "FIXED" | "PERCENTAGE" | null;
+    readonly discountValue: string | null;
+    readonly itemDiscountAmount: string;
     readonly discountAmount: string;
     readonly taxAmount: string;
     readonly lineTotal: string;
@@ -318,6 +326,8 @@ export interface LockedDraftInvoiceState {
     readonly descriptionSnapshot: string;
     readonly quantity: string;
     readonly actualUnitPrice: string;
+    readonly discountType: "FIXED" | "PERCENTAGE" | null;
+    readonly discountValue: string | null;
   }>;
   readonly discount: {
     readonly discountType: "FIXED" | "PERCENTAGE";
@@ -450,6 +460,9 @@ export interface InvoiceRepositoryPort {
       readonly baseQuantity: string;
       readonly catalogUnitPrice: string;
       readonly actualUnitPrice: string;
+      readonly discountType?: "FIXED" | "PERCENTAGE" | null;
+      readonly discountValue?: string | null;
+      readonly itemDiscountAmount?: string;
       readonly discountAmount: string;
       readonly taxRate: string;
       readonly taxAmount: string;
@@ -490,6 +503,9 @@ export interface InvoiceRepositoryPort {
       readonly baseQuantity: string;
       readonly catalogUnitPrice: string;
       readonly actualUnitPrice: string;
+      readonly discountType?: "FIXED" | "PERCENTAGE" | null;
+      readonly discountValue?: string | null;
+      readonly itemDiscountAmount?: string;
       readonly discountAmount: string;
       readonly taxRate: string;
       readonly taxAmount: string;
@@ -526,6 +542,9 @@ export interface InvoiceRepositoryPort {
       readonly baseQuantity: string;
       readonly catalogUnitPrice: string;
       readonly actualUnitPrice: string;
+      readonly discountType?: "FIXED" | "PERCENTAGE" | null;
+      readonly discountValue?: string | null;
+      readonly itemDiscountAmount?: string;
       readonly discountAmount: string;
       readonly taxRate: string;
       readonly taxAmount: string;
@@ -570,6 +589,9 @@ export interface InvoiceRepositoryPort {
       readonly baseQuantity: string;
       readonly catalogUnitPrice: string;
       readonly actualUnitPrice: string;
+      readonly discountType?: "FIXED" | "PERCENTAGE" | null;
+      readonly discountValue?: string | null;
+      readonly itemDiscountAmount?: string;
       readonly discountAmount: string;
       readonly taxRate: string;
       readonly taxAmount: string;
@@ -688,6 +710,9 @@ export interface InvoiceRepositoryPort {
       readonly baseQuantity: string;
       readonly catalogUnitPrice: string;
       readonly actualUnitPrice: string;
+      readonly discountType?: "FIXED" | "PERCENTAGE" | null;
+      readonly discountValue?: string | null;
+      readonly itemDiscountAmount?: string;
       readonly discountAmount: string;
       readonly taxRate: string;
       readonly taxAmount: string;

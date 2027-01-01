@@ -581,6 +581,13 @@ class RemotePosRepository implements PosRemoteRepository {
                 'unitId': line.unitId,
                 'quantity': _formatApiQuantity(line.quantity),
                 'actualUnitPrice': _formatApiMoney(line.unitPrice),
+                if (line.discountType != PosDiscountType.none &&
+                    line.discountValue.trim().isNotEmpty) ...<String, Object?>{
+                  'discountType': line.discountType == PosDiscountType.percentage
+                      ? 'PERCENTAGE'
+                      : 'FIXED',
+                  'discountValue': _formatApiMoney(line.discountValue.trim()),
+                },
               },
             )
             .toList(growable: false),
@@ -652,6 +659,13 @@ class RemotePosRepository implements PosRemoteRepository {
                             'unitId': line.unitId,
                             'quantity': _formatApiQuantity(line.quantity),
                             'actualUnitPrice': _formatApiMoney(line.unitPrice),
+                            if (line.discountType != PosDiscountType.none &&
+                                line.discountValue.trim().isNotEmpty) ...<String, Object?>{
+                              'discountType': line.discountType == PosDiscountType.percentage
+                                  ? 'PERCENTAGE'
+                                  : 'FIXED',
+                              'discountValue': _formatApiMoney(line.discountValue.trim()),
+                            },
                           },
                         )
                         .toList(growable: false),

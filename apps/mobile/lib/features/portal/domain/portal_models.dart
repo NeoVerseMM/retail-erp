@@ -213,12 +213,18 @@ class PortalInvoiceItem {
     required this.taxRate,
     required this.taxAmount,
     required this.lineTotal,
+    this.discountType,
+    this.discountValue,
+    this.itemDiscountAmount = '0',
   });
 
   final String id;
   final String descriptionSnapshot;
   final String quantity;
   final String unitPrice;
+  final String? discountType;
+  final String? discountValue;
+  final String itemDiscountAmount;
   final String discountAmount;
   final String taxRate;
   final String taxAmount;
@@ -229,6 +235,9 @@ class PortalInvoiceItem {
     descriptionSnapshot: json['descriptionSnapshot'] as String? ?? '',
     quantity: json['quantity'] as String? ?? '0',
     unitPrice: json['unitPrice'] as String? ?? '0',
+    discountType: json['discountType'] as String?,
+    discountValue: json['discountValue']?.toString(),
+    itemDiscountAmount: json['itemDiscountAmount']?.toString() ?? '0',
     discountAmount: json['discountAmount'] as String? ?? '0',
     taxRate: json['taxRate'] as String? ?? '0',
     taxAmount: json['taxAmount'] as String? ?? '0',

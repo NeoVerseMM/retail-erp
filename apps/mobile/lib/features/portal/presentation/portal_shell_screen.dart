@@ -53,6 +53,11 @@ class PortalShellScreen extends ConsumerWidget {
       icon: Icons.stars_outlined,
       selectedIcon: Icons.stars_rounded,
     ),
+    PortalNavTab.settings => (
+      label: l10n.portalNavSettings,
+      icon: Icons.settings_outlined,
+      selectedIcon: Icons.settings_rounded,
+    ),
   };
 
   NavigationRailDestination _buildRailDestination(PortalNavTab tab, AppL10n l10n) {
@@ -90,6 +95,8 @@ class PortalShellScreen extends ConsumerWidget {
           failure = await ref.read(portalReceiptsProvider.notifier).refresh();
         case PortalNavTab.loyalty:
           failure = await ref.read(portalLoyaltyProvider.notifier).refresh();
+        case PortalNavTab.settings:
+          failure = await ref.read(portalProfileProvider.notifier).refresh();
       }
       if (failure != null && context.mounted) {
         showSafeRefreshErrorSnackBar(context, failure);
@@ -150,6 +157,7 @@ class PortalShellScreen extends ConsumerWidget {
       PortalNavTab.invoices => l10n.portalNavInvoices,
       PortalNavTab.receipts => l10n.portalNavReceipts,
       PortalNavTab.loyalty => l10n.portalNavLoyalty,
+      PortalNavTab.settings => l10n.portalNavSettings,
     };
     final String? secondaryTitle = effectiveTab == PortalNavTab.overview
         ? ((customerName != null && customerName.isNotEmpty) ? customerName : null)
@@ -170,7 +178,7 @@ class PortalShellScreen extends ConsumerWidget {
         : (hasSubtitle ? (anyMyanmar ? 60.0 : 54.0) : (anyMyanmar ? 52.0 : 50.0));
     final toolbarHeight = (baseHeight * effectiveTitleScale).ceilToDouble();
     final viewportWidth = MediaQuery.sizeOf(context).width;
-    final useNavigationRail = AppBreakpoints.isDesktopOrWider(viewportWidth);
+    final useNavigationRail = AppBreakpoints.isTabletOrWider(viewportWidth);
     final showNavigationRail = useNavigationRail && visibleTabs.length >= 2;
     final constrainTabletContent = AppBreakpoints.isTabletOrWider(viewportWidth);
     final hasPrefsError = prefsError != null && prefsError.isNotEmpty;
@@ -290,54 +298,56 @@ class PortalShellScreen extends ConsumerWidget {
               : appBarTitleContent,
         ),
         actions: <Widget>[
-          IconButton(
-            key: const ValueKey<String>('portal-manual-refresh-button'),
-            tooltip: isRefreshing ? l10n.refreshingStatusLabel : l10n.refreshActionTooltip,
-            constraints: const BoxConstraints(
-              minWidth: AppTouchTarget.minSize,
-              minHeight: AppTouchTarget.minSize,
-            ),
-            padding: EdgeInsets.zero,
-            onPressed: isRefreshing
-                ? null
-                : () {
-                    if (hapticsEnabled) {
-                      HapticFeedback.selectionClick();
-                    }
-                    _reconnectActivePortal(context, ref);
-                  },
-            icon: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: colors.surface,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: highContrast ? colors.controlBorder : colors.border,
-                  width: 1,
-                ),
+          if (effectiveTab != PortalNavTab.settings)
+            IconButton(
+              key: const ValueKey<String>('portal-manual-refresh-button'),
+              tooltip: isRefreshing ? l10n.refreshingStatusLabel : l10n.refreshActionTooltip,
+              constraints: const BoxConstraints(
+                minWidth: AppTouchTarget.minSize,
+                minHeight: AppTouchTarget.minSize,
               ),
-              alignment: Alignment.center,
-              child: isRefreshing
-                  ? SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        value: AppMotion.shouldReduceMotion(context) ? 0.72 : null,
-                        valueColor: AlwaysStoppedAnimation<Color>(colors.accent),
+              padding: EdgeInsets.zero,
+              onPressed: isRefreshing
+                  ? null
+                  : () {
+                      if (hapticsEnabled) {
+                        HapticFeedback.selectionClick();
+                      }
+                      _reconnectActivePortal(context, ref);
+                    },
+              icon: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: highContrast ? colors.controlBorder : colors.border,
+                    width: 1,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: isRefreshing
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          value: AppMotion.shouldReduceMotion(context) ? 0.72 : null,
+                          valueColor: AlwaysStoppedAnimation<Color>(colors.accent),
+                        ),
+                      )
+                    : Icon(
+                        Icons.refresh_rounded,
+                        size: context.velaIcon(19, min: 17, max: 21),
+                        color: colors.textPrimary,
                       ),
-                    )
-                  : Icon(
-                      Icons.refresh_rounded,
-                      size: context.velaIcon(19, min: 17, max: 21),
-                      color: colors.textPrimary,
-                    ),
+              ),
             ),
-          ),
-          PreferencesAppBarButton(
-            monogramName: effectiveTab == PortalNavTab.overview ? customerName : null,
-          ),
+          if (effectiveTab != PortalNavTab.settings)
+            PreferencesAppBarButton(
+              monogramName: effectiveTab == PortalNavTab.overview ? customerName : null,
+            ),
         ],
       ),
       body: showNavigationRail

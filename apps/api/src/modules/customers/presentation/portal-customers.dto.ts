@@ -196,6 +196,15 @@ export class PortalInvoiceItemDto {
   @ApiProperty()
   readonly unitPrice!: string;
 
+  @ApiPropertyOptional({ enum: ["FIXED", "PERCENTAGE"], nullable: true })
+  readonly discountType!: "FIXED" | "PERCENTAGE" | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly discountValue!: string | null;
+
+  @ApiProperty()
+  readonly itemDiscountAmount!: string;
+
   @ApiProperty()
   readonly discountAmount!: string;
 

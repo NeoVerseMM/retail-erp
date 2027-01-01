@@ -696,8 +696,22 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
     state = state.copyWith(cart: updated, clearDiscountOverride: true, clearStatus: true);
   }
 
+  void setLineDiscount(int index, {required PosDiscountType type, required String value}) {
+    if (index < 0 || index >= state.cart.length) return;
+    final normalizedValue = type == PosDiscountType.none
+        ? ''
+        : normalizeMyanmarDigits(value).trim();
+    final effectiveType = normalizedValue.isEmpty ? PosDiscountType.none : type;
+    final updated = List<PosCartLine>.of(state.cart);
+    updated[index] = updated[index].copyWith(
+      discountType: effectiveType,
+      discountValue: normalizedValue,
+    );
+    state = state.copyWith(cart: updated, clearDiscountOverride: true, clearStatus: true);
+  }
+
   void setPaymentMethod(PosPaymentMethod method) {
-    state = state.copyWith(paymentMethod: method);
+    state = state.copyWith(paymentMethod: method, isCreditSale: false, clearStatus: true);
   }
 
   void addSplitTender(PosPaymentTender tender) {
@@ -783,6 +797,10 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
               unitId: line.unit.unitId,
               quantity: line.quantity,
               actualUnitPrice: line.unitPrice,
+              discountType: line.hasLineDiscount
+                  ? (line.discountType == PosDiscountType.percentage ? 'PERCENTAGE' : 'FIXED')
+                  : null,
+              discountValue: line.hasLineDiscount ? line.discountValue.trim() : null,
             ),
           )
           .toList(growable: false);
@@ -883,12 +901,19 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
         (u) => u.unitId == line.unitId,
         orElse: () => fallbackUnit,
       );
+      final lineDiscountType = switch ((line.discountType ?? '').trim().toUpperCase()) {
+        'FIXED' => PosDiscountType.fixed,
+        'PERCENTAGE' => PosDiscountType.percentage,
+        _ => PosDiscountType.none,
+      };
       restoredLines.add(
         PosCartLine(
           product: product,
           unit: matchedUnit,
           quantity: line.quantity,
           unitPrice: line.actualUnitPrice,
+          discountType: lineDiscountType,
+          discountValue: line.discountValue ?? '',
         ),
       );
     }
@@ -1144,6 +1169,11 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
             baseQuantity: totals.baseQuantities[i].toString(),
             unitPrice: state.cart[i].unitPrice,
             lineTotal: totals.lineTotals[i].toString(),
+            discountType: state.cart[i].discountType,
+            discountValue: state.cart[i].discountValue,
+            itemDiscountAmount: i < totals.lineDiscountAmounts.length
+                ? totals.lineDiscountAmounts[i].toString()
+                : '0',
           ),
       ];
 
@@ -1675,8 +1705,20 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
       cashierName: sale.cashierName,
       customerName: sale.customerName,
       lines: sale.lines
-          .map(
-            (l) => EscPosReceiptLine(
+          .map((l) {
+            String? itemDiscNote;
+            if (MoneyFormatter.isGreaterThanZero(l.itemDiscountAmount)) {
+              final formattedAmt = MoneyFormatter.formatMoney(
+                l.itemDiscountAmount,
+                scale: scale,
+                currency: currency,
+              );
+              itemDiscNote =
+                  l.discountType == PosDiscountType.percentage && l.discountValue.trim().isNotEmpty
+                  ? 'Disc (${l.discountValue.trim()}%): -$formattedAmt'
+                  : 'Disc: -$formattedAmt';
+            }
+            return EscPosReceiptLine(
               name: l.productName,
               quantityLabel: '${l.quantity} ${l.unitCode}',
               unitPriceLabel: MoneyFormatter.formatMoney(
@@ -1689,8 +1731,9 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
                 scale: scale,
                 currency: currency,
               ),
-            ),
-          )
+              discountNote: itemDiscNote,
+            );
+          })
           .toList(growable: false),
       subtotalLabel: MoneyFormatter.formatMoney(sale.subtotal, scale: scale, currency: currency),
       discountLabel: MoneyFormatter.isGreaterThanZero(sale.discountAmount)

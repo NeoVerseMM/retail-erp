@@ -986,5 +986,81 @@ void main() {
 
       semanticsHandle.dispose();
     });
+
+    testWidgets(
+      'StaffSettingsSectionMode.profileOnly and securityOnly isolate sections cleanly and satisfy tap target guidelines',
+      (tester) async {
+        final repo = _FakeStaffProfileRepository();
+        final semanticsHandle = tester.ensureSemantics();
+
+        // 1. profileOnly mode -> Manage Profile ONLY
+        await tester.pumpWidget(
+          _wrapSheet(
+            repository: repo,
+            child: StaffProfileSettingsSheet(
+              session: _sampleSession,
+              fullPage: true,
+              mode: StaffSettingsSectionMode.profileOnly,
+              activeBranchName: 'Main Shop',
+              onOpenShift: () {},
+              onOpenPinSwitch: () {},
+              onSignOut: () {},
+              onForceResync: () async {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey<String>('pos-profile-settings-screen')), findsOneWidget);
+        expect(find.text('Manage Profile'), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('profile-edit-toggle-button')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('profile-open-shift-tile')), findsNothing);
+        expect(find.byKey(const ValueKey<String>('profile-pref-theme-segmented')), findsNothing);
+        expect(
+          find.byKey(const ValueKey<String>('profile-security-change-password-tile')),
+          findsNothing,
+        );
+        expect(find.byKey(const ValueKey<String>('profile-diagnostics-tile')), findsNothing);
+        expect(find.byKey(const ValueKey<String>('profile-sign-out-button')), findsNothing);
+        expect(find.byType(BackdropFilter), findsNothing);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+
+        // 2. securityOnly mode -> Security & Counter Access ONLY + AppBar refresh reloads 2FA
+        await tester.pumpWidget(
+          _wrapSheet(
+            repository: repo,
+            child: StaffProfileSettingsSheet(
+              session: _sampleSession,
+              fullPage: true,
+              mode: StaffSettingsSectionMode.securityOnly,
+              onSignOut: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey<String>('pos-security-settings-screen')), findsOneWidget);
+        expect(find.text('Security & Counter Access'), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('profile-edit-toggle-button')), findsNothing);
+        expect(
+          find.byKey(const ValueKey<String>('profile-security-change-password-tile')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const ValueKey<String>('profile-security-pos-pin-tile')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('profile-security-mfa-tile')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey<String>('profile-security-revoke-all-tile')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const ValueKey<String>('profile-sign-out-button')), findsNothing);
+        expect(find.byKey(const ValueKey<String>('staff-profile-refresh-button')), findsOneWidget);
+        expect(find.byType(BackdropFilter), findsNothing);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+
+        semanticsHandle.dispose();
+      },
+    );
   });
 }

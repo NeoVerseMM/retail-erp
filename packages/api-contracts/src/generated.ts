@@ -6497,6 +6497,10 @@ export interface components {
             descriptionSnapshot: string;
             quantity: string;
             unitPrice: string;
+            /** @enum {string|null} */
+            discountType?: "FIXED" | "PERCENTAGE" | null;
+            discountValue?: string | null;
+            itemDiscountAmount: string;
             discountAmount: string;
             taxRate: string;
             taxAmount: string;
@@ -8799,6 +8803,12 @@ export interface components {
             catalogUnitPrice: string;
             /** @example 600.00 */
             actualUnitPrice: string;
+            /** @enum {string|null} */
+            discountType?: "FIXED" | "PERCENTAGE" | null;
+            /** @example 10.00 */
+            discountValue?: string | null;
+            /** @example 0.00 */
+            itemDiscountAmount: string;
             /** @example 0.00 */
             discountAmount: string;
             /** @example 0.00 */
@@ -8934,6 +8944,10 @@ export interface components {
             quantity: string;
             catalogUnitPrice: string;
             actualUnitPrice: string;
+            /** @enum {string|null} */
+            discountType?: "FIXED" | "PERCENTAGE" | null;
+            discountValue?: string | null;
+            itemDiscountAmount: string;
             discountAmount: string;
             taxAmount: string;
             lineTotal: string;
@@ -9007,6 +9021,8 @@ export interface components {
             cashierName?: string | null;
             notes?: string | null;
             subtotal: string;
+            lineDiscountTotal: string;
+            invoiceDiscountAmount: string;
             discountTotal: string;
             taxTotal: string;
             grandTotal: string;
@@ -9029,6 +9045,13 @@ export interface components {
             quantity: string;
             /** @example 620.00 */
             actualUnitPrice?: string;
+            /**
+             * @example PERCENTAGE
+             * @enum {string|null}
+             */
+            discountType?: "FIXED" | "PERCENTAGE" | null;
+            /** @example 10.00 */
+            discountValue?: string | null;
         };
         CreateDraftInvoiceDto: {
             /** Format: uuid */
@@ -9215,6 +9238,14 @@ export interface components {
             catalogUnitPrice: string;
             /** @example 620.00 */
             actualUnitPrice: string;
+            /** @enum {string|null} */
+            discountType?: "FIXED" | "PERCENTAGE" | null;
+            /** @example 10.00 */
+            discountValue?: string | null;
+            /** @example 0.00 */
+            itemDiscountAmount: string;
+            /** @example 0.00 */
+            allocatedInvoiceDiscountAmount: string;
             /** @example 0.00 */
             discountAmount: string;
             /** @example 0.00 */
@@ -9246,6 +9277,10 @@ export interface components {
             subtotal: string;
             /** @example 300.00 */
             linePriceReductionTotal: string;
+            /** @example 0.00 */
+            lineDiscountTotal: string;
+            /** @example 0.00 */
+            invoiceDiscountAmount: string;
             /** @example 0.00 */
             discountTotal: string;
             /** @example 0.00 */
@@ -9471,6 +9506,12 @@ export interface components {
             catalogUnitPrice: string;
             /** @example 620.00 */
             actualUnitPrice: string;
+            /** @enum {string|null} */
+            discountType?: "FIXED" | "PERCENTAGE" | null;
+            /** @example 10.00 */
+            discountValue?: string | null;
+            /** @example 0.00 */
+            discountAmount: string;
             /** @example 6200.00 */
             lineTotal: string;
         };

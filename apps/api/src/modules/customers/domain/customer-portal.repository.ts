@@ -60,6 +60,9 @@ export interface PortalInvoiceDetailRecord extends PortalInvoiceSummaryRecord {
     readonly descriptionSnapshot: string;
     readonly quantity: string;
     readonly unitPrice: string;
+    readonly discountType: "FIXED" | "PERCENTAGE" | null;
+    readonly discountValue: string | null;
+    readonly itemDiscountAmount: string;
     readonly discountAmount: string;
     readonly taxRate: string;
     readonly taxAmount: string;

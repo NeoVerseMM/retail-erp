@@ -109,6 +109,12 @@ void main() {
           expect(dockDeco.borderRadius, BorderRadius.circular(28));
           expect(gliderDeco.borderRadius, BorderRadius.circular(24));
 
+          // Subtle translucency on normal floating dock (zero BackdropFilter) while
+          // maintaining crisp WCAG AA text contrast.
+          final LinearGradient dockGrad = dockDeco.gradient as LinearGradient;
+          expect(dockGrad.colors.first.a, lessThan(1.0));
+          expect(dockGrad.colors.first.a, greaterThan(0.75));
+
           // Verify uniform 4dp geometric inset on top, bottom, and left when index 0 is active.
           final Rect dockRect = tester.getRect(find.byKey(VelaBottomNavBar.dockKey));
           final Rect gliderFirstRect = tester.getRect(find.byKey(VelaBottomNavBar.gliderKey));

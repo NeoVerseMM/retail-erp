@@ -305,6 +305,18 @@ export class CalculatedCartLineDto {
   @ApiProperty({ example: "620.00" })
   readonly actualUnitPrice!: string;
 
+  @ApiPropertyOptional({ enum: ["FIXED", "PERCENTAGE"], nullable: true })
+  readonly discountType!: DiscountTypeValue | null;
+
+  @ApiPropertyOptional({ example: "10.00", nullable: true })
+  readonly discountValue!: string | null;
+
+  @ApiProperty({ example: "0.00" })
+  readonly itemDiscountAmount!: string;
+
+  @ApiProperty({ example: "0.00" })
+  readonly allocatedInvoiceDiscountAmount!: string;
+
   @ApiProperty({ example: "0.00" })
   readonly discountAmount!: string;
 
@@ -357,6 +369,12 @@ export class CalculateSalesCartResponseDto {
 
   @ApiProperty({ example: "300.00" })
   readonly linePriceReductionTotal!: string;
+
+  @ApiProperty({ example: "0.00" })
+  readonly lineDiscountTotal!: string;
+
+  @ApiProperty({ example: "0.00" })
+  readonly invoiceDiscountAmount!: string;
 
   @ApiProperty({ example: "0.00" })
   readonly discountTotal!: string;
@@ -439,6 +457,15 @@ export class SaleItemDto {
 
   @ApiProperty({ example: "620.00" })
   readonly actualUnitPrice!: string;
+
+  @ApiPropertyOptional({ enum: ["FIXED", "PERCENTAGE"], nullable: true })
+  readonly discountType!: DiscountTypeValue | null;
+
+  @ApiPropertyOptional({ example: "10.00", nullable: true })
+  readonly discountValue!: string | null;
+
+  @ApiProperty({ example: "0.00" })
+  readonly discountAmount!: string;
 
   @ApiProperty({ example: "6200.00" })
   readonly lineTotal!: string;

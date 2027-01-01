@@ -77,6 +77,8 @@ export interface CartCalculationLineInput {
   readonly quantity: string;
   readonly catalogUnitPrice: string;
   readonly actualUnitPrice?: string;
+  readonly discountType?: DiscountTypeValue | null;
+  readonly discountValue?: string | null;
   readonly productTaxRate: string;
   readonly isTaxExempt: boolean;
 }
@@ -97,6 +99,10 @@ export interface ComputedCartLine {
   readonly catalogUnitPrice: string;
   readonly actualUnitPrice: string;
   readonly lineSubtotal: string;
+  readonly discountType: DiscountTypeValue | null;
+  readonly discountValue: string | null;
+  readonly itemDiscountAmount: string;
+  readonly allocatedInvoiceDiscountAmount: string;
   readonly discountAmount: string;
   readonly taxRate: string;
   readonly taxAmount: string;
@@ -108,8 +114,10 @@ export interface ComputedCartResult {
   readonly catalogSubtotal: string;
   readonly subtotal: string;
   readonly linePriceReductionTotal: string;
+  readonly lineDiscountTotal: string;
   readonly invoiceDiscountType: DiscountTypeValue | null;
   readonly invoiceDiscountValue: string | null;
+  readonly invoiceDiscountAmount: string;
   readonly discountTotal: string;
   readonly taxTotal: string;
   readonly grandTotal: string;
@@ -204,6 +212,72 @@ export function calculateCartTotals(input: {
       ? roundMoneyForCurrency(unitReduction.times(qty), effectiveCurrencyScale)
       : "0.00";
 
+    const hasLineDiscountType = item.discountType !== undefined && item.discountType !== null;
+    const rawLineDiscountValueStr =
+      item.discountValue !== undefined && item.discountValue !== null
+        ? String(item.discountValue).trim()
+        : "";
+    const hasLineDiscountValue = rawLineDiscountValueStr.length > 0;
+
+    if (hasLineDiscountType !== hasLineDiscountValue) {
+      throw new ValidationDomainError(
+        `items[${idx}] must provide both discountType and discountValue together.`,
+        "INVALID_DISCOUNT_VALUE",
+      );
+    }
+
+    let lineDiscountType: DiscountTypeValue | null = null;
+    let lineDiscountValue: string | null = null;
+    let itemDiscountAmount = "0.00";
+
+    if (hasLineDiscountType && hasLineDiscountValue) {
+      const rawLineVal = parseFiniteDecimal(rawLineDiscountValueStr, `items[${idx}].discountValue`);
+      const normalizedLineVal = toDecimal(roundMoney(rawLineVal, 2));
+      if (normalizedLineVal.isNegative() || !rawLineVal.equals(normalizedLineVal)) {
+        throw new ValidationDomainError(
+          `items[${idx}].discountValue must be a non-negative decimal with up to 2 fractional digits.`,
+          "INVALID_DISCOUNT_VALUE",
+        );
+      }
+
+      if (item.discountType === "FIXED") {
+        const currencyRoundedFixed = toDecimal(
+          roundMoneyForCurrency(normalizedLineVal, effectiveCurrencyScale),
+        );
+        if (currencyRoundedFixed.gt(toDecimal(lineSubtotal))) {
+          throw new ValidationDomainError(
+            `items[${idx}] fixed line discount cannot exceed line subtotal.`,
+            "LINE_DISCOUNT_EXCEEDS_SUBTOTAL",
+          );
+        }
+        if (currencyRoundedFixed.gt(0)) {
+          lineDiscountType = "FIXED";
+          lineDiscountValue = currencyRoundedFixed.toFixed(2);
+          itemDiscountAmount = currencyRoundedFixed.toFixed(2);
+        }
+      } else {
+        if (normalizedLineVal.gt(100)) {
+          throw new ValidationDomainError(
+            `items[${idx}] percentage line discount must be between 0 and 100 with up to 2 decimals.`,
+            "INVALID_DISCOUNT_VALUE",
+          );
+        }
+        if (normalizedLineVal.gt(0)) {
+          lineDiscountType = "PERCENTAGE";
+          lineDiscountValue = normalizedLineVal.toFixed(2);
+          itemDiscountAmount = roundMoneyForCurrency(
+            calculatePercentageDiscount(lineSubtotal, normalizedLineVal, effectiveCurrencyScale),
+            effectiveCurrencyScale,
+          );
+        }
+      }
+    }
+
+    const lineNetAfterItem = roundMoneyForCurrency(
+      subtractMoney(lineSubtotal, itemDiscountAmount, 2),
+      effectiveCurrencyScale,
+    );
+
     const taxRateDecimal = item.isTaxExempt
       ? toDecimal("0.00")
       : toDecimal(item.productTaxRate).gt(0)
@@ -227,6 +301,10 @@ export function calculateCartTotals(input: {
       catalogUnitPrice: catalogUnitPrice.toFixed(2),
       actualUnitPrice: normalizedActualUnitPrice.toFixed(2),
       lineSubtotal,
+      discountType: lineDiscountType,
+      discountValue: lineDiscountValue,
+      itemDiscountAmount,
+      lineNetAfterItem,
       catalogLineSubtotal,
       lineDownwardReduction,
       taxRate: taxRateDecimal.toFixed(2),
@@ -238,6 +316,17 @@ export function calculateCartTotals(input: {
       parsedLines.map((line) => line.lineSubtotal),
       2,
     ),
+    effectiveCurrencyScale,
+  );
+  const lineDiscountTotal = roundMoneyForCurrency(
+    sumMoney(
+      parsedLines.map((line) => line.itemDiscountAmount),
+      2,
+    ),
+    effectiveCurrencyScale,
+  );
+  const netSubtotalAfterLineDiscounts = roundMoneyForCurrency(
+    subtractMoney(subtotal, lineDiscountTotal, 2),
     effectiveCurrencyScale,
   );
   const catalogSubtotal = roundMoneyForCurrency(
@@ -257,7 +346,7 @@ export function calculateCartTotals(input: {
 
   let invoiceDiscountType: DiscountTypeValue | null = null;
   let invoiceDiscountValue: string | null = null;
-  let discountTotal = "0.00";
+  let invoiceDiscountAmount = "0.00";
 
   if (input.invoiceDiscount) {
     invoiceDiscountType = input.invoiceDiscount.discountType;
@@ -277,14 +366,14 @@ export function calculateCartTotals(input: {
       const currencyRoundedFixed = toDecimal(
         roundMoneyForCurrency(normalizedFixed, effectiveCurrencyScale),
       );
-      if (currencyRoundedFixed.gt(toDecimal(subtotal))) {
+      if (currencyRoundedFixed.gt(toDecimal(netSubtotalAfterLineDiscounts))) {
         throw new ValidationDomainError(
-          "Fixed invoice discount cannot exceed subtotal.",
+          "Fixed invoice discount cannot exceed subtotal after line discounts.",
           "DISCOUNT_EXCEEDS_SUBTOTAL",
         );
       }
       invoiceDiscountValue = currencyRoundedFixed.toFixed(2);
-      discountTotal = currencyRoundedFixed.toFixed(2);
+      invoiceDiscountAmount = currencyRoundedFixed.toFixed(2);
     } else {
       const normalizedPct = toDecimal(roundMoney(rawVal, 2));
       if (normalizedPct.isNegative() || normalizedPct.gt(100) || !rawVal.equals(normalizedPct)) {
@@ -294,24 +383,38 @@ export function calculateCartTotals(input: {
         );
       }
       invoiceDiscountValue = normalizedPct.toFixed(2);
-      discountTotal = roundMoneyForCurrency(
-        calculatePercentageDiscount(subtotal, normalizedPct, effectiveCurrencyScale),
+      invoiceDiscountAmount = roundMoneyForCurrency(
+        calculatePercentageDiscount(
+          netSubtotalAfterLineDiscounts,
+          normalizedPct,
+          effectiveCurrencyScale,
+        ),
         effectiveCurrencyScale,
       );
     }
   }
 
-  const lineDiscountAllocations =
-    compareDecimal(discountTotal, "0") > 0 && compareDecimal(subtotal, "0") > 0
+  const allocatedInvoiceDiscounts =
+    compareDecimal(invoiceDiscountAmount, "0") > 0 &&
+    compareDecimal(netSubtotalAfterLineDiscounts, "0") > 0
       ? allocateProportionally(
-          discountTotal,
-          parsedLines.map((line) => line.lineSubtotal),
+          invoiceDiscountAmount,
+          parsedLines.map((line) => line.lineNetAfterItem),
           effectiveCurrencyScale,
         ).map((val) => roundMoneyForCurrency(val, effectiveCurrencyScale))
       : parsedLines.map(() => "0.00");
 
+  const discountTotal = roundMoneyForCurrency(
+    addMoney(lineDiscountTotal, invoiceDiscountAmount, 2),
+    effectiveCurrencyScale,
+  );
+
   const lines: ComputedCartLine[] = parsedLines.map((line, idx) => {
-    const discountAmount = lineDiscountAllocations[idx] ?? "0.00";
+    const allocatedInvoiceDiscountAmount = allocatedInvoiceDiscounts[idx] ?? "0.00";
+    const discountAmount = roundMoneyForCurrency(
+      addMoney(line.itemDiscountAmount, allocatedInvoiceDiscountAmount, 2),
+      effectiveCurrencyScale,
+    );
     const taxableBase = subtractMoney(line.lineSubtotal, discountAmount, 2);
     const taxAmount = roundMoneyForCurrency(
       toDecimal(taxableBase).times(toDecimal(line.taxRate)).div(100),
@@ -332,6 +435,10 @@ export function calculateCartTotals(input: {
       catalogUnitPrice: line.catalogUnitPrice,
       actualUnitPrice: line.actualUnitPrice,
       lineSubtotal: line.lineSubtotal,
+      discountType: line.discountType,
+      discountValue: line.discountValue,
+      itemDiscountAmount: line.itemDiscountAmount,
+      allocatedInvoiceDiscountAmount,
       discountAmount,
       taxRate: line.taxRate,
       taxAmount,
@@ -384,6 +491,9 @@ export function calculateCartTotals(input: {
       unitId: line.unitId,
       quantity: line.quantity,
       actualUnitPrice: line.actualUnitPrice,
+      ...(line.discountType !== null && line.discountValue !== null
+        ? { discountType: line.discountType, discountValue: line.discountValue }
+        : {}),
     })),
     invoiceDiscount:
       invoiceDiscountType !== null && invoiceDiscountValue !== null
@@ -400,8 +510,10 @@ export function calculateCartTotals(input: {
     catalogSubtotal,
     subtotal,
     linePriceReductionTotal,
+    lineDiscountTotal,
     invoiceDiscountType,
     invoiceDiscountValue,
+    invoiceDiscountAmount,
     discountTotal,
     taxTotal,
     grandTotal,

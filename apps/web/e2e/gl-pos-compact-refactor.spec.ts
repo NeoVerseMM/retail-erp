@@ -134,21 +134,21 @@ test.describe("General Ledger UI Refactor + POS Compact UI Refinement", () => {
     await firstTile.click();
     await page.waitForTimeout(250);
 
-    // Passive in-cart qty badge uses semantic soft surface with box-shadow: none (not primary CTA style)
+    // Vela POS tile in-cart primary pill + aligned 32px qty stepper and Price/Unit trigger
     const qtyMetrics = await page.evaluate(() => {
       const badge = document.querySelector<HTMLElement>('[data-testid^="pos-incart-pill-"]');
       const editBtn = document.querySelector<HTMLElement>('[data-testid="pos-line-edit-0"]');
       const capsule = document.querySelector<HTMLElement>(".pos-qty-capsule");
       return {
         badgePresent: Boolean(badge),
-        badgeShadow: badge ? getComputedStyle(badge).boxShadow : null,
+        badgeHasVelaActive: Boolean(badge?.classList.contains("pos-vela-add-pill--active")),
         editH: editBtn ? Math.round(editBtn.getBoundingClientRect().height) : 0,
         capsuleH: capsule ? Math.round(capsule.getBoundingClientRect().height) : 0,
         capsuleShadow: capsule ? getComputedStyle(capsule).boxShadow : null,
       };
     });
     expect(qtyMetrics.badgePresent).toBe(true);
-    expect(qtyMetrics.badgeShadow).toBe("none");
+    expect(qtyMetrics.badgeHasVelaActive).toBe(true);
     expect(qtyMetrics.capsuleShadow).toBe("none");
     expect(Math.abs(qtyMetrics.editH - qtyMetrics.capsuleH)).toBeLessThanOrEqual(2);
 

@@ -2,9 +2,10 @@
 
 import type { components } from "@retail-erp/api-client";
 import { compareDecimal, formatBaseQuantity, toDecimal } from "@retail-erp/shared-utils";
+import { Package, Plus, ShoppingBag } from "lucide-react";
 import { memo, useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { resolveDefaultSaleUnit, resolvePosStockPillDisplay } from "@/features/pos/pos-helpers";
+import { resolveDefaultSaleUnit } from "@/features/pos/pos-helpers";
 import { containsMyanmarScript, myanmarScriptClassName } from "@/i18n/helpers";
 import { formatMoneyDisplay, formatQuantityDisplay } from "@/lib/money";
 
@@ -39,65 +40,99 @@ interface PosCatalogItemProps {
   readonly inCartBadgeLabel: string;
   readonly stockOutCueLabel: string;
   readonly stockLowCueLabel: string;
+  readonly addShortLabel: string;
   readonly onPick: (product: PosCatalogProductItem) => void;
 }
 
-interface StockPillProps {
+interface VelaStockPillProps {
   readonly compactStockQty: string | null;
   readonly isOutOfStock: boolean;
   readonly isLowStock: boolean;
   readonly stockUnitCode: string;
-  readonly saleUnitCode: string;
-  readonly stockOutCueLabel: string;
   readonly stockLowCueLabel: string;
   readonly tooltip?: string;
-  readonly className?: string;
 }
 
-function PosStockPill({
+function VelaStockPill({
   compactStockQty,
   isOutOfStock,
   isLowStock,
   stockUnitCode,
-  saleUnitCode,
-  stockOutCueLabel,
   stockLowCueLabel,
   tooltip,
-  className = "",
-}: StockPillProps) {
-  const pill = resolvePosStockPillDisplay({
-    compactStockQty,
-    isOutOfStock,
-    isLowStock,
-    stockUnitCode,
-    saleUnitCode,
-    stockOutCueLabel,
-    stockLowCueLabel,
-  });
-
-  if (!pill) {
+}: VelaStockPillProps) {
+  if (compactStockQty === null) {
     return null;
   }
-
-  const variantClass =
-    pill.tone === "oos"
-      ? "pos-stock-pill-oos"
-      : pill.tone === "low"
-        ? "pos-stock-pill-low"
-        : "pos-stock-pill-ok";
+  const label = isOutOfStock
+    ? `0 ${stockUnitCode}`
+    : isLowStock
+      ? `${stockLowCueLabel} · ${compactStockQty}`
+      : `${compactStockQty} ${stockUnitCode}`;
 
   return (
-    <span title={tooltip} className={`pos-stock-pill ${variantClass} ${className}`.trim()}>
-      {pill.label}
+    <span
+      title={tooltip}
+      className={`pos-vela-stock-pill truncate ${
+        isOutOfStock
+          ? "pos-vela-stock-pill--oos"
+          : isLowStock
+            ? "pos-vela-stock-pill--low"
+            : "pos-vela-stock-pill--ok"
+      }`}
+    >
+      {label}
+    </span>
+  );
+}
+
+interface VelaActionPillProps {
+  readonly productId: string;
+  readonly inCartQtyDisplay: string;
+  readonly isInCart: boolean;
+  readonly isOutOfStock: boolean;
+  readonly inCartBadgeLabel: string;
+  readonly stockOutCueLabel: string;
+  readonly addShortLabel: string;
+  readonly className?: string;
+}
+
+function VelaActionPill({
+  productId,
+  inCartQtyDisplay,
+  isInCart,
+  isOutOfStock,
+  inCartBadgeLabel,
+  stockOutCueLabel,
+  addShortLabel,
+  className = "",
+}: VelaActionPillProps) {
+  return (
+    <span
+      key={isInCart ? inCartQtyDisplay : isOutOfStock ? "oos" : "add"}
+      data-testid={isInCart ? `pos-incart-pill-${productId}` : undefined}
+      title={isInCart ? `${inCartBadgeLabel} (${inCartQtyDisplay})` : undefined}
+      className={`pos-vela-add-pill erp-type-label ${
+        isInCart
+          ? "erp-badge-pop pos-vela-add-pill--active"
+          : isOutOfStock
+            ? "pos-vela-add-pill--disabled"
+            : "pos-vela-add-pill--tonal"
+      } ${myanmarScriptClassName(addShortLabel) ?? ""} ${className}`.trim()}
+    >
+      {!isInCart && !isOutOfStock ? <Plus className="size-3 shrink-0" aria-hidden="true" /> : null}
+      <span className="truncate tabular-nums">
+        {isInCart ? `×${inCartQtyDisplay}` : isOutOfStock ? stockOutCueLabel : addShortLabel}
+      </span>
     </span>
   );
 }
 
 /**
- * Option A Precision 4-Column Product Tile (Liquid Mist v3.5.0):
- * SKU-free calm surface, locked single-line hairline-separated footer
- * (bold tabular price + /UNIT left, compact stock pill right), readable dashed
- * out-of-stock state, and Royal Indigo jewel quantity pill only when in cart.
+ * Vela POS-aligned Product Grid Tile:
+ * Crisp opaque surface card with icon tile + semantic stock badge header,
+ * product name, bold tabular price, and full-width compact
+ * Vela capsule action pill (`+ Add` tonal / `×N` Royal Indigo primary when in cart).
  */
 export const PosProductTile = memo(function PosProductTile({
   product,
@@ -112,6 +147,7 @@ export const PosProductTile = memo(function PosProductTile({
   inCartBadgeLabel,
   stockOutCueLabel,
   stockLowCueLabel,
+  addShortLabel,
   onPick,
 }: PosCatalogItemProps) {
   const productName = product.name.trim().normalize("NFC");
@@ -146,51 +182,72 @@ export const PosProductTile = memo(function PosProductTile({
           : `${productName} — ${formattedPriceNumber} ${currency}/${defaultSale.unitCode}`
       }
       onClick={() => onPick(product)}
-      className="erp-pos-tile pos-tile-v4 @container/tile group flex min-h-[104px] max-w-full min-w-0 flex-col justify-between px-3 pt-2.5 pb-2.5 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] @[185px]/tile:min-h-[112px] @[185px]/tile:px-3.5 @[185px]/tile:pt-3 @[185px]/tile:pb-2.5"
+      className="erp-pos-tile pos-tile-v4 @container/tile group flex min-h-[118px] max-w-full min-w-0 flex-col p-2 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] @[185px]/tile:min-h-[126px] @[185px]/tile:p-2.5"
     >
-      <div className="flex min-w-0 items-start justify-between gap-2">
+      {/* Row 1: Vela Product Icon Badge + Semantic Stock Pill */}
+      <div className="flex w-full min-w-0 items-center justify-between gap-1.5">
+        <span
+          aria-hidden="true"
+          className={`inline-flex size-[22px] shrink-0 items-center justify-center rounded-[var(--radius-xs)] ${
+            isInCart
+              ? "bg-[var(--accent-soft-bg)] text-[var(--accent-interactive)]"
+              : isOutOfStock
+                ? "bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]"
+                : "bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]"
+          }`}
+        >
+          {isInCart ? (
+            <ShoppingBag className="size-3 shrink-0" />
+          ) : (
+            <Package className="size-3 shrink-0" />
+          )}
+        </span>
+
+        <VelaStockPill
+          compactStockQty={compactStockQty}
+          isOutOfStock={isOutOfStock}
+          isLowStock={isLowStock}
+          stockUnitCode={stockUnitCode}
+          stockLowCueLabel={stockLowCueLabel}
+          tooltip={stockTooltip}
+        />
+      </div>
+
+      {/* Row 2: Product Name Only (2-line clamp) */}
+      <div className="mt-1.5 min-w-0">
         <p
-          className={`pos-tile-title line-clamp-2 font-medium break-words ${
+          className={`pos-tile-title line-clamp-2 font-semibold break-words ${
             hasMyanmarTitle ? "font-myanmar" : ""
           } ${isOutOfStock ? "text-[var(--text-muted)]" : "text-[var(--text-primary)]"}`}
         >
           {productName}
         </p>
-        {isInCart ? (
-          <span
-            key={inCartQtyDisplay}
-            data-testid={`pos-incart-pill-${product.id}`}
-            title={`${inCartBadgeLabel} (${inCartQtyDisplay})`}
-            className="erp-badge-pop pos-qty-jewel erp-type-caption inline-flex min-h-[1.375rem] min-w-[1.5rem] shrink-0 items-center justify-center rounded-[var(--radius-badge)] px-1.5 py-0.5 leading-none font-semibold tabular-nums"
-          >
-            ×{inCartQtyDisplay}
-          </span>
-        ) : null}
       </div>
 
-      <div className="pos-tile-foot mt-2.5 flex min-w-0 items-center justify-between gap-1.5 pt-2 whitespace-nowrap">
+      {/* Row 3 & 4: Bold Tabular Price + Vela Full-Width Compact Add / ×Qty Capsule */}
+      <div className="mt-auto flex w-full min-w-0 flex-col gap-1 pt-1.5">
         <div className="inline-flex min-w-0 items-baseline gap-1 font-sans leading-snug whitespace-nowrap">
           <span
-            className={`pos-tile-price leading-snug font-semibold tracking-[-0.02em] tabular-nums ${
+            className={`pos-tile-price leading-snug font-bold tracking-[-0.02em] tabular-nums ${
               isOutOfStock ? "text-[var(--text-muted)]" : "text-[var(--text-primary)]"
             }`}
           >
             {formattedPriceNumber}
           </span>
-          <span className="pos-tile-unit font-medium text-[var(--text-muted)]">
-            /{defaultSale.unitCode}
+          <span className="pos-tile-unit truncate font-medium text-[var(--text-muted)]">
+            {currency}/{defaultSale.unitCode}
           </span>
         </div>
 
-        <PosStockPill
-          compactStockQty={compactStockQty}
+        <VelaActionPill
+          productId={product.id}
+          inCartQtyDisplay={inCartQtyDisplay}
+          isInCart={isInCart}
           isOutOfStock={isOutOfStock}
-          isLowStock={isLowStock}
-          stockUnitCode={stockUnitCode}
-          saleUnitCode={defaultSale.unitCode}
+          inCartBadgeLabel={inCartBadgeLabel}
           stockOutCueLabel={stockOutCueLabel}
-          stockLowCueLabel={stockLowCueLabel}
-          tooltip={stockTooltip}
+          addShortLabel={addShortLabel}
+          className="w-full"
         />
       </div>
     </button>
@@ -210,6 +267,7 @@ const PosCatalogListRow = memo(function PosCatalogListRow({
   inCartBadgeLabel,
   stockOutCueLabel,
   stockLowCueLabel,
+  addShortLabel,
   onPick,
 }: PosCatalogItemProps) {
   const productName = product.name.trim().normalize("NFC");
@@ -243,11 +301,11 @@ const PosCatalogListRow = memo(function PosCatalogListRow({
           : `${productName} — ${formattedPriceNumber} ${currency}/${defaultSale.unitCode}`
       }
       onClick={() => onPick(product)}
-      className={`pos-list-row grid w-full grid-cols-[minmax(0,1fr)_auto_2rem] items-center gap-2.5 border-b border-[var(--border-subtle)]/70 px-3.5 py-2.5 text-left transition-colors last:border-b-0 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--focus-ring)] @[480px]/catalog:grid-cols-[minmax(0,1fr)_6.5rem_7.75rem_2.25rem] @[480px]/catalog:gap-3 ${
+      className={`pos-list-row grid w-full grid-cols-[minmax(0,1fr)_auto_4.5rem] items-center gap-2 border-b border-[var(--border-subtle)]/70 px-3 py-2 text-left transition-colors last:border-b-0 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[var(--focus-ring)] @[480px]/catalog:grid-cols-[minmax(0,1fr)_6.25rem_7.25rem_4.75rem] @[480px]/catalog:gap-2.5 ${
         isOutOfStock
           ? "cursor-not-allowed bg-[var(--bg-surface-muted)]/55"
           : isInCart
-            ? "bg-[var(--accent-soft-bg)]/75"
+            ? "bg-[var(--accent-soft-bg)]/55"
             : "hover:bg-[var(--bg-surface-muted)]/60"
       }`}
     >
@@ -261,13 +319,11 @@ const PosCatalogListRow = memo(function PosCatalogListRow({
         </p>
         {compactStockQty !== null ? (
           <div className="mt-1 @[480px]/catalog:hidden">
-            <PosStockPill
+            <VelaStockPill
               compactStockQty={compactStockQty}
               isOutOfStock={isOutOfStock}
               isLowStock={isLowStock}
               stockUnitCode={stockUnitCode}
-              saleUnitCode={defaultSale.unitCode}
-              stockOutCueLabel={stockOutCueLabel}
               stockLowCueLabel={stockLowCueLabel}
               tooltip={stockTooltip}
             />
@@ -277,13 +333,11 @@ const PosCatalogListRow = memo(function PosCatalogListRow({
 
       <span className="hidden justify-end @[480px]/catalog:flex">
         {compactStockQty !== null ? (
-          <PosStockPill
+          <VelaStockPill
             compactStockQty={compactStockQty}
             isOutOfStock={isOutOfStock}
             isLowStock={isLowStock}
             stockUnitCode={stockUnitCode}
-            saleUnitCode={defaultSale.unitCode}
-            stockOutCueLabel={stockOutCueLabel}
             stockLowCueLabel={stockLowCueLabel}
             tooltip={stockTooltip}
           />
@@ -304,25 +358,16 @@ const PosCatalogListRow = memo(function PosCatalogListRow({
       </span>
 
       <span className="flex justify-end">
-        {isInCart ? (
-          <span
-            key={inCartQtyDisplay}
-            data-testid={`pos-incart-pill-${product.id}`}
-            title={`${inCartBadgeLabel} (${inCartQtyDisplay})`}
-            className="erp-badge-pop pos-qty-jewel erp-type-caption inline-flex min-h-[1.375rem] min-w-[1.5rem] shrink-0 items-center justify-center rounded-[var(--radius-badge)] px-1.5 py-0.5 leading-none font-semibold tabular-nums"
-          >
-            ×{inCartQtyDisplay}
-          </span>
-        ) : (
-          <span
-            aria-hidden="true"
-            className={`erp-type-table-cell inline-flex size-7 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] leading-normal font-semibold ${
-              isOutOfStock ? "text-[var(--text-muted)] opacity-50" : "text-[var(--text-secondary)]"
-            }`}
-          >
-            +
-          </span>
-        )}
+        <VelaActionPill
+          productId={product.id}
+          inCartQtyDisplay={inCartQtyDisplay}
+          isInCart={isInCart}
+          isOutOfStock={isOutOfStock}
+          inCartBadgeLabel={inCartBadgeLabel}
+          stockOutCueLabel={stockOutCueLabel}
+          addShortLabel={addShortLabel}
+          className="w-full"
+        />
       </span>
     </button>
   );
@@ -342,6 +387,7 @@ export interface PosCatalogGridProps {
   readonly inCartBadgeLabel: string;
   readonly stockOutCueLabel: string;
   readonly stockLowCueLabel: string;
+  readonly addShortLabel?: string;
   readonly productColumnLabel?: string;
   readonly stockColumnLabel?: string;
   readonly priceColumnLabel?: string;
@@ -363,6 +409,7 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
   inCartBadgeLabel,
   stockOutCueLabel,
   stockLowCueLabel,
+  addShortLabel = "Add",
   productColumnLabel = "Product",
   stockColumnLabel = "Stock",
   priceColumnLabel = "Price",
@@ -425,7 +472,7 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
     <div className="@container/catalog space-y-3">
       {viewMode === "list" ? (
         <div className="pos-list-card" data-testid="pos-catalog-list">
-          <div className="erp-type-label hidden grid-cols-[minmax(0,1fr)_6.5rem_7.75rem_2.25rem] gap-3 border-b border-[var(--border-subtle)] px-3.5 py-2 text-[var(--text-muted)] @[480px]/catalog:grid">
+          <div className="erp-type-label hidden grid-cols-[minmax(0,1fr)_6.25rem_7.25rem_4.75rem] gap-2.5 border-b border-[var(--border-subtle)] px-3 py-1.5 text-[var(--text-muted)] @[480px]/catalog:grid">
             <span>{productColumnLabel}</span>
             <span className="text-right">{stockColumnLabel}</span>
             <span className="text-right">{priceColumnLabel}</span>
@@ -446,6 +493,7 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
               inCartBadgeLabel={inCartBadgeLabel}
               stockOutCueLabel={stockOutCueLabel}
               stockLowCueLabel={stockLowCueLabel}
+              addShortLabel={addShortLabel}
               onPick={onPickProduct}
             />
           ))}
@@ -467,6 +515,7 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
               inCartBadgeLabel={inCartBadgeLabel}
               stockOutCueLabel={stockOutCueLabel}
               stockLowCueLabel={stockLowCueLabel}
+              addShortLabel={addShortLabel}
               onPick={onPickProduct}
             />
           ))}

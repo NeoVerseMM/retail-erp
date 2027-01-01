@@ -33,14 +33,14 @@ export function FilterToolbar({
   return (
     <div
       className={cn(
-        "flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
+        "flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
         embedded
-          ? "border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5"
-          : "erp-surface-card rounded-[var(--radius-card)] px-4 py-2.5",
+          ? "border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2"
+          : "erp-surface-card rounded-[var(--radius-card)] px-3 py-2",
         className,
       )}
     >
-      <div className="flex min-w-[min(100%,16rem)] flex-1 flex-wrap items-center gap-2 sm:basis-64">
+      <div className="flex min-w-[min(100%,16rem)] flex-1 flex-wrap items-center gap-1.5 sm:basis-64">
         {onSearchChange !== undefined ? (
           <search
             aria-label={searchLabel}

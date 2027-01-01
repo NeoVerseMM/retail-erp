@@ -401,6 +401,26 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
                           data.defaultCurrency,
                         )}
                       </div>
+                      {compareDecimal(item.itemDiscountAmount, "0") > 0 ? (
+                        <div className="erp-type-caption font-sans text-[var(--status-warning-fg)] tabular-nums print:text-neutral-800">
+                          {item.discountType === "PERCENTAGE" && item.discountValue
+                            ? t("documents.itemDiscountPercentNote", {
+                                percent: item.discountValue.replace(/\.00$/, ""),
+                                amount: formatMoneyDisplay(
+                                  item.itemDiscountAmount,
+                                  data.currencyScale,
+                                  data.defaultCurrency,
+                                ),
+                              })
+                            : t("documents.itemDiscountAmountNote", {
+                                amount: formatMoneyDisplay(
+                                  item.itemDiscountAmount,
+                                  data.currencyScale,
+                                  data.defaultCurrency,
+                                ),
+                              })}
+                        </div>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
@@ -414,9 +434,39 @@ export function InvoicePrintDialog({ invoiceId, open, onClose }: InvoicePrintDia
                     {formatMoneyDisplay(data.subtotal, data.currencyScale, data.defaultCurrency)}
                   </span>
                 </div>
-                {compareDecimal(data.discountTotal, "0") > 0 ? (
+                {compareDecimal(data.lineDiscountTotal, "0") > 0 &&
+                compareDecimal(data.invoiceDiscountAmount, "0") > 0 ? (
+                  <>
+                    <div className="flex justify-between">
+                      <span>{t("documents.itemDiscountsLabel")}</span>
+                      <span className="font-sans tabular-nums">
+                        -
+                        {formatMoneyDisplay(
+                          data.lineDiscountTotal,
+                          data.currencyScale,
+                          data.defaultCurrency,
+                        )}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>{t("documents.billDiscountLabel")}</span>
+                      <span className="font-sans tabular-nums">
+                        -
+                        {formatMoneyDisplay(
+                          data.invoiceDiscountAmount,
+                          data.currencyScale,
+                          data.defaultCurrency,
+                        )}
+                      </span>
+                    </div>
+                  </>
+                ) : compareDecimal(data.discountTotal, "0") > 0 ? (
                   <div className="flex justify-between">
-                    <span>{t("table.discount")}</span>
+                    <span>
+                      {compareDecimal(data.lineDiscountTotal, "0") > 0
+                        ? t("documents.itemDiscountsLabel")
+                        : t("table.discount")}
+                    </span>
                     <span className="font-sans tabular-nums">
                       -
                       {formatMoneyDisplay(

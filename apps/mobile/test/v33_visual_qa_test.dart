@@ -665,9 +665,12 @@ void main() {
           await tester.pumpWidget(_buildPortalApp(authRepo, portalRepo, prefsRepo));
           await tester.pumpAndSettle();
 
-          // Phone shell (< 1024 dp): native AppBar + floating VelaBottomNavBar + opaque AppCard -> 0 BackdropFilters.
+          // Phone shell (< 768 dp): native AppBar + 5-tab floating VelaBottomNavBar + opaque AppCard -> 0 BackdropFilters.
           expect(find.byType(AppBar), findsOneWidget);
-          expect(find.byType(VelaBottomNavBar), findsOneWidget);
+          final VelaBottomNavBar phoneNav = tester.widget<VelaBottomNavBar>(
+            find.byType(VelaBottomNavBar),
+          );
+          expect(phoneNav.destinations, hasLength(5));
           expect(find.byType(NavigationRail), findsNothing);
           expect(find.byType(BackdropFilter), findsNothing);
 
@@ -699,7 +702,13 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byType(BackdropFilter), findsNothing);
 
-          // >= 1024 dp desktop/landscape tablet uses opaque NavigationRail + native AppBar -> 0 BackdropFilters.
+          // >= 768 dp tablet/desktop (820x1180 & 1024x768) uses opaque NavigationRail + native AppBar -> 0 BackdropFilters.
+          tester.view.physicalSize = const Size(820, 1180);
+          await tester.pumpAndSettle();
+          expect(find.byType(NavigationRail), findsOneWidget);
+          expect(find.byType(VelaBottomNavBar), findsNothing);
+          expect(find.byType(BackdropFilter), findsNothing);
+
           tester.view.physicalSize = const Size(1024, 768);
           await tester.pumpAndSettle();
           expect(find.byType(NavigationRail), findsOneWidget);
@@ -1000,10 +1009,16 @@ void main() {
                 );
                 await tester.pumpAndSettle();
 
-                // 1. Overview (Clean Material 3: native AppBar + VelaBottomNavBar + 0 BackdropFilters)
+                // 1. Overview (Clean Material 3: native AppBar + VelaBottomNavBar on phones / NavigationRail on tablets + 0 BackdropFilters)
                 await _expectPortalAccessibility(tester);
                 expect(find.byType(AppBar), findsOneWidget);
-                expect(find.byType(VelaBottomNavBar), findsOneWidget);
+                if (vp.size.width >= AppBreakpoints.md) {
+                  expect(find.byType(NavigationRail), findsOneWidget);
+                  expect(find.byType(VelaBottomNavBar), findsNothing);
+                } else {
+                  expect(find.byType(VelaBottomNavBar), findsOneWidget);
+                  expect(find.byType(NavigationRail), findsNothing);
+                }
                 expect(find.byType(BackdropFilter), findsNothing);
 
                 final AppL10n l10n = AppL10n.forLocale(locale);
@@ -1030,6 +1045,13 @@ void main() {
                 // 4. Loyalty
                 await tester.tap(find.text(l10n.portalNavLoyalty).last);
                 await tester.pumpAndSettle();
+                await _expectPortalAccessibility(tester);
+
+                // 5. Settings tab (VelaBottomNavBar on phone, NavigationRail on tablet)
+                await tester.tap(find.text(l10n.portalNavSettings).last);
+                await tester.pumpAndSettle();
+                expect(find.byType(PortalSettingsTab), findsOneWidget);
+                expect(find.byType(BackdropFilter), findsNothing);
                 await _expectPortalAccessibility(tester);
               } finally {
                 handle.dispose();

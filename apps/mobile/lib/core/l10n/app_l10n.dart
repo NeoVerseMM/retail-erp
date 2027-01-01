@@ -94,6 +94,7 @@ class AppL10n {
     required this.portalNavInvoices,
     required this.portalNavReceipts,
     required this.portalNavLoyalty,
+    required this.portalNavSettings,
     // Status Badges
     required this.statusFinalized,
     required this.statusMigrated,
@@ -380,6 +381,7 @@ class AppL10n {
   final String portalNavInvoices;
   final String portalNavReceipts;
   final String portalNavLoyalty;
+  final String portalNavSettings;
 
   final String statusFinalized;
   final String statusMigrated;
@@ -768,6 +770,7 @@ class AppL10n {
     portalNavInvoices: 'Invoices',
     portalNavReceipts: 'Receipts',
     portalNavLoyalty: 'Loyalty',
+    portalNavSettings: 'Settings',
     statusFinalized: 'Finalized',
     statusMigrated: 'Migrated',
     statusVoided: 'Voided',
@@ -1056,6 +1059,7 @@ class AppL10n {
     portalNavInvoices: 'ဘောင်ချာများ',
     portalNavReceipts: 'ဖြတ်ပိုင်းများ',
     portalNavLoyalty: 'သစ္စာရှိ အမှတ်',
+    portalNavSettings: 'ဆက်တင်',
     statusFinalized: 'အတည်ပြုပြီး',
     statusMigrated: 'ယခင်စာရင်းဟောင်း',
     statusVoided: 'ပယ်ဖျက်ပြီး',

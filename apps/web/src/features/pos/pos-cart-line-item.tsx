@@ -2,7 +2,7 @@
 
 import type { components } from "@retail-erp/api-client";
 import { compareDecimal, normalizeMyanmarDigits } from "@retail-erp/shared-utils";
-import { Minus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Minus, Pencil, Plus, Tag, Trash2, X } from "lucide-react";
 import { memo, useCallback, useMemo, useRef, useState, type PointerEvent } from "react";
 import { GlassSelect, type GlassSelectOption } from "@/components/liquid-glass";
 import { Label } from "@/components/ui/label";
@@ -26,6 +26,8 @@ export interface PosCartLineData {
   readonly unitId: string;
   readonly quantity: string;
   readonly actualUnitPrice: string;
+  readonly discountType?: "" | "FIXED" | "PERCENTAGE";
+  readonly discountValue?: string;
 }
 
 type PosProductSummary = components["schemas"]["ProductSummaryDto"] | ProductLookupItem;
@@ -74,6 +76,10 @@ export interface PosCartLineItemProps {
     readonly unitPriceLabel: string;
     readonly catalogPriceLabel: string;
     readonly editLineDetails: string;
+    readonly itemDiscountLabel: string;
+    readonly itemDiscountAmountShort: string;
+    readonly itemDiscountPercentShort: string;
+    readonly clearItemDiscount: string;
     readonly removeLineLabel: string;
     readonly decreaseQtyLabel: string;
     readonly increaseQtyLabel: string;
@@ -165,6 +171,26 @@ export const PosCartLineItem = memo(function PosCartLineItem({
     row.actualUnitPrice.trim() || catalogPriceForUnit || "0",
     currencyScale,
   );
+  const activeLineDiscountType = row.discountType ?? "";
+  const activeLineDiscountValue = row.discountValue ?? "";
+  const hasLineDiscountInput = Boolean(activeLineDiscountType && activeLineDiscountValue.trim());
+  const previewItemDiscountAmount = matchedPreviewLine?.itemDiscountAmount ?? "0.00";
+  const hasAppliedItemDiscount = (() => {
+    try {
+      return compareDecimal(previewItemDiscountAmount, "0") > 0;
+    } catch {
+      return false;
+    }
+  })();
+  const lineDiscountChipText = (() => {
+    if (!hasLineDiscountInput) {
+      return null;
+    }
+    if (activeLineDiscountType === "PERCENTAGE") {
+      return `-${activeLineDiscountValue.trim()}%`;
+    }
+    return `-${formatCompactPrice(activeLineDiscountValue.trim(), currencyScale)}`;
+  })();
   const isAtMinQty = isQtyAtOrBelowOne(row.quantity);
 
   const handlePointerDown = useCallback(
@@ -271,10 +297,11 @@ export const PosCartLineItem = memo(function PosCartLineItem({
     <div
       data-testid={`pos-cart-line-${index}`}
       data-swiped={isSwipedOpen ? "true" : undefined}
+      data-swipe-active={isSwipedOpen || isDragging ? "true" : undefined}
       data-full-commit={isFullCommit ? "true" : undefined}
-      className="erp-cart-line-enter pos-swipe-wrapper min-w-0 scroll-my-1"
+      className="erp-cart-line-enter pos-swipe-wrapper pos-cart-card-shell min-w-0 scroll-my-1"
     >
-      {/* Revealed Apple Red Liquid Glass Delete Rail */}
+      {/* Revealed Vela Solid Crimson Delete Rail */}
       <div className="pos-swipe-delete-rail" aria-hidden={!isSwipedOpen && !isDragging}>
         <button
           type="button"
@@ -289,7 +316,7 @@ export const PosCartLineItem = memo(function PosCartLineItem({
         </button>
       </div>
 
-      {/* Foreground Draggable Cart Line Surface */}
+      {/* Foreground Draggable Vela Cart Line Surface Card */}
       <div
         data-dragging={isDragging ? "true" : undefined}
         onPointerDown={handlePointerDown}
@@ -299,12 +326,12 @@ export const PosCartLineItem = memo(function PosCartLineItem({
         style={{
           transform: effectiveOffset !== 0 ? `translateX(${effectiveOffset}px)` : undefined,
         }}
-        className={`pos-cart-line-surface min-w-0 px-2.5 py-2.5 @[365px]/cart:px-3.5 ${
-          lineStockIssue ? "bg-[var(--status-danger-bg)]/35" : ""
+        className={`pos-cart-line-surface pos-cart-card min-w-0 px-2.5 py-2 ${
+          lineStockIssue ? "border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/35" : ""
         }`}
       >
-        {/* Row 1: Product Name + Crisp Tabular Line Total */}
-        <div className="flex min-w-0 items-baseline justify-between gap-2.5">
+        {/* Row 1: Product Name + Royal Indigo Tabular Line Total (Vela _CartLineTile) */}
+        <div className="flex min-w-0 items-baseline justify-between gap-2">
           <p
             title={`${product.sku} — ${productName}`}
             className={`pos-cart-title min-w-0 flex-1 truncate font-semibold text-[var(--text-primary)] ${
@@ -314,43 +341,66 @@ export const PosCartLineItem = memo(function PosCartLineItem({
             {productName}
           </p>
           {matchedPreviewLine ? (
-            <span className="erp-type-table-cell shrink-0 font-bold whitespace-nowrap text-[var(--text-primary)] tabular-nums">
+            <span className="erp-type-table-cell shrink-0 font-bold whitespace-nowrap text-[var(--accent-interactive)] tabular-nums">
               {formatMoneyDisplay(matchedPreviewLine.lineTotal, currencyScale, "")}{" "}
-              <span className="erp-type-caption font-medium text-[var(--text-muted)]">
+              <span className="erp-type-caption font-semibold text-current opacity-85">
                 {currency}
               </span>
             </span>
           ) : null}
         </div>
 
-        {/* Row 2: Progressive Price/UOM Trigger Pill + Compact Quantity Stepper */}
-        <div className="mt-2 flex min-w-0 items-center justify-between gap-2">
-          <button
-            type="button"
-            data-testid={`pos-line-edit-${index}`}
-            aria-expanded={isEditing}
-            aria-label={`${labels.editLineDetails} #${index + 1}`}
-            title={`${labels.catalogPriceLabel}: ${formatMoneyDisplay(catalogPriceForUnit, currencyScale, currency)}`}
-            onClick={() => onToggleEdit(row.key)}
-            className={`erp-type-caption inline-flex min-h-[max(var(--control-height-sm),var(--target-size))] min-w-0 items-center gap-1.5 rounded-[var(--radius-pill)] border px-2.5 py-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus-ring)] ${
-              negotiatedPct
-                ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
-                : isEditing
-                  ? "border-[var(--accent-interactive)] bg-[var(--bg-surface-muted)] font-semibold text-[var(--text-primary)]"
-                  : "border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/75 font-medium text-[var(--text-secondary)] hover:border-[var(--border-default)] hover:text-[var(--text-primary)]"
-            }`}
-          >
-            <span className="min-w-0 truncate tabular-nums">
-              {displayUnitPrice} / {activeUnitCode}
-            </span>
-            {negotiatedPct ? (
-              <span className="shrink-0 tabular-nums">-{negotiatedPct}%</span>
-            ) : (
-              <Pencil className="size-3 shrink-0 opacity-65" aria-hidden="true" />
-            )}
-          </button>
+        {/* Row 2: Price/UOM Pill + Quick Item Discount Chip + Vela Sculpted Quantity Stepper */}
+        <div className="mt-1.5 flex min-w-0 items-center justify-between gap-1.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-1">
+            <button
+              type="button"
+              data-testid={`pos-line-edit-${index}`}
+              aria-expanded={isEditing}
+              aria-label={`${labels.editLineDetails} #${index + 1}`}
+              title={`${labels.catalogPriceLabel}: ${formatMoneyDisplay(catalogPriceForUnit, currencyScale, currency)}`}
+              onClick={() => onToggleEdit(row.key)}
+              className={`erp-type-caption inline-flex min-h-[max(var(--control-height-sm),var(--target-size))] min-w-0 items-center gap-1 rounded-[var(--radius-pill)] border px-2 py-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus-ring)] ${
+                negotiatedPct
+                  ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] font-semibold text-[var(--accent-interactive)]"
+                  : isEditing
+                    ? "border-[var(--accent-interactive)] bg-[var(--bg-surface-muted)] font-semibold text-[var(--text-primary)]"
+                    : "border-transparent bg-[var(--bg-surface-muted)] font-medium text-[var(--text-secondary)] hover:border-[var(--border-subtle)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <span className="min-w-0 truncate tabular-nums">
+                {displayUnitPrice} / {activeUnitCode}
+              </span>
+              {negotiatedPct ? (
+                <span className="shrink-0 tabular-nums">-{negotiatedPct}%</span>
+              ) : (
+                <Pencil className="size-2.5 shrink-0 opacity-65" aria-hidden="true" />
+              )}
+            </button>
 
-          {/* Compact Design-System Quantity Stepper */}
+            <button
+              type="button"
+              data-testid={`pos-line-discount-trigger-${index}`}
+              aria-expanded={isEditing}
+              aria-label={`${labels.itemDiscountLabel} #${index + 1}`}
+              title={
+                hasAppliedItemDiscount
+                  ? `${labels.itemDiscountLabel}: -${formatMoneyDisplay(previewItemDiscountAmount, currencyScale, currency)}`
+                  : labels.itemDiscountLabel
+              }
+              onClick={() => onToggleEdit(row.key)}
+              className={`erp-type-caption inline-flex min-h-[max(var(--control-height-sm),var(--target-size))] shrink-0 items-center gap-1 rounded-[var(--radius-pill)] border px-2 py-0.5 tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus-ring)] ${
+                lineDiscountChipText
+                  ? "border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] font-semibold text-[var(--status-warning-fg)]"
+                  : "border-transparent bg-[var(--bg-surface-muted)] font-medium text-[var(--text-muted)] hover:border-[var(--border-subtle)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <Tag className="size-2.5 shrink-0" aria-hidden="true" />
+              <span>{lineDiscountChipText ?? labels.itemDiscountPercentShort}</span>
+            </button>
+          </div>
+
+          {/* Vela Sculpted Quantity Stepper */}
           <div
             className="pos-qty-capsule ml-auto shrink-0"
             role="group"
@@ -371,16 +421,14 @@ export const PosCartLineItem = memo(function PosCartLineItem({
                   onUpdateLine(row.key, { quantity: stepQuantity(row.quantity, -1) });
                 }
               }}
-              className={`erp-compact-hit inline-flex size-[26px] shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface-muted)]/70 transition-[background-color,color,transform] duration-[var(--motion-micro)] active:scale-90 focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] ${
-                isAtMinQty
-                  ? "text-[var(--text-secondary)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]"
-                  : "text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]"
+              className={`erp-compact-hit pos-qty-circle-btn ${
+                isAtMinQty ? "pos-qty-circle-btn--danger" : "pos-qty-circle-btn--neutral"
               }`}
             >
               {isAtMinQty ? (
-                <Trash2 className="size-3.5 shrink-0" aria-hidden="true" />
+                <Trash2 className="size-3 shrink-0" aria-hidden="true" />
               ) : (
-                <Minus className="size-3.5 shrink-0" aria-hidden="true" />
+                <Minus className="size-3 shrink-0" aria-hidden="true" />
               )}
             </button>
             <input
@@ -392,7 +440,7 @@ export const PosCartLineItem = memo(function PosCartLineItem({
               onChange={(event) =>
                 onUpdateLine(row.key, { quantity: normalizeMyanmarDigits(event.target.value) })
               }
-              className="pos-inline-bare-input erp-type-body-strong h-[26px] w-8 rounded-[var(--radius-xs)] border-0 bg-transparent px-1 py-0 text-center leading-none font-semibold text-[var(--text-primary)] tabular-nums focus:bg-[var(--accent-soft-bg)] focus:text-[var(--accent-interactive)] focus:outline-none @[365px]/cart:w-9"
+              className="pos-inline-bare-input erp-type-body-strong h-[22px] w-7 rounded-[var(--radius-xs)] border-0 bg-transparent px-0.5 py-0 text-center leading-none font-bold text-[var(--text-primary)] tabular-nums focus:bg-[var(--accent-soft-bg)] focus:text-[var(--accent-interactive)] focus:outline-none @[365px]/cart:w-8"
               required
             />
             <button
@@ -401,59 +449,151 @@ export const PosCartLineItem = memo(function PosCartLineItem({
               aria-label={labels.increaseQtyLabel}
               title={labels.increaseQtyLabel}
               onClick={() => onUpdateLine(row.key, { quantity: stepQuantity(row.quantity, 1) })}
-              className="erp-compact-hit inline-flex size-[26px] shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface-muted)]/70 text-[var(--text-primary)] transition-[background-color,color,transform] duration-[var(--motion-micro)] active:scale-90 hover:bg-[var(--bg-surface-muted)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+              className="erp-compact-hit pos-qty-circle-btn pos-qty-circle-btn--neutral"
             >
-              <Plus className="size-3.5 shrink-0" aria-hidden="true" />
+              <Plus className="size-3 shrink-0" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        {/* Progressive Inline Liquid Glass UOM (GlassSelect) + Negotiated Price Editor */}
+        {/* Progressive Inline Liquid Glass UOM (GlassSelect) + Negotiated Price + Item Discount Editor */}
         {isEditing ? (
           <div
             data-testid={`pos-line-editor-${index}`}
-            className="mt-2.5 flex min-w-0 flex-wrap items-center gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/85 p-2"
+            className="mt-2.5 space-y-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/85 p-2"
           >
-            <GlassSelect
-              id={`pos-unit-${row.key}`}
-              testId={`pos-unit-select-${index}`}
-              ariaLabel={`${labels.unitCol} #${index + 1}`}
-              variant="pill"
-              value={effectiveUnitId}
-              options={uomOptions}
-              onValueChange={(nextUnitId) => {
-                const nextPrice = resolveProductUnitPrice(product, nextUnitId, currencyScale);
-                onUpdateLine(row.key, {
-                  unitId: nextUnitId,
-                  actualUnitPrice: nextPrice,
-                });
-              }}
-              className="min-w-[5.75rem] shrink-0"
-            />
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <GlassSelect
+                id={`pos-unit-${row.key}`}
+                testId={`pos-unit-select-${index}`}
+                ariaLabel={`${labels.unitCol} #${index + 1}`}
+                variant="pill"
+                value={effectiveUnitId}
+                options={uomOptions}
+                onValueChange={(nextUnitId) => {
+                  const nextPrice = resolveProductUnitPrice(product, nextUnitId, currencyScale);
+                  onUpdateLine(row.key, {
+                    unitId: nextUnitId,
+                    actualUnitPrice: nextPrice,
+                  });
+                }}
+                className="min-w-[5.75rem] shrink-0"
+              />
 
-            <input
-              id={`pos-price-${row.key}`}
-              aria-label={`${labels.unitPriceLabel} #${index + 1}`}
-              inputMode="decimal"
-              value={row.actualUnitPrice}
-              onFocus={(event) => event.currentTarget.select()}
-              onChange={(event) =>
-                onUpdateLine(row.key, {
-                  actualUnitPrice: normalizeMyanmarDigits(event.target.value),
-                })
-              }
-              placeholder={catalogPriceForUnit || "0"}
-              className="erp-type-table-cell min-h-[max(2rem,var(--target-size))] min-w-[5.25rem] flex-1 rounded-[var(--radius-pill)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1 text-right font-semibold text-[var(--text-primary)] tabular-nums placeholder:text-[var(--text-muted)] focus:border-[var(--accent-interactive)] focus:outline-none"
-            />
+              <input
+                id={`pos-price-${row.key}`}
+                aria-label={`${labels.unitPriceLabel} #${index + 1}`}
+                inputMode="decimal"
+                value={row.actualUnitPrice}
+                onFocus={(event) => event.currentTarget.select()}
+                onChange={(event) =>
+                  onUpdateLine(row.key, {
+                    actualUnitPrice: normalizeMyanmarDigits(event.target.value),
+                  })
+                }
+                placeholder={catalogPriceForUnit || "0"}
+                className="erp-type-table-cell min-h-[max(2rem,var(--target-size))] min-w-[5.25rem] flex-1 rounded-[var(--radius-pill)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1 text-right font-semibold text-[var(--text-primary)] tabular-nums placeholder:text-[var(--text-muted)] focus:border-[var(--accent-interactive)] focus:outline-none"
+              />
 
-            <button
-              type="button"
-              data-testid={`pos-line-edit-done-${index}`}
-              onClick={() => onToggleEdit(row.key)}
-              className="erp-compact-hit erp-type-label inline-flex min-h-[max(2rem,var(--target-size))] shrink-0 items-center justify-center rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-default)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
-            >
-              {labels.doneAction}
-            </button>
+              <button
+                type="button"
+                data-testid={`pos-line-edit-done-${index}`}
+                onClick={() => onToggleEdit(row.key)}
+                className="erp-compact-hit erp-type-label inline-flex min-h-[max(2rem,var(--target-size))] shrink-0 items-center justify-center rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-default)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+              >
+                {labels.doneAction}
+              </button>
+            </div>
+
+            {/* Item-Level Discount (Fixed Amount on Line Total OR Percentage) */}
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5 border-t border-[var(--border-subtle)]/70 pt-2">
+              <span className="erp-type-caption shrink-0 font-medium text-[var(--text-secondary)]">
+                {labels.itemDiscountLabel}
+              </span>
+              <div
+                role="group"
+                aria-label={`${labels.itemDiscountLabel} #${index + 1}`}
+                className="inline-flex shrink-0 items-center rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5"
+              >
+                <button
+                  type="button"
+                  data-testid={`pos-line-discount-fixed-${index}`}
+                  aria-pressed={activeLineDiscountType === "FIXED"}
+                  onClick={() =>
+                    onUpdateLine(row.key, {
+                      discountType: "FIXED",
+                    })
+                  }
+                  className={`erp-compact-hit erp-type-caption min-h-6 rounded-[var(--radius-pill)] px-2 py-0.5 font-semibold transition-colors ${
+                    activeLineDiscountType === "FIXED"
+                      ? "bg-[var(--accent-interactive)] text-white"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {labels.itemDiscountAmountShort}
+                </button>
+                <button
+                  type="button"
+                  data-testid={`pos-line-discount-pct-${index}`}
+                  aria-pressed={activeLineDiscountType === "PERCENTAGE"}
+                  onClick={() =>
+                    onUpdateLine(row.key, {
+                      discountType: "PERCENTAGE",
+                    })
+                  }
+                  className={`erp-compact-hit erp-type-caption min-h-6 rounded-[var(--radius-pill)] px-2 py-0.5 font-semibold transition-colors ${
+                    activeLineDiscountType === "PERCENTAGE"
+                      ? "bg-[var(--accent-interactive)] text-white"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {labels.itemDiscountPercentShort}
+                </button>
+              </div>
+
+              <input
+                id={`pos-line-discount-${row.key}`}
+                data-testid={`pos-line-discount-input-${index}`}
+                aria-label={`${labels.itemDiscountLabel} #${index + 1}`}
+                inputMode="decimal"
+                value={activeLineDiscountValue}
+                onFocus={(event) => event.currentTarget.select()}
+                onChange={(event) => {
+                  const normalized = normalizeMyanmarDigits(event.target.value);
+                  if (!normalized.trim()) {
+                    onUpdateLine(row.key, {
+                      discountType: "",
+                      discountValue: "",
+                    });
+                    return;
+                  }
+                  onUpdateLine(row.key, {
+                    discountType: activeLineDiscountType || "FIXED",
+                    discountValue: normalized,
+                  });
+                }}
+                placeholder={activeLineDiscountType === "PERCENTAGE" ? "10" : "0"}
+                className="erp-type-table-cell min-h-[max(2rem,var(--target-size))] min-w-[4.5rem] flex-1 rounded-[var(--radius-pill)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1 text-right font-semibold text-[var(--text-primary)] tabular-nums placeholder:text-[var(--text-muted)] focus:border-[var(--accent-interactive)] focus:outline-none"
+              />
+
+              {activeLineDiscountType || activeLineDiscountValue ? (
+                <button
+                  type="button"
+                  data-testid={`pos-line-discount-clear-${index}`}
+                  aria-label={labels.clearItemDiscount}
+                  title={labels.clearItemDiscount}
+                  onClick={() =>
+                    onUpdateLine(row.key, {
+                      discountType: "",
+                      discountValue: "",
+                    })
+                  }
+                  className="erp-compact-hit inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-circle)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition-colors hover:border-[var(--status-danger-border)] hover:text-[var(--status-danger-fg)]"
+                >
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
           </div>
         ) : null}
 

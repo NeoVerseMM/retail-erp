@@ -210,7 +210,16 @@ void main() {
           'goldens/portal_loyalty_${combo.id}.png',
         );
 
-        // 7. CustomerSettingsScreen
+        // 7. Embedded Settings Tab (5th VelaBottomNavBar destination)
+        await tester.tap(find.text(l10n.portalNavSettings).last);
+        await tester.pumpAndSettle();
+        expect(find.byType(PortalSettingsTab), findsOneWidget);
+
+        // Switch back to Loyalty to verify AppBar PreferencesAppBarButton -> CustomerSettingsScreen
+        await tester.tap(find.text(l10n.portalNavLoyalty).last);
+        await tester.pumpAndSettle();
+
+        // 8. CustomerSettingsScreen
         await tester.tap(find.byTooltip(l10n.preferencesTooltip));
         await tester.pumpAndSettle();
         expect(find.byType(CustomerSettingsScreen), findsOneWidget);
@@ -219,7 +228,7 @@ void main() {
           'goldens/preferences_sheet_${combo.id}.png',
         );
 
-        // 8. CustomerDiagnosticsScreen
+        // 9. CustomerDiagnosticsScreen
         await tester.tap(find.text(l10n.serverAndErrorLogsLabel));
         await tester.pumpAndSettle();
         await _expectGoldenIfPresent(
@@ -262,6 +271,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        expect(find.byType(NavigationRail), findsOneWidget);
         await _expectGoldenIfPresent(
           find.byType(RetailErpApp),
           'goldens/portal_overview_tablet_${combo.id}.png',

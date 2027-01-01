@@ -683,6 +683,7 @@ void main() {
       expect(redirectForPosAuthState(signedOut, PosRoutes.returns), PosRoutes.login);
       expect(redirectForPosAuthState(signedOut, PosRoutes.outbox), PosRoutes.login);
       expect(redirectForPosAuthState(signedOut, PosRoutes.settings), PosRoutes.login);
+      expect(redirectForPosAuthState(signedOut, PosRoutes.securitySettings), PosRoutes.login);
       expect(redirectForPosAuthState(signedOut, PosRoutes.shift), PosRoutes.login);
       expect(redirectForPosAuthState(signedOut, PosRoutes.heldCarts), PosRoutes.login);
       expect(redirectForPosAuthState(signedOut, PosRoutes.scanner), PosRoutes.login);
@@ -712,6 +713,7 @@ void main() {
       expect(redirectForPosAuthState(authed, PosRoutes.returns), isNull);
       expect(redirectForPosAuthState(authed, PosRoutes.outbox), isNull);
       expect(redirectForPosAuthState(authed, PosRoutes.settings), isNull);
+      expect(redirectForPosAuthState(authed, PosRoutes.securitySettings), isNull);
       expect(redirectForPosAuthState(authed, PosRoutes.shift), isNull);
       expect(redirectForPosAuthState(authed, PosRoutes.heldCarts), isNull);
       expect(redirectForPosAuthState(authed, PosRoutes.scanner), isNull);

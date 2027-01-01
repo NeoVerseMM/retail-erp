@@ -253,6 +253,9 @@ class _PosSaleConfirmationDialogState extends State<_PosSaleConfirmationDialog> 
                       itemBuilder: (BuildContext ctx, int idx) {
                         final line = widget.cart[idx];
                         final lineTotal = widget.totals.lineTotals[idx];
+                        final lineDisc = idx < widget.totals.lineDiscountAmounts.length
+                            ? widget.totals.lineDiscountAmounts[idx]
+                            : Decimal.zero;
                         return Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
@@ -276,6 +279,17 @@ class _PosSaleConfirmationDialogState extends State<_PosSaleConfirmationDialog> 
                                       fontFeatures: AppTypography.tabularFeatures,
                                     ),
                                   ),
+                                  if (lineDisc > Decimal.zero)
+                                    Text(
+                                      line.discountType == PosDiscountType.percentage
+                                          ? '${isMy ? 'လျှော့ဈေး' : 'Item disc'} (${line.discountValue.trim()}%): -${_fmt(lineDisc)}'
+                                          : '${isMy ? 'လျှော့ဈေး' : 'Item disc'}: -${_fmt(lineDisc)}',
+                                      style: AppTypography.caption(colors.warning).copyWith(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        fontFeatures: AppTypography.tabularFeatures,
+                                      ),
+                                    ),
                                 ],
                               ),
                             ),
@@ -309,10 +323,28 @@ class _PosSaleConfirmationDialogState extends State<_PosSaleConfirmationDialog> 
                         value: _fmt(widget.totals.subtotal),
                         isMy: isMy,
                       ),
-                      if (hasDiscount) ...<Widget>[
+                      if (widget.totals.lineDiscountTotal > Decimal.zero &&
+                          widget.totals.invoiceDiscountAmount > Decimal.zero) ...<Widget>[
                         const SizedBox(height: 4),
                         _SummaryRow(
-                          label: isMy ? 'လျှော့ဈေး' : 'Discount',
+                          label: isMy ? 'ပစ္စည်းလျှော့ဈေးများ' : 'Item Discounts',
+                          value: '-${_fmt(widget.totals.lineDiscountTotal)}',
+                          valueColor: colors.warning,
+                          isMy: isMy,
+                        ),
+                        const SizedBox(height: 4),
+                        _SummaryRow(
+                          label: isMy ? 'ဘောက်ချာလျှော့ဈေး' : 'Bill Discount',
+                          value: '-${_fmt(widget.totals.invoiceDiscountAmount)}',
+                          valueColor: colors.warning,
+                          isMy: isMy,
+                        ),
+                      ] else if (hasDiscount) ...<Widget>[
+                        const SizedBox(height: 4),
+                        _SummaryRow(
+                          label: widget.totals.lineDiscountTotal > Decimal.zero
+                              ? (isMy ? 'ပစ္စည်းလျှော့ဈေးများ' : 'Item Discounts')
+                              : (isMy ? 'လျှော့ဈေး' : 'Discount'),
                           value: '-${_fmt(widget.totals.discountAmount)}',
                           valueColor: colors.warning,
                           isMy: isMy,

@@ -63,6 +63,7 @@ export const STATUS_REGISTRY: Readonly<Record<string, StatusRegistryEntry>> = {
   READY_TO_ORDER: { tone: "success", icon: "check" },
   RECEIVED: { tone: "success", icon: "check" },
   RECONCILED: { tone: "success", icon: "check" },
+  RESOLVED: { tone: "success", icon: "check" },
   REVENUE: { tone: "success", icon: "check" },
   REVIEWED: { tone: "success", icon: "check" },
   SETTLED: { tone: "success", icon: "check" },
@@ -138,6 +139,7 @@ export const STATUS_REGISTRY: Readonly<Record<string, StatusRegistryEntry>> = {
   DUE_7: { tone: "warning", icon: "clock" },
   EXPIRE: { tone: "warning", icon: "clock" },
   EXPIRY_SWEEP: { tone: "warning", icon: "clock" },
+  LATE_OFFLINE_SYNC: { tone: "warning", icon: "clock" },
   LOW_STOCK: { tone: "warning", icon: "alert" },
   MISSING_SUPPLIER: { tone: "warning", icon: "alert" },
   OUT: { tone: "warning", icon: "alert" },
@@ -174,6 +176,7 @@ export const STATUS_REGISTRY: Readonly<Record<string, StatusRegistryEntry>> = {
   INVOICE_VOID: { tone: "danger", icon: "x" },
   OUT_OF_STOCK: { tone: "danger", icon: "x" },
   OVERDUE: { tone: "danger", icon: "x" },
+  OVERSOLD_OFFLINE: { tone: "danger", icon: "alert" },
   PAST_DUE: { tone: "danger", icon: "x" },
   PAYMENT_REVERSAL: { tone: "danger", icon: "x" },
   PURCHASE_RETURN: { tone: "danger", icon: "x" },
@@ -230,18 +233,18 @@ const TONE_ICON_CLASSES: Record<StatusTone, string> = {
 };
 
 const SIZE_CLASSES: Record<StatusBadgeSize, string> = {
-  sm: "erp-type-label px-2 py-0.5 font-medium",
-  md: "erp-type-navigation-label px-2.5 py-1 font-medium",
+  sm: "erp-type-label gap-1 px-1.5 py-0.5 font-medium",
+  md: "erp-type-navigation-label gap-1.5 px-2 py-0.5 font-medium",
 };
 
 const ICON_SIZE_CLASSES: Record<StatusBadgeSize, string> = {
-  sm: "size-3.5 shrink-0",
-  md: "size-4 shrink-0",
+  sm: "size-3 shrink-0",
+  md: "size-3.5 shrink-0",
 };
 
 const CUSTOM_ICON_SIZE_CLASSES: Record<StatusBadgeSize, string> = {
-  sm: "[&>svg]:size-3.5 [&>svg]:shrink-0",
-  md: "[&>svg]:size-4 [&>svg]:shrink-0",
+  sm: "[&>svg]:size-3 [&>svg]:shrink-0",
+  md: "[&>svg]:size-3.5 [&>svg]:shrink-0",
 };
 
 const STATUS_MICRO_GLYPH_PATHS: Record<StatusIconKind, string> = {
@@ -414,7 +417,7 @@ export function StatusBadge({
       "data-status-tone": resolved.tone,
       "data-status-size": size,
       className: cn(
-        "erp-status-badge inline-flex max-w-full min-w-0 items-center gap-[6px] rounded-[var(--radius-badge)] border whitespace-nowrap",
+        "erp-status-badge inline-flex max-w-full min-w-0 items-center rounded-[var(--radius-badge)] border whitespace-nowrap",
         SIZE_CLASSES[size],
         BADGE_SURFACE_CLASS,
         myanmarScriptClassName(resolved.label),

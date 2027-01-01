@@ -13,7 +13,8 @@ enum PortalNavTab {
   overview(branchIndex: 0, routePath: '/portal', permissionKey: 'portal.overview.view'),
   invoices(branchIndex: 1, routePath: '/portal/invoices', permissionKey: 'portal.invoices.view'),
   receipts(branchIndex: 2, routePath: '/portal/receipts', permissionKey: 'portal.receipts.view'),
-  loyalty(branchIndex: 3, routePath: '/portal/loyalty', permissionKey: 'portal.loyalty.view');
+  loyalty(branchIndex: 3, routePath: '/portal/loyalty', permissionKey: 'portal.loyalty.view'),
+  settings(branchIndex: 4, routePath: '/portal/settings', permissionKey: 'portal.settings.view');
 
   const PortalNavTab({
     required this.branchIndex,
@@ -39,9 +40,14 @@ enum PortalNavTab {
 /// navigation destinations in `PortalShellScreen` (`VelaBottomNavBar` and
 /// `NavigationRail`).
 ///
-/// Defaults all 4 customer portal tabs visible when [allowedPermissions] and
+/// Defaults all 5 customer portal tabs visible when [allowedPermissions] and
 /// [disabledModules] are omitted so standard customer sessions behave
 /// identically while supporting dynamic module restrictions per tenant/account.
+///
+/// Mirrors Vela POS (`PosPermissions.canAccessSettings => true`):
+/// [PortalNavTab.settings] remains visible whenever [settingsEnabled] is `true`
+/// so customers can always access Appearance, Language, Profile, API Logs,
+/// Diagnostics, and Sign Out even when optional portal modules are restricted.
 @immutable
 class PortalNavPermissions {
   const PortalNavPermissions({
@@ -50,6 +56,7 @@ class PortalNavPermissions {
     this.invoicesEnabled = true,
     this.receiptsEnabled = true,
     this.loyaltyEnabled = true,
+    this.settingsEnabled = true,
   });
 
   const PortalNavPermissions.unrestricted()
@@ -57,7 +64,8 @@ class PortalNavPermissions {
       disabledModules = null,
       invoicesEnabled = true,
       receiptsEnabled = true,
-      loyaltyEnabled = true;
+      loyaltyEnabled = true,
+      settingsEnabled = true;
 
   factory PortalNavPermissions.fromSession(AuthSession? session) {
     if (session == null) {
@@ -81,6 +89,7 @@ class PortalNavPermissions {
   final bool invoicesEnabled;
   final bool receiptsEnabled;
   final bool loyaltyEnabled;
+  final bool settingsEnabled;
 
   static const Set<String> _wildcardTokens = <String>{'*', 'portal.*', 'all'};
 
@@ -118,6 +127,13 @@ class PortalNavPermissions {
       'portal.loyalty.view',
       'portal:loyalty',
     },
+    PortalNavTab.settings: <String>{
+      'settings',
+      'preferences',
+      'portal.settings',
+      'portal.settings.view',
+      'portal:settings',
+    },
   };
 
   static Set<String> _normalizeSet(Set<String> raw) {
@@ -137,6 +153,8 @@ class PortalNavPermissions {
         if (!receiptsEnabled) return true;
       case PortalNavTab.loyalty:
         if (!loyaltyEnabled) return true;
+      case PortalNavTab.settings:
+        return !settingsEnabled;
     }
     if (normalizedDisabled.isEmpty) {
       return false;
@@ -146,6 +164,9 @@ class PortalNavPermissions {
   }
 
   bool _isAllowedByPermissionSet(PortalNavTab tab, Set<String>? normalizedAllowed) {
+    if (tab == PortalNavTab.settings) {
+      return settingsEnabled;
+    }
     if (normalizedAllowed == null) {
       return true;
     }
@@ -158,8 +179,10 @@ class PortalNavPermissions {
 
   /// Resolves the ordered list of visible [PortalNavTab] items.
   ///
-  /// Always retains at least `[PortalNavTab.overview]` as a fail-safe so the
-  /// customer shell can never render an empty navigation set.
+  /// Always retains at least [PortalNavTab.overview] as the fail-safe primary
+  /// destination and appends [PortalNavTab.settings] whenever [settingsEnabled]
+  /// is `true` so the customer shell never loses Appearance, Language, Profile,
+  /// API Logs, Diagnostics, or Sign Out access.
   List<PortalNavTab> resolveVisibleTabs() {
     final normalizedAllowed = allowedPermissions == null
         ? null
@@ -170,13 +193,17 @@ class PortalNavPermissions {
 
     final visible = <PortalNavTab>[
       for (final tab in PortalNavTab.values)
-        if (_isAllowedByPermissionSet(tab, normalizedAllowed) &&
+        if (tab != PortalNavTab.settings &&
+            _isAllowedByPermissionSet(tab, normalizedAllowed) &&
             !_isExplicitlyDisabled(tab, normalizedDisabled))
           tab,
     ];
 
     if (visible.isEmpty) {
-      return const <PortalNavTab>[PortalNavTab.overview];
+      visible.add(PortalNavTab.overview);
+    }
+    if (settingsEnabled) {
+      visible.add(PortalNavTab.settings);
     }
     return List<PortalNavTab>.unmodifiable(visible);
   }
@@ -211,7 +238,8 @@ class PortalNavPermissions {
           setEquals(disabledModules, other.disabledModules) &&
           invoicesEnabled == other.invoicesEnabled &&
           receiptsEnabled == other.receiptsEnabled &&
-          loyaltyEnabled == other.loyaltyEnabled;
+          loyaltyEnabled == other.loyaltyEnabled &&
+          settingsEnabled == other.settingsEnabled;
 
   @override
   int get hashCode => Object.hash(
@@ -220,6 +248,7 @@ class PortalNavPermissions {
     invoicesEnabled,
     receiptsEnabled,
     loyaltyEnabled,
+    settingsEnabled,
   );
 }
 

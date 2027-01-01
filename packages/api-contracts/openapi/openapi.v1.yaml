@@ -17826,6 +17826,20 @@ components:
           type: string
         unitPrice:
           type: string
+        discountType:
+          enum:
+            - FIXED
+            - PERCENTAGE
+            - null
+          type:
+            - string
+            - "null"
+        discountValue:
+          type:
+            - string
+            - "null"
+        itemDiscountAmount:
+          type: string
         discountAmount:
           type: string
         taxRate:
@@ -17839,6 +17853,7 @@ components:
         - descriptionSnapshot
         - quantity
         - unitPrice
+        - itemDiscountAmount
         - discountAmount
         - taxRate
         - taxAmount
@@ -23296,6 +23311,22 @@ components:
         actualUnitPrice:
           type: string
           example: "600.00"
+        discountType:
+          enum:
+            - FIXED
+            - PERCENTAGE
+            - null
+          type:
+            - string
+            - "null"
+        discountValue:
+          type:
+            - string
+            - "null"
+          example: "10.00"
+        itemDiscountAmount:
+          type: string
+          example: "0.00"
         discountAmount:
           type: string
           example: "0.00"
@@ -23319,6 +23350,7 @@ components:
         - baseQuantity
         - catalogUnitPrice
         - actualUnitPrice
+        - itemDiscountAmount
         - discountAmount
         - taxRate
         - taxAmount
@@ -23611,6 +23643,20 @@ components:
           type: string
         actualUnitPrice:
           type: string
+        discountType:
+          enum:
+            - FIXED
+            - PERCENTAGE
+            - null
+          type:
+            - string
+            - "null"
+        discountValue:
+          type:
+            - string
+            - "null"
+        itemDiscountAmount:
+          type: string
         discountAmount:
           type: string
         taxAmount:
@@ -23624,6 +23670,7 @@ components:
         - quantity
         - catalogUnitPrice
         - actualUnitPrice
+        - itemDiscountAmount
         - discountAmount
         - taxAmount
         - lineTotal
@@ -23814,6 +23861,10 @@ components:
             - "null"
         subtotal:
           type: string
+        lineDiscountTotal:
+          type: string
+        invoiceDiscountAmount:
+          type: string
         discountTotal:
           type: string
         taxTotal:
@@ -23864,6 +23915,8 @@ components:
         - issuedAt
         - cashierId
         - subtotal
+        - lineDiscountTotal
+        - invoiceDiscountAmount
         - discountTotal
         - taxTotal
         - grandTotal
@@ -23889,6 +23942,20 @@ components:
         actualUnitPrice:
           type: string
           example: "620.00"
+        discountType:
+          enum:
+            - FIXED
+            - PERCENTAGE
+            - null
+          type:
+            - string
+            - "null"
+          example: PERCENTAGE
+        discountValue:
+          type:
+            - string
+            - "null"
+          example: "10.00"
       required:
         - productId
         - quantity
@@ -24313,6 +24380,25 @@ components:
         actualUnitPrice:
           type: string
           example: "620.00"
+        discountType:
+          enum:
+            - FIXED
+            - PERCENTAGE
+            - null
+          type:
+            - string
+            - "null"
+        discountValue:
+          type:
+            - string
+            - "null"
+          example: "10.00"
+        itemDiscountAmount:
+          type: string
+          example: "0.00"
+        allocatedInvoiceDiscountAmount:
+          type: string
+          example: "0.00"
         discountAmount:
           type: string
           example: "0.00"
@@ -24342,6 +24428,8 @@ components:
         - baseQuantity
         - catalogUnitPrice
         - actualUnitPrice
+        - itemDiscountAmount
+        - allocatedInvoiceDiscountAmount
         - discountAmount
         - taxRate
         - taxAmount
@@ -24382,6 +24470,12 @@ components:
         linePriceReductionTotal:
           type: string
           example: "300.00"
+        lineDiscountTotal:
+          type: string
+          example: "0.00"
+        invoiceDiscountAmount:
+          type: string
+          example: "0.00"
         discountTotal:
           type: string
           example: "0.00"
@@ -24419,6 +24513,8 @@ components:
         - catalogSubtotal
         - subtotal
         - linePriceReductionTotal
+        - lineDiscountTotal
+        - invoiceDiscountAmount
         - discountTotal
         - taxTotal
         - grandTotal
@@ -24861,6 +24957,22 @@ components:
         actualUnitPrice:
           type: string
           example: "620.00"
+        discountType:
+          enum:
+            - FIXED
+            - PERCENTAGE
+            - null
+          type:
+            - string
+            - "null"
+        discountValue:
+          type:
+            - string
+            - "null"
+          example: "10.00"
+        discountAmount:
+          type: string
+          example: "0.00"
         lineTotal:
           type: string
           example: "6200.00"
@@ -24875,6 +24987,7 @@ components:
         - conversionFactor
         - catalogUnitPrice
         - actualUnitPrice
+        - discountAmount
         - lineTotal
     SaleRecordDto:
       type: object

@@ -176,4 +176,49 @@ describe("pos-held-carts storage & tenant/branch/user isolation", () => {
     saveActivePosDraft(key, null);
     expect(readPosCartStore(key)).toBe(EMPTY_POS_CART_STORE);
   });
+
+  it("preserves per-line item discountType and discountValue across draft save and hold/resume", () => {
+    const key = buildPosCartStorageKey("tenant-a", "branch-1", "user-1");
+    const draftWithLineDiscounts: ActivePosDraftSnapshot = {
+      ...makeSampleDraft("prod-disc", "3"),
+      cartLines: [
+        {
+          key: "pos-line-1",
+          productId: "prod-disc",
+          unitId: "unit-pcs",
+          quantity: "3",
+          actualUnitPrice: "10000",
+          discountType: "FIXED",
+          discountValue: "2000",
+        },
+        {
+          key: "pos-line-2",
+          productId: "prod-pct",
+          unitId: "unit-pcs",
+          quantity: "2",
+          actualUnitPrice: "5000",
+          discountType: "PERCENTAGE",
+          discountValue: "10",
+        },
+      ],
+    };
+
+    holdPosCartDraft(key, {
+      id: "hold-disc-1",
+      customerNameSnapshot: "U Kyaw Hardware",
+      previewSkus: ["SKU-1 ×3"],
+      heldAt: "2027-01-01T10:00:00.000Z",
+      draft: draftWithLineDiscounts,
+    });
+
+    const { resumed } = resumeHeldPosCart(key, "hold-disc-1", null);
+    expect(resumed?.draft.cartLines[0]).toMatchObject({
+      discountType: "FIXED",
+      discountValue: "2000",
+    });
+    expect(resumed?.draft.cartLines[1]).toMatchObject({
+      discountType: "PERCENTAGE",
+      discountValue: "10",
+    });
+  });
 });

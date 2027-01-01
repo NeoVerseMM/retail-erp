@@ -287,10 +287,10 @@ describe("design system explorer helpers", () => {
         minHeightPx: tier.minHeightPx,
       })),
     ).toEqual([
-      { size: "xs", minHeightPx: 28 },
-      { size: "sm", minHeightPx: 32 },
-      { size: "md", minHeightPx: 40 },
-      { size: "lg", minHeightPx: 44 },
+      { size: "xs", minHeightPx: 26 },
+      { size: "sm", minHeightPx: 28 },
+      { size: "md", minHeightPx: 34 },
+      { size: "lg", minHeightPx: 38 },
     ]);
 
     expect(BILINGUAL_VALIDATION_STRINGS.english).toEqual([

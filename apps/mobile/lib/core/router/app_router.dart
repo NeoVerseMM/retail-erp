@@ -132,15 +132,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
-        path: '/portal/settings',
-        pageBuilder: (context, state) => buildVelaTransitionPage<void>(
-          context: context,
-          key: state.pageKey,
-          type: VelaTransitionType.slideFade,
-          child: CustomerSettingsScreen(isReleaseMode: _resolveReleaseMode(state.extra)),
-        ),
-      ),
-      GoRoute(
         path: '/portal/profile',
         pageBuilder: (context, state) => buildVelaTransitionPage<void>(
           context: context,
@@ -222,6 +213,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/portal/loyalty',
                 builder: (context, state) => const PortalLoyaltyScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/portal/settings',
+                builder: (context, state) =>
+                    PortalSettingsTab(isReleaseMode: _resolveReleaseMode(state.extra)),
               ),
             ],
           ),

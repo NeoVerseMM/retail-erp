@@ -61,6 +61,10 @@ function makeComputedCart(overrides: Partial<ComputedCartResult> = {}): Computed
         catalogUnitPrice: "5000.00",
         actualUnitPrice: "5000.00",
         lineSubtotal: "10000.00",
+        discountType: null,
+        discountValue: null,
+        itemDiscountAmount: "0.00",
+        allocatedInvoiceDiscountAmount: "0.00",
         discountAmount: "0.00",
         taxRate: "0.00",
         taxAmount: "0.00",
@@ -70,8 +74,10 @@ function makeComputedCart(overrides: Partial<ComputedCartResult> = {}): Computed
     catalogSubtotal: "10000.00",
     subtotal: "10000.00",
     linePriceReductionTotal: "0.00",
+    lineDiscountTotal: "0.00",
     invoiceDiscountType: null,
     invoiceDiscountValue: null,
+    invoiceDiscountAmount: "0.00",
     discountTotal: "0.00",
     taxTotal: "0.00",
     grandTotal: "10000.00",
@@ -685,6 +691,8 @@ describe("SalesService.syncOfflineSalesBatch (ADR-0028)", () => {
           unitId: UNIT_ID,
           quantity: "2.0000",
           actualUnitPrice: "5000.00",
+          discountType: null,
+          discountValue: null,
         },
       ],
       oversoldItems: [],
@@ -970,5 +978,98 @@ describe("OfflineSyncSalesBatchDto strict validation", () => {
     expect(
       await validate(withDraftSaleId, { whitelist: true, forbidNonWhitelisted: true }),
     ).not.toHaveLength(0);
+
+    const withLineDiscount = plainToInstance(OfflineSyncSalesBatchDto, {
+      sales: [
+        {
+          ...validItem,
+          items: [
+            {
+              productId: PRODUCT_ID,
+              unitId: UNIT_ID,
+              quantity: "2.0000",
+              discountType: "FIXED",
+              discountValue: "500.00",
+            },
+          ],
+        },
+      ],
+    });
+    expect(
+      await validate(withLineDiscount, { whitelist: true, forbidNonWhitelisted: true }),
+    ).toHaveLength(0);
+  });
+
+  it("replays offline sync with matching line discount as ALREADY_SYNCED and rejects tampered line discount as IDEMPOTENCY_CONFLICT", async () => {
+    const h = buildHarness();
+    const committedSale: CompletedSaleByIdempotencyKeyRecord = {
+      id: "01930000-0000-7000-8000-000000000781",
+      tenantId: TENANT_ID,
+      branchId: BRANCH_ID,
+      customerId: CUSTOMER_ID,
+      saleNumber: "SAL-2027-00043",
+      cashierId: ACTOR_ID,
+      status: "COMPLETED",
+      discountType: null,
+      discountValue: null,
+      invoiceId: "01930000-0000-7000-8000-000000000782",
+      invoiceNumber: "INV-2027-00043",
+      isLateOfflineSync: false,
+      reconciliationStatus: "NONE",
+      items: [
+        {
+          productId: PRODUCT_ID,
+          unitId: UNIT_ID,
+          quantity: "2.0000",
+          actualUnitPrice: "5000.00",
+          discountType: "PERCENTAGE",
+          discountValue: "10.00",
+        },
+      ],
+      oversoldItems: [],
+    };
+    h.findCompletedByIdempotencyKey.mockResolvedValue(committedSale);
+
+    const okRes = await h.service.syncOfflineSalesBatch(makeStaffPrincipal(), {
+      sales: [
+        makeOfflineItem({
+          idempotencyKey: "pos-line-disc-match-1",
+          items: [
+            {
+              productId: PRODUCT_ID,
+              unitId: UNIT_ID,
+              quantity: "2",
+              actualUnitPrice: "5000.00",
+              discountType: "PERCENTAGE",
+              discountValue: "10",
+            },
+          ],
+          payments: [{ paymentMethod: "CASH", amount: "9000.00" }],
+        }),
+      ],
+    });
+    expect(okRes.alreadySyncedCount).toBe(1);
+    expect(okRes.rejectedCount).toBe(0);
+
+    const conflictRes = await h.service.syncOfflineSalesBatch(makeStaffPrincipal(), {
+      sales: [
+        makeOfflineItem({
+          idempotencyKey: "pos-line-disc-tamper-1",
+          items: [
+            {
+              productId: PRODUCT_ID,
+              unitId: UNIT_ID,
+              quantity: "2",
+              actualUnitPrice: "5000.00",
+              discountType: "PERCENTAGE",
+              discountValue: "15",
+            },
+          ],
+          payments: [{ paymentMethod: "CASH", amount: "8500.00" }],
+        }),
+      ],
+    });
+    expect(conflictRes.rejectedCount).toBe(1);
+    expect(conflictRes.results[0]?.errorCode).toBe("IDEMPOTENCY_CONFLICT");
   });
 });

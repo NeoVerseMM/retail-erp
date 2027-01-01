@@ -572,4 +572,166 @@ describe("ADR-0024 — Double-Entry General Ledger, Auto-Postings, Financial Sta
       .expect(200);
     expect(cfRes.body.isReconciled).toBe(true);
   }, 60_000);
+
+  it("supports item-level FIXED and PERCENTAGE discounts with cascading bill discount, print payload, partial return refund accuracy, and balanced GL under RLS", async () => {
+    // Re-open cash drawer session for POS checkout
+    const drawersRes = await request(app.getHttpServer())
+      .get(`/api/v1/cash/drawers?branchId=${branchAId}`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    const mainDrawerId = drawersRes.body[0].id as string;
+
+    await request(app.getHttpServer())
+      .post("/api/v1/cashier-sessions/open")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", `lid-open-${randomUUID()}`)
+      .send({
+        branchId: branchAId,
+        cashDrawerId: mainDrawerId,
+        openingFloatAmount: "10000",
+      })
+      .expect(201);
+
+    // 1. Calculate preview:
+    // Line 1: 2 pcs @ 15,000 = 30,000; FIXED item discount = 3,000 -> line net = 27,000
+    // Line 2: 2 pcs @ 15,000 = 30,000; PERCENTAGE item discount = 10% (3,000) -> line net = 27,000
+    // Subtotal = 60,000; lineDiscountTotal = 6,000; netAfterLine = 54,000
+    // Cascading 10% bill discount on 54,000 = 5,400 (allocated 2,700 each)
+    // Total discount = 11,400; Grand Total = 48,600
+    const cartPayload = {
+      branchId: branchAId,
+      customerId: walkInCustomerId,
+      invoiceDiscount: { discountType: "PERCENTAGE", discountValue: "10.00" },
+      items: [
+        {
+          productId,
+          unitId: pcsUnitId,
+          quantity: "2",
+          discountType: "FIXED",
+          discountValue: "3000.00",
+        },
+        {
+          productId,
+          unitId: pcsUnitId,
+          quantity: "2",
+          discountType: "PERCENTAGE",
+          discountValue: "10.00",
+        },
+      ],
+    };
+
+    const previewRes = await request(app.getHttpServer())
+      .post("/api/v1/sales/calculate")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .send(cartPayload)
+      .expect(200);
+
+    expect(previewRes.body.subtotal).toBe("60000.00");
+    expect(previewRes.body.lineDiscountTotal).toBe("6000.00");
+    expect(previewRes.body.invoiceDiscountAmount).toBe("5400.00");
+    expect(previewRes.body.discountTotal).toBe("11400.00");
+    expect(previewRes.body.grandTotal).toBe("48600.00");
+    expect(previewRes.body.lines[0]).toMatchObject({
+      discountType: "FIXED",
+      discountValue: "3000.00",
+      itemDiscountAmount: "3000.00",
+      allocatedInvoiceDiscountAmount: "2700.00",
+      discountAmount: "5700.00",
+      lineTotal: "24300.00",
+    });
+    expect(previewRes.body.lines[1]).toMatchObject({
+      discountType: "PERCENTAGE",
+      discountValue: "10.00",
+      itemDiscountAmount: "3000.00",
+      allocatedInvoiceDiscountAmount: "2700.00",
+      discountAmount: "5700.00",
+      lineTotal: "24300.00",
+    });
+
+    // 2. Complete POS checkout
+    const checkoutRes = await request(app.getHttpServer())
+      .post("/api/v1/sales/checkout")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", `lid-checkout-${randomUUID()}`)
+      .send({
+        ...cartPayload,
+        payments: [{ paymentMethod: "CASH", amount: "48600.00" }],
+      })
+      .expect(201);
+
+    const invoice = checkoutRes.body.invoice;
+    expect(invoice.subtotal).toBe("60000.00");
+    expect(invoice.discountTotal).toBe("11400.00");
+    expect(invoice.grandTotal).toBe("48600.00");
+    // Bill-level invoice_discounts.computedAmount must NOT double-count line item discounts!
+    expect(invoice.discounts).toHaveLength(1);
+    expect(invoice.discounts[0].computedAmount).toBe("5400.00");
+    expect(invoice.items[0]).toMatchObject({
+      discountType: "FIXED",
+      discountValue: "3000.00",
+      itemDiscountAmount: "3000.00",
+      discountAmount: "5700.00",
+      lineTotal: "24300.00",
+    });
+    expect(checkoutRes.body.sale.items[0]).toMatchObject({
+      discountType: "FIXED",
+      discountValue: "3000.00",
+      discountAmount: "3000.00",
+    });
+
+    // 3. Verify invoice print-data payload exposes item + bill discount breakdown
+    const printRes = await request(app.getHttpServer())
+      .get(`/api/v1/invoices/${invoice.id}/print-data`)
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(printRes.body.lineDiscountTotal).toBe("6000.00");
+    expect(printRes.body.invoiceDiscountAmount).toBe("5400.00");
+    expect(printRes.body.discountTotal).toBe("11400.00");
+    expect(printRes.body.items[0]).toMatchObject({
+      discountType: "FIXED",
+      discountValue: "3000.00",
+      itemDiscountAmount: "3000.00",
+      discountAmount: "5700.00",
+    });
+
+    // 4. Tenant B cannot read Tenant A's discounted invoice (RLS check)
+    await request(app.getHttpServer())
+      .get(`/api/v1/invoices/${invoice.id}`)
+      .set("Authorization", `Bearer ${ownerBToken}`)
+      .expect(404);
+
+    // 5. Partial sales return of 1 of 2 pcs on Line 1 -> refund must equal half of net lineTotal (12,150.00)
+    const returnRes = await request(app.getHttpServer())
+      .post("/api/v1/sales-returns")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .set("Idempotency-Key", `lid-return-${randomUUID()}`)
+      .send({
+        invoiceId: invoice.id,
+        reason: "Partial return of discounted item",
+        settlementType: "CASH_REFUND",
+        refundPaymentMethod: "CASH",
+        items: [{ invoiceItemId: invoice.items[0].id, quantity: "1" }],
+      })
+      .expect(201);
+    expect(returnRes.body.totalRefundAmount).toBe("12150.00");
+
+    // 6. Verify GL Trial Balance, Balance Sheet, and Cash Flow all remain 100% balanced
+    const tbRes = await request(app.getHttpServer())
+      .get("/api/v1/accounting/reports/trial-balance")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(tbRes.body.isBalanced).toBe(true);
+
+    const bsRes = await request(app.getHttpServer())
+      .get("/api/v1/accounting/reports/balance-sheet")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(bsRes.body.isBalanced).toBe(true);
+
+    const cfRes = await request(app.getHttpServer())
+      .get("/api/v1/accounting/reports/cash-flow")
+      .set("Authorization", `Bearer ${ownerAToken}`)
+      .expect(200);
+    expect(cfRes.body.isReconciled).toBe(true);
+  }, 60_000);
 });

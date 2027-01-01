@@ -30,6 +30,9 @@ import 'package:vela_pos/features/pos/data/remote_pos_repository.dart';
 import 'package:vela_pos/features/pos/domain/pos_models.dart';
 import 'package:vela_pos/features/pos/domain/pos_permissions.dart';
 import 'package:vela_pos/features/pos/presentation/pos_controller.dart';
+import 'package:vela_pos/features/profile/data/remote_staff_profile_repository.dart';
+import 'package:vela_pos/features/profile/domain/staff_profile_models.dart';
+import 'package:vela_pos/features/profile/domain/staff_profile_repository.dart';
 import 'package:vela_pos/features/sales_history/domain/sales_history_models.dart';
 import 'package:vela_pos/features/sales_history/domain/sales_history_repository.dart';
 import 'package:vela_pos/features/sales_history/presentation/sales_history_controller.dart';
@@ -90,6 +93,65 @@ class _StubAuthRepo implements StaffAuthRepository {
   Future<void> logout() async {
     session = null;
   }
+}
+
+class _StubStaffProfileRepo implements StaffProfileRepository {
+  @override
+  Future<StaffProfile> getProfile() async => const StaffProfile(
+    id: 'user-1',
+    email: 'staff@duwunstar.com',
+    fullName: 'Daw Thandar',
+    phone: '09250001001',
+    platformRole: 'NONE',
+    isActive: true,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2027-01-01T10:00:00Z',
+  );
+
+  @override
+  Future<StaffMfaStatus> getMfaStatus() async =>
+      const StaffMfaStatus(enabled: false, required: false);
+
+  @override
+  Future<StaffProfile> updateProfile(UpdateStaffProfileRequest request) async => StaffProfile(
+    id: 'user-1',
+    email: 'staff@duwunstar.com',
+    fullName: request.fullName ?? 'Daw Thandar',
+    phone: request.clearPhone ? null : request.phone,
+    platformRole: 'NONE',
+    isActive: true,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2027-01-01T10:05:00Z',
+  );
+
+  @override
+  Future<ChangePasswordResult> changePassword(ChangePasswordRequest request) async =>
+      const ChangePasswordResult(success: true, revokedOtherSessionsCount: 0);
+
+  @override
+  Future<RevokeAllSessionsResult> revokeAllSessions() async =>
+      const RevokeAllSessionsResult(success: true, revokedSessionsCount: 1);
+
+  @override
+  Future<PosPinStatusResult> setMyPosPin(SetPosPinRequest request) async =>
+      const PosPinStatusResult(membershipId: 'm-1', pinSetAt: '2027-01-01T10:00:00Z');
+
+  @override
+  Future<MfaEnrollmentChallenge> enrollMfa({required String currentPassword}) async =>
+      const MfaEnrollmentChallenge(
+        enrollmentToken: 'tok',
+        secret: 'SECRET',
+        otpauthUrl: 'otpauth://totp/test',
+        expiresInSeconds: 600,
+      );
+
+  @override
+  Future<MfaToggleResult> confirmMfa(ConfirmMfaRequest request) async =>
+      const MfaToggleResult(enabled: true);
+
+  @override
+  Future<MfaToggleResult> disableMfa(DisableMfaRequest request) async =>
+      const MfaToggleResult(enabled: false);
 }
 
 class _CountingPosRemoteRepo implements PosRemoteRepository {
@@ -821,6 +883,7 @@ void main() {
           ProviderScope(
             overrides: [
               staffAuthRepositoryProvider.overrideWithValue(_StubAuthRepo(fullSession)),
+              staffProfileRepositoryProvider.overrideWithValue(_StubStaffProfileRepo()),
               posRemoteRepositoryProvider.overrideWithValue(_CountingPosRemoteRepo()),
               posLocalStoreProvider.overrideWithValue(InMemoryPosLocalStore()),
               velaApiLogStoreProvider.overrideWithValue(apiLogStore),
@@ -834,19 +897,46 @@ void main() {
         await tester.tap(find.text('Settings'));
         await tester.pumpAndSettle();
 
-        // Clean Settings Hub Grid (not a monolithic wall)
+        // Clean Settings Hub Grid (Profile card + 4 organized sections + Sign Out)
         expect(find.text('Daw Thandar'), findsOneWidget);
+        expect(find.text('Tap to manage profile'), findsOneWidget);
         expect(
           find.byKey(const ValueKey<String>('pos-open-profile-settings-card')),
           findsOneWidget,
         );
         expect(find.byKey(const ValueKey<String>('pos-settings-section-list')), findsOneWidget);
+        // Section 1: Counter & Hardware
         expect(find.byKey(const ValueKey<String>('settings-tile-printer')), findsOneWidget);
-        expect(find.byKey(const ValueKey<String>('settings-tile-profile')), findsOneWidget);
+        // Profile is consolidated into the top User Profile Summary card (no duplicate Profile & Account row).
+        expect(find.byKey(const ValueKey<String>('settings-tile-profile')), findsNothing);
         expect(find.byKey(const ValueKey<String>('settings-tile-preferences')), findsOneWidget);
+        // Section 2: Counter Operations
+        expect(find.text('Counter Operations'), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('settings-tile-shift')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('settings-tile-pin-switch')), findsOneWidget);
+        // Section 3: Security & Counter Access
+        expect(find.byKey(const ValueKey<String>('settings-tile-security')), findsOneWidget);
+        // Section 4: Offline Storage & Diagnostics
         expect(find.byKey(const ValueKey<String>('settings-tile-sync')), findsOneWidget);
         expect(find.byKey(const ValueKey<String>('pos-open-api-logs-tile')), findsOneWidget);
         expect(find.byType(BackdropFilter), findsNothing);
+
+        // Tap Manage Profile card -> ONLY profile & edit profile, zero Security/Ops/Offline sections
+        await tester.tap(find.byKey(const ValueKey<String>('pos-open-profile-settings-card')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey<String>('pos-profile-settings-screen')), findsOneWidget);
+        expect(find.text('Manage Profile'), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('profile-edit-toggle-button')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('profile-open-shift-tile')), findsNothing);
+        expect(find.byKey(const ValueKey<String>('profile-pref-theme-segmented')), findsNothing);
+        expect(
+          find.byKey(const ValueKey<String>('profile-security-change-password-tile')),
+          findsNothing,
+        );
+        expect(find.byKey(const ValueKey<String>('profile-diagnostics-tile')), findsNothing);
+        expect(find.byKey(const ValueKey<String>('profile-sign-out-button')), findsNothing);
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
 
         // Open dedicated Printer Settings -> ONLY printer controls, no theme/locale clutter
         await tester.tap(find.byKey(const ValueKey<String>('settings-tile-printer')));
@@ -858,14 +948,61 @@ void main() {
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
 
-        // Open dedicated Display & Preferences -> ONLY theme, language & haptics
+        // Open dedicated Display & Preferences -> theme, language, density, haptics & scan beep
         await tester.tap(find.byKey(const ValueKey<String>('settings-tile-preferences')));
         await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey<String>('pos-display-prefs-screen')), findsOneWidget);
         expect(find.byKey(const ValueKey<String>('pos-printer-theme-toggle')), findsOneWidget);
         expect(find.byKey(const ValueKey<String>('pos-printer-locale-toggle')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('pos-settings-density-toggle')), findsOneWidget);
         expect(find.byKey(const ValueKey<String>('pos-settings-haptics-switch')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('pos-settings-scanbeep-switch')), findsOneWidget);
         expect(find.byKey(const ValueKey<String>('pos-printer-conn-toggle')), findsNothing);
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+
+        // Open dedicated Security & Counter Access -> Password, POS PIN, 2FA & Sign Out All Devices
+        final securityTile = find.byKey(const ValueKey<String>('settings-tile-security'));
+        await tester.ensureVisible(securityTile);
+        await tester.pumpAndSettle();
+        await tester.tap(securityTile);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey<String>('pos-security-settings-screen')), findsOneWidget);
+        expect(find.text('Security & Counter Access'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey<String>('profile-security-change-password-tile')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const ValueKey<String>('profile-security-pos-pin-tile')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('profile-security-mfa-tile')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey<String>('profile-security-revoke-all-tile')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const ValueKey<String>('profile-edit-toggle-button')), findsNothing);
+        expect(find.byType(BackdropFilter), findsNothing);
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+
+        // Open dedicated Offline Storage & Diagnostics -> Metrics, Sync, Clear Cache, Diagnostics & App Version
+        final syncTile = find.byKey(const ValueKey<String>('settings-tile-sync'));
+        await tester.ensureVisible(syncTile);
+        await tester.pumpAndSettle();
+        await tester.tap(syncTile);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey<String>('pos-sync-data-screen')), findsOneWidget);
+        expect(find.text('Offline Storage & Diagnostics'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey<String>('pos-settings-diagnostics-button')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const ValueKey<String>('pos-settings-app-version-row')), findsOneWidget);
+        // Tap Diagnostics & Error Logs -> opens Diagnostics sheet cleanly
+        await tester.tap(find.byKey(const ValueKey<String>('pos-settings-diagnostics-button')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey<String>('diagnostics-copy-button')), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey<String>('diagnostics-close-button')));
+        await tester.pumpAndSettle();
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
 

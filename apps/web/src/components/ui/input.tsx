@@ -71,10 +71,10 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           aria-invalid={ariaInvalidValue}
           aria-describedby={describedBy}
           className={cn(
-            "erp-input-tactile erp-type-body flex min-h-[max(var(--control-height-lg),var(--target-size))] w-full min-w-0 border border-[var(--border-default)] bg-[var(--bg-input)] py-1.5 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] aria-[invalid=true]:border-[var(--status-danger-fg)] disabled:cursor-not-allowed disabled:opacity-50",
+            "erp-input-tactile erp-type-body flex min-h-[max(var(--control-height-lg),var(--target-size))] w-full min-w-0 border border-[var(--border-default)] bg-[var(--bg-input)] py-1 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] aria-[invalid=true]:border-[var(--status-danger-fg)] disabled:cursor-not-allowed disabled:opacity-50",
             type === "search"
-              ? "erp-search-input rounded-[var(--radius-search)] px-3.5"
-              : "rounded-[var(--radius-control-web)] px-3",
+              ? "erp-search-input rounded-[var(--radius-search)] px-3"
+              : "rounded-[var(--radius-control-web)] px-2.5",
             controlClassName,
           )}
           ref={ref}

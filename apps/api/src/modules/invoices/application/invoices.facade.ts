@@ -41,6 +41,7 @@ import {
 import type { SerializedPaymentRecord } from "../../payments/application/payments.service.js";
 import {
   type ComputedCartResult,
+  type DiscountTypeValue,
   calculateCartTotals,
   type InvoiceDiscountInput,
 } from "../../sales/domain/sales-calculator.js";
@@ -80,6 +81,8 @@ export class InvoicesFacade {
         readonly unitId?: string;
         readonly quantity: string;
         readonly actualUnitPrice?: string;
+        readonly discountType?: DiscountTypeValue | null;
+        readonly discountValue?: string | null;
       }>;
       readonly invoiceDiscount?: InvoiceDiscountInput | null;
     },
@@ -128,6 +131,8 @@ export class InvoicesFacade {
           quantity: item.quantity,
           catalogUnitPrice: meta.catalogUnitPrice,
           actualUnitPrice: item.actualUnitPrice,
+          discountType: item.discountType,
+          discountValue: item.discountValue,
           productTaxRate: meta.productTaxRate,
           isTaxExempt: meta.isTaxExempt,
         };
@@ -154,6 +159,8 @@ export class InvoicesFacade {
       readonly unitId?: string;
       readonly quantity: string;
       readonly actualUnitPrice?: string;
+      readonly discountType?: DiscountTypeValue | null;
+      readonly discountValue?: string | null;
     }>;
     readonly invoiceDiscount?: InvoiceDiscountInput | null;
     readonly discountOverrideToken?: string;
@@ -348,6 +355,9 @@ export class InvoicesFacade {
         baseQuantity: line.baseQuantity,
         catalogUnitPrice: line.catalogUnitPrice,
         actualUnitPrice: line.actualUnitPrice,
+        discountType: line.discountType,
+        discountValue: line.discountValue,
+        itemDiscountAmount: line.itemDiscountAmount,
         discountAmount: line.discountAmount,
         taxRate: line.taxRate,
         taxAmount: line.taxAmount,
@@ -358,7 +368,7 @@ export class InvoicesFacade {
           ? {
               discountType: computed.invoiceDiscountType,
               discountValue: computed.invoiceDiscountValue,
-              computedAmount: computed.discountTotal,
+              computedAmount: computed.invoiceDiscountAmount,
               reason: input.invoiceDiscount?.reason?.trim() || null,
               appliedById: input.principal.actorId,
               approvedById: override?.approvedById ?? null,

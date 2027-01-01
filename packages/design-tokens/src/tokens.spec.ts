@@ -323,8 +323,8 @@ describe("@retail-erp/design-tokens", () => {
     ] as const;
 
     expect(Object.keys(typography.scale)).toEqual([...expectedRoles]);
-    expect(typography.scale.pageTitle.fontSizePx).toBe(20);
-    expect(typography.scale.pageTitle.lineHeightPx).toBe(26);
+    expect(typography.scale.pageTitle.fontSizePx).toBe(17);
+    expect(typography.scale.pageTitle.lineHeightPx).toBe(22);
     expect(typography.scale.pageTitle.fontWeight).toBe(600);
 
     const headingRoles = new Set(["displayHero", "pageTitle", "sectionTitle", "subsectionTitle"]);
@@ -340,7 +340,7 @@ describe("@retail-erp/design-tokens", () => {
       const token = typography.scale[roleKey];
       expect(token.displayName.length).toBeGreaterThan(2);
       expect(token.fontFamily).toBe("latin");
-      expect(token.fontSizePx).toBeGreaterThanOrEqual(12);
+      expect(token.fontSizePx).toBeGreaterThanOrEqual(11);
       expect(token.lineHeightPx).toBeGreaterThanOrEqual(token.fontSizePx);
       expect([400, 500, 600, 700]).toContain(token.fontWeight);
       expect(["textPrimary", "textSecondary", "textMuted"]).toContain(token.colorRole);
@@ -370,11 +370,11 @@ describe("@retail-erp/design-tokens", () => {
     expect(css).toContain("--bp-lg: 1024px;");
     expect(css).toContain("--bp-xl: 1280px;");
     expect(css).toContain("--bp-wide: 1440px;");
-    expect(css).toContain("--type-display-hero-size: 1.5rem;");
-    expect(css).toContain("--type-page-title-size: 1.25rem;");
-    expect(css).toContain("--type-financial-amount-size: 1rem;");
-    expect(css).toContain("--type-table-cell-size: 0.8125rem;");
-    expect(css).toContain("--type-label-size: 0.75rem;");
+    expect(css).toContain("--type-display-hero-size: 1.3125rem;");
+    expect(css).toContain("--type-page-title-size: 1.0625rem;");
+    expect(css).toContain("--type-financial-amount-size: 0.875rem;");
+    expect(css).toContain("--type-table-cell-size: 0.75rem;");
+    expect(css).toContain("--type-label-size: 0.71875rem;");
     expect(css).toContain("--type-button-label-weight: 600;");
     expect(css).toContain("--motion-instant: 0ms;");
     expect(css).toContain("--motion-micro: 120ms;");

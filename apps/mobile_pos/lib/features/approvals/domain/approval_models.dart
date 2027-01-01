@@ -80,22 +80,35 @@ class DiscountOverrideLineInput {
     this.unitId,
     required this.quantity,
     this.actualUnitPrice,
+    this.discountType,
+    this.discountValue,
   });
 
   final String productId;
   final String? unitId;
   final String quantity;
   final String? actualUnitPrice;
+  final String? discountType;
+  final String? discountValue;
 
   Map<String, Object?> toJson() {
     final trimmedUnitId = unitId?.trim();
     final trimmedPrice = actualUnitPrice?.trim();
+    final trimmedDiscType = discountType?.trim().toUpperCase();
+    final trimmedDiscVal = discountValue?.trim();
     return <String, Object?>{
       'productId': productId.trim(),
       if (trimmedUnitId != null && trimmedUnitId.isNotEmpty) 'unitId': trimmedUnitId,
       'quantity': _formatQuantityForApi(quantity),
       if (trimmedPrice != null && trimmedPrice.isNotEmpty)
         'actualUnitPrice': _formatMoneyForApi(trimmedPrice),
+      if (trimmedDiscType != null &&
+          trimmedDiscType.isNotEmpty &&
+          trimmedDiscVal != null &&
+          trimmedDiscVal.isNotEmpty) ...<String, Object?>{
+        'discountType': trimmedDiscType,
+        'discountValue': _formatMoneyForApi(trimmedDiscVal),
+      },
     };
   }
 }

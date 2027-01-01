@@ -503,14 +503,14 @@ void main() {
     );
 
     testWidgets(
-      'PortalShellScreen uses VelaBottomNavBar + 840dp constraint at 820x1180 and NavigationRail at 1024x768 with zero BackdropFilters',
+      'PortalShellScreen uses 5-tab VelaBottomNavBar on phones (< 768 dp) and NavigationRail + 840dp constraint on tablets (820x1180 & 1024x768) matching Vela POS with zero BackdropFilters',
       (WidgetTester tester) async {
         final authRepo = _MockAuthRepository();
         final portalRepo = _MockPortalRepository();
         _stubPortal(authRepo, portalRepo);
 
-        // Tablet portrait (820x1180): floating concentric VelaBottomNavBar + AppBar + 840dp ConstrainedBox.
-        tester.view.physicalSize = const Size(820, 1180);
+        // Phone (390x844, < 768 dp): floating translucent VelaBottomNavBar with all 5 destinations + filled/outlined icon swap.
+        tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
@@ -529,13 +529,45 @@ void main() {
         expect(find.byType(AppBar), findsOneWidget);
         expect(find.byType(VelaBottomNavBar), findsOneWidget);
         expect(find.byType(NavigationRail), findsNothing);
+        final phoneNav = tester.widget<VelaBottomNavBar>(find.byType(VelaBottomNavBar));
+        expect(phoneNav.destinations.map((VelaNavDestination d) => d.label), <String>[
+          AppL10n.en.portalNavOverview,
+          AppL10n.en.portalNavInvoices,
+          AppL10n.en.portalNavReceipts,
+          AppL10n.en.portalNavLoyalty,
+          AppL10n.en.portalNavSettings,
+        ]);
+        expect(find.byIcon(Icons.home_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+        expect(find.byType(BackdropFilter), findsNothing);
+
+        // Tap Settings tab on phone VelaBottomNavBar -> renders PortalSettingsTab cleanly with filled settings icon.
+        await tester.tap(find.text(AppL10n.en.portalNavSettings).last);
+        await tester.pumpAndSettle();
+        expect(find.byType(PortalSettingsTab), findsOneWidget);
+        expect(find.byIcon(Icons.settings_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.home_outlined), findsOneWidget);
+        expect(find.byType(BackdropFilter), findsNothing);
+
+        // Tablet portrait (820x1180, >= 768 dp): adapts to opaque NavigationRail + 840dp ConstrainedBox matching Vela POS.
+        tester.view.physicalSize = const Size(820, 1180);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AppBar), findsOneWidget);
+        expect(find.byType(NavigationRail), findsOneWidget);
+        expect(find.byType(VelaBottomNavBar), findsNothing);
+        expect(
+          tester.widget<NavigationRail>(find.byType(NavigationRail)).destinations,
+          hasLength(5),
+        );
         expect(
           find.byWidgetPredicate((w) => w is ConstrainedBox && w.constraints.maxWidth == 840),
           findsOneWidget,
         );
+        expect(find.byType(PortalSettingsTab), findsOneWidget);
         expect(find.byType(BackdropFilter), findsNothing);
 
-        // Wide tablet landscape (1024x768): adapts to opaque NavigationRail + 840dp ConstrainedBox (0 BackdropFilters).
+        // Wide tablet landscape (1024x768, >= 768 dp): retains opaque NavigationRail + 840dp ConstrainedBox (0 BackdropFilters).
         tester.view.physicalSize = const Size(1024, 768);
         await tester.pumpAndSettle();
 
@@ -804,6 +836,7 @@ void main() {
             AppL10n.my.portalNavInvoices,
             AppL10n.my.portalNavReceipts,
             AppL10n.my.portalNavLoyalty,
+            AppL10n.my.portalNavSettings,
           ];
           for (int i = 0; i < labels.length; i++) {
             final String label = labels[i];

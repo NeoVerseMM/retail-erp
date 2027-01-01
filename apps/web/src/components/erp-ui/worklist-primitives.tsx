@@ -129,7 +129,7 @@ export function WorklistTabs<T extends string = string>({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4",
+        "flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3",
         className,
       )}
     >
@@ -138,7 +138,7 @@ export function WorklistTabs<T extends string = string>({
         role="tablist"
         aria-label={ariaLabel}
         className={cn(
-          "relative flex min-w-0 items-center gap-x-4",
+          "relative flex min-w-0 items-center gap-x-3.5",
           scrollable
             ? "max-w-full flex-1 flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             : "flex-wrap gap-y-0.5",
@@ -174,7 +174,7 @@ export function WorklistTabs<T extends string = string>({
               onClick={() => onChange(tab.id)}
               onKeyDown={(event) => handleKeyDown(event, index)}
               className={cn(
-                "erp-type-navigation-label relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 py-2 whitespace-nowrap transition-[color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
+                "erp-type-navigation-label relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 py-1.5 whitespace-nowrap transition-[color,transform,scale] duration-[var(--motion-fast)] ease-[var(--ease-standard)] active:scale-[var(--motion-scale-press)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)]",
                 isActive
                   ? cn(
                       "font-semibold text-[var(--text-primary)]",
@@ -258,11 +258,11 @@ export function ContextRail({ items, trailing, ariaLabel, testId, className }: C
       aria-label={ariaLabel}
       data-testid={testId}
       className={cn(
-        "erp-surface-card flex flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-[var(--radius-card)] px-4 py-2.5",
+        "erp-surface-card flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-[var(--radius-card)] px-3 py-2",
         className,
       )}
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
         {items.map((item, idx) => {
           const tone = item.tone ?? "neutral";
           const content = (
@@ -284,11 +284,11 @@ export function ContextRail({ items, trailing, ariaLabel, testId, className }: C
           );
 
           return (
-            <div key={item.id} className="flex min-w-0 items-center gap-5">
+            <div key={item.id} className="flex min-w-0 items-center gap-4">
               {idx > 0 ? (
                 <span
                   aria-hidden="true"
-                  className="hidden h-7 w-px shrink-0 bg-[var(--border-subtle)] sm:inline-block"
+                  className="hidden h-6 w-px shrink-0 bg-[var(--border-subtle)] sm:inline-block"
                 />
               ) : null}
               {item.onClick ? (
@@ -417,7 +417,7 @@ export function ExceptionBanner({
       role="status"
       data-testid={testId}
       className={cn(
-        "erp-enter-subtle flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[var(--radius-card)] border px-3.5 py-2",
+        "erp-enter-subtle flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5 rounded-[var(--radius-card)] border px-3 py-1.5",
         BANNER_SURFACE_CLASSES[tone],
         className,
       )}

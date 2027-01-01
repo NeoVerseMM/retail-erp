@@ -55,7 +55,7 @@ export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDiv
   return (
     <div
       data-card-header="true"
-      className={cn("flex min-w-0 flex-col space-y-0.5 px-4 py-2.5 sm:py-3", className)}
+      className={cn("flex min-w-0 flex-col space-y-0.5 px-3 py-2 sm:py-2.5", className)}
       {...props}
     />
   );
@@ -79,7 +79,7 @@ export function CardDescription({
 export function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("min-w-0 px-4 py-4 [[data-card-header]+&]:pt-0", className)}
+      className={cn("min-w-0 px-3 py-3 [[data-card-header]+&]:pt-0", className)}
       {...props}
     />
   );

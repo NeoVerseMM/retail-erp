@@ -168,6 +168,8 @@ OfflineQueuedSale _buildSale({
 }
 
 class _Stage2ProfileRepository implements StaffProfileRepository {
+  int revokeAllCalls = 0;
+
   @override
   Future<StaffProfile> getProfile() async => const StaffProfile(
     id: 'user-stage2-1',
@@ -192,8 +194,10 @@ class _Stage2ProfileRepository implements StaffProfileRepository {
       const ChangePasswordResult(success: true, revokedOtherSessionsCount: 0);
 
   @override
-  Future<RevokeAllSessionsResult> revokeAllSessions() async =>
-      const RevokeAllSessionsResult(success: true, revokedSessionsCount: 1);
+  Future<RevokeAllSessionsResult> revokeAllSessions() async {
+    revokeAllCalls += 1;
+    return const RevokeAllSessionsResult(success: true, revokedSessionsCount: 1);
+  }
 
   @override
   Future<PosPinStatusResult> setMyPosPin(SetPosPinRequest request) async =>
@@ -1741,9 +1745,10 @@ void main() {
     );
 
     testWidgets(
-      'StaffProfileSettingsScreen also enforces pending-outbox warning guard on Sign Out',
+      'StaffProfileSettingsScreen renders Manage Profile ONLY and PosSecuritySettingsScreen enforces pending-outbox warning guard on Sign Out All Devices',
       (tester) async {
         final authRepo = _Stage2AuthRepository();
+        final profileRepo = _Stage2ProfileRepository();
         final localStore = InMemoryPosLocalStore();
         await localStore.writeCatalog(
           tenantId: 'tenant-duwunstar',
@@ -1762,11 +1767,12 @@ void main() {
           ],
         );
 
+        // 1) StaffProfileSettingsScreen is strictly profile-only (Manage Profile)
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
               staffAuthRepositoryProvider.overrideWithValue(authRepo),
-              staffProfileRepositoryProvider.overrideWithValue(_Stage2ProfileRepository()),
+              staffProfileRepositoryProvider.overrideWithValue(profileRepo),
               posRemoteRepositoryProvider.overrideWithValue(_Stage2RemoteRepository()),
               posLocalStoreProvider.overrideWithValue(localStore),
             ],
@@ -1775,14 +1781,58 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final signOutBtn = find.byKey(const ValueKey<String>('profile-sign-out-button'));
-        await tester.scrollUntilVisible(signOutBtn, 300, scrollable: find.byType(Scrollable).first);
-        await tester.tap(signOutBtn);
+        expect(find.byKey(const ValueKey<String>('pos-profile-settings-screen')), findsOneWidget);
+        expect(find.text('Manage Profile'), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('profile-edit-toggle-button')), findsOneWidget);
+        // Zero Counter Operations, Preferences, Security, Offline Storage, or duplicate Sign Out
+        expect(find.byKey(const ValueKey<String>('profile-open-shift-tile')), findsNothing);
+        expect(find.byKey(const ValueKey<String>('profile-open-pin-switch-tile')), findsNothing);
+        expect(find.byKey(const ValueKey<String>('profile-pref-theme-segmented')), findsNothing);
+        expect(
+          find.byKey(const ValueKey<String>('profile-security-change-password-tile')),
+          findsNothing,
+        );
+        expect(find.byKey(const ValueKey<String>('profile-diagnostics-tile')), findsNothing);
+        expect(find.byKey(const ValueKey<String>('profile-sign-out-button')), findsNothing);
+        expect(find.byType(BackdropFilter), findsNothing);
+
+        // 2) PosSecuritySettingsScreen enforces pending-outbox guard on Sign Out All Devices
+        await tester.pumpWidget(
+          ProviderScope(
+            key: UniqueKey(),
+            overrides: [
+              staffAuthRepositoryProvider.overrideWithValue(authRepo),
+              staffProfileRepositoryProvider.overrideWithValue(profileRepo),
+              posRemoteRepositoryProvider.overrideWithValue(_Stage2RemoteRepository()),
+              posLocalStoreProvider.overrideWithValue(localStore),
+            ],
+            child: MaterialApp(theme: AppTheme.light(), home: const PosSecuritySettingsScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey<String>('pos-security-settings-screen')), findsOneWidget);
+        expect(find.text('Security & Counter Access'), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('profile-edit-toggle-button')), findsNothing);
+        expect(
+          find.byKey(const ValueKey<String>('profile-security-change-password-tile')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const ValueKey<String>('profile-security-pos-pin-tile')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('profile-security-mfa-tile')), findsOneWidget);
+
+        final revokeAllTile = find.byKey(
+          const ValueKey<String>('profile-security-revoke-all-tile'),
+        );
+        expect(revokeAllTile, findsOneWidget);
+        await tester.tap(revokeAllTile);
         await tester.pumpAndSettle();
 
         expect(find.text('Unsynced Offline Sales Warning'), findsOneWidget);
+        expect(find.textContaining('1 unsynced offline sale(s)'), findsOneWidget);
         await tester.tap(find.text('Cancel (Go Sync First)'));
         await tester.pumpAndSettle();
+        expect(profileRepo.revokeAllCalls, 0);
         expect(authRepo.logoutCalls, 0);
       },
     );
@@ -1889,6 +1939,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(BackdropFilter), findsNothing);
+        expect(find.byKey(const ValueKey<String>('pos-settings-density-toggle')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('pos-settings-scanbeep-switch')), findsOneWidget);
         expect(
           find.byKey(const ValueKey<String>('pos-settings-hid-scanner-switch')),
           findsOneWidget,
@@ -1896,12 +1948,20 @@ void main() {
         expect(find.byKey(const ValueKey<String>('pos-hid-scanner-test-card')), findsOneWidget);
         expect(find.text('Ready'), findsOneWidget);
 
+        // Toggle Display Density to Compact & Barcode Scan Beep OFF -> persisted to SharedPreferences!
+        await tester.tap(find.byKey(const ValueKey<String>('pos-settings-density-compact')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey<String>('pos-settings-scanbeep-switch')));
+        await tester.pumpAndSettle();
+
         // Toggle Hardware Barcode Gun OFF -> test card switches to Disabled state & persists pref!
         await tester.tap(find.byKey(const ValueKey<String>('pos-settings-hid-scanner-switch')));
         await tester.pumpAndSettle();
 
         expect(find.text('Disabled'), findsOneWidget);
         final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getBool(PosPreferencesController.compactDensityKey), isTrue);
+        expect(prefs.getBool(PosPreferencesController.scanBeepEnabledKey), isFalse);
         expect(prefs.getBool(PosPreferencesController.hardwareScannerEnabledKey), isFalse);
       },
     );

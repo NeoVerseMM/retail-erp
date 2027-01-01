@@ -789,6 +789,24 @@ class PortalInvoiceDetailScreen extends ConsumerWidget {
                                       currency: currency,
                                     ),
                                   ),
+                                  if (MoneyFormatter.isGreaterThanZero(
+                                    detail.items[i].itemDiscountAmount,
+                                  )) ...<Widget>[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      detail.items[i].discountType?.toUpperCase() == 'PERCENTAGE' &&
+                                              detail.items[i].discountValue != null &&
+                                              MoneyFormatter.isGreaterThanZero(
+                                                detail.items[i].discountValue!,
+                                              )
+                                          ? '${l10n.discountLabel} (${MoneyFormatter.formatDecimalCompact(detail.items[i].discountValue!, maxDecimals: 2)}%): -${MoneyFormatter.formatMoney(detail.items[i].itemDiscountAmount, scale: scale, currency: currency)}'
+                                          : '${l10n.discountLabel}: -${MoneyFormatter.formatMoney(detail.items[i].itemDiscountAmount, scale: scale, currency: currency)}',
+                                      style: AppTypography.caption(
+                                        colors.warning,
+                                        myanmar: isMyanmar,
+                                      ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ],

@@ -313,6 +313,71 @@ void main() {
       );
       expect(totals.exceedsRoleDiscountCap, isTrue);
     });
+
+    test('computes FIXED and PERCENTAGE item-level discounts cascading into bill discount and caps role ceiling', () {
+      final cable = _sampleCatalog.first; // taxRate 5%
+      final bulb = _sampleCatalog[1]; // taxRate 0%
+      // Line 1: 3 x 10,000 = 30,000; FIXED 2,000 -> net 28,000
+      // Line 2: 2 x 10,000 = 20,000; PERCENTAGE 10% (2,000) -> net 18,000
+      // Subtotal = 50,000; lineDiscountTotal = 4,000; netAfterLine = 46,000
+      // Cascading 10% bill discount = 4,600 -> total discount = 8,600; postDiscount = 41,400
+      // Line 1 taxable share = 28,000 * 41,400 / 46,000 = 25,200; 5% tax = 1,260; grandTotal = 42,660
+      final totals = PosCartCalculator.calculate(
+        lines: <PosCartLine>[
+          PosCartLine(
+            product: cable,
+            unit: cable.units.first,
+            quantity: '3',
+            unitPrice: '10000',
+            discountType: PosDiscountType.fixed,
+            discountValue: '2000',
+          ),
+          PosCartLine(
+            product: bulb,
+            unit: bulb.defaultUnit,
+            quantity: '2',
+            unitPrice: '10000',
+            discountType: PosDiscountType.percentage,
+            discountValue: '10',
+          ),
+        ],
+        discountType: PosDiscountType.percentage,
+        discountValueRaw: '10',
+        callerMaxDiscountPercentRaw: '15',
+        currencyScale: 0,
+      );
+
+      expect(totals.subtotal, Decimal.fromInt(50000));
+      expect(totals.lineDiscountTotal, Decimal.fromInt(4000));
+      expect(totals.invoiceDiscountAmount, Decimal.fromInt(4600));
+      expect(totals.discountAmount, Decimal.fromInt(8600));
+      expect(totals.lineTotals[0], Decimal.fromInt(28000));
+      expect(totals.lineTotals[1], Decimal.fromInt(18000));
+      expect(totals.lineDiscountAmounts[0], Decimal.fromInt(2000));
+      expect(totals.lineDiscountAmounts[1], Decimal.fromInt(2000));
+      expect(totals.taxAmount, Decimal.fromInt(1260));
+      expect(totals.grandTotal, Decimal.fromInt(42660));
+      expect(totals.exceedsRoleDiscountCap, isTrue);
+
+      // OfflineQueuedSaleLine JSON round-trip preserves item discount fields
+      const queuedLine = OfflineQueuedSaleLine(
+        productId: 'prod-1',
+        productName: 'Cable',
+        unitId: 'u-1',
+        unitCode: 'PCS',
+        quantity: '3',
+        baseQuantity: '3',
+        unitPrice: '10000',
+        lineTotal: '28000',
+        discountType: PosDiscountType.fixed,
+        discountValue: '2000',
+        itemDiscountAmount: '2000',
+      );
+      final parsed = OfflineQueuedSaleLine.fromJson(queuedLine.toJson());
+      expect(parsed.discountType, PosDiscountType.fixed);
+      expect(parsed.discountValue, '2000');
+      expect(parsed.itemDiscountAmount, '2000');
+    });
   });
 
   group('PosWorkspaceController (offline fallback + customer + shop branding + replay)', () {

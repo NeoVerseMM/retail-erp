@@ -43,9 +43,14 @@ String _extractInitials(String? fullName) {
   return '';
 }
 
-/// Navigates to the full-page Customer Settings screen (`/portal/settings` or
-/// `/settings`) when a [GoRouter] is in scope, falling back to
-/// [showPreferencesSheet] in isolated widget tests without a router.
+/// Navigates to the full-page Customer Settings screen (`/settings`) when a
+/// [GoRouter] is in scope, falling back to [showPreferencesSheet] in isolated
+/// widget tests without a router.
+///
+/// The authenticated `/portal/settings` route lives inside `PortalShellScreen`'s
+/// 5th `StatefulShellBranch` (bottom navigation bar / tablet rail), so pushing
+/// `/settings` from the AppBar button preserves clean back-button return to the
+/// caller's active tab while matching Vela POS (`context.push(PosRoutes.settings)`).
 void openCustomerSettings(
   BuildContext context, {
   bool isReleaseMode = kReleaseMode,
@@ -53,14 +58,14 @@ void openCustomerSettings(
 }) {
   final router = GoRouter.maybeOf(context);
   if (router != null) {
-    unawaited(router.push(authenticated ? '/portal/settings' : '/settings', extra: isReleaseMode));
+    unawaited(router.push('/settings', extra: isReleaseMode));
     return;
   }
   unawaited(showPreferencesSheet(context, isReleaseMode: isReleaseMode));
 }
 
 /// Accessible AppBar icon button (`>= 48 x 48 dp`) opening full-page Settings
-/// (`/portal/settings` or `/settings`) via [GoRouter], with graceful fallback to
+/// (`/settings`) via [GoRouter], with graceful fallback to
 /// [PreferencesSheet] when no router is mounted.
 /// When [monogramName] yields Latin initials, renders a clean circular avatar
 /// badge (`accentSoft` / `accent`, `>= 6.3:1` contrast); otherwise renders a

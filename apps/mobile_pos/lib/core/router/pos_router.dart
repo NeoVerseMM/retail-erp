@@ -31,6 +31,7 @@ abstract final class PosRoutes {
   static const String settings = '/pos/settings';
   static const String printerSettings = '/pos/settings/printer';
   static const String displayPreferences = '/pos/settings/preferences';
+  static const String securitySettings = '/pos/settings/security';
   static const String syncData = '/pos/settings/sync';
   static const String shift = '/pos/shift';
   static const String heldCarts = '/pos/held-carts';
@@ -216,6 +217,18 @@ final posRouterProvider = Provider<GoRouter>((ref) {
                       type: VelaTransitionType.slideFade,
                       name: PosRoutes.displayPreferences,
                       child: const PosDisplayPreferencesScreen(),
+                    ),
+              ),
+              GoRoute(
+                path: 'security',
+                name: 'pos_security_settings',
+                pageBuilder: (BuildContext context, GoRouterState state) =>
+                    buildVelaTransitionPage<void>(
+                      context: context,
+                      key: state.pageKey,
+                      type: VelaTransitionType.slideFade,
+                      name: PosRoutes.securitySettings,
+                      child: const PosSecuritySettingsScreen(),
                     ),
               ),
               GoRoute(

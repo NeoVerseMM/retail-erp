@@ -9,6 +9,7 @@ import 'package:retail_erp_mobile/core/di/core_providers.dart';
 import 'package:retail_erp_mobile/core/l10n/app_l10n.dart';
 import 'package:retail_erp_mobile/core/preferences/preferences_repository.dart';
 import 'package:retail_erp_mobile/core/router/app_router.dart';
+import 'package:retail_erp_mobile/core/widgets/preferences_sheet.dart';
 import 'package:retail_erp_mobile/features/auth/domain/auth_models.dart';
 import 'package:retail_erp_mobile/features/auth/domain/auth_repository.dart';
 import 'package:retail_erp_mobile/features/portal/domain/portal_models.dart';
@@ -188,7 +189,8 @@ void main() {
           final authRepo = _MockAuthRepository();
           final portalRepo = _MockPortalRepository();
           final prefsRepo = _MockPreferencesRepository();
-          // Disable Receipts only -> Overview, Invoices, Loyalty visible (Loyalty at visible index 2 -> branch 3).
+          // Disable Receipts only -> Overview, Invoices, Loyalty, Settings visible
+          // (Loyalty at visible index 2 -> branch 3, Settings at visible index 3 -> branch 4).
           _stubPortal(authRepo, portalRepo, disabledModules: const <String>{'receipts'});
 
           await tester.pumpWidget(
@@ -205,15 +207,28 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          // Phone VelaBottomNavBar shows 3 items and omits Receipts.
+          // Phone VelaBottomNavBar shows 4 items (omits Receipts, retains Settings) with outlined/filled icons.
           final navBar = tester.widget<VelaBottomNavBar>(find.byType(VelaBottomNavBar));
-          expect(navBar.destinations, hasLength(3));
+          expect(navBar.destinations, hasLength(4));
           expect(navBar.destinations.map((VelaNavDestination d) => d.label), <String>[
             AppL10n.en.portalNavOverview,
             AppL10n.en.portalNavInvoices,
             AppL10n.en.portalNavLoyalty,
+            AppL10n.en.portalNavSettings,
           ]);
+          expect(find.byIcon(Icons.home_rounded), findsOneWidget);
+          expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
           expect(find.text(AppL10n.en.portalNavReceipts), findsNothing);
+          expect(find.byType(BackdropFilter), findsNothing);
+          await expectAccessible(tester);
+
+          // Tapping Settings (visible index 3 -> branchIndex 4) renders PortalSettingsTab cleanly.
+          await tester.tap(find.text(AppL10n.en.portalNavSettings).last);
+          await tester.pumpAndSettle();
+          expect(find.byType(PortalSettingsTab), findsOneWidget);
+          expect(find.byType(CustomerSettingsBody), findsOneWidget);
+          expect(find.byIcon(Icons.settings_rounded), findsOneWidget);
+          expect(find.byIcon(Icons.home_outlined), findsOneWidget);
           expect(find.byType(BackdropFilter), findsNothing);
           await expectAccessible(tester);
 
@@ -223,12 +238,28 @@ void main() {
           expect(find.byType(PortalLoyaltyScreen), findsOneWidget);
           expect(find.byType(BackdropFilter), findsNothing);
 
-          // Desktop width (1024x768) drives NavigationRail from the exact same 3 visible tabs.
+          // Tablet portrait width (820x1180, >= 768 dp) switches to NavigationRail matching Vela POS 1:1.
+          tester.view.physicalSize = const Size(820, 1180);
+          await tester.pumpAndSettle();
+          final tabletRail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+          expect(tabletRail.destinations, hasLength(4));
+          expect(tabletRail.selectedIndex, 2);
+          expect(find.byType(VelaBottomNavBar), findsNothing);
+          expect(find.byType(BackdropFilter), findsNothing);
+
+          // Tapping Settings on tablet NavigationRail renders PortalSettingsTab cleanly.
+          await tester.tap(find.text(AppL10n.en.portalNavSettings).last);
+          await tester.pumpAndSettle();
+          expect(find.byType(PortalSettingsTab), findsOneWidget);
+          expect(find.byType(CustomerSettingsBody), findsOneWidget);
+          expect(find.byType(BackdropFilter), findsNothing);
+
+          // Wide tablet/desktop width (1024x768) drives NavigationRail from the exact same 4 visible tabs.
           tester.view.physicalSize = const Size(1024, 768);
           await tester.pumpAndSettle();
           final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
-          expect(rail.destinations, hasLength(3));
-          expect(rail.selectedIndex, 2);
+          expect(rail.destinations, hasLength(4));
+          expect(rail.selectedIndex, 3);
           expect(find.byType(VelaBottomNavBar), findsNothing);
           expect(find.byType(BackdropFilter), findsNothing);
 
@@ -237,7 +268,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byType(PortalInvoicesScreen), findsOneWidget);
 
-          // Single-tab restriction ([overview]) safely omits NavigationRail without assertion error.
+          // Single-tab restriction ([overview], settingsEnabled: false) safely omits NavigationRail without assertion error.
           await tester.pumpWidget(
             ProviderScope(
               key: const ValueKey<String>('single-tab-rail'),
@@ -248,7 +279,10 @@ void main() {
                 tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
                 velaApiLogStoreProvider.overrideWithValue(InMemoryVelaApiLogStore()),
                 portalNavPermissionsProvider.overrideWithValue(
-                  const PortalNavPermissions(allowedPermissions: <String>{'portal.overview.view'}),
+                  const PortalNavPermissions(
+                    allowedPermissions: <String>{'portal.overview.view'},
+                    settingsEnabled: false,
+                  ),
                 ),
               ],
               child: const RetailErpApp(),

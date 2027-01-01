@@ -38,7 +38,7 @@ const TONE_VALUE_CLASSES: Record<MetricStripTone, string> = {
 };
 
 const ICON_WELL_BASE =
-  "inline-flex size-6 shrink-0 items-center justify-center rounded-[var(--radius-xs)] [&>svg]:size-3.5 [&>svg]:shrink-0";
+  "inline-flex size-5 shrink-0 items-center justify-center rounded-[var(--radius-xs)] [&>svg]:size-3 [&>svg]:shrink-0";
 
 const TONE_ICON_CLASSES: Record<MetricStripTone, string> = {
   neutral: "bg-[var(--bg-surface-muted)] text-[var(--text-muted)]",
@@ -76,7 +76,7 @@ function MetricCellBody({
   const showStatusDot = !item.icon && (tone === "warning" || tone === "danger");
 
   return (
-    <div className="min-w-0 space-y-1">
+    <div className="min-w-0 space-y-0.5">
       <div className="flex min-w-0 items-start justify-between gap-1.5">
         <div className="flex min-w-0 items-start gap-1.5">
           {showStatusDot ? (
@@ -150,7 +150,7 @@ export function MetricStrip({
         {items.map((item, idx) => {
           const interactive = Boolean(item.href || item.onClick);
           const cellClass = cn(
-            "erp-metric-cell @container/metric group min-w-0 px-2.5 py-2 text-left transition-colors duration-[var(--motion-fast)] sm:px-3.5 sm:py-2.5",
+            "erp-metric-cell @container/metric group min-w-0 px-2.5 py-1.5 text-left transition-colors duration-[var(--motion-fast)] sm:px-3 sm:py-2",
             item.active
               ? "bg-[var(--bg-surface-muted)]"
               : interactive
