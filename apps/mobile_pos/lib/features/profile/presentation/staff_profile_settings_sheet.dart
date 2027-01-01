@@ -32,6 +32,7 @@ Future<void> showStaffProfileSettingsSheet({
   Future<void> Function()? onForceResync,
   void Function(StaffProfile updated)? onProfileUpdated,
   Future<String?> Function()? readCurrentRefreshToken,
+  Future<int> Function()? countTenantPendingOutbox,
   int cachedCatalogCount = 0,
   int cachedCustomerCount = 0,
   int pendingOutboxCount = 0,
@@ -59,6 +60,7 @@ Future<void> showStaffProfileSettingsSheet({
         onForceResync: onForceResync,
         onProfileUpdated: onProfileUpdated,
         readCurrentRefreshToken: readCurrentRefreshToken,
+        countTenantPendingOutbox: countTenantPendingOutbox,
         cachedCatalogCount: cachedCatalogCount,
         cachedCustomerCount: cachedCustomerCount,
         pendingOutboxCount: pendingOutboxCount,
@@ -86,6 +88,7 @@ class StaffProfileSettingsSheet extends ConsumerStatefulWidget {
     this.onForceResync,
     this.onProfileUpdated,
     this.readCurrentRefreshToken,
+    this.countTenantPendingOutbox,
     this.cachedCatalogCount = 0,
     this.cachedCustomerCount = 0,
     this.pendingOutboxCount = 0,
@@ -106,6 +109,7 @@ class StaffProfileSettingsSheet extends ConsumerStatefulWidget {
   final Future<void> Function()? onForceResync;
   final void Function(StaffProfile updated)? onProfileUpdated;
   final Future<String?> Function()? readCurrentRefreshToken;
+  final Future<int> Function()? countTenantPendingOutbox;
   final int cachedCatalogCount;
   final int cachedCustomerCount;
   final int pendingOutboxCount;
@@ -381,6 +385,28 @@ class _StaffProfileSettingsSheetState extends ConsumerState<StaffProfileSettings
   }
 
   Future<void> _openRevokeAllSessionsDialog(bool isMy) async {
+    final pendingCount = widget.countTenantPendingOutbox != null
+        ? await widget.countTenantPendingOutbox!()
+        : widget.pendingOutboxCount;
+    if (!mounted) return;
+    if (pendingCount > 0) {
+      final proceed = await showVelaConfirmDialog(
+        context: context,
+        title: isMy
+            ? 'မပို့ရသေးသော အော့ဖ်လိုင်းအရောင်းများ ရှိနေသည်'
+            : 'Unsynced Offline Sales Warning',
+        message: isMy
+            ? 'ဆာဗာသို့ မပို့ရသေးသော အော့ဖ်လိုင်းအရောင်း $pendingCount ခု ကျန်ရှိနေပါသည်။ စက်အားလုံးမှ အကောင့်ထွက်ပါက ဤစက်မှ အပြီးတိုင် ဖျက်ပစ်ပါမည်။ ဦးစွာ Outbox စင့်ခ်လုပ်ပါ သို့မဟုတ် ဆက်လုပ်ပါ။'
+            : '$pendingCount unsynced offline sale(s) have NOT been uploaded to cloud yet. Revoking all sessions will sign out this device and permanently erase them.',
+        cancelLabel: isMy ? 'မလုပ်တော့ပါ (စင့်ခ်အရင်လုပ်မည်)' : 'Cancel (Go Sync First)',
+        confirmLabel: isMy ? 'ဖျက်၍ ဆက်လုပ်မည်' : 'Discard & Continue',
+        tone: VelaDialogTone.danger,
+        icon: Icons.warning_amber_rounded,
+        isMyanmar: isMy,
+      );
+      if (!proceed || !mounted) return;
+    }
+
     final result = await showDialog<RevokeAllSessionsResult>(
       context: context,
       builder: (dialogCtx) => _RevokeAllSessionsDialog(

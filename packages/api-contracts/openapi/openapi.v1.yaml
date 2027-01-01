@@ -4112,6 +4112,16 @@ paths:
           schema:
             default: false
             type: boolean
+        - name: updatedSince
+          required: false
+          in: query
+          description: Inclusive ISO-8601 UTC watermark (updatedAt >= updatedSince) for
+            incremental delta sync. Includes archived/inactive tombstones when
+            provided.
+          schema:
+            format: date-time
+            example: 2027-01-01T00:00:00.000Z
+            type: string
       responses:
         "200":
           description: ""
@@ -5122,6 +5132,16 @@ paths:
           schema:
             default: false
             type: boolean
+        - name: updatedSince
+          required: false
+          in: query
+          description: Inclusive ISO-8601 UTC watermark (updatedAt >= updatedSince) for
+            incremental delta sync. Includes archived/inactive tombstones when
+            provided.
+          schema:
+            format: date-time
+            example: 2027-01-01T00:00:00.000Z
+            type: string
       responses:
         "200":
           description: ""
@@ -5550,6 +5570,15 @@ paths:
           schema:
             default: false
             type: boolean
+        - name: updatedSince
+          required: false
+          in: query
+          description: Inclusive ISO-8601 UTC watermark (updatedAt >= updatedSince) for
+            incremental delta sync.
+          schema:
+            format: date-time
+            example: 2027-01-01T00:00:00.000Z
+            type: string
       responses:
         "200":
           description: ""
@@ -8910,6 +8939,184 @@ paths:
         cashier discount cap (OBD-07)
       tags:
         - Sales & POS
+  /api/v1/sales/offline-sync:
+    post:
+      operationId: SalesController_syncOfflineSalesBatch_v1
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OfflineSyncSalesBatchDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfflineSyncSalesBatchResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Reconcile a batch of 1..50 offline POS sales in chronological order
+        with per-sale idempotency and controlled oversell conflict logging
+        (ADR-0028)
+      tags:
+        - Sales & POS
+  /api/v1/sales/offline-conflicts:
+    get:
+      operationId: SalesController_listOfflineSyncConflicts_v1
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: number
+        - name: sortOrder
+          required: false
+          in: query
+          schema:
+            default: desc
+            type: string
+            enum:
+              - asc
+              - desc
+        - name: branchId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - OPEN
+              - RESOLVED
+        - name: saleId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: productId
+          required: false
+          in: query
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedOfflineSyncConflictsResponseDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: List oversold offline POS sync conflicts for manager stock reconciliation
+      tags:
+        - Sales & POS
+  /api/v1/sales/offline-conflicts/{id}/resolve:
+    post:
+      operationId: SalesController_resolveOfflineSyncConflict_v1
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveOfflineSyncConflictDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfflineSyncConflictItemDto"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "403":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+        "422":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorEnvelope"
+      security:
+        - bearer: []
+      summary: Mark an offline POS oversell conflict resolved after stock
+        count/adjustment review
+      tags:
+        - Sales & POS
   /api/v1/sales:
     get:
       operationId: SalesController_listSales_v1
@@ -10880,6 +11087,11 @@ components:
         hasPreviousPage:
           type: boolean
           example: false
+        serverTime:
+          type: string
+          format: date-time
+          description: Server-authoritative UTC ISO timestamp captured at query start for
+            incremental delta sync cursors.
       required:
         - page
         - limit
@@ -24297,6 +24509,325 @@ components:
         - effectiveDiscountPercent
         - approvedDiscountTotal
         - cartPayloadHash
+    OfflineSyncSaleItemDto:
+      type: object
+      properties:
+        idempotencyKey:
+          type: string
+          minLength: 8
+          maxLength: 128
+          example: pos-off-01942250-7b1c-7000-8000-000000000001
+          description: Client-generated per-sale idempotency key for safe flaky-network
+            retries.
+        offlineReceiptNumber:
+          type: string
+          minLength: 1
+          maxLength: 64
+          example: OFF-MAIN-20270101-0001
+          description: Local offline POS receipt number printed at the counter.
+        offlineSoldAt:
+          type: string
+          format: date-time
+          example: 2027-01-01T08:15:30.000Z
+          description: Original UTC ISO-8601 counter timestamp when the offline sale
+            occurred.
+        branchId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+        items:
+          minItems: 1
+          type: array
+          items:
+            $ref: "#/components/schemas/CommercialCartLineDto"
+        invoiceDiscount:
+          anyOf:
+            - $ref: "#/components/schemas/InvoiceDiscountRequestDto"
+            - type: "null"
+        payments:
+          minItems: 1
+          description: Required split payment tenders covering the full sale grandTotal
+            (offline credit sales are rejected).
+          type: array
+          items:
+            $ref: "#/components/schemas/SplitPaymentTenderDto"
+      required:
+        - idempotencyKey
+        - offlineReceiptNumber
+        - offlineSoldAt
+        - branchId
+        - customerId
+        - items
+        - payments
+    OfflineSyncSalesBatchDto:
+      type: object
+      properties:
+        sales:
+          minItems: 1
+          maxItems: 50
+          description: 1 to 50 queued offline POS sales to reconcile in chronological
+            offlineSoldAt order.
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineSyncSaleItemDto"
+      required:
+        - sales
+    OfflineSyncOversoldItemDto:
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        requestedBaseQty:
+          type: string
+          example: "5.0000"
+        availableBeforeBaseQty:
+          type: string
+          example: "2.0000"
+        balanceAfterBaseQty:
+          type: string
+          example: "-3.0000"
+        shortfallBaseQty:
+          type: string
+          example: "3.0000"
+      required:
+        - productId
+        - requestedBaseQty
+        - availableBeforeBaseQty
+        - balanceAfterBaseQty
+        - shortfallBaseQty
+    OfflineSyncSaleOutcomeDto:
+      type: object
+      properties:
+        status:
+          enum:
+            - SYNCED
+            - SYNCED_OVERSOLD
+            - ALREADY_SYNCED
+            - REJECTED
+          type: string
+        idempotencyKey:
+          type: string
+          example: pos-off-01942250-7b1c-7000-8000-000000000001
+        offlineReceiptNumber:
+          type: string
+          example: OFF-MAIN-20270101-0001
+        saleId:
+          type: string
+          format: uuid
+        saleNumber:
+          type: string
+          example: SAL-2027-00001
+        invoiceId:
+          type: string
+          format: uuid
+        invoiceNumber:
+          type:
+            - string
+            - "null"
+          example: INV-2027-00001
+        reconciliationStatus:
+          enum: &a38
+            - NONE
+            - OVERSOLD_OFFLINE
+            - RESOLVED
+          type: string
+        isLateOfflineSync:
+          type: boolean
+        oversoldItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineSyncOversoldItemDto"
+        errorCode:
+          type: string
+          example: OFFLINE_CREDIT_SALE_NOT_ALLOWED
+        errorMessage:
+          type: string
+      required:
+        - status
+        - idempotencyKey
+        - offlineReceiptNumber
+        - oversoldItems
+    OfflineSyncSalesBatchResponseDto:
+      type: object
+      properties:
+        serverTime:
+          type: string
+          format: date-time
+        totalReceived:
+          type: number
+          example: 3
+        syncedCount:
+          type: number
+          example: 1
+          description: Number of newly reconciled sales that completed without stock
+            shortfalls (status=SYNCED).
+        oversoldCount:
+          type: number
+          example: 1
+          description: Number of newly reconciled sales finalized with stock shortfalls
+            (status=SYNCED_OVERSOLD).
+        alreadySyncedCount:
+          type: number
+          example: 1
+          description: Number of idempotent replays of already-reconciled offline sales
+            (status=ALREADY_SYNCED).
+        rejectedCount:
+          type: number
+          example: 0
+          description: Number of sales rejected due to business-rule, permission, or
+            validation failures (status=REJECTED).
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineSyncSaleOutcomeDto"
+      required:
+        - serverTime
+        - totalReceived
+        - syncedCount
+        - oversoldCount
+        - alreadySyncedCount
+        - rejectedCount
+        - results
+    OfflineSyncConflictItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        branchCode:
+          type: string
+          example: MAIN
+        branchName:
+          type: string
+          example: Main Electrical Shop
+        saleId:
+          type: string
+          format: uuid
+        saleNumber:
+          type: string
+          example: SAL-2027-00001
+        invoiceId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        invoiceNumber:
+          type:
+            - string
+            - "null"
+          example: INV-2027-00001
+        productId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+          example: WIRE-2.5MM
+        productName:
+          type: string
+          example: Copper Electrical Wire 2.5mm
+        baseUnitCode:
+          type: string
+          example: MTR
+        offlineReceiptNumber:
+          type: string
+          example: OFF-MAIN-20270101-0001
+        conflictType:
+          type: string
+          example: OVERSOLD_OFFLINE
+        status:
+          enum:
+            - OPEN
+            - RESOLVED
+          type: string
+        requestedBaseQty:
+          type: string
+          example: "5.0000"
+        availableBeforeBaseQty:
+          type: string
+          example: "2.0000"
+        balanceAfterBaseQty:
+          type: string
+          example: "-3.0000"
+        shortfallBaseQty:
+          type: string
+          example: "3.0000"
+        resolvedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        resolvedById:
+          type:
+            - string
+            - "null"
+          format: uuid
+        resolutionNote:
+          type:
+            - string
+            - "null"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - tenantId
+        - branchId
+        - branchCode
+        - branchName
+        - saleId
+        - saleNumber
+        - productId
+        - sku
+        - productName
+        - baseUnitCode
+        - offlineReceiptNumber
+        - conflictType
+        - status
+        - requestedBaseQty
+        - availableBeforeBaseQty
+        - balanceAfterBaseQty
+        - shortfallBaseQty
+        - createdAt
+        - updatedAt
+    PaginatedOfflineSyncConflictsResponseDto:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineSyncConflictItemDto"
+        meta:
+          $ref: "#/components/schemas/PaginationMetaDto"
+      required:
+        - data
+        - meta
+    ResolveOfflineSyncConflictDto:
+      type: object
+      properties:
+        resolutionNote:
+          type: string
+          minLength: 3
+          maxLength: 1000
+          example: Recounted shelf stock and posted count adjustment ADJ-2027-00014
+      required:
+        - resolutionNote
     SaleItemDto:
       type: object
       properties:
@@ -24376,7 +24907,7 @@ components:
           type: string
           example: SAL-2026-00001
         channel:
-          enum: &a38
+          enum: &a39
             - POS
             - BACKOFFICE
           type: string
@@ -24422,6 +24953,23 @@ components:
             - string
             - "null"
           example: INV-2026-00001
+        offlineReceiptNumber:
+          type:
+            - string
+            - "null"
+          example: OFF-MAIN-20270101-0001
+        offlineSoldAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        isLateOfflineSync:
+          type: boolean
+          default: false
+        reconciliationStatus:
+          enum: *a38
+          type: string
+          default: NONE
         createdAt:
           type: string
           format: date-time
@@ -24471,7 +25019,7 @@ components:
           type: string
           format: uuid
         channel:
-          enum: *a38
+          enum: *a39
           type: string
         invoiceDiscount:
           anyOf:
@@ -24526,7 +25074,7 @@ components:
             - "null"
           format: uuid
         channel:
-          enum: *a38
+          enum: *a39
           type: string
         dueAt:
           type:
@@ -24582,7 +25130,7 @@ components:
       type: object
       properties:
         importType:
-          enum: &a39
+          enum: &a40
             - PRODUCTS
             - OPENING_STOCK
             - CUSTOMERS
@@ -24613,7 +25161,7 @@ components:
           type: string
           format: uuid
         importType:
-          enum: *a39
+          enum: *a40
           type: string
         attachmentId:
           type:
@@ -26855,7 +27403,7 @@ components:
       type: object
       properties:
         jobType:
-          enum: &a40
+          enum: &a41
             - REPORT_EXPORT
             - IMPORT_COMMIT
             - LOYALTY_EXPIRY_SWEEP
@@ -26875,7 +27423,7 @@ components:
           type: string
           format: uuid
         jobType:
-          enum: *a40
+          enum: *a41
           type: string
         status:
           enum:

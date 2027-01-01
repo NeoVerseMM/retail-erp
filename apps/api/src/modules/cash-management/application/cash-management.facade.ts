@@ -43,7 +43,7 @@ export class CashManagementFacade {
       readonly requireCurrentBusinessDate?: boolean;
       readonly requiredMessage?: string;
     },
-  ): Promise<{ readonly cashierSessionId: string | null }> {
+  ): Promise<{ readonly cashierSessionId: string | null; readonly openedAt?: Date | null }> {
     const openSession = await this.repo.findOpenSessionForUserInBranch(
       principal.tenantId,
       branchId,
@@ -58,7 +58,7 @@ export class CashManagementFacade {
           "CASHIER_SESSION_REQUIRED",
         );
       }
-      return { cashierSessionId: null };
+      return { cashierSessionId: null, openedAt: null };
     }
 
     if (
@@ -86,12 +86,12 @@ export class CashManagementFacade {
         const calendar = await this.calendarPort.getTenantCalendar(principal.tenantId);
         const occurredDate = toBusinessDate(options.occurredAt, calendar.timezone);
         if (occurredDate !== openSession.businessDate) {
-          return { cashierSessionId: null };
+          return { cashierSessionId: null, openedAt: null };
         }
       }
     }
 
-    return { cashierSessionId: openSession.id };
+    return { cashierSessionId: openSession.id, openedAt: openSession.openedAt };
   }
 
   /**

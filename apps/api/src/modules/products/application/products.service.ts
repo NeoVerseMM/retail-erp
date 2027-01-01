@@ -11,7 +11,10 @@ import {
   toDecimal,
 } from "@retail-erp/shared-utils";
 import { v7 as uuidv7 } from "uuid";
-import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
+import {
+  buildPaginationMeta,
+  parseOptionalUpdatedSince,
+} from "../../../common/application/pagination.helper.js";
 import {
   UNIT_OF_WORK_PORT,
   type UnitOfWorkPort,
@@ -108,12 +111,21 @@ export class ProductsService {
     private readonly auditLogsFacade: AuditLogsFacade,
   ) {}
 
-  async listProducts(principal: StaffTenantContext, filter: ListProductsFilter) {
+  async listProducts(
+    principal: StaffTenantContext,
+    filter: Omit<ListProductsFilter, "updatedSince"> & { readonly updatedSince?: string | Date },
+  ) {
+    const { updatedSince: rawUpdatedSince, ...restFilter } = filter;
+    const updatedSince = parseOptionalUpdatedSince(rawUpdatedSince);
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
-      const result = await this.productRepo.list(filter);
+      const serverTime = new Date();
+      const result = await this.productRepo.list({
+        ...restFilter,
+        ...(updatedSince !== undefined ? { updatedSince } : {}),
+      });
       return {
         data: result.items as readonly ProductSummaryRecord[],
-        meta: buildPaginationMeta(filter.page, filter.limit, result.totalItems),
+        meta: buildPaginationMeta(filter.page, filter.limit, result.totalItems, { serverTime }),
       };
     });
   }

@@ -21,7 +21,117 @@ enum PosPaymentMethod {
 
 enum PosDiscountType { none, fixed, percentage }
 
-enum OfflineSaleStatus { pending, synced, failed }
+enum OfflineSaleStatus {
+  pending,
+  synced,
+  oversoldReview,
+  failed;
+
+  static OfflineSaleStatus fromJsonValue(String? raw) {
+    final normalized = (raw ?? '').trim();
+    if (normalized.isEmpty) return OfflineSaleStatus.pending;
+    switch (normalized) {
+      case 'pending':
+      case 'PENDING':
+        return OfflineSaleStatus.pending;
+      case 'synced':
+      case 'SYNCED':
+      case 'ALREADY_SYNCED':
+        return OfflineSaleStatus.synced;
+      case 'oversoldReview':
+      case 'oversold_review':
+      case 'OVERSOLD_OFFLINE':
+      case 'SYNCED_OVERSOLD':
+        return OfflineSaleStatus.oversoldReview;
+      case 'failed':
+      case 'FAILED':
+      case 'REJECTED':
+        return OfflineSaleStatus.failed;
+      default:
+        return OfflineSaleStatus.pending;
+    }
+  }
+}
+
+@immutable
+class OfflineOversoldItem {
+  const OfflineOversoldItem({
+    required this.productId,
+    required this.requestedBaseQty,
+    required this.availableBeforeBaseQty,
+    required this.balanceAfterBaseQty,
+    required this.shortfallBaseQty,
+    this.productName,
+    this.sku,
+  });
+
+  final String productId;
+  final String requestedBaseQty;
+  final String availableBeforeBaseQty;
+  final String balanceAfterBaseQty;
+  final String shortfallBaseQty;
+  final String? productName;
+  final String? sku;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'productId': productId,
+    'requestedBaseQty': requestedBaseQty,
+    'availableBeforeBaseQty': availableBeforeBaseQty,
+    'balanceAfterBaseQty': balanceAfterBaseQty,
+    'shortfallBaseQty': shortfallBaseQty,
+    if (productName != null && productName!.trim().isNotEmpty) 'productName': productName!.trim(),
+    if (sku != null && sku!.trim().isNotEmpty) 'sku': sku!.trim(),
+  };
+
+  factory OfflineOversoldItem.fromJson(Map<String, dynamic> json) => OfflineOversoldItem(
+    productId: json['productId'] as String? ?? '',
+    requestedBaseQty: json['requestedBaseQty']?.toString() ?? '0',
+    availableBeforeBaseQty: json['availableBeforeBaseQty']?.toString() ?? '0',
+    balanceAfterBaseQty: json['balanceAfterBaseQty']?.toString() ?? '0',
+    shortfallBaseQty: json['shortfallBaseQty']?.toString() ?? '0',
+    productName: (json['productName'] as String?)?.trim(),
+    sku: (json['sku'] as String?)?.trim(),
+  );
+}
+
+@immutable
+class PosSyncCursor {
+  const PosSyncCursor({
+    required this.resource,
+    required this.cursorIso,
+    required this.updatedAtIso,
+  });
+
+  static const String resourceProducts = 'products';
+  static const String resourceInventory = 'inventory';
+  static const String resourceCustomers = 'customers';
+  static const Duration maxFreshAge = Duration(days: 30);
+
+  final String resource;
+  final String cursorIso;
+  final String updatedAtIso;
+
+  DateTime? get cursorDateTime => DateTime.tryParse(cursorIso.trim())?.toUtc();
+
+  bool isStale({DateTime? now, Duration maxAge = maxFreshAge}) {
+    final parsed = cursorDateTime;
+    if (parsed == null) return true;
+    final reference = (now ?? DateTime.now()).toUtc();
+    return reference.difference(parsed) > maxAge;
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'resource': resource,
+    'cursorIso': cursorIso,
+    'updatedAtIso': updatedAtIso,
+  };
+
+  factory PosSyncCursor.fromJson(Map<String, dynamic> json) => PosSyncCursor(
+    resource: json['resource'] as String? ?? '',
+    cursorIso: json['cursorIso'] as String? ?? '',
+    updatedAtIso: json['updatedAtIso'] as String? ?? '',
+  );
+}
 
 @immutable
 class PosBranch {
@@ -486,6 +596,9 @@ class OfflineQueuedSale {
     this.status = OfflineSaleStatus.pending,
     this.syncedInvoiceNumber,
     this.lastError,
+    this.reconciliationStatus,
+    this.isLateOfflineSync = false,
+    this.oversoldItems = const <OfflineOversoldItem>[],
   });
 
   final String idempotencyKey;
@@ -513,6 +626,15 @@ class OfflineQueuedSale {
   final OfflineSaleStatus status;
   final String? syncedInvoiceNumber;
   final String? lastError;
+  final String? reconciliationStatus;
+  final bool isLateOfflineSync;
+  final List<OfflineOversoldItem> oversoldItems;
+
+  bool get isSyncedOrOversold =>
+      status == OfflineSaleStatus.synced || status == OfflineSaleStatus.oversoldReview;
+
+  bool get isPendingOrFailed =>
+      status == OfflineSaleStatus.pending || status == OfflineSaleStatus.failed;
 
   OfflineQueuedSale copyWith({
     OfflineSaleStatus? status,
@@ -522,6 +644,10 @@ class OfflineQueuedSale {
     bool clearApprovalTokens = false,
     String? idempotencyKey,
     String? creditLimitApprovalToken,
+    String? reconciliationStatus,
+    bool clearReconciliationStatus = false,
+    bool? isLateOfflineSync,
+    List<OfflineOversoldItem>? oversoldItems,
   }) => OfflineQueuedSale(
     idempotencyKey: idempotencyKey ?? this.idempotencyKey,
     offlineReceiptNumber: offlineReceiptNumber,
@@ -550,6 +676,11 @@ class OfflineQueuedSale {
     status: status ?? this.status,
     syncedInvoiceNumber: syncedInvoiceNumber ?? this.syncedInvoiceNumber,
     lastError: clearError ? null : (lastError ?? this.lastError),
+    reconciliationStatus: clearReconciliationStatus
+        ? null
+        : (reconciliationStatus ?? this.reconciliationStatus),
+    isLateOfflineSync: isLateOfflineSync ?? this.isLateOfflineSync,
+    oversoldItems: oversoldItems ?? this.oversoldItems,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -577,6 +708,11 @@ class OfflineQueuedSale {
     'status': status.name,
     'syncedInvoiceNumber': syncedInvoiceNumber,
     'lastError': lastError,
+    if (reconciliationStatus != null && reconciliationStatus!.trim().isNotEmpty)
+      'reconciliationStatus': reconciliationStatus,
+    'isLateOfflineSync': isLateOfflineSync,
+    if (oversoldItems.isNotEmpty)
+      'oversoldItems': oversoldItems.map((item) => item.toJson()).toList(growable: false),
   };
 
   factory OfflineQueuedSale.fromJson(Map<String, dynamic> json) => OfflineQueuedSale(
@@ -609,13 +745,82 @@ class OfflineQueuedSale {
         .toList(growable: false),
     isCreditSale: json['isCreditSale'] == true,
     parkedSaleId: json['parkedSaleId'] as String?,
-    status: OfflineSaleStatus.values.firstWhere(
-      (v) => v.name == (json['status'] as String? ?? 'pending'),
-      orElse: () => OfflineSaleStatus.pending,
-    ),
+    status: OfflineSaleStatus.fromJsonValue(json['status'] as String?),
     syncedInvoiceNumber: json['syncedInvoiceNumber'] as String?,
     lastError: json['lastError'] as String?,
+    reconciliationStatus: (json['reconciliationStatus'] as String?)?.trim(),
+    isLateOfflineSync: json['isLateOfflineSync'] == true,
+    oversoldItems: ((json['oversoldItems'] as List<dynamic>?) ?? const <dynamic>[])
+        .whereType<Map<String, dynamic>>()
+        .map(OfflineOversoldItem.fromJson)
+        .toList(growable: false),
   );
+}
+
+@immutable
+class PosReceiptArchiveEntry {
+  const PosReceiptArchiveEntry({
+    required this.receiptId,
+    this.invoiceNumber,
+    required this.offlineReceiptNumber,
+    required this.customerName,
+    required this.grandTotal,
+    required this.soldAtIso,
+    required this.syncStatus,
+    required this.saleSnapshot,
+  });
+
+  final String receiptId;
+  final String? invoiceNumber;
+  final String offlineReceiptNumber;
+  final String customerName;
+  final String grandTotal;
+  final String soldAtIso;
+  final OfflineSaleStatus syncStatus;
+  final OfflineQueuedSale saleSnapshot;
+
+  factory PosReceiptArchiveEntry.fromSale(OfflineQueuedSale sale) => PosReceiptArchiveEntry(
+    receiptId: sale.idempotencyKey.trim().isNotEmpty
+        ? sale.idempotencyKey.trim()
+        : sale.offlineReceiptNumber.trim(),
+    invoiceNumber: sale.syncedInvoiceNumber,
+    offlineReceiptNumber: sale.offlineReceiptNumber,
+    customerName: sale.customerName,
+    grandTotal: sale.grandTotal,
+    soldAtIso: sale.soldAtIso,
+    syncStatus: sale.status,
+    saleSnapshot: sale,
+  );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'receiptId': receiptId,
+    'invoiceNumber': invoiceNumber,
+    'offlineReceiptNumber': offlineReceiptNumber,
+    'customerName': customerName,
+    'grandTotal': grandTotal,
+    'soldAtIso': soldAtIso,
+    'syncStatus': syncStatus.name,
+    'saleSnapshot': saleSnapshot.toJson(),
+  };
+
+  factory PosReceiptArchiveEntry.fromJson(Map<String, dynamic> json) {
+    final snapshot = OfflineQueuedSale.fromJson(
+      (json['saleSnapshot'] as Map<String, dynamic>?) ?? const <String, dynamic>{},
+    );
+    return PosReceiptArchiveEntry(
+      receiptId: json['receiptId'] as String? ?? snapshot.idempotencyKey,
+      invoiceNumber: json['invoiceNumber'] as String? ?? snapshot.syncedInvoiceNumber,
+      offlineReceiptNumber:
+          json['offlineReceiptNumber'] as String? ?? snapshot.offlineReceiptNumber,
+      customerName: json['customerName'] as String? ?? snapshot.customerName,
+      grandTotal: json['grandTotal']?.toString() ?? snapshot.grandTotal,
+      soldAtIso: json['soldAtIso'] as String? ?? snapshot.soldAtIso,
+      syncStatus: OfflineSaleStatus.fromJsonValue(
+        json['syncStatus'] as String? ?? snapshot.status.name,
+      ),
+      saleSnapshot: snapshot,
+    );
+  }
 }
 
 @immutable

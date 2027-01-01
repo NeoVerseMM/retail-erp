@@ -1,15 +1,35 @@
 import { Injectable } from "@nestjs/common";
+import { formatBaseQuantity } from "@retail-erp/shared-utils";
 import { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import { Prisma } from "../../../generated/prisma-business/client.js";
 import type { DiscountTypeValue } from "../domain/sales-calculator.js";
 import type {
+  CompletedSaleByIdempotencyKeyRecord,
+  CreateOfflineSyncConflictInput,
+  ListOfflineSyncConflictsFilter,
   ListSalesFilter,
   LockedSaleForMutation,
+  OfflineSyncConflictRecord,
+  OfflineSyncConflictStatusValue,
   SaleChannelValue,
+  SaleReconciliationStatusValue,
   SaleRecord,
   SaleRepositoryPort,
   SaleStatusValue,
 } from "../domain/sale.repository.js";
+
+const OFFLINE_SYNC_CONFLICT_INCLUDE = {
+  branch: { select: { code: true, name: true } },
+  sale: { select: { saleNumber: true } },
+  invoice: { select: { invoiceNumber: true } },
+  product: {
+    select: {
+      sku: true,
+      name: true,
+      baseUnit: { select: { code: true } },
+    },
+  },
+} as const;
 
 function buildBranchWhere(
   branchId?: string,
@@ -97,6 +117,75 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
     return row ? this.mapSale(row) : null;
   }
 
+  async findCompletedByIdempotencyKey(
+    tenantId: string,
+    idempotencyKey: string,
+  ): Promise<CompletedSaleByIdempotencyKeyRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const row = await tx.sale.findFirst({
+      where: {
+        tenantId,
+        idempotencyKey,
+        status: "COMPLETED",
+      },
+      include: {
+        invoices: { select: { id: true, invoiceNumber: true }, take: 1 },
+        items: {
+          select: {
+            productId: true,
+            unitId: true,
+            quantity: true,
+            actualUnitPrice: true,
+          },
+          orderBy: { id: "asc" },
+        },
+        offlineSyncConflicts: {
+          select: {
+            productId: true,
+            requestedBaseQty: true,
+            availableBeforeBaseQty: true,
+            balanceAfterBaseQty: true,
+            shortfallBaseQty: true,
+          },
+          orderBy: { id: "asc" },
+        },
+      },
+    });
+    if (!row) {
+      return null;
+    }
+
+    const linkedInvoice = row.invoices[0] ?? null;
+    return {
+      id: row.id,
+      tenantId: row.tenantId,
+      branchId: row.branchId,
+      customerId: row.customerId,
+      saleNumber: row.saleNumber,
+      cashierId: row.cashierId,
+      status: row.status,
+      discountType: row.discountType,
+      discountValue: row.discountValue ? row.discountValue.toFixed(2) : null,
+      invoiceId: linkedInvoice?.id ?? null,
+      invoiceNumber: linkedInvoice?.invoiceNumber ?? null,
+      isLateOfflineSync: row.isLateOfflineSync,
+      reconciliationStatus: row.reconciliationStatus,
+      items: row.items.map((item) => ({
+        productId: item.productId,
+        unitId: item.unitId,
+        quantity: item.quantity.toFixed(4),
+        actualUnitPrice: item.actualUnitPrice.toFixed(2),
+      })),
+      oversoldItems: row.offlineSyncConflicts.map((c) => ({
+        productId: c.productId,
+        requestedBaseQty: formatBaseQuantity(c.requestedBaseQty.toString()),
+        availableBeforeBaseQty: formatBaseQuantity(c.availableBeforeBaseQty.toString()),
+        balanceAfterBaseQty: formatBaseQuantity(c.balanceAfterBaseQty.toString()),
+        shortfallBaseQty: formatBaseQuantity(c.shortfallBaseQty.toString()),
+      })),
+    };
+  }
+
   async findBranchIdById(saleId: string): Promise<string | null> {
     const tx = this.unitOfWork.getActiveTransaction();
     const row = await tx.sale.findUnique({
@@ -122,6 +211,10 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
     readonly discountReason: string | null;
     readonly notes: string | null;
     readonly idempotencyKey: string | null;
+    readonly offlineReceiptNumber?: string | null;
+    readonly offlineSoldAt?: Date | null;
+    readonly isLateOfflineSync?: boolean;
+    readonly reconciliationStatus?: SaleReconciliationStatusValue;
     readonly items: ReadonlyArray<{
       readonly id: string;
       readonly productId: string;
@@ -151,6 +244,16 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
         discountReason: input.discountReason,
         notes: input.notes,
         idempotencyKey: input.idempotencyKey,
+        ...(input.offlineReceiptNumber !== undefined
+          ? { offlineReceiptNumber: input.offlineReceiptNumber }
+          : {}),
+        ...(input.offlineSoldAt !== undefined ? { offlineSoldAt: input.offlineSoldAt } : {}),
+        ...(input.isLateOfflineSync !== undefined
+          ? { isLateOfflineSync: input.isLateOfflineSync }
+          : {}),
+        ...(input.reconciliationStatus !== undefined
+          ? { reconciliationStatus: input.reconciliationStatus }
+          : {}),
       },
     });
 
@@ -319,6 +422,179 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
     return reloaded;
   }
 
+  async updateSaleReconciliationStatus(
+    saleId: string,
+    reconciliationStatus: SaleReconciliationStatusValue,
+  ): Promise<void> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.sale.update({
+      where: { id: saleId },
+      data: { reconciliationStatus },
+    });
+  }
+
+  async createOfflineSyncConflicts(
+    inputs: readonly CreateOfflineSyncConflictInput[],
+  ): Promise<void> {
+    if (inputs.length === 0) {
+      return;
+    }
+    const tx = this.unitOfWork.getActiveTransaction();
+    await tx.offlineSyncConflict.createMany({
+      data: inputs.map((item) => ({
+        id: item.id,
+        tenantId: item.tenantId,
+        branchId: item.branchId,
+        saleId: item.saleId,
+        invoiceId: item.invoiceId,
+        productId: item.productId,
+        offlineReceiptNumber: item.offlineReceiptNumber,
+        conflictType: item.conflictType,
+        status: "OPEN",
+        requestedBaseQty: item.requestedBaseQty,
+        availableBeforeBaseQty: item.availableBeforeBaseQty,
+        balanceAfterBaseQty: item.balanceAfterBaseQty,
+        shortfallBaseQty: item.shortfallBaseQty,
+      })),
+    });
+  }
+
+  async listOfflineSyncConflicts(filter: ListOfflineSyncConflictsFilter): Promise<{
+    readonly items: readonly OfflineSyncConflictRecord[];
+    readonly totalItems: number;
+  }> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const branchWhere = buildBranchWhere(filter.branchId, filter.allowedBranchIds);
+
+    const where: Prisma.OfflineSyncConflictWhereInput = {
+      ...(branchWhere ? { branchId: branchWhere } : {}),
+      ...(filter.status ? { status: filter.status } : {}),
+      ...(filter.saleId ? { saleId: filter.saleId } : {}),
+      ...(filter.productId ? { productId: filter.productId } : {}),
+    };
+
+    const totalItems = await tx.offlineSyncConflict.count({ where });
+    const rows = await tx.offlineSyncConflict.findMany({
+      where,
+      include: OFFLINE_SYNC_CONFLICT_INCLUDE,
+      orderBy: [{ createdAt: filter.sortOrder === "asc" ? "asc" : "desc" }, { id: "asc" }],
+      skip: (filter.page - 1) * filter.limit,
+      take: filter.limit,
+    });
+
+    return {
+      items: rows.map((row) => this.mapOfflineSyncConflict(row)),
+      totalItems,
+    };
+  }
+
+  async lockOfflineSyncConflictForUpdate(
+    tenantId: string,
+    conflictId: string,
+  ): Promise<OfflineSyncConflictRecord | null> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id
+      FROM business.offline_sync_conflicts
+      WHERE tenant_id = ${tenantId}::uuid
+        AND id = ${conflictId}::uuid
+      FOR UPDATE
+    `;
+    if (locked.length === 0) {
+      return null;
+    }
+
+    const row = await tx.offlineSyncConflict.findUnique({
+      where: { id: conflictId },
+      include: OFFLINE_SYNC_CONFLICT_INCLUDE,
+    });
+    return row ? this.mapOfflineSyncConflict(row) : null;
+  }
+
+  async resolveOfflineSyncConflict(input: {
+    readonly id: string;
+    readonly resolvedById: string;
+    readonly resolvedAt: Date;
+    readonly resolutionNote: string;
+  }): Promise<OfflineSyncConflictRecord> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    const updated = await tx.offlineSyncConflict.update({
+      where: { id: input.id },
+      data: {
+        status: "RESOLVED",
+        resolvedById: input.resolvedById,
+        resolvedAt: input.resolvedAt,
+        resolutionNote: input.resolutionNote,
+      },
+      include: OFFLINE_SYNC_CONFLICT_INCLUDE,
+    });
+    return this.mapOfflineSyncConflict(updated);
+  }
+
+  async countOpenOfflineSyncConflictsForSale(tenantId: string, saleId: string): Promise<number> {
+    const tx = this.unitOfWork.getActiveTransaction();
+    return tx.offlineSyncConflict.count({
+      where: {
+        tenantId,
+        saleId,
+        status: "OPEN",
+      },
+    });
+  }
+
+  private mapOfflineSyncConflict(row: {
+    id: string;
+    tenantId: string;
+    branchId: string;
+    branch: { code: string; name: string };
+    saleId: string;
+    sale: { saleNumber: string };
+    invoiceId: string | null;
+    invoice: { invoiceNumber: string | null } | null;
+    productId: string;
+    product: { sku: string; name: string; baseUnit: { code: string } };
+    offlineReceiptNumber: string;
+    conflictType: string;
+    status: OfflineSyncConflictStatusValue;
+    requestedBaseQty: Prisma.Decimal;
+    availableBeforeBaseQty: Prisma.Decimal;
+    balanceAfterBaseQty: Prisma.Decimal;
+    shortfallBaseQty: Prisma.Decimal;
+    resolvedAt: Date | null;
+    resolvedById: string | null;
+    resolutionNote: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+  }): OfflineSyncConflictRecord {
+    return {
+      id: row.id,
+      tenantId: row.tenantId,
+      branchId: row.branchId,
+      branchCode: row.branch.code,
+      branchName: row.branch.name,
+      saleId: row.saleId,
+      saleNumber: row.sale.saleNumber,
+      invoiceId: row.invoiceId,
+      invoiceNumber: row.invoice?.invoiceNumber ?? null,
+      productId: row.productId,
+      sku: row.product.sku,
+      productName: row.product.name,
+      baseUnitCode: row.product.baseUnit.code,
+      offlineReceiptNumber: row.offlineReceiptNumber,
+      conflictType: row.conflictType,
+      status: row.status,
+      requestedBaseQty: formatBaseQuantity(row.requestedBaseQty.toString()),
+      availableBeforeBaseQty: formatBaseQuantity(row.availableBeforeBaseQty.toString()),
+      balanceAfterBaseQty: formatBaseQuantity(row.balanceAfterBaseQty.toString()),
+      shortfallBaseQty: formatBaseQuantity(row.shortfallBaseQty.toString()),
+      resolvedAt: row.resolvedAt,
+      resolvedById: row.resolvedById,
+      resolutionNote: row.resolutionNote,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
+  }
+
   private mapSale(row: {
     id: string;
     tenantId: string;
@@ -335,6 +611,10 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
     discountValue: Prisma.Decimal | null;
     discountReason: string | null;
     notes: string | null;
+    offlineReceiptNumber: string | null;
+    offlineSoldAt: Date | null;
+    isLateOfflineSync: boolean;
+    reconciliationStatus: SaleReconciliationStatusValue;
     invoices: Array<{ id: string; invoiceNumber: string | null }>;
     createdAt: Date;
     updatedAt: Date;
@@ -372,6 +652,10 @@ export class PrismaSaleRepository implements SaleRepositoryPort {
       notes: row.notes,
       invoiceId: linkedInvoice?.id ?? null,
       invoiceNumber: linkedInvoice?.invoiceNumber ?? null,
+      offlineReceiptNumber: row.offlineReceiptNumber,
+      offlineSoldAt: row.offlineSoldAt,
+      isLateOfflineSync: row.isLateOfflineSync,
+      reconciliationStatus: row.reconciliationStatus,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       items: row.items.map((item) => ({

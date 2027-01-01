@@ -95,6 +95,7 @@ export interface ListProductsFilter {
   readonly categoryId?: string;
   readonly brandId?: string;
   readonly includeArchived: boolean;
+  readonly updatedSince?: Date;
 }
 
 export interface UnitConversionInput {

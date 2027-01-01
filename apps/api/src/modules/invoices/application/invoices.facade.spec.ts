@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { NumberSequencePort } from "../../../common/application/number-sequence.port.js";
 import { ValidationDomainError } from "../../../common/domain/domain-error.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import type { AccountingFacade } from "../../accounting/application/accounting.facade.js";
 import type { AttachmentsFacade } from "../../attachments/application/attachments.facade.js";
 import type { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import type { ApprovalsFacade } from "../../cash-management/application/approvals.facade.js";
@@ -163,5 +164,154 @@ describe("InvoicesFacade.createHistoricalInvoiceInCurrentTx", () => {
         items: [{ unitId: "unit-pcs", quantity: "1", unitPrice: "1000" }],
       }),
     ).rejects.toThrow(ValidationDomainError);
+  });
+});
+
+describe("InvoicesFacade.createAndFinalizeFromCheckoutInCurrentTx (ADR-0028)", () => {
+  it("preserves offline issuedAt while keeping finalizedAt, paidAt, and GL entryDate at sync time and returns oversoldItems", async () => {
+    const oversoldItems = [
+      {
+        productId: "prod-1",
+        requestedBaseQty: "5.0000",
+        availableBeforeBaseQty: "2.0000",
+        balanceAfterBaseQty: "-3.0000",
+        shortfallBaseQty: "3.0000",
+      },
+    ];
+    const createAndFinalizeInvoice = vi.fn().mockResolvedValue(null);
+    const recordSplitPayments = vi.fn().mockResolvedValue([]);
+    const postInvoiceFinalized = vi.fn().mockResolvedValue(undefined);
+    const applyBatchSaleOut = vi.fn().mockResolvedValue({
+      totalCost: "2000.00",
+      oversoldItems,
+    });
+
+    const invoiceRepo = {
+      lockCustomerCreditSnapshot: vi.fn().mockResolvedValue({
+        isWalkIn: true,
+        creditLimit: null,
+        creditDays: 0,
+        openArBalance: "0.00",
+      }),
+      createAndFinalizeInvoice,
+      findDetailById: vi.fn().mockImplementation(async (id: string) => ({
+        id,
+        tenantId: "tenant-1",
+        branchId: "branch-1",
+        branchCode: "MAIN",
+        branchName: "Main",
+        customerId: "cust-1",
+        customerCode: "WALK-IN",
+        customerName: "Walk-In",
+        saleId: "sale-1",
+        invoiceNumber: "INV-2027-00001",
+        originalInvoiceNumber: null,
+        sourceType: "LIVE_SALE",
+        status: "FINALIZED",
+        issuedAt: new Date("2026-12-31T08:00:00.000Z"),
+        dueAt: null,
+        finalizedAt: new Date(),
+        subtotal: "5000.00",
+        discountTotal: "0.00",
+        taxTotal: "0.00",
+        grandTotal: "5000.00",
+        paidTotal: "5000.00",
+        creditedTotal: "0.00",
+        returnedTotal: "0.00",
+        outstandingAmount: "0.00",
+        notes: null,
+        createdById: "user-1",
+        overrideApprovedById: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        items: [],
+      })),
+    } as unknown as InvoiceRepositoryPort;
+
+    const facade = new InvoicesFacade(
+      invoiceRepo,
+      { nextSequenceNumber: vi.fn().mockResolvedValue("INV-2027-00001") } as NumberSequencePort,
+      { applyBatchSaleOutMovementsInCurrentTx: applyBatchSaleOut } as unknown as InventoryFacade,
+      {
+        recordSplitPaymentsForInvoiceInCurrentTx: recordSplitPayments,
+      } as unknown as PaymentsFacade,
+      {
+        lockAndVerifyOverrideForCheckoutInCurrentTx: vi.fn().mockResolvedValue(null),
+      } as unknown as DiscountOverrideFacade,
+      { recordInCurrentTx: vi.fn().mockResolvedValue(undefined) } as unknown as AuditLogsFacade,
+      {} as AttachmentsFacade,
+      {} as ApprovalsFacade,
+      { postInvoiceFinalizedInCurrentTx: postInvoiceFinalized } as unknown as AccountingFacade,
+    );
+
+    const offlineSoldAt = new Date("2026-12-31T08:00:00.000Z");
+    const principal: StaffTenantContext = {
+      ...makeStaffPrincipal(),
+      permissions: ["invoices.write", "payments.write"],
+    };
+
+    const result = await facade.createAndFinalizeFromCheckoutInCurrentTx({
+      principal,
+      branchId: "branch-1",
+      customerId: "cust-1",
+      saleId: "sale-1",
+      overrideSaleId: null,
+      dueAt: null,
+      notes: "Offline sync",
+      items: [{ productId: "prod-1", quantity: "5.0000" }],
+      cashierSessionId: "sess-today",
+      allowNegativeStock: true,
+      issuedAt: offlineSoldAt,
+      precomputedCart: {
+        computed: {
+          lines: [
+            {
+              productId: "prod-1",
+              unitId: "unit-pcs",
+              descriptionSnapshot: "Wire 2.5mm",
+              quantity: "5.0000",
+              conversionFactor: "1.000000",
+              baseQuantity: "5.0000",
+              catalogUnitPrice: "1000.00",
+              actualUnitPrice: "1000.00",
+              lineSubtotal: "5000.00",
+              discountAmount: "0.00",
+              taxRate: "0.00",
+              taxAmount: "0.00",
+              lineTotal: "5000.00",
+            },
+          ],
+          catalogSubtotal: "5000.00",
+          subtotal: "5000.00",
+          linePriceReductionTotal: "0.00",
+          invoiceDiscountType: null,
+          invoiceDiscountValue: null,
+          discountTotal: "0.00",
+          taxTotal: "0.00",
+          grandTotal: "5000.00",
+          effectiveDiscountAmount: "0.00",
+          effectiveDiscountPercent: "0.00",
+          callerMaxDiscountPercent: "5.00",
+          requiresDiscountOverride: false,
+          cartPayloadHash: "hash-1",
+        },
+      },
+      payments: [{ paymentMethod: "CASH", amount: "5000.00" }],
+    });
+
+    const invArg = createAndFinalizeInvoice.mock.calls[0]?.[0] as {
+      issuedAt: Date;
+      finalizedAt: Date;
+    };
+    expect(invArg.issuedAt).toEqual(offlineSoldAt);
+    expect(invArg.finalizedAt.getTime()).toBeGreaterThan(offlineSoldAt.getTime());
+
+    const payArg = recordSplitPayments.mock.calls[0]?.[0] as { paidAt: Date };
+    expect(payArg.paidAt.getTime()).toBe(invArg.finalizedAt.getTime());
+
+    const glArg = postInvoiceFinalized.mock.calls[0]?.[0] as { entryDate: Date };
+    expect(glArg.entryDate.getTime()).toBe(invArg.finalizedAt.getTime());
+
+    expect(result.oversoldItems).toEqual(oversoldItems);
   });
 });

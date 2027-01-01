@@ -50,6 +50,7 @@ export interface ListCustomersFilter {
   readonly includeArchived: boolean;
   readonly search?: string;
   readonly allowedBranchIds?: readonly string[];
+  readonly updatedSince?: Date;
 }
 
 export interface CustomerPortalLookupForStaff {

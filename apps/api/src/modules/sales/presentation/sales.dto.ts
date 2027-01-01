@@ -1,10 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsDateString,
   IsEmail,
+  IsISO8601,
   IsIn,
   IsOptional,
   IsString,
@@ -27,10 +29,31 @@ import {
 } from "../../invoices/presentation/invoices.dto.js";
 import { PaymentItemDto } from "../../payments/presentation/payments.dto.js";
 import type { DiscountTypeValue } from "../domain/sales-calculator.js";
-import type { SaleChannelValue, SaleStatusValue } from "../domain/sale.repository.js";
+import type {
+  OfflineSyncConflictStatusValue,
+  SaleChannelValue,
+  SaleReconciliationStatusValue,
+  SaleStatusValue,
+} from "../domain/sale.repository.js";
+import type { OfflineSyncSaleOutcomeStatus } from "../application/sales.service.js";
 
 const SALE_CHANNELS: readonly SaleChannelValue[] = ["POS", "BACKOFFICE"];
 const SALE_STATUSES: readonly SaleStatusValue[] = ["DRAFT", "COMPLETED", "VOIDED"];
+const SALE_RECONCILIATION_STATUSES: readonly SaleReconciliationStatusValue[] = [
+  "NONE",
+  "OVERSOLD_OFFLINE",
+  "RESOLVED",
+];
+const OFFLINE_SYNC_CONFLICT_STATUSES: readonly OfflineSyncConflictStatusValue[] = [
+  "OPEN",
+  "RESOLVED",
+];
+const OFFLINE_SYNC_OUTCOME_STATUSES: readonly OfflineSyncSaleOutcomeStatus[] = [
+  "SYNCED",
+  "SYNCED_OVERSOLD",
+  "ALREADY_SYNCED",
+  "REJECTED",
+];
 
 export class CalculateSalesCartDto {
   @ApiProperty({ format: "uuid" })
@@ -479,6 +502,18 @@ export class SaleRecordDto {
   @ApiPropertyOptional({ example: "INV-2026-00001", nullable: true })
   readonly invoiceNumber!: string | null;
 
+  @ApiPropertyOptional({ example: "OFF-MAIN-20270101-0001", nullable: true })
+  readonly offlineReceiptNumber?: string | null;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  readonly offlineSoldAt?: string | null;
+
+  @ApiPropertyOptional({ default: false })
+  readonly isLateOfflineSync?: boolean;
+
+  @ApiPropertyOptional({ enum: SALE_RECONCILIATION_STATUSES, default: "NONE" })
+  readonly reconciliationStatus?: SaleReconciliationStatusValue;
+
   @ApiProperty({ format: "date-time" })
   readonly createdAt!: string;
 
@@ -506,4 +541,307 @@ export class SaleCheckoutResponseDto {
 
   @ApiProperty({ type: [PaymentItemDto] })
   readonly payments!: PaymentItemDto[];
+}
+
+export class OfflineSyncSaleItemDto {
+  @ApiProperty({
+    minLength: 8,
+    maxLength: 128,
+    example: "pos-off-01942250-7b1c-7000-8000-000000000001",
+    description: "Client-generated per-sale idempotency key for safe flaky-network retries.",
+  })
+  @TrimString()
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  readonly idempotencyKey!: string;
+
+  @ApiProperty({
+    minLength: 1,
+    maxLength: 64,
+    example: "OFF-MAIN-20270101-0001",
+    description: "Local offline POS receipt number printed at the counter.",
+  })
+  @TrimString()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(64)
+  readonly offlineReceiptNumber!: string;
+
+  @ApiProperty({
+    format: "date-time",
+    example: "2027-01-01T08:15:30.000Z",
+    description: "Original UTC ISO-8601 counter timestamp when the offline sale occurred.",
+  })
+  @IsISO8601({ strict: true })
+  readonly offlineSoldAt!: string;
+
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly branchId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  @IsUUID()
+  readonly customerId!: string;
+
+  @ApiPropertyOptional({ nullable: true, maxLength: 1000 })
+  @IsOptional()
+  @TrimString()
+  @IsString()
+  @MaxLength(1000)
+  readonly notes?: string | null;
+
+  @ApiProperty({ type: [CommercialCartLineDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CommercialCartLineDto)
+  readonly items!: CommercialCartLineDto[];
+
+  @ApiPropertyOptional({ type: InvoiceDiscountRequestDto, nullable: true })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => InvoiceDiscountRequestDto)
+  readonly invoiceDiscount?: InvoiceDiscountRequestDto | null;
+
+  @ApiProperty({
+    type: [SplitPaymentTenderDto],
+    description:
+      "Required split payment tenders covering the full sale grandTotal (offline credit sales are rejected).",
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => SplitPaymentTenderDto)
+  readonly payments!: SplitPaymentTenderDto[];
+}
+
+export class OfflineSyncSalesBatchDto {
+  @ApiProperty({
+    type: [OfflineSyncSaleItemDto],
+    minItems: 1,
+    maxItems: 50,
+    description:
+      "1 to 50 queued offline POS sales to reconcile in chronological offlineSoldAt order.",
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => OfflineSyncSaleItemDto)
+  readonly sales!: OfflineSyncSaleItemDto[];
+}
+
+export class OfflineSyncOversoldItemDto {
+  @ApiProperty({ format: "uuid" })
+  readonly productId!: string;
+
+  @ApiProperty({ example: "5.0000" })
+  readonly requestedBaseQty!: string;
+
+  @ApiProperty({ example: "2.0000" })
+  readonly availableBeforeBaseQty!: string;
+
+  @ApiProperty({ example: "-3.0000" })
+  readonly balanceAfterBaseQty!: string;
+
+  @ApiProperty({ example: "3.0000" })
+  readonly shortfallBaseQty!: string;
+}
+
+export class OfflineSyncSaleOutcomeDto {
+  @ApiProperty({ enum: OFFLINE_SYNC_OUTCOME_STATUSES })
+  readonly status!: OfflineSyncSaleOutcomeStatus;
+
+  @ApiProperty({ example: "pos-off-01942250-7b1c-7000-8000-000000000001" })
+  readonly idempotencyKey!: string;
+
+  @ApiProperty({ example: "OFF-MAIN-20270101-0001" })
+  readonly offlineReceiptNumber!: string;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  readonly saleId?: string;
+
+  @ApiPropertyOptional({ example: "SAL-2027-00001" })
+  readonly saleNumber?: string;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  readonly invoiceId?: string;
+
+  @ApiPropertyOptional({ example: "INV-2027-00001", nullable: true })
+  readonly invoiceNumber?: string | null;
+
+  @ApiPropertyOptional({ enum: SALE_RECONCILIATION_STATUSES })
+  readonly reconciliationStatus?: SaleReconciliationStatusValue;
+
+  @ApiPropertyOptional()
+  readonly isLateOfflineSync?: boolean;
+
+  @ApiProperty({ type: [OfflineSyncOversoldItemDto] })
+  readonly oversoldItems!: OfflineSyncOversoldItemDto[];
+
+  @ApiPropertyOptional({ example: "OFFLINE_CREDIT_SALE_NOT_ALLOWED" })
+  readonly errorCode?: string;
+
+  @ApiPropertyOptional()
+  readonly errorMessage?: string;
+}
+
+export class OfflineSyncSalesBatchResponseDto {
+  @ApiProperty({ format: "date-time" })
+  readonly serverTime!: string;
+
+  @ApiProperty({ example: 3 })
+  readonly totalReceived!: number;
+
+  @ApiProperty({
+    example: 1,
+    description:
+      "Number of newly reconciled sales that completed without stock shortfalls (status=SYNCED).",
+  })
+  readonly syncedCount!: number;
+
+  @ApiProperty({
+    example: 1,
+    description:
+      "Number of newly reconciled sales finalized with stock shortfalls (status=SYNCED_OVERSOLD).",
+  })
+  readonly oversoldCount!: number;
+
+  @ApiProperty({
+    example: 1,
+    description:
+      "Number of idempotent replays of already-reconciled offline sales (status=ALREADY_SYNCED).",
+  })
+  readonly alreadySyncedCount!: number;
+
+  @ApiProperty({
+    example: 0,
+    description:
+      "Number of sales rejected due to business-rule, permission, or validation failures (status=REJECTED).",
+  })
+  readonly rejectedCount!: number;
+
+  @ApiProperty({ type: [OfflineSyncSaleOutcomeDto] })
+  readonly results!: OfflineSyncSaleOutcomeDto[];
+}
+
+export class ListOfflineSyncConflictsQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly branchId?: string;
+
+  @ApiPropertyOptional({ enum: OFFLINE_SYNC_CONFLICT_STATUSES })
+  @IsOptional()
+  @IsIn(OFFLINE_SYNC_CONFLICT_STATUSES)
+  readonly status?: OfflineSyncConflictStatusValue;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly saleId?: string;
+
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  readonly productId?: string;
+}
+
+export class ResolveOfflineSyncConflictDto {
+  @ApiProperty({
+    example: "Recounted shelf stock and posted count adjustment ADJ-2027-00014",
+    minLength: 3,
+    maxLength: 1000,
+  })
+  @TrimString()
+  @IsString()
+  @MinLength(3)
+  @MaxLength(1000)
+  readonly resolutionNote!: string;
+}
+
+export class OfflineSyncConflictItemDto {
+  @ApiProperty({ format: "uuid" })
+  readonly id!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly tenantId!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly branchId!: string;
+
+  @ApiProperty({ example: "MAIN" })
+  readonly branchCode!: string;
+
+  @ApiProperty({ example: "Main Electrical Shop" })
+  readonly branchName!: string;
+
+  @ApiProperty({ format: "uuid" })
+  readonly saleId!: string;
+
+  @ApiProperty({ example: "SAL-2027-00001" })
+  readonly saleNumber!: string;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly invoiceId!: string | null;
+
+  @ApiPropertyOptional({ example: "INV-2027-00001", nullable: true })
+  readonly invoiceNumber!: string | null;
+
+  @ApiProperty({ format: "uuid" })
+  readonly productId!: string;
+
+  @ApiProperty({ example: "WIRE-2.5MM" })
+  readonly sku!: string;
+
+  @ApiProperty({ example: "Copper Electrical Wire 2.5mm" })
+  readonly productName!: string;
+
+  @ApiProperty({ example: "MTR" })
+  readonly baseUnitCode!: string;
+
+  @ApiProperty({ example: "OFF-MAIN-20270101-0001" })
+  readonly offlineReceiptNumber!: string;
+
+  @ApiProperty({ example: "OVERSOLD_OFFLINE" })
+  readonly conflictType!: string;
+
+  @ApiProperty({ enum: OFFLINE_SYNC_CONFLICT_STATUSES })
+  readonly status!: OfflineSyncConflictStatusValue;
+
+  @ApiProperty({ example: "5.0000" })
+  readonly requestedBaseQty!: string;
+
+  @ApiProperty({ example: "2.0000" })
+  readonly availableBeforeBaseQty!: string;
+
+  @ApiProperty({ example: "-3.0000" })
+  readonly balanceAfterBaseQty!: string;
+
+  @ApiProperty({ example: "3.0000" })
+  readonly shortfallBaseQty!: string;
+
+  @ApiPropertyOptional({ format: "date-time", nullable: true })
+  readonly resolvedAt!: string | null;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  readonly resolvedById!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  readonly resolutionNote!: string | null;
+
+  @ApiProperty({ format: "date-time" })
+  readonly createdAt!: string;
+
+  @ApiProperty({ format: "date-time" })
+  readonly updatedAt!: string;
+}
+
+export class PaginatedOfflineSyncConflictsResponseDto {
+  @ApiProperty({ type: [OfflineSyncConflictItemDto] })
+  readonly data!: OfflineSyncConflictItemDto[];
+
+  @ApiProperty({ type: PaginationMetaDto })
+  readonly meta!: PaginationMetaDto;
 }

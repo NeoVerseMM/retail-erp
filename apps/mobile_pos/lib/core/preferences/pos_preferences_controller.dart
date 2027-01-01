@@ -20,6 +20,7 @@ class PosPreferencesState extends AppPreferencesState {
     this.hapticsEnabled = true,
     this.scanBeepEnabled = true,
     this.autoPrintReceipts = true,
+    this.hardwareScannerEnabled = true,
     bool isSyncing = false,
     this.hasPendingServerSync = false,
     this.lastSyncedAtIso,
@@ -38,6 +39,9 @@ class PosPreferencesState extends AppPreferencesState {
 
   /// Device-local POS operational toggle: automatically print thermal receipt after checkout.
   final bool autoPrintReceipts;
+
+  /// Device-local POS operational toggle: USB-OTG / Bluetooth HID barcode scanner listener.
+  final bool hardwareScannerEnabled;
 
   /// True while a `GET` or `PATCH /api/v1/users/me/preferences` request is in flight.
   bool get isSyncing => isUpdating;
@@ -60,6 +64,7 @@ class PosPreferencesState extends AppPreferencesState {
     bool? hapticsEnabled,
     bool? scanBeepEnabled,
     bool? autoPrintReceipts,
+    bool? hardwareScannerEnabled,
     bool? isUpdating,
     bool? isSyncing,
     bool? hasPendingServerSync,
@@ -76,6 +81,7 @@ class PosPreferencesState extends AppPreferencesState {
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       scanBeepEnabled: scanBeepEnabled ?? this.scanBeepEnabled,
       autoPrintReceipts: autoPrintReceipts ?? this.autoPrintReceipts,
+      hardwareScannerEnabled: hardwareScannerEnabled ?? this.hardwareScannerEnabled,
       isSyncing: isSyncing ?? isUpdating ?? this.isSyncing,
       hasPendingServerSync: hasPendingServerSync ?? this.hasPendingServerSync,
       lastSyncedAtIso: clearLastSyncedAt ? null : (lastSyncedAtIso ?? this.lastSyncedAtIso),
@@ -95,6 +101,7 @@ class PosPreferencesState extends AppPreferencesState {
           hapticsEnabled == other.hapticsEnabled &&
           scanBeepEnabled == other.scanBeepEnabled &&
           autoPrintReceipts == other.autoPrintReceipts &&
+          hardwareScannerEnabled == other.hardwareScannerEnabled &&
           isSyncing == other.isSyncing &&
           hasPendingServerSync == other.hasPendingServerSync &&
           lastSyncedAtIso == other.lastSyncedAtIso &&
@@ -109,6 +116,7 @@ class PosPreferencesState extends AppPreferencesState {
     hapticsEnabled,
     scanBeepEnabled,
     autoPrintReceipts,
+    hardwareScannerEnabled,
     isSyncing,
     hasPendingServerSync,
     lastSyncedAtIso,
@@ -128,6 +136,7 @@ class PosPreferencesController extends Notifier<PosPreferencesState> {
   static const String hapticsEnabledKey = 'velapos_haptics_enabled_v1';
   static const String scanBeepEnabledKey = 'velapos_scan_beep_enabled_v1';
   static const String autoPrintReceiptsKey = 'velapos_auto_print_receipts_v1';
+  static const String hardwareScannerEnabledKey = 'velapos_hardware_scanner_enabled_v1';
   static const String pendingSyncKey = 'velapos_prefs_pending_sync_v1';
   static const String lastSyncedAtKey = 'velapos_prefs_last_synced_at_v1';
 
@@ -139,6 +148,7 @@ class PosPreferencesController extends Notifier<PosPreferencesState> {
   bool _touchedHaptics = false;
   bool _touchedScanBeep = false;
   bool _touchedAutoPrint = false;
+  bool _touchedHardwareScanner = false;
 
   /// Reads all persisted Vela POS preferences from [SharedPreferences] synchronously
   /// once an instance is obtained (used by `main()` before `runApp`).
@@ -151,6 +161,7 @@ class PosPreferencesController extends Notifier<PosPreferencesState> {
       hapticsEnabled: prefs.getBool(hapticsEnabledKey) ?? true,
       scanBeepEnabled: prefs.getBool(scanBeepEnabledKey) ?? true,
       autoPrintReceipts: prefs.getBool(autoPrintReceiptsKey) ?? true,
+      hardwareScannerEnabled: prefs.getBool(hardwareScannerEnabledKey) ?? true,
       hasPendingServerSync: prefs.getBool(pendingSyncKey) ?? false,
       lastSyncedAtIso: (rawSyncedAt != null && rawSyncedAt.isNotEmpty) ? rawSyncedAt : null,
     );
@@ -166,6 +177,7 @@ class PosPreferencesController extends Notifier<PosPreferencesState> {
     _touchedHaptics = false;
     _touchedScanBeep = false;
     _touchedAutoPrint = false;
+    _touchedHardwareScanner = false;
 
     final preloaded = ref.watch(preloadedPosPreferencesProvider);
     var initial = preloaded ?? const PosPreferencesState();
@@ -258,6 +270,9 @@ class PosPreferencesController extends Notifier<PosPreferencesState> {
         hapticsEnabled: _touchedHaptics ? state.hapticsEnabled : local.hapticsEnabled,
         scanBeepEnabled: _touchedScanBeep ? state.scanBeepEnabled : local.scanBeepEnabled,
         autoPrintReceipts: _touchedAutoPrint ? state.autoPrintReceipts : local.autoPrintReceipts,
+        hardwareScannerEnabled: _touchedHardwareScanner
+            ? state.hardwareScannerEnabled
+            : local.hardwareScannerEnabled,
         lastSyncedAtIso: state.lastSyncedAtIso ?? local.lastSyncedAtIso,
       );
 
@@ -347,6 +362,14 @@ class PosPreferencesController extends Notifier<PosPreferencesState> {
     _touchedAutoPrint = true;
     state = state.copyWith(autoPrintReceipts: enabled);
     await _persistValue((SharedPreferences prefs) => prefs.setBool(autoPrintReceiptsKey, enabled));
+  }
+
+  Future<void> setHardwareScannerEnabled(bool enabled) async {
+    _touchedHardwareScanner = true;
+    state = state.copyWith(hardwareScannerEnabled: enabled);
+    await _persistValue(
+      (SharedPreferences prefs) => prefs.setBool(hardwareScannerEnabledKey, enabled),
+    );
   }
 
   /// Pulls server-persisted preferences from `GET /api/v1/users/me/preferences`,

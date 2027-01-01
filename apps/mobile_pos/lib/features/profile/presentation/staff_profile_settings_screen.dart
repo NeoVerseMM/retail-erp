@@ -12,6 +12,7 @@ import '../../../core/router/pos_router.dart';
 import '../../auth/presentation/staff_auth_controller.dart';
 import '../../pin_switch/presentation/pin_switch_sheet.dart';
 import '../../pos/presentation/pos_controller.dart';
+import '../../pos/presentation/pos_settings_screens.dart';
 import 'staff_profile_settings_sheet.dart';
 
 /// Full-page opaque Material 3 **Staff Profile & Account Settings** screen (`/pos/settings`).
@@ -80,20 +81,20 @@ class StaffProfileSettingsScreen extends ConsumerWidget {
               );
             },
       onSignOut: () async {
-        final confirmed = await showVelaConfirmDialog(
-          context: context,
-          title: isMy ? 'အကောင့်ထွက်မည်လား?' : 'Sign Out of Vela POS?',
-          message: isMy
-              ? 'ဆာဗာသို့ မပို့ရသေးသော အော့ဖ်လိုင်းအရောင်းများကို စက်တွင် ထိန်းသိမ်းထားပါသည်။'
-              : 'Your session will end on this device. Any unsynced offline sales remain safely stored.',
-          confirmLabel: isMy ? 'အကောင့်ထွက်မည်' : 'Sign Out',
-          tone: VelaDialogTone.danger,
-          icon: Icons.logout_rounded,
-          isMyanmar: isMy,
+        final totalPending = await ref
+            .read(posWorkspaceControllerProvider.notifier)
+            .countPendingOutboxAcrossAllBranches();
+        if (!context.mounted) return;
+        final confirmed = await confirmPosSignOutWithOutboxGuard(
+          context,
+          pendingOutboxCount: totalPending,
+          isMy: isMy,
         );
         if (!confirmed || !context.mounted) return;
         await ref.read(staffAuthControllerProvider.notifier).logout();
       },
+      countTenantPendingOutbox: () =>
+          ref.read(posWorkspaceControllerProvider.notifier).countPendingOutboxAcrossAllBranches(),
       onForceSignOut: () => unawaited(ref.read(staffAuthControllerProvider.notifier).logout()),
       onForceResync: () => ref.read(posWorkspaceControllerProvider.notifier).syncCatalog(),
       onClearLocalCache: () =>

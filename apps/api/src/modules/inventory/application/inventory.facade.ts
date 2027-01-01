@@ -29,10 +29,44 @@ export interface ApplyStockMovementInput {
   readonly allowArchivedProduct?: boolean;
 }
 
+export interface BatchSaleOutOversoldItem {
+  readonly productId: string;
+  readonly requestedBaseQty: string;
+  readonly availableBeforeBaseQty: string;
+  readonly balanceAfterBaseQty: string;
+  readonly shortfallBaseQty: string;
+}
+
 export interface ApplyStockMovementResult {
   readonly balanceAfter: string;
   readonly averageCostAfter: string;
   readonly movement: InventoryMovementRecord;
+  readonly oversoldItem?: BatchSaleOutOversoldItem;
+}
+
+function detectSaleOutOversell(params: {
+  readonly productId: string;
+  readonly requestedBaseQty: string;
+  readonly quantityOnHandBefore: string;
+  readonly reservedQuantity: string;
+  readonly nextQuantityOnHand: string;
+}): BatchSaleOutOversoldItem | null {
+  const requested = toDecimal(params.requestedBaseQty);
+  const availableBefore = toDecimal(params.quantityOnHandBefore).minus(
+    toDecimal(params.reservedQuantity),
+  );
+  const afterAvailable = availableBefore.minus(requested);
+  if (!afterAvailable.isNegative()) {
+    return null;
+  }
+  const shortfall = availableBefore.gt(0) ? requested.minus(availableBefore) : requested;
+  return {
+    productId: params.productId,
+    requestedBaseQty: formatBaseQuantity(requested),
+    availableBeforeBaseQty: formatBaseQuantity(availableBefore),
+    balanceAfterBaseQty: formatBaseQuantity(toDecimal(params.nextQuantityOnHand)),
+    shortfallBaseQty: formatBaseQuantity(shortfall),
+  };
 }
 
 /**
@@ -151,10 +185,22 @@ export class InventoryFacade {
       actorId: input.actorId,
     });
 
+    const oversoldItem =
+      allowNegative && deltaDecimal.isNegative()
+        ? detectSaleOutOversell({
+            productId: input.productId,
+            requestedBaseQty: deltaDecimal.abs().toString(),
+            quantityOnHandBefore: locked.quantityOnHand,
+            reservedQuantity: locked.reservedQuantity,
+            nextQuantityOnHand,
+          })
+        : null;
+
     return {
       balanceAfter: nextQuantityOnHand,
       averageCostAfter: nextAverageCost ?? locked.averageCost,
       movement,
+      ...(oversoldItem ? { oversoldItem } : {}),
     };
   }
 
@@ -173,9 +219,12 @@ export class InventoryFacade {
       readonly productId: string;
       readonly baseQuantity: string;
     }>;
-  }): Promise<{ readonly totalCost: string }> {
+  }): Promise<{
+    readonly totalCost: string;
+    readonly oversoldItems: readonly BatchSaleOutOversoldItem[];
+  }> {
     if (input.deductions.length === 0) {
-      return { totalCost: "0.00" };
+      return { totalCost: "0.00", oversoldItems: [] };
     }
 
     const sortedDeductions = [...input.deductions].sort((a, b) =>
@@ -187,6 +236,7 @@ export class InventoryFacade {
       !this.inventoryRepo.applyBatchBalanceUpdatesAndMovements
     ) {
       let totalCostDec = toDecimal("0");
+      const oversoldItems: BatchSaleOutOversoldItem[] = [];
       for (const item of sortedDeductions) {
         const res = await this.applyStockMovementInCurrentTx({
           tenantId: input.tenantId,
@@ -206,8 +256,11 @@ export class InventoryFacade {
         totalCostDec = totalCostDec.plus(
           toDecimal(item.baseQuantity).times(toDecimal(res.movement.unitCost)),
         );
+        if (res.oversoldItem) {
+          oversoldItems.push(res.oversoldItem);
+        }
       }
-      return { totalCost: roundMoney(totalCostDec, 2) };
+      return { totalCost: roundMoney(totalCostDec, 2), oversoldItems };
     }
 
     const lockedMap = await this.inventoryRepo.ensureAndLockBatchStockState(
@@ -233,6 +286,7 @@ export class InventoryFacade {
       referenceId: string;
       actorId: string;
     }> = [];
+    const oversoldItems: BatchSaleOutOversoldItem[] = [];
 
     for (const item of sortedDeductions) {
       const locked = lockedMap.get(item.productId);
@@ -265,6 +319,19 @@ export class InventoryFacade {
         locked.reservedQuantity,
       );
 
+      if (allowNegative) {
+        const oversold = detectSaleOutOversell({
+          productId: item.productId,
+          requestedBaseQty: item.baseQuantity,
+          quantityOnHandBefore: locked.quantityOnHand,
+          reservedQuantity: locked.reservedQuantity,
+          nextQuantityOnHand,
+        });
+        if (oversold) {
+          oversoldItems.push(oversold);
+        }
+      }
+
       updates.push({
         inventoryId: locked.inventoryId,
         nextQuantityOnHand,
@@ -294,6 +361,6 @@ export class InventoryFacade {
       (acc, m) => acc.plus(toDecimal(m.quantityDelta).abs().times(toDecimal(m.unitCost))),
       toDecimal("0"),
     );
-    return { totalCost: roundMoney(totalCostDec, 2) };
+    return { totalCost: roundMoney(totalCostDec, 2), oversoldItems };
   }
 }

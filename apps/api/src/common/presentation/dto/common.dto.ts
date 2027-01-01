@@ -55,6 +55,13 @@ export class PaginationMetaDto {
 
   @ApiProperty({ example: false })
   readonly hasPreviousPage!: boolean;
+
+  @ApiPropertyOptional({
+    format: "date-time",
+    description:
+      "Server-authoritative UTC ISO timestamp captured at query start for incremental delta sync cursors.",
+  })
+  readonly serverTime?: string;
 }
 
 export class PaginationQueryDto {

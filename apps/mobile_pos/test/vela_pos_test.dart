@@ -173,6 +173,9 @@ class _FakePosRemoteRepository implements PosRemoteRepository {
   Future<PosSyncSnapshot> syncBranchData({
     required String branchId,
     List<String> allowedBranchIds = const <String>[],
+    String? productsUpdatedSince,
+    String? inventoryUpdatedSince,
+    String? customersUpdatedSince,
   }) async {
     final effectiveBranch = branchId.isNotEmpty ? branchId : 'branch-main';
     syncedBranches.add(effectiveBranch);
@@ -207,6 +210,33 @@ class _FakePosRemoteRepository implements PosRemoteRepository {
       throw Exception('Network unreachable');
     }
     return const PosCheckoutResponse(invoiceNumber: 'INV-2026-0001', saleNumber: 'SALE-2026-0001');
+  }
+
+  @override
+  Future<OfflineSyncBatchResponse> submitOfflineSyncBatch(List<OfflineQueuedSale> sales) async {
+    final results = <OfflineSyncSaleResult>[];
+    var synced = 0;
+    for (final sale in sales) {
+      final res = await submitCheckout(sale);
+      synced += 1;
+      results.add(
+        OfflineSyncSaleResult(
+          idempotencyKey: sale.idempotencyKey,
+          offlineReceiptNumber: sale.offlineReceiptNumber,
+          status: OfflineSyncSaleOutcomeStatus.synced,
+          invoiceNumber: res.invoiceNumber,
+          saleNumber: res.saleNumber,
+          reconciliationStatus: 'NONE',
+        ),
+      );
+    }
+    return OfflineSyncBatchResponse(
+      syncedCount: synced,
+      oversoldCount: 0,
+      alreadySyncedCount: 0,
+      rejectedCount: 0,
+      results: results,
+    );
   }
 }
 

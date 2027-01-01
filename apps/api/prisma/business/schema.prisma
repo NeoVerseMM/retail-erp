@@ -426,6 +426,7 @@ model Branch {
   documentPrintLogs         DocumentPrintLog[]
   journalEntries            JournalEntry[]
   journalLines              JournalLine[]
+  offlineSyncConflicts      OfflineSyncConflict[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
@@ -630,6 +631,7 @@ model Customer {
   @@index([tenantId, phone])
   @@index([tenantId, nameSecondary])
   @@index([tenantId, isActive])
+  @@index([tenantId, updatedAt(sort: Desc)])
   @@map("customers")
   @@schema("business")
 }
@@ -808,9 +810,10 @@ model Product {
   purchaseItems       PurchaseItem[]
   goodsReceiptItems   GoodsReceiptItem[]
   purchaseReturnItems PurchaseReturnItem[]
-  saleItems           SaleItem[]
-  invoiceItems        InvoiceItem[]
-  salesReturnItems    SalesReturnItem[]
+  saleItems            SaleItem[]
+  invoiceItems         InvoiceItem[]
+  salesReturnItems     SalesReturnItem[]
+  offlineSyncConflicts OfflineSyncConflict[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, sku])
@@ -820,6 +823,7 @@ model Product {
   @@index([tenantId, brandId])
   @@index([tenantId, attachmentId])
   @@index([tenantId, isActive])
+  @@index([tenantId, updatedAt(sort: Desc)])
   @@map("products")
   @@schema("business")
 }
@@ -1401,17 +1405,22 @@ model Sale {
   discountType     DiscountType? @map("discount_type")
   discountValue    Decimal?      @map("discount_value") @db.Decimal(18, 2)
   discountReason   String?       @map("discount_reason") @db.Text
-  notes            String?       @db.Text
-  idempotencyKey   String?       @map("idempotency_key") @db.VarChar(128)
-  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  notes                String?                  @db.Text
+  idempotencyKey       String?                  @map("idempotency_key") @db.VarChar(128)
+  offlineReceiptNumber String?                  @map("offline_receipt_number") @db.VarChar(64)
+  offlineSoldAt        DateTime?                @map("offline_sold_at") @db.Timestamptz(6)
+  isLateOfflineSync    Boolean                  @default(false) @map("is_late_offline_sync")
+  reconciliationStatus SaleReconciliationStatus @default(NONE) @map("reconciliation_status")
+  createdAt            DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  branch            Branch                     @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
-  customer          Customer                   @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
-  cashierSession    CashierSession?            @relation(fields: [tenantId, cashierSessionId], references: [tenantId, id], onDelete: Restrict)
-  items             SaleItem[]
-  invoices          Invoice[]
-  discountOverrides DiscountOverrideApproval[]
+  branch               Branch                     @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  customer             Customer                   @relation(fields: [tenantId, customerId], references: [tenantId, id], onDelete: Restrict)
+  cashierSession       CashierSession?            @relation(fields: [tenantId, cashierSessionId], references: [tenantId, id], onDelete: Restrict)
+  items                SaleItem[]
+  invoices             Invoice[]
+  discountOverrides    DiscountOverrideApproval[]
+  offlineSyncConflicts OfflineSyncConflict[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, saleNumber])
@@ -1420,6 +1429,8 @@ model Sale {
   @@index([tenantId, soldAt(sort: Desc)])
   @@index([tenantId, customerId])
   @@index([tenantId, cashierSessionId])
+  @@index([tenantId, reconciliationStatus, soldAt(sort: Desc)])
+  @@index([tenantId, branchId, offlineReceiptNumber])
   @@map("sales")
   @@schema("business")
 }
@@ -1497,8 +1508,9 @@ model Invoice {
   items             InvoiceItem[]
   discounts         InvoiceDiscount[]
   allocations       PaymentAllocation[]
-  returns           SalesReturn[]
-  consumedOverrides DiscountOverrideApproval[]
+  returns              SalesReturn[]
+  consumedOverrides    DiscountOverrideApproval[]
+  offlineSyncConflicts OfflineSyncConflict[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, id, customerId])
@@ -2443,5 +2455,58 @@ model JournalLine {
   @@index([tenantId, branchId, accountId])
   @@index([tenantId, journalEntryId])
   @@map("journal_lines")
+  @@schema("business")
+}
+
+// =============================================================================
+// POS Delta Sync & Offline Reconciliation (Migration 0018)
+// =============================================================================
+
+enum SaleReconciliationStatus {
+  NONE
+  OVERSOLD_OFFLINE
+  RESOLVED
+
+  @@schema("business")
+}
+
+enum OfflineSyncConflictStatus {
+  OPEN
+  RESOLVED
+
+  @@schema("business")
+}
+
+model OfflineSyncConflict {
+  id                     String                    @id @db.Uuid
+  tenantId               String                    @map("tenant_id") @db.Uuid
+  branchId               String                    @map("branch_id") @db.Uuid
+  saleId                 String                    @map("sale_id") @db.Uuid
+  invoiceId              String?                   @map("invoice_id") @db.Uuid
+  productId              String                    @map("product_id") @db.Uuid
+  offlineReceiptNumber   String                    @map("offline_receipt_number") @db.VarChar(64)
+  conflictType           String                    @default("OVERSOLD_OFFLINE") @map("conflict_type") @db.VarChar(32)
+  status                 OfflineSyncConflictStatus @default(OPEN)
+  requestedBaseQty       Decimal                   @map("requested_base_qty") @db.Decimal(28, 10)
+  availableBeforeBaseQty Decimal                   @map("available_before_base_qty") @db.Decimal(28, 10)
+  balanceAfterBaseQty    Decimal                   @map("balance_after_base_qty") @db.Decimal(28, 10)
+  shortfallBaseQty       Decimal                   @map("shortfall_base_qty") @db.Decimal(28, 10)
+  resolvedAt             DateTime?                 @map("resolved_at") @db.Timestamptz(6)
+  resolvedById           String?                   @map("resolved_by_id") @db.Uuid
+  resolutionNote         String?                   @map("resolution_note") @db.Text
+  createdAt              DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch  Branch   @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Cascade)
+  sale    Sale     @relation(fields: [tenantId, saleId], references: [tenantId, id], onDelete: Restrict, onUpdate: Cascade)
+  invoice Invoice? @relation(fields: [tenantId, invoiceId], references: [tenantId, id], onDelete: Restrict, onUpdate: Cascade)
+  product Product  @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status, createdAt(sort: Desc)])
+  @@index([tenantId, branchId, status, createdAt(sort: Desc)])
+  @@index([tenantId, saleId])
+  @@index([tenantId, productId])
+  @@map("offline_sync_conflicts")
   @@schema("business")
 }

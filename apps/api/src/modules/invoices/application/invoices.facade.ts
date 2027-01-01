@@ -30,7 +30,10 @@ import { AccountingFacade } from "../../accounting/application/accounting.facade
 import { AttachmentsFacade } from "../../attachments/application/attachments.facade.js";
 import { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import { ApprovalsFacade } from "../../cash-management/application/approvals.facade.js";
-import { InventoryFacade } from "../../inventory/application/inventory.facade.js";
+import {
+  type BatchSaleOutOversoldItem,
+  InventoryFacade,
+} from "../../inventory/application/inventory.facade.js";
 import {
   PaymentsFacade,
   type SplitTenderInput,
@@ -157,6 +160,7 @@ export class InvoicesFacade {
     readonly creditLimitApprovalToken?: string | null;
     readonly cashierSessionId?: string | null;
     readonly allowNegativeStock?: boolean;
+    readonly issuedAt?: Date;
     readonly precomputedCart?: {
       readonly context?: { readonly allowNegativeStock: boolean };
       readonly computed: ComputedCartResult;
@@ -166,6 +170,7 @@ export class InvoicesFacade {
     readonly invoice: InvoiceDetailRecord;
     readonly payments: readonly SerializedPaymentRecord[];
     readonly overrideApprovedById: string | null;
+    readonly oversoldItems: readonly BatchSaleOutOversoldItem[];
   }> {
     if (
       input.payments.length > 0 &&
@@ -321,7 +326,7 @@ export class InvoicesFacade {
       customerId: input.customerId,
       saleId: input.saleId,
       invoiceNumber,
-      issuedAt: now,
+      issuedAt: input.issuedAt ?? now,
       dueAt: effectiveDueAt,
       finalizedAt: now,
       subtotal: computed.subtotal,
@@ -432,6 +437,7 @@ export class InvoicesFacade {
       invoice,
       payments: recordedPayments,
       overrideApprovedById: override?.approvedById ?? null,
+      oversoldItems: saleOutResult?.oversoldItems ?? [],
     };
   }
 

@@ -13,6 +13,7 @@ import '../../held_carts/data/remote_held_cart_repository.dart';
 import '../../held_carts/domain/held_cart_models.dart';
 import '../../scanner/data/remote_product_lookup_repository.dart';
 import '../../scanner/domain/scan_result_parser.dart';
+import '../data/remote_pos_repository.dart';
 import '../data/sqlite_pos_local_store.dart';
 import '../domain/pos_cart_calculator.dart';
 import '../domain/pos_models.dart';
@@ -70,6 +71,7 @@ class PosWorkspaceState {
     this.shopProfile,
     this.cart = const <PosCartLine>[],
     this.outbox = const <OfflineQueuedSale>[],
+    this.receiptArchive = const <OfflineQueuedSale>[],
     this.walkInCustomerId,
     this.discountType = PosDiscountType.none,
     this.discountValue = '',
@@ -83,6 +85,9 @@ class PosWorkspaceState {
     this.isSyncingCatalog = false,
     this.isCheckingOut = false,
     this.isSyncingOutbox = false,
+    this.syncOutboxProgressCurrent = 0,
+    this.syncOutboxProgressTotal = 0,
+    this.lastDeltaSyncedAtIso,
     this.isParkingCart = false,
     this.ownerSnapshot,
     this.lastStatusMessage,
@@ -96,6 +101,7 @@ class PosWorkspaceState {
   final PosShopProfile? shopProfile;
   final List<PosCartLine> cart;
   final List<OfflineQueuedSale> outbox;
+  final List<OfflineQueuedSale> receiptArchive;
   final String? walkInCustomerId;
   final PosDiscountType discountType;
   final String discountValue;
@@ -109,6 +115,9 @@ class PosWorkspaceState {
   final bool isSyncingCatalog;
   final bool isCheckingOut;
   final bool isSyncingOutbox;
+  final int syncOutboxProgressCurrent;
+  final int syncOutboxProgressTotal;
+  final String? lastDeltaSyncedAtIso;
   final bool isParkingCart;
   final PosOwnerSnapshot? ownerSnapshot;
   final String? lastStatusMessage;
@@ -152,9 +161,12 @@ class PosWorkspaceState {
   String? get todaySalesTotal => ownerSnapshot?.netSales;
   int? get todayInvoiceCount => ownerSnapshot?.invoiceCount;
 
-  int get pendingOutboxCount => outbox
-      .where((s) => s.status == OfflineSaleStatus.pending || s.status == OfflineSaleStatus.failed)
-      .length;
+  int get pendingOutboxCount => outbox.where((s) => s.isPendingOrFailed).length;
+
+  int get oversoldReviewCount =>
+      outbox.where((s) => s.status == OfflineSaleStatus.oversoldReview).length;
+
+  int get syncedOutboxCount => outbox.where((s) => s.isSyncedOrOversold).length;
 
   PosWorkspaceState copyWith({
     List<PosBranch>? branches,
@@ -166,6 +178,7 @@ class PosWorkspaceState {
     PosShopProfile? shopProfile,
     List<PosCartLine>? cart,
     List<OfflineQueuedSale>? outbox,
+    List<OfflineQueuedSale>? receiptArchive,
     String? walkInCustomerId,
     PosDiscountType? discountType,
     String? discountValue,
@@ -181,6 +194,10 @@ class PosWorkspaceState {
     bool? isSyncingCatalog,
     bool? isCheckingOut,
     bool? isSyncingOutbox,
+    int? syncOutboxProgressCurrent,
+    int? syncOutboxProgressTotal,
+    String? lastDeltaSyncedAtIso,
+    bool clearLastDeltaSyncedAt = false,
     bool? isParkingCart,
     PosOwnerSnapshot? ownerSnapshot,
     String? lastStatusMessage,
@@ -194,6 +211,7 @@ class PosWorkspaceState {
     shopProfile: shopProfile ?? this.shopProfile,
     cart: cart ?? this.cart,
     outbox: outbox ?? this.outbox,
+    receiptArchive: receiptArchive ?? this.receiptArchive,
     walkInCustomerId: walkInCustomerId ?? this.walkInCustomerId,
     discountType: discountType ?? this.discountType,
     discountValue: discountValue ?? this.discountValue,
@@ -211,6 +229,11 @@ class PosWorkspaceState {
     isSyncingCatalog: isSyncingCatalog ?? this.isSyncingCatalog,
     isCheckingOut: isCheckingOut ?? this.isCheckingOut,
     isSyncingOutbox: isSyncingOutbox ?? this.isSyncingOutbox,
+    syncOutboxProgressCurrent: syncOutboxProgressCurrent ?? this.syncOutboxProgressCurrent,
+    syncOutboxProgressTotal: syncOutboxProgressTotal ?? this.syncOutboxProgressTotal,
+    lastDeltaSyncedAtIso: clearLastDeltaSyncedAt
+        ? null
+        : (lastDeltaSyncedAtIso ?? this.lastDeltaSyncedAtIso),
     isParkingCart: isParkingCart ?? this.isParkingCart,
     ownerSnapshot: ownerSnapshot ?? this.ownerSnapshot,
     lastStatusMessage: clearStatus ? null : (lastStatusMessage ?? this.lastStatusMessage),
@@ -238,12 +261,37 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
     return sessionBranchId.trim();
   }
 
+  /// Ensures an in-flight async operation never commits stale SQLite writes or
+  /// state mutations after the operator has signed out or switched tenants.
+  bool _isStillActiveTenant(String expectedTenantId) {
+    if (!ref.mounted) return false;
+    final current = ref.read(staffAuthControllerProvider).asData?.value;
+    return current != null && current.isStaff && current.tenantId == expectedTenantId;
+  }
+
+  /// Counts pending/failed offline sales across ALL branches for the active
+  /// tenant so multi-branch staff cannot bypass the logout warning by switching
+  /// to a branch with 0 pending sales.
+  Future<int> countPendingOutboxAcrossAllBranches() async {
+    final session = ref.read(staffAuthControllerProvider).asData?.value;
+    if (session == null || !session.isStaff) return state.pendingOutboxCount;
+    try {
+      final tenantWide = await ref
+          .read(posLocalStoreProvider)
+          .countPendingOutboxForTenant(tenantId: session.tenantId);
+      return tenantWide > state.pendingOutboxCount ? tenantWide : state.pendingOutboxCount;
+    } catch (_) {
+      return state.pendingOutboxCount;
+    }
+  }
+
   Future<void> _hydrateLocalAndSync() async {
     final session = ref.read(staffAuthControllerProvider).asData?.value;
     if (session == null || !session.isStaff) return;
 
     final local = ref.read(posLocalStoreProvider);
     final savedBranchId = await local.readSelectedBranchId(tenantId: session.tenantId);
+    if (!ref.mounted) return;
     final effectiveBranch = (savedBranchId != null && savedBranchId.isNotEmpty)
         ? savedBranchId
         : _currentBranchId(session.branchId);
@@ -258,6 +306,24 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
     final outbox = effectiveBranch.isNotEmpty
         ? await local.readOutbox(tenantId: session.tenantId, branchId: effectiveBranch)
         : const <OfflineQueuedSale>[];
+    final archive = effectiveBranch.isNotEmpty
+        ? await local.searchReceiptArchive(tenantId: session.tenantId, branchId: effectiveBranch)
+        : const <OfflineQueuedSale>[];
+    final productsCursor = effectiveBranch.isNotEmpty
+        ? await local.readSyncCursor(
+            tenantId: session.tenantId,
+            branchId: effectiveBranch,
+            resource: PosSyncCursor.resourceProducts,
+          )
+        : null;
+    final inventoryCursor = effectiveBranch.isNotEmpty
+        ? await local.readSyncCursor(
+            tenantId: session.tenantId,
+            branchId: effectiveBranch,
+            resource: PosSyncCursor.resourceInventory,
+          )
+        : null;
+    final latestCursorIso = inventoryCursor?.cursorIso ?? productsCursor?.cursorIso;
     final printer = await local.readPrinterConfig();
 
     if (!ref.mounted) return;
@@ -269,6 +335,8 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
       catalog: state.catalog.isEmpty ? cachedCatalog : state.catalog,
       walkInCustomerId: state.walkInCustomerId ?? walkIn,
       outbox: state.outbox.isEmpty ? outbox : state.outbox,
+      receiptArchive: state.receiptArchive.isEmpty ? archive : state.receiptArchive,
+      lastDeltaSyncedAtIso: state.lastDeltaSyncedAtIso ?? latestCursorIso,
       printerConfig: state.printerConfig.isConfigured ? state.printerConfig : printer,
     );
 
@@ -287,12 +355,29 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
     await local.writeSelectedBranchId(tenantId: session.tenantId, branchId: normalized);
     final cachedCatalog = await local.readCatalog(tenantId: session.tenantId, branchId: normalized);
     final cachedOutbox = await local.readOutbox(tenantId: session.tenantId, branchId: normalized);
+    final cachedArchive = await local.searchReceiptArchive(
+      tenantId: session.tenantId,
+      branchId: normalized,
+    );
+    final invCursor = await local.readSyncCursor(
+      tenantId: session.tenantId,
+      branchId: normalized,
+      resource: PosSyncCursor.resourceInventory,
+    );
+    final prodCursor = await local.readSyncCursor(
+      tenantId: session.tenantId,
+      branchId: normalized,
+      resource: PosSyncCursor.resourceProducts,
+    );
 
     if (!ref.mounted) return;
     state = state.copyWith(
       activeBranchId: normalized,
       catalog: cachedCatalog,
       outbox: cachedOutbox,
+      receiptArchive: cachedArchive,
+      lastDeltaSyncedAtIso: invCursor?.cursorIso ?? prodCursor?.cursorIso,
+      clearLastDeltaSyncedAt: invCursor == null && prodCursor == null,
       cart: const <PosCartLine>[],
       discountType: PosDiscountType.none,
       discountValue: '',
@@ -321,35 +406,119 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
     }
   }
 
-  Future<void> syncCatalog({bool rethrowOnError = false}) async {
+  Future<void> syncCatalog({bool rethrowOnError = false, bool forceFullSync = false}) async {
     final session = ref.read(staffAuthControllerProvider).asData?.value;
     if (session == null || !session.isStaff || state.isSyncingCatalog) return;
 
     final requestedBranchId = _currentBranchId(session.branchId);
+    final local = ref.read(posLocalStoreProvider);
     state = state.copyWith(isSyncingCatalog: true, clearStatus: true);
     try {
+      String? productsUpdatedSince;
+      String? inventoryUpdatedSince;
+      String? customersUpdatedSince;
+
+      if (!forceFullSync && requestedBranchId.isNotEmpty) {
+        final hasLocalCatalog =
+            state.catalog.isNotEmpty ||
+            (await local.readCatalog(
+              tenantId: session.tenantId,
+              branchId: requestedBranchId,
+            )).isNotEmpty;
+        final hasLocalCustomers =
+            state.customers.isNotEmpty ||
+            (await local.readCustomers(tenantId: session.tenantId)).isNotEmpty;
+
+        if (hasLocalCatalog) {
+          final prodCursor = await local.readSyncCursor(
+            tenantId: session.tenantId,
+            branchId: requestedBranchId,
+            resource: PosSyncCursor.resourceProducts,
+          );
+          if (prodCursor != null && !prodCursor.isStale()) {
+            productsUpdatedSince = prodCursor.cursorIso;
+          }
+
+          final invCursor = await local.readSyncCursor(
+            tenantId: session.tenantId,
+            branchId: requestedBranchId,
+            resource: PosSyncCursor.resourceInventory,
+          );
+          if (invCursor != null && !invCursor.isStale()) {
+            inventoryUpdatedSince = invCursor.cursorIso;
+          }
+        }
+
+        if (hasLocalCustomers) {
+          final custCursor = await local.readSyncCursor(
+            tenantId: session.tenantId,
+            branchId: requestedBranchId,
+            resource: PosSyncCursor.resourceCustomers,
+          );
+          if (custCursor != null && !custCursor.isStale()) {
+            customersUpdatedSince = custCursor.cursorIso;
+          }
+        }
+      }
+
       final snapshot = await ref
           .read(posRemoteRepositoryProvider)
-          .syncBranchData(branchId: requestedBranchId, allowedBranchIds: session.allowedBranchIds);
+          .syncBranchData(
+            branchId: requestedBranchId,
+            allowedBranchIds: session.allowedBranchIds,
+            productsUpdatedSince: productsUpdatedSince,
+            inventoryUpdatedSince: inventoryUpdatedSince,
+            customersUpdatedSince: customersUpdatedSince,
+          );
+      if (!_isStillActiveTenant(session.tenantId)) return;
       final resolvedBranchId = snapshot.resolvedBranchId.isNotEmpty
           ? snapshot.resolvedBranchId
           : requestedBranchId;
-      final local = ref.read(posLocalStoreProvider);
 
       if (snapshot.branches.isNotEmpty) {
         await local.writeBranches(tenantId: session.tenantId, branches: snapshot.branches);
       }
       if (resolvedBranchId.isNotEmpty) {
         await local.writeSelectedBranchId(tenantId: session.tenantId, branchId: resolvedBranchId);
-        await local.writeCatalog(
+
+        if (snapshot.effectiveProductsDelta) {
+          await local.applyCatalogDelta(
+            tenantId: session.tenantId,
+            branchId: resolvedBranchId,
+            upserts: snapshot.catalog,
+            tombstonedProductIds: snapshot.tombstonedProductIds,
+            preserveExistingStock: true,
+          );
+        } else {
+          await local.writeCatalog(
+            tenantId: session.tenantId,
+            branchId: resolvedBranchId,
+            items: snapshot.catalog,
+          );
+        }
+
+        if (snapshot.effectiveInventoryDelta || snapshot.effectiveProductsDelta) {
+          if (snapshot.inventoryStockDelta.isNotEmpty) {
+            await local.applyInventoryDelta(
+              tenantId: session.tenantId,
+              branchId: resolvedBranchId,
+              availableStockByProductId: snapshot.inventoryStockDelta,
+            );
+          }
+        }
+      }
+
+      if (snapshot.effectiveCustomersDelta) {
+        await local.applyCustomersDelta(
           tenantId: session.tenantId,
           branchId: resolvedBranchId,
-          items: snapshot.catalog,
+          upserts: snapshot.customers,
+          tombstonedCustomerIds: snapshot.tombstonedCustomerIds,
         );
-      }
-      if (snapshot.customers.isNotEmpty) {
+      } else if (snapshot.customers.isNotEmpty) {
         await local.writeCustomers(tenantId: session.tenantId, customers: snapshot.customers);
       }
+
       if (snapshot.shopProfile != null) {
         await local.writeShopProfile(tenantId: session.tenantId, profile: snapshot.shopProfile!);
       }
@@ -360,30 +529,88 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
         );
       }
 
+      // Advance resource cursors ONLY after all local SQLite writes succeed.
+      if (resolvedBranchId.isNotEmpty) {
+        if (snapshot.productsServerTime != null && snapshot.productsServerTime!.trim().isNotEmpty) {
+          await local.writeSyncCursor(
+            tenantId: session.tenantId,
+            branchId: resolvedBranchId,
+            resource: PosSyncCursor.resourceProducts,
+            cursorIso: snapshot.productsServerTime!,
+          );
+        }
+        if (snapshot.inventoryServerTime != null &&
+            snapshot.inventoryServerTime!.trim().isNotEmpty) {
+          await local.writeSyncCursor(
+            tenantId: session.tenantId,
+            branchId: resolvedBranchId,
+            resource: PosSyncCursor.resourceInventory,
+            cursorIso: snapshot.inventoryServerTime!,
+          );
+        }
+        if (snapshot.customersServerTime != null &&
+            snapshot.customersServerTime!.trim().isNotEmpty) {
+          await local.writeSyncCursor(
+            tenantId: session.tenantId,
+            branchId: resolvedBranchId,
+            resource: PosSyncCursor.resourceCustomers,
+            cursorIso: snapshot.customersServerTime!,
+          );
+        }
+      }
+
+      final mergedCatalog = resolvedBranchId.isNotEmpty
+          ? await local.readCatalog(tenantId: session.tenantId, branchId: resolvedBranchId)
+          : snapshot.catalog;
+      final mergedCustomers = await local.readCustomers(tenantId: session.tenantId);
+      final effectiveCustomers = mergedCustomers.isNotEmpty
+          ? mergedCustomers
+          : (snapshot.customers.isNotEmpty ? snapshot.customers : state.customers);
+      String? resolvedWalkIn = snapshot.walkInCustomerId ?? state.walkInCustomerId;
+      if (resolvedWalkIn == null) {
+        for (final c in effectiveCustomers) {
+          if (c.isWalkIn) {
+            resolvedWalkIn = c.id;
+            break;
+          }
+        }
+      }
+
       final outbox = resolvedBranchId.isNotEmpty
           ? await local.readOutbox(tenantId: session.tenantId, branchId: resolvedBranchId)
           : state.outbox;
+      final archive = resolvedBranchId.isNotEmpty
+          ? await local.searchReceiptArchive(tenantId: session.tenantId, branchId: resolvedBranchId)
+          : state.receiptArchive;
 
-      if (!ref.mounted) return;
+      if (!_isStillActiveTenant(session.tenantId)) return;
       final branchName = snapshot.branches
           .where((b) => b.id == resolvedBranchId)
           .map((b) => b.name)
           .firstOrNull;
+      final latestServerTime =
+          snapshot.inventoryServerTime ??
+          snapshot.productsServerTime ??
+          snapshot.customersServerTime;
+
       state = state.copyWith(
         branches: snapshot.branches.isNotEmpty ? snapshot.branches : state.branches,
         activeBranchId: resolvedBranchId,
-        catalog: snapshot.catalog,
-        customers: snapshot.customers.isNotEmpty ? snapshot.customers : state.customers,
+        catalog: mergedCatalog,
+        customers: effectiveCustomers,
         shopProfile: snapshot.shopProfile ?? state.shopProfile,
-        walkInCustomerId: snapshot.walkInCustomerId ?? state.walkInCustomerId,
+        walkInCustomerId: resolvedWalkIn,
         outbox: outbox,
+        receiptArchive: archive,
         ownerSnapshot: snapshot.ownerSnapshot ?? state.ownerSnapshot,
+        lastDeltaSyncedAtIso: latestServerTime ?? state.lastDeltaSyncedAtIso,
         isSyncingCatalog: false,
-        lastStatusMessage:
-            'Synced ${snapshot.catalog.length} products${branchName != null ? ' · $branchName' : ''}.',
+        lastStatusMessage: snapshot.isDelta
+            ? 'Delta synced (${mergedCatalog.length} products${branchName != null ? ' · $branchName' : ''}).'
+            : 'Synced ${mergedCatalog.length} products${branchName != null ? ' · $branchName' : ''}.',
       );
     } on PosApiException catch (err) {
-      if (ref.mounted) {
+      if (_isStillActiveTenant(session.tenantId)) {
         state = state.copyWith(
           isSyncingCatalog: false,
           lastStatusMessage: err.isNetworkOffline
@@ -393,7 +620,7 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
       }
       if (rethrowOnError) rethrow;
     } catch (_) {
-      if (ref.mounted) {
+      if (_isStillActiveTenant(session.tenantId)) {
         state = state.copyWith(
           isSyncingCatalog: false,
           lastStatusMessage: 'Offline mode: using cached catalog (${state.catalog.length} items).',
@@ -693,6 +920,20 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
     );
   }
 
+  /// Parses a raw barcode or Vela Member Pass QR payload from USB/Bluetooth HID
+  /// or camera scanners and routes it through [handleScannedIntent].
+  Future<PosScanFeedback> handleBarcodeScan(String rawCode) async {
+    final intent = ScanResultParser.parse(rawCode);
+    if (intent == null) {
+      const msg = 'Unrecognized barcode payload.';
+      if (ref.mounted) {
+        state = state.copyWith(lastStatusMessage: msg);
+      }
+      return const PosScanFeedback(ok: false, message: msg);
+    }
+    return handleScannedIntent(intent);
+  }
+
   /// Resolves a scanned camera/USB barcode or Vela Member Pass QR code:
   /// - Customer scan selects the matching member customer.
   /// - Product scan checks indexed local cache / SQLite first, then falls back
@@ -935,6 +1176,7 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
       if (!forceOffline && customerId != 'walk-in-offline') {
         try {
           final synced = await ref.read(posRemoteRepositoryProvider).submitCheckout(saleRecord);
+          if (!_isStillActiveTenant(session.tenantId)) return null;
           saleRecord = saleRecord.copyWith(
             status: OfflineSaleStatus.synced,
             syncedInvoiceNumber: synced.invoiceNumber,
@@ -943,12 +1185,13 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
           );
           statusMsg = 'Sale completed: ${synced.invoiceNumber}';
         } on PosApiException catch (err) {
+          if (!_isStillActiveTenant(session.tenantId)) return null;
           if (!err.isNetworkOffline) {
             if (err.code == 'CREDIT_LIMIT_EXCEEDED' && customer != null) {
               final projectedAr = err.detailForField('projectedTotalAr') ?? '';
               final creditLimit =
                   err.detailForField('creditLimit') ?? (customer.creditLimit ?? '0.00');
-              if (ref.mounted) {
+              if (_isStillActiveTenant(session.tenantId)) {
                 state = state.copyWith(isCheckingOut: false, lastStatusMessage: err.message);
               }
               throw CreditLimitOverrideRequiredException(
@@ -962,18 +1205,18 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
             if (err.code == 'CASHIER_SESSION_REQUIRED' ||
                 err.code == 'CASHIER_SESSION_STALE_DATE' ||
                 err.code == 'CASHIER_SESSION_DRAWER_MISMATCH') {
-              if (ref.mounted) {
+              if (_isStillActiveTenant(session.tenantId)) {
                 state = state.copyWith(isCheckingOut: false, lastStatusMessage: err.message);
               }
               throw CashierShiftRequiredException(message: err.message, code: err.code);
             }
-            if (ref.mounted) {
+            if (_isStillActiveTenant(session.tenantId)) {
               state = state.copyWith(isCheckingOut: false, lastStatusMessage: err.message);
             }
             return null;
           }
           if (requiresOnlineOnly) {
-            if (ref.mounted) {
+            if (_isStillActiveTenant(session.tenantId)) {
               state = state.copyWith(
                 isCheckingOut: false,
                 lastStatusMessage: 'Connection lost. Credit sales, parked drafts, and Manager PIN overrides cannot be queued offline — reconnect to complete.',
@@ -987,8 +1230,9 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
           );
           statusMsg = 'Saved offline (${saleRecord.offlineReceiptNumber}) — will sync when online.';
         } catch (err) {
+          if (!_isStillActiveTenant(session.tenantId)) return null;
           if (requiresOnlineOnly) {
-            if (ref.mounted) {
+            if (_isStillActiveTenant(session.tenantId)) {
               state = state.copyWith(
                 isCheckingOut: false,
                 lastStatusMessage: 'Connection lost. Credit sales, parked drafts, and Manager PIN overrides cannot be queued offline — reconnect to complete.',
@@ -1006,11 +1250,21 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
         statusMsg = 'Saved offline (${saleRecord.offlineReceiptNumber}) — queued for cloud sync.';
       }
 
+      if (!_isStillActiveTenant(session.tenantId)) return null;
       final nextCatalog = _deductLocalStock(state.catalog, lines);
       final nextOutbox = <OfflineQueuedSale>[saleRecord, ...state.outbox];
 
       await local.writeCatalog(tenantId: session.tenantId, branchId: branchId, items: nextCatalog);
       await local.writeOutbox(tenantId: session.tenantId, branchId: branchId, sales: nextOutbox);
+      await local.upsertReceiptArchive(
+        tenantId: session.tenantId,
+        branchId: branchId,
+        sale: saleRecord,
+      );
+      final nextArchive = await local.searchReceiptArchive(
+        tenantId: session.tenantId,
+        branchId: branchId,
+      );
 
       final shouldPrint =
           printReceiptAfterSale ?? ref.read(posPreferencesProvider).autoPrintReceipts;
@@ -1018,10 +1272,11 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
         await printReceipt(saleRecord);
       }
 
-      if (!ref.mounted) return saleRecord;
+      if (!_isStillActiveTenant(session.tenantId)) return saleRecord;
       state = state.copyWith(
         catalog: nextCatalog,
         outbox: nextOutbox,
+        receiptArchive: nextArchive,
         cart: const <PosCartLine>[],
         discountType: PosDiscountType.none,
         discountValue: '',
@@ -1042,24 +1297,67 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
   }
 
   /// Alias for [syncOutbox] triggered manually from the Offline Outbox screen.
-  Future<int> syncPendingOutbox({bool rethrowOnError = false}) =>
-      syncOutbox(rethrowOnError: rethrowOnError);
+  Future<int> syncPendingOutbox({
+    bool rethrowOnError = false,
+    bool refreshInventoryAfterSync = false,
+  }) => syncOutbox(
+    rethrowOnError: rethrowOnError,
+    refreshInventoryAfterSync: refreshInventoryAfterSync,
+  );
 
-  /// Replays all pending/failed offline sales using their original `Idempotency-Key`.
-  Future<int> syncOutbox({bool rethrowOnError = false}) async {
+  /// Replays all pending/failed offline sales chronologically in batches of up to 50
+  /// via `POST /api/v1/sales/offline-sync` using their original `idempotencyKey`.
+  Future<int> syncOutbox({
+    bool rethrowOnError = false,
+    bool refreshInventoryAfterSync = false,
+  }) async {
     final session = ref.read(staffAuthControllerProvider).asData?.value;
     if (session == null || !session.isStaff || state.isSyncingOutbox) return 0;
 
     final branchId = _currentBranchId(session.branchId);
-    state = state.copyWith(isSyncingOutbox: true, clearStatus: true);
-    var syncedCount = 0;
-    Object? lastFailure;
     final updated = List<OfflineQueuedSale>.of(state.outbox);
+    final pendingIndices = <int>[
+      for (var i = 0; i < updated.length; i++)
+        if (updated[i].isPendingOrFailed) i,
+    ];
+    if (pendingIndices.isEmpty) {
+      state = state.copyWith(lastStatusMessage: 'No offline sales pending sync.');
+      return 0;
+    }
 
-    for (var i = updated.length - 1; i >= 0; i--) {
-      final item = updated[i];
-      if (item.status == OfflineSaleStatus.synced) continue;
-      try {
+    // Sort chronologically oldest-first so stock deductions reflect counter order.
+    pendingIndices.sort((a, b) => updated[a].soldAtIso.compareTo(updated[b].soldAtIso));
+
+    state = state.copyWith(
+      isSyncingOutbox: true,
+      syncOutboxProgressCurrent: 0,
+      syncOutboxProgressTotal: pendingIndices.length,
+      clearStatus: true,
+    );
+
+    final local = ref.read(posLocalStoreProvider);
+    var syncedCount = 0;
+    var oversoldCount = 0;
+    var rejectedCount = 0;
+    var processedCount = 0;
+    Object? lastFailure;
+
+    for (
+      var offset = 0;
+      offset < pendingIndices.length;
+      offset += RemotePosRepository.maxOfflineSyncBatchSize
+    ) {
+      final end = offset + RemotePosRepository.maxOfflineSyncBatchSize > pendingIndices.length
+          ? pendingIndices.length
+          : offset + RemotePosRepository.maxOfflineSyncBatchSize;
+      final chunkIndices = pendingIndices.sublist(offset, end);
+
+      final chunkSales = <OfflineQueuedSale>[];
+      final indexByIdempotency = <String, int>{};
+      final indexByReceipt = <String, int>{};
+
+      for (final idx in chunkIndices) {
+        final item = updated[idx];
         final effective = (item.customerId == 'walk-in-offline' && state.walkInCustomerId != null)
             ? OfflineQueuedSale(
                 idempotencyKey: item.idempotencyKey,
@@ -1082,58 +1380,198 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
                 splitPayments: item.splitPayments,
                 isCreditSale: item.isCreditSale,
                 parkedSaleId: item.parkedSaleId,
+                status: item.status,
+                syncedInvoiceNumber: item.syncedInvoiceNumber,
+                lastError: item.lastError,
+                reconciliationStatus: item.reconciliationStatus,
+                isLateOfflineSync: item.isLateOfflineSync,
+                oversoldItems: item.oversoldItems,
               )
             : item;
-        final result = await ref.read(posRemoteRepositoryProvider).submitCheckout(effective);
-        updated[i] = effective.copyWith(
-          status: OfflineSaleStatus.synced,
-          syncedInvoiceNumber: result.invoiceNumber,
-          clearError: true,
-          clearApprovalTokens: true,
-        );
-        syncedCount += 1;
+        updated[idx] = effective;
+        chunkSales.add(effective);
+        indexByIdempotency[effective.idempotencyKey] = idx;
+        indexByReceipt[effective.offlineReceiptNumber] = idx;
+      }
+
+      try {
+        final batchResponse = await ref
+            .read(posRemoteRepositoryProvider)
+            .submitOfflineSyncBatch(chunkSales);
+        if (!_isStillActiveTenant(session.tenantId)) return syncedCount;
+
+        final matchedIndices = <int>{};
+        for (final result in batchResponse.results) {
+          final targetIdx =
+              indexByIdempotency[result.idempotencyKey] ??
+              indexByReceipt[result.offlineReceiptNumber];
+          if (targetIdx == null) continue;
+          matchedIndices.add(targetIdx);
+
+          final current = updated[targetIdx];
+          switch (result.status) {
+            case OfflineSyncSaleOutcomeStatus.synced:
+            case OfflineSyncSaleOutcomeStatus.alreadySynced:
+              updated[targetIdx] = current.copyWith(
+                status: OfflineSaleStatus.synced,
+                syncedInvoiceNumber: result.invoiceNumber ?? current.syncedInvoiceNumber,
+                reconciliationStatus: result.reconciliationStatus ?? 'NONE',
+                isLateOfflineSync: result.isLateOfflineSync,
+                oversoldItems: const <OfflineOversoldItem>[],
+                clearError: true,
+                clearApprovalTokens: true,
+              );
+              syncedCount += 1;
+            case OfflineSyncSaleOutcomeStatus.syncedOversold:
+              updated[targetIdx] = current.copyWith(
+                status: OfflineSaleStatus.oversoldReview,
+                syncedInvoiceNumber: result.invoiceNumber ?? current.syncedInvoiceNumber,
+                reconciliationStatus: result.reconciliationStatus ?? 'OVERSOLD_OFFLINE',
+                isLateOfflineSync: result.isLateOfflineSync,
+                oversoldItems: result.oversoldItems,
+                clearError: true,
+                clearApprovalTokens: true,
+              );
+              syncedCount += 1;
+              oversoldCount += 1;
+            case OfflineSyncSaleOutcomeStatus.rejected:
+              final errText =
+                  result.errorMessage ?? result.errorCode ?? 'Rejected by server reconciliation.';
+              updated[targetIdx] = current.copyWith(
+                status: OfflineSaleStatus.failed,
+                lastError: sanitizeLogText(errText),
+              );
+              rejectedCount += 1;
+          }
+        }
+
+        // If any sent item was omitted by the server response, mark retryable cleanly.
+        for (final idx in chunkIndices) {
+          if (!matchedIndices.contains(idx)) {
+            updated[idx] = updated[idx].copyWith(
+              status: OfflineSaleStatus.failed,
+              lastError: 'Server response omitted this sale; please retry sync.',
+            );
+            rejectedCount += 1;
+          }
+        }
       } catch (err) {
+        if (!_isStillActiveTenant(session.tenantId)) return syncedCount;
         lastFailure = err;
-        updated[i] = item.copyWith(
-          status: OfflineSaleStatus.failed,
-          lastError: _safeErrorSummary(err),
+        final errSummary = _safeErrorSummary(err);
+        for (final idx in chunkIndices) {
+          updated[idx] = updated[idx].copyWith(
+            status: OfflineSaleStatus.failed,
+            lastError: errSummary,
+          );
+          rejectedCount += 1;
+        }
+      }
+
+      if (!_isStillActiveTenant(session.tenantId)) return syncedCount;
+      if (branchId.isNotEmpty) {
+        for (final idx in chunkIndices) {
+          await local.upsertReceiptArchive(
+            tenantId: session.tenantId,
+            branchId: branchId,
+            sale: updated[idx],
+          );
+        }
+      }
+
+      processedCount += chunkIndices.length;
+      if (_isStillActiveTenant(session.tenantId)) {
+        state = state.copyWith(
+          outbox: List<OfflineQueuedSale>.of(updated),
+          syncOutboxProgressCurrent: processedCount,
+          syncOutboxProgressTotal: pendingIndices.length,
         );
       }
     }
 
+    if (!_isStillActiveTenant(session.tenantId)) return syncedCount;
+    var refreshedArchive = state.receiptArchive;
     if (branchId.isNotEmpty) {
-      await ref
-          .read(posLocalStoreProvider)
-          .writeOutbox(tenantId: session.tenantId, branchId: branchId, sales: updated);
-    }
-
-    if (ref.mounted) {
-      state = state.copyWith(
-        outbox: updated,
-        isSyncingOutbox: false,
-        lastStatusMessage: syncedCount > 0
-            ? 'Synced $syncedCount offline sale(s) to cloud.'
-            : 'No offline sales synced yet.',
+      await local.writeOutbox(tenantId: session.tenantId, branchId: branchId, sales: updated);
+      refreshedArchive = await local.searchReceiptArchive(
+        tenantId: session.tenantId,
+        branchId: branchId,
       );
     }
+
+    final String statusMessage;
+    if (syncedCount > 0 && oversoldCount > 0) {
+      statusMessage =
+          'Synced $syncedCount sale(s) ($oversoldCount need oversold stock review${rejectedCount > 0 ? ', $rejectedCount failed' : ''}).';
+    } else if (syncedCount > 0) {
+      statusMessage =
+          'Synced $syncedCount offline sale(s) to cloud${rejectedCount > 0 ? ' ($rejectedCount failed)' : ''}.';
+    } else {
+      statusMessage = rejectedCount > 0
+          ? '$rejectedCount offline sale(s) could not sync. Check details and retry.'
+          : 'No offline sales synced yet.';
+    }
+
+    if (_isStillActiveTenant(session.tenantId)) {
+      state = state.copyWith(
+        outbox: updated,
+        receiptArchive: refreshedArchive,
+        isSyncingOutbox: false,
+        syncOutboxProgressCurrent: 0,
+        syncOutboxProgressTotal: 0,
+        lastStatusMessage: statusMessage,
+      );
+    }
+
+    if (refreshInventoryAfterSync && syncedCount > 0 && _isStillActiveTenant(session.tenantId)) {
+      try {
+        await syncCatalog();
+      } catch (_) {
+        // Non-fatal: outbox reconciliation already succeeded.
+      }
+    }
+
     if (rethrowOnError && lastFailure != null) {
       Error.throwWithStackTrace(lastFailure, StackTrace.current);
     }
     return syncedCount;
   }
 
+  /// Searches the local SQLite offline receipt archive (100% offline).
+  Future<List<OfflineQueuedSale>> searchReceiptArchive(String query, {int limit = 100}) async {
+    final session = ref.read(staffAuthControllerProvider).asData?.value;
+    if (session == null || !session.isStaff) return const <OfflineQueuedSale>[];
+    final branchId = _currentBranchId(session.branchId);
+    if (branchId.isEmpty) return const <OfflineQueuedSale>[];
+    return ref
+        .read(posLocalStoreProvider)
+        .searchReceiptArchive(
+          tenantId: session.tenantId,
+          branchId: branchId,
+          query: query,
+          limit: limit,
+        );
+  }
+
+  /// Safely clears ONLY local catalog, customer, and sync-cursor caches while
+  /// preserving `outbox_sales`, `receipt_archive`, and `printer_config` 100%.
   Future<void> clearLocalCatalogCache() async {
+    final session = ref.read(staffAuthControllerProvider).asData?.value;
+    if (session == null || !session.isStaff) return;
+    final branchId = _currentBranchId(session.branchId);
     final local = ref.read(posLocalStoreProvider);
-    if (local is SqlitePosLocalStore) {
-      await local.clearAllCache();
-    }
+    await local.clearCatalogAndCustomerCache(
+      tenantId: session.tenantId,
+      branchId: branchId.isNotEmpty ? branchId : null,
+    );
     if (!ref.mounted) return;
     state = state.copyWith(
       catalog: const <PosCatalogItem>[],
       customers: const <PosCustomer>[],
-      lastStatusMessage: 'Local cache cleared. Refreshing catalog...',
+      clearLastDeltaSyncedAt: true,
+      lastStatusMessage: 'Local catalog cache cleared. Reloading fresh catalog...',
     );
-    await syncCatalog();
+    await syncCatalog(forceFullSync: true);
   }
 
   Future<void> savePrinterConfig(ThermalPrinterConfig config) async {
@@ -1232,7 +1670,7 @@ class PosWorkspaceController extends Notifier<PosWorkspaceState> {
       shopPhone: profile?.phone,
       shopAddress: profile?.address,
       documentNumber: sale.syncedInvoiceNumber ?? sale.offlineReceiptNumber,
-      isOfflineReceipt: sale.status != OfflineSaleStatus.synced,
+      isOfflineReceipt: !sale.isSyncedOrOversold,
       issuedAtLabel: DateFormatter.formatDateTime(sale.soldAtIso),
       cashierName: sale.cashierName,
       customerName: sale.customerName,

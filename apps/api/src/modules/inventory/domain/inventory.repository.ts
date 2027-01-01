@@ -120,6 +120,7 @@ export interface ListInventoryFilter {
   readonly productId?: string;
   readonly search?: string;
   readonly lowStockOnly: boolean;
+  readonly updatedSince?: Date;
 }
 
 export interface ListMovementsFilter {

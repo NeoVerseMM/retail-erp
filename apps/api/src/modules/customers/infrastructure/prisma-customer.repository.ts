@@ -53,9 +53,13 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
     const tx = this.unitOfWork.getActiveTransaction();
     const search = filter.search?.trim();
     const searchVariants = search ? buildMyanmarSearchVariants(search) : [];
+    const isDeltaQuery = filter.updatedSince !== undefined;
+    // Delta sync requests must receive archived/deactivated tombstones so POS clients prune stale rows.
+    const includeArchivedOrInactive = filter.includeArchived || isDeltaQuery;
 
     const where: Prisma.CustomerWhereInput = {
-      ...(filter.includeArchived ? {} : { archivedAt: null, isActive: true }),
+      ...(includeArchivedOrInactive ? {} : { archivedAt: null, isActive: true }),
+      ...(filter.updatedSince ? { updatedAt: { gte: filter.updatedSince } } : {}),
       ...(searchVariants.length > 0
         ? {
             OR: searchVariants.flatMap((variant) => [
@@ -86,7 +90,13 @@ export class PrismaCustomerRepository implements CustomerRepositoryPort {
           },
         },
       },
-      orderBy: [{ isWalkIn: "desc" }, { name: filter.sortOrder === "asc" ? "asc" : "desc" }],
+      orderBy: isDeltaQuery
+        ? [{ updatedAt: "asc" }, { id: "asc" }]
+        : [
+            { isWalkIn: "desc" },
+            { name: filter.sortOrder === "asc" ? "asc" : "desc" },
+            { id: "asc" },
+          ],
       skip: (filter.page - 1) * filter.limit,
       take: filter.limit,
     });

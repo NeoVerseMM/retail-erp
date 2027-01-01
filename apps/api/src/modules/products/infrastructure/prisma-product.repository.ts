@@ -109,8 +109,12 @@ export class PrismaProductRepository implements ProductRepositoryPort {
     const tx = this.unitOfWork.getActiveTransaction();
     const search = filter.search?.trim();
     const searchVariants = search ? buildMyanmarSearchVariants(search) : [];
+    const isDeltaQuery = filter.updatedSince !== undefined;
+    // Delta sync requests must receive archived/deactivated tombstones so POS clients prune stale rows.
+    const includeArchivedOrInactive = filter.includeArchived || isDeltaQuery;
     const where: Prisma.ProductWhereInput = {
-      ...(filter.includeArchived ? {} : { archivedAt: null, isActive: true }),
+      ...(includeArchivedOrInactive ? {} : { archivedAt: null, isActive: true }),
+      ...(filter.updatedSince ? { updatedAt: { gte: filter.updatedSince } } : {}),
       ...(filter.categoryId ? { categoryId: filter.categoryId } : {}),
       ...(filter.brandId ? { brandId: filter.brandId } : {}),
       ...(searchVariants.length > 0
@@ -140,7 +144,9 @@ export class PrismaProductRepository implements ProductRepositoryPort {
           orderBy: [{ factorToBase: "asc" }],
         },
       },
-      orderBy: [{ name: filter.sortOrder === "asc" ? "asc" : "desc" }],
+      orderBy: isDeltaQuery
+        ? [{ updatedAt: "asc" }, { id: "asc" }]
+        : [{ name: filter.sortOrder === "asc" ? "asc" : "desc" }, { id: "asc" }],
       skip: (filter.page - 1) * filter.limit,
       take: filter.limit,
     });

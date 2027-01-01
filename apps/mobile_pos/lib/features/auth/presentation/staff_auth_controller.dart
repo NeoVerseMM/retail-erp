@@ -110,8 +110,18 @@ class StaffAuthController extends AsyncNotifier<StaffSession?> {
     ref.onDispose(() => bridge.setListener(null));
     try {
       final restored = await ref.read(staffAuthRepositoryProvider).restoreSession();
-      if (restored == null && !await _hasStoredTokens()) {
+      if (restored != null && restored.isStaff) {
+        final lastActiveTenantId = await _readLastActiveTenantIdSafely();
+        if (lastActiveTenantId != null &&
+            lastActiveTenantId.isNotEmpty &&
+            lastActiveTenantId != restored.tenantId) {
+          await _purgeOtherTenantsSafely(restored.tenantId);
+          await _clearApiLogsForTenantSwitch();
+        }
+        await _writeLastActiveTenantIdSafely(restored.tenantId);
+      } else if (restored == null && !await _hasStoredTokens()) {
         await _clearSqliteOperationalCache();
+        await _clearApiLogsForTenantSwitch();
       }
       return restored;
     } catch (_) {
@@ -157,14 +167,38 @@ class StaffAuthController extends AsyncNotifier<StaffSession?> {
     }
   }
 
-  Future<void> _clearSqliteOperationalCache() async {
+  Future<void> _clearSqliteOperationalCache({bool includeOutbox = false}) async {
     try {
       final local = ref.read(posLocalStoreProvider);
       if (local is SqlitePosLocalStore) {
-        await local.clearAllCache();
+        await local.clearAllCache(includeOutbox: includeOutbox);
       }
     } catch (_) {
       // Never block auth state transitions on local cache cleanup.
+    }
+  }
+
+  Future<String?> _readLastActiveTenantIdSafely() async {
+    try {
+      return await ref.read(posLocalStoreProvider).readLastActiveTenantId();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _writeLastActiveTenantIdSafely(String tenantId) async {
+    try {
+      await ref.read(posLocalStoreProvider).writeLastActiveTenantId(tenantId);
+    } catch (_) {
+      // Never block auth state transitions on tenant marker persistence.
+    }
+  }
+
+  Future<void> _purgeOtherTenantsSafely(String activeTenantId) async {
+    try {
+      await ref.read(posLocalStoreProvider).purgeOtherTenantsData(activeTenantId: activeTenantId);
+    } catch (_) {
+      // Never block auth state transitions on cross-tenant purge errors.
     }
   }
 
@@ -178,10 +212,11 @@ class StaffAuthController extends AsyncNotifier<StaffSession?> {
     ref.read(staffAuthErrorProvider.notifier).clear();
     final normalizedDomain = domainCode.trim().toUpperCase();
     final previousSession = state.asData?.value ?? await _readCachedSessionSafely();
+    final lastActiveTenantId = await _readLastActiveTenantIdSafely();
     if (previousSession != null &&
         previousSession.domainCode.trim().toUpperCase() != normalizedDomain) {
       await _clearCachedSessionSafely();
-      await _clearSqliteOperationalCache();
+      await _clearSqliteOperationalCache(includeOutbox: true);
       await _clearApiLogsForTenantSwitch();
       _clearSessionDiagnostics();
     }
@@ -190,14 +225,18 @@ class StaffAuthController extends AsyncNotifier<StaffSession?> {
       final session = await ref
           .read(staffAuthRepositoryProvider)
           .staffLogin(domainCode: domainCode, email: email, password: password, mfaCode: mfaCode);
-      final switchedTenant =
+      final switchedFromPreviousSession =
           previousSession != null &&
           (previousSession.tenantId != session.tenantId ||
               previousSession.domainCode.trim().toUpperCase() !=
                   session.domainCode.trim().toUpperCase());
-      if (switchedTenant) {
+      final switchedFromLastTenant =
+          lastActiveTenantId != null &&
+          lastActiveTenantId.isNotEmpty &&
+          lastActiveTenantId != session.tenantId;
+      if (switchedFromPreviousSession || switchedFromLastTenant) {
         await _clearCachedSessionSafely();
-        await _clearSqliteOperationalCache();
+        await _clearSqliteOperationalCache(includeOutbox: true);
         await _clearApiLogsForTenantSwitch();
         _clearSessionDiagnostics();
       }
@@ -210,11 +249,14 @@ class StaffAuthController extends AsyncNotifier<StaffSession?> {
             paired.domainCode.trim().toUpperCase() != session.domainCode.trim().toUpperCase()) {
           await terminalStorage.clearPairedTerminal();
           await _clearCachedSessionSafely();
-          await _clearSqliteOperationalCache();
+          await _clearSqliteOperationalCache(includeOutbox: true);
+          await _clearApiLogsForTenantSwitch();
         }
       } catch (_) {
         // Ignore platform keystore lookup errors during login.
       }
+      await _purgeOtherTenantsSafely(session.tenantId);
+      await _writeLastActiveTenantIdSafely(session.tenantId);
       await _writeCachedSessionSafely(session);
       if (ref.mounted) {
         state = AsyncData<StaffSession?>(session);
@@ -239,10 +281,17 @@ class StaffAuthController extends AsyncNotifier<StaffSession?> {
 
   Future<void> adoptPinSession(PinSwitchAuthResult result) async {
     final current = state.asData?.value;
-    if (current != null &&
+    final lastActiveTenantId = await _readLastActiveTenantIdSafely();
+    final crossTenantCurrent =
+        current != null &&
         (current.tenantId != result.session.tenantId ||
             current.domainCode.trim().toUpperCase() !=
-                result.session.domainCode.trim().toUpperCase())) {
+                result.session.domainCode.trim().toUpperCase());
+    final crossTenantPersisted =
+        lastActiveTenantId != null &&
+        lastActiveTenantId.isNotEmpty &&
+        lastActiveTenantId != result.session.tenantId;
+    if (crossTenantCurrent || crossTenantPersisted) {
       throw const PosApiException(
         message: 'Cross-tenant PIN switch is not permitted.',
         statusCode: 403,
@@ -267,6 +316,7 @@ class StaffAuthController extends AsyncNotifier<StaffSession?> {
       accessToken: result.accessToken,
       refreshToken: result.refreshToken,
     );
+    await _writeLastActiveTenantIdSafely(adoptedSession.tenantId);
     await _writeCachedSessionSafely(adoptedSession);
 
     // Best-effort server-side revocation of the outgoing operator's refresh token
@@ -341,7 +391,8 @@ class StaffAuthController extends AsyncNotifier<StaffSession?> {
       await ref.read(staffAuthRepositoryProvider).logout();
     } finally {
       await _clearCachedSessionSafely();
-      await _clearSqliteOperationalCache();
+      await _clearSqliteOperationalCache(includeOutbox: true);
+      await _clearApiLogsForTenantSwitch();
       _clearSessionDiagnostics();
       if (ref.mounted) {
         state = const AsyncData<StaffSession?>(null);
@@ -360,7 +411,8 @@ class StaffAuthController extends AsyncNotifier<StaffSession?> {
 
   Future<void> _clearExpiredSessionArtifacts() async {
     await _clearCachedSessionSafely();
-    await _clearSqliteOperationalCache();
+    await _clearSqliteOperationalCache(includeOutbox: false);
+    await _clearApiLogsForTenantSwitch();
     _clearSessionDiagnostics();
   }
 

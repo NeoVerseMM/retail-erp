@@ -1,7 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { COST_INPUT_PATTERN, SIGNED_QUANTITY_INPUT_PATTERN } from "@retail-erp/shared-utils";
 import { Transform } from "class-transformer";
-import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength } from "class-validator";
+import {
+  IsBoolean,
+  IsISO8601,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+} from "class-validator";
 import {
   PaginationMetaDto,
   PaginationQueryDto,
@@ -61,6 +70,16 @@ export class ListInventoryQueryDto extends PaginationQueryDto {
   @Transform(({ value }) => value === true || value === "true")
   @IsBoolean()
   readonly lowStockOnly: boolean = false;
+
+  @ApiPropertyOptional({
+    format: "date-time",
+    example: "2027-01-01T00:00:00.000Z",
+    description:
+      "Inclusive ISO-8601 UTC watermark (updatedAt >= updatedSince) for incremental delta sync.",
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  readonly updatedSince?: string;
 }
 
 export class ListInventoryMovementsQueryDto extends PaginationQueryDto {

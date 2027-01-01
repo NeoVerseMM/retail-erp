@@ -52,6 +52,14 @@ describe("OpenAPI contract baseline", () => {
     expect(spec).toContain("/api/v1/sales/calculate:");
     expect(spec).toContain("/api/v1/sales/discount-overrides:");
     expect(spec).toContain("/api/v1/sales/checkout:");
+    expect(spec).toContain("/api/v1/sales/offline-sync:");
+    expect(spec).toContain("/api/v1/sales/offline-conflicts:");
+    expect(spec).toContain("/api/v1/sales/offline-conflicts/{id}/resolve:");
+    expect(spec).toContain("OfflineSyncSalesBatchDto:");
+    expect(spec).toContain("OfflineSyncSalesBatchResponseDto:");
+    expect(spec).toContain("OfflineSyncConflictItemDto:");
+    expect(spec).toContain("updatedSince");
+    expect(spec).toContain("serverTime:");
     expect(spec).toContain("/api/v1/invoices:");
     expect(spec).toContain("/api/v1/invoices/{id}/finalize:");
     expect(spec).toContain("/api/v1/invoices/{id}/void:");

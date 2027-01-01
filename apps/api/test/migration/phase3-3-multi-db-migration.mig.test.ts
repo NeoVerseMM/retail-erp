@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { userInfo } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,6 +32,24 @@ const LOCAL_APP_PW = process.env["RETAIL_ERP_APP_PASSWORD"]?.trim() || "app_dev_
 const RUN_SUFFIX = `${Date.now().toString(36)}_${randomBytes(2).toString("hex")}`;
 
 const API_ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+
+function countCommittedMigrations(domain: "platform" | "business"): number {
+  const migrationsDir = resolve(API_ROOT_DIR, "prisma", domain, "migrations");
+  return readdirSync(migrationsDir).filter((entry) =>
+    statSync(resolve(migrationsDir, entry)).isDirectory(),
+  ).length;
+}
+
+function countSchemaModels(domain: "platform" | "business"): number {
+  const schemaPath = resolve(API_ROOT_DIR, "prisma", domain, "schema.prisma");
+  const schemaSource = readFileSync(schemaPath, "utf8");
+  const matches = schemaSource.match(/^model\s+\w+\s+\{/gm);
+  return matches?.length ?? 0;
+}
+
+const EXPECTED_PLATFORM_MIGRATION_COUNT = countCommittedMigrations("platform");
+const EXPECTED_BUSINESS_MIGRATION_COUNT = countCommittedMigrations("business");
+const EXPECTED_BUSINESS_TABLE_COUNT = countSchemaModels("business");
 
 function adminUrl(dbName: string): string {
   const auth = LOCAL_ADMIN_PW
@@ -195,11 +214,15 @@ describe("Phase 3.3 — Live Isolated Multi-Database Migration Orchestration (Lo
       mode: "deploy",
     });
 
+    expect(EXPECTED_PLATFORM_MIGRATION_COUNT).toBeGreaterThanOrEqual(6);
+    expect(EXPECTED_BUSINESS_MIGRATION_COUNT).toBeGreaterThanOrEqual(18);
+    expect(EXPECTED_BUSINESS_TABLE_COUNT).toBeGreaterThanOrEqual(72);
+
     expect(platformBootstrap.overallStatus).toBe("SUCCEEDED");
     expect(platformBootstrap.totalMigrated).toBe(1);
     expect(platformBootstrap.results[0]?.databaseDomain).toBe("platform");
     expect(platformBootstrap.results[0]?.status).toBe("MIGRATED");
-    expect(platformBootstrap.results[0]?.appliedAfterCount).toBe(5);
+    expect(platformBootstrap.results[0]?.appliedAfterCount).toBe(EXPECTED_PLATFORM_MIGRATION_COUNT);
     expect(platformBootstrap.results[0]?.lock?.acquired).toBe(true);
     expect(platformBootstrap.results[0]?.lock?.released).toBe(true);
 
@@ -251,10 +274,14 @@ describe("Phase 3.3 — Live Isolated Multi-Database Migration Orchestration (Lo
     expect(statusBefore.excludedRegistrations[0]?.dbKey).toBe("shard_disabled");
     expect(
       statusBefore.results.map((r) => `${r.dbKey}:${r.status}:${r.pendingBeforeCount}`),
-    ).toEqual(["platform:UP_TO_DATE:0", "shard_a:PENDING:15", "shard_b:PENDING:15"]);
+    ).toEqual([
+      "platform:UP_TO_DATE:0",
+      `shard_a:PENDING:${EXPECTED_BUSINESS_MIGRATION_COUNT}`,
+      `shard_b:PENDING:${EXPECTED_BUSINESS_MIGRATION_COUNT}`,
+    ]);
   });
 
-  it("2. Sequentially migrates both registered Business DBs and verifies 68/68 FORCE RLS & NOBYPASSRLS", async () => {
+  it(`2. Sequentially migrates both registered Business DBs and verifies ${EXPECTED_BUSINESS_TABLE_COUNT}/${EXPECTED_BUSINESS_TABLE_COUNT} FORCE RLS & NOBYPASSRLS`, async () => {
     const deploySummary = await service.execute({
       targetEnv: "test",
       env: multiShardEnv(),
@@ -271,12 +298,13 @@ describe("Phase 3.3 — Live Isolated Multi-Database Migration Orchestration (Lo
       const rec = deploySummary.results.find((r) => r.dbKey === key);
       expect(rec).toBeDefined();
       expect(rec?.status).toBe("MIGRATED");
-      expect(rec?.appliedAfterCount).toBe(15);
+      expect(rec?.appliedAfterCount).toBe(EXPECTED_BUSINESS_MIGRATION_COUNT);
       expect(rec?.lock?.acquired).toBe(true);
       expect(rec?.lock?.released).toBe(true);
       expect(rec?.verification?.passed).toBe(true);
-      expect(rec?.verification?.businessTableCount).toBe(68);
-      expect(rec?.verification?.forceRlsTableCount).toBe(68);
+      expect(rec?.verification?.businessTableCount).toBe(EXPECTED_BUSINESS_TABLE_COUNT);
+      expect(rec?.verification?.forceRlsTableCount).toBe(EXPECTED_BUSINESS_TABLE_COUNT);
+      expect(rec?.verification?.forceRlsTableCount).toBe(rec?.verification?.businessTableCount);
       expect(rec?.verification?.appRoleNoBypassRls).toBe(true);
       expect(rec?.verification?.migratorRoleNoBypassRls).toBe(true);
     }
@@ -371,7 +399,12 @@ describe("Phase 3.3 — Live Isolated Multi-Database Migration Orchestration (Lo
       expect(continueRun.results[0]?.status).toBe("UP_TO_DATE");
       expect(continueRun.results[1]?.status).toBe("FAILED");
       expect(continueRun.results[2]?.status).toBe("UP_TO_DATE");
-      expect(continueRun.results[2]?.verification?.forceRlsTableCount).toBe(68);
+      expect(continueRun.results[2]?.verification?.businessTableCount).toBe(
+        EXPECTED_BUSINESS_TABLE_COUNT,
+      );
+      expect(continueRun.results[2]?.verification?.forceRlsTableCount).toBe(
+        EXPECTED_BUSINESS_TABLE_COUNT,
+      );
     } finally {
       await shardAClient
         .query("DELETE FROM public._prisma_migrations WHERE id = $1", [syntheticMigId])

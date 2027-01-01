@@ -3058,6 +3058,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/offline-sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reconcile a batch of 1..50 offline POS sales in chronological order with per-sale idempotency and controlled oversell conflict logging (ADR-0028) */
+        post: operations["SalesController_syncOfflineSalesBatch_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/offline-conflicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List oversold offline POS sync conflicts for manager stock reconciliation */
+        get: operations["SalesController_listOfflineSyncConflicts_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/offline-conflicts/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark an offline POS oversell conflict resolved after stock count/adjustment review */
+        post: operations["SalesController_resolveOfflineSyncConflict_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales": {
         parameters: {
             query?: never;
@@ -3681,6 +3732,11 @@ export interface components {
             hasNextPage: boolean;
             /** @example false */
             hasPreviousPage: boolean;
+            /**
+             * Format: date-time
+             * @description Server-authoritative UTC ISO timestamp captured at query start for incremental delta sync cursors.
+             */
+            serverTime?: string;
         };
         PaginatedAuditLogsResponseDto: {
             data: components["schemas"]["AuditLogItemDto"][];
@@ -9242,6 +9298,158 @@ export interface components {
             approvedDiscountTotal: string;
             cartPayloadHash: string;
         };
+        OfflineSyncSaleItemDto: {
+            /**
+             * @description Client-generated per-sale idempotency key for safe flaky-network retries.
+             * @example pos-off-01942250-7b1c-7000-8000-000000000001
+             */
+            idempotencyKey: string;
+            /**
+             * @description Local offline POS receipt number printed at the counter.
+             * @example OFF-MAIN-20270101-0001
+             */
+            offlineReceiptNumber: string;
+            /**
+             * Format: date-time
+             * @description Original UTC ISO-8601 counter timestamp when the offline sale occurred.
+             * @example 2027-01-01T08:15:30.000Z
+             */
+            offlineSoldAt: string;
+            /** Format: uuid */
+            branchId: string;
+            /** Format: uuid */
+            customerId: string;
+            notes?: string | null;
+            items: components["schemas"]["CommercialCartLineDto"][];
+            invoiceDiscount?: components["schemas"]["InvoiceDiscountRequestDto"] | null;
+            /** @description Required split payment tenders covering the full sale grandTotal (offline credit sales are rejected). */
+            payments: components["schemas"]["SplitPaymentTenderDto"][];
+        };
+        OfflineSyncSalesBatchDto: {
+            /** @description 1 to 50 queued offline POS sales to reconcile in chronological offlineSoldAt order. */
+            sales: components["schemas"]["OfflineSyncSaleItemDto"][];
+        };
+        OfflineSyncOversoldItemDto: {
+            /** Format: uuid */
+            productId: string;
+            /** @example 5.0000 */
+            requestedBaseQty: string;
+            /** @example 2.0000 */
+            availableBeforeBaseQty: string;
+            /** @example -3.0000 */
+            balanceAfterBaseQty: string;
+            /** @example 3.0000 */
+            shortfallBaseQty: string;
+        };
+        OfflineSyncSaleOutcomeDto: {
+            /** @enum {string} */
+            status: "SYNCED" | "SYNCED_OVERSOLD" | "ALREADY_SYNCED" | "REJECTED";
+            /** @example pos-off-01942250-7b1c-7000-8000-000000000001 */
+            idempotencyKey: string;
+            /** @example OFF-MAIN-20270101-0001 */
+            offlineReceiptNumber: string;
+            /** Format: uuid */
+            saleId?: string;
+            /** @example SAL-2027-00001 */
+            saleNumber?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            /** @example INV-2027-00001 */
+            invoiceNumber?: string | null;
+            /** @enum {string} */
+            reconciliationStatus?: "NONE" | "OVERSOLD_OFFLINE" | "RESOLVED";
+            isLateOfflineSync?: boolean;
+            oversoldItems: components["schemas"]["OfflineSyncOversoldItemDto"][];
+            /** @example OFFLINE_CREDIT_SALE_NOT_ALLOWED */
+            errorCode?: string;
+            errorMessage?: string;
+        };
+        OfflineSyncSalesBatchResponseDto: {
+            /** Format: date-time */
+            serverTime: string;
+            /** @example 3 */
+            totalReceived: number;
+            /**
+             * @description Number of newly reconciled sales that completed without stock shortfalls (status=SYNCED).
+             * @example 1
+             */
+            syncedCount: number;
+            /**
+             * @description Number of newly reconciled sales finalized with stock shortfalls (status=SYNCED_OVERSOLD).
+             * @example 1
+             */
+            oversoldCount: number;
+            /**
+             * @description Number of idempotent replays of already-reconciled offline sales (status=ALREADY_SYNCED).
+             * @example 1
+             */
+            alreadySyncedCount: number;
+            /**
+             * @description Number of sales rejected due to business-rule, permission, or validation failures (status=REJECTED).
+             * @example 0
+             */
+            rejectedCount: number;
+            results: components["schemas"]["OfflineSyncSaleOutcomeDto"][];
+        };
+        OfflineSyncConflictItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenantId: string;
+            /** Format: uuid */
+            branchId: string;
+            /** @example MAIN */
+            branchCode: string;
+            /** @example Main Electrical Shop */
+            branchName: string;
+            /** Format: uuid */
+            saleId: string;
+            /** @example SAL-2027-00001 */
+            saleNumber: string;
+            /** Format: uuid */
+            invoiceId?: string | null;
+            /** @example INV-2027-00001 */
+            invoiceNumber?: string | null;
+            /** Format: uuid */
+            productId: string;
+            /** @example WIRE-2.5MM */
+            sku: string;
+            /** @example Copper Electrical Wire 2.5mm */
+            productName: string;
+            /** @example MTR */
+            baseUnitCode: string;
+            /** @example OFF-MAIN-20270101-0001 */
+            offlineReceiptNumber: string;
+            /** @example OVERSOLD_OFFLINE */
+            conflictType: string;
+            /** @enum {string} */
+            status: "OPEN" | "RESOLVED";
+            /** @example 5.0000 */
+            requestedBaseQty: string;
+            /** @example 2.0000 */
+            availableBeforeBaseQty: string;
+            /** @example -3.0000 */
+            balanceAfterBaseQty: string;
+            /** @example 3.0000 */
+            shortfallBaseQty: string;
+            /** Format: date-time */
+            resolvedAt?: string | null;
+            /** Format: uuid */
+            resolvedById?: string | null;
+            resolutionNote?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PaginatedOfflineSyncConflictsResponseDto: {
+            data: components["schemas"]["OfflineSyncConflictItemDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
+        };
+        ResolveOfflineSyncConflictDto: {
+            /** @example Recounted shelf stock and posted count adjustment ADJ-2027-00014 */
+            resolutionNote: string;
+        };
         SaleItemDto: {
             /** Format: uuid */
             id: string;
@@ -9302,6 +9510,17 @@ export interface components {
             invoiceId?: string | null;
             /** @example INV-2026-00001 */
             invoiceNumber?: string | null;
+            /** @example OFF-MAIN-20270101-0001 */
+            offlineReceiptNumber?: string | null;
+            /** Format: date-time */
+            offlineSoldAt?: string | null;
+            /** @default false */
+            isLateOfflineSync: boolean;
+            /**
+             * @default NONE
+             * @enum {string}
+             */
+            reconciliationStatus: "NONE" | "OVERSOLD_OFFLINE" | "RESOLVED";
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -14288,6 +14507,8 @@ export interface operations {
                 sortOrder?: "asc" | "desc";
                 search?: string;
                 includeArchived?: boolean;
+                /** @description Inclusive ISO-8601 UTC watermark (updatedAt >= updatedSince) for incremental delta sync. Includes archived/inactive tombstones when provided. */
+                updatedSince?: string;
             };
             header?: never;
             path?: never;
@@ -15241,6 +15462,8 @@ export interface operations {
                 categoryId?: string;
                 brandId?: string;
                 includeArchived?: boolean;
+                /** @description Inclusive ISO-8601 UTC watermark (updatedAt >= updatedSince) for incremental delta sync. Includes archived/inactive tombstones when provided. */
+                updatedSince?: string;
             };
             header?: never;
             path?: never;
@@ -15657,6 +15880,8 @@ export interface operations {
                 productId?: string;
                 search?: string;
                 lowStockOnly?: boolean;
+                /** @description Inclusive ISO-8601 UTC watermark (updatedAt >= updatedSince) for incremental delta sync. */
+                updatedSince?: string;
             };
             header?: never;
             path?: never;
@@ -18545,6 +18770,161 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    SalesController_syncOfflineSalesBatch_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfflineSyncSalesBatchDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineSyncSalesBatchResponseDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    SalesController_listOfflineSyncConflicts_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                sortOrder?: "asc" | "desc";
+                branchId?: string;
+                status?: "OPEN" | "RESOLVED";
+                saleId?: string;
+                productId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedOfflineSyncConflictsResponseDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+        };
+    };
+    SalesController_resolveOfflineSyncConflict_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveOfflineSyncConflictDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineSyncConflictItemDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorEnvelope"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

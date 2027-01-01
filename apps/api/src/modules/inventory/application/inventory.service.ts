@@ -10,7 +10,10 @@ import {
   NUMBER_SEQUENCE_PORT,
   type NumberSequencePort,
 } from "../../../common/application/number-sequence.port.js";
-import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
+import {
+  buildPaginationMeta,
+  parseOptionalUpdatedSince,
+} from "../../../common/application/pagination.helper.js";
 import {
   UNIT_OF_WORK_PORT,
   type UnitOfWorkPort,
@@ -157,10 +160,13 @@ export class InventoryService {
       readonly productId?: string;
       readonly search?: string;
       readonly lowStockOnly: boolean;
+      readonly updatedSince?: string;
     },
   ) {
     const branchScope = resolveScopedBranchFilter(principal, query.branchId);
+    const updatedSince = parseOptionalUpdatedSince(query.updatedSince);
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const serverTime = new Date();
       const result = await this.inventoryRepo.listBalances({
         page: query.page,
         limit: query.limit,
@@ -169,10 +175,11 @@ export class InventoryService {
         productId: query.productId,
         search: query.search,
         lowStockOnly: query.lowStockOnly,
+        ...(updatedSince !== undefined ? { updatedSince } : {}),
       });
       return {
         data: result.items,
-        meta: buildPaginationMeta(query.page, query.limit, result.totalItems),
+        meta: buildPaginationMeta(query.page, query.limit, result.totalItems, { serverTime }),
       };
     });
   }

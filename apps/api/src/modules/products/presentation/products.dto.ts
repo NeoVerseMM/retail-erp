@@ -9,6 +9,7 @@ import { Transform, Type } from "class-transformer";
 import {
   IsArray,
   IsBoolean,
+  IsISO8601,
   IsInt,
   IsOptional,
   IsString,
@@ -53,6 +54,16 @@ export class ListProductsQueryDto extends PaginationQueryDto {
   @Transform(({ value }) => value === true || value === "true")
   @IsBoolean()
   readonly includeArchived: boolean = false;
+
+  @ApiPropertyOptional({
+    format: "date-time",
+    example: "2027-01-01T00:00:00.000Z",
+    description:
+      "Inclusive ISO-8601 UTC watermark (updatedAt >= updatedSince) for incremental delta sync. Includes archived/inactive tombstones when provided.",
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  readonly updatedSince?: string;
 }
 
 export class CreateProductDto {

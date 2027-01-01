@@ -1,6 +1,6 @@
 # Entity Relationship Diagrams (ERD) — Retail ERP SaaS
 
-**Status:** Phase 5 Synchronized Baseline (`ADR-0012` through `ADR-0015`, Business Migration `0003`)  
+**Status:** Synchronized Baseline (`ADR-0012` through `ADR-0024`, Business Migration `0018`)  
 **Companion Specification:** [DATABASE_DESIGN.md](./DATABASE_DESIGN.md)
 
 > **Reading Guide**: `platform` tables reside in the Platform DB (`duwunstar_platform*`) and `business` tables reside in isolated per-shop Business DBs (`duwunstar*`), so there are no cross-database SQL foreign keys between `platform` and `business` (`ADR-0012`). Every table in `business` includes `tenant_id` (`UUID NOT NULL`), exposes `UNIQUE (tenant_id, id)`, and enforces intra-business composite foreign keys `(tenant_id, ref_id)`.
@@ -271,6 +271,10 @@ erDiagram
     products ||--o{ sale_items : "cart product"
     units ||--o{ sale_items : "cart unit"
     sales ||--o| invoices : "finalizes into"
+    sales ||--o{ offline_sync_conflicts : "records oversell conflict"
+    branches ||--o{ offline_sync_conflicts : "scopes conflict"
+    invoices ||--o{ offline_sync_conflicts : "optional linked invoice"
+    products ||--o{ offline_sync_conflicts : "oversold product"
     customers ||--o{ invoices : "billed to"
     invoices ||--o{ invoice_items : "contains lines"
     products ||--o{ invoice_items : "sold item"
@@ -303,6 +307,35 @@ erDiagram
         uuid customer_user_id FK
         string theme_mode
         string locale
+    }
+    sales {
+        uuid id PK
+        uuid tenant_id FK
+        uuid branch_id FK
+        uuid customer_id FK
+        string sale_number
+        string status
+        string offline_receipt_number
+        datetime offline_sold_at
+        boolean is_late_offline_sync
+        string reconciliation_status
+    }
+    offline_sync_conflicts {
+        uuid id PK
+        uuid tenant_id FK
+        uuid branch_id FK
+        uuid sale_id FK
+        uuid invoice_id FK
+        uuid product_id FK
+        string offline_receipt_number
+        string conflict_type
+        string status
+        decimal requested_base_qty
+        decimal available_before_base_qty
+        decimal balance_after_base_qty
+        decimal shortfall_base_qty
+        datetime resolved_at
+        uuid resolved_by_id
     }
     invoices {
         uuid id PK

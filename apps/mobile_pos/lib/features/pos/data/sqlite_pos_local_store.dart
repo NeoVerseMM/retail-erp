@@ -34,16 +34,21 @@ class SqlitePosLocalStore implements PosLocalStore {
        _clock = clock ?? DateTime.now;
 
   static const String defaultDatabaseName = 'vela_pos_offline_v1.db';
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 2;
+  static const int receiptArchiveRetentionLimit = 500;
+  static const Duration receiptArchiveRetentionAge = Duration(days: 30);
 
   static const String _tableKvMeta = 'kv_meta';
   static const String _tableBranches = 'branches';
   static const String _tableCatalogItems = 'catalog_items';
   static const String _tableCustomers = 'customers';
   static const String _tableOutboxSales = 'outbox_sales';
+  static const String _tableSyncCursors = 'sync_cursors';
+  static const String _tableReceiptArchive = 'receipt_archive';
 
   static const String _metaPrinterConfig = 'printer_config';
   static const String _metaLegacyMigrationDone = 'legacy_migration_done';
+  static const String _metaLastActiveTenantId = 'last_active_tenant_id';
 
   // Legacy SharedPreferences keys from Phase 1 (`SharedPrefsPosLocalStore`)
   // plus early unscoped `vela_pos_*_v1` fallback keys.
@@ -121,7 +126,8 @@ class SqlitePosLocalStore implements PosLocalStore {
             }
           }
         },
-        onCreate: _createSchemaV1,
+        onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
       ),
     );
 
@@ -129,6 +135,17 @@ class SqlitePosLocalStore implements PosLocalStore {
       await _migrateLegacyPrefsIfNeeded(db);
     }
     return db;
+  }
+
+  Future<void> _onCreate(Database db, int version) async {
+    await _createSchemaV1(db, version);
+    await _createSchemaV2Tables(db);
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await _createSchemaV2Tables(db);
+    }
   }
 
   Future<void> _createSchemaV1(Database db, int version) async {
@@ -243,6 +260,44 @@ class SqlitePosLocalStore implements PosLocalStore {
     await db.execute('''
       CREATE INDEX idx_outbox_sold_at
       ON $_tableOutboxSales (tenant_id, branch_id, sold_at_iso DESC)
+    ''');
+  }
+
+  Future<void> _createSchemaV2Tables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $_tableSyncCursors (
+        tenant_id TEXT NOT NULL,
+        branch_id TEXT NOT NULL,
+        resource TEXT NOT NULL,
+        cursor_iso TEXT NOT NULL,
+        updated_at_iso TEXT NOT NULL,
+        PRIMARY KEY (tenant_id, branch_id, resource)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $_tableReceiptArchive (
+        tenant_id TEXT NOT NULL,
+        branch_id TEXT NOT NULL,
+        receipt_key TEXT NOT NULL,
+        invoice_number TEXT,
+        offline_receipt_number TEXT NOT NULL,
+        customer_name TEXT NOT NULL,
+        grand_total TEXT NOT NULL,
+        sold_at_iso TEXT NOT NULL,
+        sync_status TEXT NOT NULL,
+        search_text TEXT NOT NULL,
+        payload_json TEXT NOT NULL,
+        PRIMARY KEY (tenant_id, branch_id, receipt_key)
+      )
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_receipt_archive_sold_at
+      ON $_tableReceiptArchive (tenant_id, branch_id, sold_at_iso DESC)
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_receipt_archive_search
+      ON $_tableReceiptArchive (tenant_id, branch_id, search_text)
     ''');
   }
 
@@ -1125,7 +1180,7 @@ class SqlitePosLocalStore implements PosLocalStore {
     return _decodeRows(rows, OfflineQueuedSale.fromJson);
   }
 
-  /// Fast indexed count of unsynced (`pending` or `failed`) outbox sales.
+  /// Fast indexed count of unsynced (`pending` or `failed`) outbox sales for one branch.
   Future<int> countPendingOutbox({required String tenantId, required String branchId}) async {
     final db = await _ensureDatabase();
     final rows = await db.rawQuery(
@@ -1142,6 +1197,78 @@ class SqlitePosLocalStore implements PosLocalStore {
       ],
     );
     return Sqflite.firstIntValue(rows) ?? 0;
+  }
+
+  /// Fast indexed count of unsynced (`pending` or `failed`) outbox sales across
+  /// ALL branches for [tenantId].
+  @override
+  Future<int> countPendingOutboxForTenant({required String tenantId}) async {
+    final db = await _ensureDatabase();
+    final rows = await db.rawQuery(
+      '''
+      SELECT COUNT(*) AS cnt
+      FROM $_tableOutboxSales
+      WHERE tenant_id = ? AND status IN (?, ?)
+      ''',
+      <Object?>[tenantId.trim(), OfflineSaleStatus.pending.name, OfflineSaleStatus.failed.name],
+    );
+    return Sqflite.firstIntValue(rows) ?? 0;
+  }
+
+  @override
+  Future<String?> readLastActiveTenantId() async {
+    final raw = await _readMeta(_metaLastActiveTenantId);
+    final trimmed = raw?.trim();
+    return (trimmed != null && trimmed.isNotEmpty) ? trimmed : null;
+  }
+
+  @override
+  Future<void> writeLastActiveTenantId(String tenantId) async {
+    final normalized = tenantId.trim();
+    if (normalized.isEmpty) return;
+    await _writeMeta(_metaLastActiveTenantId, normalized);
+  }
+
+  @override
+  Future<void> purgeOtherTenantsData({required String activeTenantId}) async {
+    final normalized = activeTenantId.trim();
+    if (normalized.isEmpty) return;
+    final db = await _ensureDatabase();
+    await db.transaction((Transaction txn) async {
+      for (final table in const <String>[
+        _tableBranches,
+        _tableCatalogItems,
+        _tableCustomers,
+        _tableOutboxSales,
+        _tableSyncCursors,
+        _tableReceiptArchive,
+      ]) {
+        await txn.delete(table, where: 'tenant_id != ?', whereArgs: <Object?>[normalized]);
+      }
+
+      final metaRows = await txn.query(
+        _tableKvMeta,
+        columns: const <String>['key'],
+        where: "key LIKE 'selected_branch_id:%' OR key LIKE 'shop_profile:%' OR key LIKE 'walk_in_customer_id:%' OR key LIKE 'last_synced_at:%' OR key LIKE 'receipt_counter:%'",
+      );
+      final staleKeys = <String>[];
+      for (final row in metaRows) {
+        final key = row['key'] as String? ?? '';
+        final firstColon = key.indexOf(':');
+        if (firstColon < 0 || firstColon >= key.length - 1) continue;
+        final rest = key.substring(firstColon + 1);
+        final secondColon = rest.indexOf(':');
+        final keyTenant = (secondColon >= 0 ? rest.substring(0, secondColon) : rest).trim();
+        if (keyTenant != normalized) {
+          staleKeys.add(key);
+        }
+      }
+      for (var i = 0; i < staleKeys.length; i += 400) {
+        final chunk = staleKeys.sublist(i, i + 400 > staleKeys.length ? staleKeys.length : i + 400);
+        final placeholders = List<String>.filled(chunk.length, '?').join(', ');
+        await txn.delete(_tableKvMeta, where: 'key IN ($placeholders)', whereArgs: chunk);
+      }
+    });
   }
 
   /// Atomically increments and returns the daily monotonic offline receipt
@@ -1247,6 +1374,477 @@ class SqlitePosLocalStore implements PosLocalStore {
   }
 
   @override
+  Future<PosSyncCursor?> readSyncCursor({
+    required String tenantId,
+    required String branchId,
+    required String resource,
+  }) async {
+    final db = await _ensureDatabase();
+    final rows = await db.query(
+      _tableSyncCursors,
+      columns: const <String>['resource', 'cursor_iso', 'updated_at_iso'],
+      where: 'tenant_id = ? AND branch_id = ? AND resource = ?',
+      whereArgs: <Object?>[tenantId.trim(), branchId.trim(), resource.trim()],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      return null;
+    }
+    final row = rows.first;
+    final cursorIso = (row['cursor_iso'] as String? ?? '').trim();
+    if (cursorIso.isEmpty) {
+      return null;
+    }
+    return PosSyncCursor(
+      resource: (row['resource'] as String? ?? resource).trim(),
+      cursorIso: cursorIso,
+      updatedAtIso: (row['updated_at_iso'] as String? ?? '').trim(),
+    );
+  }
+
+  @override
+  Future<void> writeSyncCursor({
+    required String tenantId,
+    required String branchId,
+    required String resource,
+    required String cursorIso,
+  }) async {
+    final normalizedCursor = cursorIso.trim();
+    if (normalizedCursor.isEmpty) return;
+    final db = await _ensureDatabase();
+    await db.insert(_tableSyncCursors, <String, Object?>{
+      'tenant_id': tenantId.trim(),
+      'branch_id': branchId.trim(),
+      'resource': resource.trim(),
+      'cursor_iso': normalizedCursor,
+      'updated_at_iso': _clock().toUtc().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  @override
+  Future<void> clearSyncCursors({required String tenantId, String? branchId}) async {
+    final normalizedTenant = tenantId.trim();
+    final normalizedBranch = branchId?.trim() ?? '';
+    final db = await _ensureDatabase();
+    if (normalizedBranch.isEmpty) {
+      await db.delete(
+        _tableSyncCursors,
+        where: 'tenant_id = ?',
+        whereArgs: <Object?>[normalizedTenant],
+      );
+    } else {
+      await db.delete(
+        _tableSyncCursors,
+        where: 'tenant_id = ? AND branch_id = ?',
+        whereArgs: <Object?>[normalizedTenant, normalizedBranch],
+      );
+    }
+  }
+
+  @override
+  Future<void> upsertReceiptArchive({
+    required String tenantId,
+    required String branchId,
+    required OfflineQueuedSale sale,
+  }) async {
+    final normalizedTenant = tenantId.trim();
+    final normalizedBranch = branchId.trim();
+    final receiptKey = sale.idempotencyKey.trim().isNotEmpty
+        ? sale.idempotencyKey.trim()
+        : sale.offlineReceiptNumber.trim();
+    if (receiptKey.isEmpty) return;
+
+    final cutoffIso = _clock().toUtc().subtract(receiptArchiveRetentionAge).toIso8601String();
+    final db = await _ensureDatabase();
+    await db.transaction((Transaction txn) async {
+      await txn.insert(
+        _tableReceiptArchive,
+        _receiptArchiveRow(
+          tenantId: normalizedTenant,
+          branchId: normalizedBranch,
+          receiptKey: receiptKey,
+          sale: sale,
+        ),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+
+      // Rolling retention rule 1: drop receipts older than 30 days.
+      await txn.delete(
+        _tableReceiptArchive,
+        where: 'tenant_id = ? AND branch_id = ? AND sold_at_iso < ?',
+        whereArgs: <Object?>[normalizedTenant, normalizedBranch, cutoffIso],
+      );
+
+      // Rolling retention rule 2: retain at most the newest 500 receipts per branch.
+      await txn.rawDelete(
+        '''
+        DELETE FROM $_tableReceiptArchive
+        WHERE tenant_id = ? AND branch_id = ?
+          AND receipt_key NOT IN (
+            SELECT receipt_key
+            FROM $_tableReceiptArchive
+            WHERE tenant_id = ? AND branch_id = ?
+            ORDER BY sold_at_iso DESC, rowid DESC
+            LIMIT ?
+          )
+        ''',
+        <Object?>[
+          normalizedTenant,
+          normalizedBranch,
+          normalizedTenant,
+          normalizedBranch,
+          receiptArchiveRetentionLimit,
+        ],
+      );
+    });
+  }
+
+  @override
+  Future<List<OfflineQueuedSale>> searchReceiptArchive({
+    required String tenantId,
+    required String branchId,
+    String query = '',
+    int limit = 100,
+  }) async {
+    final db = await _ensureDatabase();
+    final normalizedTenant = tenantId.trim();
+    final normalizedBranch = branchId.trim();
+    final effectiveLimit = limit.clamp(1, receiptArchiveRetentionLimit);
+    final trimmedQuery = query.trim();
+
+    if (trimmedQuery.isEmpty) {
+      final rows = await db.rawQuery(
+        '''
+        SELECT payload_json
+        FROM $_tableReceiptArchive
+        WHERE tenant_id = ? AND branch_id = ?
+        ORDER BY sold_at_iso DESC, rowid DESC
+        LIMIT ?
+        ''',
+        <Object?>[normalizedTenant, normalizedBranch, effectiveLimit],
+      );
+      return _decodeRows(rows, OfflineQueuedSale.fromJson);
+    }
+
+    final exactCode = _normalizeExactCode(trimmedQuery);
+    final qText = normalizeMyanmarSearchText(trimmedQuery);
+    final qDigits = normalizeMyanmarSearchText(normalizeMyanmarDigits(trimmedQuery));
+    final escapedText = _escapeLikePattern(qText);
+    final escapedDigits = _escapeLikePattern(qDigits);
+
+    final matchClause = qText == qDigits
+        ? "search_text LIKE ? ESCAPE '\\'"
+        : "(search_text LIKE ? ESCAPE '\\' OR search_text LIKE ? ESCAPE '\\')";
+    final matchArgs = qText == qDigits
+        ? <Object?>['%$escapedText%']
+        : <Object?>['%$escapedText%', '%$escapedDigits%'];
+
+    final rows = await db.rawQuery(
+      '''
+      SELECT payload_json
+      FROM $_tableReceiptArchive
+      WHERE tenant_id = ? AND branch_id = ? AND $matchClause
+      ORDER BY
+        CASE
+          WHEN LOWER(COALESCE(invoice_number, '')) = ? THEN 0
+          WHEN LOWER(offline_receipt_number) = ? THEN 1
+          ELSE 2
+        END ASC,
+        sold_at_iso DESC,
+        rowid DESC
+      LIMIT ?
+      ''',
+      <Object?>[
+        normalizedTenant,
+        normalizedBranch,
+        ...matchArgs,
+        exactCode,
+        exactCode,
+        effectiveLimit,
+      ],
+    );
+    return _decodeRows(rows, OfflineQueuedSale.fromJson);
+  }
+
+  @override
+  Future<void> applyCatalogDelta({
+    required String tenantId,
+    required String branchId,
+    required List<PosCatalogItem> upserts,
+    required Set<String> tombstonedProductIds,
+    bool preserveExistingStock = false,
+  }) async {
+    if (upserts.isEmpty && tombstonedProductIds.isEmpty) {
+      return;
+    }
+    final normalizedTenant = tenantId.trim();
+    final normalizedBranch = branchId.trim();
+    final db = await _ensureDatabase();
+    await db.transaction((Transaction txn) async {
+      if (tombstonedProductIds.isNotEmpty) {
+        final ids = tombstonedProductIds
+            .map((id) => id.trim())
+            .where((id) => id.isNotEmpty)
+            .toList(growable: false);
+        for (var i = 0; i < ids.length; i += 400) {
+          final chunk = ids.sublist(i, i + 400 > ids.length ? ids.length : i + 400);
+          final placeholders = List<String>.filled(chunk.length, '?').join(', ');
+          await txn.delete(
+            _tableCatalogItems,
+            where: 'tenant_id = ? AND branch_id = ? AND product_id IN ($placeholders)',
+            whereArgs: <Object?>[normalizedTenant, normalizedBranch, ...chunk],
+          );
+        }
+      }
+
+      final activeUpserts = upserts
+          .where(
+            (item) =>
+                item.productId.trim().isNotEmpty && !tombstonedProductIds.contains(item.productId),
+          )
+          .toList(growable: false);
+      if (activeUpserts.isEmpty) {
+        return;
+      }
+
+      final existingStockById = <String, String>{};
+      final existingOrderById = <String, int>{};
+      final upsertIds = activeUpserts.map((item) => item.productId).toList(growable: false);
+      for (var i = 0; i < upsertIds.length; i += 400) {
+        final chunk = upsertIds.sublist(i, i + 400 > upsertIds.length ? upsertIds.length : i + 400);
+        final placeholders = List<String>.filled(chunk.length, '?').join(', ');
+        final rows = await txn.query(
+          _tableCatalogItems,
+          columns: const <String>['product_id', 'available_stock', 'sort_order'],
+          where: 'tenant_id = ? AND branch_id = ? AND product_id IN ($placeholders)',
+          whereArgs: <Object?>[normalizedTenant, normalizedBranch, ...chunk],
+        );
+        for (final row in rows) {
+          final pid = row['product_id'] as String? ?? '';
+          if (pid.isEmpty) continue;
+          final stock = row['available_stock'] as String?;
+          if (stock != null) {
+            existingStockById[pid] = stock;
+          }
+          final order = row['sort_order'];
+          if (order is int) {
+            existingOrderById[pid] = order;
+          }
+        }
+      }
+
+      final maxOrderRows = await txn.rawQuery(
+        'SELECT COALESCE(MAX(sort_order), -1) AS max_order FROM $_tableCatalogItems WHERE tenant_id = ? AND branch_id = ?',
+        <Object?>[normalizedTenant, normalizedBranch],
+      );
+      var nextSortOrder = (Sqflite.firstIntValue(maxOrderRows) ?? -1) + 1;
+
+      final batch = txn.batch();
+      for (final item in activeUpserts) {
+        final existingStock = existingStockById[item.productId];
+        final effectiveItem = (preserveExistingStock && existingStock != null)
+            ? item.copyWith(availableStock: existingStock)
+            : item;
+        final sortOrder = existingOrderById[item.productId] ?? nextSortOrder++;
+        batch.insert(
+          _tableCatalogItems,
+          _catalogRow(
+            tenantId: normalizedTenant,
+            branchId: normalizedBranch,
+            item: effectiveItem,
+            sortOrder: sortOrder,
+          ),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      await batch.commit(noResult: true);
+    });
+  }
+
+  @override
+  Future<void> applyInventoryDelta({
+    required String tenantId,
+    required String branchId,
+    required Map<String, String> availableStockByProductId,
+  }) async {
+    if (availableStockByProductId.isEmpty) {
+      return;
+    }
+    final normalizedTenant = tenantId.trim();
+    final normalizedBranch = branchId.trim();
+    final db = await _ensureDatabase();
+    await db.transaction((Transaction txn) async {
+      final productIds = availableStockByProductId.keys
+          .map((id) => id.trim())
+          .where((id) => id.isNotEmpty)
+          .toList(growable: false);
+      if (productIds.isEmpty) return;
+
+      final batch = txn.batch();
+      var hasUpdates = false;
+      for (var i = 0; i < productIds.length; i += 400) {
+        final chunk = productIds.sublist(
+          i,
+          i + 400 > productIds.length ? productIds.length : i + 400,
+        );
+        final placeholders = List<String>.filled(chunk.length, '?').join(', ');
+        final rows = await txn.query(
+          _tableCatalogItems,
+          columns: const <String>['product_id', 'payload_json'],
+          where: 'tenant_id = ? AND branch_id = ? AND product_id IN ($placeholders)',
+          whereArgs: <Object?>[normalizedTenant, normalizedBranch, ...chunk],
+        );
+        for (final row in rows) {
+          final pid = row['product_id'] as String? ?? '';
+          final nextStock = availableStockByProductId[pid];
+          if (pid.isEmpty || nextStock == null) continue;
+          final existing = _decodeSingleRow(row, PosCatalogItem.fromJson);
+          if (existing == null) continue;
+          final updated = existing.copyWith(availableStock: nextStock);
+          batch.update(
+            _tableCatalogItems,
+            <String, Object?>{
+              'available_stock': nextStock,
+              'payload_json': jsonEncode(updated.toJson()),
+            },
+            where: 'tenant_id = ? AND branch_id = ? AND product_id = ?',
+            whereArgs: <Object?>[normalizedTenant, normalizedBranch, pid],
+          );
+          hasUpdates = true;
+        }
+      }
+      if (hasUpdates) {
+        await batch.commit(noResult: true);
+      }
+    });
+  }
+
+  @override
+  Future<void> applyCustomersDelta({
+    required String tenantId,
+    required String branchId,
+    required List<PosCustomer> upserts,
+    required Set<String> tombstonedCustomerIds,
+  }) async {
+    if (upserts.isEmpty && tombstonedCustomerIds.isEmpty) {
+      return;
+    }
+    final normalizedTenant = tenantId.trim();
+    final db = await _ensureDatabase();
+    await db.transaction((Transaction txn) async {
+      if (tombstonedCustomerIds.isNotEmpty) {
+        final ids = tombstonedCustomerIds
+            .map((id) => id.trim())
+            .where((id) => id.isNotEmpty)
+            .toList(growable: false);
+        for (var i = 0; i < ids.length; i += 400) {
+          final chunk = ids.sublist(i, i + 400 > ids.length ? ids.length : i + 400);
+          final placeholders = List<String>.filled(chunk.length, '?').join(', ');
+          await txn.delete(
+            _tableCustomers,
+            where: 'tenant_id = ? AND id IN ($placeholders)',
+            whereArgs: <Object?>[normalizedTenant, ...chunk],
+          );
+        }
+      }
+
+      final activeUpserts = upserts
+          .where((c) => c.id.trim().isNotEmpty && !tombstonedCustomerIds.contains(c.id))
+          .toList(growable: false);
+      if (activeUpserts.isEmpty) {
+        return;
+      }
+
+      final existingOrderById = <String, int>{};
+      final ids = activeUpserts.map((c) => c.id).toList(growable: false);
+      for (var i = 0; i < ids.length; i += 400) {
+        final chunk = ids.sublist(i, i + 400 > ids.length ? ids.length : i + 400);
+        final placeholders = List<String>.filled(chunk.length, '?').join(', ');
+        final rows = await txn.query(
+          _tableCustomers,
+          columns: const <String>['id', 'sort_order'],
+          where: 'tenant_id = ? AND id IN ($placeholders)',
+          whereArgs: <Object?>[normalizedTenant, ...chunk],
+        );
+        for (final row in rows) {
+          final cid = row['id'] as String? ?? '';
+          final order = row['sort_order'];
+          if (cid.isNotEmpty && order is int) {
+            existingOrderById[cid] = order;
+          }
+        }
+      }
+
+      final maxOrderRows = await txn.rawQuery(
+        'SELECT COALESCE(MAX(sort_order), -1) AS max_order FROM $_tableCustomers WHERE tenant_id = ?',
+        <Object?>[normalizedTenant],
+      );
+      var nextSortOrder = (Sqflite.firstIntValue(maxOrderRows) ?? -1) + 1;
+
+      final batch = txn.batch();
+      for (final customer in activeUpserts) {
+        final sortOrder = existingOrderById[customer.id] ?? nextSortOrder++;
+        batch.insert(
+          _tableCustomers,
+          _customerRow(tenantId: normalizedTenant, customer: customer, sortOrder: sortOrder),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      await batch.commit(noResult: true);
+    });
+  }
+
+  /// Safe catalog & customer cache reset: wipes ONLY `catalog_items`,
+  /// `customers`, and `sync_cursors` (plus `last_synced_at` metadata).
+  /// NEVER touches `outbox_sales`, `receipt_archive`, or `printer_config`.
+  @override
+  Future<void> clearCatalogAndCustomerCache({required String tenantId, String? branchId}) async {
+    final normalizedTenant = tenantId.trim();
+    final normalizedBranch = branchId?.trim() ?? '';
+    final db = await _ensureDatabase();
+    await db.transaction((Transaction txn) async {
+      if (normalizedBranch.isEmpty) {
+        await txn.delete(
+          _tableCatalogItems,
+          where: 'tenant_id = ?',
+          whereArgs: <Object?>[normalizedTenant],
+        );
+        await txn.delete(
+          _tableSyncCursors,
+          where: 'tenant_id = ?',
+          whereArgs: <Object?>[normalizedTenant],
+        );
+        await txn.delete(
+          _tableKvMeta,
+          where: 'key LIKE ?',
+          whereArgs: <Object?>['last_synced_at:$normalizedTenant:%'],
+        );
+      } else {
+        await txn.delete(
+          _tableCatalogItems,
+          where: 'tenant_id = ? AND branch_id = ?',
+          whereArgs: <Object?>[normalizedTenant, normalizedBranch],
+        );
+        await txn.delete(
+          _tableSyncCursors,
+          where: 'tenant_id = ? AND branch_id = ?',
+          whereArgs: <Object?>[normalizedTenant, normalizedBranch],
+        );
+        await txn.delete(
+          _tableKvMeta,
+          where: 'key = ?',
+          whereArgs: <Object?>[_lastSyncedAtMetaKey(normalizedTenant, normalizedBranch)],
+        );
+      }
+      await txn.delete(
+        _tableCustomers,
+        where: 'tenant_id = ?',
+        whereArgs: <Object?>[normalizedTenant],
+      );
+    });
+  }
+
+  @override
   Future<void> clearTenantData({required String tenantId, required String branchId}) async {
     final normalizedTenant = tenantId.trim();
     final normalizedBranch = branchId.trim();
@@ -1258,9 +1856,19 @@ class SqlitePosLocalStore implements PosLocalStore {
           where: 'tenant_id = ?',
           whereArgs: <Object?>[normalizedTenant],
         );
+        await txn.delete(
+          _tableSyncCursors,
+          where: 'tenant_id = ?',
+          whereArgs: <Object?>[normalizedTenant],
+        );
       } else {
         await txn.delete(
           _tableCatalogItems,
+          where: 'tenant_id = ? AND branch_id = ?',
+          whereArgs: <Object?>[normalizedTenant, normalizedBranch],
+        );
+        await txn.delete(
+          _tableSyncCursors,
           where: 'tenant_id = ? AND branch_id = ?',
           whereArgs: <Object?>[normalizedTenant, normalizedBranch],
         );
@@ -1291,9 +1899,11 @@ class SqlitePosLocalStore implements PosLocalStore {
   /// Clears cached operational tables across all tenants for clean logout /
   /// tenant-switch hygiene so Shop A cache can never bleed into Shop B.
   ///
-  /// Preserves unsynced [outbox_sales] (which remain tenant-partitioned by
-  /// `tenant_id`) and device-level hardware `printer_config` unless explicitly
-  /// requested via [includeOutbox] / [includePrinterConfig].
+  /// Always wipes `catalog_items`, `branches`, `customers`, `sync_cursors`,
+  /// `receipt_archive`, and tenant-scoped metadata. Preserves unsynced
+  /// [outbox_sales] (partitioned by `tenant_id`) and device-level hardware
+  /// `printer_config` unless explicitly requested via [includeOutbox] /
+  /// [includePrinterConfig].
   Future<void> clearAllCache({
     bool includeOutbox = false,
     bool includePrinterConfig = false,
@@ -1303,20 +1913,31 @@ class SqlitePosLocalStore implements PosLocalStore {
       await txn.delete(_tableCatalogItems);
       await txn.delete(_tableBranches);
       await txn.delete(_tableCustomers);
+      await txn.delete(_tableSyncCursors);
+      await txn.delete(_tableReceiptArchive);
       await txn.delete(
         _tableKvMeta,
         where: "key LIKE 'selected_branch_id:%' OR key LIKE 'shop_profile:%' OR key LIKE 'walk_in_customer_id:%' OR key LIKE 'last_synced_at:%'",
       );
       if (includeOutbox) {
         await txn.delete(_tableOutboxSales);
-        await txn.delete(_tableKvMeta, where: "key LIKE 'receipt_counter:%'");
+        await txn.delete(
+          _tableKvMeta,
+          where: "key LIKE 'receipt_counter:%' OR key = ?",
+          whereArgs: const <Object?>[_metaLastActiveTenantId],
+        );
       } else {
         // Prune already-synced outbox receipts (which contain customer/cashier PII)
-        // while preserving unsynced pending/failed financial records for replay.
+        // while preserving unsynced pending/failed financial records for replay AND
+        // keeping `last_active_tenant_id` intact so a subsequent login into a
+        // different tenant triggers a full cross-tenant wipe.
         await txn.delete(
           _tableOutboxSales,
-          where: 'status = ?',
-          whereArgs: <Object?>[OfflineSaleStatus.synced.name],
+          where: 'status IN (?, ?)',
+          whereArgs: <Object?>[
+            OfflineSaleStatus.synced.name,
+            OfflineSaleStatus.oversoldReview.name,
+          ],
         );
       }
       if (includePrinterConfig) {
@@ -1479,6 +2100,33 @@ class SqlitePosLocalStore implements PosLocalStore {
       'idempotency_key': sale.idempotencyKey,
       'status': sale.status.name,
       'sold_at_iso': sale.soldAtIso,
+      'payload_json': jsonEncode(sale.toJson()),
+    };
+  }
+
+  static Map<String, Object?> _receiptArchiveRow({
+    required String tenantId,
+    required String branchId,
+    required String receiptKey,
+    required OfflineQueuedSale sale,
+  }) {
+    final invoiceNumber = sale.syncedInvoiceNumber?.trim();
+    return <String, Object?>{
+      'tenant_id': tenantId,
+      'branch_id': branchId,
+      'receipt_key': receiptKey,
+      'invoice_number': (invoiceNumber != null && invoiceNumber.isNotEmpty) ? invoiceNumber : null,
+      'offline_receipt_number': sale.offlineReceiptNumber,
+      'customer_name': sale.customerName,
+      'grand_total': sale.grandTotal,
+      'sold_at_iso': sale.soldAtIso,
+      'sync_status': sale.status.name,
+      'search_text': _buildSearchBlob(<String?>[
+        invoiceNumber,
+        sale.offlineReceiptNumber,
+        sale.customerName,
+        sale.cashierName,
+      ]),
       'payload_json': jsonEncode(sale.toJson()),
     };
   }

@@ -53,6 +53,7 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
     const branchWhere = buildBranchWhere(filter.branchId, filter.allowedBranchIds);
     const search = filter.search?.trim();
     const searchVariants = search ? buildMyanmarSearchVariants(search) : [];
+    const isDeltaQuery = filter.updatedSince !== undefined;
 
     if (filter.lowStockOnly) {
       const conditions: Prisma.Sql[] = [
@@ -61,6 +62,12 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
         Prisma.sql`p.reorder_level > 0`,
         Prisma.sql`inv.quantity_on_hand <= p.reorder_level`,
       ];
+
+      if (filter.updatedSince) {
+        conditions.push(
+          Prisma.sql`inv.updated_at >= ${filter.updatedSince.toISOString()}::timestamptz`,
+        );
+      }
 
       if (filter.branchId) {
         conditions.push(Prisma.sql`inv.branch_id = ${filter.branchId}::uuid`);
@@ -99,7 +106,8 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
       }
 
       const offset = (filter.page - 1) * filter.limit;
-      const orderDir = filter.sortOrder === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+      const orderDir =
+        isDeltaQuery || filter.sortOrder === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
       const matchedIdRows = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT inv.id
         FROM business.inventory AS inv
@@ -147,6 +155,7 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
     const where: Prisma.InventoryWhereInput = {
       ...(branchWhere ? { branchId: branchWhere } : {}),
       ...(filter.productId ? { productId: filter.productId } : {}),
+      ...(filter.updatedSince ? { updatedAt: { gte: filter.updatedSince } } : {}),
       ...(searchVariants.length > 0
         ? {
             product: {
@@ -178,7 +187,9 @@ export class PrismaInventoryRepository implements InventoryRepositoryPort {
           },
         },
       },
-      orderBy: [{ updatedAt: filter.sortOrder === "asc" ? "asc" : "desc" }],
+      orderBy: isDeltaQuery
+        ? [{ updatedAt: "asc" }, { id: "asc" }]
+        : [{ updatedAt: filter.sortOrder === "asc" ? "asc" : "desc" }, { id: "asc" }],
       skip: (filter.page - 1) * filter.limit,
       take: filter.limit,
     });

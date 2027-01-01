@@ -11,7 +11,48 @@ import '../../../core/permissions/pos_permission_dialogs.dart';
 import '../../../core/preferences/pos_preferences_controller.dart';
 import '../../auth/domain/staff_auth_models.dart';
 import '../../auth/presentation/staff_auth_controller.dart';
+import '../../scanner/presentation/pos_hardware_scanner_listener.dart';
 import 'pos_controller.dart';
+
+/// Shared pending-outbox safety guard displayed before signing out of Vela POS.
+///
+/// When [pendingOutboxCount] > 0, warns the operator prominently that unsynced
+/// offline sales have NOT been uploaded to cloud yet and signing out will
+/// permanently erase them from this device (`ADR-0028`).
+Future<bool> confirmPosSignOutWithOutboxGuard(
+  BuildContext context, {
+  required int pendingOutboxCount,
+  required bool isMy,
+}) {
+  if (pendingOutboxCount > 0) {
+    return showVelaConfirmDialog(
+      context: context,
+      title: isMy
+          ? 'မပို့ရသေးသော အော့ဖ်လိုင်းအရောင်းများ ရှိနေသည်'
+          : 'Unsynced Offline Sales Warning',
+      message: isMy
+          ? 'ဆာဗာသို့ မပို့ရသေးသော အော့ဖ်လိုင်းအရောင်း $pendingOutboxCount ခု ကျန်ရှိနေပါသည်။ အကောင့်ထွက်ပါက ဤစက်မှ အပြီးတိုင် ဖျက်ပစ်ပါမည်။ ဦးစွာ Outbox စင့်ခ်လုပ်ပါ သို့မဟုတ် ဖျက်၍ ထွက်ပါ။'
+          : '$pendingOutboxCount unsynced offline sale(s) have NOT been uploaded to cloud yet. Signing out will permanently erase them from this device.',
+      cancelLabel: isMy ? 'မထွက်တော့ပါ (စင့်ခ်အရင်လုပ်မည်)' : 'Cancel (Go Sync First)',
+      confirmLabel: isMy ? 'ဖျက်၍ အကောင့်ထွက်မည်' : 'Sign Out & Discard',
+      tone: VelaDialogTone.danger,
+      icon: Icons.warning_amber_rounded,
+      isMyanmar: isMy,
+    );
+  }
+
+  return showVelaConfirmDialog(
+    context: context,
+    title: isMy ? 'အကောင့်ထွက်မည်လား?' : 'Sign Out of Vela POS?',
+    message: isMy
+        ? 'ဤစက်ပေါ်ရှိ သင့်အကောင့်နှင့် စက်တွင်း Cache ဒေတာများကို ရှင်းလင်းပြီး အကောင့်ထွက်ပါမည်။'
+        : 'Your session and cached operational data will be cleared from this device.',
+    confirmLabel: isMy ? 'အကောင့်ထွက်မည်' : 'Sign Out',
+    tone: VelaDialogTone.danger,
+    icon: Icons.logout_rounded,
+    isMyanmar: isMy,
+  );
+}
 
 /// Clean, modular **Settings Hub** tab organizing Vela POS settings into
 /// dedicated, single-purpose section cards (Printer Settings, Profile & Account,
@@ -57,7 +98,7 @@ class PosSettingsHubTab extends ConsumerWidget {
         ? workspace.printerConfig.displayLabel
         : (isMy ? 'ပရင်တာ မချိတ်ရသေး' : 'Not configured yet');
     final String displaySubtitle =
-        '${_themeLabel(prefs.themeMode)} · ${prefs.locale == AppLocaleCode.my ? 'မြန်မာ' : 'English'}';
+        '${_themeLabel(prefs.themeMode)} · ${prefs.locale == AppLocaleCode.my ? 'မြန်မာ' : 'English'} · ${prefs.hardwareScannerEnabled ? (isMy ? 'စကင်နာ ဖွင့်' : 'Scanner On') : (isMy ? 'စကင်နာ ပိတ်' : 'Scanner Off')}';
     final String syncSubtitle =
         '${workspace.catalog.length} ${isMy ? 'ပစ္စည်း' : 'items'} · ${workspace.pendingOutboxCount} ${isMy ? 'ကျန်' : 'pending'}';
 
@@ -206,16 +247,14 @@ class PosSettingsHubTab extends ConsumerWidget {
                 fullWidth: true,
                 isMyanmar: isMy,
                 onPressed: () async {
-                  final confirmed = await showVelaConfirmDialog(
-                    context: context,
-                    title: isMy ? 'အကောင့်ထွက်မည်လား?' : 'Sign Out of Vela POS?',
-                    message: isMy
-                        ? 'ဆာဗာသို့ မပို့ရသေးသော အော့ဖ်လိုင်းအရောင်းများကို စက်တွင် ထိန်းသိမ်းထားပါသည်။'
-                        : 'Your session will end on this device. Any unsynced offline sales remain safely stored.',
-                    confirmLabel: isMy ? 'အကောင့်ထွက်မည်' : 'Sign Out',
-                    tone: VelaDialogTone.danger,
-                    icon: Icons.logout_rounded,
-                    isMyanmar: isMy,
+                  final totalPending = await ref
+                      .read(posWorkspaceControllerProvider.notifier)
+                      .countPendingOutboxAcrossAllBranches();
+                  if (!context.mounted) return;
+                  final confirmed = await confirmPosSignOutWithOutboxGuard(
+                    context,
+                    pendingOutboxCount: totalPending,
+                    isMy: isMy,
                   );
                   if (!confirmed || !context.mounted) return;
                   await ref.read(staffAuthControllerProvider.notifier).logout();
@@ -756,8 +795,8 @@ class _PosPrinterSettingsScreenState extends ConsumerState<PosPrinterSettingsScr
   }
 }
 
-/// Dedicated full-page **Display & Counter Preferences** screen (Theme,
-/// Language, Haptics only — clean and uncluttered).
+/// Dedicated full-page **Display, Input & Hardware Preferences** screen
+/// (Theme, Language, Haptics, Hardware HID Barcode Gun toggle & test card).
 class PosDisplayPreferencesScreen extends ConsumerWidget {
   const PosDisplayPreferencesScreen({super.key});
 
@@ -786,66 +825,96 @@ class PosDisplayPreferencesScreen extends ConsumerWidget {
             VelaResponsiveContainer(
               maxWidth: VelaConstants.maxDetailWidth,
               padding: EdgeInsets.all(responsive.pagePadding),
-              child: VelaCard(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Text(
-                      isMy ? 'အရောင်အပြင်အဆင်' : 'Appearance',
-                      style: AppTypography.label(colors.textSecondary, myanmar: isMy),
-                    ),
-                    const SizedBox(height: AppSpacing.xs + 2),
-                    VelaSegmentedControl<AppThemePreference>(
-                      key: const ValueKey<String>('pos-printer-theme-toggle'),
-                      isMyanmar: isMy,
-                      selectedValue: prefs.themeMode,
-                      options: <VelaSegmentOption<AppThemePreference>>[
-                        VelaSegmentOption<AppThemePreference>(
-                          value: AppThemePreference.light,
-                          label: isMy ? 'အလင်း' : 'Light',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  VelaCard(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Text(
+                          isMy ? 'အရောင်အပြင်အဆင်' : 'Appearance',
+                          style: AppTypography.label(colors.textSecondary, myanmar: isMy),
                         ),
-                        VelaSegmentOption<AppThemePreference>(
-                          value: AppThemePreference.dark,
-                          label: isMy ? 'အမှောင်' : 'Dark',
+                        const SizedBox(height: AppSpacing.xs + 2),
+                        VelaSegmentedControl<AppThemePreference>(
+                          key: const ValueKey<String>('pos-printer-theme-toggle'),
+                          isMyanmar: isMy,
+                          selectedValue: prefs.themeMode,
+                          options: <VelaSegmentOption<AppThemePreference>>[
+                            VelaSegmentOption<AppThemePreference>(
+                              value: AppThemePreference.light,
+                              label: isMy ? 'အလင်း' : 'Light',
+                            ),
+                            VelaSegmentOption<AppThemePreference>(
+                              value: AppThemePreference.dark,
+                              label: isMy ? 'အမှောင်' : 'Dark',
+                            ),
+                            VelaSegmentOption<AppThemePreference>(
+                              value: AppThemePreference.system,
+                              label: isMy ? 'စနစ်အတိုင်း' : 'System',
+                            ),
+                          ],
+                          onChanged: prefsNotifier.setThemeMode,
                         ),
-                        VelaSegmentOption<AppThemePreference>(
-                          value: AppThemePreference.system,
-                          label: isMy ? 'စနစ်အတိုင်း' : 'System',
+                        const SizedBox(height: AppSpacing.md),
+                        Text(
+                          isMy ? 'ဘာသာစကား' : 'Language',
+                          style: AppTypography.label(colors.textSecondary, myanmar: isMy),
+                        ),
+                        const SizedBox(height: AppSpacing.xs + 2),
+                        VelaSegmentedControl<AppLocaleCode>(
+                          key: const ValueKey<String>('pos-printer-locale-toggle'),
+                          isMyanmar: isMy,
+                          selectedValue: prefs.locale,
+                          options: const <VelaSegmentOption<AppLocaleCode>>[
+                            VelaSegmentOption<AppLocaleCode>(
+                              value: AppLocaleCode.en,
+                              label: 'English',
+                            ),
+                            VelaSegmentOption<AppLocaleCode>(
+                              value: AppLocaleCode.my,
+                              label: 'မြန်မာ',
+                            ),
+                          ],
+                          onChanged: prefsNotifier.setLocale,
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        _SettingsSwitchTile(
+                          key: const ValueKey<String>('pos-settings-haptics-switch'),
+                          title: isMy ? 'ထိတွေ့တုန်ခါမှု (Haptics)' : 'Haptic Feedback',
+                          subtitle: isMy
+                              ? 'ခလုတ်နှိပ်ချိန်နှင့် အရောင်းပြီးချိန်တွင် တုန်ခါမှုပေးမည်'
+                              : 'Subtle tactile vibration on taps, scans, and checkout',
+                          value: prefs.hapticsEnabled,
+                          onChanged: prefsNotifier.setHapticsEnabled,
+                          isMy: isMy,
+                          enableHaptics: prefs.hapticsEnabled,
+                        ),
+                        Divider(height: AppSpacing.md, color: colors.border),
+                        _SettingsSwitchTile(
+                          key: const ValueKey<String>('pos-settings-hid-scanner-switch'),
+                          title: isMy
+                              ? 'USB / Bluetooth ဘားကုဒ်စကင်နာ (HID)'
+                              : 'Hardware Barcode Gun (USB / Bluetooth HID)',
+                          subtitle: isMy
+                              ? 'ကောင်တာနှင့် လက်ကျန်စစ် စာမျက်နှာများတွင် ဘားကုဒ်စကင်နာ အလိုအလျောက်ဖတ်မည်'
+                              : 'Captures rapid USB/Bluetooth HID barcode bursts on POS & Stock tabs',
+                          value: prefs.hardwareScannerEnabled,
+                          onChanged: prefsNotifier.setHardwareScannerEnabled,
+                          isMy: isMy,
+                          enableHaptics: prefs.hapticsEnabled,
                         ),
                       ],
-                      onChanged: prefsNotifier.setThemeMode,
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      isMy ? 'ဘာသာစကား' : 'Language',
-                      style: AppTypography.label(colors.textSecondary, myanmar: isMy),
-                    ),
-                    const SizedBox(height: AppSpacing.xs + 2),
-                    VelaSegmentedControl<AppLocaleCode>(
-                      key: const ValueKey<String>('pos-printer-locale-toggle'),
-                      isMyanmar: isMy,
-                      selectedValue: prefs.locale,
-                      options: const <VelaSegmentOption<AppLocaleCode>>[
-                        VelaSegmentOption<AppLocaleCode>(value: AppLocaleCode.en, label: 'English'),
-                        VelaSegmentOption<AppLocaleCode>(value: AppLocaleCode.my, label: 'မြန်မာ'),
-                      ],
-                      onChanged: prefsNotifier.setLocale,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    _SettingsSwitchTile(
-                      key: const ValueKey<String>('pos-settings-haptics-switch'),
-                      title: isMy ? 'ထိတွေ့တုန်ခါမှု (Haptics)' : 'Haptic Feedback',
-                      subtitle: isMy
-                          ? 'ခလုတ်နှိပ်ချိန်နှင့် အရောင်းပြီးချိန်တွင် တုန်ခါမှုပေးမည်'
-                          : 'Subtle tactile vibration on taps, scans, and checkout',
-                      value: prefs.hapticsEnabled,
-                      onChanged: prefsNotifier.setHapticsEnabled,
-                      isMy: isMy,
-                      enableHaptics: prefs.hapticsEnabled,
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  PosHardwareScannerTestCard(
+                    hardwareScannerEnabled: prefs.hardwareScannerEnabled,
+                    isMyanmar: isMy,
+                  ),
+                ],
               ),
             ),
           ],
@@ -873,8 +942,8 @@ class _PosSyncDataSettingsScreenState extends ConsumerState<PosSyncDataSettingsS
       context: context,
       title: isMy ? 'စက်တွင်း Cache ရှင်းလင်းမည်လား?' : 'Clear Local Cache?',
       message: isMy
-          ? 'ကုန်ပစ္စည်းနှင့် ဖောက်သည် cache ကို ရှင်းလင်းပြီး ပြန်လည်ဖတ်ရှုမည်။ မပို့ရသေးသော အော့ဖ်လိုင်းအရောင်းများ မပျက်စီးပါ။'
-          : 'Cached products and customers will be cleared and refreshed. Unsynced offline sales are always preserved.',
+          ? 'ကုန်ပစ္စည်းနှင့် ဖောက်သည် cache ကို ရှင်းလင်းပြီး ပြန်လည်ဖတ်ရှုမည်။ မပို့ရသေးသော အော့ဖ်လိုင်းအရောင်းများနှင့် ဘောင်ချာမှတ်တမ်းများ မပျက်စီးပါ။'
+          : 'Cached products, customers, and sync cursors will be cleared and refreshed. Unsynced offline sales and archived receipts are always preserved.',
       confirmLabel: isMy ? 'ရှင်းလင်းမည်' : 'Clear Cache',
       cancelLabel: isMy ? 'မလုပ်တော့ပါ' : 'Cancel',
       tone: VelaDialogTone.warning,
@@ -944,8 +1013,21 @@ class _PosSyncDataSettingsScreenState extends ConsumerState<PosSyncDataSettingsS
                             ? VelaStatusTone.warning
                             : VelaStatusTone.success,
                       ),
+                      VelaMetricItem(
+                        label: isMy ? 'ဘောင်ချာမှတ်တမ်း' : 'Receipts',
+                        value: '${workspace.receiptArchive.length}',
+                      ),
                     ],
                   ),
+                  if (workspace.lastDeltaSyncedAtIso != null) ...<Widget>[
+                    const SizedBox(height: AppSpacing.xs + 2),
+                    Text(
+                      isMy
+                          ? 'နောက်ဆုံး Delta စင့်ခ်: ${DateFormatter.formatDateTime(workspace.lastDeltaSyncedAtIso!)}'
+                          : 'Last delta sync cursor: ${DateFormatter.formatDateTime(workspace.lastDeltaSyncedAtIso!)}',
+                      style: AppTypography.caption(colors.textMuted, myanmar: isMy),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.md),
                   VelaCard(
                     padding: const EdgeInsets.all(AppSpacing.md),

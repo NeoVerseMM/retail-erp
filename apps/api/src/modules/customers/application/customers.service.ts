@@ -15,7 +15,10 @@ import {
   NUMBER_SEQUENCE_PORT,
   type NumberSequencePort,
 } from "../../../common/application/number-sequence.port.js";
-import { buildPaginationMeta } from "../../../common/application/pagination.helper.js";
+import {
+  buildPaginationMeta,
+  parseOptionalUpdatedSince,
+} from "../../../common/application/pagination.helper.js";
 import {
   TENANT_CALENDAR_PORT,
   type TenantCalendarPort,
@@ -105,9 +108,12 @@ export class CustomersService {
       readonly sortOrder: "asc" | "desc";
       readonly includeArchived: boolean;
       readonly search?: string;
+      readonly updatedSince?: string;
     },
   ) {
+    const updatedSince = parseOptionalUpdatedSince(query.updatedSince);
     return this.unitOfWork.runInTenantTransaction(principal, async () => {
+      const serverTime = new Date();
       const result = await this.customerRepo.list({
         page: query.page,
         limit: query.limit,
@@ -115,10 +121,11 @@ export class CustomersService {
         includeArchived: query.includeArchived,
         search: query.search,
         allowedBranchIds: principal.allowedBranchIds,
+        ...(updatedSince !== undefined ? { updatedSince } : {}),
       });
       return {
         data: result.items,
-        meta: buildPaginationMeta(query.page, query.limit, result.totalItems),
+        meta: buildPaginationMeta(query.page, query.limit, result.totalItems, { serverTime }),
       };
     });
   }

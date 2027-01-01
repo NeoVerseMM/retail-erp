@@ -45,9 +45,15 @@ import {
   CheckoutSaleDto,
   CreateDraftSaleDto,
   DiscountOverrideResponseDto,
+  ListOfflineSyncConflictsQueryDto,
   ListSalesQueryDto,
+  OfflineSyncConflictItemDto,
+  OfflineSyncSalesBatchDto,
+  OfflineSyncSalesBatchResponseDto,
+  PaginatedOfflineSyncConflictsResponseDto,
   PaginatedSalesResponseDto,
   RequestDiscountOverrideDto,
+  ResolveOfflineSyncConflictDto,
   SaleCheckoutResponseDto,
   SaleRecordDto,
   UpdateDraftSaleDto,
@@ -104,6 +110,76 @@ export class SalesController {
       ...result,
       expiresAt: result.expiresAt.toISOString(),
     };
+  }
+
+  @Post("offline-sync")
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions("sales.create")
+  @Throttle({
+    default: { limit: 20, ttl: 60_000 },
+    identity: { limit: 10, ttl: 60_000 },
+    tenant: { limit: 40, ttl: 60_000 },
+  })
+  @ApiOperation({
+    summary:
+      "Reconcile a batch of 1..50 offline POS sales in chronological order with per-sale idempotency and controlled oversell conflict logging (ADR-0028)",
+  })
+  @ApiOkResponse({ type: OfflineSyncSalesBatchResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
+  async syncOfflineSalesBatch(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Body() body: OfflineSyncSalesBatchDto,
+  ): Promise<OfflineSyncSalesBatchResponseDto> {
+    const result = await this.salesService.syncOfflineSalesBatch(principal, body);
+    return {
+      ...result,
+      results: result.results.map((entry) => ({
+        ...entry,
+        oversoldItems: entry.oversoldItems.map((item) => ({ ...item })),
+      })),
+    };
+  }
+
+  @Get("offline-conflicts")
+  @RequirePermissions("inventory.read")
+  @ApiOperation({
+    summary: "List oversold offline POS sync conflicts for manager stock reconciliation",
+  })
+  @ApiOkResponse({ type: PaginatedOfflineSyncConflictsResponseDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  async listOfflineSyncConflicts(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Query() query: ListOfflineSyncConflictsQueryDto,
+  ): Promise<PaginatedOfflineSyncConflictsResponseDto> {
+    const result = await this.salesService.listOfflineSyncConflicts(principal, query);
+    return {
+      data: result.data.map((row) => ({ ...row })),
+      meta: result.meta,
+    };
+  }
+
+  @Post("offline-conflicts/:id/resolve")
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions("inventory.adjust")
+  @ApiOperation({
+    summary: "Mark an offline POS oversell conflict resolved after stock count/adjustment review",
+  })
+  @ApiOkResponse({ type: OfflineSyncConflictItemDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponseDto })
+  @ApiForbiddenResponse({ type: ApiErrorResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiConflictResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
+  async resolveOfflineSyncConflict(
+    @CurrentPrincipal() principal: StaffTenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: ResolveOfflineSyncConflictDto,
+  ): Promise<OfflineSyncConflictItemDto> {
+    const resolved = await this.salesService.resolveOfflineSyncConflict(principal, id, body);
+    return { ...resolved };
   }
 
   @Get()

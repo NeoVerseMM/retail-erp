@@ -25,11 +25,14 @@ import '../../owner_console/presentation/owner_dashboard_screen.dart';
 import '../../pin_switch/presentation/pin_switch_sheet.dart';
 import '../../profile/presentation/staff_profile_settings_sheet.dart';
 import '../../sales_history/presentation/sales_history_screens.dart';
+import '../../scanner/domain/hid_barcode_buffer.dart';
 import '../../scanner/domain/scan_result_parser.dart';
 import '../../scanner/presentation/barcode_scanner_sheet.dart';
+import '../../scanner/presentation/pos_hardware_scanner_listener.dart';
 import '../../shifts/presentation/cash_shift_screen.dart';
 import '../../shifts/presentation/cash_shift_sheet.dart';
 import '../../stock_counts/presentation/stock_counts_view.dart';
+import '../data/sqlite_pos_local_store.dart';
 import '../domain/pos_cart_calculator.dart';
 import '../domain/pos_models.dart';
 import '../domain/pos_permissions.dart';
@@ -40,9 +43,10 @@ import 'pos_services_view.dart';
 import 'pos_settings_screens.dart';
 
 class PosShellScreen extends ConsumerStatefulWidget {
-  const PosShellScreen({super.key, required this.session});
+  const PosShellScreen({super.key, required this.session, this.hidScannerClock});
 
   final StaffSession session;
+  final HidClock? hidScannerClock;
 
   @override
   ConsumerState<PosShellScreen> createState() => _PosShellScreenState();
@@ -51,6 +55,7 @@ class PosShellScreen extends ConsumerStatefulWidget {
 class _PosShellScreenState extends ConsumerState<PosShellScreen> {
   late PosNavTab _activeTab;
   final Set<PosNavTab> _mountedTabs = <PosNavTab>{};
+  final ValueNotifier<String?> _stockHidScanQuery = ValueNotifier<String?>(null);
 
   @override
   void initState() {
@@ -58,6 +63,92 @@ class _PosShellScreenState extends ConsumerState<PosShellScreen> {
     final visible = PosPermissions(widget.session.permissions).visibleTabs;
     _activeTab = visible.first;
     _mountedTabs.add(_activeTab);
+  }
+
+  @override
+  void dispose() {
+    _stockHidScanQuery.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleHardwareBarcodeScan(
+    BuildContext context, {
+    required String code,
+    required PosNavTab activeTab,
+    required bool isMy,
+    required bool hapticsEnabled,
+  }) async {
+    final trimmed = code.trim();
+    if (trimmed.isEmpty) return;
+
+    if (activeTab == PosNavTab.pos) {
+      final feedback = await ref
+          .read(posWorkspaceControllerProvider.notifier)
+          .handleBarcodeScan(trimmed);
+      if (hapticsEnabled) {
+        unawaited(HapticFeedback.selectionClick());
+      }
+      if (!context.mounted) return;
+      VelaToast.show(
+        context,
+        title: feedback.ok
+            ? (isMy ? 'စကန်ဖတ်ပြီး' : 'Scanned')
+            : (isMy ? 'ကုဒ်မတွေ့ပါ' : 'Scan not found'),
+        description: feedback.message,
+        tone: feedback.ok ? VelaStatusTone.success : VelaStatusTone.warning,
+        isMyanmar: isMy,
+      );
+      return;
+    }
+
+    if (activeTab == PosNavTab.stock) {
+      // Force notification even when scanning the same barcode twice consecutively.
+      if (_stockHidScanQuery.value == trimmed) {
+        _stockHidScanQuery.value = null;
+      }
+      _stockHidScanQuery.value = trimmed;
+
+      final workspace = ref.read(posWorkspaceControllerProvider);
+      final normalized = normalizeMyanmarDigits(trimmed).trim().toLowerCase();
+      PosCatalogItem? found;
+      for (final item in workspace.catalog) {
+        if (item.barcode?.trim().toLowerCase() == normalized ||
+            item.sku.trim().toLowerCase() == normalized) {
+          found = item;
+          break;
+        }
+      }
+      if (found == null) {
+        final local = ref.read(posLocalStoreProvider);
+        final branchId = _resolvedBranchId();
+        if (local is SqlitePosLocalStore && branchId.isNotEmpty) {
+          found = await local.findCatalogByExactCode(
+            tenantId: widget.session.tenantId,
+            branchId: branchId,
+            code: trimmed,
+          );
+        }
+      }
+      if (hapticsEnabled) {
+        unawaited(HapticFeedback.selectionClick());
+      }
+      if (!context.mounted) return;
+      VelaToast.show(
+        context,
+        title: found != null
+            ? found.name
+            : (isMy ? 'လက်ကျန်စာရင်းတွင် မတွေ့ပါ' : 'Stock item not found'),
+        description: found != null
+            ? (isMy
+                  ? 'လက်ကျန်: ${found.availableStock} ${found.baseUnitCode} · ${found.sku}'
+                  : 'Stock: ${found.availableStock} ${found.baseUnitCode} · ${found.sku}')
+            : (isMy
+                  ? '"$trimmed" နှင့် ကိုက်ညီသော ပစ္စည်းမတွေ့ပါ။'
+                  : 'No stock item matched "$trimmed".'),
+        tone: found != null ? VelaStatusTone.info : VelaStatusTone.warning,
+        isMyanmar: isMy,
+      );
+    }
   }
 
   @override
@@ -137,8 +228,23 @@ class _PosShellScreenState extends ConsumerState<PosShellScreen> {
       },
       onSignOut: () {
         Navigator.of(context).maybePop();
-        unawaited(ref.read(staffAuthControllerProvider.notifier).logout());
+        unawaited(() async {
+          if (!mounted) return;
+          final latestPending = await ref
+              .read(posWorkspaceControllerProvider.notifier)
+              .countPendingOutboxAcrossAllBranches();
+          if (!mounted) return;
+          final confirmed = await confirmPosSignOutWithOutboxGuard(
+            this.context,
+            pendingOutboxCount: latestPending,
+            isMy: isMy,
+          );
+          if (!confirmed || !mounted) return;
+          await ref.read(staffAuthControllerProvider.notifier).logout();
+        }());
       },
+      countTenantPendingOutbox: () =>
+          ref.read(posWorkspaceControllerProvider.notifier).countPendingOutboxAcrossAllBranches(),
       onForceResync: () => ref.read(posWorkspaceControllerProvider.notifier).syncCatalog(),
       onClearLocalCache: () =>
           ref.read(posWorkspaceControllerProvider.notifier).clearLocalCatalogCache(),
@@ -468,6 +574,7 @@ class _PosShellScreenState extends ConsumerState<PosShellScreen> {
         isMy: isMy,
         activeBranchId: resolvedBranchId,
         activeBranchName: activeBranchName,
+        externalScanQuery: _stockHidScanQuery,
         onScanBarcode: () => _scanRawBarcode(context, isMy: isMy),
       ),
       PosNavTab.owner => OwnerDashboardScreen(
@@ -789,37 +896,53 @@ class _PosShellScreenState extends ConsumerState<PosShellScreen> {
           SizedBox(width: isCompactPhone ? 2 : AppSpacing.xs),
         ],
       ),
-      body: Column(
-        children: <Widget>[
-          if (connectivity.isOffline)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xs, AppSpacing.md, 0),
-              child: VelaAlert(
-                key: const ValueKey<String>('pos-shell-offline-alert'),
-                title: isMy
-                    ? 'အော့ဖ်လိုင်းမုဒ် — အရောင်းများကို Outbox တွင် သိမ်းဆည်းမည်'
-                    : 'Offline mode — sales will queue in Outbox',
-                tone: VelaStatusTone.warning,
-                icon: Icons.cloud_off_rounded,
-                isMyanmar: isMy,
-              ),
-            ),
-          Expanded(
-            child: showRail
-                ? Row(
-                    children: <Widget>[
-                      NavigationRail(
-                        selectedIndex: selectedIndex,
-                        onDestinationSelected: (int idx) => _selectNavTab(visibleTabs[idx]),
-                        destinations: railDestinations,
-                      ),
-                      const VerticalDivider(width: 1),
-                      Expanded(child: body),
-                    ],
-                  )
-                : body,
+      body: PosHardwareScannerListener(
+        key: const ValueKey<String>('pos-shell-hid-scanner-listener'),
+        enabled:
+            prefs.hardwareScannerEnabled &&
+            (effectiveTab == PosNavTab.pos || effectiveTab == PosNavTab.stock),
+        clock: widget.hidScannerClock,
+        onBarcodeScanned: (String code) => unawaited(
+          _handleHardwareBarcodeScan(
+            context,
+            code: code,
+            activeTab: effectiveTab,
+            isMy: isMy,
+            hapticsEnabled: prefs.hapticsEnabled,
           ),
-        ],
+        ),
+        child: Column(
+          children: <Widget>[
+            if (connectivity.isOffline)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xs, AppSpacing.md, 0),
+                child: VelaAlert(
+                  key: const ValueKey<String>('pos-shell-offline-alert'),
+                  title: isMy
+                      ? 'အော့ဖ်လိုင်းမုဒ် — အရောင်းများကို Outbox တွင် သိမ်းဆည်းမည်'
+                      : 'Offline mode — sales will queue in Outbox',
+                  tone: VelaStatusTone.warning,
+                  icon: Icons.cloud_off_rounded,
+                  isMyanmar: isMy,
+                ),
+              ),
+            Expanded(
+              child: showRail
+                  ? Row(
+                      children: <Widget>[
+                        NavigationRail(
+                          selectedIndex: selectedIndex,
+                          onDestinationSelected: (int idx) => _selectNavTab(visibleTabs[idx]),
+                          destinations: railDestinations,
+                        ),
+                        const VerticalDivider(width: 1),
+                        Expanded(child: body),
+                      ],
+                    )
+                  : body,
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: isTablet
           ? null
@@ -2752,6 +2875,7 @@ class _StockCheckTab extends ConsumerStatefulWidget {
     required this.isMy,
     required this.activeBranchId,
     this.activeBranchName,
+    this.externalScanQuery,
     required this.onScanBarcode,
   });
 
@@ -2759,6 +2883,7 @@ class _StockCheckTab extends ConsumerStatefulWidget {
   final bool isMy;
   final String activeBranchId;
   final String? activeBranchName;
+  final ValueNotifier<String?>? externalScanQuery;
   final Future<String?> Function() onScanBarcode;
 
   @override
@@ -2775,7 +2900,33 @@ class _StockCheckTabState extends ConsumerState<_StockCheckTab> {
   String? _selectedCategory;
 
   @override
+  void initState() {
+    super.initState();
+    widget.externalScanQuery?.addListener(_onExternalScanQueryChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant _StockCheckTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.externalScanQuery != widget.externalScanQuery) {
+      oldWidget.externalScanQuery?.removeListener(_onExternalScanQueryChanged);
+      widget.externalScanQuery?.addListener(_onExternalScanQueryChanged);
+    }
+  }
+
+  void _onExternalScanQueryChanged() {
+    final code = widget.externalScanQuery?.value?.trim();
+    if (code == null || code.isEmpty || !mounted) return;
+    _controller.text = code;
+    setState(() {
+      _section = 0;
+      _query = code;
+    });
+  }
+
+  @override
   void dispose() {
+    widget.externalScanQuery?.removeListener(_onExternalScanQueryChanged);
     _controller.dispose();
     super.dispose();
   }

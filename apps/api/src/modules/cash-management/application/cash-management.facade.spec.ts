@@ -144,7 +144,7 @@ describe("CashManagementFacade.resolveCashContextInCurrentTx", () => {
     expect((caught as ConflictDomainError).message).toContain("2026-12-01");
   });
 
-  it("returns cashierSessionId when caller has an open session for today's business date", async () => {
+  it("returns cashierSessionId and openedAt when caller has an open session for today's business date", async () => {
     const todaySession = makeOpenSession({ id: "sess-today", businessDate: "2026-12-01" });
     const { facade } = buildFacade(todaySession, "Asia/Yangon");
     const principal = makeStaffPrincipal();
@@ -155,7 +155,7 @@ describe("CashManagementFacade.resolveCashContextInCurrentTx", () => {
       requireCurrentBusinessDate: true,
     });
 
-    expect(result).toEqual({ cashierSessionId: "sess-today" });
+    expect(result).toEqual({ cashierSessionId: "sess-today", openedAt: todaySession.openedAt });
   });
 
   it("allows PASSWORD backoffice operations off-drawer when mustBeInDrawer is false", async () => {
@@ -167,7 +167,7 @@ describe("CashManagementFacade.resolveCashContextInCurrentTx", () => {
       occurredAt: new Date("2026-12-01T04:00:00Z"),
     });
 
-    expect(result).toEqual({ cashierSessionId: null });
+    expect(result).toEqual({ cashierSessionId: null, openedAt: null });
   });
 
   it("rejects POS_PIN session when terminal cash drawer does not match open session drawer", async () => {

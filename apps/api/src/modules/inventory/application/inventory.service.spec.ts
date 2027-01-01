@@ -1,14 +1,20 @@
+import "reflect-metadata";
+import { plainToInstance } from "class-transformer";
+import { validate } from "class-validator";
 import { describe, expect, it, vi } from "vitest";
 import type { IdempotencyPort } from "../../../common/application/idempotency.port.js";
 import type { NumberSequencePort } from "../../../common/application/number-sequence.port.js";
 import type { UnitOfWorkPort } from "../../../common/application/unit-of-work.port.js";
 import type { StaffTenantContext } from "../../../common/domain/tenant-context.js";
+import type { PrismaUnitOfWork } from "../../../common/infrastructure/database/unit-of-work.service.js";
 import type { AuditLogsFacade } from "../../audit-logs/application/audit-logs.facade.js";
 import type { SettingsFacade } from "../../settings/application/settings.facade.js";
 import type {
   InventoryRepositoryPort,
   StockAdjustmentRecord,
 } from "../domain/inventory.repository.js";
+import { PrismaInventoryRepository } from "../infrastructure/prisma-inventory.repository.js";
+import { ListInventoryQueryDto } from "../presentation/inventory.dto.js";
 import type { InventoryFacade } from "./inventory.facade.js";
 import { InventoryService } from "./inventory.service.js";
 
@@ -169,5 +175,86 @@ describe("InventoryService maker-checker controls", () => {
     expect(approved.data.status).toBe("APPROVED");
     expect(approved.data.makerCheckerBlocked).toBe(false);
     expect(inventoryFacade.applyStockMovementInCurrentTx).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Inventory delta sync (ADR-0028)", () => {
+  it("returns meta.serverTime and forwards parsed updatedSince Date to listBalances", async () => {
+    const unitOfWork: UnitOfWorkPort = {
+      async runInTenantTransaction(ctx, work) {
+        return work({ tenantId: ctx.tenantId, requestId: ctx.requestId });
+      },
+    };
+    const listBalancesMock = vi.fn().mockResolvedValue({ items: [], totalItems: 0 });
+    const service = new InventoryService(
+      unitOfWork,
+      { listBalances: listBalancesMock } as unknown as InventoryRepositoryPort,
+      {} as NumberSequencePort,
+      {} as IdempotencyPort,
+      {} as InventoryFacade,
+      {} as AuditLogsFacade,
+    );
+
+    const before = Date.now();
+    const res = await service.listInventory(makerPrincipal, {
+      page: 1,
+      limit: 100,
+      sortOrder: "desc",
+      branchId: BRANCH_ID,
+      lowStockOnly: false,
+      updatedSince: "2027-01-01T00:00:00.000Z",
+    });
+    const after = Date.now();
+
+    expect(res.meta.serverTime).toBeDefined();
+    expect(Date.parse(res.meta.serverTime!)).toBeGreaterThanOrEqual(before);
+    expect(Date.parse(res.meta.serverTime!)).toBeLessThanOrEqual(after);
+    expect(listBalancesMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        branchId: BRANCH_ID,
+        updatedSince: new Date("2027-01-01T00:00:00.000Z"),
+      }),
+    );
+  });
+
+  it("filters updatedAt >= updatedSince and orders deterministically ASC on PrismaInventoryRepository", async () => {
+    const countMock = vi.fn().mockResolvedValue(0);
+    const findManyMock = vi.fn().mockResolvedValue([]);
+    const prismaUow = {
+      getActiveTransaction: () => ({
+        inventory: { count: countMock, findMany: findManyMock },
+      }),
+    } as unknown as PrismaUnitOfWork;
+
+    const repo = new PrismaInventoryRepository(prismaUow);
+    const cursor = new Date("2027-01-01T04:00:00.000Z");
+
+    await repo.listBalances({
+      page: 1,
+      limit: 100,
+      sortOrder: "desc",
+      branchId: BRANCH_ID,
+      lowStockOnly: false,
+      updatedSince: cursor,
+    });
+
+    expect(countMock.mock.calls[0]?.[0]?.where).toMatchObject({
+      branchId: BRANCH_ID,
+      updatedAt: { gte: cursor },
+    });
+    expect(findManyMock.mock.calls[0]?.[0]?.orderBy).toEqual([{ updatedAt: "asc" }, { id: "asc" }]);
+  });
+
+  it("validates updatedSince strictly on ListInventoryQueryDto", async () => {
+    const validDto = plainToInstance(ListInventoryQueryDto, {
+      updatedSince: "2027-01-01T08:00:00.000Z",
+    });
+    expect(await validate(validDto)).toHaveLength(0);
+
+    const invalidDto = plainToInstance(ListInventoryQueryDto, {
+      updatedSince: "invalid-date",
+    });
+    const errors = await validate(invalidDto);
+    expect(errors.some((e) => e.property === "updatedSince")).toBe(true);
   });
 });

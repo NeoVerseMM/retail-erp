@@ -185,6 +185,9 @@ class _StubPosRemoteRepo implements PosRemoteRepository {
   Future<PosSyncSnapshot> syncBranchData({
     required String branchId,
     List<String> allowedBranchIds = const <String>[],
+    String? productsUpdatedSince,
+    String? inventoryUpdatedSince,
+    String? customersUpdatedSince,
   }) async {
     return PosSyncSnapshot(
       resolvedBranchId: branchId.isEmpty ? 'branch-main' : branchId,
@@ -203,6 +206,27 @@ class _StubPosRemoteRepo implements PosRemoteRepository {
   @override
   Future<PosCheckoutResponse> submitCheckout(OfflineQueuedSale sale) async =>
       const PosCheckoutResponse(invoiceNumber: 'INV-2026-0001', saleNumber: 'SAL-2026-0001');
+
+  @override
+  Future<OfflineSyncBatchResponse> submitOfflineSyncBatch(List<OfflineQueuedSale> sales) async =>
+      OfflineSyncBatchResponse(
+        syncedCount: sales.length,
+        oversoldCount: 0,
+        alreadySyncedCount: 0,
+        rejectedCount: 0,
+        results: sales
+            .map(
+              (sale) => OfflineSyncSaleResult(
+                idempotencyKey: sale.idempotencyKey,
+                offlineReceiptNumber: sale.offlineReceiptNumber,
+                status: OfflineSyncSaleOutcomeStatus.synced,
+                invoiceNumber: 'INV-2026-0001',
+                saleNumber: 'SAL-2026-0001',
+                reconciliationStatus: 'NONE',
+              ),
+            )
+            .toList(growable: false),
+      );
 }
 
 class _StubProfileRepo implements StaffProfileRepository {

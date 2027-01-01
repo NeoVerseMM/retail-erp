@@ -100,6 +100,9 @@ class _CountingPosRemoteRepo implements PosRemoteRepository {
   Future<PosSyncSnapshot> syncBranchData({
     required String branchId,
     List<String> allowedBranchIds = const <String>[],
+    String? productsUpdatedSince,
+    String? inventoryUpdatedSince,
+    String? customersUpdatedSince,
   }) async {
     syncCalls += 1;
     return const PosSyncSnapshot(
@@ -145,6 +148,31 @@ class _CountingPosRemoteRepo implements PosRemoteRepository {
     return PosCheckoutResponse(
       invoiceNumber: 'INV-2026-000$checkoutCalls',
       saleNumber: 'SAL-2026-000$checkoutCalls',
+    );
+  }
+
+  @override
+  Future<OfflineSyncBatchResponse> submitOfflineSyncBatch(List<OfflineQueuedSale> sales) async {
+    final results = <OfflineSyncSaleResult>[];
+    for (final sale in sales) {
+      checkoutCalls += 1;
+      results.add(
+        OfflineSyncSaleResult(
+          idempotencyKey: sale.idempotencyKey,
+          offlineReceiptNumber: sale.offlineReceiptNumber,
+          status: OfflineSyncSaleOutcomeStatus.synced,
+          invoiceNumber: 'INV-2026-000$checkoutCalls',
+          saleNumber: 'SAL-2026-000$checkoutCalls',
+          reconciliationStatus: 'NONE',
+        ),
+      );
+    }
+    return OfflineSyncBatchResponse(
+      syncedCount: results.length,
+      oversoldCount: 0,
+      alreadySyncedCount: 0,
+      rejectedCount: 0,
+      results: results,
     );
   }
 }
